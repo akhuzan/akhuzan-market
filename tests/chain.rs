@@ -2505,6 +2505,8 @@ async fn live_orders() {
         (Some(inst.as_str()), Some("opened"), Some(true)),
         "{o}"
     );
+    // The live tip is read on the request; the settled head follows on the indexer's round.
+    srv.indexed(104, 100).await;
     let (_, h) = srv.get("/api/health").await;
     assert_eq!(
         (h["chains"][ALPHA.to_string()]["head"].as_u64(), h["chains"][ALPHA.to_string()]["tip"].as_u64()),
