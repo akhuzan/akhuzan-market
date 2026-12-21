@@ -47,6 +47,15 @@ connect_src = []
 # no chain. For demonstrations only.
 sample = false
 
+# false: the site is a preview. The home page says so and no page, prompt or MCP tool hands
+# out a way to pay (the chain is not locked by it: anyone can still open an order in Eravon
+# from a listing on chain). Set it to true and restart to open trading.
+trading = true
+
+# Where the sample edition of the site runs (another instance with sample = true); while
+# trading is false the home page notice links to it. Empty: no link.
+preview_url = ""
+
 # Encrypted backups of the database, img/ and public/, written to <data_dir>/backups and
 # pulled to another computer with tools/pull-backup.sh.
 #   key          32 random bytes as 64 hexadecimal digits, different from secret. Without a

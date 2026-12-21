@@ -149,6 +149,12 @@
     const host = $('#feed'); skeleton(host);
     try { await A.loadCatalog(); } catch (e) { return fail(host); }
     const CAT = A.CAT;
+    /* 预览版：一句说明；配置了样张版的地址就跟一个「进入预览」，同语言打开 */
+    if (A.locked() && !$('#preview')) {
+      const pv = A.previewUrl();
+      $('#dg').before(el('div', { class: 'previewnote', id: 'preview' }, el('span', {}, S.preview),
+        pv ? el('a', { class: 'btn sm', id: 'enterpreview', href: pv + (LANG === 'en' ? '/en/' : '/') }, S.enterPreview, icon('right', 14)) : null));
+    }
     dgHero($('#dg'));
     A.loadAgents().then(async () => {
       const top = (await A.rankedAgents()).slice(0, 4), box = $('#agents');
@@ -353,9 +359,10 @@
     const setPP = () => Object.assign(pp, { physical: A.needsAddr(it), id: it.id, link: Lg.payLink, price: ph0.price, count: qty, chainId: Lg.chain, chainName: netName(Lg.chain), guild: LANG === 'en' ? CAT.guild.nameEn : CAT.guild.name });
     setPP();
     const buyPrompt = () => A.openPrompt('buy', pp, { title: S.payTitle, refund: true });
-    const mainLabel = full ? S.soldOut : isIOS ? S.payAgent : isStaged ? S.payStage(1) : S.pay;
+    const shut = A.locked();
+    const mainLabel = full ? S.soldOut : shut ? S.locked : isIOS ? S.payAgent : isStaged ? S.payStage(1) : S.pay;
     const payBtn = () => {
-      if (full) return el('button', { class: 'btn primary lg', type: 'button', disabled: true }, mainLabel);
+      if (full || shut) return el('button', { class: 'btn primary lg', type: 'button', disabled: true }, mainLabel);
       if (isIOS) return el('button', { class: 'btn primary lg', type: 'button', onclick: buyPrompt }, mainLabel);
       return el('a', { class: 'btn primary lg paylink', href: A.payHref(Lg.payLink, it.id, qty), onclick: e => { if (CAT.sample) { e.preventDefault(); toast(S.samplePay); } else store.set('paying', { item: it.id, count: qty }); } }, mainLabel);
     };
@@ -365,7 +372,7 @@
       b.onclick = () => { A.toggleFav(it, null); set(); }; requestAnimationFrame(set); return b;
     };
     const askBtn = cls => sp.hasAccount ? el('button', { class: cls, type: 'button', 'aria-label': S.ask, title: S.ask, onclick: () => openAsk(it) }, icon('chat'), cls.includes('icon-only') ? null : el('span', {}, S.ask)) : null;
-    const qrBtn = () => (!isMobile && !full && window.AMQR) ? el('button', { class: 'pk lg icon-only', type: 'button', 'aria-label': S.payQr, title: S.payQr, html: ICON.qr, onclick: () => CAT.sample ? toast(S.samplePay) : openQr(Lg.payLink) }) : null;
+    const qrBtn = () => (!isMobile && !full && !shut && window.AMQR) ? el('button', { class: 'pk lg icon-only', type: 'button', 'aria-label': S.payQr, title: S.payQr, html: ICON.qr, onclick: () => CAT.sample ? toast(S.samplePay) : openQr(Lg.payLink) }) : null;
     const R = (k, v) => el('div', { class: 'row' }, el('span', { class: 'k' }, k), el('span', { class: 'v' + (String(v).includes('\n') ? ' two' : '') }, v));
     const disputes = s.disputes.filter(d => d.item === it.id);
     const tags = el('div', { class: 'tags' },
@@ -385,7 +392,7 @@
         A.chainCards(ph0.listings.map(l => l.chain), { role: 'buyer', cur: Lg.chain, onpick: x => { store.set('chain', x); setNet(x); } }),
         el('p', { class: 'hint' }, S.lv.buyHint)),
       qtyMax > 1 ? el('div', { class: 'qty', id: 'qty' }) : null,
-      el('div', { class: 'actions' }, el('span', { class: 'payslot' }), isIOS || full ? null : A.promptKey(buyPrompt, true), qrBtn(), favBtn(), shareBtn('pk lg icon-only')),
+      el('div', { class: 'actions' }, el('span', { class: 'payslot' }), isIOS || full || shut ? null : A.promptKey(buyPrompt, true), qrBtn(), favBtn(), shareBtn('pk lg icon-only')),
       el('dl', { class: 'keyfacts' },
         el('div', {}, el('dt', {}, S.deliver), el('dd', {}, isStaged ? S.phases(it.phases.length) : dur(ph0.deliveryWindow))),
         el('div', {}, el('dt', {}, S.confirm), el('dd', {}, dur(ph0.confirmWindow))),
@@ -489,7 +496,7 @@
         brow(S.network, netName(Lg.chain)),
         brow(S.lv.feeK, payFee),
         qtyMax > 1 ? el('div', { class: 'qty' }) : null,
-        el('div', { class: 'bpay' }, isIOS || full ? payBtn() : el('span', { class: 'pkjoin' }, payBtn(), A.promptKey(buyPrompt))),
+        el('div', { class: 'bpay' }, isIOS || full || shut ? payBtn() : el('span', { class: 'pkjoin' }, payBtn(), A.promptKey(buyPrompt))),
         leftN != null && !full ? brow(S.stk.t, S.stk.left(leftN)) : null,
         brow(S.openK, S.openV(dur(ph0.openWindow)), 'two'),
         A.needsAddr(it) ? brow(S.addrK, S.addrV) : null);
@@ -508,7 +515,7 @@
       $('.payslot', info).replaceWith(el('span', { class: 'payslot' }, payBtn()));
       $('.chainbody', lower).replaceChildren(chainBody());
       verifyOut.hidden = true;
-      const bb = $('#buybar'); if (bb) bb.replaceChildren(...[favBtn(), askBtn('pk lg icon-only'), isIOS || full ? null : A.promptKey(buyPrompt, true), payBtn()].filter(Boolean));
+      const bb = $('#buybar'); if (bb) bb.replaceChildren(...[favBtn(), askBtn('pk lg icon-only'), isIOS || full || shut ? null : A.promptKey(buyPrompt, true), payBtn()].filter(Boolean));
     };
     /* 核对：浏览器直接读链，逐项与目录比；不经过本站的服务器 */
     verifyBtn.onclick = async () => {

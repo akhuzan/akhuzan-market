@@ -1499,7 +1499,7 @@ async fn sample_mode() {
         "sellers": [{"address": seller, "account": account, "referrer": null, "since": "2026-10-03T09:00:00Z", "completed": 1, "funds": {}, "disputes": []}],
         "items": [{"id": "57d92e92-sample-i10", "seller": seller, "item": "sample-i10", "category": "books", "sub": "book", "title": "经济学经典", "price": "32", "chains": [8453],
                    "images": [{"sha256": "2b".repeat(32), "name": "a.jpg", "w": 750, "h": 1000}], "review": {"result": "pass", "at": "2026-12-02T12:00:00Z"},
-                   "phases": [{"stage": 1, "title": "经济学经典", "listings": [{"chain": 8453, "termsHash": format!("0x{}", "aa".repeat(32)), "postedAt": "2026-12-01T17:03:00Z"}]}],
+                   "phases": [{"stage": 1, "title": "经济学经典", "listings": [{"chain": 8453, "termsHash": format!("0x{}", "aa".repeat(32)), "postedAt": "2026-12-01T17:03:00Z", "payLink": "eravon://open?e=sample"}]}],
                    "l10n": {"en": {"title": "Economics classics"}}}],
     });
     let text = format!("{catalog:#}\n");
@@ -1671,6 +1671,61 @@ async fn sample_mode() {
     assert!(tool_json(&by_id(14))["error"].as_str().unwrap().contains("HTTP 404"));
     assert_eq!(by_id(15)["error"]["code"], -32601);
     assert_eq!(by_id(16)["error"]["code"], -32602);
+    assert_eq!(c["trading"], true, "open unless the config says otherwise");
+    assert_eq!(c["previewUrl"], "");
+    assert!(by_id(9)["result"]["content"][0]["text"].as_str().unwrap().contains("\"payLink\""));
+
+    // The same data served as a preview (`trading = false`): the config says so, and no MCP
+    // result carries a way to pay.
+    let dir2 = tempfile::tempdir().unwrap();
+    let data2 = dir2.path().join("data");
+    for f in ["public/catalog.json", "public/profiles.json", "sample/orders.json", "sample/live.json"] {
+        std::fs::create_dir_all(data2.join(f).parent().unwrap()).unwrap();
+        std::fs::copy(data.join(f), data2.join(f)).unwrap();
+    }
+    std::fs::create_dir_all(dir2.path().join("web")).unwrap();
+    std::fs::write(dir2.path().join("web/index.html"), "x").unwrap();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr2 = listener.local_addr().unwrap();
+    let cfg2 = format!(
+        "data_dir = {:?}\nweb_dir = {:?}\nsite_origin = \"http://{addr2}\"\nsecret = \"{SECRET}\"\nsample = true\ntrading = false\npreview_url = \"https://preview.market.example/\"\n",
+        data2.to_str().unwrap(),
+        dir2.path().join("web").to_str().unwrap()
+    );
+    let app2 = App::open(Config::parse(&cfg2).unwrap()).unwrap();
+    tokio::spawn(app::serve(app2, listener, None, std::future::pending()));
+    let base2 = format!("http://{addr2}");
+    let http = reqwest::Client::new();
+    wait("the preview server", || async {
+        http.get(format!("{base2}/api/health")).send().await.is_ok_and(|r| r.status().is_success())
+    })
+    .await;
+    let c2: Value = http.get(format!("{base2}/api/config")).send().await.unwrap().json().await.unwrap();
+    assert_eq!(c2["trading"], false);
+    assert_eq!(c2["previewUrl"], "https://preview.market.example", "kept without the trailing slash");
+    let res = http.get(format!("{base2}/index.html")).send().await.unwrap();
+    assert_eq!(res.headers()["x-robots-tag"], "noindex, nofollow", "made-up items stay out of search engines");
+    let locked = mcp(
+        &base2,
+        &[],
+        vec![
+            json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2024-11-05", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}}}),
+            call_tool(2, "get_item", json!({"id": "57d92e92-sample-i10"})),
+            call_tool(3, "search_items", json!({"query": "经济"})),
+        ],
+    )
+    .await;
+    for id in [2, 3] {
+        let a = locked.iter().find(|a| a["id"] == id).unwrap();
+        let text = a["result"]["content"][0]["text"].as_str().unwrap();
+        assert!(!text.contains("payLink") && !text.contains("eravon://"), "{text}");
+        assert!(tool_json(a)["trading"].as_str().unwrap().contains("preview"), "{text}");
+    }
+    assert_eq!(
+        tool_json(locked.iter().find(|a| a["id"] == 2).unwrap())["item"]["title"],
+        "经济学经典",
+        "the rest is as it was"
+    );
 }
 
 /// Speak MCP to `akhuzan-market mcp --site <site>`: every request in, stdin closed, the

@@ -448,7 +448,7 @@ JSON 进出。出错：HTTP 状态码加 `{"error":{"code":"E_…","message":"�
 | 方法与路径 | 登录 | 说明 |
 |---|---|---|
 | `GET /api/health` | | `{ok, version, chains:{<链号>:{head, latest, behind, tip}}}`；`head` 是已沉下去并入库的块，`tip` 是链头层读到的最新块（关着或尚未读到时为 `null`） |
-| `GET /api/config` | | `{siteOrigin, sample, rpc:{<链号>:[网址…]}}`；`rpc` 是供浏览器直接读链的公共节点 |
+| `GET /api/config` | | `{siteOrigin, sample, trading, previewUrl, rpc:{<链号>:[网址…]}}`；`rpc` 是供浏览器直接读链的公共节点；`trading` 为 `false` 时本站是预览版（见下）|
 | `GET /api/chains/live` | | 各链此刻的读数：各步的费用、出块间隔（5.11）|
 | `POST /api/rank` `{ids?, mode?, query?, lang?}` | 可带 | `{now, day, ids}`：商品的次序（5.12，`spec/rank.md`）|
 | `POST /api/rank/similar` `{id, ids?, n?, lang?}` | 可带 | `{now, day, ids}`：相似商品 |
@@ -532,6 +532,8 @@ JSON 进出。出错：HTTP 状态码加 `{"error":{"code":"E_…","message":"�
 
 `data.html`（「公开数据」页）分三节：停用名单把 `stops.json` 按原样画成表（全站只此一处列出）；排序代码取自 `/api/rank/source`，显示全文与浏览器对读到的字节算出的 SHA-256；原始文件一节给 `catalog.json` 与 `agents.json` 各一行（格式名、条数、上面那个改动时间、原文链接），不再把内容列一遍，另附目录读到了哪一块与各合约地址。页面不另存一份内容，每次打开都读这几份文件。
 
+**预览版。** 配置里 `trading = false` 时，本站是预览版：首页写明「预览版，将在下一次 Eravon 更新后开放交易」，配置了 `preview_url`（另起一个 `sample = true` 的实例跑样张版）时后面跟一个「进入预览」，按当前语言打开样张版；商品页的付款键换成不可点的「尚未开放交易」，扫码付款、报价卡的付款键、下一期付款、补付其余件数一概不给；MCP 的每个工具结果去掉所有 `payLink`，并带一句 `trading` 说明。浏览、账号、上架、代购请求与会话照常。浏览器读不到 `/api/config` 时按锁着处理，MCP 也一样。这把锁只管本站给出的入口：链上的上架记录是公开的，任何人仍可在 Eravon 里直接据此开案。改成 `true` 并重启即开放交易。
+
 ## 十二、中间人与推广
 
 判官的收入可以按行会发在链上的分成声明分给介绍客户的人（Galeed 的中间人分成声明）。本站上有两种，上链的办法相同，认定与公开的办法不同。
@@ -566,7 +568,7 @@ JSON 进出。出错：HTTP 状态码加 `{"error":{"code":"E_…","message":"�
 
 ## 十三、样张模式
 
-配置里 `sample = true` 时，服务器不读链：公开数据文件取自数据目录里现成的 `public/`（由 `sample/gen.py` 生成），启动时据 `catalog.json` 补出 `items/<id>.json` 与 `search.json`，并把商品、店铺账号装进库（咨询消息照常可用）；`/api/orders` 答 `sample/orders.json` 里买家地址相符的订单；`/api/seller/<卖家钥>/listings` 据目录作答；`/api/chains/live` 答 `sample/live.json` 里读好的一份，`at` 改成问的那一刻；`/api/config` 的 `sample` 为真。账号、消息、图片、举报与正式模式相同。
+配置里 `sample = true` 时，服务器不读链：公开数据文件取自数据目录里现成的 `public/`（由 `sample/gen.py` 生成），启动时据 `catalog.json` 补出 `items/<id>.json` 与 `search.json`，并把商品、店铺账号装进库（咨询消息照常可用）；`/api/orders` 答 `sample/orders.json` 里买家地址相符的订单；`/api/seller/<卖家钥>/listings` 据目录作答；`/api/chains/live` 答 `sample/live.json` 里读好的一份，`at` 改成问的那一刻；`/api/config` 的 `sample` 为真。账号、消息、图片、举报与正式模式相同。样张版的每个回应都带 `X-Robots-Tag: noindex, nofollow`，里面虚构的商品与卖家不进搜索引擎。
 
 样张数据在正式格式之外多带两样，只供演示：目录顶层的 `"sample": true`；商品、评价、订单、中间人与资料上的 `l10n`（`{"en": {…}}`，同名字段的英文版）。另有 `photos.json`（样张图片的出处与许可）。
 

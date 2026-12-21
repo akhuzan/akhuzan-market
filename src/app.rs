@@ -231,6 +231,10 @@ async fn headers(State(app): State<Arc<App>>, req: Request, next: Next) -> Respo
     if app.cfg.site_origin.starts_with("https://") {
         h.insert(header::STRICT_TRANSPORT_SECURITY, HeaderValue::from_static(HSTS));
     }
+    // The sample edition's items and sellers are made up: kept out of search engines.
+    if app.cfg.sample {
+        h.insert("x-robots-tag", HeaderValue::from_static("noindex, nofollow"));
+    }
     if path.starts_with("/api/") {
         h.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
         // Pictures and data files may be embedded by other sites; answers of the interface not.

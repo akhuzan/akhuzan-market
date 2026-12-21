@@ -1385,3 +1385,9 @@ img.av{object-fit:cover;background:var(--bg2)}
 /* 排序代码的框：平时不接滚轮，网页照常滚；点进去（得到焦点）才在框里滚，点到别处即恢复 */
 .dcode{overflow:hidden;cursor:pointer;outline:0}
 .dcode:focus{overflow:auto;cursor:text;border-color:var(--accent-line)}
+
+/* 预览版：首页一句，交易开放后不再出现 */
+.previewnote{margin:22px 0 0;padding:9px 10px 9px 16px;border-radius:var(--r-s);background:var(--warn-soft);color:var(--warn);font-size:14px;line-height:1.6;display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap}
+.previewnote .btn{background:var(--card);color:var(--ink);border-color:transparent;gap:2px}
+.previewnote .btn:hover{background:var(--bg)}
+.previewnote+.dg{margin-top:14px}

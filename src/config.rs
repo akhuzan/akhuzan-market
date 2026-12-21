@@ -30,6 +30,10 @@ struct Raw {
     connect_src: Vec<String>,
     #[serde(default)]
     sample: bool,
+    #[serde(default = "default_trading")]
+    trading: bool,
+    #[serde(default)]
+    preview_url: String,
     #[serde(default)]
     guild: Option<RawGuild>,
     /// `[chains.<key>]` tables, kept in file order: the order is the market's chain preference.
@@ -361,6 +365,11 @@ pub struct Config {
     pub connect_src: Vec<String>,
     /// Serve the ready-made sample data and read no chain (spec §十三).
     pub sample: bool,
+    /// False: the site is a preview and hands out no way to pay (spec §十一). The chain itself
+    /// is not locked by it: anyone can still open an order in Eravon from a listing on chain.
+    pub trading: bool,
+    /// Where the sample edition of the site runs; the preview notice links to it. Empty: no link.
+    pub preview_url: String,
     pub guild: Guild,
     /// In preference order (the order of the config file).
     pub chains: Vec<Chain>,
@@ -383,6 +392,8 @@ impl std::fmt::Debug for Config {
             .field("client_ip_header", &self.client_ip_header)
             .field("connect_src", &self.connect_src)
             .field("sample", &self.sample)
+            .field("trading", &self.trading)
+            .field("preview_url", &self.preview_url)
             .field("guild", &self.guild)
             .field("chains", &self.chains)
             .field("referrers", &self.referrers)
@@ -399,6 +410,10 @@ fn default_listen() -> String {
 fn default_web_dir() -> PathBuf {
     PathBuf::from("./web")
 }
+fn default_trading() -> bool {
+    true
+}
+
 fn default_admin_listen() -> String {
     "127.0.0.1:8751".into()
 }
@@ -507,6 +522,10 @@ impl Config {
                 );
             }
         }
+        let preview_url = raw.preview_url.trim().trim_end_matches('/').to_string();
+        if !preview_url.is_empty() && !(preview_url.starts_with("https://") || preview_url.starts_with("http://")) {
+            bail!("preview_url is an http or https address");
+        }
         Ok(Config {
             listen: resolve(&raw.listen)?,
             data_dir: raw.data_dir,
@@ -518,6 +537,8 @@ impl Config {
             client_ip_header,
             connect_src,
             sample: raw.sample,
+            trading: raw.trading,
+            preview_url,
             guild,
             chains,
             referrers,

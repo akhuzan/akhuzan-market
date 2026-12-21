@@ -83,7 +83,7 @@
           !opened && it && sp.hasAccount ? el('button', { type: 'button', class: 'btn sm', onclick: () => A.openAsk(it) }, S.ask) : null,
           opened && !isIOS ? el('span', { class: 'pkjoin' }, el('a', { class: 'btn sm toeravon', href: 'eravon://', onclick: e => { if (CAT.sample) { e.preventDefault(); toast(S.sampleOpen); } } }, S.toEravon), pkey) : null,
           canReview ? el('button', { type: 'button', class: 'btn sm', onclick: () => openReview(o, redraw.reload) }, S.writeReview) : null,
-          o.nextStage ? el('a', { class: 'btn sm primary', href: isIOS ? null : A.payHref(o.nextStage.payLink, o.item), onclick: e => { if (CAT.sample) { e.preventDefault(); toast(S.samplePay); } else if (isIOS) { e.preventDefault(); A.openPrompt('buy', { physical: A.needsAddr(it, o.quote), id: o.item, link: o.nextStage.payLink, price: '', chainId: o.chain, chainName: netName(o.chain), guild: LANG === 'en' ? CAT.guild.nameEn : CAT.guild.name }, { title: S.payTitle, refund: true }); } } }, S.payNext(o.nextStage.stage)) : null,
+          o.nextStage && !A.locked() ? el('a', { class: 'btn sm primary', href: isIOS ? null : A.payHref(o.nextStage.payLink, o.item), onclick: e => { if (CAT.sample) { e.preventDefault(); toast(S.samplePay); } else if (isIOS) { e.preventDefault(); A.openPrompt('buy', { physical: A.needsAddr(it, o.quote), id: o.item, link: o.nextStage.payLink, price: '', chainId: o.chain, chainName: netName(o.chain), guild: LANG === 'en' ? CAT.guild.nameEn : CAT.guild.name }, { title: S.payTitle, refund: true }); } } }, S.payNext(o.nextStage.stage)) : null,
           opened && !isIOS ? null : pkey)),
       open_ ? el('div', { class: 'otl' },
         el('ol', {}, o.events.map(e => el('li', {}, el('i'), el('span', { class: 'k' }, S.ev[e.k] || e.k), el('span', { class: 'faint t' }, fmtTime(e.at)), e.tx ? el('a', { class: 'mini', href: scan('tx', e.tx, o.chain), target: '_blank', rel: 'noopener', title: S.open, 'aria-label': S.open, html: ICON.ext }) : el('span', { class: 'mini' })))),
@@ -668,9 +668,9 @@
     const bubble = m => el('div', { class: 'msg' + (m.from === acct.address ? ' mine' : '') }, m.request ? reqCard(m.request) : el('div', { class: 'b' }, m.text), el('small', {}, fmtTime(m.at).slice(5)));
     /* 报价卡：链上读到的一条报价。买家这边带付款键 */
     function quoteCard(q) {
-      const why = q.payLink ? null : q.stopped ? G.quoteStopped : q.review.result === 'invalid' ? G.quoteBad : G.quoteOff;
+      const why = A.locked() ? S.locked : q.payLink ? null : q.stopped ? G.quoteStopped : q.review.result === 'invalid' ? G.quoteBad : G.quoteOff;
       const buy = () => A.openPrompt('buy', { physical: true, id: q.item, link: q.payLink, price: q.price, chainId: q.chain, chainName: netName(q.chain), guild: LANG === 'en' ? A.CAT.guild.nameEn : A.CAT.guild.name }, { title: S.payTitle, refund: true });
-      const pay = !q.payLink || mineAs !== 'buyer' ? null : [
+      const pay = !q.payLink || mineAs !== 'buyer' || A.locked() ? null : [
         isIOS ? el('button', { type: 'button', class: 'btn primary', onclick: buy }, S.pay)
           : el('a', { class: 'btn primary', href: A.payHref(q.payLink, q.item), onclick: () => store.set('paying', { item: q.item, title: q.title, price: q.price, seller: q.seller }) }, S.pay),
         isIOS ? null : A.promptKey(buy)];
@@ -1420,8 +1420,8 @@
       ok && A.needsAddr(it, !it) ? el('div', { class: 'nextstep', id: 'addrstep' }, el('b', {}, S.addrT), el('p', {}, S.addrNext),
         el('span', { class: 'pkjoin' }, isIOS ? null : el('a', { class: 'btn sm toeravon', href: 'eravon://', onclick: e => { if (A.CAT.sample) { e.preventDefault(); toast(S.sampleOpen); } } }, S.toEravon),
           A.promptKey(() => orderPrompt({ order: batch[0], orders: batch, chain }, ['addr'])))) : null,
-      el('div', { class: 'acts' }, restLink ? el('a', { class: 'btn primary', id: 'payrest', href: A.payHref(restLink, it.id, want - paidN) }, S.payRest(want - paidN)) : null,
-        el('a', { class: 'btn' + (restLink ? '' : ' primary'), href: 'orders.html' }, S.goOrders), el('a', { class: 'btn', href: 'index.html' }, S.goOn))));
+      el('div', { class: 'acts' }, restLink && !A.locked() ? el('a', { class: 'btn primary', id: 'payrest', href: A.payHref(restLink, it.id, want - paidN) }, S.payRest(want - paidN)) : null,
+        el('a', { class: 'btn' + (restLink && !A.locked() ? '' : ' primary'), href: 'orders.html' }, S.goOrders), el('a', { class: 'btn', href: 'index.html' }, S.goOn))));
   }
 
   /* ---------- 上架页 ---------- */

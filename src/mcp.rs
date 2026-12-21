@@ -148,6 +148,28 @@ impl Site {
         let b = get_capped(&self.http, &format!("{}{path}", self.base), SITE_MAX).await?;
         serde_json::from_slice(&b).with_context(|| format!("{path} is not JSON"))
     }
+
+    /// Whether the site is open for trading, asked at every call so that opening it needs no
+    /// restart here. A site that cannot say counts as closed.
+    async fn trading(&self) -> bool {
+        self.json("/api/config").await.ok().and_then(|c| c.get("trading").and_then(Value::as_bool)) == Some(true)
+    }
+}
+
+/// Said in every result while the site is a preview.
+pub const PREVIEW: &str =
+    "The market is a preview: trading opens after the next Eravon update. Until then it gives no way to pay, and the pay links are left out of every result.";
+
+/// Takes every `payLink` out of a result, at any depth.
+fn strip_pay_links(v: &mut Value) {
+    match v {
+        Value::Object(m) => {
+            m.remove("payLink");
+            m.values_mut().for_each(strip_pay_links);
+        }
+        Value::Array(a) => a.iter_mut().for_each(strip_pay_links),
+        _ => {}
+    }
 }
 
 /// The tools and their input schemas.
@@ -1196,7 +1218,19 @@ async fn handle(site: &Site, msg: Value) -> Option<Value> {
                 Some(_) => return Some(err(id, -32602, "arguments must be an object")),
             };
             match call_tool(site, name, &args).await {
-                Ok(v) => ok(text_result(v, false)),
+                Ok(mut v) => {
+                    if !site.trading().await {
+                        strip_pay_links(&mut v);
+                        v = match v {
+                            Value::Object(mut m) => {
+                                m.insert("trading".into(), json!(PREVIEW));
+                                Value::Object(m)
+                            }
+                            other => json!({"result": other, "trading": PREVIEW}),
+                        };
+                    }
+                    ok(text_result(v, false))
+                }
                 Err(Fault::Tool(e)) => ok(text_result(json!({"error": e}), true)),
                 Err(Fault::Params(e)) => Some(err(id, -32602, &e)),
             }
@@ -1272,6 +1306,13 @@ pub fn parse_args(args: &[String]) -> Result<Args> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pay_links_go_at_any_depth() {
+        let mut v = json!({"payLink": "eravon://x", "item": {"phases": [{"listings": [{"chain": 1, "payLink": "eravon://y"}]}]}, "n": [1, {"payLink": null}]});
+        strip_pay_links(&mut v);
+        assert_eq!(v, json!({"item": {"phases": [{"listings": [{"chain": 1}]}]}, "n": [1, {}]}));
+    }
 
     #[test]
     fn decimals_compare() {

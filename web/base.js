@@ -51,6 +51,7 @@
   const S = {
     zh: {
       sample: '样张 · 商品、卖家、订单与链上记录均为示例',
+      preview: '预览版，将在下一次 Eravon 更新后开放交易', enterPreview: '进入预览', locked: '尚未开放交易',
       favOn: '已收藏', favOff: '已取消收藏', fav: '收藏', close: '关闭', copied: '已复制', copy: '复制', share: '复制链接', linkCopied: '已复制链接', top: '回到顶部', cancel: '取消', ok: '确定', save: '保存', edit: '编辑', send: '发送', retry: '重试',
       netErr: '无法连接服务器。请稍后重试。', loadErr: '无法读取目录。请刷新页面。',
       promptKey: '提示词', refund: '退款地址', refundPh: '0x…（选填）', addrErr: '地址格式无效。请填写 0x 开头的 40 位十六进制地址。',
@@ -257,6 +258,7 @@
     },
     en: {
       sample: 'Sample · items, sellers, orders and chain records are examples',
+      preview: 'Preview. Trading opens after the next Eravon update.', enterPreview: 'Open the preview', locked: 'Trading not open yet',
       favOn: 'Saved', favOff: 'Removed', fav: 'Save', close: 'Close', copied: 'Copied', copy: 'Copy', share: 'Copy link', linkCopied: 'Link copied', top: 'Back to top', cancel: 'Cancel', ok: 'OK', save: 'Save', edit: 'Edit', send: 'Send', retry: 'Retry',
       netErr: 'Unable to reach the server. Please try again later.', loadErr: 'Unable to read the catalog. Please refresh the page.',
       promptKey: 'Prompt', refund: 'Refund address', refundPh: '0x… (optional)', addrErr: 'Invalid address. Please enter 0x followed by 40 hex characters.',
@@ -1299,6 +1301,7 @@
 
   /* ---------- 提示词面板 ---------- */
   function openPrompt(kind, params, opts = {}) {
+    if (kind === 'buy' && locked()) { toast(S.locked); return; } /* 预览版：付款提示词带着付款链接，不给 */
     const pre = el('pre', { tabindex: '0', class: 'code' });
     const render = () => { pre.textContent = window.PROMPTS.make(kind, LANG, params); };
     const optBox = el('div', { class: 'form' });
@@ -1539,7 +1542,10 @@
     return t;
   }
   /* count 大于 1 时在调起链接上带件数（&n=）：Eravon 照它一单接一单地下；不认这一项的旧版只下一单 */
+  /* 内部锁：服务器配置 trading = false 时本站是预览版，不给任何付款入口。读不到配置也当作锁着 */
+  const locked = () => CONF.trading !== true;
   function payHref(link, itemId, count) {
+    if (locked()) return null; /* 预览版：任何付款入口都没有去处 */
     const e = link.split('?e=')[1], n = count > 1 ? '&n=' + count : '';
     const back = `${location.origin}${location.pathname.replace(/[^/]*$/, '')}paid.html?id=${encodeURIComponent(itemId)}&t=${payToken()}`;
     const u = new URL(back);
@@ -1551,7 +1557,7 @@
 
   window.AM = { $, $$, qs, B, PAGE, ROOT, LANG, EN, S, ICON, catIcon, el, icon, short, num, toast, store, isAddr, fmtTime, fmtDate, tzOf, sysTz, tzOffset, tzList, dur, isAndroid, isIOS, isMobile, copyText, avatarOf, crow, emptyState, segOf, sheetOf,
     loadCatalog, get CAT() { return CAT; }, get PROF() { return PROF; }, get STATE() { return STATE; }, get CONF() { return CONF; }, get PHOTOS() { return PHOTOS; },
-    L, itemOf, sellerOf, shopOf, catOf, catName, subOf, subName, chainOf, netName, netShort, prefChain, scan, netSeg, img, imgSha, staged, fundAvail, depositNeed, depositOk, depositAny, BRAND,
+    locked, previewUrl: () => CONF.previewUrl || '', L, itemOf, sellerOf, shopOf, catOf, catName, subOf, subName, chainOf, netName, netShort, prefChain, scan, netSeg, img, imgSha, staged, fundAvail, depositNeed, depositOk, depositAny, BRAND,
     platOf, platName, platformOfUrl, findLink, hostOf, asrBadge, loadAgents, rankedAgents, ccName, countries, placeName, places, shipText, scopeOf, capText, needsAddr, avatarRow, avatarBlob, chainCards, liveSub, liveOf, feeText, scopeTag, agentCard, agentView, agentHref, agentUrl, copyAgentLink, agentName, agentProfile, agentRecord, openAgent, pasteBox, pastedReq, get AGENTS() { return AGENTS; },
     ZONE, session, api, watch, ApiError, say, me, myProfile, shopProfile, buyerProfile, openLogin, needLogin, logout, vaultKey, vaultSave, wordsView, openReport, openPrompt, promptKey, paintAccount, paintUnread,
     logEvent, ranked, order, similarTo, sandboxReady, runCustom, card, toggleFav, toggleFollow, syncRecords, dropRecords, rankLocal, setRankLocal, clearHistory, setTz, get REC() { return REC; },
