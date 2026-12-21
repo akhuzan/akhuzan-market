@@ -1,0 +1,45 @@
+//! akhuzan-market: the server of an open storefront built on Eravon.
+//!
+//! The binary (`main.rs`) parses the command line; everything it runs lives here so the
+//! integration tests can start the same server in-process.
+
+pub mod accounts;
+pub mod admin;
+pub mod agents;
+pub mod app;
+pub mod auth;
+pub mod backup;
+pub mod config;
+pub mod consts;
+pub mod crypto;
+pub mod db;
+pub mod derive;
+pub mod error;
+pub mod eth;
+pub mod feedback;
+pub mod fees;
+pub mod images;
+pub mod index;
+pub mod listing;
+pub mod market;
+pub mod mcp;
+pub mod messages;
+pub mod notify;
+pub mod num;
+pub mod preview;
+pub mod publish;
+pub mod rank;
+pub mod ranking;
+pub mod ratelimit;
+pub mod records;
+pub mod referrals;
+pub mod referrers;
+pub mod reports;
+pub mod review;
+pub mod rpc;
+pub mod rules;
+pub mod statics;
+pub mod stock;
+pub mod tokens;
+pub mod verify;
+pub mod webpush;

@@ -1,0 +1,45 @@
+[package]
+name = "akhuzan-market"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.89"
+description = "The Akhuzan Market server: static storefront, sign-in with an Ethereum address, profiles, images, encrypted pre-sale messages, and the public catalog derived from Eravon's chain records."
+license = "MIT"
+repository = "https://github.com/kaptonia/akhuzan-market"
+authors = ["Kaptonia"]
+
+[dependencies]
+aes-gcm = "0.10"
+anyhow = "1"
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "json", "query"] }
+base64 = "0.22"
+getrandom = "0.2"
+hkdf = "0.12"
+httpdate = "1"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+k256 = { version = "0.14", default-features = false, features = ["ecdsa", "std"] }
+libc = "0.2"
+p256 = { version = "0.14", default-features = false, features = ["ecdsa", "ecdh", "std"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tar = { version = "0.4", default-features = false }
+tiny-keccak = { version = "2", features = ["keccak"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync", "signal", "fs", "net", "io-std", "io-util"] }
+toml = { version = "0.8", features = ["preserve_order"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+unicode-normalization = "0.1"
+webp = { version = "0.3", default-features = false }
+zstd = { version = "0.13", default-features = false }
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { version = "1", features = ["io-util"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = true

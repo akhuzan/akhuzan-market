@@ -1,0 +1,191 @@
+# akhuzan-market configuration.
+#
+# Any string written as "env:NAME" is read from the environment variable NAME. Use this
+# for the server secret and the admin token, and keep the values in an environment file
+# (see deploy/akhuzan-market.env.example).
+
+# Where the HTTP interface listens. Behind a tunnel or reverse proxy keep it on loopback.
+listen = "127.0.0.1:8750"
+
+# Request limits count each visitor by the TCP peer's address. Behind a tunnel or reverse
+# proxy on this host every request comes from loopback, so name the header that carries
+# the visitor's address; it is trusted only on requests from loopback. For a Cloudflare
+# tunnel: "CF-Connecting-IP". Empty: always the TCP peer. Addresses are held in memory only,
+# never stored or logged.
+client_ip_header = "CF-Connecting-IP"
+
+# Database, pictures (img/) and published data files (public/) live here.
+data_dir = "/var/lib/akhuzan-market"
+
+# The static front end, served at /.
+web_dir = "/usr/local/share/akhuzan-market/web"
+
+# The address people open the site at: scheme and host, with a port only if it is not
+# the default. It becomes the domain and URI lines of the sign-in message, so it must
+# match what the browser shows or wallets will warn.
+site_origin = "https://market.example"
+
+# 32 random bytes as 64 hexadecimal digits (openssl rand -hex 32). Every server key is
+# derived from it, including the key consultation messages are encrypted with: losing it
+# makes stored messages unreadable, changing it does the same. Keep a copy offline.
+secret = "env:AKHUZAN_MARKET_SECRET"
+
+# The admin listener: a second HTTP interface for the operator and the guild's referral
+# signer (referral queue, reports, backups on demand), on a loopback address only, reached
+# through an SSH tunnel: ssh -N -L 8751:127.0.0.1:8751 <host>. Every request carries
+# Authorization: Bearer <admin_token> (at least 16 characters). Empty: the listener does not
+# start. A non-loopback admin_listen is refused.
+admin_token = ""
+# admin_token = "env:AKHUZAN_MARKET_ADMIN_TOKEN"
+admin_listen = "127.0.0.1:8751"
+
+# Extra origins the browser may connect to (Content-Security-Policy connect-src). The
+# browser_rpc endpoints of every chain below are added on their own.
+connect_src = []
+
+# Serve the ready-made sample data in <data_dir>/public (made by sample/gen.py) and read
+# no chain. For demonstrations only.
+sample = false
+
+# Encrypted backups of the database, img/ and public/, written to <data_dir>/backups and
+# pulled to another computer with tools/pull-backup.sh.
+#   key          32 random bytes as 64 hexadecimal digits, different from secret. Without a
+#                key no backup is made. It is in no backup: keep a copy offline; without it
+#                no backup can be opened.
+#   every_hours  hours between scheduled backups (168, weekly); 0 turns the schedule off
+#                (backup now and POST /admin/backup still work)
+#   keep         backups kept on the server (8); older ones are removed
+[backup]
+key = "env:AKHUZAN_MARKET_BACKUP_KEY"
+every_hours = 168
+keep = 8
+
+# Reminders (spec §5.6): a new message, a buying request, a quote on chain, a new order, a
+# review decided. An account turns them on itself: Web Push to a browser, or a Telegram chat.
+#
+# Web Push needs nothing here: the server's push key is derived from `secret`
+# (`akhuzan-market notify key` prints its public half).
+#   contact     who a push service may write to about this sender: a mailto: or https:
+#               address. Left out, the site's own address.
+# [notify]
+# contact = "mailto:ops@example.org"
+#
+# Telegram needs a bot of your own: talk to @BotFather, /newbot, and put its user name and
+# token here. The server reads the bot's updates by long polling; no webhook, no open port.
+# Without this table the site offers no Telegram reminders.
+# [telegram]
+# bot = "your_market_bot"
+# token = "env:AKHUZAN_MARKET_TELEGRAM_TOKEN"
+
+# The guild every listing must name among its candidates (spec §3.1 rule 8).
+[guild]
+address = "0x86d87a330940576b3d33e09add32542412b45931"
+name = "圣山契约行会"
+name_en = "The Akhuzan Covenant Guild"
+# Where the guild publishes its rulings in full; the market's rulings page links there.
+rulings_url = "https://akhuzan.xyz/rulings.html"
+# The guild's quote for USDC orders as it stands on chain: what a seller's deposit must cover
+# when a case opens. The pages use it to say whether a shop's deposit is enough for an item:
+#   deposit = price × premium_bps ÷ 10000 + clamp(fee_fixed + price × fee_bps ÷ 10000, fee_min, fee_max)
+# fee_fixed, fee_min and fee_max are in USDC's smallest unit, in quotes; "0" for min or max: none.
+premium_bps = 250
+fee_bps = 500
+fee_fixed = "0"
+fee_min = "0"
+fee_max = "0"
+
+# The chains the market reads, in order of preference: an item's price is taken on the
+# first chain it can be paid on. Eravon's contracts, USDC and the blocks they were deployed
+# at are built in for chain ids 1, 10, 8453 and 11155111 (usdc, board_from and logic_from
+# may be given to override them).
+#
+#   logs         log-index endpoints: eth_getLogs over wide block ranges, eth_blockNumber.
+#                Written here for a galeed-logs on this same host (it listens on
+#                127.0.0.1:8545): no tunnel in between, so no rate limit and no round trip.
+#                Without one of your own, a public index: https://logs.galeed.xyz/<chain>
+#   rpc          full nodes: eth_call, eth_getCode, eth_getBlockByNumber
+#   browser_rpc  public nodes that allow cross-origin requests; handed to browsers by
+#                /api/config and added to the Content-Security-Policy connect-src
+#   confirmations  blocks below the latest taken as settled: the fewest that keep the record
+#                right (2 on Ethereum, 3 on OP Mainnet, 30 on Base: about six seconds on the
+#                two OP Stack chains; 12 on a chain the market does not know)
+#   poll_secs    seconds between readings of the settled blocks (6 on Ethereum, 2 on OP
+#                Mainnet and Base, 15 on a chain the market does not know). A round asks the
+#                log index for the latest block and the logs of the last few dozen blocks.
+#   tip_poll_ms  how often the blocks above the settled ones are read for the market's
+#                events (postings, revocations, orders), so they show within seconds,
+#                marked as settling until the blocks settle (1000; 0 turns it off). It asks only the logs endpoints:
+#                keep a log index of your own first in `logs` (on the same host:
+#                http://127.0.0.1:8545/<chain>), since public nodes limit such a pace.
+#   eth_usd      the chain's Chainlink ETH/USD aggregator, for showing what each step costs in
+#                dollars (spec §5.11); built in for the four chain ids above, "" for none
+#   op_stack     true on an OP Stack chain, whose fees carry a part for data posted to
+#                Ethereum (built in for 10 and 8453)
+[chains.mainnet]
+id = 1
+name = "Ethereum"
+name_zh = "以太坊主网"
+short = "Ethereum"
+short_zh = "以太坊"
+explorer = "https://etherscan.io"
+logs = ["http://127.0.0.1:8545/mainnet"]
+rpc = ["https://ethereum-rpc.publicnode.com", "https://eth.drpc.org"]
+browser_rpc = ["https://ethereum-rpc.publicnode.com"]
+confirmations = 2
+
+[chains.optimism]
+id = 10
+name = "OP Mainnet"
+name_zh = "OP Mainnet"
+short = "OP"
+short_zh = "OP"
+explorer = "https://optimistic.etherscan.io"
+logs = ["http://127.0.0.1:8545/optimism"]
+rpc = ["https://optimism-rpc.publicnode.com", "https://mainnet.optimism.io"]
+browser_rpc = ["https://mainnet.optimism.io"]
+confirmations = 3
+
+[chains.base]
+id = 8453
+name = "Base"
+name_zh = "Base"
+short = "Base"
+short_zh = "Base"
+explorer = "https://basescan.org"
+logs = ["http://127.0.0.1:8545/base"]
+rpc = ["https://base-rpc.publicnode.com", "https://mainnet.base.org"]
+browser_rpc = ["https://mainnet.base.org"]
+confirmations = 30
+
+# The Sepolia test network. Not beside the chains above on a public site.
+# [chains.sepolia]
+# id = 11155111
+# name = "Sepolia"
+# name_zh = "Sepolia 测试网"
+# short = "Sepolia"
+# short_zh = "Sepolia"
+# explorer = "https://sepolia.etherscan.io"
+# logs = ["http://127.0.0.1:8545/sepolia"]
+# rpc = ["https://ethereum-sepolia-rpc.publicnode.com"]
+# browser_rpc = ["https://ethereum-sepolia-rpc.publicnode.com"]
+# confirmations = 2
+
+# Referrers (spec §十二), carried into catalog.json. Each declaration is one the guild has
+# posted on a chain: its id, share in basis points, client period in days, and validity.
+# [[referrers]]
+# address = "0x…"
+# name = "…"
+# [[referrers.declarations]]
+# chain = 8453
+# id = "0x…"
+# bps = 5000
+# client_days = 90
+# from = "2026-11-01T00:00:00Z"
+# until = "2027-12-31T00:00:00Z"
+
+# TEST FACILITY. With admit_unmarked on, a posting that lacks only the market block or
+# the guild is still listed (item "t…" or "s…", category custom/handmade, auto-passed,
+# no picture needed), so the pipeline can be exercised on a test network's real postings.
+# Refused when chain 1, 10 or 8453 is configured.
+[test]
+admit_unmarked = false

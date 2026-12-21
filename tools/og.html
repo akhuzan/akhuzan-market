@@ -1,0 +1,21 @@
+<!doctype html>
+<!-- 站点的分享图（1200×630）：左边站标银币，右边题字。tools/og.sh 用无头 Chrome 把这一页截成 web/og.png 与 web/en/og.png -->
+<html><head><meta charset="utf-8"><style>
+html,body{margin:0;width:1200px;height:630px;background:#fff;overflow:hidden}
+body{display:grid;place-items:center;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Helvetica Neue",Arial,sans-serif}
+.row{display:flex;align-items:center;gap:72px;margin-bottom:14px}
+.coin{width:340px;height:340px;flex:none}
+.m{display:flex;flex-direction:column;gap:26px;line-height:1}
+b{font-weight:300;font-size:104px;letter-spacing:.3em;margin-right:-.3em;color:#5b6360;white-space:nowrap}
+small{font-size:50px;font-weight:600;color:#141615;white-space:nowrap;letter-spacing:.37em;margin-right:-.37em}
+.en small{font-size:40px;letter-spacing:.06em;margin-right:0}
+.en b{font-size:86px;letter-spacing:.02em;margin-right:0}
+.bar{position:fixed;left:0;right:0;bottom:0;height:14px;background:#cfe8dc}
+</style></head><body>
+<div class="row"><img class="coin" src="brand/coin-1024.png" alt=""><div class="m" id="m"><b></b><small></small></div></div><div class="bar"></div>
+<script>
+const en = location.hash === '#en';
+if (en) document.getElementById('m').className = 'm en';
+document.querySelector('b').textContent = en ? 'Akhuzan Market' : '圣山市场';
+document.querySelector('small').textContent = en ? 'USDC escrow trade' : 'USDC 担保交易';
+</script></body></html>

@@ -1,0 +1,313 @@
+#!/usr/bin/env python3
+"""referral-signer: put the market's queued referral client notes on chain with the guild's
+own Galeed, on the guild's own computer (spec/market.md section 12).
+
+The market server queues one client note per (seller key, declaration) when an item that
+names a listed referrer passes review. This script takes the queued notes from the server's
+admin listener, sends each with
+
+    galeed referral-client-add --data <guild home> --declaration <id> --client <seller key>
+
+and posts the transaction hash (or the failure) back. The guild's key never leaves this
+computer: Galeed opens it as it always does (the running desktop's credential, or the
+program key in GALEED_DESK_CLI_PASS, which Galeed reads from the environment it inherits).
+This script reads no key, prints no key and sends no key anywhere.
+
+Usage:
+
+    # 1. Open a tunnel to the server's admin listener (it listens on loopback only):
+    ssh -N -L 8751:127.0.0.1:8751 <host>
+
+    # 2. Keep the admin token in a file only you can read (chmod 600), then:
+    referral-signer --server http://127.0.0.1:8751 --token-file ~/.akhuzan-admin-token \\
+                    --data <guild Galeed home> --once
+
+    # Look first: print the commands it would run, send and post nothing.
+    referral-signer --token-file ~/.akhuzan-admin-token --data <home> --dry-run
+
+    # Keep running, every ten minutes:
+    referral-signer --token-file ~/.akhuzan-admin-token --data <home> --interval 600
+
+Options:
+
+    --server URL        the admin listener (default http://127.0.0.1:8751)
+    --token-file PATH   a file holding the admin token (required; never printed)
+    --galeed PATH       the galeed command line (default: galeed on PATH)
+    --data PATH         the guild's Galeed home, passed to galeed as --data (required)
+    --once              one round, then exit (the default)
+    --interval SECONDS  a round every so many seconds, until stopped
+    --dry-run           print the exact commands; send nothing, post nothing
+    --journal PATH      where each sent note's transaction is written before it is posted
+                        back (default ~/.akhuzan-referral-signer.jsonl): if posting fails,
+                        the next round posts the recorded hash instead of sending again
+
+Order: for one client on one chain, the note under the declaration with the higher share
+goes first (a high-share short declaration and a low-share long one: the higher must be on
+chain first). When a client's note fails, that client's remaining notes on that chain wait:
+a failed note stays failed until the operator puts it back in the queue
+(POST /admin/referrals/<id> with {"retry": true}), and lower notes wait behind it.
+
+Exit status: 0 when every note it tried went on chain (or there was nothing to do), 1 when
+any failed or the server could not be read, 2 on bad arguments.
+"""
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+
+TX_LEN = 66
+GALEED_TIMEOUT = 600
+
+
+def hex_tx(v):
+    return isinstance(v, str) and len(v) == TX_LEN and v.startswith("0x") and all(c in "0123456789abcdefABCDEF" for c in v[2:])
+
+
+def find_tx(v):
+    """The first txHash in Galeed's answer, wherever it sits."""
+    if isinstance(v, dict):
+        t = v.get("txHash")
+        if hex_tx(t):
+            return t.lower()
+        for x in v.values():
+            got = find_tx(x)
+            if got:
+                return got
+    elif isinstance(v, list):
+        for x in v:
+            got = find_tx(x)
+            if got:
+                return got
+    return None
+
+
+class Server:
+    def __init__(self, base, token):
+        self.base = base.rstrip("/")
+        self._token = token
+
+    def call(self, method, path, body=None):
+        data = None if body is None else json.dumps(body).encode()
+        req = urllib.request.Request(self.base + path, data=data, method=method)
+        req.add_header("Authorization", "Bearer " + self._token)
+        if data is not None:
+            req.add_header("Content-Type", "application/json")
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return json.loads(r.read().decode())
+        except urllib.error.HTTPError as e:
+            try:
+                msg = json.loads(e.read().decode()).get("error", {}).get("message", "")
+            except (ValueError, AttributeError):
+                msg = ""
+            raise RuntimeError("the server answered HTTP %d %s" % (e.code, plain(msg))) from None
+        except (urllib.error.URLError, OSError) as e:
+            raise RuntimeError("the server could not be reached (%s); is the ssh tunnel open?" % getattr(e, "reason", e)) from None
+
+
+ADDRESS = re.compile(r"0x[0-9a-f]{40}\Z")
+DIGEST = re.compile(r"0x[0-9a-f]{64}\Z")
+
+
+def well_formed(r):
+    """A queue row is used only in this exact shape. What the server sends becomes arguments
+    of the galeed command and lines on this terminal: nothing but hex and whole numbers
+    gets that far, whatever the server (or whoever answers in its place) says."""
+    whole = lambda v: isinstance(v, int) and not isinstance(v, bool) and 0 <= v < 2**63
+    return (
+        isinstance(r, dict)
+        and whole(r.get("id"))
+        and whole(r.get("chain"))
+        and whole(r.get("bps"))
+        and isinstance(r.get("client"), str)
+        and ADDRESS.match(r["client"]) is not None
+        and isinstance(r.get("declaration"), str)
+        and DIGEST.match(r["declaration"]) is not None
+        and r.get("status") in ("queued", "done", "failed")
+    )
+
+
+def plain(s, limit=200):
+    """Text from elsewhere, safe to print: printable characters only, cut short."""
+    return "".join(c if c.isprintable() else "?" for c in str(s))[:limit]
+
+
+def plan(rows):
+    """The queued notes to send, in order, as lists per (client, chain): highest share first.
+    A group stops at a note that is failed (it waits for the operator)."""
+    groups = {}
+    for r in rows:
+        groups.setdefault((r["client"], r["chain"]), []).append(r)
+    out = []
+    for key in sorted(groups):
+        todo = []
+        for r in sorted(groups[key], key=lambda r: (-int(r["bps"]), int(r["id"]))):
+            if r["status"] == "done":
+                continue
+            if r["status"] == "failed":
+                break
+            todo.append(r)
+        if todo:
+            out.append(todo)
+    return out
+
+
+def command(galeed, data, row):
+    return [galeed, "referral-client-add", "--data", data, "--declaration", row["declaration"], "--client", row["client"]]
+
+
+def describe(p):
+    """Galeed's answer on failure: its reason, token and detail, never more."""
+    try:
+        v = json.loads(p.stdout) if p.stdout.strip() else None
+    except ValueError:
+        v = None
+    parts = ["exit %d" % p.returncode]
+    if isinstance(v, dict):
+        for k in ("reason", "token", "detail"):
+            if isinstance(v.get(k), str) and v[k]:
+                parts.append(v[k])
+        t = find_tx(v)
+        if t:
+            parts.append("txHash %s: check this transaction before putting the note back in the queue" % t)
+    else:
+        first = (p.stderr or "").strip().splitlines()[:1]
+        if first:
+            parts.append(first[0])
+    return " ".join(parts)[:480]
+
+
+def read_journal(path):
+    """(declaration, client) -> transaction hash of notes sent from this computer."""
+    out = {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                try:
+                    v = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(v, dict) and hex_tx(v.get("tx")):
+                    out[(v.get("declaration"), v.get("client"))] = v["tx"]
+    except FileNotFoundError:
+        pass
+    return out
+
+
+def write_journal(path, row, tx):
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+    with os.fdopen(fd, "a", encoding="utf-8") as f:
+        f.write(json.dumps({"declaration": row["declaration"], "client": row["client"], "chain": row["chain"], "tx": tx}) + "\n")
+        f.flush()
+        os.fsync(f.fileno())
+
+
+def run_round(server, args):
+    got = server.call("GET", "/admin/referrals?status=all")
+    if not isinstance(got, list):
+        raise RuntimeError("the server's answer is not a list of notes")
+    rows = [r for r in got if well_formed(r)]
+    if len(rows) != len(got):
+        print("skipped %d row(s) that are not in the form of a note" % (len(got) - len(rows)), file=sys.stderr)
+    groups = plan(rows)
+    journal = read_journal(args.journal)
+    failed = 0
+    sent = 0
+    for todo in groups:
+        for row in todo:
+            known = journal.get((row["declaration"], row["client"]))
+            if known and not args.dry_run:
+                # Sent before, but the hash never reached the server: post it, do not send again.
+                server.call("POST", "/admin/referrals/%d" % row["id"], {"tx": known})
+                sent += 1
+                print("note %d: posted the transaction sent earlier, %s" % (row["id"], known))
+                continue
+            cmd = command(args.galeed, args.data, row)
+            if args.dry_run:
+                print(" ".join(cmd))
+                continue
+            try:
+                p = subprocess.run(cmd, capture_output=True, text=True, timeout=GALEED_TIMEOUT)
+                try:
+                    answer = json.loads(p.stdout) if p.stdout.strip() else None
+                except ValueError:
+                    answer = None
+                tx = find_tx(answer) if p.returncode == 0 and isinstance(answer, dict) and answer.get("ok") is True else None
+                # Galeed refuses with referral-overlap when a note already covers this client under the
+                # declaration (it adds a root-chain note again under each added chain's declaration itself).
+                covered = tx is None and "referral-overlap" in (p.stdout or "")
+                why = None if tx or covered else describe(p)
+            except (OSError, subprocess.TimeoutExpired) as e:
+                tx, covered, why = None, False, "galeed did not run: %s" % e.__class__.__name__
+            if tx is None and why is None:
+                server.call("POST", "/admin/referrals/%d" % row["id"], {"covered": True})
+                print("note %d: client %s under %s on chain %s: already covered by an earlier note" % (row["id"], row["client"], row["declaration"], row["chain"]))
+            elif tx:
+                write_journal(args.journal, row, tx)
+                server.call("POST", "/admin/referrals/%d" % row["id"], {"tx": tx})
+                sent += 1
+                print("note %d: client %s under %s on chain %s: %s" % (row["id"], row["client"], row["declaration"], row["chain"], tx))
+            else:
+                server.call("POST", "/admin/referrals/%d" % row["id"], {"error": why})
+                failed += 1
+                print("note %d: client %s under %s on chain %s FAILED: %s" % (row["id"], row["client"], row["declaration"], row["chain"], why), file=sys.stderr)
+                # The rest of this client's notes on this chain wait behind it.
+                break
+    waiting = sum(1 for r in rows if r["status"] == "failed")
+    if not args.dry_run:
+        print("sent %d, failed %d; %d note(s) failed earlier wait for the operator" % (sent, failed, waiting))
+    return failed == 0
+
+
+def main(argv):
+    ap = argparse.ArgumentParser(prog="referral-signer", description="Send the market's queued referral client notes with the guild's Galeed.")
+    ap.add_argument("--server", default="http://127.0.0.1:8751")
+    ap.add_argument("--token-file", required=True)
+    ap.add_argument("--galeed", default=None)
+    ap.add_argument("--data", required=True)
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--once", action="store_true")
+    mode.add_argument("--interval", type=int)
+    ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--journal", default="~/.akhuzan-referral-signer.jsonl")
+    args = ap.parse_args(argv)
+    args.journal = os.path.abspath(os.path.expanduser(args.journal))
+    if args.interval is not None and args.interval < 10:
+        ap.error("--interval is at least 10 seconds")
+    if not (args.server.startswith("http://") or args.server.startswith("https://")):
+        ap.error("--server is an http URL, e.g. http://127.0.0.1:8751")
+    try:
+        with open(os.path.expanduser(args.token_file), encoding="utf-8") as f:
+            token = f.read().strip()
+    except OSError as e:
+        ap.error("--token-file does not read (%s)" % e.__class__.__name__)
+    if not token:
+        ap.error("--token-file is empty")
+    args.galeed = args.galeed or shutil.which("galeed")
+    if not args.galeed:
+        ap.error("galeed is not on PATH; give --galeed")
+    args.data = os.path.abspath(os.path.expanduser(args.data))
+    server = Server(args.server, token)
+    while True:
+        try:
+            ok = run_round(server, args)
+        except RuntimeError as e:
+            print("referral-signer: %s" % e, file=sys.stderr)
+            ok = False
+        if args.interval is None:
+            return 0 if ok else 1
+        time.sleep(args.interval)
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except KeyboardInterrupt:
+        sys.exit(130)

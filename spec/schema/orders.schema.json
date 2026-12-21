@@ -1,0 +1,372 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/kaptonia/akhuzan-market/spec/schema/orders.schema.json",
+  "title": "GET /api/orders",
+  "type": "object",
+  "properties": {
+    "now": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "orders": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "order": {
+            "type": "string",
+            "pattern": "^0x[0-9a-f]{40}$"
+          },
+          "chain": {
+            "type": "integer"
+          },
+          "caseId": {
+            "type": "string",
+            "pattern": "^0x[0-9a-f]{64}$"
+          },
+          "item": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stage": {
+            "type": "integer"
+          },
+          "stages": {
+            "type": "integer"
+          },
+          "seller": {
+            "type": "string",
+            "pattern": "^0x[0-9a-f]{40}$"
+          },
+          "buyer": {
+            "type": "string",
+            "pattern": "^0x[0-9a-f]{40}$"
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          },
+          "price": {
+            "type": "string",
+            "pattern": "^[0-9]+(\\.[0-9]+)?$"
+          },
+          "termsHash": {
+            "type": "string",
+            "pattern": "^0x[0-9a-f]{64}$"
+          },
+          "status": {
+            "enum": [
+              "opened",
+              "delivered",
+              "disputed",
+              "closed"
+            ]
+          },
+          "outcome": {
+            "enum": [
+              null,
+              "refunded",
+              "released",
+              "settled",
+              "ruled",
+              "resigned",
+              "lapsed"
+            ]
+          },
+          "refundBps": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "refundCause": {
+            "enum": [
+              null,
+              0,
+              1,
+              2,
+              3,
+              4
+            ]
+          },
+          "deliverBy": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "confirmBy": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "k": {
+                  "enum": [
+                    "opened",
+                    "delivered",
+                    "confirmed",
+                    "disputed",
+                    "settled",
+                    "ruled",
+                    "resigned",
+                    "lapsed",
+                    "refunded",
+                    "closed"
+                  ]
+                },
+                "at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "tx": {
+                  "type": "string",
+                  "pattern": "^0x[0-9a-f]{64}$"
+                }
+              },
+              "required": [
+                "k",
+                "at",
+                "tx"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "reviewed": {
+            "type": "boolean"
+          },
+          "settling": {
+            "type": "boolean"
+          },
+          "nextStage": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "stage": {
+                    "type": "integer"
+                  },
+                  "payLink": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "stage",
+                  "payLink"
+                ],
+                "additionalProperties": true
+              }
+            ]
+          },
+          "ruling": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "rung": {
+                    "type": "integer"
+                  },
+                  "entryId": {
+                    "type": "string",
+                    "pattern": "^0x[0-9a-f]{64}$"
+                  },
+                  "tx": {
+                    "type": "string",
+                    "pattern": "^0x[0-9a-f]{64}$"
+                  },
+                  "at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                },
+                "required": [
+                  "rung",
+                  "entryId",
+                  "tx",
+                  "at"
+                ]
+              }
+            ]
+          },
+          "quote": {
+            "type": "boolean",
+            "description": "Opened under a quote: the item has no page in the catalog."
+          },
+          "source": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Where the seller buys it on the buyer's behalf (the block's source and source-price); null for the seller's own goods.",
+            "properties": {
+              "platform": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              },
+              "price": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^(0|[1-9][0-9]{0,8})(\\.[0-9]{1,2})?$"
+              },
+              "more": {
+                "type": "array",
+                "description": "The other links of a quote that buys several, after the first.",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "platform": {
+                      "type": "string"
+                    },
+                    "url": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "platform",
+                    "url"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "platform",
+              "url",
+              "price"
+            ]
+          },
+          "proofs": {
+            "type": "array",
+            "description": "What the seller promises to hand over, in this order.",
+            "items": {
+              "enum": [
+                "waybill",
+                "invoice",
+                "serial",
+                "record"
+              ]
+            }
+          },
+          "assurance": {
+            "enum": [
+              "own",
+              "verifiable",
+              "recorded",
+              "sourced"
+            ]
+          },
+          "ship": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "A quote sent abroad (the block's ship-to, stage, freight, weight and duty); null otherwise.",
+            "properties": {
+              "to": {
+                "type": "string",
+                "pattern": "^[A-Z]{2}$"
+              },
+              "stage": {
+                "enum": [
+                  "all",
+                  "goods",
+                  "freight"
+                ]
+              },
+              "freight": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^(0|[1-9][0-9]{0,8})(\\.[0-9]{1,2})?$"
+              },
+              "weight": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "Grams."
+              },
+              "dutyPaid": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "to",
+              "stage",
+              "freight",
+              "weight",
+              "dutyPaid"
+            ]
+          }
+        },
+        "required": [
+          "order",
+          "chain",
+          "caseId",
+          "item",
+          "title",
+          "image",
+          "stage",
+          "stages",
+          "seller",
+          "buyer",
+          "amount",
+          "price",
+          "termsHash",
+          "status",
+          "outcome",
+          "refundBps",
+          "deliverBy",
+          "confirmBy",
+          "events",
+          "reviewed",
+          "nextStage"
+        ],
+        "additionalProperties": true
+      }
+    }
+  },
+  "required": [
+    "now",
+    "orders"
+  ],
+  "additionalProperties": true
+}

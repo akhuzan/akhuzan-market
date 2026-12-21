@@ -1,0 +1,1114 @@
+//! One board posting read as an Eravon listing (spec §三 3.1), its goods text split into
+//! title, description, picture references and the market block (spec §二), and the two
+//! values derived from it: the payment link and the review key.
+
+use base64::Engine;
+use serde_json::{Map, Value};
+use std::collections::BTreeSet;
+
+use crate::consts;
+use crate::crypto::{hex_encode, sha256};
+use crate::eth::parse_address;
+use crate::num;
+
+/// A `Posted` log of the board, as stored.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Posting {
+    pub chain: u64,
+    pub block: u64,
+    pub log_index: u64,
+    pub tx: String,
+    pub poster: String,
+    /// topic2: the terms hash the seller posted under.
+    pub key: String,
+    /// topic3: sha256 of the document.
+    pub hash: String,
+    pub document: Vec<u8>,
+    pub time: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Tier {
+    pub buyer_bps: u64,
+    pub fee_bearer: u64,
+    /// The rung's `note_md`, empty when it has none.
+    pub note: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Series {
+    pub id: String,
+    pub stage: u64,
+    pub stages: u64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Image {
+    pub sha256: String,
+    pub name: String,
+}
+
+/// The `eravon.goods-refs/1` block: at most one page and the pictures, in order.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Refs {
+    pub page: Option<String>,
+    pub images: Vec<Image>,
+}
+
+/// The `akhuzan.market/1` block (spec §二).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MarketBlock {
+    pub item: String,
+    pub category: String,
+    pub sub: String,
+    pub ship_from: Option<String>,
+    /// Delivered digitally: the block says `delivery digital`.
+    pub digital: bool,
+    pub account: Option<String>,
+    pub referrer: Option<String>,
+    pub limit: Option<u64>,
+    /// Where the seller buys it on the buyer's behalf; None for the seller's own goods.
+    pub source: Option<Source>,
+    /// What the seller promises to hand over with it, from `consts::PROOFS`, in their order.
+    pub proofs: Vec<String>,
+    /// The request this posting answers: a quote for one buyer, kept out of the catalog.
+    pub quote: Option<String>,
+    /// Where a quote sends the goods abroad, and what it covers.
+    pub ship: Option<Ship>,
+}
+
+/// The `ship-to`, `stage`, `freight`, `weight` and `duty` lines of a quote (spec §二).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Ship {
+    pub to: String,
+    pub stage: String,
+    /// The freight in yuan, as written.
+    pub freight: Option<String>,
+    /// Grams.
+    pub weight: Option<u32>,
+    /// The agent pays the destination's duties; the buyer does otherwise.
+    pub duty_paid: bool,
+}
+
+/// One more link of a quote that buys several.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Link {
+    pub platform: String,
+    pub url: String,
+}
+
+/// The `source` line of a market block, with the `source-price` beside it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Source {
+    pub platform: String,
+    pub url: String,
+    /// The platform's own price in yuan, as written; for several links, their total.
+    pub price: Option<String>,
+    /// The links after the first, in the order written.
+    pub more: Vec<Link>,
+}
+
+impl MarketBlock {
+    /// How a buyer can check where the goods came from (spec §二): `verifiable` with an
+    /// invoice or a serial number promised, `recorded` with a kept record, `sourced` with a
+    /// source and neither, `own` without a source.
+    /// Goods handed over as a parcel: everything the block does not mark `delivery digital`.
+    pub fn physical(&self) -> bool {
+        !self.digital
+    }
+
+    pub fn assurance(&self) -> &'static str {
+        let has = |k: &str| self.proofs.iter().any(|p| p == k);
+        match &self.source {
+            None => "own",
+            Some(_) if has("invoice") || has("serial") => "verifiable",
+            Some(_) if has("record") => "recorded",
+            Some(_) => "sourced",
+        }
+    }
+
+    pub fn source_json(&self) -> serde_json::Value {
+        match &self.source {
+            Some(s) if s.more.is_empty() => serde_json::json!({"platform": s.platform, "url": s.url, "price": s.price}),
+            Some(s) => serde_json::json!({"platform": s.platform, "url": s.url, "price": s.price,
+                "more": s.more.iter().map(|l| serde_json::json!({"platform": l.platform, "url": l.url})).collect::<Vec<_>>()}),
+            None => serde_json::Value::Null,
+        }
+    }
+
+    pub fn ship_json(&self) -> serde_json::Value {
+        match &self.ship {
+            Some(s) => serde_json::json!({"to": s.to, "stage": s.stage, "freight": s.freight, "weight": s.weight, "dutyPaid": s.duty_paid}),
+            None => serde_json::Value::Null,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BlockFault {
+    /// No opening fence after the title line.
+    Missing,
+    /// Unclosed, a malformed line, a key twice, or a value out of form.
+    Invalid,
+    /// Well formed, with a category outside the table.
+    Category,
+}
+
+/// A posting that passes rules 1 to 6 of spec §3.1 in everything but the settlement token
+/// and the goods text being on the board; those two, the market block (rule 7) and the
+/// guild (rule 8) are recorded for the machine review codes.
+#[derive(Clone, Debug)]
+pub struct Listing {
+    pub chain: u64,
+    pub block: u64,
+    pub log_index: u64,
+    pub tx: String,
+    pub seller: String,
+    pub terms_hash: String,
+    pub hash: String,
+    pub time: i64,
+    pub token_ok: bool,
+    pub amount: String,
+    pub expiry: u64,
+    pub delivery_window: u64,
+    pub confirm_window: u64,
+    pub open_window: u64,
+    pub buyer_may_open: bool,
+    pub fund: String,
+    pub tiers: Vec<Tier>,
+    pub series: Option<Series>,
+    /// `goods_md`; None when the terms carry only `goodsHash`.
+    pub goods: Option<String>,
+    /// `0x` + sha256 of the goods text (or the terms' `goodsHash`).
+    pub goods_sha: String,
+    /// `delivery_md`; None when the terms carry only `deliveryHash`.
+    pub delivery: Option<String>,
+    pub delivery_sha: String,
+    pub guild_ok: bool,
+    /// `0x` + sha256 of the terms with what differs from chain to chain and posting to
+    /// posting taken out (`content_digest`).
+    pub content_sha: String,
+    /// No control or direction-changing character in the goods text, the delivery text or a
+    /// rung's note.
+    pub text_ok: bool,
+    pub market: Result<MarketBlock, BlockFault>,
+    pub title: String,
+    pub description: String,
+    pub refs: Refs,
+}
+
+impl Listing {
+    /// The machine review codes this posting earns (spec §六), in a fixed order.
+    pub fn codes(&self) -> Vec<&'static str> {
+        let mut out = Vec::new();
+        if self.goods.is_none() {
+            out.push("M-BLOCK");
+        } else {
+            match self.market {
+                Err(BlockFault::Missing) | Err(BlockFault::Invalid) => out.push("M-BLOCK"),
+                Err(BlockFault::Category) => out.push("M-CATEGORY"),
+                Ok(_) => {}
+            }
+        }
+        if !self.guild_ok {
+            out.push("M-GUILD");
+        }
+        if !self.token_ok {
+            out.push("M-TOKEN");
+        }
+        if !self.text_ok {
+            out.push("M-TEXT");
+        }
+        // A buyer who has paid waits no longer than three days for the case to open before
+        // the money is theirs to take back.
+        if self.open_window > consts::OPEN_WINDOW_MAX {
+            out.push("M-OPEN");
+        }
+        out
+    }
+
+    /// Fails only the market-specific rules 7 and 8: the shape the test admission takes.
+    pub fn only_unmarked(&self) -> bool {
+        self.token_ok && self.goods.is_some() && self.codes().iter().all(|c| matches!(*c, "M-BLOCK" | "M-CATEGORY" | "M-GUILD"))
+    }
+
+    pub fn stage(&self) -> u64 {
+        self.series.as_ref().map(|s| s.stage).unwrap_or(1)
+    }
+    pub fn stages(&self) -> u64 {
+        self.series.as_ref().map(|s| s.stages).unwrap_or(1)
+    }
+
+    pub fn pay_link(&self) -> String {
+        pay_link(self.chain, &self.hash, &self.tx)
+    }
+
+    /// Spec §六: what one review decision covers, across chains and stages.
+    pub fn review_key(&self, item: &str) -> String {
+        review_key(item, &self.content_sha)
+    }
+}
+
+/// sha256 over the item number, a line feed and the terms' content digest.
+pub fn review_key(item: &str, content_sha: &str) -> String {
+    sha_hex(format!("{item}\n{content_sha}").as_bytes())
+}
+
+/// What a review decision is about: the whole terms document minus the four members that
+/// differ between chains and postings of the same offer (`chainId`, `token`, `nonce`,
+/// `expiry`), with the chain number taken out of each guild pointer. Everything else a
+/// seller can write is inside, so a version that changes any of it is a new thing to review.
+pub fn content_digest(terms: &Map<String, Value>, chain: u64) -> String {
+    fn unchain(v: &mut Value, prefix: &str) {
+        match v {
+            Value::String(s) => {
+                if s.len() >= prefix.len() && s[..prefix.len()].eq_ignore_ascii_case(prefix) {
+                    *s = format!("galeed:guild:*:{}", &s[prefix.len()..]);
+                }
+            }
+            Value::Array(a) => a.iter_mut().for_each(|x| unchain(x, prefix)),
+            Value::Object(o) => o.values_mut().for_each(|x| unchain(x, prefix)),
+            _ => {}
+        }
+    }
+    let mut t = terms.clone();
+    for k in ["chainId", "token", "nonce", "expiry"] {
+        t.remove(k);
+    }
+    if let Some(g) = t.get_mut("guilds") {
+        unchain(g, &format!("galeed:guild:{chain}:"));
+    }
+    // serde_json keeps object members sorted by name, so the bytes are fixed.
+    sha_hex(&serde_json::to_vec(&Value::Object(t)).unwrap_or_default())
+}
+
+/// A character that moves the cursor, recolours or reorders the text around it: C0 and C1
+/// controls other than line feed, carriage return and tab, and the bidirectional marks,
+/// embeddings, overrides and isolates.
+pub fn unsafe_char(c: char) -> bool {
+    (c.is_control() && !matches!(c, '\n' | '\r' | '\t'))
+        || matches!(c, '\u{061C}' | '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
+}
+
+/// Text as a terminal can show it safely: every control character but the line feed, and
+/// every invisible or direction-changing one, written out as `\u{...}`.
+pub fn visible(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        if c != '\n'
+            && (c.is_control()
+                || unsafe_char(c)
+                || matches!(c, '\u{180E}' | '\u{200B}'..='\u{200D}' | '\u{2028}' | '\u{2029}' | '\u{2060}'..='\u{2064}' | '\u{FEFF}'))
+        {
+            out.push_str(&format!("\\u{{{:x}}}", c as u32));
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// `eravon://open?e=` + unpadded base64url of the canonical link (eravon.link/1 §3).
+pub fn pay_link(chain: u64, hash: &str, tx: &str) -> String {
+    let doc = format!("{{\"chainId\":{chain},\"hash\":\"{hash}\",\"tx\":\"{tx}\",\"v\":\"eravon.link/1\"}}");
+    format!("eravon://open?e={}", base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(doc.as_bytes()))
+}
+
+pub fn sha_hex(b: &[u8]) -> String {
+    format!("0x{}", hex_encode(&sha256(b)))
+}
+
+fn hex32(v: &Value) -> Option<String> {
+    let s = v.as_str()?.to_ascii_lowercase();
+    (s.len() == 66 && s.starts_with("0x") && s[2..].bytes().all(|b| b.is_ascii_hexdigit())).then_some(s)
+}
+
+fn addr(v: Option<&Value>) -> Option<String> {
+    parse_address(v?.as_str()?)
+}
+
+fn int(v: Option<&Value>) -> Option<u64> {
+    v?.as_u64()
+}
+
+/// The document inside an `eravon.terms/1` text (terms/1 §2.2): exactly one opening fence,
+/// a closing fence after it, nothing but empty lines outside.
+pub fn terms_block(md: &str) -> Result<Map<String, Value>, &'static str> {
+    let lines: Vec<&str> = md.split('\n').collect();
+    let opens: Vec<usize> = lines.iter().enumerate().filter(|(_, l)| **l == "```eravon.terms/1").map(|(i, _)| i).collect();
+    let [open] = opens[..] else {
+        return Err("terms: not exactly one ```eravon.terms/1 line");
+    };
+    let close = lines[open + 1..]
+        .iter()
+        .position(|l| *l == "```")
+        .map(|i| open + 1 + i)
+        .ok_or("terms: unclosed")?;
+    if lines[..open].iter().chain(&lines[close + 1..]).any(|l| !l.is_empty()) {
+        return Err("terms: text outside the fences");
+    }
+    match serde_json::from_str::<Value>(&lines[open + 1..close].join("\n")) {
+        Ok(Value::Object(m)) => Ok(m),
+        _ => Err("terms: the block is not a JSON object"),
+    }
+}
+
+/// Read a posting. `Err` names the first of rules 1 to 6 (other than the token and the
+/// goods text) it fails: such a posting is no listing at all.
+pub fn read(p: &Posting, usdc: &str, guild: &str) -> Result<Listing, &'static str> {
+    let doc: Value = serde_json::from_slice(&p.document).map_err(|_| "rule 1: not JSON")?;
+    let doc = doc.as_object().ok_or("rule 1: not an object")?;
+    if doc.get("v").and_then(Value::as_str) != Some("eravon.listing/1") {
+        return Err("rule 1: v is not eravon.listing/1");
+    }
+    if sha_hex(&p.document) != p.hash {
+        return Err("rule 2: sha256(document) differs from the hash topic");
+    }
+    if int(doc.get("chainId")) != Some(p.chain) {
+        return Err("rule 3: chainId");
+    }
+    if addr(doc.get("logic")).as_deref() != Some(consts::LOGIC) {
+        return Err("rule 3: logic");
+    }
+    if doc.get("proxyCodeHash").and_then(hex32).as_deref() != Some(consts::PROXY_CODE_HASH) {
+        return Err("rule 3: proxyCodeHash");
+    }
+    let token = addr(doc.get("token")).ok_or("rule 3: token is not an address")?;
+    let order = doc.get("order").and_then(Value::as_object).ok_or("rule 4: no order object")?;
+    if addr(order.get("sellerKey")).as_deref() != Some(p.poster.as_str()) {
+        return Err("rule 4: order.sellerKey is not the poster");
+    }
+    let terms = doc.get("terms").and_then(Value::as_object).ok_or("rule 4: no terms object")?;
+    if terms.get("hash").and_then(hex32).as_deref() != Some(p.key.as_str()) {
+        return Err("rule 4: terms.hash is not the key topic");
+    }
+    let md = terms.get("inline_md").and_then(Value::as_str).ok_or("rule 4: no terms.inline_md")?;
+    if sha_hex(md.as_bytes()) != p.key {
+        return Err("rule 4: sha256(terms.inline_md) differs from terms.hash");
+    }
+    let t = terms_block(md).map_err(|_| "rule 5: inline_md is not an eravon.terms/1 document")?;
+    if t.get("v").and_then(Value::as_str) != Some("eravon.terms/1") {
+        return Err("rule 5: terms v");
+    }
+    if int(t.get("chainId")) != Some(p.chain) {
+        return Err("rule 5: terms chainId");
+    }
+    if addr(t.get("sellerKey")).as_deref() != Some(p.poster.as_str()) {
+        return Err("rule 5: terms sellerKey");
+    }
+    let amount = t
+        .get("amount")
+        .and_then(Value::as_str)
+        .filter(|a| num::is_dec(a) && *a != "0")
+        .ok_or("rule 5: terms amount")?;
+    if order.get("amount").and_then(Value::as_str) != Some(amount) {
+        return Err("rule 5: order.amount differs from the terms");
+    }
+    if addr(t.get("token")).as_deref() != Some(token.as_str()) {
+        return Err("rule 5: the terms name another token than the listing");
+    }
+    // The order object is the terms' numbers drawn out (eravon.link/1 §2.2); a listing whose
+    // order disagrees with its terms binds to nothing, so the two must agree.
+    for k in [
+        "sellerPayout",
+        "sellerFund",
+        "deliveryWindow",
+        "confirmWindow",
+        "openWindow",
+        "buyerMayOpen",
+        "nonce",
+        "expiry",
+    ] {
+        let (a, b) = (order.get(k), t.get(k));
+        let same = match (a, b) {
+            (Some(Value::String(x)), Some(Value::String(y))) => x.eq_ignore_ascii_case(y),
+            (Some(x), Some(y)) => x == y,
+            _ => false,
+        };
+        if !same {
+            return Err("rule 5: the order object differs from the terms");
+        }
+    }
+    let fund = addr(t.get("sellerFund")).ok_or("rule 5: terms sellerFund")?;
+    let u32_of = |k: &str| int(t.get(k)).filter(|v| *v <= u32::MAX as u64).ok_or("rule 5: a window is not a u32");
+    let (delivery_window, confirm_window, open_window) = (u32_of("deliveryWindow")?, u32_of("confirmWindow")?, u32_of("openWindow")?);
+    let buyer_may_open = t.get("buyerMayOpen").and_then(Value::as_bool).ok_or("rule 5: buyerMayOpen")?;
+    let expiry = int(t.get("expiry")).ok_or("rule 5: expiry")?;
+    let ladder = t.get("ladder").and_then(Value::as_array).ok_or("rule 5: ladder")?;
+    if !(2..=16).contains(&ladder.len()) {
+        return Err("rule 5: the ladder has not 2 to 16 rungs");
+    }
+    let mut tiers = Vec::with_capacity(ladder.len());
+    for r in ladder {
+        let buyer_bps = int(r.get("buyerBps")).filter(|v| *v <= 10_000).ok_or("rule 5: a rung's buyerBps")?;
+        let fee_bearer = int(r.get("feeBearer")).filter(|v| *v <= 2).ok_or("rule 5: a rung's feeBearer")?;
+        let note = match r.get("note_md") {
+            None => String::new(),
+            Some(Value::String(s)) => s.clone(),
+            Some(_) => return Err("rule 5: a rung's note_md"),
+        };
+        tiers.push(Tier { buyer_bps, fee_bearer, note });
+    }
+    let order_ladder = order.get("ladder").and_then(Value::as_array).ok_or("rule 5: order.ladder")?;
+    let same_ladder = order_ladder.len() == tiers.len()
+        && order_ladder
+            .iter()
+            .zip(&tiers)
+            .all(|(o, t)| int(o.get("buyerBps")) == Some(t.buyer_bps) && int(o.get("feeBearer")) == Some(t.fee_bearer));
+    if !same_ladder {
+        return Err("rule 5: order.ladder differs from the terms");
+    }
+    let series = match t.get("series") {
+        None => None,
+        Some(s) => {
+            let id = s.get("id").and_then(hex32).ok_or("rule 5: series.id")?;
+            let stage = int(s.get("stage")).filter(|v| *v >= 1).ok_or("rule 5: series.stage")?;
+            let stages = int(s.get("stages")).filter(|v| *v >= stage).ok_or("rule 5: series.stages")?;
+            Some(Series { id, stage, stages })
+        }
+    };
+    let (goods, goods_sha) = match (t.get("goods_md"), t.get("goodsHash")) {
+        (Some(Value::String(g)), None) => (Some(g.clone()), sha_hex(g.as_bytes())),
+        (None, Some(h)) => (None, hex32(h).ok_or("rule 5: goodsHash")?),
+        _ => return Err("rule 5: not exactly one of goods_md and goodsHash"),
+    };
+    let (delivery, delivery_sha) = match (t.get("delivery_md"), t.get("deliveryHash")) {
+        (Some(Value::String(d)), None) => (Some(d.clone()), sha_hex(d.as_bytes())),
+        (None, Some(h)) => (None, hex32(h).ok_or("rule 5: deliveryHash")?),
+        _ => return Err("rule 5: not exactly one of delivery_md and deliveryHash"),
+    };
+    let pointer = format!("galeed:guild:{}:{guild}", p.chain);
+    let guild_ok = t.get("guilds").and_then(Value::as_array).is_some_and(|gs| {
+        gs.iter()
+            .any(|g| g.get("pointer").and_then(Value::as_str).is_some_and(|x| x.eq_ignore_ascii_case(&pointer)))
+    });
+    let (market, title, description, refs) = match &goods {
+        Some(g) => {
+            let (title, description, refs) = split_goods(g);
+            (market_block(g), title, description, refs)
+        }
+        None => (Err(BlockFault::Missing), String::new(), String::new(), Refs::default()),
+    };
+    let text_ok = !goods
+        .iter()
+        .chain(delivery.iter())
+        .map(String::as_str)
+        .chain(tiers.iter().map(|t| t.note.as_str()))
+        .any(|s| s.chars().any(unsafe_char));
+    Ok(Listing {
+        chain: p.chain,
+        block: p.block,
+        log_index: p.log_index,
+        tx: p.tx.clone(),
+        seller: p.poster.clone(),
+        terms_hash: p.key.clone(),
+        hash: p.hash.clone(),
+        time: p.time,
+        token_ok: token == usdc,
+        amount: amount.to_string(),
+        expiry,
+        delivery_window,
+        confirm_window,
+        open_window,
+        buyer_may_open,
+        fund,
+        tiers,
+        series,
+        goods,
+        goods_sha,
+        delivery,
+        delivery_sha,
+        guild_ok,
+        content_sha: content_digest(&t, p.chain),
+        text_ok,
+        market,
+        title,
+        description,
+        refs,
+    })
+}
+
+const REFS_FENCE: &str = "```eravon.goods-refs/1";
+
+/// Eravon's reading of the picture block (eravon-goods `refs::read`): the last opening
+/// fence, closed, nothing but blank lines after it, every inner line `page <url>` (once)
+/// or `image <64 hex> <name>`. Anything else leaves the whole text as body and no refs.
+pub fn read_refs(text: &str) -> (String, Refs) {
+    let plain = || (text.to_string(), Refs::default());
+    let lines: Vec<&str> = text.split('\n').collect();
+    let Some(open) = lines.iter().rposition(|l| *l == REFS_FENCE) else {
+        return plain();
+    };
+    let mut refs = Refs::default();
+    let mut close = None;
+    for (i, l) in lines.iter().enumerate().skip(open + 1) {
+        if *l == "```" {
+            close = Some(i);
+            break;
+        }
+        if l.is_empty() {
+            continue;
+        }
+        if let Some(rest) = l.strip_prefix("page ") {
+            if refs.page.is_some() || rest.is_empty() || rest.chars().any(char::is_whitespace) {
+                return plain();
+            }
+            refs.page = Some(rest.to_string());
+        } else if let Some(rest) = l.strip_prefix("image ") {
+            let Some((digest, name)) = rest.split_once(' ') else {
+                return plain();
+            };
+            let digest_ok = digest.len() == 64 && digest.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
+            if !digest_ok || name.trim().is_empty() {
+                return plain();
+            }
+            refs.images.push(Image {
+                sha256: digest.to_string(),
+                name: name.to_string(),
+            });
+        } else {
+            return plain();
+        }
+    }
+    let Some(close) = close else {
+        return plain();
+    };
+    if lines.iter().skip(close + 1).any(|l| !l.trim().is_empty()) {
+        return plain();
+    }
+    (lines[..open].join("\n").trim_end().to_string(), refs)
+}
+
+/// The lines of the first market block after the title line: (opening, closing) indexes,
+/// closing None when unclosed.
+fn market_span(lines: &[&str]) -> Option<(usize, Option<usize>)> {
+    let open = lines.iter().skip(1).position(|l| *l == consts::MARKET_FENCE)? + 1;
+    let close = lines[open + 1..].iter().position(|l| *l == "```").map(|i| open + 1 + i);
+    Some((open, close))
+}
+
+/// Title (the first line, trimmed), description (the rest without the market block and the
+/// picture block, trimmed) and the picture references.
+pub fn split_goods(goods: &str) -> (String, String, Refs) {
+    let title = goods.split('\n').next().unwrap_or("").trim().to_string();
+    let (body, refs) = read_refs(goods);
+    let lines: Vec<&str> = body.split('\n').collect();
+    let mut keep: Vec<&str> = Vec::new();
+    let span = market_span(&lines).and_then(|(o, c)| c.map(|c| (o, c)));
+    for (i, l) in lines.iter().enumerate().skip(1) {
+        if span.is_some_and(|(o, c)| i >= o && i <= c) {
+            continue;
+        }
+        keep.push(l);
+    }
+    (title, keep.join("\n").trim().to_string(), refs)
+}
+
+pub fn item_ok(s: &str) -> bool {
+    (8..=32).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+}
+
+/// The market block of a goods text (spec §二).
+pub fn market_block(goods: &str) -> Result<MarketBlock, BlockFault> {
+    let lines: Vec<&str> = goods.split('\n').collect();
+    let (open, close) = market_span(&lines).ok_or(BlockFault::Missing)?;
+    let close = close.ok_or(BlockFault::Invalid)?;
+    let mut seen = BTreeSet::new();
+    let mut kv: Vec<(&str, &str)> = Vec::new();
+    for l in &lines[open + 1..close] {
+        if l.trim().is_empty() {
+            continue;
+        }
+        let (k, v) = l.split_once(' ').ok_or(BlockFault::Invalid)?;
+        // `source` may repeat: a quote for several links names each.
+        if k.is_empty() || v.is_empty() || (k != "source" && !seen.insert(k)) {
+            return Err(BlockFault::Invalid);
+        }
+        kv.push((k, v));
+    }
+    let get = |k: &str| kv.iter().find(|(x, _)| *x == k).map(|(_, v)| *v);
+    let item = get("item").filter(|v| item_ok(v)).ok_or(BlockFault::Invalid)?;
+    let (category, sub) = get("category").and_then(|v| v.split_once('/')).ok_or(BlockFault::Invalid)?;
+    let ship_from = match get("ship-from") {
+        Some(v) if !consts::place_ok(v) => return Err(BlockFault::Invalid),
+        v => v.map(str::to_string),
+    };
+    let digital = match get("delivery") {
+        None => false,
+        Some("digital") => true,
+        Some(_) => return Err(BlockFault::Invalid),
+    };
+    let address = |k: &str| -> Result<Option<String>, BlockFault> {
+        match get(k) {
+            None => Ok(None),
+            Some(v) => parse_address(v).map(Some).ok_or(BlockFault::Invalid),
+        }
+    };
+    let account = address("account")?;
+    let referrer = address("referrer")?;
+    let limit = match get("limit") {
+        None => None,
+        Some(v) => {
+            let ok = v.bytes().all(|b| b.is_ascii_digit()) && !v.starts_with('0');
+            Some(v.parse::<u32>().ok().filter(|_| ok).ok_or(BlockFault::Invalid)? as u64)
+        }
+    };
+    let quote = match get("quote") {
+        None => None,
+        Some(v) if (16..=32).contains(&v.len()) && v.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit()) => Some(v.to_string()),
+        Some(_) => return Err(BlockFault::Invalid),
+    };
+    // Links of printable ASCII to the platform named, at most 300 bytes each; more than one
+    // only in a quote.
+    let mut links = Vec::new();
+    for (k, v) in &kv {
+        if *k != "source" {
+            continue;
+        }
+        let (platform, url) = v.split_once(' ').ok_or(BlockFault::Invalid)?;
+        let ok = url.len() <= 300 && url.bytes().all(|b| b.is_ascii_graphic()) && consts::platform_of(url).is_some_and(|p| p.id == platform);
+        if !ok {
+            return Err(BlockFault::Invalid);
+        }
+        links.push(Link {
+            platform: platform.to_string(),
+            url: url.to_string(),
+        });
+    }
+    if links.len() > consts::SOURCES_MAX || (links.len() > 1 && quote.is_none()) {
+        return Err(BlockFault::Invalid);
+    }
+    let price = match get("source-price") {
+        None => None,
+        Some(v) if !links.is_empty() && yuan_ok(v) => Some(v.to_string()),
+        Some(_) => return Err(BlockFault::Invalid),
+    };
+    // A quote sent abroad: the goods and freight at one price (`all`, the default), the goods
+    // to the agent's warehouse (`goods`), or the freight once they are packed (`freight`).
+    let ship = match get("ship-to") {
+        None if ["stage", "freight", "weight", "duty"].iter().any(|k| get(k).is_some()) => return Err(BlockFault::Invalid),
+        None => None,
+        Some(to) => {
+            if quote.is_none() || !consts::country_ok(to) {
+                return Err(BlockFault::Invalid);
+            }
+            let stage = get("stage").unwrap_or("all");
+            let freight = match get("freight") {
+                None => None,
+                Some(v) if yuan_ok(v) => Some(v.to_string()),
+                Some(_) => return Err(BlockFault::Invalid),
+            };
+            let weight = match get("weight") {
+                None => None,
+                Some(v) => {
+                    let ok = v.bytes().all(|b| b.is_ascii_digit()) && !v.starts_with('0') && v.len() <= 7;
+                    Some(v.parse::<u32>().ok().filter(|_| ok).ok_or(BlockFault::Invalid)?)
+                }
+            };
+            let duty_paid = match get("duty") {
+                None => false,
+                Some("paid") => true,
+                Some(_) => return Err(BlockFault::Invalid),
+            };
+            let fits = match stage {
+                "all" => !links.is_empty() && freight.is_some(),
+                "goods" => !links.is_empty() && freight.is_none() && weight.is_none() && !duty_paid,
+                "freight" => links.is_empty() && freight.is_some(),
+                _ => false,
+            };
+            if !fits {
+                return Err(BlockFault::Invalid);
+            }
+            Some(Ship {
+                to: to.to_string(),
+                stage: stage.to_string(),
+                freight,
+                weight,
+                duty_paid,
+            })
+        }
+    };
+    // Goods bought for the buyer, at home or sent abroad, name no origin of their own.
+    if ship_from.is_some() && (!links.is_empty() || ship.is_some()) {
+        return Err(BlockFault::Invalid);
+    }
+    // A digital delivery is sent from nowhere, bought on no platform, and sent to no country.
+    if digital && (ship_from.is_some() || !links.is_empty() || ship.is_some()) {
+        return Err(BlockFault::Invalid);
+    }
+    // Proofs come with goods bought elsewhere, or with the parcel a freight quote sends.
+    let freight_only = ship.as_ref().is_some_and(|s| s.stage == "freight");
+    let proofs = match get("proof") {
+        None => Vec::new(),
+        Some(v) => {
+            let named: Vec<&str> = v.split(' ').collect();
+            let distinct: BTreeSet<&str> = named.iter().copied().collect();
+            if (links.is_empty() && !freight_only) || distinct.len() != named.len() || named.iter().any(|k| !consts::PROOFS.contains(k)) {
+                return Err(BlockFault::Invalid);
+            }
+            consts::PROOFS.iter().filter(|k| distinct.contains(*k)).map(|k| k.to_string()).collect()
+        }
+    };
+    if !consts::category_ok(category, sub) {
+        return Err(BlockFault::Category);
+    }
+    Ok(MarketBlock {
+        item: item.to_string(),
+        category: category.to_string(),
+        sub: sub.to_string(),
+        ship_from,
+        digital,
+        account,
+        referrer,
+        limit,
+        source: {
+            let mut it = links.into_iter();
+            it.next().map(|first| Source {
+                platform: first.platform,
+                url: first.url,
+                price,
+                more: it.collect(),
+            })
+        },
+        proofs,
+        quote,
+        ship,
+    })
+}
+
+/// Yuan with at most two decimals, written without padding.
+fn yuan_ok(v: &str) -> bool {
+    let (whole, frac) = v.split_once('.').unwrap_or((v, ""));
+    (1..=9).contains(&whole.len())
+        && whole.bytes().all(|b| b.is_ascii_digit())
+        && (whole == "0" || !whole.starts_with('0'))
+        && frac.len() <= 2
+        && frac.bytes().all(|b| b.is_ascii_digit())
+        && (v.contains('.') == !frac.is_empty())
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use super::*;
+    use serde_json::json;
+
+    /// The two readers of a goods text (this one and web/verify.js) agree on white space:
+    /// U+FEFF is not white space, U+0085 is.
+    #[test]
+    fn white_space_is_unicode_white_space() {
+        let sha = "ab".repeat(32);
+        let with = |tail: &str| format!("标题\n\n正文\n\n```eravon.goods-refs/1\nimage {sha} a.jpg\n```\n{tail}");
+        let (_, desc, refs) = split_goods(&with("\u{feff}"));
+        assert!(refs.images.is_empty() && desc.ends_with('\u{feff}'));
+        let (_, desc, refs) = split_goods(&with("\u{85} \n"));
+        assert_eq!((desc.as_str(), refs.images.len()), ("正文", 1));
+    }
+
+    #[test]
+    fn content_digest_covers_what_a_seller_writes() {
+        let t = |v: Value| v.as_object().unwrap().clone();
+        let base = json!({"amount": "1", "chainId": 1, "token": "0xaa", "nonce": 1, "expiry": 9, "deliveryWindow": 5,
+            "guilds": [{"pointer": "galeed:guild:1:0xabc"}], "ladder": [{"buyerBps": 0, "note_md": "a"}]});
+        let d = content_digest(&t(base.clone()), 1);
+        // Another chain, token, nonce and expiry: the same content.
+        let mut other = base.clone();
+        other["chainId"] = json!(10);
+        other["token"] = json!("0xbb");
+        other["nonce"] = json!(7);
+        other["expiry"] = json!(99);
+        other["guilds"][0]["pointer"] = json!("galeed:guild:10:0xabc");
+        assert_eq!(content_digest(&t(other), 10), d);
+        // Anything else is new content.
+        for (k, v) in [
+            ("deliveryWindow", json!(6)),
+            ("amount", json!("2")),
+            ("sellerPayout", json!("0x01")),
+            ("buyerMayOpen", json!(false)),
+        ] {
+            let mut c = base.clone();
+            c[k] = v;
+            assert_ne!(content_digest(&t(c), 1), d, "{k}");
+        }
+        let mut c = base.clone();
+        c["ladder"][0]["note_md"] = json!("b");
+        assert_ne!(content_digest(&t(c), 1), d);
+        let mut c = base.clone();
+        c["guilds"][0]["pointer"] = json!("galeed:guild:1:0xdef");
+        assert_ne!(content_digest(&t(c), 1), d);
+    }
+
+    const H1: &str = "cee92b3792354def8ff020d77c7496d9615c3193bd7f9e12a5d508ddc01e5173";
+
+    fn block(body: &str) -> String {
+        format!("标题\n\n正文\n\n```akhuzan.market/1\n{body}\n```")
+    }
+
+    #[test]
+    fn market_block_reads() {
+        let b = market_block(&block(
+            "item k3f9x2ab\ncategory electronics/audio\nship-from CN-SH\n\naccount 0x1111111111111111111111111111111111111111\nlimit 20\nfuture x y",
+        ))
+        .unwrap();
+        assert_eq!(b.item, "k3f9x2ab");
+        assert_eq!((b.category.as_str(), b.sub.as_str()), ("electronics", "audio"));
+        assert_eq!(b.ship_from.as_deref(), Some("CN-SH"));
+        assert_eq!(b.account.as_deref(), Some("0x1111111111111111111111111111111111111111"));
+        assert_eq!(b.limit, Some(20));
+        assert_eq!(b.referrer, None);
+    }
+
+    #[test]
+    fn market_block_faults() {
+        assert_eq!(market_block("标题\n正文"), Err(BlockFault::Missing));
+        // The title line is never a block.
+        assert_eq!(
+            market_block("```akhuzan.market/1\nitem abcdefgh\ncategory books/book\n```"),
+            Err(BlockFault::Missing)
+        );
+        assert_eq!(
+            market_block("t\n```akhuzan.market/1\nitem abcdefgh\ncategory books/book"),
+            Err(BlockFault::Invalid)
+        );
+        for body in [
+            "item abcdefgh\ncategory books/book\nitem abcdefgi",
+            "item abcdefgh\ncategory books/book\nfuture a\nfuture b",
+            "item abcdefg\ncategory books/book",
+            "item ABCDEFGH\ncategory books/book",
+            "category books/book",
+            "item abcdefgh",
+            "item abcdefgh\ncategory books",
+            "item abcdefgh\ncategory books/book\nlimit 0",
+            "item abcdefgh\ncategory books/book\nlimit 012",
+            "item abcdefgh\ncategory books/book\nlimit -1",
+            "item abcdefgh\ncategory books/book\naccount 0x123",
+            "item abcdefgh\ncategory books/book\nitem",
+            "item abcdefgh\ncategory books/book\nnovalue",
+        ] {
+            assert_eq!(market_block(&block(body)), Err(BlockFault::Invalid), "{body}");
+        }
+        // Source, its price, the proofs promised and a quote's request.
+        let b = market_block(&block(
+            "item abcdefgh\ncategory electronics/audio\nsource jd https://item.jd.com/100012043978.html\nsource-price 1899\nproof serial waybill invoice\nquote 0123456789abcdef",
+        ))
+        .unwrap();
+        assert!(b.physical() && b.ship_from.is_none());
+        // Bought for the buyer or sent abroad: no origin line.
+        for body in [
+            "item abcdefgh\ncategory electronics/audio\nship-from CN-ZJ\nsource jd https://item.jd.com/1.html\nproof waybill",
+            "item abcdefgh\ncategory services/shipping\nship-from CN-ZJ\nproof waybill\nquote 0123456789abcdef\nship-to US\nstage freight\nfreight 260",
+        ] {
+            assert_eq!(market_block(&block(body)), Err(BlockFault::Invalid), "{body}");
+        }
+        // Digital only when the block says so; an origin is a country or a province, or left out.
+        assert!(market_block(&block("item abcdefgh\ncategory services/dev")).unwrap().physical());
+        assert!(!market_block(&block("item abcdefgh\ncategory services/dev\ndelivery digital"))
+            .unwrap()
+            .physical());
+        for from in ["CN-SH", "CN", "JP", "HK"] {
+            let b = market_block(&block(&format!("item abcdefgh\ncategory books/book\nship-from {from}"))).unwrap();
+            assert!(b.physical() && b.ship_from.as_deref() == Some(from));
+        }
+        for body in [
+            "item abcdefgh\ncategory books/book\nship-from 上海",
+            "item abcdefgh\ncategory books/book\nship-from CN-XX",
+            "item abcdefgh\ncategory books/book\nship-from jp",
+            "item abcdefgh\ncategory books/book\nship-from JPN",
+            "item abcdefgh\ncategory books/book\ndelivery physical",
+            "item abcdefgh\ncategory books/book\ndelivery digital\nship-from CN-SH",
+            "item abcdefgh\ncategory books/book\ndelivery digital\nsource jd https://item.jd.com/1.html\nproof waybill",
+        ] {
+            assert_eq!(market_block(&block(body)), Err(BlockFault::Invalid), "{body}");
+        }
+        let src = b.source.clone().unwrap();
+        assert_eq!(
+            (src.platform.as_str(), src.url.as_str(), src.price.as_deref()),
+            ("jd", "https://item.jd.com/100012043978.html", Some("1899"))
+        );
+        assert_eq!(
+            (b.proofs.join(" "), b.quote.as_deref(), b.assurance()),
+            ("waybill invoice serial".to_string(), Some("0123456789abcdef"), "verifiable")
+        );
+        let tier = |x: &str| market_block(&block(&format!("item abcdefgh\ncategory books/book{x}"))).map(|b| b.assurance());
+        assert_eq!(tier(""), Ok("own"));
+        assert_eq!(tier("\nsource xianyu https://www.goofish.com/item?id=1\nproof waybill record"), Ok("recorded"));
+        assert_eq!(tier("\nsource other https://shop.example.cn/p/1\nproof waybill"), Ok("sourced"));
+        assert_eq!(tier("\nsource other https://shop.example.cn/p/1\nsource-price 0.5"), Ok("sourced"));
+        for bad in [
+            "source jd https://item.taobao.com/item.htm?id=1",
+            "source other https://item.jd.com/1.html",
+            "source nowhere https://shop.example.cn/p/1",
+            "source jd item.jd.com/1.html",
+            "source jd https://item.jd.com/1.html extra",
+            "source jd https://item.jd.com/商品",
+            "source-price 10",
+            "proof waybill",
+            "source jd https://item.jd.com/1.html\nsource-price 01",
+            "source jd https://item.jd.com/1.html\nsource-price 1.234",
+            "source jd https://item.jd.com/1.html\nsource-price 1.",
+            "source jd https://item.jd.com/1.html\nsource-price -1",
+            "source jd https://item.jd.com/1.html\nproof waybill waybill",
+            "source jd https://item.jd.com/1.html\nproof receipt",
+            "quote short",
+            "quote 0123456789ABCDEF",
+        ] {
+            assert_eq!(
+                market_block(&block(&format!("item abcdefgh\ncategory books/book\n{bad}"))),
+                Err(BlockFault::Invalid),
+                "{bad}"
+            );
+        }
+        // Quotes sent abroad: several links, and what the quote covers.
+        let q = "item abcdefgh\ncategory electronics/audio\nquote 0123456789abcdef";
+        let one = |x: &str| market_block(&block(&format!("{q}\n{x}")));
+        let b = one("source jd https://item.jd.com/1.html\nsource weidian https://weidian.com/item.html?itemID=2\nsource-price 300.5\nship-to US\nstage goods\nproof waybill").unwrap();
+        let src = b.source.clone().unwrap();
+        assert_eq!(
+            (src.platform.as_str(), src.price.as_deref(), src.more.len(), src.more[0].platform.as_str()),
+            ("jd", Some("300.5"), 1, "weidian")
+        );
+        assert_eq!(
+            b.ship_json(),
+            json!({"to": "US", "stage": "goods", "freight": null, "weight": null, "dutyPaid": false})
+        );
+        assert_eq!(
+            b.source_json()["more"],
+            json!([{"platform": "weidian", "url": "https://weidian.com/item.html?itemID=2"}])
+        );
+        let b = one("ship-to DE\nstage freight\nfreight 260\nweight 2400\nduty paid\nproof waybill").unwrap();
+        assert_eq!(
+            (b.source.is_none(), b.proofs.clone(), b.assurance()),
+            (true, vec!["waybill".to_string()], "own")
+        );
+        assert_eq!(
+            b.ship_json(),
+            json!({"to": "DE", "stage": "freight", "freight": "260", "weight": 2400, "dutyPaid": true})
+        );
+        let b = one("source xianyu https://www.goofish.com/item?id=1\nship-to GB\nfreight 180.25").unwrap();
+        assert_eq!(b.ship.as_ref().map(|s| (s.stage.as_str(), s.freight.as_deref())), Some(("all", Some("180.25"))));
+        assert_eq!(market_block(&block(&format!("{q}\nsource jd https://item.jd.com/1.html"))).unwrap().ship, None);
+        let many = (0..11)
+            .map(|i| format!("source jd https://item.jd.com/{i}.html"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        for bad in [
+            "source jd https://item.jd.com/1.html\nship-to US",
+            "source jd https://item.jd.com/1.html\nship-to CN\nfreight 1",
+            "source jd https://item.jd.com/1.html\nship-to us\nfreight 1",
+            "source jd https://item.jd.com/1.html\nship-to USA\nfreight 1",
+            "source jd https://item.jd.com/1.html\nship-to US\nstage goods\nfreight 1",
+            "source jd https://item.jd.com/1.html\nship-to US\nstage goods\nweight 100",
+            "source jd https://item.jd.com/1.html\nship-to US\nstage goods\nduty paid",
+            "source jd https://item.jd.com/1.html\nship-to US\nstage freight\nfreight 1",
+            "ship-to US\nstage freight",
+            "ship-to US\nstage ship\nfreight 1",
+            "ship-to US\nstage freight\nfreight 1\nweight 0",
+            "ship-to US\nstage freight\nfreight 1\nweight 12345678",
+            "ship-to US\nstage freight\nfreight 1\nduty yes",
+            "ship-to US\nstage freight\nfreight 1.234",
+            "source jd https://item.jd.com/1.html\nstage goods",
+            "freight 1",
+            &many,
+        ] {
+            assert_eq!(one(bad), Err(BlockFault::Invalid), "{bad}");
+        }
+        // Several links, and abroad, only in a quote.
+        for bad in [
+            "source jd https://item.jd.com/1.html\nsource jd https://item.jd.com/2.html",
+            "source jd https://item.jd.com/1.html\nship-to US\nfreight 1",
+        ] {
+            assert_eq!(
+                market_block(&block(&format!("item abcdefgh\ncategory books/book\n{bad}"))),
+                Err(BlockFault::Invalid),
+                "{bad}"
+            );
+        }
+        let long = format!("item abcdefgh\ncategory books/book\nship-from {}", "长".repeat(41));
+        assert_eq!(market_block(&block(&long)), Err(BlockFault::Invalid));
+        assert_eq!(market_block(&block("item abcdefgh\ncategory books/audio")), Err(BlockFault::Category));
+        // A malformed field outranks an unknown category.
+        assert_eq!(market_block(&block("item abc\ncategory books/audio")), Err(BlockFault::Invalid));
+        // Carriage returns are bytes of their line: a CRLF text has no fence.
+        assert_eq!(
+            market_block("t\r\n```akhuzan.market/1\r\nitem abcdefgh\r\ncategory books/book\r\n```"),
+            Err(BlockFault::Missing)
+        );
+        // The first block counts.
+        let two = "t\n```akhuzan.market/1\nitem abcdefgh\ncategory books/book\n```\n```akhuzan.market/1\nitem zzzzzzzz\ncategory books/book\n```";
+        assert_eq!(market_block(two).unwrap().item, "abcdefgh");
+    }
+
+    #[test]
+    fn goods_split() {
+        let g = format!(
+            "  海报一张 \n\n一张 A2 海报\n\n```akhuzan.market/1\nitem abcdefgh\ncategory books/book\n```\n\n第二段\n\n```eravon.goods-refs/1\npage https://a.example\nimage {H1} 正面 图.jpg\n```\n"
+        );
+        let (t, d, r) = split_goods(&g);
+        assert_eq!(t, "海报一张");
+        assert_eq!(d, "一张 A2 海报\n\n\n第二段");
+        assert_eq!(r.page.as_deref(), Some("https://a.example"));
+        assert_eq!(
+            r.images,
+            vec![Image {
+                sha256: H1.into(),
+                name: "正面 图.jpg".into()
+            }]
+        );
+        // A market block after the picture block makes the picture block not the last one.
+        let after = format!("t\n\n```eravon.goods-refs/1\nimage {H1} a.jpg\n```\n```akhuzan.market/1\nitem abcdefgh\ncategory books/book\n```");
+        let (_, d, r) = split_goods(&after);
+        assert!(r.images.is_empty());
+        assert!(d.starts_with("```eravon.goods-refs/1"));
+        assert_eq!(market_block(&after).unwrap().item, "abcdefgh");
+        // CRLF: neither block reads, the text stays whole.
+        let crlf = format!("t\r\n```eravon.goods-refs/1\r\nimage {H1} a.jpg\r\n```");
+        assert!(split_goods(&crlf).2.images.is_empty());
+        // An unclosed market block is left in the description.
+        let (_, d, _) = split_goods("t\nx\n```akhuzan.market/1\nitem abcdefgh");
+        assert_eq!(d, "x\n```akhuzan.market/1\nitem abcdefgh");
+    }
+
+    #[test]
+    fn refs_like_eravon() {
+        for t in [
+            format!("x\n\n{REFS_FENCE}\npage https://a.example\npage https://b.example\n```"),
+            format!("{REFS_FENCE}\nimage {} a.png\n```", &H1[..63]),
+            format!("{REFS_FENCE}\nimage {H1}\n```"),
+            format!("{REFS_FENCE}\nimage {H1}  \n```"),
+            format!("{REFS_FENCE}\nlink https://a\n```"),
+            format!("a\n{REFS_FENCE}\npage https://a"),
+            format!("{REFS_FENCE}\npage https://a\n```\nmore"),
+            format!("{REFS_FENCE}\npage https://a b\n```"),
+            format!("{REFS_FENCE}\nimage {} a.png\n```", H1.to_ascii_uppercase()),
+        ] {
+            assert_eq!(read_refs(&t), (t.clone(), Refs::default()), "{t}");
+        }
+        let ok = "```eravon.goods-refs/1\n\npage https://a.example\n\n```\n\n";
+        assert_eq!(read_refs(ok).1.page.as_deref(), Some("https://a.example"));
+    }
+
+    #[test]
+    fn link_matches_the_sample_and_eravon() {
+        // sample/gen.py builds the same canonical JSON with Python's json.dumps(sort_keys).
+        let l = pay_link(
+            8453,
+            "0x20d29368dc2e8d3932d1aa8b1475297d07e85ba2e98172f16cfdcad9188c7a16",
+            "0xa4dd4eb3768a000d2fb2b750b686b44b67b1fbbba6f93443fd909827a9853371",
+        );
+        assert_eq!(
+            l,
+            "eravon://open?e=eyJjaGFpbklkIjo4NDUzLCJoYXNoIjoiMHgyMGQyOTM2OGRjMmU4ZDM5MzJkMWFhOGIxNDc1Mjk3ZDA3ZTg1YmEyZTk4MTcyZjE2Y2ZkY2FkOTE4OGM3YTE2IiwidHgiOiIweGE0ZGQ0ZWIzNzY4YTAwMGQyZmIyYjc1MGI2ODZiNDRiNjdiMWZiYmJhNmY5MzQ0M2ZkOTA5ODI3YTk4NTMzNzEiLCJ2IjoiZXJhdm9uLmxpbmsvMSJ9"
+        );
+        assert_eq!(l.matches('=').count(), 1);
+    }
+
+    #[test]
+    fn terms_fences() {
+        assert!(terms_block("```eravon.terms/1\n{\"v\":1}\n```\n").is_ok());
+        assert!(terms_block("\n```eravon.terms/1\n{}\n```").is_ok());
+        assert!(terms_block("x\n```eravon.terms/1\n{}\n```").is_err());
+        assert!(terms_block("```eravon.terms/1\n{}\n```\nx").is_err());
+        assert!(terms_block("```eravon.terms/1\n{}\n```\n```eravon.terms/1\n").is_err());
+        assert!(terms_block("```eravon.terms/1\r\n{}\r\n```").is_err());
+        assert!(terms_block("```eravon.terms/1\n[]\n```").is_err());
+    }
+}

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Terms and privacy · Akhuzan Market</title><meta name="description" content="Pay in USDC. Each order’s money sits in its own contract, and disputes are decided under a published covenant.">
+<script type="speculationrules">{"prerender":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/api/*"}},{"not":{"href_matches":"/paid.html*"}},{"not":{"selector_matches":"[target=_blank],[download],[rel~=nofollow]"}}]},"eagerness":"moderate"}]}</script>
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141615" media="(prefers-color-scheme: dark)">
+<link rel="alternate" hreflang="zh-CN" href="../legal.html"><link rel="alternate" hreflang="en" href="legal.html">
+<link rel="icon" href="../favicon.ico" sizes="48x48"><link rel="icon" type="image/png" href="../icon-32.png" sizes="32x32"><link rel="apple-touch-icon" href="../icon-180.png"><link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="../style.css">
+</head><body data-page="legal" data-zone="buyer" data-root="../" data-t-feed="Home" data-t-cat="Categories" data-t-msgs="Messages" data-t-orders="Orders" data-t-me="Me">
+<div class="sample" hidden></div>
+<header class="top"><div class="wrap">
+<a class="brand" href="index.html"><b>Akhuzan Market</b><small>USDC escrow trade</small></a>
+<form class="search" role="search" action="list.html" autocomplete="off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input name="q" type="search" placeholder="Search items or shops" aria-label="Search" enterkeyhint="search"><button class="sbtn" type="submit">Search</button><div class="suggest" role="listbox" hidden></div></form>
+<nav class="nav"><a href="agents.html"><span>Agents</span></a><a href="category.html"><span>Goods</span></a><a href="start.html"><span>Guide</span></a><a href="messages.html" class="only" aria-label="Messages" title="Messages"><span class="ti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M4.5 5.5h15v11h-8.2L7 20v-3.5H4.5z"/></svg><i class="unread dot" hidden></i></span></a><div class="acctwrap"><a href="me.html" class="acct" aria-haspopup="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.8 20.2a7.2 7.2 0 0 1 14.4 0"/></svg><span>My account</span></a><div class="acctmenu"></div></div><a class="langsw" href="../legal.html" hreflang="zh" lang="zh" aria-label="中文">中文</a><div class="zone" role="group" aria-label="Buying and selling"><a href="index.html" class="on" aria-current="true">Buy<i class="zdot" data-z="buyer" hidden></i></a><a href="seller.html">Sell<i class="zdot" data-z="seller" hidden></i></a></div></nav>
+</div></header>
+<main class="wrap">
+<article class="legal">
+<h1>Terms and privacy</h1>
+<h2 id="terms">Terms of service</h2>
+<p>Akhuzan Market is run by The Akhuzan Covenant Guild. It is a reviewed catalog of items, plus a way for buyers and shops to exchange enquiries.</p>
+<ul>
+<li>The contract of sale is between buyer and seller. The money sits in the order’s own Eravon contract; this site never holds funds or anyone’s keys.</li>
+<li>Disputes are decided by the judge chosen in the order’s terms, under that judge’s covenant. Every item in this catalog lists The Akhuzan Covenant Guild as a candidate judge.</li>
+<li>Items enter the catalog after review. Categories R1 to R10 in section 7 of the covenant are not accepted; gift cards and game credits fall under R1. The site may stop showing any item or shop at any time; that does not affect orders already made on chain.</li>
+<li>Where the promotion rules are abused (for example by changing seller addresses to collect the share again, or by made-up orders), this site stops the seller addresses involved and names them on the <a href="data.html#stops">stop list</a>.</li>
+<li id="fees">The site charges buyers and sellers no listing fee, placement fee or sales commission, and sells no placement. The judge’s standby fee and litigation fee follow the covenant and its quote and are settled by the order contract; see <a href="fees.html">Fees</a>.</li>
+<li>Catalog data is derived from chain records and may lag or be wrong. The chain record and the verification you see in Eravon prevail.</li>
+<li>Enquiries are not case messages and are not evidence for an order. After ordering, please talk in Eravon.</li>
+<li>The software is open source under the MIT licence and provided as is.</li>
+</ul>
+<h2 id="privacy">Privacy</h2>
+<ul>
+<li><b>Kept in your browser:</b> your list of buyer addresses, refund address, sign-in state, custom ranking code; while signed out also your display time zone, browsing and saved items and followed shops (folded into the account when you sign in). When you view orders, your buyer addresses or order addresses are sent to the server for the lookup, without your sign-in, and the server keeps no record of it. You can clear them under “Me”.</li>
+<li><b>Your account’s records:</b> once signed in, your browsing record (which categories and sellers you looked at, the latest 200 entries), the items you last viewed, saved items, followed shops, display time zone and the rules you set are kept on the server, the same on every device. They are stored encrypted (ciphertext in the database and in backups; the running server opens them to rank), used for ranking only, given to no third party, and deleted with the account. Under “Me › My rules” you can clear the browsing record, export all records, or switch to your own ranking code: the browsing record then stays on your device and what the server holds is deleted at once.</li>
+<li><b>Kept on the server:</b> account address; the user name of an account made here, and its recovery words encrypted with your password (the server cannot open them, and neither the password nor the words pass through it in the clear); a buying agent’s declaration (public) and the buying requests you send (stored encrypted like enquiries); the shop’s name, picture, about text and location (public); your buyer picture and buyer name (seen only by shops you have written to); enquiries (stored encrypted, readable by the two parties; the operator may read them to handle reports); uploaded item images (public); reviews and their pictures (public); the agent tokens you make (only their hashes); the browser push address and keys you register when you turn notifications on, and the Telegram chat you link (used only to send notifications, deleted when you turn them off or unlink); the buyer addresses you choose to get order notifications for (used only for those, deleted when you turn them off; without them the server does not know your buyer addresses); the address you register for promotion shares (not shown on this site; the share declaration the guild posts for it is public on chain); the promoter whose link brought you here (shown only on your own listing page); reports.</li>
+<li>Delivery addresses never pass through this site: after paying, you send yours to the seller, encrypted, in Eravon’s case messages.</li>
+<li>The server does not store visitors’ IP addresses. The site is served through Cloudflare, which processes connection data.</li>
+<li>Notifications travel through third parties: browser push goes through your browser vendor’s push service, encrypted so that it cannot read them; Telegram notifications go through Telegram, which sees the one sentence and the page address. A notification says what happened and where to look, never what a message says, an amount or an address.</li>
+<li>Orders, the parties’ addresses and amounts are public on chain. Showing orders by address reads public data.</li>
+<li>You can delete your account under “Me › Profile”: profile, picture and sign-in state are removed from the server at once, and caches let go of the picture within a day; enquiries you already sent remain with the other party.</li>
+</ul>
+<h2 id="risk">Risks</h2>
+<ul>
+<li>On-chain transactions cannot be undone once confirmed. Before paying, check the terms, amount, network and judge in Eravon.</li>
+<li>Items are offered by sellers. The site and The Akhuzan Covenant Guild are not parties to the sale and give no warranty for the goods; a judge only decides disputes under the covenant.</li>
+<li>You are responsible for knowing and following the law where you live.</li>
+</ul>
+<p class="faint">Contact: kaptonia@tuta.io</p>
+</article>
+</main>
+<footer class="foot"><div class="wrap">
+<div class="fbrand"><b>Akhuzan Market - USDC escrow marketplace</b><span>The Akhuzan Covenant Guild’s escrow ecosystem</span><a href="https://akhuzan.xyz/en/">akhuzan.xyz/en</a></div>
+<div class="fcols"><div><h4>Help</h4><a href="start.html">Buyer guide</a><a href="start.html#faq">Questions</a><a href="start.html#agent">Buy with an AI agent</a><a href="https://galeed.xyz/download">Download Eravon</a></div><div><h4>Rules</h4><a href="https://akhuzan.xyz/en/covenant.html">Covenant</a><a href="fees.html">Fees</a><a href="promote.html">Help promote</a><a href="rulings.html">Rulings</a><a href="legal.html">Terms and privacy</a></div><div><h4>Open data</h4><a href="data.html#stops">Stop list</a><a href="data.html#rank">Ranking code</a><a href="data.html#files">Raw files</a><a href="https://github.com/kaptonia/akhuzan-market">Source code</a></div><div><h4>Galeed open ecosystem</h4><a href="https://galeed.xyz/">Overview</a><a href="https://github.com/kaptonia">Source repositories</a><a href="https://kaptonia.github.io/en/">Decentralized right</a><a href="https://kaptonia.github.io/en/docs/wiki/index.html">Wiki</a><a href="https://kaptonia.github.io/en/docs/dev/index.html">Developer guide</a></div></div>
+</div></footer>
+<nav class="tabbar" aria-label="Akhuzan Market"></nav>
+<script src="../prompts.js"></script><script src="../keys.js"></script><script src="../verify.js"></script><script src="../vendor/qrcode.js"></script><script src="../qr.js"></script><script src="../base.js"></script><script src="../pages.js"></script><script src="../pages2.js"></script>
+</body></html>

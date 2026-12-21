@@ -1,0 +1,637 @@
+//! SQLite storage. One writer connection, a small pool of readers, WAL mode.
+//!
+//! The schema grows by appending to `MIGRATIONS`; `PRAGMA user_version` records how many
+//! have run. Never edit a migration that has shipped: add a new one.
+
+use anyhow::{anyhow, Context, Result};
+use rusqlite::{Connection, OpenFlags};
+use std::path::Path;
+use std::sync::{Arc, Mutex};
+use tokio::sync::Semaphore;
+
+/// Schema steps, applied in order, each in its own transaction.
+pub const MIGRATIONS: &[&str] = &[
+    r#"
+CREATE TABLE accounts (
+  address    TEXT    PRIMARY KEY,
+  nickname   TEXT    NOT NULL DEFAULT '',
+  bio        TEXT    NOT NULL DEFAULT '',
+  city       TEXT    NOT NULL DEFAULT '',
+  avatar     TEXT,
+  created_at INTEGER NOT NULL
+) WITHOUT ROWID;
+
+CREATE TABLE auth_nonces (
+  nonce      TEXT    PRIMARY KEY,
+  address    TEXT    NOT NULL,
+  message    TEXT    NOT NULL,
+  expires_at INTEGER NOT NULL
+) WITHOUT ROWID;
+CREATE INDEX auth_nonces_expiry ON auth_nonces (expires_at);
+
+CREATE TABLE sessions (
+  token_hash BLOB    PRIMARY KEY,
+  address    TEXT    NOT NULL,
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL
+) WITHOUT ROWID;
+CREATE INDEX sessions_expiry ON sessions (expires_at);
+
+CREATE TABLE images (
+  sha        TEXT    PRIMARY KEY,
+  account    TEXT    NOT NULL,
+  w          INTEGER NOT NULL,
+  h          INTEGER NOT NULL,
+  bytes      INTEGER NOT NULL,
+  created_at INTEGER NOT NULL
+) WITHOUT ROWID;
+CREATE INDEX images_account ON images (account, created_at);
+
+-- Filled by the chain indexer: one row per market item.
+CREATE TABLE items (
+  id        TEXT    PRIMARY KEY,
+  seller    TEXT    NOT NULL,
+  account   TEXT,
+  title     TEXT    NOT NULL DEFAULT '',
+  image_sha TEXT,
+  on_sale   INTEGER NOT NULL DEFAULT 0
+) WITHOUT ROWID;
+
+CREATE TABLE conversations (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  item       TEXT    NOT NULL,
+  buyer      TEXT    NOT NULL,
+  seller     TEXT    NOT NULL,
+  created_at INTEGER NOT NULL,
+  last_at    INTEGER NOT NULL,
+  UNIQUE (item, buyer)
+);
+CREATE INDEX conversations_buyer ON conversations (buyer, created_at);
+CREATE INDEX conversations_seller ON conversations (seller);
+
+CREATE TABLE messages (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  conversation INTEGER NOT NULL REFERENCES conversations (id),
+  sender       TEXT    NOT NULL,
+  created_at   INTEGER NOT NULL,
+  nonce        BLOB    NOT NULL,
+  body         BLOB    NOT NULL,
+  read_at      INTEGER
+);
+CREATE INDEX messages_conversation ON messages (conversation, id);
+CREATE INDEX messages_sender ON messages (sender, created_at);
+
+CREATE TABLE reports (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  reporter   TEXT    NOT NULL,
+  kind       TEXT    NOT NULL,
+  target     TEXT    NOT NULL,
+  reason     TEXT    NOT NULL,
+  note       TEXT    NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL
+);
+"#,
+    r#"
+-- The chain side. Raw logs are kept as read; everything public is derived from them.
+-- Rows of each chain are keyed by (block, log_index) so a rewind deletes and re-reads.
+CREATE TABLE chain_heads (
+  chain      INTEGER PRIMARY KEY,
+  indexed    INTEGER NOT NULL,
+  time       INTEGER NOT NULL,
+  latest     INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE block_times (
+  chain INTEGER NOT NULL,
+  block INTEGER NOT NULL,
+  time  INTEGER NOT NULL,
+  PRIMARY KEY (chain, block)
+) WITHOUT ROWID;
+
+-- The board's Posted logs.
+CREATE TABLE postings (
+  chain     INTEGER NOT NULL,
+  block     INTEGER NOT NULL,
+  log_index INTEGER NOT NULL,
+  tx        TEXT    NOT NULL,
+  poster    TEXT    NOT NULL,
+  key       TEXT    NOT NULL,
+  hash      TEXT    NOT NULL,
+  document  BLOB    NOT NULL,
+  time      INTEGER NOT NULL,
+  PRIMARY KEY (chain, block, log_index)
+) WITHOUT ROWID;
+CREATE INDEX postings_poster ON postings (poster);
+
+-- The logic's Revoked logs.
+CREATE TABLE revocations (
+  chain      INTEGER NOT NULL,
+  block      INTEGER NOT NULL,
+  log_index  INTEGER NOT NULL,
+  seller     TEXT    NOT NULL,
+  terms_hash TEXT    NOT NULL,
+  PRIMARY KEY (chain, block, log_index)
+) WITHOUT ROWID;
+
+-- Every Opened log on the chain, whoever emitted it; the instance is checked before use.
+CREATE TABLE opened (
+  chain      INTEGER NOT NULL,
+  block      INTEGER NOT NULL,
+  log_index  INTEGER NOT NULL,
+  tx         TEXT    NOT NULL,
+  instance   TEXT    NOT NULL,
+  case_id    TEXT    NOT NULL,
+  seller     TEXT    NOT NULL,
+  buyer      TEXT    NOT NULL,
+  judge      TEXT    NOT NULL,
+  amount     TEXT    NOT NULL,
+  terms_hash TEXT    NOT NULL,
+  time       INTEGER NOT NULL,
+  PRIMARY KEY (chain, block, log_index)
+) WITHOUT ROWID;
+CREATE INDEX opened_terms ON opened (chain, terms_hash);
+
+-- The history of market order instances.
+CREATE TABLE instance_logs (
+  chain     INTEGER NOT NULL,
+  block     INTEGER NOT NULL,
+  log_index INTEGER NOT NULL,
+  tx        TEXT    NOT NULL,
+  instance  TEXT    NOT NULL,
+  topic0    TEXT    NOT NULL,
+  data      TEXT    NOT NULL,
+  time      INTEGER NOT NULL,
+  PRIMARY KEY (chain, block, log_index)
+) WITHOUT ROWID;
+CREATE INDEX instance_logs_instance ON instance_logs (chain, instance);
+
+-- Instances the indexer follows: whether their runtime code is the standard's (NULL until
+-- read) and whether their logs have been read from their opening on.
+CREATE TABLE instances (
+  chain   INTEGER NOT NULL,
+  address TEXT    NOT NULL,
+  code_ok INTEGER,
+  tracked INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (chain, address)
+) WITHOUT ROWID;
+
+-- Deadlines read from an open instance's views; `sig` names the history they were read at.
+CREATE TABLE order_views (
+  chain      INTEGER NOT NULL,
+  address    TEXT    NOT NULL,
+  sig        TEXT    NOT NULL,
+  deliver_by INTEGER,
+  confirm_by INTEGER,
+  read_at    INTEGER NOT NULL,
+  PRIMARY KEY (chain, address)
+) WITHOUT ROWID;
+
+-- Moderation decisions by review key (spec §六): pending, pass or reject. Machine-detected
+-- faults are derived from the postings and never stored.
+CREATE TABLE reviews (
+  key     TEXT    PRIMARY KEY,
+  seller  TEXT    NOT NULL,
+  item    TEXT    NOT NULL,
+  status  TEXT    NOT NULL,
+  codes   TEXT    NOT NULL DEFAULT '',
+  note    TEXT    NOT NULL DEFAULT '',
+  at      INTEGER NOT NULL
+) WITHOUT ROWID;
+CREATE INDEX reviews_status ON reviews (status);
+"#,
+    r#"
+-- Buyer reviews (spec §七): one per order. A row the operator removed stays, marked, so the
+-- order keeps counting as reviewed and cannot be reviewed again.
+CREATE TABLE buyer_reviews (
+  chain      INTEGER NOT NULL,
+  instance   TEXT    NOT NULL,
+  item       TEXT    NOT NULL,
+  author     TEXT    NOT NULL,
+  text       TEXT    NOT NULL,
+  amount     TEXT    NOT NULL,
+  at         INTEGER NOT NULL,
+  removed_at INTEGER,
+  PRIMARY KEY (chain, instance)
+) WITHOUT ROWID;
+CREATE INDEX buyer_reviews_author ON buyer_reviews (author, at);
+
+-- The buyer key and buyer payout address of an order instance, read once from seatOf:
+-- they are frozen at opening and never change.
+CREATE TABLE order_parties (
+  chain        INTEGER NOT NULL,
+  instance     TEXT    NOT NULL,
+  buyer_key    TEXT    NOT NULL,
+  buyer_payout TEXT    NOT NULL,
+  PRIMARY KEY (chain, instance)
+) WITHOUT ROWID;
+
+-- Client notes the guild's referral signer sends (spec §十二): one per seller key and
+-- declaration.
+CREATE TABLE referral_notes (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  chain       INTEGER NOT NULL,
+  declaration TEXT    NOT NULL,
+  bps         INTEGER NOT NULL,
+  client      TEXT    NOT NULL,
+  item        TEXT    NOT NULL,
+  referrer    TEXT    NOT NULL,
+  status      TEXT    NOT NULL DEFAULT 'queued',
+  tx          TEXT,
+  error       TEXT,
+  created_at  INTEGER NOT NULL,
+  done_at     INTEGER,
+  UNIQUE (client, declaration)
+);
+CREATE INDEX referral_notes_status ON referral_notes (status);
+
+-- Reports are worked: open until the operator closes them.
+ALTER TABLE reports ADD COLUMN status TEXT NOT NULL DEFAULT 'open';
+ALTER TABLE reports ADD COLUMN closed_at INTEGER;
+CREATE INDEX reports_status ON reports (status, id);
+CREATE INDEX reports_reporter ON reports (reporter, created_at);
+
+-- Bounds on what one address can pile up.
+CREATE INDEX auth_nonces_address ON auth_nonces (address, expires_at);
+CREATE INDEX sessions_address ON sessions (address, created_at);
+"#,
+    r#"
+-- The seller keys an account says are its own. A shop is an account and a seller key that
+-- name each other: the key names the account on chain, the account names the key here.
+CREATE TABLE account_sellers (
+  account    TEXT    NOT NULL,
+  seller     TEXT    NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (account, seller)
+) WITHOUT ROWID;
+CREATE INDEX account_sellers_seller ON account_sellers (seller);
+"#,
+    r#"
+-- One account, two faces. nickname, avatar, bio and city are the shop's, public. The name
+-- an account shows a shop it writes to as a buyer is this one, seen by that shop alone.
+ALTER TABLE accounts ADD COLUMN buyer_nickname TEXT NOT NULL DEFAULT '';
+"#,
+    r#"
+-- An account's declaration that it buys on buyers' behalf, the operator's decision on what
+-- it says (by the key of its content), and the addresses the market has stopped serving.
+CREATE TABLE agents (
+  account    TEXT    PRIMARY KEY,
+  platforms  TEXT    NOT NULL,
+  rule       TEXT    NOT NULL,
+  proofs     TEXT    NOT NULL,
+  key        TEXT    NOT NULL,
+  updated_at INTEGER NOT NULL
+) WITHOUT ROWID;
+CREATE TABLE agent_reviews (
+  key     TEXT    PRIMARY KEY,
+  account TEXT    NOT NULL,
+  status  TEXT    NOT NULL,
+  codes   TEXT    NOT NULL DEFAULT '',
+  note    TEXT    NOT NULL DEFAULT '',
+  at      INTEGER NOT NULL
+) WITHOUT ROWID;
+CREATE TABLE stops (
+  address    TEXT    PRIMARY KEY,
+  chain      INTEGER,
+  order_addr TEXT,
+  note       TEXT    NOT NULL DEFAULT '',
+  at         INTEGER NOT NULL
+) WITHOUT ROWID;
+"#,
+    r#"
+-- A user name and password for an account whose key the browser made from recovery words
+-- (spec §5.1). The server keeps the words' entropy sealed by a key it never sees, and the
+-- hash of a second key the browser derives from the password to ask for the sealed box.
+CREATE TABLE vaults (
+  username     TEXT    PRIMARY KEY,
+  address      TEXT    NOT NULL UNIQUE,
+  auth_hash    BLOB    NOT NULL,
+  nonce        BLOB    NOT NULL,
+  sealed       BLOB    NOT NULL,
+  fails        INTEGER NOT NULL DEFAULT 0,
+  locked_until INTEGER NOT NULL DEFAULT 0,
+  created_at   INTEGER NOT NULL,
+  updated_at   INTEGER NOT NULL
+) WITHOUT ROWID;
+"#,
+    // 8: where a buying agent sends abroad (spec §5.4), as JSON; empty for at home only.
+    r#"
+ALTER TABLE agents ADD COLUMN ship TEXT NOT NULL DEFAULT '';
+"#,
+    // 9: whether a buying agent takes orders delivered at home (spec §5.4); 0 for abroad only.
+    r#"
+ALTER TABLE agents ADD COLUMN home INTEGER NOT NULL DEFAULT 1;
+"#,
+    // 10: the pictures of a buyer review (spec §七), sha256 of each, space-separated.
+    r#"
+ALTER TABLE buyer_reviews ADD COLUMN images TEXT NOT NULL DEFAULT '';
+"#,
+    // 11: the picture an account goes by as a buyer: shown to the shops it writes to.
+    r#"
+ALTER TABLE accounts ADD COLUMN buyer_avatar TEXT;
+"#,
+    // 12: reminders (spec §5.6). A note is an event to tell an account about, keyed so it is
+    // told once; a push subscription is a browser the account subscribed; a Telegram link is
+    // the chat it linked to the bot, made with a one-time code.
+    r#"
+CREATE TABLE notes (
+  key     TEXT    PRIMARY KEY,
+  account TEXT    NOT NULL,
+  kind    TEXT    NOT NULL,
+  link    TEXT    NOT NULL,
+  at      INTEGER NOT NULL,
+  sent_at INTEGER
+) WITHOUT ROWID;
+CREATE INDEX notes_unsent ON notes (at) WHERE sent_at IS NULL;
+
+CREATE TABLE push_subs (
+  endpoint   TEXT    PRIMARY KEY,
+  account    TEXT    NOT NULL,
+  p256dh     BLOB    NOT NULL,
+  auth       BLOB    NOT NULL,
+  lang       TEXT    NOT NULL,
+  created_at INTEGER NOT NULL
+) WITHOUT ROWID;
+CREATE INDEX push_subs_account ON push_subs (account);
+
+CREATE TABLE telegram_links (
+  account    TEXT    PRIMARY KEY,
+  chat       INTEGER NOT NULL UNIQUE,
+  lang       TEXT    NOT NULL,
+  created_at INTEGER NOT NULL
+) WITHOUT ROWID;
+
+CREATE TABLE telegram_codes (
+  code       TEXT    PRIMARY KEY,
+  account    TEXT    NOT NULL,
+  lang       TEXT    NOT NULL,
+  expires_at INTEGER NOT NULL
+) WITHOUT ROWID;
+"#,
+    // 13: agent tokens (spec §5.7): bearer tokens an account makes for a program that acts
+    // for it. Only the SHA-256 is kept.
+    r#"
+CREATE TABLE agent_tokens (
+  token_hash BLOB    PRIMARY KEY,
+  account    TEXT    NOT NULL,
+  label      TEXT    NOT NULL,
+  created_at INTEGER NOT NULL,
+  used_at    INTEGER,
+  expires_at INTEGER NOT NULL
+) WITHOUT ROWID;
+CREATE INDEX agent_tokens_account ON agent_tokens (account);
+"#,
+    // 14: stock (spec §5.8): the pieces a seller says are left of an item, and how many
+    // orders the item had opened when they said so. What is left now is that number less
+    // the orders opened since.
+    r#"
+CREATE TABLE stock (
+  item    TEXT    PRIMARY KEY,
+  seller  TEXT    NOT NULL,
+  pieces  INTEGER NOT NULL,
+  opened  INTEGER NOT NULL,
+  set_by  TEXT    NOT NULL,
+  set_at  INTEGER NOT NULL
+) WITHOUT ROWID;
+"#,
+    // 15: the most one order's goods may cost with a buying agent (spec §5.4), in whole yuan; 0 for none.
+    r#"
+ALTER TABLE agents ADD COLUMN cap INTEGER NOT NULL DEFAULT 0;
+"#,
+    // 16: buyer keys an account chose to name as its own, to be notified of their orders
+    // (spec §5.6). Nothing else reads them; unnamed, the server cannot tell whose they are.
+    r#"
+CREATE TABLE account_buyers (
+  account    TEXT    NOT NULL,
+  buyer      TEXT    NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (account, buyer)
+) WITHOUT ROWID;
+CREATE INDEX account_buyers_buyer ON account_buyers (buyer);
+"#,
+    // 17: an account's records (what it looked at, saved and follows; spec §5.12), one sealed
+    // row an account. Ranking reads them; they go when the account does.
+    r#"
+CREATE TABLE records (
+  account    TEXT    PRIMARY KEY,
+  nonce      BLOB    NOT NULL,
+  body       BLOB    NOT NULL,
+  updated_at INTEGER NOT NULL
+) WITHOUT ROWID;
+"#,
+    // 18: referrers who registered themselves, and the share declarations the guild posted
+    // on chain for them (spec §十二). A referrer with no declaration is an application.
+    r#"
+CREATE TABLE referrers (
+  address    TEXT    PRIMARY KEY,
+  account    TEXT    UNIQUE,
+  name       TEXT    NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL
+) WITHOUT ROWID;
+CREATE TABLE referrer_declarations (
+  id          TEXT    PRIMARY KEY,
+  address     TEXT    NOT NULL,
+  chain       INTEGER NOT NULL,
+  bps         INTEGER NOT NULL,
+  client_days INTEGER NOT NULL,
+  from_at     TEXT    NOT NULL,
+  until_at    TEXT    NOT NULL,
+  created_at  INTEGER NOT NULL
+) WITHOUT ROWID;
+CREATE INDEX referrer_declarations_address ON referrer_declarations (address);
+"#,
+    // 19: promotion (spec §十二). A registration made on the site is a promoter (`promo`): not
+    // listed in the catalog. An account keeps the promoter whose link it arrived by, in the
+    // clear: the queue reads it for every listing it passes. A note queued for a promoter is
+    // marked, so that a seller key is promoted once.
+    r#"
+ALTER TABLE referrers ADD COLUMN promo INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE accounts ADD COLUMN referred_by TEXT NOT NULL DEFAULT '';
+ALTER TABLE referral_notes ADD COLUMN promo INTEGER NOT NULL DEFAULT 0;
+CREATE INDEX referral_notes_client ON referral_notes (client);
+"#,
+    // 20: the transaction a share declaration was posted in, for the promoter's own page to
+    // link to (spec §十二). Empty when the operator did not give it.
+    r#"
+ALTER TABLE referrer_declarations ADD COLUMN tx TEXT NOT NULL DEFAULT '';
+"#,
+];
+
+pub fn now() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0)
+}
+
+/// UTC ISO 8601 with a `Z`, second precision: the time format of every JSON field.
+pub fn iso(unix: i64) -> String {
+    let days = unix.div_euclid(86_400);
+    let secs = unix.rem_euclid(86_400);
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + if m <= 2 { 1 } else { 0 };
+    format!("{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z", secs / 3600, secs / 60 % 60, secs % 60)
+}
+
+/// The inverse of `iso`: `YYYY-MM-DDTHH:MM:SSZ` to Unix seconds.
+pub fn parse_iso(s: &str) -> Option<i64> {
+    let b = s.as_bytes();
+    if b.len() != 20 || b[4] != b'-' || b[7] != b'-' || b[10] != b'T' || b[13] != b':' || b[16] != b':' || b[19] != b'Z' {
+        return None;
+    }
+    let num = |r: std::ops::Range<usize>| -> Option<i64> {
+        let t = s.get(r)?;
+        t.bytes().all(|c| c.is_ascii_digit()).then(|| t.parse().ok()).flatten()
+    };
+    let (y, m, d) = (num(0..4)?, num(5..7)?, num(8..10)?);
+    let (hh, mm, ss) = (num(11..13)?, num(14..16)?, num(17..19)?);
+    if !(1..=12).contains(&m) || !(1..=31).contains(&d) || hh > 23 || mm > 59 || ss > 59 {
+        return None;
+    }
+    let yy = if m <= 2 { y - 1 } else { y };
+    let era = yy.div_euclid(400);
+    let yoe = yy - era * 400;
+    let mp = (m + 9) % 12;
+    let doy = (153 * mp + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let days = era * 146_097 + doe - 719_468;
+    let out = days * 86_400 + hh * 3600 + mm * 60 + ss;
+    (iso(out) == s).then_some(out)
+}
+
+pub struct Store {
+    writer: Mutex<Connection>,
+    readers: Mutex<Vec<Connection>>,
+    reader_slots: Semaphore,
+}
+
+fn tune(c: &Connection) -> Result<()> {
+    c.busy_timeout(std::time::Duration::from_secs(30))?;
+    c.pragma_update(None, "journal_mode", "WAL")?;
+    c.pragma_update(None, "synchronous", "NORMAL")?;
+    c.pragma_update(None, "foreign_keys", "ON")?;
+    c.pragma_update(None, "temp_store", "MEMORY")?;
+    Ok(())
+}
+
+/// Run every migration newer than the database's `user_version`.
+pub fn migrate(c: &mut Connection) -> Result<()> {
+    let done: usize = c.pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0))? as usize;
+    if done > MIGRATIONS.len() {
+        return Err(anyhow!(
+            "the database is at schema {done}, newer than this program knows ({}); run the newer version",
+            MIGRATIONS.len()
+        ));
+    }
+    for (i, step) in MIGRATIONS.iter().enumerate().skip(done) {
+        let tx = c.transaction()?;
+        tx.execute_batch(step).with_context(|| format!("migration {}", i + 1))?;
+        tx.pragma_update(None, "user_version", (i + 1) as i64)?;
+        tx.commit()?;
+        tracing::info!(step = i + 1, "database migrated");
+    }
+    Ok(())
+}
+
+/// One migrated read-write connection, for command-line tools that run beside the server.
+pub fn open_one(path: &Path) -> Result<Connection> {
+    let mut c = Connection::open(path).with_context(|| format!("opening {}", path.display()))?;
+    tune(&c)?;
+    migrate(&mut c)?;
+    Ok(c)
+}
+
+impl Store {
+    pub fn open(path: &Path, readers: usize) -> Result<Arc<Store>> {
+        let mut w = Connection::open(path).with_context(|| format!("opening {}", path.display()))?;
+        tune(&w)?;
+        migrate(&mut w)?;
+        let mut rs = Vec::with_capacity(readers);
+        for _ in 0..readers {
+            let r = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX)?;
+            r.busy_timeout(std::time::Duration::from_secs(30))?;
+            rs.push(r);
+        }
+        Ok(Arc::new(Store {
+            writer: Mutex::new(w),
+            readers: Mutex::new(rs),
+            reader_slots: Semaphore::new(readers),
+        }))
+    }
+
+    /// Run `f` on the writer connection on a blocking thread. Being the only writer, a
+    /// closure that counts and then inserts is atomic with respect to other writes.
+    pub async fn write<T, E>(self: &Arc<Self>, f: impl FnOnce(&mut Connection) -> Result<T, E> + Send + 'static) -> Result<T, E>
+    where
+        T: Send + 'static,
+        E: From<anyhow::Error> + Send + 'static,
+    {
+        let me = self.clone();
+        tokio::task::spawn_blocking(move || {
+            let mut c = me.writer.lock().unwrap_or_else(|e| e.into_inner());
+            f(&mut c)
+        })
+        .await
+        .map_err(|e| E::from(anyhow!("database task: {e}")))?
+    }
+
+    /// Run `f` on a reader connection on a blocking thread.
+    pub async fn read<T, E>(self: &Arc<Self>, f: impl FnOnce(&Connection) -> Result<T, E> + Send + 'static) -> Result<T, E>
+    where
+        T: Send + 'static,
+        E: From<anyhow::Error> + Send + 'static,
+    {
+        let _permit = self.reader_slots.acquire().await.map_err(|e| E::from(anyhow!("database readers: {e}")))?;
+        let me = self.clone();
+        tokio::task::spawn_blocking(move || {
+            let c = me
+                .readers
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .pop()
+                .ok_or_else(|| E::from(anyhow!("no free database reader")))?;
+            let out = f(&c);
+            me.readers.lock().unwrap_or_else(|e| e.into_inner()).push(c);
+            out
+        })
+        .await
+        .map_err(|e| E::from(anyhow!("database task: {e}")))?
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn iso_dates() {
+        assert_eq!(iso(0), "1970-01-01T00:00:00Z");
+        assert_eq!(iso(1_797_120_000), "2026-12-13T00:00:00Z");
+        assert_eq!(iso(1_797_465_600 + 8 * 3600 + 61), "2026-12-17T08:01:01Z");
+        assert_eq!(iso(951_782_400), "2000-02-29T00:00:00Z");
+        for t in [0, 951_782_400, 1_797_465_600 + 8 * 3600 + 61, 4_102_444_800] {
+            assert_eq!(parse_iso(&iso(t)), Some(t));
+        }
+        assert_eq!(parse_iso("2026-02-30T00:00:00Z"), None);
+        assert_eq!(parse_iso("2026-12-17 08:00:00Z"), None);
+        assert_eq!(parse_iso("2026-12-17T08:00:00"), None);
+    }
+
+    #[test]
+    fn migrations_run_once() {
+        let mut c = Connection::open_in_memory().unwrap();
+        migrate(&mut c).unwrap();
+        migrate(&mut c).unwrap();
+        let v: i64 = c.pragma_query_value(None, "user_version", |r| r.get(0)).unwrap();
+        assert_eq!(v as usize, MIGRATIONS.len());
+        c.pragma_update(None, "user_version", 99).unwrap();
+        assert!(migrate(&mut c).is_err());
+    }
+}

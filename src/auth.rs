@@ -1,0 +1,477 @@
+//! Sign-in with an Ethereum address (spec §5.1) and bearer sessions.
+
+use axum::extract::{FromRequestParts, State};
+use axum::http::header;
+use axum::http::request::Parts;
+use axum::routing::post;
+use axum::{Json, Router};
+use base64::Engine;
+use rusqlite::{params, OptionalExtension};
+use serde::Deserialize;
+use serde_json::{json, Value};
+use std::sync::Arc;
+
+use crate::accounts::{self, Account};
+use crate::app::App;
+use crate::crypto::{hex_encode, random, sha256};
+use crate::db::{self, iso};
+use crate::error::{ApiError, ApiResult, JsonBody};
+use crate::eth;
+
+/// A sign-in nonce is good for ten minutes.
+pub const NONCE_TTL: i64 = 600;
+/// A session lapses after 30 days without use.
+pub const SESSION_TTL: i64 = 30 * 86_400;
+/// Sliding expiry is written back at most this often per session.
+const SLIDE_STEP: i64 = 3600;
+/// Sessions kept per account; signing in again past it ends the oldest.
+pub const SESSIONS_PER_ACCOUNT: i64 = 20;
+/// Wrong passwords in a row before a vault locks, and for how long.
+pub const VAULT_TRIES: i64 = 5;
+pub const VAULT_LOCK: i64 = 900;
+
+pub fn routes() -> Router<Arc<App>> {
+    Router::new()
+        .route("/auth/challenge", post(challenge))
+        .route("/auth/login", post(login))
+        .route("/auth/logout", post(logout))
+        .route("/auth/vault/create", post(vault_create))
+        .route("/auth/vault/open", post(vault_open))
+        .route("/auth/vault/reset", post(vault_reset))
+}
+
+/// The text the address signs.
+pub fn sign_in_message(domain: &str, origin: &str, address: &str, nonce: &str, issued_at: i64) -> String {
+    format!(
+        "{domain} wants you to sign in with your Ethereum account:\n{}\n\n\
+         Sign in to Akhuzan Market. This signs you in only; it sends no transaction and moves no funds.\n\n\
+         URI: {origin}\nVersion: 1\nChain ID: 1\nNonce: {nonce}\nIssued At: {}",
+        eth::checksum(address),
+        iso(issued_at)
+    )
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ChallengeReq {
+    address: String,
+}
+
+async fn challenge(State(app): State<Arc<App>>, JsonBody(req): JsonBody<ChallengeReq>) -> ApiResult<Json<Value>> {
+    let address = eth::parse_address(&req.address).ok_or_else(|| ApiError::form("address must be 0x and 40 hexadecimal digits"))?;
+    let nonce = hex_encode(&random::<16>()?);
+    let now = db::now();
+    let message = sign_in_message(app.cfg.domain(), &app.cfg.site_origin, &address, &nonce, now);
+    let expires = now + NONCE_TTL;
+    let (n, m) = (nonce.clone(), message.clone());
+    app.store
+        .write(move |c| {
+            c.execute(
+                "INSERT INTO auth_nonces (nonce, address, message, expires_at) VALUES (?,?,?,?)",
+                params![n, address, m, expires],
+            )?;
+            Ok::<_, ApiError>(())
+        })
+        .await?;
+    Ok(Json(json!({"message": message, "nonce": nonce, "expiresAt": iso(expires)})))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LoginReq {
+    address: String,
+    nonce: String,
+    signature: String,
+}
+
+async fn login(State(app): State<Arc<App>>, JsonBody(req): JsonBody<LoginReq>) -> ApiResult<Json<Value>> {
+    let address = prove(&app, &req.address, &req.nonce, &req.signature).await?;
+    let (token, expires, account) = session(&app, address, false).await?;
+    Ok(Json(json!({"token": token, "expiresAt": iso(expires), "account": account.private_json()})))
+}
+
+/// The address that signed the sign-in message this nonce was issued for.
+async fn prove(app: &Arc<App>, address: &str, nonce: &str, signature: &str) -> ApiResult<String> {
+    let address = eth::parse_address(address).ok_or_else(|| ApiError::form("address must be 0x and 40 hexadecimal digits"))?;
+    let nonce = nonce.to_ascii_lowercase();
+    // Shape errors are the client's to fix and do not spend the nonce.
+    let sig = eth::parse_signature(signature.trim()).map_err(|_| ApiError::form("signature must be 65 bytes of hex with v 0, 1, 27 or 28 and low s"))?;
+    // From here the nonce is spent by any attempt that names it with its address, right or wrong.
+    let (a, n) = (address.clone(), nonce.clone());
+    let row = app
+        .store
+        .write(move |c| {
+            Ok::<_, ApiError>(
+                c.query_row(
+                    "DELETE FROM auth_nonces WHERE nonce = ? AND address = ? RETURNING message, expires_at",
+                    params![n, a],
+                    |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)),
+                )
+                .optional()?,
+            )
+        })
+        .await?;
+    let Some((message, expires)) = row else {
+        return Err(ApiError::auth("unknown or already used nonce for this address"));
+    };
+    if expires <= db::now() {
+        return Err(ApiError::auth("the sign-in message has expired; ask for a new one"));
+    }
+    let signer = eth::recover_personal(&message, &sig).map_err(|_| ApiError::auth("the signature does not verify"))?;
+    if signer != address {
+        return Err(ApiError::auth("the signature is from a different address"));
+    }
+    Ok(address)
+}
+
+/// Open a session for the address, making its account on first sign-in. `alone` ends the
+/// account's other sessions: a password was just reset.
+async fn session(app: &Arc<App>, address: String, alone: bool) -> ApiResult<(String, i64, Account)> {
+    let token = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(random::<32>()?);
+    let hash = sha256(token.as_bytes());
+    let now = db::now();
+    let expires = now + SESSION_TTL;
+    let account = app
+        .store
+        .write(move |c| {
+            let tx = c.transaction()?;
+            tx.execute("INSERT OR IGNORE INTO accounts (address, created_at) VALUES (?, ?)", params![address, now])?;
+            if alone {
+                tx.execute("DELETE FROM sessions WHERE address = ?", [&address])?;
+            }
+            tx.execute(
+                "INSERT INTO sessions (token_hash, address, created_at, expires_at) VALUES (?,?,?,?)",
+                params![&hash[..], address, now, expires],
+            )?;
+            tx.execute(
+                "DELETE FROM sessions WHERE address = ?1 AND token_hash != ?3 AND token_hash NOT IN
+                   (SELECT token_hash FROM sessions WHERE address = ?1 AND token_hash != ?3
+                    ORDER BY created_at DESC, expires_at DESC LIMIT ?2)",
+                params![address, SESSIONS_PER_ACCOUNT - 1, &hash[..]],
+            )?;
+            let acc = accounts::load(&tx, &address)?.ok_or_else(|| anyhow::anyhow!("account row missing right after insert"))?;
+            tx.commit()?;
+            Ok::<_, ApiError>(acc)
+        })
+        .await?;
+    tracing::info!(address = %account.address, "signed in");
+    Ok((token, expires, account))
+}
+
+// ---------------------------------------------------------------- user name and password
+
+/// A user name: 3 to 24 of a-z, 0-9, `_` and `-`, starting with a letter or digit.
+fn username_of(s: &str) -> ApiResult<String> {
+    let u = s.trim().to_ascii_lowercase();
+    let ok = (3..=24).contains(&u.len())
+        && u.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-')
+        && u.bytes().next().is_some_and(|b| b.is_ascii_alphanumeric());
+    if ok {
+        Ok(u)
+    } else {
+        Err(ApiError::form("a user name is 3 to 24 of a-z, 0-9, _ and -, starting with a letter or a digit"))
+    }
+}
+
+/// `n` bytes of hex.
+fn bytes_of(name: &str, s: &str, n: usize) -> ApiResult<Vec<u8>> {
+    crate::crypto::hex_decode(s.trim().trim_start_matches("0x"))
+        .filter(|b| b.len() == n)
+        .ok_or_else(|| ApiError::form(format!("{name} must be {n} bytes of hex")))
+}
+
+/// What the browser hands over to keep: the hash of its password-derived asking key, and the
+/// recovery words' entropy sealed under its other password-derived key (AES-256-GCM: a
+/// 12-byte nonce, then 16 bytes of entropy and the 16-byte tag).
+struct Kept {
+    auth_hash: [u8; 32],
+    nonce: Vec<u8>,
+    sealed: Vec<u8>,
+}
+
+fn kept(auth: &str, nonce: &str, sealed: &str) -> ApiResult<Kept> {
+    Ok(Kept {
+        auth_hash: sha256(&bytes_of("auth", auth, 32)?),
+        nonce: bytes_of("nonce", nonce, 12)?,
+        sealed: bytes_of("sealed", sealed, 32)?,
+    })
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct VaultCreateReq {
+    address: String,
+    nonce: String,
+    signature: String,
+    username: String,
+    auth: String,
+    #[serde(rename = "boxNonce")]
+    box_nonce: String,
+    sealed: String,
+}
+
+/// A new account under a user name: the signature shows the browser holds the key the
+/// words give, and the box is kept for it to fetch with the password from anywhere.
+async fn vault_create(State(app): State<Arc<App>>, JsonBody(req): JsonBody<VaultCreateReq>) -> ApiResult<Json<Value>> {
+    let username = username_of(&req.username)?;
+    let k = kept(&req.auth, &req.box_nonce, &req.sealed)?;
+    let address = prove(&app, &req.address, &req.nonce, &req.signature).await?;
+    let (a, u) = (address.clone(), username.clone());
+    app.store
+        .write(move |c| {
+            let now = db::now();
+            let taken: Option<String> = c.query_row("SELECT address FROM vaults WHERE username = ?", [&u], |r| r.get(0)).optional()?;
+            if taken.is_some_and(|x| x != a) {
+                return Err(ApiError::taken());
+            }
+            // One user name per address: creating again under another name moves it.
+            c.execute("DELETE FROM vaults WHERE address = ?", [&a])?;
+            c.execute(
+                "INSERT INTO vaults (username, address, auth_hash, nonce, sealed, created_at, updated_at) VALUES (?,?,?,?,?,?,?)",
+                params![u, a, &k.auth_hash[..], k.nonce, k.sealed, now, now],
+            )?;
+            Ok::<_, ApiError>(())
+        })
+        .await?;
+    let (token, expires, account) = session(&app, address, false).await?;
+    Ok(Json(json!({"token": token, "expiresAt": iso(expires), "account": account.private_json()})))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct VaultOpenReq {
+    username: String,
+    auth: String,
+}
+
+/// Hand the sealed box to whoever shows the asking key the password gives. A wrong one
+/// counts against the name; five in a row lock it for a quarter of an hour. An unknown
+/// name answers as a wrong password does.
+async fn vault_open(State(app): State<Arc<App>>, JsonBody(req): JsonBody<VaultOpenReq>) -> ApiResult<Json<Value>> {
+    let username = username_of(&req.username).map_err(|_| ApiError::auth("wrong user name or password"))?;
+    let given = sha256(&bytes_of("auth", &req.auth, 32)?);
+    let out = app
+        .store
+        .write(move |c| {
+            let now = db::now();
+            let row = c
+                .query_row(
+                    "SELECT address, auth_hash, nonce, sealed, fails, locked_until FROM vaults WHERE username = ?",
+                    [&username],
+                    |r| {
+                        Ok((
+                            r.get::<_, String>(0)?,
+                            r.get::<_, Vec<u8>>(1)?,
+                            r.get::<_, Vec<u8>>(2)?,
+                            r.get::<_, Vec<u8>>(3)?,
+                            r.get::<_, i64>(4)?,
+                            r.get::<_, i64>(5)?,
+                        ))
+                    },
+                )
+                .optional()?;
+            let Some((address, auth_hash, nonce, sealed, fails, locked_until)) = row else {
+                return Ok(Err(ApiError::auth("wrong user name or password")));
+            };
+            if locked_until > now {
+                return Ok(Err(ApiError::locked(locked_until)));
+            }
+            if !crate::crypto::ct_eq(&auth_hash, &given) {
+                // A lock that has run out starts the count again.
+                let fails = if locked_until > 0 { 1 } else { fails + 1 };
+                let lock = if fails >= VAULT_TRIES { now + VAULT_LOCK } else { 0 };
+                c.execute(
+                    "UPDATE vaults SET fails = ?, locked_until = ? WHERE username = ?",
+                    params![if lock > 0 { 0 } else { fails }, lock, username],
+                )?;
+                return Ok(Err(if lock > 0 {
+                    ApiError::locked(lock)
+                } else {
+                    ApiError::auth("wrong user name or password")
+                }));
+            }
+            c.execute("UPDATE vaults SET fails = 0, locked_until = 0 WHERE username = ?", [&username])?;
+            Ok::<_, ApiError>(Ok(json!({"address": address, "boxNonce": hex_encode(&nonce), "sealed": hex_encode(&sealed)})))
+        })
+        .await??;
+    Ok(Json(out))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct VaultResetReq {
+    address: String,
+    nonce: String,
+    signature: String,
+    auth: String,
+    #[serde(rename = "boxNonce")]
+    box_nonce: String,
+    sealed: String,
+}
+
+/// A new password for the account whose key signs: the holder of the recovery words (or of
+/// the open vault) replaces the box and the asking key. Other sessions end.
+async fn vault_reset(State(app): State<Arc<App>>, JsonBody(req): JsonBody<VaultResetReq>) -> ApiResult<Json<Value>> {
+    let k = kept(&req.auth, &req.box_nonce, &req.sealed)?;
+    let address = prove(&app, &req.address, &req.nonce, &req.signature).await?;
+    let a = address.clone();
+    let username = app
+        .store
+        .write(move |c| {
+            let u: Option<String> = c
+                .query_row(
+                    "UPDATE vaults SET auth_hash = ?, nonce = ?, sealed = ?, fails = 0, locked_until = 0, updated_at = ? WHERE address = ? RETURNING username",
+                    params![&k.auth_hash[..], k.nonce, k.sealed, db::now(), a],
+                    |r| r.get(0),
+                )
+                .optional()?;
+            Ok::<_, ApiError>(u)
+        })
+        .await?
+        .ok_or_else(|| ApiError::not_found("no user name is kept for this address"))?;
+    let (token, expires, account) = session(&app, address, true).await?;
+    Ok(Json(
+        json!({"token": token, "expiresAt": iso(expires), "account": account.private_json(), "username": username}),
+    ))
+}
+
+async fn logout(State(app): State<Arc<App>>, auth: Auth) -> ApiResult<Json<Value>> {
+    app.store
+        .write(move |c| {
+            c.execute("DELETE FROM sessions WHERE token_hash = ?", [&auth.token_hash[..]])?;
+            Ok::<_, ApiError>(())
+        })
+        .await?;
+    Ok(Json(json!({"ok": true})))
+}
+
+/// A signed-in request. Taking `Auth` as a handler argument requires a valid bearer
+/// token; each use pushes the session's expiry 30 days out.
+pub struct Auth {
+    /// The account's lowercase address.
+    pub address: String,
+    pub token_hash: [u8; 32],
+}
+
+impl Auth {
+    pub fn address_bytes(&self) -> ApiResult<[u8; 20]> {
+        eth::address_bytes(&self.address).ok_or_else(|| ApiError::from(anyhow::anyhow!("session address {} is malformed", self.address)))
+    }
+}
+
+impl FromRequestParts<Arc<App>> for Auth {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(parts: &mut Parts, app: &Arc<App>) -> ApiResult<Auth> {
+        let token = parts
+            .headers
+            .get(header::AUTHORIZATION)
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.strip_prefix("Bearer "))
+            .map(str::trim)
+            .filter(|t| !t.is_empty())
+            .ok_or_else(|| ApiError::auth("sign in first"))?;
+        let token_hash = sha256(token.as_bytes());
+        let now = db::now();
+        let row = app
+            .store
+            .read(move |c| {
+                Ok::<_, ApiError>(
+                    c.query_row("SELECT address, expires_at FROM sessions WHERE token_hash = ?", [&token_hash[..]], |r| {
+                        Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))
+                    })
+                    .optional()?,
+                )
+            })
+            .await?;
+        let Some((address, expires)) = row.filter(|(_, e)| *e > now) else {
+            return Err(ApiError::auth("the session has ended; sign in again"));
+        };
+        if expires < now + SESSION_TTL - SLIDE_STEP {
+            app.store
+                .write(move |c| {
+                    c.execute(
+                        "UPDATE sessions SET expires_at = ? WHERE token_hash = ?",
+                        params![now + SESSION_TTL, &token_hash[..]],
+                    )?;
+                    Ok::<_, ApiError>(())
+                })
+                .await?;
+        }
+        Ok(Auth { address, token_hash })
+    }
+}
+
+/// A request by the account itself or by a program holding one of its agent tokens
+/// (`tokens`, spec §5.7). A handler takes `Actor` to say an agent may do this; one that takes
+/// `Auth` is for the signed-in account alone.
+pub struct Actor(pub Auth);
+
+impl FromRequestParts<Arc<App>> for Actor {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(parts: &mut Parts, app: &Arc<App>) -> ApiResult<Actor> {
+        let token = parts
+            .headers
+            .get(header::AUTHORIZATION)
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.strip_prefix("Bearer "))
+            .map(str::trim)
+            .filter(|t| t.starts_with(crate::tokens::PREFIX))
+            .map(str::to_string);
+        let Some(token) = token else {
+            return Ok(Actor(Auth::from_request_parts(parts, app).await?));
+        };
+        let now = db::now();
+        let found = app.store.write(move |c| Ok::<_, ApiError>(crate::tokens::account_of(c, &token, now)?)).await?;
+        let (address, token_hash) = found.ok_or_else(|| ApiError::auth("this agent token is not valid: it was revoked or has expired"))?;
+        Ok(Actor(Auth { address, token_hash }))
+    }
+}
+
+/// A request that may come from anyone: the account (or its agent) when it carries a bearer
+/// token, a visitor when it carries none. A token that is not valid is still refused.
+pub struct Visitor(pub Option<Auth>);
+
+impl FromRequestParts<Arc<App>> for Visitor {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(parts: &mut Parts, app: &Arc<App>) -> ApiResult<Visitor> {
+        if parts.headers.contains_key(header::AUTHORIZATION) {
+            return Ok(Visitor(Some(Actor::from_request_parts(parts, app).await?.0)));
+        }
+        Ok(Visitor(None))
+    }
+}
+
+/// The account behind a session, for handlers that answer with it.
+pub async fn account_of(app: &Arc<App>, auth: &Auth) -> ApiResult<Account> {
+    let a = auth.address.clone();
+    app.store
+        .read(move |c| accounts::load(c, &a)?.ok_or_else(|| ApiError::auth("the account no longer exists")))
+        .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn message_shape() {
+        let m = sign_in_message(
+            "market.example",
+            "https://market.example",
+            "0x5aaeb6053f3e94c9b9a09f33669435e7ef1beaed",
+            "00112233445566778899aabbccddeeff",
+            1_797_465_600,
+        );
+        assert_eq!(
+            m,
+            "market.example wants you to sign in with your Ethereum account:\n\
+             0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed\n\n\
+             Sign in to Akhuzan Market. This signs you in only; it sends no transaction and moves no funds.\n\n\
+             URI: https://market.example\nVersion: 1\nChain ID: 1\nNonce: 00112233445566778899aabbccddeeff\n\
+             Issued At: 2026-12-17T00:00:00Z"
+        );
+    }
+}

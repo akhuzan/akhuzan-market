@@ -1,0 +1,11 @@
+/target
+*.db
+*.db-wal
+*.db-shm
+*.db.zst
+/data
+/config.toml
+*.env
+!deploy/*.env.example
+/sample/data
+/.preview

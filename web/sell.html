@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>上架商品 · 圣山市场</title><meta name="description" content="用 USDC 购买，货款存入每笔订单的合约，争议按约法裁决。">
+<script type="speculationrules">{"prerender":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/api/*"}},{"not":{"href_matches":"/paid.html*"}},{"not":{"selector_matches":"[target=_blank],[download],[rel~=nofollow]"}}]},"eagerness":"moderate"}]}</script>
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141615" media="(prefers-color-scheme: dark)">
+<link rel="alternate" hreflang="zh-CN" href="sell.html"><link rel="alternate" hreflang="en" href="en/sell.html">
+<link rel="icon" href="favicon.ico" sizes="48x48"><link rel="icon" type="image/png" href="icon-32.png" sizes="32x32"><link rel="apple-touch-icon" href="icon-180.png"><link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="style.css">
+</head><body data-page="sell" data-zone="seller" data-root="" data-t-feed="首页" data-t-cat="分类" data-t-msgs="消息" data-t-orders="订单" data-t-me="我的">
+<div class="sample" hidden></div>
+<header class="top work"><div class="wrap">
+<a class="brand" href="seller.html"><b>圣山市场</b><small>USDC 担保交易</small></a>
+<nav class="nav left"><a href="seller.html"><span>商品</span></a><a href="seller-agent.html"><span>代购</span></a><a href="seller-orders.html" class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M5.5 3.5h13v17l-2.6-1.6-2.3 1.6-2.1-1.6-2.1 1.6-2.3-1.6-2.6 1.6z"/><path d="M9 8.5h6M9 12.5h6"/></svg><span>订单</span></a><a href="seller-messages.html" class="ico"><span class="ti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M4.5 5.5h15v11h-8.2L7 20v-3.5H4.5z"/></svg><i class="unread" hidden></i></span><span>消息</span></a><a href="seller-shop.html"><span>店铺</span></a><a href="seller-start.html"><span>上手</span></a></nav>
+<nav class="nav"><a class="langsw" href="en/sell.html" hreflang="en" lang="en" aria-label="English">EN</a><div class="zone" role="group" aria-label="买家与卖家"><a href="index.html">买家<i class="zdot" data-z="buyer" hidden></i></a><a href="seller.html" class="on" aria-current="true">卖家<i class="zdot" data-z="seller" hidden></i></a></div><a class="btn primary" href="seller-agent.html">做代购</a><a class="btn primary" href="sell.html">上架商品</a></nav>
+</div></header>
+<main class="wrap">
+<div class="pagehead"><h1>上架商品</h1><ol class="steps"><li><b>1</b>填写商品</li><li><b>2</b>在 Eravon 中发布</li><li><b>3</b>审核</li><li><b>4</b>上架</li></ol></div>
+<div class="sell">
+<form id="sellform" novalidate>
+  <div class="field"><div class="lab"><label for="f-img">图片</label><span class="faint" id="imgcount">0/9</span></div>
+    <div class="drop" id="drop"><label class="addimg"><input type="file" id="f-img" accept="image/*" multiple hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>添加图片</label></div>
+    <div class="err" data-for="img"></div></div>
+  <div class="field"><label for="f-name">商品名称</label><input class="inp" id="f-name" maxlength="60" placeholder="降噪耳机 国行全新"><div class="err" data-for="name"></div></div>
+  <div class="grid2">
+    <div class="field"><label for="f-cat">分类</label><select class="sel" id="f-cat"></select></div>
+    <div class="field"><label for="f-how">交付方式</label><select class="sel" id="f-how"><option value="physical">实物交付</option><option value="digital">数字交付</option></select></div>
+  </div>
+  <div class="field" id="fw-from"><label for="f-from">发货地（选填）</label><div id="f-fromslot"></div></div>
+  <div class="field" id="f-source"></div>
+  <div class="field"><label for="f-desc">商品说明</label><textarea class="ta" id="f-desc" placeholder="成色、规格与包装"></textarea></div>
+  <div class="field"><label for="f-del">交付说明</label><textarea class="ta sm" id="f-del" placeholder="发货方式、交付凭证与验收标准"></textarea></div>
+  <div class="field"><div class="lab"><span>发布网络</span></div><div class="nets" id="f-nets"></div><p class="hint">手续费按当前链上价格估算，由所在链收取。发布、开案与提交交付由卖家支付，付款与确认收货由买家支付。</p><div class="err" data-for="nets"></div></div>
+  <div class="grid3">
+    <div class="field"><label for="f-price">价格</label><div class="unit"><input class="inp" id="f-price" type="number" min="0" step="any" placeholder="268"><em>USDC</em></div><div class="err" data-for="price"></div></div>
+    <div class="field"><label for="f-dd">交付期限</label><div class="unit"><input class="inp" id="f-dd" type="number" min="1" step="1" value="7"><em>天</em></div><div class="err" data-for="dd"></div></div>
+    <div class="field"><label for="f-cd">确认期限</label><div class="unit"><input class="inp" id="f-cd" type="number" min="1" step="1" value="7"><em>天</em></div><div class="err" data-for="cd"></div></div>
+  </div>
+  <div class="field"><label for="f-open">开案期限（选填）</label><div class="unit"><input class="inp" id="f-open" type="number" min="1" max="72" step="1" placeholder="24"><em>小时</em></div><p class="hint">不填为 24 小时，至多 72 小时。逾期未开案，买家可全额取回；开案前买家可随时撤单。请在 Eravon 中保持「见款自动开案」开启；本站商品不允许买家自行开案。</p><div class="err" data-for="open"></div></div>
+  <div class="field"><label class="switch"><input type="checkbox" id="f-phased" role="switch"><span class="knob" aria-hidden="true"></span>分期交付</label>
+    <div id="phasebox" hidden><div id="phases"></div><button type="button" class="linkbtn" id="addphase">＋ 添加一期</button><div class="err" data-for="phases"></div></div></div>
+  <div class="field"><div class="lab"><span>退款档位</span></div><div id="tiers"></div><button type="button" class="linkbtn" id="addtier">＋ 添加一档</button><div class="err" data-for="tiers"></div></div>
+  <div class="grid2">
+    <div class="field"><label for="f-ref">中间人</label><select class="sel" id="f-ref"><option value="">不登记</option></select></div>
+    <div class="field"><label for="f-limit">限单（选填）</label><input class="inp" id="f-limit" type="number" min="1" step="1" placeholder="不限"></div>
+  </div>
+  <div class="out"><button type="button" class="btn primary lg" id="dl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>下载商品包</button><span id="pk"></span><span class="zipname faint" id="zipname" role="status"></span></div>
+  <div class="pkgout" id="pkgout" hidden></div>
+  <div id="pubwatch"></div>
+</form>
+<aside class="aside"><div class="lbl">预览</div><div id="preview"></div></aside>
+</div>
+</main>
+<footer class="foot"><div class="wrap">
+<div class="fbrand"><b>圣山市场 - USDC 担保交易站</b><span>圣山契约行会的担保生态</span><a href="https://akhuzan.xyz/">akhuzan.xyz</a></div>
+<div class="fcols"><div><h4>帮助</h4><a href="seller-start.html">卖家上手</a><a href="seller-start.html#faq">常见问题</a><a href="seller-start.html#agent">用 AI 代理出售</a><a href="https://galeed.xyz/download">下载 Eravon</a></div><div><h4>规则</h4><a href="https://akhuzan.xyz/covenant.html">约法</a><a href="fees.html">费用</a><a href="promote.html">帮助推广</a><a href="rulings.html">判决记录</a><a href="legal.html">条款与隐私</a></div><div><h4>公开数据</h4><a href="data.html#stops">停用名单</a><a href="data.html#rank">排序代码</a><a href="data.html#files">原始文件</a><a href="https://github.com/kaptonia/akhuzan-market">源代码</a></div><div><h4>Galeed 开源生态</h4><a href="https://galeed.xyz/">系统介绍</a><a href="https://github.com/kaptonia">源码仓库</a><a href="https://kaptonia.github.io/">去中心化法权</a><a href="https://kaptonia.github.io/docs/wiki/index.html">Wiki</a><a href="https://kaptonia.github.io/docs/dev/index.html">开发者说明</a></div></div>
+</div></footer>
+<nav class="tabbar" aria-label="圣山市场"></nav>
+<script src="prompts.js"></script><script src="keys.js"></script><script src="verify.js"></script><script src="vendor/qrcode.js"></script><script src="qr.js"></script><script src="base.js"></script><script src="pages.js"></script><script src="pages2.js"></script>
+</body></html>

@@ -1,0 +1,399 @@
+//! Accounts and their profiles (spec §5.2).
+
+use axum::extract::{Path, State};
+use axum::routing::{get, put};
+use axum::{Json, Router};
+use rusqlite::{params, Connection, OptionalExtension};
+use serde::Deserialize;
+use serde_json::{json, Value};
+use std::sync::Arc;
+
+use crate::app::App;
+use crate::auth::{account_of, Actor, Auth};
+use crate::db::iso;
+use crate::error::{ApiError, ApiResult, ImageBody, JsonBody};
+use crate::{eth, images};
+
+pub const NICKNAME_MAX: usize = 24;
+pub const BIO_MAX: usize = 120;
+pub const CITY_MAX: usize = 24;
+/// Seller keys one account may name as its own.
+pub const SELLERS_MAX: i64 = 20;
+/// Buyer keys one account may name for notifications of their orders.
+pub const BUYERS_MAX: i64 = 20;
+
+pub fn routes() -> Router<Arc<App>> {
+    Router::new()
+        .route("/me", get(me).put(update_me).delete(delete_me))
+        .route("/me/avatar", put(set_avatar).delete(delete_avatar))
+        .route("/me/buyer-avatar", put(set_buyer_avatar).delete(delete_buyer_avatar))
+        .route("/me/sellers/{key}", put(add_seller).delete(remove_seller))
+        .route("/me/buyers/{key}", put(add_buyer).delete(remove_buyer))
+        .route("/accounts/{address}", get(public))
+}
+
+pub struct Account {
+    pub address: String,
+    pub nickname: String,
+    pub bio: String,
+    pub city: String,
+    /// File name of the avatar in the image directory.
+    pub avatar: Option<String>,
+    pub created_at: i64,
+    /// The seller keys the account names as its own, sorted.
+    pub sellers: Vec<String>,
+    /// The buyer keys it named to be notified of their orders, sorted; private.
+    pub buyers: Vec<String>,
+    /// The name the account goes by as a buyer: shown to the shops it writes to, never public.
+    pub buyer_nickname: String,
+    /// The picture it goes by as a buyer: shown with that name, never public.
+    pub buyer_avatar: Option<String>,
+    /// Its declaration as a buying agent with the review of it, or null (spec §5.4).
+    pub agent: Value,
+    /// The user name it signs in under, when its key is one the browser made (spec §5.1).
+    pub username: Option<String>,
+}
+
+impl Account {
+    pub fn avatar_url(&self) -> Option<String> {
+        self.avatar.as_deref().map(App::img_url)
+    }
+    /// What the owner sees.
+    pub fn private_json(&self) -> Value {
+        json!({
+            "address": self.address, "nickname": self.nickname, "bio": self.bio, "city": self.city,
+            "avatar": self.avatar_url(), "createdAt": iso(self.created_at), "sellers": self.sellers, "buyers": self.buyers,
+            "buyerNickname": self.buyer_nickname, "buyerAvatar": self.buyer_avatar.as_deref().map(App::img_url),
+            "agent": self.agent, "username": self.username,
+        })
+    }
+    /// What anyone sees.
+    pub fn public_json(&self) -> Value {
+        json!({"address": self.address, "nickname": self.nickname, "bio": self.bio, "city": self.city, "avatar": self.avatar_url()})
+    }
+}
+
+pub fn load(c: &Connection, address: &str) -> rusqlite::Result<Option<Account>> {
+    let sellers = sellers_of(c, address)?;
+    let buyers = buyers_of(c, address)?;
+    let agent = crate::agents::private_json(c, address)?;
+    let username: Option<String> = c
+        .query_row("SELECT username FROM vaults WHERE address = ?", [address], |r| r.get(0))
+        .optional()?;
+    c.query_row(
+        "SELECT address, nickname, bio, city, avatar, created_at, buyer_nickname, buyer_avatar FROM accounts WHERE address = ?",
+        [address],
+        |r| {
+            Ok(Account {
+                address: r.get(0)?,
+                nickname: r.get(1)?,
+                bio: r.get(2)?,
+                city: r.get(3)?,
+                avatar: r.get(4)?,
+                created_at: r.get(5)?,
+                sellers: sellers.clone(),
+                buyers: buyers.clone(),
+                buyer_nickname: r.get(6)?,
+                buyer_avatar: r.get(7)?,
+                agent: agent.clone(),
+                username: username.clone(),
+            })
+        },
+    )
+    .optional()
+}
+
+pub fn buyers_of(c: &Connection, account: &str) -> rusqlite::Result<Vec<String>> {
+    c.prepare("SELECT buyer FROM account_buyers WHERE account = ? ORDER BY buyer")?
+        .query_map([account], |r| r.get(0))?
+        .collect()
+}
+
+pub fn sellers_of(c: &Connection, account: &str) -> rusqlite::Result<Vec<String>> {
+    c.prepare("SELECT seller FROM account_sellers WHERE account = ? ORDER BY seller")?
+        .query_map([account], |r| r.get(0))?
+        .collect()
+}
+
+/// Whether the account names the seller key as its own: half of what makes the two a shop
+/// (the other half is the key naming the account in its listing on chain).
+pub fn bound(c: &Connection, account: &str, seller: &str) -> rusqlite::Result<bool> {
+    c.query_row("SELECT 1 FROM account_sellers WHERE account = ? AND seller = ?", [account, seller], |_| Ok(()))
+        .optional()
+        .map(|x| x.is_some())
+}
+
+/// Characters that reorder or hide the text around them when shown: bidirectional
+/// embeddings, overrides and isolates, and invisible separators. Shown beside an address or
+/// a price they can make one string read as another.
+pub fn deceptive(c: char) -> bool {
+    matches!(
+        c,
+        '\u{061C}' | '\u{180E}' | '\u{200B}' | '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2060}'..='\u{2064}' | '\u{2066}'..='\u{2069}' | '\u{FEFF}'
+    )
+}
+
+/// Profile text: control and deceptive characters removed, surrounding white space trimmed.
+pub fn clean(s: &str) -> String {
+    s.chars().filter(|c| !c.is_control() && !deceptive(*c)).collect::<String>().trim().to_string()
+}
+
+fn field(name: &str, v: Option<String>, max: usize) -> ApiResult<Option<String>> {
+    let Some(v) = v else { return Ok(None) };
+    let v = clean(&v);
+    if v.chars().count() > max {
+        return Err(ApiError::form(format!("{name} is longer than {max} characters")));
+    }
+    Ok(Some(v))
+}
+
+async fn me(State(app): State<Arc<App>>, Actor(auth): Actor) -> ApiResult<Json<Value>> {
+    Ok(Json(account_of(&app, &auth).await?.private_json()))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+#[serde(rename_all = "camelCase")]
+struct ProfileReq {
+    nickname: Option<String>,
+    bio: Option<String>,
+    city: Option<String>,
+    buyer_nickname: Option<String>,
+}
+
+async fn update_me(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody<ProfileReq>) -> ApiResult<Json<Value>> {
+    let nickname = field("nickname", req.nickname, NICKNAME_MAX)?;
+    let bio = field("bio", req.bio, BIO_MAX)?;
+    let city = field("city", req.city, CITY_MAX)?;
+    let buyer = field("buyerNickname", req.buyer_nickname, NICKNAME_MAX)?;
+    let address = auth.address.clone();
+    app.store
+        .write(move |c| {
+            c.execute(
+                "UPDATE accounts SET nickname = COALESCE(?, nickname), bio = COALESCE(?, bio), city = COALESCE(?, city),
+                   buyer_nickname = COALESCE(?, buyer_nickname) WHERE address = ?",
+                params![nickname, bio, city, buyer, address],
+            )?;
+            Ok::<_, ApiError>(())
+        })
+        .await?;
+    // A shop's profile is published in profiles.json.
+    app.market.changed();
+    Ok(Json(account_of(&app, &auth).await?.private_json()))
+}
+
+async fn set_avatar(State(app): State<Arc<App>>, auth: Auth, body: ImageBody) -> ApiResult<Json<Value>> {
+    let avatar = images::encode_avatar(&app, body).await?;
+    replace_avatar(&app, &auth.address, Face::Shop, Some(avatar)).await?;
+    app.market.changed();
+    Ok(Json(account_of(&app, &auth).await?.private_json()))
+}
+
+async fn delete_avatar(State(app): State<Arc<App>>, auth: Auth) -> ApiResult<Json<Value>> {
+    replace_avatar(&app, &auth.address, Face::Shop, None).await?;
+    app.market.changed();
+    Ok(Json(account_of(&app, &auth).await?.private_json()))
+}
+
+/// The buyer's picture is no part of any public file: nothing to publish again.
+async fn set_buyer_avatar(State(app): State<Arc<App>>, auth: Auth, body: ImageBody) -> ApiResult<Json<Value>> {
+    let avatar = images::encode_avatar(&app, body).await?;
+    replace_avatar(&app, &auth.address, Face::Buyer, Some(avatar)).await?;
+    Ok(Json(account_of(&app, &auth).await?.private_json()))
+}
+
+async fn delete_buyer_avatar(State(app): State<Arc<App>>, auth: Auth) -> ApiResult<Json<Value>> {
+    replace_avatar(&app, &auth.address, Face::Buyer, None).await?;
+    Ok(Json(account_of(&app, &auth).await?.private_json()))
+}
+
+/// Which of an account's two pictures: the shop's (public) or the buyer's (shown to the
+/// shops it writes to).
+#[derive(Clone, Copy)]
+enum Face {
+    Shop,
+    Buyer,
+}
+
+impl Face {
+    fn column(self) -> &'static str {
+        match self {
+            Face::Shop => "avatar",
+            Face::Buyer => "buyer_avatar",
+        }
+    }
+}
+
+async fn add_seller(State(app): State<Arc<App>>, auth: Auth, Path(key): Path<String>) -> ApiResult<Json<Value>> {
+    let seller = eth::parse_address(&key).ok_or_else(|| ApiError::form("the seller key must be 0x and 40 hexadecimal digits"))?;
+    let address = auth.address.clone();
+    app.store
+        .write(move |c| {
+            let n: i64 = c.query_row("SELECT COUNT(*) FROM account_sellers WHERE account = ?", [&address], |r| r.get(0))?;
+            if n >= SELLERS_MAX && !bound(c, &address, &seller)? {
+                return Err(ApiError::form(format!("an account names at most {SELLERS_MAX} seller keys")));
+            }
+            c.execute(
+                "INSERT OR IGNORE INTO account_sellers (account, seller, created_at) VALUES (?,?,?)",
+                params![address, seller, crate::db::now()],
+            )?;
+            Ok::<_, ApiError>(())
+        })
+        .await?;
+    app.market.changed();
+    Ok(Json(account_of(&app, &auth).await?.private_json()))
+}
+
+/// Name a buyer key to be told of its orders (spec §5.6). No proof is asked: the orders of a
+/// key are public on chain, and naming one tells this account no more than the chain does.
+async fn add_buyer(State(app): State<Arc<App>>, auth: Auth, Path(key): Path<String>) -> ApiResult<Json<Value>> {
+    let buyer = eth::parse_address(&key).ok_or_else(|| ApiError::form("the buyer key must be 0x and 40 hexadecimal digits"))?;
+    let address = auth.address.clone();
+    app.store
+        .write(move |c| {
+            let n: i64 = c.query_row("SELECT COUNT(*) FROM account_buyers WHERE account = ?", [&address], |r| r.get(0))?;
+            let have = c
+                .query_row("SELECT 1 FROM account_buyers WHERE account = ? AND buyer = ?", [&address, &buyer], |_| Ok(()))
+                .optional()?
+                .is_some();
+            if n >= BUYERS_MAX && !have {
+                return Err(ApiError::form(format!("an account names at most {BUYERS_MAX} buyer keys")));
+            }
+            c.execute(
+                "INSERT OR IGNORE INTO account_buyers (account, buyer, created_at) VALUES (?,?,?)",
+                params![address, buyer, crate::db::now()],
+            )?;
+            Ok::<_, ApiError>(())
+        })
+        .await?;
+    Ok(Json(account_of(&app, &auth).await?.private_json()))
+}
+
+async fn remove_buyer(State(app): State<Arc<App>>, auth: Auth, Path(key): Path<String>) -> ApiResult<Json<Value>> {
+    let buyer = eth::parse_address(&key).ok_or_else(|| ApiError::form("the buyer key must be 0x and 40 hexadecimal digits"))?;
+    let address = auth.address.clone();
+    app.store
+        .write(move |c| {
+            c.execute("DELETE FROM account_buyers WHERE account = ? AND buyer = ?", params![address, buyer])?;
+            Ok::<_, ApiError>(())
+        })
+        .await?;
+    Ok(Json(account_of(&app, &auth).await?.private_json()))
+}
+
+async fn remove_seller(State(app): State<Arc<App>>, auth: Auth, Path(key): Path<String>) -> ApiResult<Json<Value>> {
+    let seller = eth::parse_address(&key).ok_or_else(|| ApiError::form("the seller key must be 0x and 40 hexadecimal digits"))?;
+    let address = auth.address.clone();
+    app.store
+        .write(move |c| {
+            c.execute("DELETE FROM account_sellers WHERE account = ? AND seller = ?", params![address, seller])?;
+            Ok::<_, ApiError>(())
+        })
+        .await?;
+    app.market.changed();
+    Ok(Json(account_of(&app, &auth).await?.private_json()))
+}
+
+/// Point the account at a new avatar (or none) and remove the old file when no account
+/// uses it any more. Avatar files are written and removed under the writer lock, so a
+/// file two accounts share cannot be removed while the other is being pointed at it.
+async fn replace_avatar(app: &Arc<App>, address: &str, face: Face, avatar: Option<images::Avatar>) -> ApiResult<()> {
+    let address = address.to_string();
+    let dir = app.cfg.img_dir();
+    app.store
+        .write(move |c| {
+            let new = match &avatar {
+                Some(a) => {
+                    images::write_atomic(&dir.join(&a.name), &a.webp)?;
+                    Some(a.name.clone())
+                }
+                None => None,
+            };
+            let tx = c.transaction()?;
+            let col = face.column();
+            let old: Option<Option<String>> = tx
+                .query_row(&format!("SELECT {col} FROM accounts WHERE address = ?"), [&address], |r| r.get(0))
+                .optional()?;
+            let Some(old) = old else {
+                return Err(ApiError::auth("the account no longer exists"));
+            };
+            tx.execute(&format!("UPDATE accounts SET {col} = ? WHERE address = ?"), params![new, address])?;
+            tx.commit()?;
+            if let Some(o) = old.filter(|o| Some(o) != new.as_ref()) {
+                remove_unused_avatar(c, &dir, &o)?;
+            }
+            Ok(())
+        })
+        .await
+}
+
+/// Remove an avatar file that no account points at. Call on the writer connection.
+fn remove_unused_avatar(c: &Connection, dir: &std::path::Path, name: &str) -> ApiResult<()> {
+    let users: i64 = c.query_row("SELECT COUNT(*) FROM accounts WHERE avatar = ?1 OR buyer_avatar = ?1", [name], |r| r.get(0))?;
+    if users == 0 {
+        let path = dir.join(name);
+        if let Err(e) = std::fs::remove_file(&path) {
+            tracing::warn!("removing unused avatar {}: {e}", path.display());
+        }
+    }
+    Ok(())
+}
+
+/// Delete the account: profile, avatar and every session go now. Messages already sent stay
+/// with the other side, shown under the bare address.
+async fn delete_me(State(app): State<Arc<App>>, auth: Auth) -> ApiResult<Json<Value>> {
+    let address = auth.address;
+    let dir = app.cfg.img_dir();
+    app.store
+        .write(move |c| {
+            let tx = c.transaction()?;
+            let (avatar, buyer_avatar): (Option<String>, Option<String>) = tx
+                .query_row("SELECT avatar, buyer_avatar FROM accounts WHERE address = ?", [&address], |r| {
+                    Ok((r.get(0)?, r.get(1)?))
+                })
+                .optional()?
+                .unwrap_or_default();
+            tx.execute("DELETE FROM accounts WHERE address = ?", [&address])?;
+            tx.execute("DELETE FROM sessions WHERE address = ?", [&address])?;
+            tx.execute("DELETE FROM account_sellers WHERE account = ?", [&address])?;
+            tx.execute("DELETE FROM account_buyers WHERE account = ?", [&address])?;
+            tx.execute("DELETE FROM agents WHERE account = ?", [&address])?;
+            tx.execute("DELETE FROM vaults WHERE address = ?", [&address])?;
+            crate::notify::forget(&tx, &address)?;
+            crate::tokens::forget(&tx, &address)?;
+            crate::records::forget(&tx, &address)?;
+            crate::referrers::forget(&tx, &address)?;
+            tx.commit()?;
+            for a in [avatar, buyer_avatar].into_iter().flatten() {
+                remove_unused_avatar(c, &dir, &a)?;
+            }
+            Ok::<_, ApiError>(())
+        })
+        .await?;
+    tracing::info!("account deleted");
+    app.market.changed();
+    Ok(Json(json!({"ok": true})))
+}
+
+async fn public(State(app): State<Arc<App>>, Path(address): Path<String>) -> ApiResult<Json<Value>> {
+    let address = eth::parse_address(&address).ok_or_else(|| ApiError::form("address must be 0x and 40 hexadecimal digits"))?;
+    let acc = app.store.read(move |c| Ok::<_, ApiError>(load(c, &address)?)).await?;
+    acc.map(|a| Json(a.public_json()))
+        .ok_or_else(|| ApiError::not_found("no account at this address"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cleaning() {
+        assert_eq!(clean("  a\u{0}b\nc\t "), "abc");
+        assert_eq!(clean("\u{7f}圣山\u{1b}"), "圣山");
+        assert_eq!(clean("abc\u{202E}fdp.exe\u{2066}\u{200B}"), "abcfdp.exe");
+        assert_eq!(clean("👨\u{200D}👩"), "👨\u{200D}👩", "joiners in emoji stay");
+        assert_eq!(field("x", Some("一二三".into()), 3).unwrap().as_deref(), Some("一二三"));
+        assert!(field("x", Some("一二三四".into()), 3).is_err());
+        assert_eq!(field("x", None, 3).unwrap(), None);
+    }
+}

@@ -1,0 +1,292 @@
+//! Buyer reviews (spec §七): `POST /api/reviews`, and `akhuzan-market buyer-review …` for
+//! the operator.
+//!
+//! The author must be one of the buyer's two addresses the order instance itself names: its
+//! `seatOf` parties hold [buyerKey, sellerKey, sellerFund, buyerPayout, sellerPayout], frozen
+//! when the order opened, so they are read once per order and kept. Anyone can make the same
+//! `eth_call` and check an author.
+
+use anyhow::{anyhow, bail, Context, Result};
+use axum::extract::State;
+use axum::routing::post;
+use axum::{Json, Router};
+use rusqlite::{params, OptionalExtension};
+use serde::Deserialize;
+use serde_json::{json, Value};
+use std::io::Write;
+use std::sync::Arc;
+
+use crate::app::App;
+use crate::auth::Actor;
+use crate::config::Config;
+use crate::consts;
+use crate::db::{self, iso};
+use crate::error::{ApiError, ApiResult, JsonBody};
+use crate::messages::clean_text;
+use crate::{eth, num};
+
+/// Longest review, in characters.
+pub const TEXT_MAX: usize = 500;
+/// Reviews one account may write in any 24 hours.
+pub const DAILY_REVIEWS: i64 = 10;
+/// Most pictures a review carries.
+pub const IMAGES_MAX: usize = 6;
+
+pub const USAGE: &str = "akhuzan-market buyer-review list [--json]
+akhuzan-market buyer-review remove <chain id> <order address>   take a review out of the catalog (the order stays reviewed)";
+
+pub fn routes() -> Router<Arc<App>> {
+    Router::new().route("/reviews", post(write))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ReviewReq {
+    chain: u64,
+    order: String,
+    #[serde(default)]
+    text: String,
+    /// sha256 of pictures this account uploaded (`POST /api/images`).
+    #[serde(default)]
+    images: Vec<String>,
+}
+
+/// The buyer key and the buyer payout address of an order: cached, else read from the chain.
+async fn buyer_addresses(app: &Arc<App>, chain: u64, instance: &str, case_id: &str) -> ApiResult<(String, String)> {
+    let (i, ch) = (instance.to_string(), chain as i64);
+    let cached: Option<(String, String)> = app
+        .store
+        .read(move |c| {
+            Ok::<_, ApiError>(
+                c.query_row(
+                    "SELECT buyer_key, buyer_payout FROM order_parties WHERE chain = ? AND instance = ?",
+                    params![ch, i],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )
+                .optional()?,
+            )
+        })
+        .await?;
+    if let Some(p) = cached {
+        return Ok(p);
+    }
+    let net = app
+        .market
+        .nets
+        .get(&chain)
+        .ok_or_else(|| ApiError::forbidden("this chain is not read by the market"))?;
+    let data = format!("{}{}{:064x}", consts::selector("seatOf(bytes32,uint64)"), case_id.trim_start_matches("0x"), 0);
+    let parties = match net.rpc.eth_call(instance, &data).await {
+        Ok(answer) => num::seat_parties(&answer).filter(|p| p.len() >= 5),
+        Err(e) => {
+            tracing::warn!(chain, order = %instance, "reading the order's parties: {e:#}");
+            None
+        }
+    };
+    let Some(p) = parties else {
+        return Err(ApiError::unavailable("the order's parties could not be read from the chain; try again later"));
+    };
+    let (key, payout) = (p[0].clone(), p[3].clone());
+    let (i, k, po) = (instance.to_string(), key.clone(), payout.clone());
+    app.store
+        .write(move |c| {
+            c.execute(
+                "INSERT OR IGNORE INTO order_parties (chain, instance, buyer_key, buyer_payout) VALUES (?,?,?,?)",
+                params![ch, i, k, po],
+            )?;
+            Ok::<_, ApiError>(())
+        })
+        .await?;
+    Ok((key, payout))
+}
+
+async fn write(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): JsonBody<ReviewReq>) -> ApiResult<Json<Value>> {
+    if app.cfg.sample {
+        return Err(ApiError::forbidden("the sample site takes no reviews"));
+    }
+    let order = eth::parse_address(&req.order).ok_or_else(|| ApiError::form("order must be 0x and 40 hexadecimal digits"))?;
+    let text = clean_text(&req.text);
+    let images = req.images.clone();
+    let distinct: std::collections::BTreeSet<&str> = images.iter().map(String::as_str).collect();
+    let hex64 = |s: &str| s.len() == 64 && s.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
+    if images.len() > IMAGES_MAX || distinct.len() != images.len() || images.iter().any(|s| !hex64(s)) {
+        return Err(ApiError::form(format!(
+            "images are at most {IMAGES_MAX} sha256 of pictures you uploaded, each once"
+        )));
+    }
+    if text.is_empty() && images.is_empty() {
+        return Err(ApiError::form("the review is empty"));
+    }
+    if text.chars().count() > TEXT_MAX {
+        return Err(ApiError::form(format!("a review is at most {TEXT_MAX} characters")));
+    }
+    let snap = app
+        .market
+        .snapshot()
+        .ok_or_else(|| ApiError::unavailable("the market is still reading the chains; try again shortly"))?;
+    // A review is kept for good, so it rests on settled blocks only: an order whose newest
+    // event is still above them waits the minute it takes.
+    if app.market.live().is_some_and(|l| l.settling.contains(&(req.chain, order.clone()))) {
+        return Err(ApiError::settling());
+    }
+    let o = snap
+        .orders
+        .iter()
+        .find(|o| o.chain == req.chain && o.instance == order)
+        .ok_or_else(|| ApiError::forbidden("this is not an order of the market"))?;
+    // Any order whose case has opened, whatever came of it.
+    if !o.events.iter().any(|e| e.k == "opened") {
+        return Err(ApiError::forbidden("an order can be reviewed once its case has opened"));
+    }
+    let me = auth.address.clone();
+    let (ch, inst, m, pics) = (req.chain as i64, order.clone(), me.clone(), images.clone());
+    let (done, today) = app
+        .store
+        .read(move |c| {
+            // Pictures are the author's own uploads.
+            for sha in &pics {
+                let mine: bool = c
+                    .query_row("SELECT 1 FROM images WHERE sha = ? AND account = ?", params![sha, m], |_| Ok(()))
+                    .optional()?
+                    .is_some();
+                if !mine {
+                    return Err(ApiError::form("images names a picture this account has not uploaded"));
+                }
+            }
+            let done: bool = c
+                .query_row("SELECT 1 FROM buyer_reviews WHERE chain = ? AND instance = ?", params![ch, inst], |_| Ok(()))
+                .optional()?
+                .is_some();
+            let today: i64 = c.query_row(
+                "SELECT COUNT(*) FROM buyer_reviews WHERE author = ? AND at > ?",
+                params![m, db::now() - 86_400],
+                |r| r.get(0),
+            )?;
+            Ok::<_, ApiError>((done, today))
+        })
+        .await?;
+    if done {
+        return Err(ApiError::forbidden("this order has a review already"));
+    }
+    if today >= DAILY_REVIEWS {
+        return Err(ApiError::rate(format!("at most {DAILY_REVIEWS} reviews a day")));
+    }
+    let (key, payout) = buyer_addresses(&app, o.chain, &o.instance, &o.case_id).await?;
+    if me != key && me != payout {
+        return Err(ApiError::forbidden(
+            "only the buyer can review this order: sign in with its buyer key or its buyer payout address",
+        ));
+    }
+    let now = db::now();
+    let (ch, inst, item, amount, t, m) = (o.chain as i64, o.instance.clone(), o.item.clone(), o.amount.clone(), text.clone(), me.clone());
+    let pics = images.join(" ");
+    app.store
+        .write(move |c| {
+            let today: i64 = c.query_row(
+                "SELECT COUNT(*) FROM buyer_reviews WHERE author = ? AND at > ?",
+                params![m, now - 86_400],
+                |r| r.get(0),
+            )?;
+            if today >= DAILY_REVIEWS {
+                return Err(ApiError::rate(format!("at most {DAILY_REVIEWS} reviews a day")));
+            }
+            let n = c.execute(
+                "INSERT OR IGNORE INTO buyer_reviews (chain, instance, item, author, text, amount, at, images) VALUES (?,?,?,?,?,?,?,?)",
+                params![ch, inst, item, m, t, amount, now, pics],
+            )?;
+            if n == 0 {
+                return Err(ApiError::forbidden("this order has a review already"));
+            }
+            Ok(())
+        })
+        .await?;
+    // The catalog carries it and /api/orders marks the order reviewed.
+    app.market.changed();
+    Ok(Json(json!({
+        "order": o.instance, "chain": o.chain, "item": o.item, "author": me, "text": text, "at": iso(now), "amount": o.amount, "images": images,
+    })))
+}
+
+/// `akhuzan-market buyer-review …`: reads and writes the database beside the running server,
+/// whose publisher takes a removal into the catalog on its next pass.
+pub fn run(cfg: &Config, args: &[String]) -> Result<()> {
+    match args.first().map(String::as_str) {
+        Some("list") => list(cfg, &args[1..]),
+        Some("remove") => remove(cfg, &args[1..]),
+        Some("-h" | "--help" | "help") => {
+            println!("{USAGE}");
+            Ok(())
+        }
+        Some(other) => bail!("unknown buyer-review command {other}\n\n{USAGE}"),
+        None => bail!("{USAGE}"),
+    }
+}
+
+fn list(cfg: &Config, args: &[String]) -> Result<()> {
+    let as_json = match args {
+        [] => false,
+        [f] if f == "--json" => true,
+        _ => bail!("buyer-review list takes only --json"),
+    };
+    let c = db::open_one(&cfg.db_path())?;
+    let mut st = c.prepare("SELECT chain, instance, item, author, text, amount, at, removed_at FROM buyer_reviews ORDER BY at, chain, instance")?;
+    let rows = st
+        .query_map([], |r| {
+            Ok(json!({
+                "chain": r.get::<_, i64>(0)?, "order": r.get::<_, String>(1)?, "item": r.get::<_, String>(2)?,
+                "author": r.get::<_, String>(3)?, "text": r.get::<_, String>(4)?, "amount": r.get::<_, String>(5)?,
+                "at": iso(r.get::<_, i64>(6)?), "removed": r.get::<_, Option<i64>>(7)?.map(iso),
+            }))
+        })?
+        .collect::<rusqlite::Result<Vec<Value>>>()?;
+    let out = std::io::stdout();
+    let mut out = out.lock();
+    for v in rows {
+        if as_json {
+            writeln!(out, "{v}")?;
+        } else {
+            let text: String = v["text"].as_str().unwrap_or("").replace('\n', " ").chars().take(60).collect();
+            writeln!(
+                out,
+                "{} chain {} order {}  {}  by {}{}  {}",
+                v["at"].as_str().unwrap_or(""),
+                v["chain"],
+                v["order"].as_str().unwrap_or(""),
+                v["item"].as_str().unwrap_or(""),
+                v["author"].as_str().unwrap_or(""),
+                if v["removed"].is_null() { "" } else { "  (removed)" },
+                text
+            )?;
+        }
+    }
+    Ok(())
+}
+
+fn remove(cfg: &Config, args: &[String]) -> Result<()> {
+    let [chain, order] = args else {
+        bail!("buyer-review remove takes a chain id and an order address");
+    };
+    let chain: u64 = chain.parse().with_context(|| format!("{chain} is not a chain id"))?;
+    let order = eth::parse_address(order).ok_or_else(|| anyhow!("{order} is not an address"))?;
+    let c = db::open_one(&cfg.db_path())?;
+    let n = c.execute(
+        "UPDATE buyer_reviews SET removed_at = ? WHERE chain = ? AND instance = ? AND removed_at IS NULL",
+        params![db::now(), chain as i64, order],
+    )?;
+    if n == 0 {
+        let exists: bool = c
+            .query_row(
+                "SELECT 1 FROM buyer_reviews WHERE chain = ? AND instance = ?",
+                params![chain as i64, order],
+                |_| Ok(()),
+            )
+            .optional()?
+            .is_some();
+        if exists {
+            bail!("the review of order {order} on chain {chain} is removed already");
+        }
+        bail!("no review of order {order} on chain {chain}");
+    }
+    println!("removed the review of order {order} on chain {chain}; the catalog drops it on the server's next pass");
+    Ok(())
+}

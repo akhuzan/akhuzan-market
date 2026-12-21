@@ -1,0 +1,30 @@
+[Unit]
+Description=akhuzan-market storefront server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=akhuzan-market
+Group=akhuzan-market
+EnvironmentFile=-/etc/akhuzan-market/akhuzan-market.env
+ExecStart=/usr/local/bin/akhuzan-market --config /etc/akhuzan-market/config.toml run
+Restart=always
+RestartSec=5
+LimitNOFILE=65536
+UMask=0077
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+# The database, pictures, published files and backups (backups/) all live here.
+ReadWritePaths=/var/lib/akhuzan-market
+
+[Install]
+WantedBy=multi-user.target

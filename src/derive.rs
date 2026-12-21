@@ -1,0 +1,1032 @@
+//! The catalog, the orders and the per-posting review states, derived from the stored chain
+//! records, the moderation table and the pictures on the server (spec §三, §四, §十).
+//!
+//! `derive` is a pure function of `Inputs`: the server and `verify` both run it, and the
+//! same inputs give byte-identical catalogs.
+
+use anyhow::Result;
+use rusqlite::Connection;
+use serde_json::{json, Map, Value};
+use std::cmp::Ordering;
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+
+use crate::config::Config;
+use crate::consts::{self, topic};
+use crate::db::iso;
+use crate::listing::{self, Listing, MarketBlock, Posting};
+use crate::num;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Head {
+    pub block: u64,
+    pub time: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OpenedRow {
+    pub chain: u64,
+    pub block: u64,
+    pub log_index: u64,
+    pub tx: String,
+    pub instance: String,
+    pub case_id: String,
+    pub seller: String,
+    pub buyer: String,
+    pub amount: String,
+    pub terms_hash: String,
+    pub time: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct InstLog {
+    pub block: u64,
+    pub log_index: u64,
+    pub tx: String,
+    pub topic0: String,
+    pub data: String,
+    pub time: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ReviewRow {
+    pub key: String,
+    pub seller: String,
+    /// The item id (`<16 hex>-<item>`).
+    pub item: String,
+    pub status: String,
+    pub codes: Vec<String>,
+    pub note: String,
+    pub at: i64,
+}
+
+/// Everything the derivation reads.
+#[derive(Clone, Default)]
+pub struct Inputs {
+    pub heads: BTreeMap<u64, Head>,
+    pub postings: Vec<Posting>,
+    /// (chain, seller, termsHash) of every Revoked log.
+    pub revoked: HashSet<(u64, String, String)>,
+    pub opened: Vec<OpenedRow>,
+    /// Instance logs by (chain, instance), in log order.
+    pub logs: HashMap<(u64, String), Vec<InstLog>>,
+    /// Whether an instance's runtime code is the standard's; absent until read.
+    pub code_ok: HashMap<(u64, String), bool>,
+    pub reviews: HashMap<String, ReviewRow>,
+    /// Item pictures on the server: sha256 (no 0x) to width and height.
+    pub images: HashMap<String, (u32, u32)>,
+    /// Buyer reviews by item id, each in the catalog's shape.
+    pub buyer_reviews: BTreeMap<String, Vec<Value>>,
+    /// Addresses the market has stopped showing: seller keys and accounts (spec §5.4).
+    pub stops: BTreeSet<String>,
+    /// Registered referrers the guild has declared for (spec §十二); the configured ones are
+    /// in the config.
+    pub referrers: Vec<crate::config::Referrer>,
+}
+
+/// Buyer reviews by item id (spec §七), in the catalog's shape, oldest first. Reviews the
+/// operator removed are left out.
+pub fn load_buyer_reviews(c: &Connection) -> Result<BTreeMap<String, Vec<Value>>> {
+    let mut out: BTreeMap<String, Vec<Value>> = BTreeMap::new();
+    let mut st =
+        c.prepare("SELECT chain, instance, item, author, text, amount, at, images FROM buyer_reviews WHERE removed_at IS NULL ORDER BY at, chain, instance")?;
+    for r in st.query_map([], |r| {
+        Ok((
+            r.get::<_, i64>(0)?,
+            r.get::<_, String>(1)?,
+            r.get::<_, String>(2)?,
+            r.get::<_, String>(3)?,
+            r.get::<_, String>(4)?,
+            r.get::<_, String>(5)?,
+            r.get::<_, i64>(6)?,
+            r.get::<_, String>(7)?,
+        ))
+    })? {
+        let (chain, order, item, author, text, amount, at, images) = r?;
+        let images: Vec<&str> = images.split(' ').filter(|s| !s.is_empty()).collect();
+        out.entry(item)
+            .or_default()
+            .push(json!({"order": order, "chain": chain, "author": author, "text": text, "at": iso(at), "amount": amount, "images": images}));
+    }
+    Ok(out)
+}
+
+/// Orders (chain, instance) that carry the buyer's review, removed ones included: an order is
+/// reviewed once.
+/// Pictures the standing reviews carry: kept from pruning.
+pub fn review_images(c: &Connection) -> Result<HashSet<String>> {
+    let mut st = c.prepare("SELECT images FROM buyer_reviews WHERE removed_at IS NULL AND images <> ''")?;
+    let mut out = HashSet::new();
+    for r in st.query_map([], |r| r.get::<_, String>(0))? {
+        out.extend(r?.split(' ').filter(|s| !s.is_empty()).map(str::to_string));
+    }
+    Ok(out)
+}
+
+pub fn reviewed_orders(c: &Connection) -> Result<HashSet<(u64, String)>> {
+    let mut st = c.prepare("SELECT chain, instance FROM buyer_reviews")?;
+    let rows = st
+        .query_map([], |r| Ok((r.get::<_, i64>(0)? as u64, r.get::<_, String>(1)?)))?
+        .collect::<rusqlite::Result<HashSet<_>>>()?;
+    Ok(rows)
+}
+
+/// Read every input from the database.
+pub fn load(c: &Connection) -> Result<Inputs> {
+    let mut inp = Inputs::default();
+    let mut st = c.prepare("SELECT chain, indexed, time FROM chain_heads")?;
+    for r in st.query_map([], |r| Ok((r.get::<_, i64>(0)? as u64, r.get::<_, i64>(1)? as u64, r.get::<_, i64>(2)?)))? {
+        let (chain, block, time) = r?;
+        inp.heads.insert(chain, Head { block, time });
+    }
+    let mut st = c.prepare("SELECT chain, block, log_index, tx, poster, key, hash, document, time FROM postings ORDER BY chain, block, log_index")?;
+    for r in st.query_map([], |r| {
+        Ok(Posting {
+            chain: r.get::<_, i64>(0)? as u64,
+            block: r.get::<_, i64>(1)? as u64,
+            log_index: r.get::<_, i64>(2)? as u64,
+            tx: r.get(3)?,
+            poster: r.get(4)?,
+            key: r.get(5)?,
+            hash: r.get(6)?,
+            document: r.get(7)?,
+            time: r.get(8)?,
+        })
+    })? {
+        inp.postings.push(r?);
+    }
+    let mut st = c.prepare("SELECT chain, seller, terms_hash FROM revocations")?;
+    for r in st.query_map([], |r| Ok((r.get::<_, i64>(0)? as u64, r.get(1)?, r.get(2)?)))? {
+        inp.revoked.insert(r?);
+    }
+    let mut st = c.prepare(
+        "SELECT chain, block, log_index, tx, instance, case_id, seller, buyer, amount, terms_hash, time FROM opened ORDER BY chain, block, log_index",
+    )?;
+    for r in st.query_map([], |r| {
+        Ok(OpenedRow {
+            chain: r.get::<_, i64>(0)? as u64,
+            block: r.get::<_, i64>(1)? as u64,
+            log_index: r.get::<_, i64>(2)? as u64,
+            tx: r.get(3)?,
+            instance: r.get(4)?,
+            case_id: r.get(5)?,
+            seller: r.get(6)?,
+            buyer: r.get(7)?,
+            amount: r.get(8)?,
+            terms_hash: r.get(9)?,
+            time: r.get(10)?,
+        })
+    })? {
+        inp.opened.push(r?);
+    }
+    let mut st = c.prepare("SELECT chain, instance, block, log_index, tx, topic0, data, time FROM instance_logs ORDER BY chain, block, log_index")?;
+    for r in st.query_map([], |r| {
+        Ok((
+            (r.get::<_, i64>(0)? as u64, r.get::<_, String>(1)?),
+            InstLog {
+                block: r.get::<_, i64>(2)? as u64,
+                log_index: r.get::<_, i64>(3)? as u64,
+                tx: r.get(4)?,
+                topic0: r.get(5)?,
+                data: r.get(6)?,
+                time: r.get(7)?,
+            },
+        ))
+    })? {
+        let (k, l) = r?;
+        inp.logs.entry(k).or_default().push(l);
+    }
+    let mut st = c.prepare("SELECT chain, address, code_ok FROM instances WHERE code_ok IS NOT NULL")?;
+    for r in st.query_map([], |r| Ok((r.get::<_, i64>(0)? as u64, r.get::<_, String>(1)?, r.get::<_, bool>(2)?)))? {
+        let (chain, a, ok) = r?;
+        inp.code_ok.insert((chain, a), ok);
+    }
+    inp.reviews = load_reviews(c)?;
+    let mut st = c.prepare("SELECT sha, w, h FROM images")?;
+    for r in st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, u32>(1)?, r.get::<_, u32>(2)?)))? {
+        let (sha, w, h) = r?;
+        inp.images.insert(sha, (w, h));
+    }
+    inp.buyer_reviews = load_buyer_reviews(c)?;
+    inp.stops = crate::agents::stops(c)?;
+    inp.referrers = crate::referrers::listed(c)?;
+    Ok(inp)
+}
+
+pub fn load_reviews(c: &Connection) -> Result<HashMap<String, ReviewRow>> {
+    let mut out = HashMap::new();
+    let mut st = c.prepare("SELECT key, seller, item, status, codes, note, at FROM reviews")?;
+    for r in st.query_map([], |r| {
+        let codes: String = r.get(4)?;
+        Ok(ReviewRow {
+            key: r.get(0)?,
+            seller: r.get(1)?,
+            item: r.get(2)?,
+            status: r.get(3)?,
+            codes: codes.split(',').filter(|s| !s.is_empty()).map(str::to_string).collect(),
+            note: r.get(5)?,
+            at: r.get(6)?,
+        })
+    })? {
+        let row = r?;
+        out.insert(row.key.clone(), row);
+    }
+    Ok(out)
+}
+
+/// `<first 16 hex of the seller key>-<item>`.
+pub fn item_id(seller: &str, item: &str) -> String {
+    format!("{}-{item}", seller.get(2..18).unwrap_or(""))
+}
+
+/// The item number the test admission gives a posting without a market block.
+fn test_item(l: &Listing) -> String {
+    match &l.series {
+        Some(s) => format!("s{}", &s.id[2..14]),
+        None => format!("t{}", &l.terms_hash[2..14]),
+    }
+}
+
+/// One listing record (spec §3.1): a posting that passes all eight rules, or one the test
+/// admission takes in.
+#[derive(Clone, Debug)]
+pub struct Rec {
+    pub l: Listing,
+    pub item: String,
+    pub id: String,
+    pub block: Option<MarketBlock>,
+    pub admitted: bool,
+    pub key: String,
+    /// Part of its item (same series as the item's newest first stage).
+    pub kept: bool,
+    pub on_sale: bool,
+    /// On sale and passed review: shown in the catalog.
+    pub shown: bool,
+    /// Taken down by its seller, and otherwise fit to show: unexpired, not superseded, passed
+    /// review, not stopped. An item whose order limit is used up stays in the catalog through
+    /// these, marked sold out (spec §3.2).
+    pub taken: bool,
+}
+
+/// What /api/seller/<key>/listings shows for one posting.
+#[derive(Clone, Debug)]
+pub struct PostingView {
+    pub seller: String,
+    pub item: Option<String>,
+    pub chain: u64,
+    pub terms_hash: String,
+    pub title: String,
+    pub time: i64,
+    pub block: u64,
+    pub log_index: u64,
+    pub on_sale: bool,
+    pub result: String,
+    pub codes: Vec<String>,
+    pub note: String,
+    pub at: Option<i64>,
+    /// The market account the posting's block names.
+    pub account: Option<String>,
+    /// The request a quote answers (spec §二); None for a posting meant for the catalog.
+    pub quote: Option<String>,
+    /// The block's source, the proofs it promises and what they amount to.
+    pub source: Value,
+    pub proofs: Vec<String>,
+    pub assurance: &'static str,
+    /// Where a quote sends the goods abroad (spec §二), or null.
+    pub ship: Value,
+    /// Its seller key, or the account it sells for, is on the stop list.
+    pub stopped: bool,
+}
+
+impl PostingView {
+    pub fn to_json(&self) -> Value {
+        json!({
+            "item": self.item, "chain": self.chain, "termsHash": self.terms_hash, "title": self.title,
+            "postedAt": iso(self.time), "onSale": self.on_sale, "account": self.account,
+            "quote": self.quote, "source": self.source, "proofs": self.proofs, "assurance": self.assurance, "ship": self.ship, "stopped": self.stopped,
+            "review": {"result": self.result, "codes": self.codes, "note": self.note, "at": self.at.map(iso)},
+        })
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct Event {
+    pub k: &'static str,
+    pub time: i64,
+    pub tx: String,
+}
+
+/// A `Ruled` log: the rung decided and the id of the judgment entry anchored in the same
+/// transaction (sha256 of the entry's bytes, which the transaction carries).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Ruling {
+    pub rung: u64,
+    pub entry_id: String,
+    pub tx: String,
+    pub time: i64,
+    pub block: u64,
+}
+
+/// One market order (spec §四).
+#[derive(Clone, Debug)]
+pub struct Order {
+    pub chain: u64,
+    pub instance: String,
+    pub case_id: String,
+    pub item: String,
+    pub title: String,
+    pub image: Option<String>,
+    pub stage: u64,
+    pub stages: u64,
+    pub seller: String,
+    pub buyer: String,
+    pub amount: String,
+    pub terms_hash: String,
+    pub status: &'static str,
+    pub outcome: Option<&'static str>,
+    pub refund_bps: Option<u64>,
+    pub refund_cause: Option<u64>,
+    pub disputed: bool,
+    pub closed_tx: Option<String>,
+    pub closed_at: Option<i64>,
+    /// What the terminal credited to the judge (`Closed`'s `judgePaid`: the standby premium
+    /// and the buyer's fee where it earned them), in the token's units.
+    pub judge_paid: Option<u128>,
+    /// The judge's ruling, when there is one.
+    pub ruling: Option<Ruling>,
+    pub events: Vec<Event>,
+    pub next_stage: Option<(u64, String)>,
+    pub delivery_window: u64,
+    pub confirm_window: u64,
+    /// Opened under a quote: the item has no page in the catalog.
+    pub quote: bool,
+    /// The listing's source and the proofs it promises (spec §二).
+    pub source: Value,
+    pub proofs: Vec<String>,
+    pub assurance: &'static str,
+    pub ship: Value,
+    /// Names the history the instance's views were read at: changes with every new log.
+    pub sig: String,
+}
+
+impl Order {
+    pub fn to_json(&self, deliver_by: Option<i64>, confirm_by: Option<i64>, reviewed: bool) -> Value {
+        let events: Vec<Value> = self.events.iter().map(|e| json!({"k": e.k, "at": iso(e.time), "tx": e.tx})).collect();
+        json!({
+            "order": self.instance, "chain": self.chain, "caseId": self.case_id, "item": self.item, "title": self.title,
+            "image": self.image, "stage": self.stage, "stages": self.stages, "seller": self.seller, "buyer": self.buyer,
+            "amount": self.amount, "price": num::price(&self.amount, consts::DECIMALS), "termsHash": self.terms_hash,
+            "status": self.status, "outcome": self.outcome, "refundBps": self.refund_bps, "refundCause": self.refund_cause,
+            "deliverBy": deliver_by.map(iso), "confirmBy": confirm_by.map(iso),
+            "events": events, "reviewed": reviewed,
+            "ruling": self.ruling.as_ref().map(|r| json!({"rung": r.rung, "entryId": r.entry_id, "tx": r.tx, "at": iso(r.time)})),
+            "nextStage": self.next_stage.as_ref().map(|(s, l)| json!({"stage": s, "payLink": l})),
+            "quote": self.quote, "source": self.source, "proofs": self.proofs, "assurance": self.assurance, "ship": self.ship,
+        })
+    }
+}
+
+/// A public item's row for the `items` table (consultations need it).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ItemRow {
+    pub id: String,
+    pub seller: String,
+    pub account: Option<String>,
+    pub title: String,
+    pub image_sha: Option<String>,
+}
+
+pub struct Snapshot {
+    /// Every configured chain has an indexed head.
+    pub ready: bool,
+    pub catalog: Value,
+    pub item_rows: Vec<ItemRow>,
+    pub records: Vec<Rec>,
+    /// Newest first.
+    pub postings: Vec<PostingView>,
+    pub orders: Vec<Order>,
+    /// Review rows the moderation table does not have yet.
+    pub new_reviews: Vec<ReviewRow>,
+    /// The referrers listed when this was derived (spec §十二).
+    pub referrers: Vec<crate::config::Referrer>,
+}
+
+/// `a` is newer than `b` among versions of one item (spec §3.3): later posting time; at the
+/// same time the smaller chain id; on one chain the later log.
+fn newer(a: &Listing, b: &Listing) -> Ordering {
+    a.time
+        .cmp(&b.time)
+        .then_with(|| b.chain.cmp(&a.chain))
+        .then_with(|| (a.block, a.log_index).cmp(&(b.block, b.log_index)))
+}
+
+fn newest(recs: &[Rec], idx: impl Iterator<Item = usize>) -> Option<usize> {
+    idx.max_by(|x, y| newer(&recs[*x].l, &recs[*y].l))
+}
+
+/// The review decision stands; a record the test admission took in passes until the
+/// operator decides otherwise.
+fn passed(inp: &Inputs, r: &Rec) -> bool {
+    match inp.reviews.get(&r.key) {
+        Some(v) => v.status == "pass",
+        None => r.admitted,
+    }
+}
+
+fn present_images(inp: &Inputs, l: &Listing) -> Vec<Value> {
+    let mut seen = HashSet::new();
+    l.refs
+        .images
+        .iter()
+        .filter(|i| seen.insert(i.sha256.clone()))
+        .filter_map(|i| {
+            inp.images
+                .get(&i.sha256)
+                .map(|(w, h)| json!({"sha256": i.sha256, "name": i.name, "w": w, "h": h}))
+        })
+        .collect()
+}
+
+/// Topic0 of each instance event to the order event name it shows as (None: not shown).
+fn event_names() -> HashMap<String, Option<&'static str>> {
+    let names = [
+        Some("delivered"),
+        Some("confirmed"),
+        Some("disputed"),
+        Some("settled"),
+        Some("ruled"),
+        Some("resigned"),
+        Some("lapsed"),
+        Some("refunded"),
+        Some("closed"),
+        None,
+    ];
+    consts::INSTANCE_EVENTS.iter().zip(names).map(|(sig, n)| (topic(sig), n)).collect()
+}
+
+const OUTCOMES: [&str; 6] = ["refunded", "released", "settled", "ruled", "resigned", "lapsed"];
+
+fn build_order(o: &OpenedRow, r: &Rec, logs: &[InstLog], names: &HashMap<String, Option<&'static str>>, inp: &Inputs) -> Order {
+    let mut events = vec![Event {
+        k: "opened",
+        time: o.time,
+        tx: o.tx.clone(),
+    }];
+    let (mut delivered, mut disputed, mut closed) = (false, false, None);
+    let mut cause = None;
+    let mut ruling = None;
+    for l in logs {
+        let Some(Some(k)) = names.get(&l.topic0) else { continue };
+        let words = num::words(&l.data).unwrap_or_default();
+        match *k {
+            "delivered" => delivered = true,
+            "disputed" => disputed = true,
+            "refunded" => cause = words.first().and_then(num::word_u64),
+            "ruled" => {
+                ruling = words.first().and_then(num::word_u64).zip(words.get(1)).map(|(rung, id)| Ruling {
+                    rung,
+                    entry_id: num::word_hex(id),
+                    tx: l.tx.clone(),
+                    time: l.time,
+                    block: l.block,
+                })
+            }
+            "closed" => closed = Some((words, l.tx.clone(), l.time)),
+            _ => {}
+        }
+        events.push(Event {
+            k,
+            time: l.time,
+            tx: l.tx.clone(),
+        });
+    }
+    let (status, outcome, refund_bps, closed_tx, closed_at) = match &closed {
+        Some((w, tx, at)) => {
+            let outcome = w.first().and_then(num::word_u64).and_then(|t| OUTCOMES.get(t as usize).copied());
+            let paid = w.get(1).and_then(num::word_u128);
+            let amount = o.amount.parse::<u128>().ok().filter(|a| *a > 0);
+            let bps = match (paid, amount) {
+                (Some(p), Some(a)) => Some(p.checked_mul(10_000).map(|x| (x / a).min(10_000) as u64).unwrap_or(10_000)),
+                _ => None,
+            };
+            ("closed", outcome, bps, Some(tx.clone()), Some(*at))
+        }
+        None if disputed => ("disputed", None, None, None, None),
+        None if delivered => ("delivered", None, None, None, None),
+        None => ("opened", None, None, None, None),
+    };
+    let last = logs.last().map(|l| (l.block, l.log_index)).unwrap_or((o.block, o.log_index));
+    let judge_paid = closed.as_ref().and_then(|(w, _, _)| w.get(3).and_then(num::word_u128));
+    Order {
+        chain: o.chain,
+        instance: o.instance.clone(),
+        case_id: o.case_id.clone(),
+        item: r.id.clone(),
+        title: r.l.title.clone(),
+        image: r.l.refs.images.iter().find(|i| inp.images.contains_key(&i.sha256)).map(|i| i.sha256.clone()),
+        stage: r.l.stage(),
+        stages: r.l.stages(),
+        seller: o.seller.clone(),
+        buyer: o.buyer.clone(),
+        amount: o.amount.clone(),
+        terms_hash: o.terms_hash.clone(),
+        status,
+        outcome,
+        refund_bps,
+        refund_cause: if outcome == Some("refunded") { cause } else { None },
+        disputed,
+        closed_tx,
+        closed_at,
+        judge_paid,
+        ruling,
+        events,
+        next_stage: None,
+        delivery_window: r.l.delivery_window,
+        confirm_window: r.l.confirm_window,
+        quote: r.block.as_ref().is_some_and(|b| b.quote.is_some()),
+        source: r.block.as_ref().map(|b| b.source_json()).unwrap_or(Value::Null),
+        proofs: r.block.as_ref().map(|b| b.proofs.clone()).unwrap_or_default(),
+        assurance: r.block.as_ref().map(|b| b.assurance()).unwrap_or("own"),
+        ship: r.block.as_ref().map(|b| b.ship_json()).unwrap_or(Value::Null),
+        sig: format!("{}:{}:{}", logs.len(), last.0, last.1),
+    }
+}
+
+pub fn chain_json(c: &crate::config::Chain) -> Value {
+    json!({
+        "id": c.id, "key": c.key, "name": c.name, "nameZh": c.name_zh, "short": c.short, "shortZh": c.short_zh,
+        "explorer": c.explorer, "usdc": c.usdc,
+    })
+}
+
+fn categories_json() -> Value {
+    Value::Array(
+        consts::CATEGORIES
+            .iter()
+            .map(|c| {
+                let subs: Vec<Value> = c.subs.iter().map(|(id, zh, en)| json!({"id": id, "zh": zh, "en": en})).collect();
+                json!({"id": c.id, "zh": c.zh, "en": c.en, "subs": subs})
+            })
+            .collect(),
+    )
+}
+
+/// The platforms a seller may name as a source, in matching order (spec §二).
+pub fn platforms_json() -> Value {
+    Value::Array(
+        consts::PLATFORMS
+            .iter()
+            .map(|p| json!({"id": p.id, "zh": p.zh, "en": p.en, "hosts": p.hosts, "shops": p.shops}))
+            .collect(),
+    )
+}
+
+/// Every listed referrer: the configured ones, then the registered ones the guild has
+/// declared for (an address in both is the configured one).
+pub fn referrers_of(cfg: &Config, inp: &Inputs) -> Vec<crate::config::Referrer> {
+    let mut all = cfg.referrers.clone();
+    for r in &inp.referrers {
+        if !all.iter().any(|x| x.address == r.address) {
+            all.push(r.clone());
+        }
+    }
+    all
+}
+
+fn referrers_json(listed: &[crate::config::Referrer]) -> Value {
+    let mut rs: Vec<&crate::config::Referrer> = listed.iter().collect();
+    rs.sort_by(|a, b| a.address.cmp(&b.address));
+    Value::Array(
+        rs.iter()
+            .map(|r| {
+                let ds: Vec<Value> = r
+                    .declarations
+                    .iter()
+                    .map(|d| json!({"chain": d.chain, "id": d.id, "bps": d.bps, "clientDays": d.client_days, "from": d.from, "until": d.until}))
+                    .collect();
+                json!({"address": r.address, "name": r.name, "declarations": ds})
+            })
+            .collect(),
+    )
+}
+
+/// Run the derivation.
+pub fn derive(cfg: &Config, inp: &Inputs) -> Snapshot {
+    let listed_referrers = referrers_of(cfg, inp);
+    let ready = !cfg.chains.is_empty() && cfg.chains.iter().all(|c| inp.heads.contains_key(&c.id));
+    let mut recs: Vec<Rec> = Vec::new();
+    let mut views: Vec<PostingView> = Vec::new();
+    let mut seen = HashSet::new();
+    let mut postings: Vec<&Posting> = inp.postings.iter().collect();
+    postings.sort_by_key(|p| (p.chain, p.block, p.log_index));
+    for p in postings {
+        let Some(ch) = cfg.chain(p.chain) else { continue };
+        let Ok(l) = listing::read(p, &ch.usdc, &cfg.guild.address) else { continue };
+        // A document posted again keeps the position of its first posting (eravon.link/1 §2.7).
+        if !seen.insert((p.chain, l.terms_hash.clone())) {
+            continue;
+        }
+        let codes = l.codes();
+        let (item, block, admitted) = match (&l.market, codes.is_empty()) {
+            (Ok(b), true) => (b.item.clone(), Some(b.clone()), false),
+            _ if cfg.admit_unmarked && l.only_unmarked() => (test_item(&l), None, true),
+            _ => {
+                views.push(PostingView {
+                    seller: l.seller.clone(),
+                    item: l.market.as_ref().ok().map(|b| item_id(&l.seller, &b.item)),
+                    chain: l.chain,
+                    terms_hash: l.terms_hash.clone(),
+                    title: l.title.clone(),
+                    time: l.time,
+                    block: l.block,
+                    log_index: l.log_index,
+                    on_sale: false,
+                    result: "invalid".into(),
+                    codes: codes.iter().map(|c| c.to_string()).collect(),
+                    note: String::new(),
+                    at: None,
+                    account: l.market.as_ref().ok().and_then(|b| b.account.clone()),
+                    quote: l.market.as_ref().ok().and_then(|b| b.quote.clone()),
+                    source: l.market.as_ref().ok().map(|b| b.source_json()).unwrap_or(Value::Null),
+                    proofs: l.market.as_ref().ok().map(|b| b.proofs.clone()).unwrap_or_default(),
+                    assurance: l.market.as_ref().ok().map(|b| b.assurance()).unwrap_or("own"),
+                    ship: l.market.as_ref().ok().map(|b| b.ship_json()).unwrap_or(Value::Null),
+                    stopped: inp.stops.contains(&l.seller) || l.market.as_ref().ok().and_then(|b| b.account.as_ref()).is_some_and(|a| inp.stops.contains(a)),
+                });
+                continue;
+            }
+        };
+        let id = item_id(&l.seller, &item);
+        let key = l.review_key(&item);
+        recs.push(Rec {
+            l,
+            item,
+            id,
+            block,
+            admitted,
+            key,
+            kept: false,
+            on_sale: false,
+            shown: false,
+            taken: false,
+        });
+    }
+
+    // Group into items and decide which versions are on sale.
+    let mut groups: BTreeMap<(String, String), Vec<usize>> = BTreeMap::new();
+    for (i, r) in recs.iter().enumerate() {
+        groups.entry((r.l.seller.clone(), r.item.clone())).or_default().push(i);
+    }
+    for idxs in groups.values() {
+        let reference = newest(&recs, idxs.iter().copied().filter(|i| recs[*i].l.stage() == 1));
+        let want = reference.map(|r| (recs[r].l.series.as_ref().map(|s| s.id.clone()), recs[r].l.stages()));
+        for &i in idxs {
+            recs[i].kept = match &want {
+                Some(w) => (recs[i].l.series.as_ref().map(|s| s.id.clone()), recs[i].l.stages()) == *w,
+                None => true,
+            };
+        }
+        for &i in idxs {
+            let r = &recs[i];
+            let Some(head) = inp.heads.get(&r.l.chain) else { continue };
+            let superseded = idxs.iter().any(|&j| {
+                let o = &recs[j];
+                o.kept && o.l.chain == r.l.chain && o.l.stage() == r.l.stage() && (o.l.block, o.l.log_index) > (r.l.block, r.l.log_index)
+            });
+            let standing = r.kept && !superseded && r.l.expiry as i64 > head.time;
+            let revoked = inp.revoked.contains(&(r.l.chain, r.l.seller.clone(), r.l.terms_hash.clone()));
+            let live = standing && !revoked;
+            // A stopped seller key, or a key selling for a stopped account, shows nothing.
+            let stopped = inp.stops.contains(&r.l.seller) || r.block.as_ref().and_then(|b| b.account.as_ref()).is_some_and(|a| inp.stops.contains(a));
+            let fit = passed(inp, r) && !stopped;
+            recs[i].on_sale = live;
+            recs[i].shown = live && fit;
+            recs[i].taken = standing && revoked && fit;
+        }
+    }
+
+    // Orders: Opened by an instance of the standard's code, under a record's terms.
+    let by_terms: HashMap<(u64, &str), usize> = recs.iter().enumerate().map(|(i, r)| ((r.l.chain, r.l.terms_hash.as_str()), i)).collect();
+    let names = event_names();
+    let mut orders: Vec<Order> = Vec::new();
+    let mut opened_count: HashMap<usize, u64> = HashMap::new();
+    for o in &inp.opened {
+        if inp.code_ok.get(&(o.chain, o.instance.clone())) != Some(&true) {
+            continue;
+        }
+        let Some(&ri) = by_terms.get(&(o.chain, o.terms_hash.as_str())) else {
+            continue;
+        };
+        // The standard lets any seller key open an instance under any terms hash; only the
+        // listing's own seller, at the listing's price, makes it this listing's order.
+        if o.seller != recs[ri].l.seller || o.amount != recs[ri].l.amount {
+            continue;
+        }
+        *opened_count.entry(ri).or_default() += 1;
+        let logs = inp.logs.get(&(o.chain, o.instance.clone())).map(Vec::as_slice).unwrap_or(&[]);
+        orders.push(build_order(o, &recs[ri], logs, &names, inp));
+    }
+    // The next stage a released order leads to, on its own chain.
+    let mut shown_at: HashMap<(&str, &str, u64, u64), String> = HashMap::new();
+    for r in recs.iter().filter(|r| r.shown) {
+        shown_at.insert((r.l.seller.as_str(), r.item.as_str(), r.l.stage(), r.l.chain), r.l.pay_link());
+    }
+    for o in orders.iter_mut() {
+        if o.outcome == Some("released") && o.stage < o.stages {
+            let Some(&ri) = by_terms.get(&(o.chain, o.terms_hash.as_str())) else {
+                continue;
+            };
+            let r = &recs[ri];
+            if let Some(link) = shown_at.get(&(r.l.seller.as_str(), r.item.as_str(), o.stage + 1, o.chain)) {
+                o.next_stage = Some((o.stage + 1, link.clone()));
+            }
+        }
+    }
+
+    // An item id carries 16 hex digits of the seller key. Should two sellers still reach the
+    // same id, it belongs to the seller who posted under it first; the other seller's item
+    // stays out of the catalog.
+    // (time, chain, block, log index) of a seller's first posting under the id, and the seller.
+    type First = ((i64, u64, u64, u64), String);
+    let mut owner: HashMap<String, First> = HashMap::new();
+    for ((seller, _), idxs) in &groups {
+        let Some(first) = idxs
+            .iter()
+            .map(|&i| (recs[i].l.time, recs[i].l.chain, recs[i].l.block, recs[i].l.log_index))
+            .min()
+        else {
+            continue;
+        };
+        let id = recs[idxs[0]].id.clone();
+        match owner.get(&id) {
+            Some((t, _)) if *t <= first => {}
+            _ => {
+                owner.insert(id, (first, seller.clone()));
+            }
+        }
+    }
+
+    // Items.
+    let mut items: Vec<Value> = Vec::new();
+    let mut item_rows: Vec<ItemRow> = Vec::new();
+    let mut public_by_seller: BTreeMap<String, Vec<usize>> = BTreeMap::new();
+    for ((seller, _), idxs) in &groups {
+        if owner.get(&recs[idxs[0]].id).is_some_and(|(_, s)| s != seller) {
+            continue;
+        }
+        let Some(ri) = newest(&recs, idxs.iter().copied().filter(|i| recs[*i].l.stage() == 1 && recs[*i].kept)) else {
+            continue;
+        };
+        let r = &recs[ri];
+        // A quote answers one buyer's request: it is paid from the conversation it was sent
+        // in and never enters the catalog (spec §二).
+        if r.block.as_ref().is_some_and(|b| b.quote.is_some()) {
+            continue;
+        }
+        // Every stage the item declares must be on show (on sale and passed review) on a
+        // chain for that chain to offer the item: nothing of a stage reaches the catalog
+        // before its review, and a buyer sees all the stages they are entering.
+        let stages = r.l.stages();
+        // Orders opened under the item's versions, whatever became of the versions since.
+        let item_opened: u64 = idxs.iter().filter(|&&i| recs[i].kept).map(|i| opened_count.get(i).copied().unwrap_or(0)).sum();
+        // Sold out: the seller's order limit is used up and nothing of the item is on show
+        // any more (Eravon takes a full limit product down). It stays in the catalog through
+        // the versions taken down, without a payment link. An item taken down with orders
+        // still to take is simply gone.
+        let full = r.block.as_ref().and_then(|b| b.limit).is_some_and(|max| item_opened >= max);
+        let sold_out = full && !idxs.iter().any(|&i| recs[i].shown) && idxs.iter().any(|&i| recs[i].taken);
+        let shown_on = |stage: u64, chain: u64| {
+            idxs.iter()
+                .copied()
+                .find(|&i| (recs[i].shown || (sold_out && recs[i].taken)) && recs[i].l.stage() == stage && recs[i].l.chain == chain)
+        };
+        let chains: Vec<u64> = if stages > idxs.len() as u64 {
+            Vec::new()
+        } else {
+            cfg.chains
+                .iter()
+                .map(|c| c.id)
+                .filter(|c| (1..=stages).all(|st| shown_on(st, *c).is_some()))
+                .collect()
+        };
+        let images = present_images(inp, &r.l);
+        if !passed(inp, r) {
+            continue;
+        }
+        let review = inp.reviews.get(&r.key).map(|v| v.at).unwrap_or(r.l.time);
+        if chains.is_empty() || (!r.admitted && images.is_empty()) {
+            continue;
+        }
+        let first = chains[0];
+        let mut phases = Vec::new();
+        let mut total = String::from("0");
+        for stage in 1..=stages {
+            let Some(rep) = shown_on(stage, first) else { continue };
+            let p = &recs[rep].l;
+            total = num::dec_add(&total, &p.amount);
+            let mut listings: Vec<&Rec> = chains.iter().filter_map(|c| shown_on(stage, *c)).map(|i| &recs[i]).collect();
+            listings.sort_by_key(|x| x.l.chain);
+            let listings: Vec<Value> = listings
+                .iter()
+                .map(|x| {
+                    json!({
+                        "chain": x.l.chain, "termsHash": x.l.terms_hash, "hash": x.l.hash, "tx": x.l.tx, "block": x.l.block,
+                        "logIndex": x.l.log_index, "postedAt": iso(x.l.time), "expiry": iso(x.l.expiry as i64), "fund": x.l.fund,
+                        "payLink": if sold_out { Value::Null } else { json!(x.l.pay_link()) },
+                    })
+                })
+                .collect();
+            let tiers: Vec<Value> = p
+                .tiers
+                .iter()
+                .map(|t| json!({"buyerBps": t.buyer_bps, "feeBearer": t.fee_bearer, "note": t.note}))
+                .collect();
+            phases.push(json!({
+                "stage": stage, "title": p.title, "price": num::price(&p.amount, consts::DECIMALS), "amount": p.amount,
+                "deliveryWindow": p.delivery_window, "confirmWindow": p.confirm_window, "openWindow": p.open_window,
+                "buyerMayOpen": p.buyer_may_open,
+                "delivery": {"onBoard": p.delivery.is_some(), "sha256": p.delivery_sha, "text": p.delivery},
+                "tiers": tiers, "listings": listings,
+            }));
+        }
+        let (category, sub, ship_from, account, limit) = match &r.block {
+            Some(b) => (b.category.clone(), b.sub.clone(), b.ship_from.clone(), b.account.clone(), b.limit),
+            None => ("services".to_string(), "handmade".to_string(), None, None, None),
+        };
+        let physical = r.block.as_ref().is_some_and(|b| b.physical());
+        let (source, proofs, assurance) = match &r.block {
+            Some(b) => (b.source_json(), b.proofs.clone(), b.assurance()),
+            None => (Value::Null, Vec::new(), "own"),
+        };
+        let limit = limit.map(|max| json!({"max": max, "opened": item_opened, "left": max.saturating_sub(item_opened)}));
+        // Only reviews of this seller's own orders (an id another seller reached carries none).
+        let own: HashSet<(u64, &str)> = orders.iter().filter(|o| &o.seller == seller).map(|o| (o.chain, o.instance.as_str())).collect();
+        let mut reviews: Vec<Value> = inp
+            .buyer_reviews
+            .get(&r.id)
+            .map(|v| {
+                v.iter()
+                    .filter(|x| x["chain"].as_u64().zip(x["order"].as_str()).is_some_and(|k| own.contains(&k)))
+                    .cloned()
+                    .collect()
+            })
+            .unwrap_or_default();
+        reviews.sort_by(|a, b| a["at"].as_str().cmp(&b["at"].as_str()));
+        item_rows.push(ItemRow {
+            id: r.id.clone(),
+            seller: seller.clone(),
+            account,
+            title: r.l.title.clone(),
+            image_sha: images.first().and_then(|i| i["sha256"].as_str()).map(str::to_string),
+        });
+        items.push(json!({
+            "id": r.id, "seller": seller, "item": r.item, "category": category, "sub": sub,
+            // Goods sent from somewhere or bought for the buyer are a parcel; anything else, a digital delivery.
+            "title": r.l.title, "description": r.l.description, "delivery": if physical { "physical" } else { "digital" },
+            "shipFrom": ship_from, "source": source, "proofs": proofs, "assurance": assurance,
+            "opened": item_opened, "soldOut": sold_out,
+            "price": num::price(&total, consts::DECIMALS), "currency": consts::CURRENCY,
+            "images": images, "page": r.l.refs.page, "docs": {"goods": {"onBoard": true, "sha256": r.l.goods_sha}},
+            "limit": limit, "postedAt": iso(r.l.time), "phases": phases, "chains": chains,
+            "review": {"result": "pass", "at": iso(review)}, "reviews": reviews,
+        }));
+        public_by_seller.entry(seller.clone()).or_default().push(ri);
+    }
+    items.sort_by(|a, b| a["id"].as_str().cmp(&b["id"].as_str()));
+    item_rows.sort_by(|a, b| a.id.cmp(&b.id));
+
+    // Sellers with at least one public item.
+    let mut sellers = Vec::new();
+    for seller in public_by_seller.keys() {
+        let mine: Vec<&Rec> = recs.iter().filter(|r| &r.l.seller == seller).collect();
+        // The shop is what the newest of the seller's items in the catalog says.
+        let marked = public_by_seller[seller]
+            .iter()
+            .map(|&i| &recs[i])
+            .filter(|r| r.block.is_some())
+            .max_by(|a, b| newer(&a.l, &b.l));
+        let account = marked.and_then(|r| r.block.as_ref().and_then(|b| b.account.clone()));
+        let referrer = marked
+            .and_then(|r| r.block.as_ref().and_then(|b| b.referrer.clone()))
+            .filter(|a| listed_referrers.iter().any(|x| &x.address == a));
+        let since = mine.iter().map(|r| r.l.time).min().unwrap_or(0);
+        let my_orders: Vec<&Order> = orders.iter().filter(|o| &o.seller == seller).collect();
+        let completed = my_orders.iter().filter(|o| matches!(o.outcome, Some("released" | "settled" | "ruled"))).count();
+        let mut funds = Map::new();
+        for c in &cfg.chains {
+            let ids: BTreeSet<&str> = public_by_seller[seller].iter().map(|&i| recs[i].item.as_str()).collect();
+            let newest_fund = mine
+                .iter()
+                .filter(|r| r.shown && r.l.chain == c.id && ids.contains(r.item.as_str()))
+                .max_by(|a, b| newer(&a.l, &b.l))
+                .map(|r| r.l.fund.clone());
+            if let Some(f) = newest_fund {
+                funds.insert(c.id.to_string(), Value::String(f));
+            }
+        }
+        let mut disputes: Vec<&&Order> = my_orders
+            .iter()
+            .filter(|o| o.disputed && o.status == "closed" && o.refund_bps.is_some())
+            .collect();
+        disputes.sort_by(|a, b| (a.closed_at, a.chain, &a.instance).cmp(&(b.closed_at, b.chain, &b.instance)));
+        let disputes: Vec<Value> = disputes
+            .iter()
+            .map(|o| json!({"chain": o.chain, "order": o.instance, "item": o.item, "outcome": o.outcome, "refundBps": o.refund_bps, "tx": o.closed_tx}))
+            .collect();
+        sellers.push(json!({
+            "address": seller, "account": account, "referrer": referrer, "since": iso(since),
+            "completed": completed, "funds": funds, "disputes": disputes,
+        }));
+    }
+
+    // Per-posting review states, records included.
+    let mut new_reviews: Vec<ReviewRow> = Vec::new();
+    let mut queued = HashSet::new();
+    for r in &recs {
+        let quote = r.block.as_ref().and_then(|b| b.quote.clone());
+        let stored = inp.reviews.get(&r.key);
+        // A quote is not shown, so it waits for no review: the judge decides when taking the case.
+        if stored.is_none() && quote.is_none() && queued.insert(r.key.clone()) {
+            new_reviews.push(ReviewRow {
+                key: r.key.clone(),
+                seller: r.l.seller.clone(),
+                item: r.id.clone(),
+                status: if r.admitted { "pass".into() } else { "pending".into() },
+                codes: Vec::new(),
+                note: String::new(),
+                at: r.l.time,
+            });
+        }
+        let no_image = !r.admitted && r.l.stage() == 1 && present_images(inp, &r.l).is_empty();
+        let (result, codes, note, at) = match stored {
+            _ if no_image && quote.is_none() => ("invalid".to_string(), vec!["M-IMAGE".to_string()], String::new(), None),
+            _ if quote.is_some() => ("quote".to_string(), Vec::new(), String::new(), None),
+            Some(s) => (s.status.clone(), s.codes.clone(), s.note.clone(), (s.status != "pending").then_some(s.at)),
+            None if r.admitted => ("pass".to_string(), Vec::new(), String::new(), Some(r.l.time)),
+            None => ("pending".to_string(), Vec::new(), String::new(), None),
+        };
+        views.push(PostingView {
+            seller: r.l.seller.clone(),
+            item: Some(r.id.clone()),
+            chain: r.l.chain,
+            terms_hash: r.l.terms_hash.clone(),
+            title: r.l.title.clone(),
+            time: r.l.time,
+            block: r.l.block,
+            log_index: r.l.log_index,
+            on_sale: r.on_sale,
+            result,
+            codes,
+            note,
+            at,
+            account: r.block.as_ref().and_then(|b| b.account.clone()),
+            quote,
+            source: r.block.as_ref().map(|b| b.source_json()).unwrap_or(Value::Null),
+            proofs: r.block.as_ref().map(|b| b.proofs.clone()).unwrap_or_default(),
+            assurance: r.block.as_ref().map(|b| b.assurance()).unwrap_or("own"),
+            ship: r.block.as_ref().map(|b| b.ship_json()).unwrap_or(Value::Null),
+            stopped: inp.stops.contains(&r.l.seller) || r.block.as_ref().and_then(|b| b.account.as_ref()).is_some_and(|a| inp.stops.contains(a)),
+        });
+    }
+    views.sort_by_key(|v| std::cmp::Reverse((v.time, v.chain, v.block, v.log_index)));
+
+    let heads: Map<String, Value> = cfg
+        .chains
+        .iter()
+        .filter_map(|c| inp.heads.get(&c.id).map(|h| (c.id.to_string(), json!({"block": h.block, "time": iso(h.time)}))))
+        .collect();
+    let catalog = json!({
+        "format": "akhuzan.market.catalog/1",
+        "heads": heads,
+        "chains": cfg.chains.iter().map(chain_json).collect::<Vec<_>>(),
+        "contracts": {
+            "board": consts::BOARD, "logic": consts::LOGIC, "verifier": consts::VERIFIER, "registry": consts::REGISTRY,
+            "deployer": consts::DEPLOYER, "proxyCodeHash": consts::PROXY_CODE_HASH,
+        },
+        "guild": {"address": cfg.guild.address, "name": cfg.guild.name, "nameEn": cfg.guild.name_en},
+        "categories": categories_json(),
+        "platforms": platforms_json(),
+        "referrers": referrers_json(&listed_referrers),
+        "sellers": sellers,
+        "items": items,
+    });
+    Snapshot {
+        ready,
+        catalog,
+        item_rows,
+        records: recs,
+        postings: views,
+        orders,
+        new_reviews,
+        referrers: listed_referrers,
+    }
+}
+
+/// Whether a stored posting is a record (or one the test admission takes): the indexer
+/// follows the orders opened under these terms.
+pub fn is_record(cfg: &Config, p: &Posting) -> bool {
+    let Some(ch) = cfg.chain(p.chain) else { return false };
+    match listing::read(p, &ch.usdc, &cfg.guild.address) {
+        Ok(l) => l.codes().is_empty() || (cfg.admit_unmarked && l.only_unmarked()),
+        Err(_) => false,
+    }
+}

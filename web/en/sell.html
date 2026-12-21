@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sell an item · Akhuzan Market</title><meta name="description" content="Pay in USDC. Each order’s money sits in its own contract, and disputes are decided under a published covenant.">
+<script type="speculationrules">{"prerender":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/api/*"}},{"not":{"href_matches":"/paid.html*"}},{"not":{"selector_matches":"[target=_blank],[download],[rel~=nofollow]"}}]},"eagerness":"moderate"}]}</script>
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141615" media="(prefers-color-scheme: dark)">
+<link rel="alternate" hreflang="zh-CN" href="../sell.html"><link rel="alternate" hreflang="en" href="sell.html">
+<link rel="icon" href="../favicon.ico" sizes="48x48"><link rel="icon" type="image/png" href="../icon-32.png" sizes="32x32"><link rel="apple-touch-icon" href="../icon-180.png"><link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="../style.css">
+</head><body data-page="sell" data-zone="seller" data-root="../" data-t-feed="Home" data-t-cat="Categories" data-t-msgs="Messages" data-t-orders="Orders" data-t-me="Me">
+<div class="sample" hidden></div>
+<header class="top work"><div class="wrap">
+<a class="brand" href="seller.html"><b>Akhuzan Market</b><small>USDC escrow trade</small></a>
+<nav class="nav left"><a href="seller.html"><span>Items</span></a><a href="seller-agent.html"><span>Agents</span></a><a href="seller-orders.html" class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M5.5 3.5h13v17l-2.6-1.6-2.3 1.6-2.1-1.6-2.1 1.6-2.3-1.6-2.6 1.6z"/><path d="M9 8.5h6M9 12.5h6"/></svg><span>Orders</span></a><a href="seller-messages.html" class="ico"><span class="ti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M4.5 5.5h15v11h-8.2L7 20v-3.5H4.5z"/></svg><i class="unread" hidden></i></span><span>Messages</span></a><a href="seller-shop.html"><span>Shop</span></a><a href="seller-start.html"><span>Guide</span></a></nav>
+<nav class="nav"><a class="langsw" href="../sell.html" hreflang="zh" lang="zh" aria-label="中文">中文</a><div class="zone" role="group" aria-label="Buying and selling"><a href="index.html">Buy<i class="zdot" data-z="buyer" hidden></i></a><a href="seller.html" class="on" aria-current="true">Sell<i class="zdot" data-z="seller" hidden></i></a></div><a class="btn primary" href="seller-agent.html">Become an agent</a><a class="btn primary" href="sell.html">Sell an item</a></nav>
+</div></header>
+<main class="wrap">
+<div class="pagehead"><h1>Sell an item</h1><ol class="steps"><li><b>1</b>Fill in</li><li><b>2</b>Publish in Eravon</li><li><b>3</b>Review</li><li><b>4</b>Listed</li></ol></div>
+<div class="sell">
+<form id="sellform" novalidate>
+  <div class="field"><div class="lab"><label for="f-img">Images</label><span class="faint" id="imgcount">0/9</span></div>
+    <div class="drop" id="drop"><label class="addimg"><input type="file" id="f-img" accept="image/*" multiple hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add image</label></div>
+    <div class="err" data-for="img"></div></div>
+  <div class="field"><label for="f-name">Item name</label><input class="inp" id="f-name" maxlength="60" placeholder="Noise-cancelling headphones, new"><div class="err" data-for="name"></div></div>
+  <div class="grid2">
+    <div class="field"><label for="f-cat">Category</label><select class="sel" id="f-cat"></select></div>
+    <div class="field"><label for="f-how">Delivery</label><select class="sel" id="f-how"><option value="physical">Shipped goods</option><option value="digital">Digital delivery</option></select></div>
+  </div>
+  <div class="field" id="fw-from"><label for="f-from">Ships from (optional)</label><div id="f-fromslot"></div></div>
+  <div class="field" id="f-source"></div>
+  <div class="field"><label for="f-desc">Description</label><textarea class="ta" id="f-desc" placeholder="Condition, specs and packaging"></textarea></div>
+  <div class="field"><label for="f-del">Delivery notes</label><textarea class="ta sm" id="f-del" placeholder="How it ships, proof of delivery and acceptance criteria"></textarea></div>
+  <div class="field"><div class="lab"><span>Networks</span></div><div class="nets" id="f-nets"></div><p class="hint">Fees are estimated at the chain’s price right now and go to the chain, not to this site. The seller pays to publish, open a case and submit delivery; the buyer pays to pay and to confirm receipt.</p><div class="err" data-for="nets"></div></div>
+  <div class="grid3">
+    <div class="field"><label for="f-price">Price</label><div class="unit"><input class="inp" id="f-price" type="number" min="0" step="any" placeholder="268"><em>USDC</em></div><div class="err" data-for="price"></div></div>
+    <div class="field"><label for="f-dd">Delivery</label><div class="unit"><input class="inp" id="f-dd" type="number" min="1" step="1" value="7"><em>days</em></div><div class="err" data-for="dd"></div></div>
+    <div class="field"><label for="f-cd">Confirmation</label><div class="unit"><input class="inp" id="f-cd" type="number" min="1" step="1" value="7"><em>days</em></div><div class="err" data-for="cd"></div></div>
+  </div>
+  <div class="field"><label for="f-open">Opening window (optional)</label><div class="unit"><input class="inp" id="f-open" type="number" min="1" max="72" step="1" placeholder="24"><em>hours</em></div><p class="hint">Set per item; left empty it is 24 hours, at most 72. If the case has not opened by then, the buyer can take the money back in full; before it opens, the buyer can cancel at any time. Keep “open on payment” on in Eravon; items here do not let the buyer open the case.</p><div class="err" data-for="open"></div></div>
+  <div class="field"><label class="switch"><input type="checkbox" id="f-phased" role="switch"><span class="knob" aria-hidden="true"></span>Deliver in phases</label>
+    <div id="phasebox" hidden><div id="phases"></div><button type="button" class="linkbtn" id="addphase">＋ Add phase</button><div class="err" data-for="phases"></div></div></div>
+  <div class="field"><div class="lab"><span>Refund tiers</span></div><div id="tiers"></div><button type="button" class="linkbtn" id="addtier">＋ Add tier</button><div class="err" data-for="tiers"></div></div>
+  <div class="grid2">
+    <div class="field"><label for="f-ref">Referrer</label><select class="sel" id="f-ref"><option value="">None</option></select></div>
+    <div class="field"><label for="f-limit">Order limit (optional)</label><input class="inp" id="f-limit" type="number" min="1" step="1" placeholder="No limit"></div>
+  </div>
+  <div class="out"><button type="button" class="btn primary lg" id="dl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Download package</button><span id="pk"></span><span class="zipname faint" id="zipname" role="status"></span></div>
+  <div class="pkgout" id="pkgout" hidden></div>
+  <div id="pubwatch"></div>
+</form>
+<aside class="aside"><div class="lbl">Preview</div><div id="preview"></div></aside>
+</div>
+</main>
+<footer class="foot"><div class="wrap">
+<div class="fbrand"><b>Akhuzan Market - USDC escrow marketplace</b><span>The Akhuzan Covenant Guild’s escrow ecosystem</span><a href="https://akhuzan.xyz/en/">akhuzan.xyz/en</a></div>
+<div class="fcols"><div><h4>Help</h4><a href="seller-start.html">Seller guide</a><a href="seller-start.html#faq">Questions</a><a href="seller-start.html#agent">Sell with an AI agent</a><a href="https://galeed.xyz/download">Download Eravon</a></div><div><h4>Rules</h4><a href="https://akhuzan.xyz/en/covenant.html">Covenant</a><a href="fees.html">Fees</a><a href="promote.html">Help promote</a><a href="rulings.html">Rulings</a><a href="legal.html">Terms and privacy</a></div><div><h4>Open data</h4><a href="data.html#stops">Stop list</a><a href="data.html#rank">Ranking code</a><a href="data.html#files">Raw files</a><a href="https://github.com/kaptonia/akhuzan-market">Source code</a></div><div><h4>Galeed open ecosystem</h4><a href="https://galeed.xyz/">Overview</a><a href="https://github.com/kaptonia">Source repositories</a><a href="https://kaptonia.github.io/en/">Decentralized right</a><a href="https://kaptonia.github.io/en/docs/wiki/index.html">Wiki</a><a href="https://kaptonia.github.io/en/docs/dev/index.html">Developer guide</a></div></div>
+</div></footer>
+<nav class="tabbar" aria-label="Akhuzan Market"></nav>
+<script src="../prompts.js"></script><script src="../keys.js"></script><script src="../verify.js"></script><script src="../vendor/qrcode.js"></script><script src="../qr.js"></script><script src="../base.js"></script><script src="../pages.js"></script><script src="../pages2.js"></script>
+</body></html>

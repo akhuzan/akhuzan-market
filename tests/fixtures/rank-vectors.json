@@ -1,0 +1,3402 @@
+{
+ "about": "Behaviour of akhuzan.rank/1, frozen from the browser code the server port replaced.",
+ "catalog": {
+  "categories": [
+   {
+    "en": "Phones and electronics",
+    "id": "electronics",
+    "subs": [
+     {
+      "en": "Phones, tablets and accessories",
+      "id": "phones",
+      "zh": "手机平板与配件"
+     },
+     {
+      "en": "Computers and accessories",
+      "id": "computers",
+      "zh": "电脑与配件"
+     },
+     {
+      "en": "Audio",
+      "id": "audio",
+      "zh": "耳机音频"
+     },
+     {
+      "en": "Cameras",
+      "id": "camera",
+      "zh": "相机影像"
+     },
+     {
+      "en": "Wearables",
+      "id": "wearables",
+      "zh": "智能穿戴"
+     },
+     {
+      "en": "Game consoles",
+      "id": "gaming",
+      "zh": "游戏机"
+     }
+    ],
+    "zh": "手机数码"
+   },
+   {
+    "en": "Home and appliances",
+    "id": "home",
+    "subs": [
+     {
+      "en": "Small appliances",
+      "id": "appliances",
+      "zh": "小家电"
+     },
+     {
+      "en": "Smart home",
+      "id": "smarthome",
+      "zh": "智能家居"
+     },
+     {
+      "en": "Kitchen and tableware",
+      "id": "tableware",
+      "zh": "厨具餐具"
+     },
+     {
+      "en": "Household goods",
+      "id": "daily",
+      "zh": "家纺日用"
+     },
+     {
+      "en": "Lighting",
+      "id": "lighting",
+      "zh": "灯具"
+     }
+    ],
+    "zh": "家电家居"
+   },
+   {
+    "en": "Food",
+    "id": "food",
+    "subs": [
+     {
+      "en": "Snacks",
+      "id": "snacks",
+      "zh": "零食"
+     },
+     {
+      "en": "Tea",
+      "id": "tea",
+      "zh": "茶叶"
+     },
+     {
+      "en": "Coffee and drinks",
+      "id": "drinks",
+      "zh": "咖啡冲饮"
+     },
+     {
+      "en": "Pantry staples",
+      "id": "pantry",
+      "zh": "粮油干货"
+     },
+     {
+      "en": "Local produce",
+      "id": "produce",
+      "zh": "土特产"
+     }
+    ],
+    "zh": "食品"
+   },
+   {
+    "en": "Beauty",
+    "id": "beauty",
+    "subs": [
+     {
+      "en": "Skincare",
+      "id": "skincare",
+      "zh": "护肤"
+     },
+     {
+      "en": "Makeup",
+      "id": "makeup",
+      "zh": "彩妆"
+     },
+     {
+      "en": "Perfume",
+      "id": "perfume",
+      "zh": "香水"
+     },
+     {
+      "en": "Personal care",
+      "id": "care",
+      "zh": "个护"
+     }
+    ],
+    "zh": "美妆个护"
+   },
+   {
+    "en": "Clothing and bags",
+    "id": "apparel",
+    "subs": [
+     {
+      "en": "Clothing",
+      "id": "clothing",
+      "zh": "服装"
+     },
+     {
+      "en": "Shoes",
+      "id": "shoes",
+      "zh": "鞋"
+     },
+     {
+      "en": "Bags",
+      "id": "bags",
+      "zh": "包袋"
+     },
+     {
+      "en": "Accessories",
+      "id": "accessories",
+      "zh": "配饰"
+     }
+    ],
+    "zh": "服饰鞋包"
+   },
+   {
+    "en": "Sports and outdoors",
+    "id": "outdoor",
+    "subs": [
+     {
+      "en": "Outdoor gear",
+      "id": "gear",
+      "zh": "户外装备"
+     },
+     {
+      "en": "Sports equipment",
+      "id": "fitness",
+      "zh": "运动器材"
+     },
+     {
+      "en": "Cycling",
+      "id": "cycling",
+      "zh": "骑行"
+     }
+    ],
+    "zh": "运动户外"
+   },
+   {
+    "en": "Books and hobbies",
+    "id": "books",
+    "subs": [
+     {
+      "en": "Books",
+      "id": "book",
+      "zh": "图书"
+     },
+     {
+      "en": "Stationery",
+      "id": "stationery",
+      "zh": "文具"
+     },
+     {
+      "en": "Toys and figures",
+      "id": "toys",
+      "zh": "潮玩手办"
+     }
+    ],
+    "zh": "图书文创"
+   },
+   {
+    "en": "Digital goods",
+    "id": "digital",
+    "subs": [
+     {
+      "en": "Software and tools",
+      "id": "software",
+      "zh": "软件与工具"
+     },
+     {
+      "en": "Templates and assets",
+      "id": "templates",
+      "zh": "模板与素材"
+     },
+     {
+      "en": "E-books and courses",
+      "id": "courses",
+      "zh": "电子书与课程"
+     }
+    ],
+    "zh": "数字商品"
+   },
+   {
+    "en": "Services",
+    "id": "services",
+    "subs": [
+     {
+      "en": "Development",
+      "id": "dev",
+      "zh": "开发"
+     },
+     {
+      "en": "Design",
+      "id": "design",
+      "zh": "设计"
+     },
+     {
+      "en": "Translation and writing",
+      "id": "writing",
+      "zh": "翻译写作"
+     },
+     {
+      "en": "Consulting",
+      "id": "consulting",
+      "zh": "咨询"
+     },
+     {
+      "en": "Made to order",
+      "id": "handmade",
+      "zh": "手作定制"
+     },
+     {
+      "en": "International shipping",
+      "id": "shipping",
+      "zh": "国际寄送"
+     }
+    ],
+    "zh": "服务"
+   }
+  ],
+  "sellers": [
+   {
+    "address": "0x57d92e920699030b3084379239ba8add5c3eef5a",
+    "account": "0xde61c9cec9fbffb9316431771482b300bd11fc85"
+   },
+   {
+    "address": "0x775a7f629befe800217c9064c40bf7220306e824",
+    "account": "0x12fe8e85bd78f773a5898beba92d1dbc0c8af5e0"
+   },
+   {
+    "address": "0xa1748b83420c80df7337a518f5e1185918aa0318",
+    "account": "0x7cdfc93bf0bd00bf2b01eba8093b4f4822a07f9b"
+   },
+   {
+    "address": "0xa894fc6c8ee459f25d2cad72b08539efe2d535ff",
+    "account": "0x15361a29b4322e20918d323576691e6047a59c55"
+   },
+   {
+    "address": "0xb22c5bd54a921e312a6921d75b96d76cac06ff68",
+    "account": "0x65ece30b9a0f5d94b23de3bd8005f76aae178aa6"
+   },
+   {
+    "address": "0xddf741096aaab572c2c16301be6ce9147a189cce",
+    "account": "0x455e6e8d05f3d803eab6e2e5d8f7878d601b57ab"
+   },
+   {
+    "address": "0xe204ed084849e542fb217065bf43707c621e5d49",
+    "account": "0x67d14566af9bcf017c69652d3d08f89571603a0a"
+   }
+  ],
+  "items": [
+   {
+    "id": "57d92e920699030b-sample-i10",
+    "seller": "0x57d92e920699030b3084379239ba8add5c3eef5a",
+    "category": "books",
+    "sub": "book",
+    "price": "32",
+    "postedAt": "2026-12-01T17:03:00Z",
+    "title": "经济学经典 精装 五册",
+    "l10n": {
+     "en": {
+      "title": "Economics classics, hardcover, five volumes"
+     }
+    }
+   },
+   {
+    "id": "57d92e920699030b-sample-i12",
+    "seller": "0x57d92e920699030b3084379239ba8add5c3eef5a",
+    "category": "services",
+    "sub": "handmade",
+    "price": "40",
+    "postedAt": "2026-12-11T09:17:00Z",
+    "title": "藏书票定制 一套二十张",
+    "l10n": {
+     "en": {
+      "title": "Custom bookplates, set of twenty"
+     }
+    }
+   },
+   {
+    "id": "57d92e920699030b-sample-i28",
+    "seller": "0x57d92e920699030b3084379239ba8add5c3eef5a",
+    "category": "books",
+    "sub": "stationery",
+    "price": "26",
+    "postedAt": "2026-12-01T15:09:00Z",
+    "title": "钢笔三支装 细尖",
+    "l10n": {
+     "en": {
+      "title": "Fountain pens, set of three, fine nib"
+     }
+    }
+   },
+   {
+    "id": "775a7f629befe800-sample-i18",
+    "seller": "0x775a7f629befe800217c9064c40bf7220306e824",
+    "category": "apparel",
+    "sub": "shoes",
+    "price": "45",
+    "postedAt": "2026-12-11T15:59:00Z",
+    "title": "帆布鞋 低帮 藏青",
+    "l10n": {
+     "en": {
+      "title": "Low-top canvas sneakers, navy"
+     }
+    }
+   },
+   {
+    "id": "775a7f629befe800-sample-i19",
+    "seller": "0x775a7f629befe800217c9064c40bf7220306e824",
+    "category": "apparel",
+    "sub": "accessories",
+    "price": "160",
+    "postedAt": "2026-12-01T16:06:00Z",
+    "title": "国产机械手表 小三针 皮表带",
+    "l10n": {
+     "en": {
+      "title": "Chinese automatic watch, leather strap"
+     }
+    }
+   },
+   {
+    "id": "775a7f629befe800-sample-i25",
+    "seller": "0x775a7f629befe800217c9064c40bf7220306e824",
+    "category": "apparel",
+    "sub": "accessories",
+    "price": "38",
+    "postedAt": "2026-12-01T12:48:00Z",
+    "title": "圆框偏光太阳镜 玳瑁色",
+    "l10n": {
+     "en": {
+      "title": "Round polarised sunglasses, tortoiseshell"
+     }
+    }
+   },
+   {
+    "id": "775a7f629befe800-sample-i26",
+    "seller": "0x775a7f629befe800217c9064c40bf7220306e824",
+    "category": "apparel",
+    "sub": "clothing",
+    "price": "19",
+    "postedAt": "2026-12-06T13:55:00Z",
+    "title": "纯棉渐变染 T 恤 宽松版",
+    "l10n": {
+     "en": {
+      "title": "Cotton dip-dyed T-shirt, relaxed fit"
+     }
+    }
+   },
+   {
+    "id": "a1748b83420c80df-sample-i04",
+    "seller": "0xa1748b83420c80df7337a518f5e1185918aa0318",
+    "category": "food",
+    "sub": "tea",
+    "price": "58",
+    "postedAt": "2026-12-01T11:21:00Z",
+    "title": "武夷岩茶 肉桂 250 克",
+    "l10n": {
+     "en": {
+      "title": "Wuyi rock tea, Rougui, 250 g"
+     }
+    }
+   },
+   {
+    "id": "a1748b83420c80df-sample-i05",
+    "seller": "0xa1748b83420c80df7337a518f5e1185918aa0318",
+    "category": "home",
+    "sub": "tableware",
+    "price": "42",
+    "postedAt": "2026-12-06T12:28:00Z",
+    "title": "手绘花卉瓷茶具 一壶一罐两杯",
+    "l10n": {
+     "en": {
+      "title": "Hand-painted floral porcelain tea set"
+     }
+    }
+   },
+   {
+    "id": "a1748b83420c80df-sample-i06",
+    "seller": "0xa1748b83420c80df7337a518f5e1185918aa0318",
+    "category": "food",
+    "sub": "snacks",
+    "price": "18",
+    "postedAt": "2026-12-11T13:35:00Z",
+    "title": "手工黄油曲奇 铁盒 六种口味",
+    "l10n": {
+     "en": {
+      "title": "Handmade butter cookies in a tin, six flavours"
+     }
+    }
+   },
+   {
+    "id": "a1748b83420c80df-sample-i16",
+    "seller": "0xa1748b83420c80df7337a518f5e1185918aa0318",
+    "category": "home",
+    "sub": "daily",
+    "price": "22",
+    "postedAt": "2026-12-01T13:45:00Z",
+    "title": "龟背竹 中株",
+    "l10n": {
+     "en": {
+      "title": "Monstera, medium plant"
+     }
+    }
+   },
+   {
+    "id": "a1748b83420c80df-sample-i22",
+    "seller": "0xa1748b83420c80df7337a518f5e1185918aa0318",
+    "category": "food",
+    "sub": "produce",
+    "price": "20",
+    "postedAt": "2026-12-01T09:27:00Z",
+    "title": "武夷山土蜂蜜 500 克",
+    "l10n": {
+     "en": {
+      "title": "Wuyishan wild honey, 500 g"
+     }
+    }
+   },
+   {
+    "id": "a1748b83420c80df-sample-i32",
+    "seller": "0xa1748b83420c80df7337a518f5e1185918aa0318",
+    "category": "food",
+    "sub": "produce",
+    "price": "17",
+    "postedAt": "2026-12-06T09:37:00Z",
+    "title": "香菇干 250 克 武夷山",
+    "l10n": {
+     "en": {
+      "title": "Dried shiitake, 250 g, Wuyishan"
+     }
+    }
+   },
+   {
+    "id": "a894fc6c8ee459f2-sample-i13",
+    "seller": "0xa894fc6c8ee459f25d2cad72b08539efe2d535ff",
+    "category": "services",
+    "sub": "dev",
+    "price": "1200",
+    "postedAt": "2026-12-01T10:24:00Z",
+    "title": "企业官网 设计开发上线 三期交付",
+    "l10n": {
+     "en": {
+      "title": "Company website, design to launch in three phases"
+     }
+    }
+   },
+   {
+    "id": "a894fc6c8ee459f2-sample-i14",
+    "seller": "0xa894fc6c8ee459f25d2cad72b08539efe2d535ff",
+    "category": "services",
+    "sub": "design",
+    "price": "450",
+    "postedAt": "2026-12-06T11:31:00Z",
+    "title": "品牌标志设计 两期交付",
+    "l10n": {
+     "en": {
+      "title": "Logo design in two phases"
+     }
+    }
+   },
+   {
+    "id": "a894fc6c8ee459f2-sample-i29",
+    "seller": "0xa894fc6c8ee459f25d2cad72b08539efe2d535ff",
+    "category": "services",
+    "sub": "design",
+    "price": "300",
+    "postedAt": "2026-12-06T16:16:00Z",
+    "title": "油画定制 一幅 两期交付",
+    "l10n": {
+     "en": {
+      "title": "Custom oil painting, one piece, two phases"
+     }
+    }
+   },
+   {
+    "id": "b22c5bd54a921e31-sample-i17",
+    "seller": "0xb22c5bd54a921e312a6921d75b96d76cac06ff68",
+    "category": "home",
+    "sub": "tableware",
+    "price": "14",
+    "postedAt": "2026-12-06T14:52:00Z",
+    "title": "纯色马克杯 350 毫升 酒红",
+    "l10n": {
+     "en": {
+      "title": "Solid-colour mug, 350 ml, wine red"
+     }
+    }
+   },
+   {
+    "id": "b22c5bd54a921e31-sample-i21",
+    "seller": "0xb22c5bd54a921e312a6921d75b96d76cac06ff68",
+    "category": "home",
+    "sub": "daily",
+    "price": "16",
+    "postedAt": "2026-12-11T08:20:00Z",
+    "title": "大豆蜡香薰蜡烛 200 克",
+    "l10n": {
+     "en": {
+      "title": "Soy wax candle, 200 g"
+     }
+    }
+   },
+   {
+    "id": "b22c5bd54a921e31-sample-i30",
+    "seller": "0xb22c5bd54a921e312a6921d75b96d76cac06ff68",
+    "category": "home",
+    "sub": "tableware",
+    "price": "55",
+    "postedAt": "2026-12-11T17:23:00Z",
+    "title": "福州脱胎漆碗 附筷子一双",
+    "l10n": {
+     "en": {
+      "title": "Fuzhou lacquer bowl with chopsticks"
+     }
+    }
+   },
+   {
+    "id": "ddf741096aaab572-sample-i07",
+    "seller": "0xddf741096aaab572c2c16301be6ce9147a189cce",
+    "category": "beauty",
+    "sub": "makeup",
+    "price": "35",
+    "postedAt": "2026-12-01T14:42:00Z",
+    "title": "国货口红 三支装 哑光",
+    "l10n": {
+     "en": {
+      "title": "Chinese matte lipsticks, set of three"
+     }
+    }
+   },
+   {
+    "id": "ddf741096aaab572-sample-i08",
+    "seller": "0xddf741096aaab572c2c16301be6ce9147a189cce",
+    "category": "apparel",
+    "sub": "accessories",
+    "price": "62",
+    "postedAt": "2026-12-06T15:49:00Z",
+    "title": "真丝长巾 米白 180 厘米",
+    "l10n": {
+     "en": {
+      "title": "Silk long scarf, ivory, 180 cm"
+     }
+    }
+   },
+   {
+    "id": "ddf741096aaab572-sample-i09",
+    "seller": "0xddf741096aaab572c2c16301be6ce9147a189cce",
+    "category": "apparel",
+    "sub": "bags",
+    "price": "15",
+    "postedAt": "2026-12-11T16:56:00Z",
+    "title": "帆布托特包 加厚 带内袋",
+    "l10n": {
+     "en": {
+      "title": "Heavy canvas tote with inner pocket"
+     }
+    }
+   },
+   {
+    "id": "ddf741096aaab572-sample-i20",
+    "seller": "0xddf741096aaab572c2c16301be6ce9147a189cce",
+    "category": "beauty",
+    "sub": "perfume",
+    "price": "48",
+    "postedAt": "2026-12-06T17:13:00Z",
+    "title": "国货香水 50 毫升 木质调",
+    "l10n": {
+     "en": {
+      "title": "Chinese eau de parfum, 50 ml, woody"
+     }
+    }
+   },
+   {
+    "id": "ddf741096aaab572-sample-i27",
+    "seller": "0xddf741096aaab572c2c16301be6ce9147a189cce",
+    "category": "beauty",
+    "sub": "skincare",
+    "price": "52",
+    "postedAt": "2026-12-11T14:02:00Z",
+    "title": "国货护肤礼盒 五件套",
+    "l10n": {
+     "en": {
+      "title": "Chinese skincare gift set, five pieces"
+     }
+    }
+   },
+   {
+    "id": "e204ed084849e542-sample-i01",
+    "seller": "0xe204ed084849e542fb217065bf43707c621e5d49",
+    "category": "electronics",
+    "sub": "audio",
+    "price": "268",
+    "postedAt": "2026-12-01T08:00:00Z",
+    "title": "降噪耳机 国行全新 未拆封",
+    "l10n": {
+     "en": {
+      "title": "Noise-cancelling headphones, new and sealed"
+     }
+    }
+   },
+   {
+    "id": "e204ed084849e542-sample-i02",
+    "seller": "0xe204ed084849e542fb217065bf43707c621e5d49",
+    "category": "electronics",
+    "sub": "computers",
+    "price": "96",
+    "postedAt": "2026-12-06T09:07:00Z",
+    "title": "复古圆键机械键盘 背光 有线",
+    "l10n": {
+     "en": {
+      "title": "Retro round-key mechanical keyboard, backlit"
+     }
+    }
+   },
+   {
+    "id": "e204ed084849e542-sample-i03",
+    "seller": "0xe204ed084849e542fb217065bf43707c621e5d49",
+    "category": "electronics",
+    "sub": "camera",
+    "price": "520",
+    "postedAt": "2026-12-11T10:14:00Z",
+    "title": "二手微单相机 带变焦镜头 快门约八千次",
+    "l10n": {
+     "en": {
+      "title": "Used mirrorless camera with zoom lens, about 8,000 actuations"
+     }
+    }
+   },
+   {
+    "id": "e204ed084849e542-sample-i15",
+    "seller": "0xe204ed084849e542fb217065bf43707c621e5d49",
+    "category": "home",
+    "sub": "lighting",
+    "price": "39",
+    "postedAt": "2026-12-11T12:38:00Z",
+    "title": "护眼台灯 无频闪 可调色温",
+    "l10n": {
+     "en": {
+      "title": "Flicker-free desk lamp, adjustable colour temperature"
+     }
+    }
+   },
+   {
+    "id": "e204ed084849e542-sample-i23",
+    "seller": "0xe204ed084849e542fb217065bf43707c621e5d49",
+    "category": "electronics",
+    "sub": "phones",
+    "price": "29",
+    "postedAt": "2026-12-06T10:34:00Z",
+    "title": "充电宝 10000 毫安 快充",
+    "l10n": {
+     "en": {
+      "title": "10,000 mAh power bank, fast charging"
+     }
+    }
+   },
+   {
+    "id": "e204ed084849e542-sample-i24",
+    "seller": "0xe204ed084849e542fb217065bf43707c621e5d49",
+    "category": "electronics",
+    "sub": "audio",
+    "price": "85",
+    "postedAt": "2026-12-11T11:41:00Z",
+    "title": "真无线耳机 主动降噪",
+    "l10n": {
+     "en": {
+      "title": "True wireless earbuds, active noise cancelling"
+     }
+    }
+   },
+   {
+    "id": "e204ed084849e542-sample-i31",
+    "seller": "0xe204ed084849e542fb217065bf43707c621e5d49",
+    "category": "electronics",
+    "sub": "computers",
+    "price": "24",
+    "postedAt": "2026-12-01T08:30:00Z",
+    "title": "无线静音鼠标 双模",
+    "l10n": {
+     "en": {
+      "title": "Silent wireless mouse, dual mode"
+     }
+    }
+   }
+  ]
+ },
+ "profiles": {
+  "accounts": {
+   "0x12fe8e85bd78f773a5898beba92d1dbc0c8af5e0": {
+    "nickname": "乔乔鞋包",
+    "sellers": [
+     "0x775a7f629befe800217c9064c40bf7220306e824"
+    ],
+    "l10n": {
+     "en": {
+      "nickname": "Qiaoqiao Shoes & Bags"
+     }
+    }
+   },
+   "0x15361a29b4322e20918d323576691e6047a59c55": {
+    "nickname": "北辰工作室",
+    "sellers": [
+     "0xa894fc6c8ee459f25d2cad72b08539efe2d535ff"
+    ],
+    "l10n": {
+     "en": {
+      "nickname": "Beichen Studio"
+     }
+    }
+   },
+   "0x455e6e8d05f3d803eab6e2e5d8f7878d601b57ab": {
+    "nickname": "阿梨的店",
+    "sellers": [
+     "0xddf741096aaab572c2c16301be6ce9147a189cce"
+    ],
+    "l10n": {
+     "en": {
+      "nickname": "Ali's Shop"
+     }
+    }
+   },
+   "0x65ece30b9a0f5d94b23de3bd8005f76aae178aa6": {
+    "nickname": "木屋杂货",
+    "sellers": [
+     "0xb22c5bd54a921e312a6921d75b96d76cac06ff68"
+    ],
+    "l10n": {
+     "en": {
+      "nickname": "Muwu Goods"
+     }
+    }
+   },
+   "0x67d14566af9bcf017c69652d3d08f89571603a0a": {
+    "nickname": "小林数码",
+    "sellers": [
+     "0xe204ed084849e542fb217065bf43707c621e5d49"
+    ],
+    "l10n": {
+     "en": {
+      "nickname": "Xiaolin Digital"
+     }
+    }
+   },
+   "0x7cdfc93bf0bd00bf2b01eba8093b4f4822a07f9b": {
+    "nickname": "茶事",
+    "sellers": [
+     "0xa1748b83420c80df7337a518f5e1185918aa0318"
+    ],
+    "l10n": {
+     "en": {
+      "nickname": "Chashi Tea"
+     }
+    }
+   },
+   "0xde61c9cec9fbffb9316431771482b300bd11fc85": {
+    "nickname": "一页书房",
+    "sellers": [
+     "0x57d92e920699030b3084379239ba8add5c3eef5a"
+    ],
+    "l10n": {
+     "en": {
+      "nickname": "Yiye Books"
+     }
+    }
+   }
+  }
+ },
+ "agents": [
+  {
+   "account": "0x455e6e8d05f3d803eab6e2e5d8f7878d601b57ab",
+   "platforms": [
+    "jd",
+    "tmall",
+    "taobao",
+    "xiaohongshu",
+    "douyin"
+   ],
+   "sellers": [
+    "0xddf741096aaab572c2c16301be6ce9147a189cce"
+   ],
+   "home": true,
+   "ship": {
+    "to": [
+     "AU",
+     "CA",
+     "DE",
+     "GB",
+     "JP",
+     "SG",
+     "US"
+    ]
+   }
+  },
+  {
+   "account": "0x67d14566af9bcf017c69652d3d08f89571603a0a",
+   "platforms": [
+    "jd",
+    "tmall",
+    "pdd"
+   ],
+   "sellers": [
+    "0xe204ed084849e542fb217065bf43707c621e5d49"
+   ],
+   "home": true
+  },
+  {
+   "account": "0xb244a1f90f92a82f3d717d749bd4ff68d77e665b",
+   "platforms": [
+    "weidian",
+    "xiaohongshu",
+    "other"
+   ],
+   "sellers": [
+    "0xe8c26cd2341ba9a285c3547cddf4b2d2f374268f"
+   ],
+   "home": true,
+   "ship": {
+    "to": [
+     "AU",
+     "DE",
+     "FR",
+     "GB",
+     "MY",
+     "NZ",
+     "US"
+    ]
+   }
+  },
+  {
+   "account": "0xc8b7c5b5aae597bbecf1b345c0d0048b043a6e47",
+   "platforms": [
+    "xianyu",
+    "zhuanzhuan"
+   ],
+   "sellers": [
+    "0x3e2734e016c1cb5ccb947a6f690d679a55ccc45b"
+   ],
+   "home": true
+  },
+  {
+   "account": "0xcb94f127f459742ad231f5bf59934ef30c74437b",
+   "platforms": [
+    "jd",
+    "tmall",
+    "taobao"
+   ],
+   "sellers": [
+    "0x04502e91d5c37ee7781eb45cce1b0d3cecfb352c"
+   ],
+   "home": false,
+   "ship": {
+    "to": [
+     "AU",
+     "CA",
+     "DE",
+     "FR",
+     "GB",
+     "JP",
+     "US"
+    ]
+   }
+  },
+  {
+   "account": "0xde61c9cec9fbffb9316431771482b300bd11fc85",
+   "platforms": [
+    "dangdang",
+    "kongfz",
+    "jd"
+   ],
+   "sellers": [
+    "0x57d92e920699030b3084379239ba8add5c3eef5a"
+   ],
+   "home": true
+  }
+ ],
+ "slim": {
+  "zh": [
+   {
+    "id": "57d92e920699030b-sample-i10",
+    "seller": "0x57d92e920699030b3084379239ba8add5c3eef5a",
+    "category": "books",
+    "sub": "book",
+    "price": 32,
+    "postedAt": "2026-12-01T17:03:00Z",
+    "title": "经济学经典 精装 五册",
+    "words": "图书文创 图书 一页书房 经济学经典 精装 五册"
+   },
+   {
+    "id": "57d92e920699030b-sample-i12",
+    "seller": "0x57d92e920699030b3084379239ba8add5c3eef5a",
+    "category": "services",
+    "sub": "handmade",
+    "price": 40,
+    "postedAt": "2026-12-11T09:17:00Z",
+    "title": "藏书票定制 一套二十张",
+    "words": "服务 手作定制 一页书房 藏书票定制 一套二十张"
+   },
+   {
+    "id": "57d92e920699030b-sample-i28",
+    "seller": "0x57d92e920699030b3084379239ba8add5c3eef5a",
+    "category": "books",
+    "sub": "stationery",
+    "price": 26,
+    "postedAt": "2026-12-01T15:09:00Z",
+    "title": "钢笔三支装 细尖",
+    "words": "图书文创 文具 一页书房 钢笔三支装 细尖"
+   },
+   {
+    "id": "775a7f629befe800-sample-i18",
+    "seller": "0x775a7f629befe800217c9064c40bf7220306e824",
+    "category": "apparel",
+    "sub": "shoes",
+    "price": 45,
+    "postedAt": "2026-12-11T15:59:00Z",
+    "title": "帆布鞋 低帮 藏青",
+    "words": "服饰鞋包 鞋 乔乔鞋包 帆布鞋 低帮 藏青"
+   },
+   {
+    "id": "775a7f629befe800-sample-i19",
+    "seller": "0x775a7f629befe800217c9064c40bf7220306e824",
+    "category": "apparel",
+    "sub": "accessories",
+    "price": 160,
+    "postedAt": "2026-12-01T16:06:00Z",
+    "title": "国产机械手表 小三针 皮表带",
+    "words": "服饰鞋包 配饰 乔乔鞋包 国产机械手表 小三针 皮表带"
+   },
+   {
+    "id": "775a7f629befe800-sample-i25",
+    "seller": "0x775a7f629befe800217c9064c40bf7220306e824",
+    "category": "apparel",
+    "sub": "accessories",
+    "price": 38,
+    "postedAt": "2026-12-01T12:48:00Z",
+    "title": "圆框偏光太阳镜 玳瑁色",
+    "words": "服饰鞋包 配饰 乔乔鞋包 圆框偏光太阳镜 玳瑁色"
+   },
+   {
+    "id": "775a7f629befe800-sample-i26",
+    "seller": "0x775a7f629befe800217c9064c40bf7220306e824",
+    "category": "apparel",
+    "sub": "clothing",
+    "price": 19,
+    "postedAt": "2026-12-06T13:55:00Z",
+    "title": "纯棉渐变染 T 恤 宽松版",
+    "words": "服饰鞋包 服装 乔乔鞋包 纯棉渐变染 T 恤 宽松版"
+   },
+   {
+    "id": "a1748b83420c80df-sample-i04",
+    "seller": "0xa1748b83420c80df7337a518f5e1185918aa0318",
+    "category": "food",
+    "sub": "tea",
+    "price": 58,
+    "postedAt": "2026-12-01T11:21:00Z",
+    "title": "武夷岩茶 肉桂 250 克",
+    "words": "食品 茶叶 茶事 武夷岩茶 肉桂 250 克"
+   },
+   {
+    "id": "a1748b83420c80df-sample-i05",
+    "seller": "0xa1748b83420c80df7337a518f5e1185918aa0318",
+    "category": "home",
+    "sub": "tableware",
+    "price": 42,
+    "postedAt": "2026-12-06T12:28:00Z",
+    "title": "手绘花卉瓷茶具 一壶一罐两杯",
+    "words": "家电家居 厨具餐具 茶事 手绘花卉瓷茶具 一壶一罐两杯"
+   },
+   {
+    "id": "a1748b83420c80df-sample-i06",
+    "seller": "0xa1748b83420c80df7337a518f5e1185918aa0318",
+    "category": "food",
+    "sub": "snacks",
+    "price": 18,
+    "postedAt": "2026-12-11T13:35:00Z",
+    "title": "手工黄油曲奇 铁盒 六种口味",
+    "words": "食品 零食 茶事 手工黄油曲奇 铁盒 六种口味"
+   },
+   {
+    "id": "a1748b83420c80df-sample-i16",
+    "seller": "0xa1748b83420c80df7337a518f5e1185918aa0318",
+    "category": "home",
+    "sub": "daily",
+    "price": 22,
+    "postedAt": "2026-12-01T13:45:00Z",
+    "title": "龟背竹 中株",
+    "words": "家电家居 家纺日用 茶事 龟背竹 中株"
+   },
+   {
+    "id": "a1748b83420c80df-sample-i22",
+    "seller": "0xa1748b83420c80df7337a518f5e1185918aa0318",
+    "category": "food",
+    "sub": "produce",
+    "price": 20,
+    "postedAt": "2026-12-01T09:27:00Z",
+    "title": "武夷山土蜂蜜 500 克",
+    "words": "食品 土特产 茶事 武夷山土蜂蜜 500 克"
+   },
+   {
+    "id": "a1748b83420c80df-sample-i32",
+    "seller": "0xa1748b83420c80df7337a518f5e1185918aa0318",
+    "category": "food",
+    "sub": "produce",
+    "price": 17,
+    "postedAt": "2026-12-06T09:37:00Z",
+    "title": "香菇干 250 克 武夷山",
+    "words": "食品 土特产 茶事 香菇干 250 克 武夷山"
+   },
+   {
+    "id": "a894fc6c8ee459f2-sample-i13",
+    "seller": "0xa894fc6c8ee459f25d2cad72b08539efe2d535ff",
+    "category": "services",
+    "sub": "dev",
+    "price": 1200,
+    "postedAt": "2026-12-01T10:24:00Z",
+    "title": "企业官网 设计开发上线 三期交付",
+    "words": "服务 开发 北辰工作室 企业官网 设计开发上线 三期交付"
+   },
+   {
+    "id": "a894fc6c8ee459f2-sample-i14",
+    "seller": "0xa894fc6c8ee459f25d2cad72b08539efe2d535ff",
+    "category": "services",
+    "sub": "design",
+    "price": 450,
+    "postedAt": "2026-12-06T11:31:00Z",
+    "title": "品牌标志设计 两期交付",
+    "words": "服务 设计 北辰工作室 品牌标志设计 两期交付"
+   },
+   {
+    "id": "a894fc6c8ee459f2-sample-i29",
+    "seller": "0xa894fc6c8ee459f25d2cad72b08539efe2d535ff",
+    "category": "services",
+    "sub": "design",
+    "price": 300,
+    "postedAt": "2026-12-06T16:16:00Z",
+    "title": "油画定制 一幅 两期交付",
+    "words": "服务 设计 北辰工作室 油画定制 一幅 两期交付"
+   },
+   {
+    "id": "b22c5bd54a921e31-sample-i17",
+    "seller": "0xb22c5bd54a921e312a6921d75b96d76cac06ff68",
+    "category": "home",
+    "sub": "tableware",
+    "price": 14,
+    "postedAt": "2026-12-06T14:52:00Z",
+    "title": "纯色马克杯 350 毫升 酒红",
+    "words": "家电家居 厨具餐具 木屋杂货 纯色马克杯 350 毫升 酒红"
+   },
+   {
+    "id": "b22c5bd54a921e31-sample-i21",
+    "seller": "0xb22c5bd54a921e312a6921d75b96d76cac06ff68",
+    "category": "home",
+    "sub": "daily",
+    "price": 16,
+    "postedAt": "2026-12-11T08:20:00Z",
+    "title": "大豆蜡香薰蜡烛 200 克",
+    "words": "家电家居 家纺日用 木屋杂货 大豆蜡香薰蜡烛 200 克"
+   },
+   {
+    "id": "b22c5bd54a921e31-sample-i30",
+    "seller": "0xb22c5bd54a921e312a6921d75b96d76cac06ff68",
+    "category": "home",
+    "sub": "tableware",
+    "price": 55,
+    "postedAt": "2026-12-11T17:23:00Z",
+    "title": "福州脱胎漆碗 附筷子一双",
+    "words": "家电家居 厨具餐具 木屋杂货 福州脱胎漆碗 附筷子一双"
+   },
+   {
+    "id": "ddf741096aaab572-sample-i07",
+    "seller": "0xddf741096aaab572c2c16301be6ce9147a189cce",
+    "category": "beauty",
+    "sub": "makeup",
+    "price": 35,
+    "postedAt": "2026-12-01T14:42:00Z",
+    "title": "国货口红 三支装 哑光",
+    "words": "美妆个护 彩妆 阿梨的店 国货口红 三支装 哑光"
+   },
+   {
+    "id": "ddf741096aaab572-sample-i08",
+    "seller": "0xddf741096aaab572c2c16301be6ce9147a189cce",
+    "category": "apparel",
+    "sub": "accessories",
+    "price": 62,
+    "postedAt": "2026-12-06T15:49:00Z",
+    "title": "真丝长巾 米白 180 厘米",
+    "words": "服饰鞋包 配饰 阿梨的店 真丝长巾 米白 180 厘米"
+   },
+   {
+    "id": "ddf741096aaab572-sample-i09",
+    "seller": "0xddf741096aaab572c2c16301be6ce9147a189cce",
+    "category": "apparel",
+    "sub": "bags",
+    "price": 15,
+    "postedAt": "2026-12-11T16:56:00Z",
+    "title": "帆布托特包 加厚 带内袋",
+    "words": "服饰鞋包 包袋 阿梨的店 帆布托特包 加厚 带内袋"
+   },
+   {
+    "id": "ddf741096aaab572-sample-i20",
+    "seller": "0xddf741096aaab572c2c16301be6ce9147a189cce",
+    "category": "beauty",
+    "sub": "perfume",
+    "price": 48,
+    "postedAt": "2026-12-06T17:13:00Z",
+    "title": "国货香水 50 毫升 木质调",
+    "words": "美妆个护 香水 阿梨的店 国货香水 50 毫升 木质调"
+   },
+   {
+    "id": "ddf741096aaab572-sample-i27",
+    "seller": "0xddf741096aaab572c2c16301be6ce9147a189cce",
+    "category": "beauty",
+    "sub": "skincare",
+    "price": 52,
+    "postedAt": "2026-12-11T14:02:00Z",
+    "title": "国货护肤礼盒 五件套",
+    "words": "美妆个护 护肤 阿梨的店 国货护肤礼盒 五件套"
+   },
+   {
+    "id": "e204ed084849e542-sample-i01",
+    "seller": "0xe204ed084849e542fb217065bf43707c621e5d49",
+    "category": "electronics",
+    "sub": "audio",
+    "price": 268,
+    "postedAt": "2026-12-01T08:00:00Z",
+    "title": "降噪耳机 国行全新 未拆封",
+    "words": "手机数码 耳机音频 小林数码 降噪耳机 国行全新 未拆封"
+   },
+   {
+    "id": "e204ed084849e542-sample-i02",
+    "seller": "0xe204ed084849e542fb217065bf43707c621e5d49",
+    "category": "electronics",
+    "sub": "computers",
+    "price": 96,
+    "postedAt": "2026-12-06T09:07:00Z",
+    "title": "复古圆键机械键盘 背光 有线",
+    "words": "手机数码 电脑与配件 小林数码 复古圆键机械键盘 背光 有线"
+   },
+   {
+    "id": "e204ed084849e542-sample-i03",
+    "seller": "0xe204ed084849e542fb217065bf43707c621e5d49",
+    "category": "electronics",
+    "sub": "camera",
+    "price": 520,
+    "postedAt": "2026-12-11T10:14:00Z",
+    "title": "二手微单相机 带变焦镜头 快门约八千次",
+    "words": "手机数码 相机影像 小林数码 二手微单相机 带变焦镜头 快门约八千次"
+   },
+   {
+    "id": "e204ed084849e542-sample-i15",
+    "seller": "0xe204ed084849e542fb217065bf43707c621e5d49",
+    "category": "home",
+    "sub": "lighting",
+    "price": 39,
+    "postedAt": "2026-12-11T12:38:00Z",
+    "title": "护眼台灯 无频闪 可调色温",
+    "words": "家电家居 灯具 小林数码 护眼台灯 无频闪 可调色温"
+   },
+   {
+    "id": "e204ed084849e542-sample-i23",
+    "seller": "0xe204ed084849e542fb217065bf43707c621e5d49",
+    "category": "electronics",
+    "sub": "phones",
+    "price": 29,
+    "postedAt": "2026-12-06T10:34:00Z",
+    "title": "充电宝 10000 毫安 快充",
+    "words": "手机数码 手机平板与配件 小林数码 充电宝 10000 毫安 快充"
+   },
+   {
+    "id": "e204ed084849e542-sample-i24",
+    "seller": "0xe204ed084849e542fb217065bf43707c621e5d49",
+    "category": "electronics",
+    "sub": "audio",
+    "price": 85,
+    "postedAt": "2026-12-11T11:41:00Z",
+    "title": "真无线耳机 主动降噪",
+    "words": "手机数码 耳机音频 小林数码 真无线耳机 主动降噪"
+   },
+   {
+    "id": "e204ed084849e542-sample-i31",
+    "seller": "0xe204ed084849e542fb217065bf43707c621e5d49",
+    "category": "electronics",
+    "sub": "computers",
+    "price": 24,
+    "postedAt": "2026-12-01T08:30:00Z",
+    "title": "无线静音鼠标 双模",
+    "words": "手机数码 电脑与配件 小林数码 无线静音鼠标 双模"
+   }
+  ],
+  "en": [
+   {
+    "id": "57d92e920699030b-sample-i10",
+    "seller": "0x57d92e920699030b3084379239ba8add5c3eef5a",
+    "category": "books",
+    "sub": "book",
+    "price": 32,
+    "postedAt": "2026-12-01T17:03:00Z",
+    "title": "Economics classics, hardcover, five volumes",
+    "words": "Books and hobbies Books Yiye Books 经济学经典 精装 五册"
+   },
+   {
+    "id": "57d92e920699030b-sample-i12",
+    "seller": "0x57d92e920699030b3084379239ba8add5c3eef5a",
+    "category": "services",
+    "sub": "handmade",
+    "price": 40,
+    "postedAt": "2026-12-11T09:17:00Z",
+    "title": "Custom bookplates, set of twenty",
+    "words": "Services Made to order Yiye Books 藏书票定制 一套二十张"
+   },
+   {
+    "id": "57d92e920699030b-sample-i28",
+    "seller": "0x57d92e920699030b3084379239ba8add5c3eef5a",
+    "category": "books",
+    "sub": "stationery",
+    "price": 26,
+    "postedAt": "2026-12-01T15:09:00Z",
+    "title": "Fountain pens, set of three, fine nib",
+    "words": "Books and hobbies Stationery Yiye Books 钢笔三支装 细尖"
+   },
+   {
+    "id": "775a7f629befe800-sample-i18",
+    "seller": "0x775a7f629befe800217c9064c40bf7220306e824",
+    "category": "apparel",
+    "sub": "shoes",
+    "price": 45,
+    "postedAt": "2026-12-11T15:59:00Z",
+    "title": "Low-top canvas sneakers, navy",
+    "words": "Clothing and bags Shoes Qiaoqiao Shoes & Bags 帆布鞋 低帮 藏青"
+   },
+   {
+    "id": "775a7f629befe800-sample-i19",
+    "seller": "0x775a7f629befe800217c9064c40bf7220306e824",
+    "category": "apparel",
+    "sub": "accessories",
+    "price": 160,
+    "postedAt": "2026-12-01T16:06:00Z",
+    "title": "Chinese automatic watch, leather strap",
+    "words": "Clothing and bags Accessories Qiaoqiao Shoes & Bags 国产机械手表 小三针 皮表带"
+   },
+   {
+    "id": "775a7f629befe800-sample-i25",
+    "seller": "0x775a7f629befe800217c9064c40bf7220306e824",
+    "category": "apparel",
+    "sub": "accessories",
+    "price": 38,
+    "postedAt": "2026-12-01T12:48:00Z",
+    "title": "Round polarised sunglasses, tortoiseshell",
+    "words": "Clothing and bags Accessories Qiaoqiao Shoes & Bags 圆框偏光太阳镜 玳瑁色"
+   },
+   {
+    "id": "775a7f629befe800-sample-i26",
+    "seller": "0x775a7f629befe800217c9064c40bf7220306e824",
+    "category": "apparel",
+    "sub": "clothing",
+    "price": 19,
+    "postedAt": "2026-12-06T13:55:00Z",
+    "title": "Cotton dip-dyed T-shirt, relaxed fit",
+    "words": "Clothing and bags Clothing Qiaoqiao Shoes & Bags 纯棉渐变染 T 恤 宽松版"
+   },
+   {
+    "id": "a1748b83420c80df-sample-i04",
+    "seller": "0xa1748b83420c80df7337a518f5e1185918aa0318",
+    "category": "food",
+    "sub": "tea",
+    "price": 58,
+    "postedAt": "2026-12-01T11:21:00Z",
+    "title": "Wuyi rock tea, Rougui, 250 g",
+    "words": "Food Tea Chashi Tea 武夷岩茶 肉桂 250 克"
+   },
+   {
+    "id": "a1748b83420c80df-sample-i05",
+    "seller": "0xa1748b83420c80df7337a518f5e1185918aa0318",
+    "category": "home",
+    "sub": "tableware",
+    "price": 42,
+    "postedAt": "2026-12-06T12:28:00Z",
+    "title": "Hand-painted floral porcelain tea set",
+    "words": "Home and appliances Kitchen and tableware Chashi Tea 手绘花卉瓷茶具 一壶一罐两杯"
+   },
+   {
+    "id": "a1748b83420c80df-sample-i06",
+    "seller": "0xa1748b83420c80df7337a518f5e1185918aa0318",
+    "category": "food",
+    "sub": "snacks",
+    "price": 18,
+    "postedAt": "2026-12-11T13:35:00Z",
+    "title": "Handmade butter cookies in a tin, six flavours",
+    "words": "Food Snacks Chashi Tea 手工黄油曲奇 铁盒 六种口味"
+   },
+   {
+    "id": "a1748b83420c80df-sample-i16",
+    "seller": "0xa1748b83420c80df7337a518f5e1185918aa0318",
+    "category": "home",
+    "sub": "daily",
+    "price": 22,
+    "postedAt": "2026-12-01T13:45:00Z",
+    "title": "Monstera, medium plant",
+    "words": "Home and appliances Household goods Chashi Tea 龟背竹 中株"
+   },
+   {
+    "id": "a1748b83420c80df-sample-i22",
+    "seller": "0xa1748b83420c80df7337a518f5e1185918aa0318",
+    "category": "food",
+    "sub": "produce",
+    "price": 20,
+    "postedAt": "2026-12-01T09:27:00Z",
+    "title": "Wuyishan wild honey, 500 g",
+    "words": "Food Local produce Chashi Tea 武夷山土蜂蜜 500 克"
+   },
+   {
+    "id": "a1748b83420c80df-sample-i32",
+    "seller": "0xa1748b83420c80df7337a518f5e1185918aa0318",
+    "category": "food",
+    "sub": "produce",
+    "price": 17,
+    "postedAt": "2026-12-06T09:37:00Z",
+    "title": "Dried shiitake, 250 g, Wuyishan",
+    "words": "Food Local produce Chashi Tea 香菇干 250 克 武夷山"
+   },
+   {
+    "id": "a894fc6c8ee459f2-sample-i13",
+    "seller": "0xa894fc6c8ee459f25d2cad72b08539efe2d535ff",
+    "category": "services",
+    "sub": "dev",
+    "price": 1200,
+    "postedAt": "2026-12-01T10:24:00Z",
+    "title": "Company website, design to launch in three phases",
+    "words": "Services Development Beichen Studio 企业官网 设计开发上线 三期交付"
+   },
+   {
+    "id": "a894fc6c8ee459f2-sample-i14",
+    "seller": "0xa894fc6c8ee459f25d2cad72b08539efe2d535ff",
+    "category": "services",
+    "sub": "design",
+    "price": 450,
+    "postedAt": "2026-12-06T11:31:00Z",
+    "title": "Logo design in two phases",
+    "words": "Services Design Beichen Studio 品牌标志设计 两期交付"
+   },
+   {
+    "id": "a894fc6c8ee459f2-sample-i29",
+    "seller": "0xa894fc6c8ee459f25d2cad72b08539efe2d535ff",
+    "category": "services",
+    "sub": "design",
+    "price": 300,
+    "postedAt": "2026-12-06T16:16:00Z",
+    "title": "Custom oil painting, one piece, two phases",
+    "words": "Services Design Beichen Studio 油画定制 一幅 两期交付"
+   },
+   {
+    "id": "b22c5bd54a921e31-sample-i17",
+    "seller": "0xb22c5bd54a921e312a6921d75b96d76cac06ff68",
+    "category": "home",
+    "sub": "tableware",
+    "price": 14,
+    "postedAt": "2026-12-06T14:52:00Z",
+    "title": "Solid-colour mug, 350 ml, wine red",
+    "words": "Home and appliances Kitchen and tableware Muwu Goods 纯色马克杯 350 毫升 酒红"
+   },
+   {
+    "id": "b22c5bd54a921e31-sample-i21",
+    "seller": "0xb22c5bd54a921e312a6921d75b96d76cac06ff68",
+    "category": "home",
+    "sub": "daily",
+    "price": 16,
+    "postedAt": "2026-12-11T08:20:00Z",
+    "title": "Soy wax candle, 200 g",
+    "words": "Home and appliances Household goods Muwu Goods 大豆蜡香薰蜡烛 200 克"
+   },
+   {
+    "id": "b22c5bd54a921e31-sample-i30",
+    "seller": "0xb22c5bd54a921e312a6921d75b96d76cac06ff68",
+    "category": "home",
+    "sub": "tableware",
+    "price": 55,
+    "postedAt": "2026-12-11T17:23:00Z",
+    "title": "Fuzhou lacquer bowl with chopsticks",
+    "words": "Home and appliances Kitchen and tableware Muwu Goods 福州脱胎漆碗 附筷子一双"
+   },
+   {
+    "id": "ddf741096aaab572-sample-i07",
+    "seller": "0xddf741096aaab572c2c16301be6ce9147a189cce",
+    "category": "beauty",
+    "sub": "makeup",
+    "price": 35,
+    "postedAt": "2026-12-01T14:42:00Z",
+    "title": "Chinese matte lipsticks, set of three",
+    "words": "Beauty Makeup Ali's Shop 国货口红 三支装 哑光"
+   },
+   {
+    "id": "ddf741096aaab572-sample-i08",
+    "seller": "0xddf741096aaab572c2c16301be6ce9147a189cce",
+    "category": "apparel",
+    "sub": "accessories",
+    "price": 62,
+    "postedAt": "2026-12-06T15:49:00Z",
+    "title": "Silk long scarf, ivory, 180 cm",
+    "words": "Clothing and bags Accessories Ali's Shop 真丝长巾 米白 180 厘米"
+   },
+   {
+    "id": "ddf741096aaab572-sample-i09",
+    "seller": "0xddf741096aaab572c2c16301be6ce9147a189cce",
+    "category": "apparel",
+    "sub": "bags",
+    "price": 15,
+    "postedAt": "2026-12-11T16:56:00Z",
+    "title": "Heavy canvas tote with inner pocket",
+    "words": "Clothing and bags Bags Ali's Shop 帆布托特包 加厚 带内袋"
+   },
+   {
+    "id": "ddf741096aaab572-sample-i20",
+    "seller": "0xddf741096aaab572c2c16301be6ce9147a189cce",
+    "category": "beauty",
+    "sub": "perfume",
+    "price": 48,
+    "postedAt": "2026-12-06T17:13:00Z",
+    "title": "Chinese eau de parfum, 50 ml, woody",
+    "words": "Beauty Perfume Ali's Shop 国货香水 50 毫升 木质调"
+   },
+   {
+    "id": "ddf741096aaab572-sample-i27",
+    "seller": "0xddf741096aaab572c2c16301be6ce9147a189cce",
+    "category": "beauty",
+    "sub": "skincare",
+    "price": 52,
+    "postedAt": "2026-12-11T14:02:00Z",
+    "title": "Chinese skincare gift set, five pieces",
+    "words": "Beauty Skincare Ali's Shop 国货护肤礼盒 五件套"
+   },
+   {
+    "id": "e204ed084849e542-sample-i01",
+    "seller": "0xe204ed084849e542fb217065bf43707c621e5d49",
+    "category": "electronics",
+    "sub": "audio",
+    "price": 268,
+    "postedAt": "2026-12-01T08:00:00Z",
+    "title": "Noise-cancelling headphones, new and sealed",
+    "words": "Phones and electronics Audio Xiaolin Digital 降噪耳机 国行全新 未拆封"
+   },
+   {
+    "id": "e204ed084849e542-sample-i02",
+    "seller": "0xe204ed084849e542fb217065bf43707c621e5d49",
+    "category": "electronics",
+    "sub": "computers",
+    "price": 96,
+    "postedAt": "2026-12-06T09:07:00Z",
+    "title": "Retro round-key mechanical keyboard, backlit",
+    "words": "Phones and electronics Computers and accessories Xiaolin Digital 复古圆键机械键盘 背光 有线"
+   },
+   {
+    "id": "e204ed084849e542-sample-i03",
+    "seller": "0xe204ed084849e542fb217065bf43707c621e5d49",
+    "category": "electronics",
+    "sub": "camera",
+    "price": 520,
+    "postedAt": "2026-12-11T10:14:00Z",
+    "title": "Used mirrorless camera with zoom lens, about 8,000 actuations",
+    "words": "Phones and electronics Cameras Xiaolin Digital 二手微单相机 带变焦镜头 快门约八千次"
+   },
+   {
+    "id": "e204ed084849e542-sample-i15",
+    "seller": "0xe204ed084849e542fb217065bf43707c621e5d49",
+    "category": "home",
+    "sub": "lighting",
+    "price": 39,
+    "postedAt": "2026-12-11T12:38:00Z",
+    "title": "Flicker-free desk lamp, adjustable colour temperature",
+    "words": "Home and appliances Lighting Xiaolin Digital 护眼台灯 无频闪 可调色温"
+   },
+   {
+    "id": "e204ed084849e542-sample-i23",
+    "seller": "0xe204ed084849e542fb217065bf43707c621e5d49",
+    "category": "electronics",
+    "sub": "phones",
+    "price": 29,
+    "postedAt": "2026-12-06T10:34:00Z",
+    "title": "10,000 mAh power bank, fast charging",
+    "words": "Phones and electronics Phones, tablets and accessories Xiaolin Digital 充电宝 10000 毫安 快充"
+   },
+   {
+    "id": "e204ed084849e542-sample-i24",
+    "seller": "0xe204ed084849e542fb217065bf43707c621e5d49",
+    "category": "electronics",
+    "sub": "audio",
+    "price": 85,
+    "postedAt": "2026-12-11T11:41:00Z",
+    "title": "True wireless earbuds, active noise cancelling",
+    "words": "Phones and electronics Audio Xiaolin Digital 真无线耳机 主动降噪"
+   },
+   {
+    "id": "e204ed084849e542-sample-i31",
+    "seller": "0xe204ed084849e542fb217065bf43707c621e5d49",
+    "category": "electronics",
+    "sub": "computers",
+    "price": 24,
+    "postedAt": "2026-12-01T08:30:00Z",
+    "title": "Silent wireless mouse, dual mode",
+    "words": "Phones and electronics Computers and accessories Xiaolin Digital 无线静音鼠标 双模"
+   }
+  ]
+ },
+ "hists": {
+  "none": [],
+  "light": [
+   {
+    "c": "books",
+    "b": "book",
+    "s": "0x57d92e920699030b3084379239ba8add5c3eef5a",
+    "t": 1797750720000,
+    "w": 1
+   },
+   {
+    "c": "apparel",
+    "b": "shoes",
+    "s": "0x775a7f629befe800217c9064c40bf7220306e824",
+    "t": 1797595200000,
+    "w": 1
+   },
+   {
+    "c": "apparel",
+    "b": "shoes",
+    "s": "0x775a7f629befe800217c9064c40bf7220306e824",
+    "t": 1797552000000,
+    "w": 3
+   }
+  ],
+  "heavy": [
+   {
+    "c": "apparel",
+    "b": "accessories",
+    "s": "0x775a7f629befe800217c9064c40bf7220306e824",
+    "t": 1797759360000,
+    "w": 1
+   },
+   {
+    "c": "apparel",
+    "b": "accessories",
+    "s": "0x775a7f629befe800217c9064c40bf7220306e824",
+    "t": 1797724800000,
+    "w": 3
+   },
+   {
+    "c": "food",
+    "b": "snacks",
+    "s": "0xa1748b83420c80df7337a518f5e1185918aa0318",
+    "t": 1797681600000,
+    "w": 1
+   },
+   {
+    "c": "food",
+    "b": "produce",
+    "s": "0xa1748b83420c80df7337a518f5e1185918aa0318",
+    "t": 1797508800000,
+    "w": 1
+   },
+   {
+    "c": "food",
+    "b": "produce",
+    "s": "0xa1748b83420c80df7337a518f5e1185918aa0318",
+    "t": 1796990400000,
+    "w": 3
+   },
+   {
+    "c": "apparel",
+    "b": "accessories",
+    "s": "0xddf741096aaab572c2c16301be6ce9147a189cce",
+    "t": 1796472000000,
+    "w": 1
+   },
+   {
+    "c": "electronics",
+    "b": "computers",
+    "s": "0xe204ed084849e542fb217065bf43707c621e5d49",
+    "t": 1795176000000,
+    "w": 1
+   },
+   {
+    "c": "food",
+    "b": "tea",
+    "s": "0xa1748b83420c80df7337a518f5e1185918aa0318",
+    "t": 1793880000000,
+    "w": 3
+   },
+   {
+    "c": "services",
+    "b": "",
+    "s": "0x57d92e920699030b3084379239ba8add5c3eef5a",
+    "t": 1797767136000,
+    "w": 1
+   },
+   {
+    "c": "books",
+    "b": "stationery",
+    "s": "0x57d92e920699030b3084379239ba8add5c3eef5a",
+    "t": 1797422400000,
+    "w": 0
+   }
+  ]
+ },
+ "cases": [
+  {
+   "kind": "rank",
+   "name": "local/none",
+   "lang": "zh",
+   "hist": "none",
+   "mode": "local",
+   "query": "",
+   "ids": null,
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": [
+    "a1748b83420c80df-sample-i05",
+    "57d92e920699030b-sample-i12",
+    "e204ed084849e542-sample-i24",
+    "e204ed084849e542-sample-i03",
+    "b22c5bd54a921e31-sample-i17",
+    "a1748b83420c80df-sample-i22",
+    "57d92e920699030b-sample-i10",
+    "a894fc6c8ee459f2-sample-i13",
+    "a1748b83420c80df-sample-i04",
+    "775a7f629befe800-sample-i19",
+    "e204ed084849e542-sample-i31",
+    "e204ed084849e542-sample-i15",
+    "775a7f629befe800-sample-i25",
+    "a1748b83420c80df-sample-i06",
+    "ddf741096aaab572-sample-i27",
+    "a894fc6c8ee459f2-sample-i14",
+    "a1748b83420c80df-sample-i16",
+    "b22c5bd54a921e31-sample-i21",
+    "e204ed084849e542-sample-i01",
+    "e204ed084849e542-sample-i23",
+    "b22c5bd54a921e31-sample-i30",
+    "ddf741096aaab572-sample-i07",
+    "a1748b83420c80df-sample-i32",
+    "ddf741096aaab572-sample-i09",
+    "775a7f629befe800-sample-i26",
+    "a894fc6c8ee459f2-sample-i29",
+    "e204ed084849e542-sample-i02",
+    "57d92e920699030b-sample-i28",
+    "775a7f629befe800-sample-i18",
+    "ddf741096aaab572-sample-i20",
+    "ddf741096aaab572-sample-i08"
+   ]
+  },
+  {
+   "kind": "rank",
+   "name": "local/light",
+   "lang": "zh",
+   "hist": "light",
+   "mode": "local",
+   "query": "",
+   "ids": null,
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": [
+    "775a7f629befe800-sample-i18",
+    "775a7f629befe800-sample-i19",
+    "ddf741096aaab572-sample-i09",
+    "ddf741096aaab572-sample-i08",
+    "57d92e920699030b-sample-i10",
+    "57d92e920699030b-sample-i28",
+    "a1748b83420c80df-sample-i05",
+    "e204ed084849e542-sample-i24",
+    "775a7f629befe800-sample-i25",
+    "775a7f629befe800-sample-i26",
+    "e204ed084849e542-sample-i03",
+    "b22c5bd54a921e31-sample-i17",
+    "57d92e920699030b-sample-i12",
+    "a1748b83420c80df-sample-i22",
+    "a1748b83420c80df-sample-i04",
+    "e204ed084849e542-sample-i31",
+    "a894fc6c8ee459f2-sample-i13",
+    "ddf741096aaab572-sample-i27",
+    "e204ed084849e542-sample-i15",
+    "a894fc6c8ee459f2-sample-i14",
+    "b22c5bd54a921e31-sample-i21",
+    "a1748b83420c80df-sample-i06",
+    "a1748b83420c80df-sample-i16",
+    "e204ed084849e542-sample-i01",
+    "b22c5bd54a921e31-sample-i30",
+    "ddf741096aaab572-sample-i07",
+    "e204ed084849e542-sample-i23",
+    "a894fc6c8ee459f2-sample-i29",
+    "ddf741096aaab572-sample-i20",
+    "a1748b83420c80df-sample-i32",
+    "e204ed084849e542-sample-i02"
+   ]
+  },
+  {
+   "kind": "rank",
+   "name": "local/heavy",
+   "lang": "zh",
+   "hist": "heavy",
+   "mode": "local",
+   "query": "",
+   "ids": null,
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": [
+    "775a7f629befe800-sample-i19",
+    "775a7f629befe800-sample-i25",
+    "a1748b83420c80df-sample-i22",
+    "a1748b83420c80df-sample-i32",
+    "ddf741096aaab572-sample-i08",
+    "ddf741096aaab572-sample-i09",
+    "57d92e920699030b-sample-i12",
+    "57d92e920699030b-sample-i28",
+    "775a7f629befe800-sample-i26",
+    "775a7f629befe800-sample-i18",
+    "a1748b83420c80df-sample-i06",
+    "a1748b83420c80df-sample-i04",
+    "a894fc6c8ee459f2-sample-i13",
+    "a894fc6c8ee459f2-sample-i14",
+    "57d92e920699030b-sample-i10",
+    "e204ed084849e542-sample-i31",
+    "e204ed084849e542-sample-i24",
+    "ddf741096aaab572-sample-i27",
+    "a1748b83420c80df-sample-i05",
+    "a1748b83420c80df-sample-i16",
+    "a894fc6c8ee459f2-sample-i29",
+    "b22c5bd54a921e31-sample-i17",
+    "ddf741096aaab572-sample-i07",
+    "e204ed084849e542-sample-i03",
+    "e204ed084849e542-sample-i01",
+    "b22c5bd54a921e31-sample-i21",
+    "ddf741096aaab572-sample-i20",
+    "e204ed084849e542-sample-i15",
+    "e204ed084849e542-sample-i02",
+    "e204ed084849e542-sample-i23",
+    "b22c5bd54a921e31-sample-i30"
+   ]
+  },
+  {
+   "kind": "rank",
+   "name": "local/en",
+   "lang": "en",
+   "hist": "heavy",
+   "mode": "local",
+   "query": "",
+   "ids": null,
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": [
+    "775a7f629befe800-sample-i19",
+    "775a7f629befe800-sample-i25",
+    "a1748b83420c80df-sample-i22",
+    "a1748b83420c80df-sample-i32",
+    "ddf741096aaab572-sample-i08",
+    "ddf741096aaab572-sample-i09",
+    "57d92e920699030b-sample-i12",
+    "57d92e920699030b-sample-i28",
+    "775a7f629befe800-sample-i26",
+    "775a7f629befe800-sample-i18",
+    "a1748b83420c80df-sample-i06",
+    "a1748b83420c80df-sample-i04",
+    "a894fc6c8ee459f2-sample-i13",
+    "a894fc6c8ee459f2-sample-i14",
+    "57d92e920699030b-sample-i10",
+    "e204ed084849e542-sample-i31",
+    "e204ed084849e542-sample-i24",
+    "ddf741096aaab572-sample-i27",
+    "a1748b83420c80df-sample-i05",
+    "a1748b83420c80df-sample-i16",
+    "a894fc6c8ee459f2-sample-i29",
+    "b22c5bd54a921e31-sample-i17",
+    "ddf741096aaab572-sample-i07",
+    "e204ed084849e542-sample-i03",
+    "e204ed084849e542-sample-i01",
+    "b22c5bd54a921e31-sample-i21",
+    "ddf741096aaab572-sample-i20",
+    "e204ed084849e542-sample-i15",
+    "e204ed084849e542-sample-i02",
+    "e204ed084849e542-sample-i23",
+    "b22c5bd54a921e31-sample-i30"
+   ]
+  },
+  {
+   "kind": "rank",
+   "name": "latest",
+   "lang": "zh",
+   "hist": "light",
+   "mode": "latest",
+   "query": "",
+   "ids": null,
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": [
+    "b22c5bd54a921e31-sample-i30",
+    "ddf741096aaab572-sample-i09",
+    "775a7f629befe800-sample-i18",
+    "ddf741096aaab572-sample-i27",
+    "a1748b83420c80df-sample-i06",
+    "e204ed084849e542-sample-i15",
+    "e204ed084849e542-sample-i24",
+    "e204ed084849e542-sample-i03",
+    "57d92e920699030b-sample-i12",
+    "b22c5bd54a921e31-sample-i21",
+    "ddf741096aaab572-sample-i20",
+    "a894fc6c8ee459f2-sample-i29",
+    "ddf741096aaab572-sample-i08",
+    "b22c5bd54a921e31-sample-i17",
+    "775a7f629befe800-sample-i26",
+    "a1748b83420c80df-sample-i05",
+    "a894fc6c8ee459f2-sample-i14",
+    "e204ed084849e542-sample-i23",
+    "a1748b83420c80df-sample-i32",
+    "e204ed084849e542-sample-i02",
+    "57d92e920699030b-sample-i10",
+    "775a7f629befe800-sample-i19",
+    "57d92e920699030b-sample-i28",
+    "ddf741096aaab572-sample-i07",
+    "a1748b83420c80df-sample-i16",
+    "775a7f629befe800-sample-i25",
+    "a1748b83420c80df-sample-i04",
+    "a894fc6c8ee459f2-sample-i13",
+    "a1748b83420c80df-sample-i22",
+    "e204ed084849e542-sample-i31",
+    "e204ed084849e542-sample-i01"
+   ]
+  },
+  {
+   "kind": "rank",
+   "name": "priceUp",
+   "lang": "zh",
+   "hist": "light",
+   "mode": "priceUp",
+   "query": "",
+   "ids": null,
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": [
+    "b22c5bd54a921e31-sample-i17",
+    "ddf741096aaab572-sample-i09",
+    "b22c5bd54a921e31-sample-i21",
+    "a1748b83420c80df-sample-i32",
+    "a1748b83420c80df-sample-i06",
+    "775a7f629befe800-sample-i26",
+    "a1748b83420c80df-sample-i22",
+    "a1748b83420c80df-sample-i16",
+    "e204ed084849e542-sample-i31",
+    "57d92e920699030b-sample-i28",
+    "e204ed084849e542-sample-i23",
+    "57d92e920699030b-sample-i10",
+    "ddf741096aaab572-sample-i07",
+    "775a7f629befe800-sample-i25",
+    "e204ed084849e542-sample-i15",
+    "57d92e920699030b-sample-i12",
+    "a1748b83420c80df-sample-i05",
+    "775a7f629befe800-sample-i18",
+    "ddf741096aaab572-sample-i20",
+    "ddf741096aaab572-sample-i27",
+    "b22c5bd54a921e31-sample-i30",
+    "a1748b83420c80df-sample-i04",
+    "ddf741096aaab572-sample-i08",
+    "e204ed084849e542-sample-i24",
+    "e204ed084849e542-sample-i02",
+    "775a7f629befe800-sample-i19",
+    "e204ed084849e542-sample-i01",
+    "a894fc6c8ee459f2-sample-i29",
+    "a894fc6c8ee459f2-sample-i14",
+    "e204ed084849e542-sample-i03",
+    "a894fc6c8ee459f2-sample-i13"
+   ]
+  },
+  {
+   "kind": "rank",
+   "name": "priceDn",
+   "lang": "zh",
+   "hist": "light",
+   "mode": "priceDn",
+   "query": "",
+   "ids": null,
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": [
+    "a894fc6c8ee459f2-sample-i13",
+    "e204ed084849e542-sample-i03",
+    "a894fc6c8ee459f2-sample-i14",
+    "a894fc6c8ee459f2-sample-i29",
+    "e204ed084849e542-sample-i01",
+    "775a7f629befe800-sample-i19",
+    "e204ed084849e542-sample-i02",
+    "e204ed084849e542-sample-i24",
+    "ddf741096aaab572-sample-i08",
+    "a1748b83420c80df-sample-i04",
+    "b22c5bd54a921e31-sample-i30",
+    "ddf741096aaab572-sample-i27",
+    "ddf741096aaab572-sample-i20",
+    "775a7f629befe800-sample-i18",
+    "a1748b83420c80df-sample-i05",
+    "57d92e920699030b-sample-i12",
+    "e204ed084849e542-sample-i15",
+    "775a7f629befe800-sample-i25",
+    "ddf741096aaab572-sample-i07",
+    "57d92e920699030b-sample-i10",
+    "e204ed084849e542-sample-i23",
+    "57d92e920699030b-sample-i28",
+    "e204ed084849e542-sample-i31",
+    "a1748b83420c80df-sample-i16",
+    "a1748b83420c80df-sample-i22",
+    "775a7f629befe800-sample-i26",
+    "a1748b83420c80df-sample-i06",
+    "a1748b83420c80df-sample-i32",
+    "b22c5bd54a921e31-sample-i21",
+    "ddf741096aaab572-sample-i09",
+    "b22c5bd54a921e31-sample-i17"
+   ]
+  },
+  {
+   "kind": "rank",
+   "name": "q/耳机",
+   "lang": "zh",
+   "hist": "light",
+   "mode": "local",
+   "query": "耳机",
+   "ids": null,
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": [
+    "e204ed084849e542-sample-i24",
+    "e204ed084849e542-sample-i01"
+   ]
+  },
+  {
+   "kind": "rank",
+   "name": "q/降噪的耳机",
+   "lang": "zh",
+   "hist": "light",
+   "mode": "local",
+   "query": "降噪的耳机",
+   "ids": null,
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": [
+    "e204ed084849e542-sample-i01",
+    "e204ed084849e542-sample-i24"
+   ]
+  },
+  {
+   "kind": "rank",
+   "name": "q/降噪耳机",
+   "lang": "zh",
+   "hist": "light",
+   "mode": "local",
+   "query": "降噪耳机",
+   "ids": null,
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": [
+    "e204ed084849e542-sample-i01",
+    "e204ed084849e542-sample-i24"
+   ]
+  },
+  {
+   "kind": "rank",
+   "name": "q/茶",
+   "lang": "zh",
+   "hist": "light",
+   "mode": "local",
+   "query": "茶",
+   "ids": null,
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": [
+    "a1748b83420c80df-sample-i05",
+    "a1748b83420c80df-sample-i04",
+    "a1748b83420c80df-sample-i22",
+    "a1748b83420c80df-sample-i06",
+    "a1748b83420c80df-sample-i16",
+    "a1748b83420c80df-sample-i32"
+   ]
+  },
+  {
+   "kind": "rank",
+   "name": "q/岩茶 肉桂",
+   "lang": "zh",
+   "hist": "light",
+   "mode": "local",
+   "query": "岩茶 肉桂",
+   "ids": null,
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": [
+    "a1748b83420c80df-sample-i04"
+   ]
+  },
+  {
+   "kind": "rank",
+   "name": "q/机械 手表",
+   "lang": "zh",
+   "hist": "light",
+   "mode": "local",
+   "query": "机械 手表",
+   "ids": null,
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": [
+    "775a7f629befe800-sample-i19"
+   ]
+  },
+  {
+   "kind": "rank",
+   "name": "q/手机数码",
+   "lang": "zh",
+   "hist": "light",
+   "mode": "local",
+   "query": "手机数码",
+   "ids": null,
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": [
+    "e204ed084849e542-sample-i24",
+    "e204ed084849e542-sample-i03",
+    "e204ed084849e542-sample-i31",
+    "e204ed084849e542-sample-i01",
+    "e204ed084849e542-sample-i23",
+    "e204ed084849e542-sample-i02"
+   ]
+  },
+  {
+   "kind": "rank",
+   "name": "q/一页书房",
+   "lang": "zh",
+   "hist": "light",
+   "mode": "local",
+   "query": "一页书房",
+   "ids": null,
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": [
+    "57d92e920699030b-sample-i10",
+    "57d92e920699030b-sample-i28",
+    "57d92e920699030b-sample-i12"
+   ]
+  },
+  {
+   "kind": "rank",
+   "name": "q/usb",
+   "lang": "zh",
+   "hist": "light",
+   "mode": "local",
+   "query": "usb",
+   "ids": null,
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": []
+  },
+  {
+   "kind": "rank",
+   "name": "q/ＵＳＢ",
+   "lang": "zh",
+   "hist": "light",
+   "mode": "local",
+   "query": "ＵＳＢ",
+   "ids": null,
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": []
+  },
+  {
+   "kind": "rank",
+   "name": "q/Ｔ恤",
+   "lang": "zh",
+   "hist": "light",
+   "mode": "local",
+   "query": "Ｔ恤",
+   "ids": null,
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": []
+  },
+  {
+   "kind": "rank",
+   "name": "q/不存在的东西",
+   "lang": "zh",
+   "hist": "light",
+   "mode": "local",
+   "query": "不存在的东西",
+   "ids": null,
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": []
+  },
+  {
+   "kind": "rank",
+   "name": "q/书",
+   "lang": "zh",
+   "hist": "light",
+   "mode": "local",
+   "query": "书",
+   "ids": null,
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": [
+    "57d92e920699030b-sample-i12",
+    "57d92e920699030b-sample-i10",
+    "57d92e920699030b-sample-i28"
+   ]
+  },
+  {
+   "kind": "rank",
+   "name": "q/的",
+   "lang": "zh",
+   "hist": "light",
+   "mode": "local",
+   "query": "的",
+   "ids": null,
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": [
+    "ddf741096aaab572-sample-i09",
+    "ddf741096aaab572-sample-i08",
+    "ddf741096aaab572-sample-i27",
+    "ddf741096aaab572-sample-i07",
+    "ddf741096aaab572-sample-i20"
+   ]
+  },
+  {
+   "kind": "rank",
+   "name": "q/  钢笔   细尖 ",
+   "lang": "zh",
+   "hist": "light",
+   "mode": "local",
+   "query": "  钢笔   细尖 ",
+   "ids": null,
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": [
+    "57d92e920699030b-sample-i28"
+   ]
+  },
+  {
+   "kind": "rank",
+   "name": "q/T 恤",
+   "lang": "zh",
+   "hist": "light",
+   "mode": "local",
+   "query": "T 恤",
+   "ids": null,
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": [
+    "775a7f629befe800-sample-i26"
+   ]
+  },
+  {
+   "kind": "rank",
+   "name": "q/经济学经典精装",
+   "lang": "zh",
+   "hist": "light",
+   "mode": "local",
+   "query": "经济学经典精装",
+   "ids": null,
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": [
+    "57d92e920699030b-sample-i10"
+   ]
+  },
+  {
+   "kind": "rank",
+   "name": "q/Ｔ 恤",
+   "lang": "zh",
+   "hist": "light",
+   "mode": "local",
+   "query": "Ｔ 恤",
+   "ids": null,
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": [
+    "775a7f629befe800-sample-i26"
+   ]
+  },
+  {
+   "kind": "rank",
+   "name": "q/茶　肉桂",
+   "lang": "zh",
+   "hist": "light",
+   "mode": "local",
+   "query": "茶　肉桂",
+   "ids": null,
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": [
+    "a1748b83420c80df-sample-i04"
+   ]
+  },
+  {
+   "kind": "rank",
+   "name": "q/ＨＡＲＤ",
+   "lang": "zh",
+   "hist": "light",
+   "mode": "local",
+   "query": "ＨＡＲＤ",
+   "ids": null,
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": []
+  },
+  {
+   "kind": "rank",
+   "name": "q/latest",
+   "lang": "zh",
+   "hist": "none",
+   "mode": "latest",
+   "query": "茶",
+   "ids": null,
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": [
+    "a1748b83420c80df-sample-i06",
+    "a1748b83420c80df-sample-i05",
+    "a1748b83420c80df-sample-i32",
+    "a1748b83420c80df-sample-i16",
+    "a1748b83420c80df-sample-i04",
+    "a1748b83420c80df-sample-i22"
+   ]
+  },
+  {
+   "kind": "rank",
+   "name": "q/priceUp",
+   "lang": "zh",
+   "hist": "none",
+   "mode": "priceUp",
+   "query": "书",
+   "ids": null,
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": [
+    "57d92e920699030b-sample-i28",
+    "57d92e920699030b-sample-i10",
+    "57d92e920699030b-sample-i12"
+   ]
+  },
+  {
+   "kind": "rank",
+   "name": "qen/headphones",
+   "lang": "en",
+   "hist": "light",
+   "mode": "local",
+   "query": "headphones",
+   "ids": null,
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": [
+    "e204ed084849e542-sample-i01"
+   ]
+  },
+  {
+   "kind": "rank",
+   "name": "qen/tea",
+   "lang": "en",
+   "hist": "light",
+   "mode": "local",
+   "query": "tea",
+   "ids": null,
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": [
+    "a1748b83420c80df-sample-i05",
+    "a1748b83420c80df-sample-i04",
+    "a1748b83420c80df-sample-i22",
+    "a1748b83420c80df-sample-i06",
+    "a1748b83420c80df-sample-i16",
+    "a1748b83420c80df-sample-i32"
+   ]
+  },
+  {
+   "kind": "rank",
+   "name": "qen/Hardcover",
+   "lang": "en",
+   "hist": "light",
+   "mode": "local",
+   "query": "Hardcover",
+   "ids": null,
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": [
+    "57d92e920699030b-sample-i10"
+   ]
+  },
+  {
+   "kind": "rank",
+   "name": "qen/books and",
+   "lang": "en",
+   "hist": "light",
+   "mode": "local",
+   "query": "books and",
+   "ids": null,
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": [
+    "57d92e920699030b-sample-i10",
+    "57d92e920699030b-sample-i28"
+   ]
+  },
+  {
+   "kind": "rank",
+   "name": "qen/mechanical watch",
+   "lang": "en",
+   "hist": "light",
+   "mode": "local",
+   "query": "mechanical watch",
+   "ids": null,
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": []
+  },
+  {
+   "kind": "rank",
+   "name": "qen/zzz",
+   "lang": "en",
+   "hist": "light",
+   "mode": "local",
+   "query": "zzz",
+   "ids": null,
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": []
+  },
+  {
+   "kind": "rank",
+   "name": "cat/books",
+   "lang": "zh",
+   "hist": "heavy",
+   "mode": "local",
+   "query": "",
+   "ids": [
+    "57d92e920699030b-sample-i10",
+    "57d92e920699030b-sample-i28"
+   ],
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": [
+    "57d92e920699030b-sample-i28",
+    "57d92e920699030b-sample-i10"
+   ]
+  },
+  {
+   "kind": "rank",
+   "name": "cat/services",
+   "lang": "zh",
+   "hist": "heavy",
+   "mode": "local",
+   "query": "",
+   "ids": [
+    "57d92e920699030b-sample-i12",
+    "a894fc6c8ee459f2-sample-i13",
+    "a894fc6c8ee459f2-sample-i14",
+    "a894fc6c8ee459f2-sample-i29"
+   ],
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": [
+    "57d92e920699030b-sample-i12",
+    "a894fc6c8ee459f2-sample-i13",
+    "a894fc6c8ee459f2-sample-i14",
+    "a894fc6c8ee459f2-sample-i29"
+   ]
+  },
+  {
+   "kind": "rank",
+   "name": "cat/apparel",
+   "lang": "zh",
+   "hist": "heavy",
+   "mode": "local",
+   "query": "",
+   "ids": [
+    "775a7f629befe800-sample-i18",
+    "775a7f629befe800-sample-i19",
+    "775a7f629befe800-sample-i25",
+    "775a7f629befe800-sample-i26",
+    "ddf741096aaab572-sample-i08",
+    "ddf741096aaab572-sample-i09"
+   ],
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": [
+    "775a7f629befe800-sample-i19",
+    "775a7f629befe800-sample-i25",
+    "ddf741096aaab572-sample-i08",
+    "ddf741096aaab572-sample-i09",
+    "775a7f629befe800-sample-i26",
+    "775a7f629befe800-sample-i18"
+   ]
+  },
+  {
+   "kind": "rank",
+   "name": "cat/food",
+   "lang": "zh",
+   "hist": "heavy",
+   "mode": "local",
+   "query": "",
+   "ids": [
+    "a1748b83420c80df-sample-i04",
+    "a1748b83420c80df-sample-i06",
+    "a1748b83420c80df-sample-i22",
+    "a1748b83420c80df-sample-i32"
+   ],
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": [
+    "a1748b83420c80df-sample-i22",
+    "a1748b83420c80df-sample-i32",
+    "a1748b83420c80df-sample-i06",
+    "a1748b83420c80df-sample-i04"
+   ]
+  },
+  {
+   "kind": "rank",
+   "name": "cat/home",
+   "lang": "zh",
+   "hist": "heavy",
+   "mode": "local",
+   "query": "",
+   "ids": [
+    "a1748b83420c80df-sample-i05",
+    "a1748b83420c80df-sample-i16",
+    "b22c5bd54a921e31-sample-i17",
+    "b22c5bd54a921e31-sample-i21",
+    "b22c5bd54a921e31-sample-i30",
+    "e204ed084849e542-sample-i15"
+   ],
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": [
+    "a1748b83420c80df-sample-i05",
+    "a1748b83420c80df-sample-i16",
+    "e204ed084849e542-sample-i15",
+    "b22c5bd54a921e31-sample-i17",
+    "b22c5bd54a921e31-sample-i21",
+    "b22c5bd54a921e31-sample-i30"
+   ]
+  },
+  {
+   "kind": "rank",
+   "name": "cat/beauty",
+   "lang": "zh",
+   "hist": "heavy",
+   "mode": "local",
+   "query": "",
+   "ids": [
+    "ddf741096aaab572-sample-i07",
+    "ddf741096aaab572-sample-i20",
+    "ddf741096aaab572-sample-i27"
+   ],
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": [
+    "ddf741096aaab572-sample-i27",
+    "ddf741096aaab572-sample-i07",
+    "ddf741096aaab572-sample-i20"
+   ]
+  },
+  {
+   "kind": "rank",
+   "name": "cat/electronics",
+   "lang": "zh",
+   "hist": "heavy",
+   "mode": "local",
+   "query": "",
+   "ids": [
+    "e204ed084849e542-sample-i01",
+    "e204ed084849e542-sample-i02",
+    "e204ed084849e542-sample-i03",
+    "e204ed084849e542-sample-i23",
+    "e204ed084849e542-sample-i24",
+    "e204ed084849e542-sample-i31"
+   ],
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": [
+    "e204ed084849e542-sample-i31",
+    "e204ed084849e542-sample-i24",
+    "e204ed084849e542-sample-i03",
+    "e204ed084849e542-sample-i01",
+    "e204ed084849e542-sample-i02",
+    "e204ed084849e542-sample-i23"
+   ]
+  },
+  {
+   "kind": "rank",
+   "name": "seller",
+   "lang": "zh",
+   "hist": "heavy",
+   "mode": "local",
+   "query": "",
+   "ids": [
+    "775a7f629befe800-sample-i18",
+    "775a7f629befe800-sample-i19",
+    "775a7f629befe800-sample-i25",
+    "775a7f629befe800-sample-i26"
+   ],
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": [
+    "775a7f629befe800-sample-i19",
+    "775a7f629befe800-sample-i25",
+    "775a7f629befe800-sample-i26",
+    "775a7f629befe800-sample-i18"
+   ]
+  },
+  {
+   "kind": "rank",
+   "name": "seller/latest",
+   "lang": "zh",
+   "hist": "none",
+   "mode": "latest",
+   "query": "",
+   "ids": [
+    "775a7f629befe800-sample-i18",
+    "775a7f629befe800-sample-i19",
+    "775a7f629befe800-sample-i25",
+    "775a7f629befe800-sample-i26"
+   ],
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": [
+    "775a7f629befe800-sample-i18",
+    "775a7f629befe800-sample-i26",
+    "775a7f629befe800-sample-i19",
+    "775a7f629befe800-sample-i25"
+   ]
+  },
+  {
+   "kind": "rank",
+   "name": "day/2026-12-21",
+   "lang": "zh",
+   "hist": "none",
+   "mode": "local",
+   "query": "",
+   "ids": null,
+   "now": 1797768000000,
+   "day": "2026-12-21",
+   "want": [
+    "e204ed084849e542-sample-i02",
+    "775a7f629befe800-sample-i19",
+    "ddf741096aaab572-sample-i09",
+    "a1748b83420c80df-sample-i16",
+    "b22c5bd54a921e31-sample-i21",
+    "e204ed084849e542-sample-i23",
+    "a894fc6c8ee459f2-sample-i29",
+    "b22c5bd54a921e31-sample-i30",
+    "775a7f629befe800-sample-i18",
+    "a1748b83420c80df-sample-i32",
+    "775a7f629befe800-sample-i26",
+    "57d92e920699030b-sample-i28",
+    "ddf741096aaab572-sample-i20",
+    "57d92e920699030b-sample-i12",
+    "e204ed084849e542-sample-i24",
+    "e204ed084849e542-sample-i31",
+    "ddf741096aaab572-sample-i08",
+    "b22c5bd54a921e31-sample-i17",
+    "a1748b83420c80df-sample-i22",
+    "a1748b83420c80df-sample-i05",
+    "57d92e920699030b-sample-i10",
+    "775a7f629befe800-sample-i25",
+    "e204ed084849e542-sample-i15",
+    "e204ed084849e542-sample-i03",
+    "ddf741096aaab572-sample-i27",
+    "a894fc6c8ee459f2-sample-i14",
+    "a1748b83420c80df-sample-i04",
+    "a1748b83420c80df-sample-i06",
+    "a894fc6c8ee459f2-sample-i13",
+    "ddf741096aaab572-sample-i07",
+    "e204ed084849e542-sample-i01"
+   ]
+  },
+  {
+   "kind": "rank",
+   "name": "day/2027-01-01",
+   "lang": "zh",
+   "hist": "none",
+   "mode": "local",
+   "query": "",
+   "ids": null,
+   "now": 1797768000000,
+   "day": "2027-01-01",
+   "want": [
+    "e204ed084849e542-sample-i24",
+    "57d92e920699030b-sample-i12",
+    "e204ed084849e542-sample-i31",
+    "57d92e920699030b-sample-i28",
+    "ddf741096aaab572-sample-i08",
+    "ddf741096aaab572-sample-i09",
+    "a894fc6c8ee459f2-sample-i29",
+    "b22c5bd54a921e31-sample-i17",
+    "e204ed084849e542-sample-i02",
+    "a1748b83420c80df-sample-i32",
+    "a894fc6c8ee459f2-sample-i14",
+    "775a7f629befe800-sample-i26",
+    "57d92e920699030b-sample-i10",
+    "775a7f629befe800-sample-i18",
+    "e204ed084849e542-sample-i15",
+    "a1748b83420c80df-sample-i22",
+    "e204ed084849e542-sample-i01",
+    "a1748b83420c80df-sample-i04",
+    "ddf741096aaab572-sample-i20",
+    "ddf741096aaab572-sample-i07",
+    "b22c5bd54a921e31-sample-i30",
+    "a894fc6c8ee459f2-sample-i13",
+    "e204ed084849e542-sample-i03",
+    "a1748b83420c80df-sample-i06",
+    "b22c5bd54a921e31-sample-i21",
+    "a1748b83420c80df-sample-i05",
+    "ddf741096aaab572-sample-i27",
+    "e204ed084849e542-sample-i23",
+    "775a7f629befe800-sample-i19",
+    "775a7f629befe800-sample-i25",
+    "a1748b83420c80df-sample-i16"
+   ]
+  },
+  {
+   "kind": "similar",
+   "name": "similar/0/none",
+   "lang": "zh",
+   "hist": "none",
+   "id": "57d92e920699030b-sample-i10",
+   "ids": [
+    "775a7f629befe800-sample-i18",
+    "775a7f629befe800-sample-i19",
+    "775a7f629befe800-sample-i25",
+    "775a7f629befe800-sample-i26",
+    "a1748b83420c80df-sample-i04",
+    "a1748b83420c80df-sample-i05",
+    "a1748b83420c80df-sample-i06",
+    "a1748b83420c80df-sample-i16",
+    "a1748b83420c80df-sample-i22",
+    "a1748b83420c80df-sample-i32",
+    "a894fc6c8ee459f2-sample-i13",
+    "a894fc6c8ee459f2-sample-i14",
+    "a894fc6c8ee459f2-sample-i29",
+    "b22c5bd54a921e31-sample-i17",
+    "b22c5bd54a921e31-sample-i21",
+    "b22c5bd54a921e31-sample-i30",
+    "ddf741096aaab572-sample-i07",
+    "ddf741096aaab572-sample-i08",
+    "ddf741096aaab572-sample-i09",
+    "ddf741096aaab572-sample-i20",
+    "ddf741096aaab572-sample-i27",
+    "e204ed084849e542-sample-i01",
+    "e204ed084849e542-sample-i02",
+    "e204ed084849e542-sample-i03",
+    "e204ed084849e542-sample-i15",
+    "e204ed084849e542-sample-i23",
+    "e204ed084849e542-sample-i24",
+    "e204ed084849e542-sample-i31"
+   ],
+   "n": 10,
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": [
+    "a1748b83420c80df-sample-i05",
+    "e204ed084849e542-sample-i24",
+    "e204ed084849e542-sample-i03",
+    "b22c5bd54a921e31-sample-i17",
+    "a1748b83420c80df-sample-i22",
+    "a894fc6c8ee459f2-sample-i13",
+    "775a7f629befe800-sample-i19",
+    "775a7f629befe800-sample-i25",
+    "a1748b83420c80df-sample-i04",
+    "e204ed084849e542-sample-i31"
+   ]
+  },
+  {
+   "kind": "similar",
+   "name": "similar/0/heavy",
+   "lang": "zh",
+   "hist": "heavy",
+   "id": "57d92e920699030b-sample-i10",
+   "ids": [
+    "775a7f629befe800-sample-i18",
+    "775a7f629befe800-sample-i19",
+    "775a7f629befe800-sample-i25",
+    "775a7f629befe800-sample-i26",
+    "a1748b83420c80df-sample-i04",
+    "a1748b83420c80df-sample-i05",
+    "a1748b83420c80df-sample-i06",
+    "a1748b83420c80df-sample-i16",
+    "a1748b83420c80df-sample-i22",
+    "a1748b83420c80df-sample-i32",
+    "a894fc6c8ee459f2-sample-i13",
+    "a894fc6c8ee459f2-sample-i14",
+    "a894fc6c8ee459f2-sample-i29",
+    "b22c5bd54a921e31-sample-i17",
+    "b22c5bd54a921e31-sample-i21",
+    "b22c5bd54a921e31-sample-i30",
+    "ddf741096aaab572-sample-i07",
+    "ddf741096aaab572-sample-i08",
+    "ddf741096aaab572-sample-i09",
+    "ddf741096aaab572-sample-i20",
+    "ddf741096aaab572-sample-i27",
+    "e204ed084849e542-sample-i01",
+    "e204ed084849e542-sample-i02",
+    "e204ed084849e542-sample-i03",
+    "e204ed084849e542-sample-i15",
+    "e204ed084849e542-sample-i23",
+    "e204ed084849e542-sample-i24",
+    "e204ed084849e542-sample-i31"
+   ],
+   "n": 10,
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": [
+    "775a7f629befe800-sample-i19",
+    "775a7f629befe800-sample-i25",
+    "a1748b83420c80df-sample-i22",
+    "a1748b83420c80df-sample-i32",
+    "ddf741096aaab572-sample-i08",
+    "ddf741096aaab572-sample-i09",
+    "a894fc6c8ee459f2-sample-i13",
+    "a894fc6c8ee459f2-sample-i14",
+    "775a7f629befe800-sample-i26",
+    "775a7f629befe800-sample-i18"
+   ]
+  },
+  {
+   "kind": "similar",
+   "name": "similar/4/none",
+   "lang": "zh",
+   "hist": "none",
+   "id": "775a7f629befe800-sample-i19",
+   "ids": [
+    "57d92e920699030b-sample-i10",
+    "57d92e920699030b-sample-i12",
+    "57d92e920699030b-sample-i28",
+    "a1748b83420c80df-sample-i04",
+    "a1748b83420c80df-sample-i05",
+    "a1748b83420c80df-sample-i06",
+    "a1748b83420c80df-sample-i16",
+    "a1748b83420c80df-sample-i22",
+    "a1748b83420c80df-sample-i32",
+    "a894fc6c8ee459f2-sample-i13",
+    "a894fc6c8ee459f2-sample-i14",
+    "a894fc6c8ee459f2-sample-i29",
+    "b22c5bd54a921e31-sample-i17",
+    "b22c5bd54a921e31-sample-i21",
+    "b22c5bd54a921e31-sample-i30",
+    "ddf741096aaab572-sample-i07",
+    "ddf741096aaab572-sample-i08",
+    "ddf741096aaab572-sample-i09",
+    "ddf741096aaab572-sample-i20",
+    "ddf741096aaab572-sample-i27",
+    "e204ed084849e542-sample-i01",
+    "e204ed084849e542-sample-i02",
+    "e204ed084849e542-sample-i03",
+    "e204ed084849e542-sample-i15",
+    "e204ed084849e542-sample-i23",
+    "e204ed084849e542-sample-i24",
+    "e204ed084849e542-sample-i31"
+   ],
+   "n": 10,
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": [
+    "ddf741096aaab572-sample-i08",
+    "ddf741096aaab572-sample-i09",
+    "a1748b83420c80df-sample-i05",
+    "57d92e920699030b-sample-i12",
+    "e204ed084849e542-sample-i24",
+    "e204ed084849e542-sample-i03",
+    "b22c5bd54a921e31-sample-i17",
+    "a1748b83420c80df-sample-i22",
+    "57d92e920699030b-sample-i10",
+    "a894fc6c8ee459f2-sample-i13"
+   ]
+  },
+  {
+   "kind": "similar",
+   "name": "similar/4/heavy",
+   "lang": "zh",
+   "hist": "heavy",
+   "id": "775a7f629befe800-sample-i19",
+   "ids": [
+    "57d92e920699030b-sample-i10",
+    "57d92e920699030b-sample-i12",
+    "57d92e920699030b-sample-i28",
+    "a1748b83420c80df-sample-i04",
+    "a1748b83420c80df-sample-i05",
+    "a1748b83420c80df-sample-i06",
+    "a1748b83420c80df-sample-i16",
+    "a1748b83420c80df-sample-i22",
+    "a1748b83420c80df-sample-i32",
+    "a894fc6c8ee459f2-sample-i13",
+    "a894fc6c8ee459f2-sample-i14",
+    "a894fc6c8ee459f2-sample-i29",
+    "b22c5bd54a921e31-sample-i17",
+    "b22c5bd54a921e31-sample-i21",
+    "b22c5bd54a921e31-sample-i30",
+    "ddf741096aaab572-sample-i07",
+    "ddf741096aaab572-sample-i08",
+    "ddf741096aaab572-sample-i09",
+    "ddf741096aaab572-sample-i20",
+    "ddf741096aaab572-sample-i27",
+    "e204ed084849e542-sample-i01",
+    "e204ed084849e542-sample-i02",
+    "e204ed084849e542-sample-i03",
+    "e204ed084849e542-sample-i15",
+    "e204ed084849e542-sample-i23",
+    "e204ed084849e542-sample-i24",
+    "e204ed084849e542-sample-i31"
+   ],
+   "n": 10,
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": [
+    "ddf741096aaab572-sample-i08",
+    "ddf741096aaab572-sample-i09",
+    "a1748b83420c80df-sample-i22",
+    "a1748b83420c80df-sample-i32",
+    "57d92e920699030b-sample-i12",
+    "57d92e920699030b-sample-i28",
+    "a894fc6c8ee459f2-sample-i13",
+    "a894fc6c8ee459f2-sample-i14",
+    "e204ed084849e542-sample-i31",
+    "e204ed084849e542-sample-i24"
+   ]
+  },
+  {
+   "kind": "similar",
+   "name": "similar/9/none",
+   "lang": "zh",
+   "hist": "none",
+   "id": "a1748b83420c80df-sample-i06",
+   "ids": [
+    "57d92e920699030b-sample-i10",
+    "57d92e920699030b-sample-i12",
+    "57d92e920699030b-sample-i28",
+    "775a7f629befe800-sample-i18",
+    "775a7f629befe800-sample-i19",
+    "775a7f629befe800-sample-i25",
+    "775a7f629befe800-sample-i26",
+    "a894fc6c8ee459f2-sample-i13",
+    "a894fc6c8ee459f2-sample-i14",
+    "a894fc6c8ee459f2-sample-i29",
+    "b22c5bd54a921e31-sample-i17",
+    "b22c5bd54a921e31-sample-i21",
+    "b22c5bd54a921e31-sample-i30",
+    "ddf741096aaab572-sample-i07",
+    "ddf741096aaab572-sample-i08",
+    "ddf741096aaab572-sample-i09",
+    "ddf741096aaab572-sample-i20",
+    "ddf741096aaab572-sample-i27",
+    "e204ed084849e542-sample-i01",
+    "e204ed084849e542-sample-i02",
+    "e204ed084849e542-sample-i03",
+    "e204ed084849e542-sample-i15",
+    "e204ed084849e542-sample-i23",
+    "e204ed084849e542-sample-i24",
+    "e204ed084849e542-sample-i31"
+   ],
+   "n": 10,
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": [
+    "57d92e920699030b-sample-i12",
+    "e204ed084849e542-sample-i24",
+    "e204ed084849e542-sample-i03",
+    "b22c5bd54a921e31-sample-i17",
+    "57d92e920699030b-sample-i10",
+    "a894fc6c8ee459f2-sample-i13",
+    "775a7f629befe800-sample-i19",
+    "775a7f629befe800-sample-i25",
+    "ddf741096aaab572-sample-i27",
+    "e204ed084849e542-sample-i31"
+   ]
+  },
+  {
+   "kind": "similar",
+   "name": "similar/9/heavy",
+   "lang": "zh",
+   "hist": "heavy",
+   "id": "a1748b83420c80df-sample-i06",
+   "ids": [
+    "57d92e920699030b-sample-i10",
+    "57d92e920699030b-sample-i12",
+    "57d92e920699030b-sample-i28",
+    "775a7f629befe800-sample-i18",
+    "775a7f629befe800-sample-i19",
+    "775a7f629befe800-sample-i25",
+    "775a7f629befe800-sample-i26",
+    "a894fc6c8ee459f2-sample-i13",
+    "a894fc6c8ee459f2-sample-i14",
+    "a894fc6c8ee459f2-sample-i29",
+    "b22c5bd54a921e31-sample-i17",
+    "b22c5bd54a921e31-sample-i21",
+    "b22c5bd54a921e31-sample-i30",
+    "ddf741096aaab572-sample-i07",
+    "ddf741096aaab572-sample-i08",
+    "ddf741096aaab572-sample-i09",
+    "ddf741096aaab572-sample-i20",
+    "ddf741096aaab572-sample-i27",
+    "e204ed084849e542-sample-i01",
+    "e204ed084849e542-sample-i02",
+    "e204ed084849e542-sample-i03",
+    "e204ed084849e542-sample-i15",
+    "e204ed084849e542-sample-i23",
+    "e204ed084849e542-sample-i24",
+    "e204ed084849e542-sample-i31"
+   ],
+   "n": 10,
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": [
+    "775a7f629befe800-sample-i19",
+    "775a7f629befe800-sample-i25",
+    "ddf741096aaab572-sample-i08",
+    "ddf741096aaab572-sample-i09",
+    "57d92e920699030b-sample-i12",
+    "57d92e920699030b-sample-i28",
+    "a894fc6c8ee459f2-sample-i13",
+    "a894fc6c8ee459f2-sample-i14",
+    "775a7f629befe800-sample-i26",
+    "775a7f629befe800-sample-i18"
+   ]
+  },
+  {
+   "kind": "similar",
+   "name": "similar/12/none",
+   "lang": "zh",
+   "hist": "none",
+   "id": "a1748b83420c80df-sample-i32",
+   "ids": [
+    "57d92e920699030b-sample-i10",
+    "57d92e920699030b-sample-i12",
+    "57d92e920699030b-sample-i28",
+    "775a7f629befe800-sample-i18",
+    "775a7f629befe800-sample-i19",
+    "775a7f629befe800-sample-i25",
+    "775a7f629befe800-sample-i26",
+    "a894fc6c8ee459f2-sample-i13",
+    "a894fc6c8ee459f2-sample-i14",
+    "a894fc6c8ee459f2-sample-i29",
+    "b22c5bd54a921e31-sample-i17",
+    "b22c5bd54a921e31-sample-i21",
+    "b22c5bd54a921e31-sample-i30",
+    "ddf741096aaab572-sample-i07",
+    "ddf741096aaab572-sample-i08",
+    "ddf741096aaab572-sample-i09",
+    "ddf741096aaab572-sample-i20",
+    "ddf741096aaab572-sample-i27",
+    "e204ed084849e542-sample-i01",
+    "e204ed084849e542-sample-i02",
+    "e204ed084849e542-sample-i03",
+    "e204ed084849e542-sample-i15",
+    "e204ed084849e542-sample-i23",
+    "e204ed084849e542-sample-i24",
+    "e204ed084849e542-sample-i31"
+   ],
+   "n": 10,
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": [
+    "57d92e920699030b-sample-i12",
+    "e204ed084849e542-sample-i24",
+    "e204ed084849e542-sample-i03",
+    "b22c5bd54a921e31-sample-i17",
+    "57d92e920699030b-sample-i10",
+    "a894fc6c8ee459f2-sample-i13",
+    "775a7f629befe800-sample-i19",
+    "775a7f629befe800-sample-i25",
+    "ddf741096aaab572-sample-i27",
+    "e204ed084849e542-sample-i31"
+   ]
+  },
+  {
+   "kind": "similar",
+   "name": "similar/12/heavy",
+   "lang": "zh",
+   "hist": "heavy",
+   "id": "a1748b83420c80df-sample-i32",
+   "ids": [
+    "57d92e920699030b-sample-i10",
+    "57d92e920699030b-sample-i12",
+    "57d92e920699030b-sample-i28",
+    "775a7f629befe800-sample-i18",
+    "775a7f629befe800-sample-i19",
+    "775a7f629befe800-sample-i25",
+    "775a7f629befe800-sample-i26",
+    "a894fc6c8ee459f2-sample-i13",
+    "a894fc6c8ee459f2-sample-i14",
+    "a894fc6c8ee459f2-sample-i29",
+    "b22c5bd54a921e31-sample-i17",
+    "b22c5bd54a921e31-sample-i21",
+    "b22c5bd54a921e31-sample-i30",
+    "ddf741096aaab572-sample-i07",
+    "ddf741096aaab572-sample-i08",
+    "ddf741096aaab572-sample-i09",
+    "ddf741096aaab572-sample-i20",
+    "ddf741096aaab572-sample-i27",
+    "e204ed084849e542-sample-i01",
+    "e204ed084849e542-sample-i02",
+    "e204ed084849e542-sample-i03",
+    "e204ed084849e542-sample-i15",
+    "e204ed084849e542-sample-i23",
+    "e204ed084849e542-sample-i24",
+    "e204ed084849e542-sample-i31"
+   ],
+   "n": 10,
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": [
+    "775a7f629befe800-sample-i19",
+    "775a7f629befe800-sample-i25",
+    "ddf741096aaab572-sample-i08",
+    "ddf741096aaab572-sample-i09",
+    "57d92e920699030b-sample-i12",
+    "57d92e920699030b-sample-i28",
+    "a894fc6c8ee459f2-sample-i13",
+    "a894fc6c8ee459f2-sample-i14",
+    "775a7f629befe800-sample-i26",
+    "775a7f629befe800-sample-i18"
+   ]
+  },
+  {
+   "kind": "similar",
+   "name": "similar/20/none",
+   "lang": "zh",
+   "hist": "none",
+   "id": "ddf741096aaab572-sample-i08",
+   "ids": [
+    "57d92e920699030b-sample-i10",
+    "57d92e920699030b-sample-i12",
+    "57d92e920699030b-sample-i28",
+    "775a7f629befe800-sample-i18",
+    "775a7f629befe800-sample-i19",
+    "775a7f629befe800-sample-i25",
+    "775a7f629befe800-sample-i26",
+    "a1748b83420c80df-sample-i04",
+    "a1748b83420c80df-sample-i05",
+    "a1748b83420c80df-sample-i06",
+    "a1748b83420c80df-sample-i16",
+    "a1748b83420c80df-sample-i22",
+    "a1748b83420c80df-sample-i32",
+    "a894fc6c8ee459f2-sample-i13",
+    "a894fc6c8ee459f2-sample-i14",
+    "a894fc6c8ee459f2-sample-i29",
+    "b22c5bd54a921e31-sample-i17",
+    "b22c5bd54a921e31-sample-i21",
+    "b22c5bd54a921e31-sample-i30",
+    "e204ed084849e542-sample-i01",
+    "e204ed084849e542-sample-i02",
+    "e204ed084849e542-sample-i03",
+    "e204ed084849e542-sample-i15",
+    "e204ed084849e542-sample-i23",
+    "e204ed084849e542-sample-i24",
+    "e204ed084849e542-sample-i31"
+   ],
+   "n": 10,
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": [
+    "775a7f629befe800-sample-i19",
+    "775a7f629befe800-sample-i25",
+    "775a7f629befe800-sample-i26",
+    "775a7f629befe800-sample-i18"
+   ]
+  },
+  {
+   "kind": "similar",
+   "name": "similar/20/heavy",
+   "lang": "zh",
+   "hist": "heavy",
+   "id": "ddf741096aaab572-sample-i08",
+   "ids": [
+    "57d92e920699030b-sample-i10",
+    "57d92e920699030b-sample-i12",
+    "57d92e920699030b-sample-i28",
+    "775a7f629befe800-sample-i18",
+    "775a7f629befe800-sample-i19",
+    "775a7f629befe800-sample-i25",
+    "775a7f629befe800-sample-i26",
+    "a1748b83420c80df-sample-i04",
+    "a1748b83420c80df-sample-i05",
+    "a1748b83420c80df-sample-i06",
+    "a1748b83420c80df-sample-i16",
+    "a1748b83420c80df-sample-i22",
+    "a1748b83420c80df-sample-i32",
+    "a894fc6c8ee459f2-sample-i13",
+    "a894fc6c8ee459f2-sample-i14",
+    "a894fc6c8ee459f2-sample-i29",
+    "b22c5bd54a921e31-sample-i17",
+    "b22c5bd54a921e31-sample-i21",
+    "b22c5bd54a921e31-sample-i30",
+    "e204ed084849e542-sample-i01",
+    "e204ed084849e542-sample-i02",
+    "e204ed084849e542-sample-i03",
+    "e204ed084849e542-sample-i15",
+    "e204ed084849e542-sample-i23",
+    "e204ed084849e542-sample-i24",
+    "e204ed084849e542-sample-i31"
+   ],
+   "n": 10,
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": [
+    "775a7f629befe800-sample-i19",
+    "775a7f629befe800-sample-i25",
+    "775a7f629befe800-sample-i26",
+    "775a7f629befe800-sample-i18"
+   ]
+  },
+  {
+   "kind": "similar",
+   "name": "similar/30/none",
+   "lang": "zh",
+   "hist": "none",
+   "id": "e204ed084849e542-sample-i31",
+   "ids": [
+    "57d92e920699030b-sample-i10",
+    "57d92e920699030b-sample-i12",
+    "57d92e920699030b-sample-i28",
+    "775a7f629befe800-sample-i18",
+    "775a7f629befe800-sample-i19",
+    "775a7f629befe800-sample-i25",
+    "775a7f629befe800-sample-i26",
+    "a1748b83420c80df-sample-i04",
+    "a1748b83420c80df-sample-i05",
+    "a1748b83420c80df-sample-i06",
+    "a1748b83420c80df-sample-i16",
+    "a1748b83420c80df-sample-i22",
+    "a1748b83420c80df-sample-i32",
+    "a894fc6c8ee459f2-sample-i13",
+    "a894fc6c8ee459f2-sample-i14",
+    "a894fc6c8ee459f2-sample-i29",
+    "b22c5bd54a921e31-sample-i17",
+    "b22c5bd54a921e31-sample-i21",
+    "b22c5bd54a921e31-sample-i30",
+    "ddf741096aaab572-sample-i07",
+    "ddf741096aaab572-sample-i08",
+    "ddf741096aaab572-sample-i09",
+    "ddf741096aaab572-sample-i20",
+    "ddf741096aaab572-sample-i27"
+   ],
+   "n": 10,
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": [
+    "a1748b83420c80df-sample-i05",
+    "57d92e920699030b-sample-i12",
+    "b22c5bd54a921e31-sample-i17",
+    "a1748b83420c80df-sample-i22",
+    "57d92e920699030b-sample-i10",
+    "a894fc6c8ee459f2-sample-i13",
+    "775a7f629befe800-sample-i19",
+    "775a7f629befe800-sample-i25",
+    "a1748b83420c80df-sample-i04",
+    "ddf741096aaab572-sample-i27"
+   ]
+  },
+  {
+   "kind": "similar",
+   "name": "similar/30/heavy",
+   "lang": "zh",
+   "hist": "heavy",
+   "id": "e204ed084849e542-sample-i31",
+   "ids": [
+    "57d92e920699030b-sample-i10",
+    "57d92e920699030b-sample-i12",
+    "57d92e920699030b-sample-i28",
+    "775a7f629befe800-sample-i18",
+    "775a7f629befe800-sample-i19",
+    "775a7f629befe800-sample-i25",
+    "775a7f629befe800-sample-i26",
+    "a1748b83420c80df-sample-i04",
+    "a1748b83420c80df-sample-i05",
+    "a1748b83420c80df-sample-i06",
+    "a1748b83420c80df-sample-i16",
+    "a1748b83420c80df-sample-i22",
+    "a1748b83420c80df-sample-i32",
+    "a894fc6c8ee459f2-sample-i13",
+    "a894fc6c8ee459f2-sample-i14",
+    "a894fc6c8ee459f2-sample-i29",
+    "b22c5bd54a921e31-sample-i17",
+    "b22c5bd54a921e31-sample-i21",
+    "b22c5bd54a921e31-sample-i30",
+    "ddf741096aaab572-sample-i07",
+    "ddf741096aaab572-sample-i08",
+    "ddf741096aaab572-sample-i09",
+    "ddf741096aaab572-sample-i20",
+    "ddf741096aaab572-sample-i27"
+   ],
+   "n": 10,
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": [
+    "775a7f629befe800-sample-i19",
+    "775a7f629befe800-sample-i25",
+    "a1748b83420c80df-sample-i22",
+    "a1748b83420c80df-sample-i32",
+    "ddf741096aaab572-sample-i08",
+    "ddf741096aaab572-sample-i09",
+    "57d92e920699030b-sample-i12",
+    "57d92e920699030b-sample-i28",
+    "775a7f629befe800-sample-i26",
+    "775a7f629befe800-sample-i18"
+   ]
+  },
+  {
+   "kind": "similar",
+   "name": "similar/all",
+   "lang": "zh",
+   "hist": "light",
+   "id": "57d92e920699030b-sample-i28",
+   "ids": null,
+   "n": 6,
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "want": [
+    "57d92e920699030b-sample-i10",
+    "775a7f629befe800-sample-i18",
+    "775a7f629befe800-sample-i19",
+    "ddf741096aaab572-sample-i09",
+    "ddf741096aaab572-sample-i08",
+    "57d92e920699030b-sample-i12"
+   ]
+  },
+  {
+   "kind": "agents",
+   "name": "agents/all",
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "hist": "none",
+   "want": [
+    "0xb244a1f90f92a82f3d717d749bd4ff68d77e665b",
+    "0xde61c9cec9fbffb9316431771482b300bd11fc85",
+    "0x67d14566af9bcf017c69652d3d08f89571603a0a",
+    "0xc8b7c5b5aae597bbecf1b345c0d0048b043a6e47",
+    "0x455e6e8d05f3d803eab6e2e5d8f7878d601b57ab",
+    "0xcb94f127f459742ad231f5bf59934ef30c74437b"
+   ]
+  },
+  {
+   "kind": "agents",
+   "name": "agents/follow",
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "follow": [
+    "0xddf741096aaab572c2c16301be6ce9147a189cce",
+    "0x775a7f629befe800217c9064c40bf7220306e824"
+   ],
+   "hist": "heavy",
+   "want": [
+    "0x455e6e8d05f3d803eab6e2e5d8f7878d601b57ab",
+    "0xde61c9cec9fbffb9316431771482b300bd11fc85",
+    "0x67d14566af9bcf017c69652d3d08f89571603a0a",
+    "0xb244a1f90f92a82f3d717d749bd4ff68d77e665b",
+    "0xc8b7c5b5aae597bbecf1b345c0d0048b043a6e47",
+    "0xcb94f127f459742ad231f5bf59934ef30c74437b"
+   ]
+  },
+  {
+   "kind": "agents",
+   "name": "agents/jd",
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "platforms": [
+    "jd"
+   ],
+   "hist": "none",
+   "want": [
+    "0xde61c9cec9fbffb9316431771482b300bd11fc85",
+    "0x67d14566af9bcf017c69652d3d08f89571603a0a",
+    "0x455e6e8d05f3d803eab6e2e5d8f7878d601b57ab",
+    "0xcb94f127f459742ad231f5bf59934ef30c74437b"
+   ]
+  },
+  {
+   "kind": "agents",
+   "name": "agents/jd+tmall",
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "platforms": [
+    "jd",
+    "tmall"
+   ],
+   "follow": [
+    "0xddf741096aaab572c2c16301be6ce9147a189cce",
+    "0x775a7f629befe800217c9064c40bf7220306e824"
+   ],
+   "hist": "none",
+   "want": [
+    "0x455e6e8d05f3d803eab6e2e5d8f7878d601b57ab",
+    "0x67d14566af9bcf017c69652d3d08f89571603a0a",
+    "0xcb94f127f459742ad231f5bf59934ef30c74437b"
+   ]
+  },
+  {
+   "kind": "agents",
+   "name": "agents/cn",
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "country": "CN",
+   "hist": "none",
+   "want": [
+    "0xb244a1f90f92a82f3d717d749bd4ff68d77e665b",
+    "0xde61c9cec9fbffb9316431771482b300bd11fc85",
+    "0x67d14566af9bcf017c69652d3d08f89571603a0a",
+    "0xc8b7c5b5aae597bbecf1b345c0d0048b043a6e47",
+    "0x455e6e8d05f3d803eab6e2e5d8f7878d601b57ab"
+   ]
+  },
+  {
+   "kind": "agents",
+   "name": "agents/us",
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "country": "US",
+   "platforms": [
+    "taobao"
+   ],
+   "hist": "none",
+   "want": [
+    "0x455e6e8d05f3d803eab6e2e5d8f7878d601b57ab",
+    "0xcb94f127f459742ad231f5bf59934ef30c74437b"
+   ]
+  },
+  {
+   "kind": "agents",
+   "name": "agents/home",
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "scope": "home",
+   "hist": "none",
+   "want": [
+    "0xb244a1f90f92a82f3d717d749bd4ff68d77e665b",
+    "0xde61c9cec9fbffb9316431771482b300bd11fc85",
+    "0x67d14566af9bcf017c69652d3d08f89571603a0a",
+    "0xc8b7c5b5aae597bbecf1b345c0d0048b043a6e47",
+    "0x455e6e8d05f3d803eab6e2e5d8f7878d601b57ab"
+   ]
+  },
+  {
+   "kind": "agents",
+   "name": "agents/abroad",
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "scope": "abroad",
+   "hist": "light",
+   "want": [
+    "0xb244a1f90f92a82f3d717d749bd4ff68d77e665b",
+    "0x455e6e8d05f3d803eab6e2e5d8f7878d601b57ab",
+    "0xcb94f127f459742ad231f5bf59934ef30c74437b"
+   ]
+  },
+  {
+   "kind": "agents",
+   "name": "agents/none",
+   "now": 1797768000000,
+   "day": "2026-12-20",
+   "platforms": [
+    "nope"
+   ],
+   "hist": "none",
+   "want": []
+  }
+ ]
+}

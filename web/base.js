@@ -1,0 +1,1560 @@
+/* 圣山市场 · Akhuzan Market 前端底层：文字、图标、小件、数据、接口、登录、顶栏、卡片。
+   代码公开。排序由服务器照公开的代码算（/api/rank）。卖家与买家写的文字一律经 textContent 进页面。 */
+(function () {
+  'use strict';
+  /* 推广链接（?ref=<地址>）：进站时记在本机，先到的留着；登录后记到账号上（只记第一个）。服务器按账号的这条记录认推广人 */
+  try {
+    const r = new URLSearchParams(location.search).get('ref');
+    if (r && /^0x[0-9a-fA-F]{40}$/.test(r) && !localStorage.getItem('am.ref')) localStorage.setItem('am.ref', JSON.stringify(r.toLowerCase()));
+  } catch (e) { }
+  /* 图片载入后淡入（样式表里用这个开关） */
+  document.documentElement.classList.add('imgfx');
+  /* 换页：新页先不显示（样式表里 html:not(.ready) 把 body 藏起来），浏览器便一直显示旧页；
+     打开时发出的请求都回来、画好之后一次显示，正文轻轻落定。最多等 0.45 秒；样式表另有 0.6 秒的保底，脚本出错也会显示 */
+  (function () {
+    const root = document.documentElement;
+    if (root.classList.contains('ready')) return;
+    let pend = 0, done = false, quiet;
+    const show = () => { if (done) return; done = true; requestAnimationFrame(() => root.classList.add('ready')); };
+    const settle = () => { clearTimeout(quiet); quiet = setTimeout(() => { if (!pend) show(); }, 30); };
+    const f0 = window.fetch.bind(window);
+    window.fetch = function (...a) {
+      if (done) return f0(...a);
+      pend++;
+      const p = f0(...a);
+      p.then(r => r.clone().arrayBuffer().catch(() => {}), () => {}).then(() => { pend--; if (!pend) settle(); });
+      return p;
+    };
+    setTimeout(show, 450);
+    document.addEventListener('DOMContentLoaded', () => setTimeout(() => { if (!pend) settle(); }, 0));
+    window.addEventListener('pageshow', e => { if (e.persisted) root.classList.add('ready'); });
+  })();
+  document.addEventListener('load', e => { if (e.target && e.target.tagName === 'IMG') e.target.classList.add('ld'); }, true);
+  document.addEventListener('error', e => { if (e.target && e.target.tagName === 'IMG') e.target.classList.add('ld'); }, true);
+  /* 页面各处用「条件 ? 节点 : null」拼子节点。原生的 replaceChildren 与 append 会把 null 写成字样「null」，
+     这里统一：null、undefined、false 不进页面，数组摊开。本站的页面只跑自己的代码，改这两处不碰别人 */
+  for (const name of ['replaceChildren', 'append']) {
+    const raw = Element.prototype[name];
+    Element.prototype[name] = function (...kids) { return raw.apply(this, kids.flat(Infinity).filter(k => k != null && k !== false)); };
+  }
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const qs = new URLSearchParams(location.search);
+  const B = document.body.dataset;
+  const PAGE = B.page, ROOT = B.root || '';
+  /* 两个区：买家区(逛、买、看自己的订单)与卖家区(上架、看店铺的订单与咨询)。一个账号，两组页面，各有各的导航 */
+  const ZONE = B.zone === 'seller' ? 'seller' : 'buyer';
+  const LANG = document.documentElement.lang.startsWith('en') ? 'en' : 'zh';
+  const EN = LANG === 'en';
+
+  /* ---------- 界面文字(照产品文案规矩：能不写就不写，状态「状态 · 补充」，报错两段) ---------- */
+  const S = {
+    zh: {
+      sample: '样张 · 商品、卖家、订单与链上记录均为示例',
+      favOn: '已收藏', favOff: '已取消收藏', fav: '收藏', close: '关闭', copied: '已复制', copy: '复制', share: '复制链接', linkCopied: '已复制链接', top: '回到顶部', cancel: '取消', ok: '确定', save: '保存', edit: '编辑', send: '发送', retry: '重试',
+      netErr: '无法连接服务器。请稍后重试。', loadErr: '无法读取目录。请刷新页面。',
+      promptKey: '提示词', refund: '退款地址', refundPh: '0x…（选填）', addrErr: '地址格式无效。请填写 0x 开头的 40 位十六进制地址。',
+      phases: n => `分 ${n} 期`, left: n => n === 1 ? '仅剩 1 件' : `余 ${n} 件`, soldOut: '无货',
+      dur: (n, u) => `${n} ${{ d: '天', h: '小时', m: '分钟' }[u]}`, deliverIn: t => `${t}交付`, firstIn: t => `首期 ${t}交付`, howK: '交付方式', depK: '卖家押金', depEnough: '足够开案', depLack: '不足 · 无法开案', fundNeed: '本单所需押金', fullText: '全文', sep: ' · ', comma: '、', digital: '数字交付', physical: '实物交付', fromCity: c => `${c}发货`, fromNone: '不设置', fromSearch: '搜索省份、国家或地区', fromProv: '国内省份', fromCountry: '国家或地区', fromEmpty: '无匹配项', doneN: n => `成交 ${n} 单`, disputesN: n => `争议 ${n} 次`, noDisputes: '无争议', depOk: '押金足够', depShort: '押金不足',
+      rec: '推荐', latest: '最新', priceUp: '价格从低到高', priceDn: '价格从高到低', price: '价格', clearHist: '清除浏览记录', histCleared: '已清除浏览记录', code: '排序代码', all: '全部', allCats: '全部分类',
+      noFav: '暂无收藏', noSeen: '暂无浏览记录', noFollow: '暂无关注的店铺', noMatch: '没有符合条件的商品', noResult: q => `未找到与「${q}」相关的商品`, tryCats: '请换个关键词，或按分类浏览。', resetF: '清除筛选', noItems: '暂无商品',
+      samplePay: '样张数据 · 付款链接不可用', sampleVerify: '样张数据 · 链上无对应记录', payStage: n => `在 Eravon 中支付第 ${n} 期`, firstStage: p => `首期 ${p} USDC`,
+      pay: '在 Eravon 中付款', payAgent: '用 AI 代理付款', payQr: '扫码付款', payQrT: '用手机上的 Eravon 扫码', reviewed: '已审核',
+      deliver: '交付期限', deliverV: t => `判官接案后 ${t}内`, confirm: '确认期限', confirmV: t => `交付后 ${t}内`, shipFrom: '发货地', limitK: '限单', limitV: (m, l) => `共 ${m} 单 · 余 ${l} 单`,
+      viewTerms: '查看条款', detail: '详情', delivery: '交付', descT: '商品说明', deliveryT: '交付说明', onBoard: '全文已上链', hashOnly: '仅摘要上链 · 正文由卖家另行提供', descSha: '商品说明 SHA-256', deliverySha: '交付说明 SHA-256', terms: '条款', tiers: '退款档位', refundPct: p => `退 ${p}%`, phaseT: '分期', phaseN: i => `第 ${i} 期`,
+      enter: '进入店铺', completedV: n => `已完成 ${n} 单`, ask: '咨询', askOff: '该店铺未开通咨询',
+      disputesT: '争议', reviews: '评价', reviewsN: n => `评价 ${n}`, buyerOk: '订单买家', order: '订单',
+      noReviews: '暂无评价', chain: '链上记录', boardTx: '公告板交易', termsHash: '条款哈希', listingHash: '上架文档哈希', sellerKey: '卖家地址', catalog: '目录数据', expiry: '链接有效至',
+      settle: '结算', g_item: '商品', g_seller: '卖家', g_contracts: '合约', g_review: '审核', g_images: '图片', network: '网络', block: '区块', postedAt: '发布时间', vault: '押金金库', fundAvail: '可用押金', usdc: 'USDC 代币', boardC: '公告板', deployer: '公共部署器', standard: 'Eravon 标准合约', verifierC: '验证器', pass: '通过', imageN: i => `图 ${i}`, open: '在区块浏览器中打开', copyV: '复制', photoSrc: '图片出处', openSrc: '打开出处页', openImg: '打开原图',
+      prev: '上一张', next: '下一张', disputes: n => n ? `争议 ${n} 次` : '无争议',
+      sameShop: '同店商品', similar: '相似商品', more: '更多', seeAll: n => `全部 ${n} 件`, countN: n => `${n} 件商品`, loadMore: '加载更多',
+      follow: '关注', following: '已关注', followOn: '已关注店铺', followOff: '已取消关注', shopItems: '商品', shopReviews: '评价', shopChain: '链上记录', since: '开店', depositU: '押金 USDC', completed: '已完成订单', disputesK: '争议',
+      referrer: '中间人', shopAcct: '店铺账号',
+      notFound: '未找到该商品，可能已下架。请返回首页。', notFoundShop: '未找到该店铺。请返回首页。', home: '返回首页',
+      filter: '筛选', min: '最低', max: '最高', phasedOnly: '分期交付', netAny: '全部网络', apply: '完成',
+      recent: '最近搜索', clear: '清除',
+      /* 核对 */
+      verify: '核对', verifying: '核对中', v_posted: '公告板交易', v_doc: '上架文档哈希', v_terms: '条款哈希', v_fields: '价格、期限与退款档位', v_text: '商品名与说明', v_block: '分类、交付方式与发货地', v_images: '图片哈希', v_live: '未下架、未过期', v_fund: '押金', v_ok: '相符', v_bad: '不符', v_na: '无法读取', v_fundV: a => `可用 ${a} USDC`, v_rpc: n => `来自 ${n} 个节点`,
+      /* 登录与账号 */
+      login: '登录', logout: '退出', loggedOut: '已退出', loginT: '登录',
+     
+      sigErr: '签名无效。请确认用该地址对整段消息签名。', walletDenied: '钱包未签名。请重试。',
+      needLogin: '请先登录。', delAcct: '删除账号', delAcct2: '再点一次删除', delDone: '已删除账号', profile: '资料', nickname: '昵称', city: '所在地', bio: '简介', avatar: '头像', changeAvatar: '更换头像', avBuyer: '头像', avShop: '店铺头像', avHint: '买家头像只给你咨询过的店铺看；店铺头像公开。', avUploading: '上传中', saved: '已保存', nickPh: '至多 24 字', bioPh: '至多 120 字',
+      /* 消息 */
+      msgs: '消息', noMsgs: '暂无消息', msgPh: '输入消息', msgNote: '咨询消息不作订单证据 · 下单后请在 Eravon 中沟通', msgTooLong: '消息过长。请控制在 2000 字以内。', rate: '操作过于频繁。请稍后重试。', you: '我', pickConv: '选择会话',
+      report: '举报', reportT: '举报', rp_prohibited: '不可出售的品类', rp_mismatch: '图文与实际不符', rp_scam: '诈骗或引导站外交易', rp_other: '其他', reportNote: '补充说明（选填）', reported: '已提交举报',
+      /* 订单 */
+      ordersT: '我的订单', buyerAddr: '买家地址', addAddr: '查看订单', addrPh: 'Eravon 买家地址 0x…', removeAddr: '移除',
+      bw: { on: '已开启', off: '开启通知', turnOn: '为该地址开启订单通知', turnOff: '关闭该地址的订单通知', k: '订单通知的买家地址', none: '未开启',
+        hint: '开启后，服务器会记下该地址属于你的账号；关闭即删除。',
+        login: '登录后可开启订单通知', noChannel: '已开启 · 请在「我的 › 通知」中开启浏览器推送或 Telegram', full: '订单通知已达 20 个地址。请先关闭不再使用的地址。' },
+      noOrders: '暂无订单', ordAll: '全部', st: { pending: '待开案', opened: '待交付', delivered: '待确认', disputed: '争议中', closed: '已结案' },
+      outShort: { refunded: '已结案 · 退款', released: '已结案 · 已付给卖家', settled: '已结案 · 和解', ruled: '已结案 · 裁决', resigned: '已结案 · 判官辞任', lapsed: '已结案 · 逾期未判' },
+      pd: { t: '公开数据', lede: '',
+        nav: { stops: '停用名单', rank: '排序代码', files: '原始文件' }, catalog: '商品目录', agents: '代购名单', seeItems: '查看商品', seeAgents: '查看代购', raw: 'JSON 原文', rawJs: '原文件', upd: t => `更新于 ${t}`, more: n => `再显示 ${n} 条`,
+        catN: (n, m) => `${n} 件商品 · ${m} 家店铺`,
+        heads: '已读取至', headV: (b, t) => `第 ${b} 块 · ${t}`, guildK: '行会地址',
+        agN: n => `${n} 位代购`,
+        stLede: '被停用的卖家与代购不再显示在本站；链上已有的订单照常进行。', stN: n => `${n} 个地址`, stNone: '暂无停用的地址',
+        stTh: ['地址', '依据的订单', '说明', '日期'],
+        rkLede: '推荐、搜索与代购名单的次序由服务器按这段代码计算，输入只有公开目录与你账号的记录；成交数、评价、押金与价格不参与。以下为正在运行的源码。', rkN: n => `${n} 字节`, rkOwn: '我的规则', rkSpec: '排序规范', rkRepo: '在 GitHub 查看' },
+      rulT: '判决记录', rulLede: '', rulGuild: '查看判决书全文', rulNone: '暂无裁决', rulDecided: p => `退款 ${p}%`, rulRung: n => `第 ${n + 1} 档`, rulTx: '判决交易', rulEntry: '判决书哈希', rulOrder: '订单地址', rulAll: '全部判决记录', myKeys: '卖家地址',
+      zItems: '商品', zShop: '店铺', buyerNick: '买家昵称', buyerNickHint: '只给你咨询的店铺看；不填显示地址缩写。', buyerFace: '买家资料', buyerAvHint: '头像与昵称只给你咨询的店铺与代购看。', rmAvatar: '移除头像', shopProfileT: '店铺资料', shopName: '店名', shopHint: '以上资料公开显示。', myKeysT: 'Eravon 卖家地址', noKeys: '尚未绑定卖家地址', keyHow: '绑定后，该地址的商品与订单显示在这里。', viewShop: '查看店铺页', depT: '押金', needLoginSeller: '登录后使用卖家区', noConvBuyer: '暂无咨询', noConvSeller: '暂无买家咨询', acctT: '账号', sOrdersT: '店铺订单', sMsgsT: '买家咨询', noSOrders: '暂无订单',
+      addBtn: '添加', delBtn: '删除',
+      nt: { k: '通知', push: '浏览器推送', pushOn: '本机已开启', pushOff: '未开启', pushNo: '此浏览器不支持推送', pushDenied: '已在浏览器设置中拒绝', turnOn: '开启', turnOff: '关闭', devices: n => `共 ${n} 台设备`,
+        tg: 'Telegram', tgOn: '已绑定', tgOff: '未绑定', tgLink: '绑定', tgUnlink: '解除绑定', tgOpen: '在 Telegram 中打开并点「开始」', tgWait: '等待绑定 · 链接 10 分钟内有效',
+        test: '发送测试通知', testSent: '已发送', testNone: '尚未开启通知。请先开启浏览器推送或 Telegram。',
+        hint: '', ios: 'iPhone 与 iPad 须将本站添加到主屏幕，并从主屏幕打开后开启。',
+        bar: '尚未开启通知', barGo: '开启通知', eDenied: '浏览器拒绝了通知权限。请在浏览器的网站设置里允许通知。', eFail: '开启失败。请稍后重试。' },
+      tk: { t: 'AI 代理令牌', none: '暂无令牌', make: '新建令牌', label: '用途（选填）', labelPh: '我的 AI 代理', made: '令牌已建 · 只显示这一次', keep: '请将令牌保存在仅你可读的文件中，交给 AI 代理的 MCP 服务器：', revoke: '吊销', revoke2: '再点一次吊销', revoked: '已吊销',
+        used: t => `最近使用 ${t}`, unused: '尚未使用', until: t => `${t} 到期`, full: '令牌已满 5 枚。请先吊销一枚。',
+        hint: '令牌可读写会话、发送代购请求、提交代购声明与评价；无法修改资料、密码与卖家地址，也无法动用资金。' },
+      tz: { k: '显示时区', sys: '跟随系统', pick: '选择时区', search: '搜索城市、地区或 UTC+8', hint: '', none: '无匹配项' },
+      acctMenu: '我的账户', mOrders: '订单', mSettings: '设置', secOverview: '概览', secAccount: '账户', secSecurity: '安全', secPrivacy: '隐私', acctAddr: '账号地址', loginBy: '登录方式', bySig: '钱包签名', sessionK: '登录状态', signedIn: '已登录', notIn: '未登录', delAcctHint: '资料、头像与登录状态随即删除；已发出的咨询消息保留给对方。', clearHint: '清除本设备上的记录、买家地址与登录状态；账号在服务器上的记录不受影响。',
+      fe: { t: '费用', guild: '查看行会报价',
+        site: '本站', siteV: '本站不收取上架费、展示费与成交佣金，不出售展示位。',
+        quote: '判官的报价', quoteBy: '圣山契约行会的统一报价，取自链上。',
+        standby: '待命费', standbyV: p => `成交价的 ${p}%`, lit: '诉讼费', litV: p => `成交价的 ${p}%，只在发生争议时产生`,
+        accept: '接单期', acceptV: '最长 18 小时', ruling: '裁决期', rulingV: '最长 30 天',
+        deposit: '押金与结算', depositBy: '订单的款项由 Eravon 合约保管与分配。',
+        d1: '买家只支付货款。',
+        d2: p => `开案时，合约从卖家的押金金库划出押金，数额为待命费与诉讼费之和，即成交价的 ${p}%。押金不足时无法开案。`,
+        d3: '订单完成、和解、卖家退款或判官裁决时，待命费付给判官。判官未接案、辞任或逾期未裁决时，待命费退回卖家。',
+        d4: '未发生争议时，押金中的诉讼费全额退回卖家。',
+        d5: 'Eravon 合约无主，协议本身不收取任何费用。',
+        dispute: '发生争议时',
+        s1: p => `买家申请退款时预付诉讼费，数额为成交价的 ${p}%。`,
+        s2: '判官裁决后，买家预付的诉讼费付给判官。',
+        s3: '卖家押金中的诉讼费按裁决所依的退款档位处理：该档约定由卖家承担的，转给买家；约定由买家承担的，退回卖家。不退款一档由买家承担，全额退款一档由卖家承担。',
+        s4: '未经裁决结案的，买家预付的诉讼费退回买家。',
+        ex: '算例', amount: '成交价', buyer: '买家', seller: '卖家', judge: '判官',
+        c1: '无争议，买家确认收货', c2: '争议，裁决全额退款', c3: '争议，裁决不退款',
+        pays: v => `支付货款 ${v}`, gets: v => `收到货款 ${v}`, back: v => `收回货款 ${v}`, noCost: '不承担费用', costP: v => `承担待命费 ${v}`, costL: v => `承担诉讼费 ${v}`, costPL: v => `承担待命费与诉讼费 ${v}`, getP: v => `收到待命费 ${v}`, getPL: v => `收到待命费与诉讼费 ${v}`,
+        gas: '链上手续费', gasV: '由所在链收取。发布、开案与提交交付由卖家支付，付款与确认收货由买家支付。',
+        ref: '推广与中间人', refV: '推广分成、中间人分成与行会会费均出自判官的收入，不向买卖双方另行收取。', refGo: '帮助推广' },
+      rf: { t: '帮助推广', lede: '把卖家或代购介绍到圣山市场。经你的推广链接注册的卖家，自首次上架起 3 个月内每成交一单，圣山契约行会从判官的收入中向你分成 20%。',
+        share: '分成比例', shareV: '卖家首次上架后 3 个月内 20%', from: '分成来源', fromV: '判官的待命费与诉讼费，不向买卖双方另行收取',
+        how: '结算方式', howV: '行会在链上发布分成声明，由合约自动分账',
+        steps: [['生成推广链接', '填写接收分成的地址，得到推广链接。'], ['分享推广链接', '卖家或代购通过链接注册本站账号。'], ['卖家上架', '该卖家的首件商品通过审核后，行会在链上发布分成声明。'], ['自动分成', '此后 3 个月内，该卖家由本行会仲裁的订单按声明分账。每个卖家地址只计一次。']],
+        card: '我的推广', locked: '登录后查看', addr: '接收分成的地址', addrPh: '0x…', go: '生成推广链接',
+        registered: '已生成推广链接', withdraw: '撤回登记', withdraw2: '再点一次撤回', withdrawn: '已撤回登记',
+        link: '推广链接', copyLink: '复制链接', accounts: '经链接注册的账号', sellers: '已上架的卖家', orders: '分成期内的订单', due: '应得分成',
+        decls: '分成声明', declNone: '首位卖家上架后发布', declV: (net, p, d, u) => `${net} · ${p}% · 每位卖家 ${d} 天 · 有效至 ${u}`, declTx: '查看链上声明',
+        eTaken: '该地址已被登记。请更换地址。', eFixed: '行会已为该地址发布分成声明，地址不可更改。', partner: '长期合作的中间人由行会另行约定。', guild: '联系行会', by: '推广人',
+        abuse: '滥用推广规则的（例如反复更换卖家地址以重复取得分成，或虚构交易），本站将停用相关卖家地址，并在停用名单中公示。', stops: '查看停用名单' },
+      ru: { t: '我的规则', setK: '当前规则', nameK: '名称', namePh: '规则名称', none: '未设置任何条件', shareB: '复制分享链接', resetB: '恢复默认', reset2: '再点一次恢复', resetDone: '已恢复默认', linkCopied: '已复制分享链接',
+        badLink: '无法读取链接中的规则。请向分享者重新获取链接。', spec: '规则格式', colon: '：',
+        rank: '排序', filt: '过滤', std: '卖家标准', forAgents: '代购',
+        setHint: '',
+        filtHint: '过滤掉的商品不显示在列表中；直接打开商品链接仍可查看。',
+        stdHint: '',
+        agHint: '',
+        hideSellers: '屏蔽的店铺', addrPh: '地址 0x…', hideCats: '屏蔽的分类', chains: '只看这些网络', delivery: '交付方式', any: '不限', priceMax: '价格上限', assurance: '只看这些来源',
+        depositMin: '押金不低于', completedMin: '成交不少于', noDisputes: '没有争议记录', sinceDays: '经营满', bound: '店铺已绑定账号', onFail: '不符合时', mark: '提示', hide: '隐藏',
+        hideAgents: '屏蔽的代购', disputesMax: '争议不多于', agSince: '经营满', unitU: 'USDC', unitN: '单', unitD: '天', unitT: '次',
+        hidden: n => `已按我的规则隐藏 ${n} 件`, hiddenAg: n => `已按我的规则隐藏 ${n} 位`, paused: '我的规则已暂停', showAll: '显示全部', resume: '恢复', manage: '管理规则',
+        pass: '符合标准', short: w => `未达标准 · ${w}`, stdK: '卖家标准',
+        why: { deposit: n => `押金低于 ${n} USDC`, completed: n => `成交少于 ${n} 单`, disputes: '有争议记录', since: n => `经营不满 ${n} 天`, bound: '店铺未绑定账号', disputesMax: n => `争议多于 ${n} 次`, agSince: n => `经营不满 ${n} 天` },
+        block: '屏蔽', unblock: '取消屏蔽', blocked: '已屏蔽 · 不再显示在列表中', unblocked: '已取消屏蔽', blockedShop: '已屏蔽该店铺', blockedAgent: '已屏蔽该代购',
+        importT: '采用规则', importLede: '将替换当前的过滤与卖家标准；排序方式不变。', adopt: '采用', adopted: '已采用', emptySet: '该规则未设置任何条件',
+        sum: { sellers: n => `屏蔽 ${n} 家店铺`, cats: n => `屏蔽 ${n} 个分类`, chains: s => `只看 ${s}`, delivery: s => `只看${s}`, priceMax: n => `价格不超过 ${n} USDC`, assurance: s => `来源只看 ${s}`, std: s => `卖家：${s}`, stdHide: '不符合的不显示', agHide: n => `屏蔽 ${n} 位代购`, ag: s => `代购：${s}`,
+          deposit: n => `押金不低于 ${n} USDC`, completed: n => `成交不少于 ${n} 单`, since: n => `经营满 ${n} 天`, disputesMax: n => `争议不多于 ${n} 次` } },
+      rk: { t: '推荐算法', k: '排序方式', server: '服务器推荐', local: '自定义排序（本机）', toLocal: '改用自定义排序', toLocal2: '再点一次确认', toServer: '改回服务器推荐', setLocal: '已改用自定义排序', setServer: '已改回服务器推荐',
+        hintServer: '服务器按你账号的记录排序，各设备一致；记录加密存放。', hintServerGuest: '',
+        hintLocal: '浏览记录只保存在本设备。本设备未填写代码时，使用不含个人记录的服务器排序。',
+        hintSwitch: '改用后，服务器上的浏览记录将被删除；收藏与关注不受影响。',
+        codeK: '排序代码', codeNone: '未填写', codeSet: '已填写', histK: '浏览记录', exportK: '我的记录', exportV: '导出', source: '排序代码' }, legalK: '条款与隐私', addrNone: '尚未添加买家地址',
+      settling: '确认中', chainNow: '链上状态', chainSame: '相符', chainAhead: s => `链上为「${s}」，页面稍后更新`, chainNone: '无法读取链上状态。请稍后重试。', chainUnopened: '尚未开案', paidSeen: v => `链上已到账 · ${v} USDC`, paidNot: '链上未见款项', reading: '正在读取链上状态', eSettling: '链上最新状态尚在确认中。请稍后重试。', unchecked: '无法核对链上状态',
+      stLine: { pending: '已付款 · 等待卖家开案', opened: '已开案 · 等待交付', delivered: '已交付 · 等待确认收货', disputed: '争议中 · 等待裁决' },
+      out: { released: '已结案 · 已付给卖家', refunded: '已结案 · 全额退款', settled: p => `已结案 · 和解退 ${p}%`, ruled: p => `已结案 · 裁决退 ${p}%`, resigned: '已结案 · 判官辞任', lapsed: p => `已结案 · 逾期未判，退 ${p}%` },
+      dl: { deliverBy: '交付期限', confirmBy: '确认期限' }, leftT: t => `剩 ${t}`, overdue: '已到期',
+      cause: ['已结案 · 交付超期，全额退款', '已结案 · 判官未接案，全额退款', '已结案 · 订单过期，全额退款', '已结案 · 卖家退款', '已结案 · 买家取消，全额退款'],
+      ev: { paid: '付款', opened: '开案', delivered: '交付', confirmed: '确认收货', disputed: '申请退款', settled: '和解', ruled: '裁决', resigned: '判官辞任', lapsed: '逾期未判', refunded: '退款', closed: '结案' },
+      act: { confirm: '确认收货', dispute: '申请退款', cancel: '取消订单', show: '查看订单', addr: '发收货地址', saddr: '看收货地址', claim: '提交交付', refund: '退款', settle: '和解要约' }, timeline: '进度', hide: '收起', orderAddrK: '订单地址', stageOf: (a, b) => `第 ${a} 期，共 ${b} 期`,
+      payNext: n => `支付第 ${n} 期`, writeReview: '写评价', reviewPh: '至多 500 字', reviewDone: '已发布评价', reviewDeny: '无法发布评价。请用该订单的买家地址或退款地址登录。', pendingGone: '移除',
+      inEravon: '下单后的收货地址、沟通、确认收货、申请退款与取消订单请在 Eravon 中操作',
+      lv: { pay: '付款', confirm: '确认收货', post: '发布一次', open: '每单开案', claim: '提交交付',
+        quick: s => `最快确认 约 ${s} 秒`, none: '暂无数据', loading: '读取中', feeK: '付款手续费',
+        sellHint: '手续费按当前链上价格估算，由所在链收取。发布、开案与提交交付由卖家支付，付款与确认收货由买家支付。',
+        buyHint: '手续费由所在链收取，从你的 Eravon 钱包以 ETH 支付。' },
+      addrK: '收货地址', addrV: '开案后在 Eravon 消息里发给卖家', addrNote: '收货地址：开案后在 Eravon 消息里发给卖家',
+      addrT: '下一步：发收货地址', addrNext: '开案后请在 Eravon 中打开该订单，在「消息」中把收货地址发给卖家。',
+      qty: '数量', qtyNote: (n, total) => `${n} 笔独立的订单 · 合计 ${total} USDC`, qtyMax: n => `至多 ${n} 件`, paidOf: (k, n) => `已付 ${k} / ${n} 单`, payRest: n => `继续付余下 ${n} 单`,
+      openK: '开案', openV: t => `付款后 ${t}内开案，否则全额退回\n开案前可随时撤单`, eOpen: '开案期限无效。请填写 1 至 72 的整数，或留空。', buyerOpen: '买家可自行开案',
+      stk: { t: '库存', edit: '改库存', unl: '不限', left: n => `剩 ${n} 件`, out: '无货', taken: '已因卖完下架 · 补货后请在 Eravon 中重新发布', leftL: '剩余件数', leftPh: '10',
+        step1: '请先在 Eravon 中将该商品的剩余件数改为相同数值。', openE: '打开 Eravon', ok: 'Eravon 中已改为相同数值', save: '提交', saved: '已更新', clear: '取消库存设置',
+        hint: '本站与 Eravon 分别计数，均随开案递减，修改时两边须一致。Eravon 中计数用完时会下架该商品。', eNum: '件数无效。请填写 0 至 100000 的整数。', eOk: '请先在 Eravon 中改好并勾选确认。', eDeny: '该商品不属于你绑定的卖家地址。请登录对应的账号。', none: '该卖家地址暂无商品' },
+      how: { t: '担保交易流程', steps: [['付款', '货款存入该订单的合约，卖家无法动用。开案前可随时撤单，全额退回。'], ['开案', '判官接案，卖家的押金锁定。你在 Eravon 消息里把收货地址发给卖家。'], ['交付', '卖家发货，提交凭证。'], ['确认', '你确认收货，货款付给卖家。'], ['争议', '如有问题，可申请退款，由判官按约法裁决。']],
+        liveT: '链上实时 · 可核对', live: '', check: '' }, toEravon: '前往 Eravon 订单', sampleOpen: '样张数据 · 没有真实订单', reviewPics: '图片（选填，至多 6 张）', addPic: '添加图片', reviewEmpty: '评价内容为空。请填写文字或添加图片。',
+      /* 我的 */
+      meT: '我的', favT: '收藏', seenT: '足迹', followT: '关注', addrs: n => n ? `${n} 个地址` : '未添加', lang: '语言', langV: '简体中文', 
+      rankT: '自定义排序代码', rankPh: 'function rank(items, ctx) {\n  return items;\n}', rankUse: '使用', rankReset: '清空代码', rankBad: '代码无法运行。请检查后重试。', rankOff: '当前站点不支持自定义排序。', rankSet: '已保存排序代码', rankUnset: '已清空排序代码',
+      clearAll: '本机记录', clearAll2: '再点一次清除', cleared: '已清除本机记录', notSet: '未填写', sellerCenter: '卖家中心', sellItem: '上架商品',
+      /* 付款结果 */
+      st_opened: '已开案 · 等待交付', st_paid: '已付款 · 等待卖家开案', st_none: '尚未付款', orderAddr: '订单地址', goOrders: '查看订单', goOn: '继续浏览',
+      /* 卖家中心 */
+      bindT: '绑定 Eravon 卖家地址', bindHint: '在 Eravon 卖家席发布商品所用的地址。', bindBtn: '绑定', bindDone: '已绑定', addKey: '添加地址', stLive: '已绑定 · 店铺已生效', stWait: '已绑定 · 商品写明本账号后生效', stOther: a => `已绑定 · 商品写的是另一个账号 ${a}`, otherHint: '请登录商品里写的那个账号，或在上架页用本账号重新生成标记块。', keysMax: '卖家地址已达 20 个。请先解除不再使用的地址。', unbind: '解除', unbindDone: '已解除',
+      sellerT: '卖家中心', sellerAddr: 'Eravon 卖家地址', sellerPh: '0x…', listingsT: '上架记录', noListings: '该地址暂无上架记录', onSale: '在售', offSale: '未在售', sellerOrders: '订单',
+      rv: { pending: '待审核', pass: '已通过', reject: '已驳回', invalid: '格式无效', quote: '报价 · 不进目录' },
+      lg: { create: '新建账号', user: '用户名', userHint: '3 至 24 位，小写字母、数字、下划线与短横。', pass: '密码', newPass: '新密码', pass2: '确认密码', passHint: '至少 8 位 · 忘记密码时可用助记词重设', working: '处理中', next: '下一步', back: '返回',
+        forgot: '忘记密码', or: '或', wallet: '连接浏览器钱包', walletHint: '使用钱包地址登录，无需用户名与密码', noWallet: '未检测到浏览器钱包。请安装钱包扩展，或使用用户名登录。',
+        wordsHint: '请按顺序抄下这 12 个词。本站不保存其明文，忘记密码时只能凭它找回账号。', wrote: '已抄写', checkHint: '请填入你抄下的这两个词。', wordN: n => `第 ${n} 个词`, reveal: '显示', conceal: '隐藏', clearW: '清空', filled: (n, t) => `已填 ${n} / ${t}`, emptyWord: n => `第 ${n} 个词为空。请填写。`, badWord: n => `第 ${n} 个词不在词表里。请检查拼写。`,
+        words: '助记词', wordsPh: '12 个英文词，空格分开', recoverT: '用助记词重设密码', recoverHint: '按顺序填入 12 个词，或将整组粘贴到第一格。', resetT: u => `为 ${u} 设新密码`, setT: '设用户名与密码', savePass: '保存',
+        wrong: '用户名或密码错误。请重试。', locked: '连续输错 5 次，已锁定 15 分钟。请稍后重试。', taken: '用户名已被使用。请换一个。', eUser: '用户名格式无效。请用 3 至 24 位小写字母、数字、下划线或短横。', ePass: '密码太短。请至少用 8 位。', ePass2: '两次输入的密码不一致。请重新输入。',
+        eWord: '助记词不一致。请对照抄写的助记词重新填写。', eWords: '助记词无效。请检查 12 个词的拼写与顺序。',
+        byUser: u => `用户名 · ${u}`, byWallet: '钱包签名', change: '修改密码', cur: '当前密码', changed: '已修改密码', showWords: '查看助记词', show: '查看', wordsNote: '请勿将助记词交给任何人，也请勿向该地址转入资产。' },
+      ag: { nav: '代购',
+        destK: '寄往', home: '中国境内', sc: { home: '国内代购', abroad: '跨境代购', both: '国内 · 跨境' }, scopeL: '代购范围', anyScope: '全部范围', eScope: '尚未选择代购范围。请至少选择 1 项。', buyKindL: '代购类型', noneScope: '暂无该类代购', destL: '收货地', moreDest: n => ` 等 ${n} 地`,
+        destHint: '详细地址请在开案后通过 Eravon 消息发给代购。关税由买家承担，报价注明含税的除外。',
+        linksL: '链接', addLink: '添加链接', addBtn: '添加', linkMax: '链接已达 10 条。请分次发送。', removeLink: '移除', linkDup: '该链接已在列表中',
+        noneForDest: (p, c) => `暂无接${p}并寄往${c}的代购`,
+        ch: { post: '邮政小包与 EMS', express: '国际快递', line: '专线与集运' }, channelsK: '渠道', forwarderK: '合作转运', mergeK: '合箱', storageK: '免费仓储', storageN: n => `${n} 天`, yes: '可以', no: '不可以',
+        abroadL: '跨境寄送', destPick: '可寄往的国家或地区', forwarderPh: '合作的转运公司或集运仓（选填）', mergeL: '可以把几单合成一箱寄', storageL: '免费仓储（天）',
+        eDest: '尚未选择寄往地。请至少选择 1 个国家或地区。', eChan: '尚未选择渠道。请至少选择 1 种。', eStorage: '免费仓储天数无效。请填写 0 至 365。',
+        abroadHint: '禁寄品由你按目的国规定把关，无法寄达的按退款档位退款。',
+        stageL: '报价方式', stage: { all: '一口价（货款连运费）', goods: '货款单（货到仓库，运费另开）', freight: '运费单（合箱称重后）' }, stageShort: { all: '一口价', goods: '货款单', freight: '运费单' },
+        abroadT: c => `寄往${c}`, freightL: '国际运费（元）', weightL: '计费重量（千克，选填）', dutyL: '含税：由我代付目的国关税',
+        eFreight: '运费无效。请填写以元计、至多两位小数的金额。', eWeight: '重量无效。请填写以千克计、至多三位小数的数值。', moreLinksK: '同单的其他链接',
+        freightTitle: c => `国际运费 · 寄往${c}`, abroadSellHint: '买家确认收到货款单后，请为同一请求另开运费单。',
+        freightK: '国际运费', weightK: '计费重量', dutyK: '关税', dutyBuyer: '买家自付', dutyPaid: '含税，代购代付', kg: g => `${(g / 1000).toLocaleString(undefined, { maximumFractionDigits: 3 })} kg`,
+        tiersAbroad: {
+          all: [[0, '照约定送达，凭证核对无误'], [50, '送达时部分破损，或约定的凭证不全'], [100, '未送达、丢件、货不对板、被海关扣留或退运、属目的国禁寄，或货物因购货资金来路不法被追缴']],
+          goods: [[0, '照约定入库，凭证核对无误'], [50, '货已入库，约定的凭证不全'], [100, '未入库、货不对板、凭证校验未通过，或货物因购货资金来路不法被追缴']],
+          freight: [[0, '照约定寄出并送达'], [50, '送达时部分破损'], [100, '丢件、全损、被海关扣留或退运，或属目的国禁寄']] }, hero: '发一个链接，找人代购', heroSub: '国内平台上看中的东西，交给代购去买。货款存在这一单的合约里，凭证核对无误再放款。', pastePh: '粘贴商品链接或分享文字', find: '找代购',
+        eLink: '无法识别链接。请粘贴以 http 或 https 开头的商品链接。', takes: '支持', any: '以及其他平台',
+        how: [['发链接', '写明规格与数量，选一位或几位代购'], ['代购报价', '对照平台标价与 USDC 报价，确认后付款'], ['收货并核对', '运单号、发票与序列号可在官方渠道查验']],
+        listT: '代购', page: '代购页', copyLink: '复制链接', askAgent: '发送给该代购', noAgent: '未找到该代购', noAgentSub: '声明可能已撤回或停用。', notTaken: p => `该代购不接${p}的链接。请更换代购或链接。`, agentLede: '', agentRv: '买家评价', myPage: '你的代购页', all: '全部代购', goods: '本站商品', rule: '加价', capK: '每单上限', capV: v => `${v} 元`, capNone: '不限', proofs: '交付凭证', platsK: '接单平台', none: '暂无代购', noneFor: p => `暂无接${p}的代购`, found: p => `已识别 · ${p}`, anyPlat: '全部平台',
+        more: n => ` 等 ${n + 3} 个`, fresh: '尚无成交', dep: v => `押金 ${v} USDC`, viewShop: '查看店铺页', recK: '记录',
+        reqT: '代购请求', reqLede: '', linkK: '链接', spec: '规格与数量', specPh: '黑色 256GB，1 件', city: '收货城市', cityPh: '成都', note: '补充说明', notePh: '要官方店发货，开电子发票',
+        pick: '选择代购', send: n => n ? `发给 ${n} 位代购` : '发出请求', pickMax: '已选满 5 位代购。请先取消一位。', ePick: '尚未选择代购。请至少选择 1 位。', eSend: '发送失败。请稍后重试。', change: '更换链接', toAgent: '向该代购发送请求',
+        quote: '报价', quoting: '正在为一条代购请求报价', platPrice: p => `${p}标价`, quotePrice: '报价', noQuote: '等待代购报价', quoteOff: '已失效 · 不能付款', quoteStopped: '该代购已停用 · 不能付款', quoteBad: '格式无效 · 不能付款',
+        endQuote: '不予报价', tiers: [[0, '照约定交付，凭证核对无误'], [50, '货已到，约定的凭证不全'], [100, '未交付、货不对板、凭证校验未通过，或货物因购货资金来路不法被追缴']], reqsT: '收到的请求', noReqs: '暂无请求', view: '查看', quoteReady: '已上链 · 买家可在会话里付款', backConv: '返回会话', network: '网络',
+        sT: '做代购', sLede: '', declT: '代购声明', declHint: '声明通过审核后显示在代购名单中。',
+        platsL: '接单平台', ruleL: '加价说明', rulePh: '标价的 8% 起', capL: '每单金额上限（人民币元，选填）', capPh: '留空为不限', capHint: '按单笔订单的平台标价合计，不含加价与运费。', eCap: '每单金额上限无效。请填 1 至 9,999,999 的整数，或留空。', proofsL: '交付凭证', save: '提交声明', saved: '已提交', withdraw: '撤回声明', withdrawn: '已撤回',
+        st: { pending: '待审核 · 通过后出现在代购名单', pass: '已通过 · 已在代购名单', reject: '已驳回' }, stopped: '已停用 · 本站不再展示', ePlat: '尚未选择平台。请至少选择 1 个。', eRule: '尚未填写加价说明。请用一句话写明怎么加价。',
+        steps: [['提交声明', '选择国内代购、跨境代购或两者兼做，写明接哪些平台、怎么加价、交付哪些凭证，等待审核。'], ['绑定卖家地址并备好押金', '报价用 Eravon 卖家地址发布，每笔订单开案时划出押金。'], ['收到请求后报价', '买家的链接显示在本页，逐条报价。'], ['在 Eravon 中发布', '报价上链后，买家在会话中付款。'], ['代买并交付凭证', '开案后下单，把运单号等凭证经案内消息交给买家。寄往海外的，入库验货照片也发在案内消息里。']] },
+      src: { k: '来源', own: '自有', price: '平台标价', yuan: v => `${v} 元`, proofsK: '交付凭证', check: '核对凭证', via: '凭证由卖家在 Eravon 案内消息中提供',
+        asr: { verifiable: '可核对', recorded: '留证', sourced: '代购', own: '自有' }, asrAll: '全部来源',
+        asrHint: { verifiable: '发票或序列号可在官方渠道查验', recorded: '订单与沟通记录已留证', sourced: '卖家在所列平台代为购买', own: '卖家自己的货或服务' },
+        proof: { waybill: '运单号', invoice: '发票', serial: '序列号', record: '留证记录' },
+        how: { waybill: '在快递公司官网查询签收记录', invoice: '在国家税务总局发票查验平台核对发票号码、开票日期与金额', serial: '在品牌官网查询序列号', record: '用 Zikaron 核对留证记录的哈希' },
+        open: '打开查验平台', kind: '货源', kOwn: '自有', kBuy: '代购', link: '来源链接', linkPh: '粘贴商品链接或分享文字', plat: '平台', priceL: '平台标价（元）', proofsL: '承诺交付的凭证',
+        eLink: '链接无效。请粘贴以 http 或 https 开头的商品链接。', ePrice: '标价格式无效。请填写不超过两位小数的金额。', eProof: '尚未选择凭证。请至少选择 1 项。',
+        c2cHint: '个人卖家的平台没有发票。请把确认期限定得短于该平台的确认收货期限，并在下单时留证。' },
+      pw: { title: '发布中', name: '商品名称', desc: '商品说明', del: '交付说明', imgs: '图片', count: n => `${n} 张`, price: '价格', deliver: '交付期限', confirm: '确认期限', tiers: '退款档位', cat: '分类', from: '发货地', ref: '中间人', limit: '限单数', stages: '期数', none: '（空）', want: '商品包', got: '链上',
+        every: '每秒读取链上记录', item: '商品号', dismiss: '移除', sample: '样张模式 · 不读取链上记录', waitPost: '等待在 Eravon 中发布', check: '核对', review: '审核', list: '上架', posted: '已上链', postedSettling: '已上链 · 确认中',
+        good: n => `核对无误 · ${n} 项`, bad: n => `${n} 项与商品包不符`, listed: '已上架', view: '查看商品', listSoon: '已通过 · 确认后上架', listing: '已通过 · 正在写入目录' },
+      rc: { 'M-BLOCK': '市场标记块缺失或无效', 'M-CATEGORY': '分类无效', 'M-GUILD': '候选判官中未包含圣山契约行会', 'M-IMAGE': '无可用图片', 'M-TEXT': '文字里有控制字符或改变书写方向的字符', 'M-TOKEN': '结算币不是该链的 USDC', 'M-OPEN': '开案期限超过 3 天', 'M-MISMATCH': '图文与实际不符或信息不足', 'M-OTHER': '其他' },
+      rcR: c => `约法 ${c} 所列品类`,
+      /* 上架 */
+      badImg: '无法读取该图片。请换一张图片。', remove: '移除', rmTier: '删除', tierWhen: '适用情形', tierPct: '退款比例', cover: '封面', uploading: '正在上传图片', uploadErr: '图片上传失败。请重试。',
+      phaseWhat: '本期名称', phaseAmt: '金额', phaseDays: '交付期限', phaseNote: '本期交付说明', dayU: '天',
+      defTiers: [[0, '照商品说明交付'], [30, '轻微瑕疵，不影响使用'], [100, '未交付或货不对板']],
+      eName: '名称为空。请填写商品名称。', eImg: '尚未添加图片。请至少添加 1 张。', ePrice: '价格无效。请填写大于 0 的价格。', ePricePh: '分期金额无效。请为每期填写大于 0 的金额。', eNet: '尚未选择网络。请至少选择 1 个。',
+      eDd: '交付期限无效。请填写至少 1 天。', eCd: '确认期限无效。请填写至少 1 天。', eT2: '退款档位不足。请至少设置 2 档。', eT: '退款档位不完整。请为每档填写 0 至 100 的比例与适用情形。', eTdup: '退款比例重复。请为每档设置不同的比例。', eTends: '退款档位须从 0% 起、到 100% 止。请补上这两档。', ePh: '分期信息不完整。请为每期填写名称、金额与期限。',
+      itemName: '商品名称', yourShop: '你的店铺', zipDone: n => `已生成 · ${n}`, publishT: '用 AI 代理发布', payTitle: '用 AI 代理付款', orderTitle: a => `用 AI 代理${a}`,
+      pkgText: '商品说明（发布时原样填入 Eravon）', pkgCopy: '复制商品说明',
+    },
+    en: {
+      sample: 'Sample · items, sellers, orders and chain records are examples',
+      favOn: 'Saved', favOff: 'Removed', fav: 'Save', close: 'Close', copied: 'Copied', copy: 'Copy', share: 'Copy link', linkCopied: 'Link copied', top: 'Back to top', cancel: 'Cancel', ok: 'OK', save: 'Save', edit: 'Edit', send: 'Send', retry: 'Retry',
+      netErr: 'Unable to reach the server. Please try again later.', loadErr: 'Unable to read the catalog. Please refresh the page.',
+      promptKey: 'Prompt', refund: 'Refund address', refundPh: '0x… (optional)', addrErr: 'Invalid address. Please enter 0x followed by 40 hex characters.',
+      phases: n => `${n} phases`, left: n => n === 1 ? 'Only 1 left' : `${n} left`, soldOut: 'Out of stock',
+      dur: (n, u) => `${n} ${{ d: 'day', h: 'hour', m: 'minute' }[u]}${n === 1 ? '' : 's'}`, deliverIn: t => `${t} delivery`, firstIn: t => `first phase in ${t}`, howK: 'Delivered as', depK: 'Seller deposit', depEnough: 'Enough to open a case', depLack: 'Short · cannot open', fundNeed: 'Deposit this order needs', fullText: 'Full text', sep: ' · ', comma: ', ', digital: 'Digital delivery', physical: 'Shipped goods', fromCity: c => `Ships from ${c}`, fromNone: 'Not set', fromSearch: 'Search provinces, countries or regions', fromProv: 'Provinces of China', fromCountry: 'Countries and regions', fromEmpty: 'No match', doneN: n => `${n} order${n === 1 ? '' : 's'} completed`, disputesN: n => `${n} dispute${n === 1 ? '' : 's'}`, noDisputes: 'no disputes', depOk: 'deposit sufficient', depShort: 'deposit short',
+      rec: 'For you', latest: 'Newest', priceUp: 'Price: low to high', priceDn: 'Price: high to low', price: 'Price', clearHist: 'Clear browsing history', histCleared: 'Browsing history cleared', code: 'Ranking code', all: 'All', allCats: 'All categories',
+      noFav: 'No saved items', noSeen: 'No recently viewed items', noFollow: 'Not following any shops', noMatch: 'No items match these filters', noResult: q => `No items found for “${q}”`, tryCats: 'Please try another word, or browse by category.', resetF: 'Clear filters', noItems: 'No items yet',
+      samplePay: 'Sample data · payment link unavailable', sampleVerify: 'Sample data · not on chain', payStage: n => `Pay phase ${n} in Eravon`, firstStage: p => `${p} USDC for phase 1`,
+      pay: 'Pay in Eravon', payAgent: 'Pay with AI agent', payQr: 'Scan to pay', payQrT: 'Scan with Eravon on your phone', reviewed: 'Reviewed',
+      deliver: 'Delivery', deliverV: t => `Within ${t} of the judge taking the case`, confirm: 'Confirmation', confirmV: t => `Within ${t} of delivery`, shipFrom: 'Ships from', limitK: 'Order limit', limitV: (m, l) => `${m} orders · ${l} left`,
+      viewTerms: 'View terms', detail: 'Details', delivery: 'Delivery', descT: 'Description', deliveryT: 'Delivery notes', onBoard: 'Full text on chain', hashOnly: 'Digest on chain · the seller provides the text', descSha: 'Description SHA-256', deliverySha: 'Delivery notes SHA-256', terms: 'Terms', tiers: 'Refund tiers', refundPct: p => `${p}% refund`, phaseT: 'Phases', phaseN: i => `Phase ${i}`,
+      enter: 'Visit shop', completedV: n => `${n} orders completed`, ask: 'Ask', askOff: 'This shop does not take enquiries',
+      disputesT: 'Disputes', reviews: 'Reviews', reviewsN: n => `Reviews ${n}`, buyerOk: 'Order’s buyer', order: 'Order',
+      noReviews: 'No reviews yet', chain: 'On-chain records', boardTx: 'Board transaction', termsHash: 'Terms hash', listingHash: 'Listing hash', sellerKey: 'Seller address', catalog: 'Catalog data', expiry: 'Link valid until',
+      settle: 'Settlement', g_item: 'Item', g_seller: 'Seller', g_contracts: 'Contracts', g_review: 'Review', g_images: 'Images', network: 'Network', block: 'Block', postedAt: 'Posted', vault: 'Deposit vault', fundAvail: 'Deposit available', usdc: 'USDC token', boardC: 'Board', deployer: 'Public deployer', standard: 'Eravon standard', verifierC: 'Verifier', pass: 'Passed', imageN: i => `Image ${i}`, open: 'Open in block explorer', copyV: 'Copy', photoSrc: 'Photo source', openSrc: 'Open source page', openImg: 'Open original',
+      prev: 'Previous image', next: 'Next image', disputes: n => n ? `${n} dispute${n > 1 ? 's' : ''}` : 'No disputes',
+      sameShop: 'From this shop', similar: 'Similar items', more: 'More', seeAll: n => `All ${n}`, countN: n => `${n} item${n === 1 ? '' : 's'}`, loadMore: 'Load more',
+      follow: 'Follow', following: 'Following', followOn: 'Following this shop', followOff: 'Unfollowed', shopItems: 'Items', shopReviews: 'Reviews', shopChain: 'On-chain records', since: 'Open since', depositU: 'Deposit, USDC', completed: 'Orders completed', disputesK: 'Disputes',
+      referrer: 'Referrer', shopAcct: 'Shop account',
+      notFound: 'Item not found; it may have been unlisted. Please go back home.', notFoundShop: 'Shop not found. Please go back home.', home: 'Back to home',
+      filter: 'Filter', min: 'Min', max: 'Max', phasedOnly: 'In phases', netAny: 'Any network', apply: 'Done',
+      recent: 'Recent searches', clear: 'Clear',
+      verify: 'Verify', verifying: 'Verifying', v_posted: 'Board transaction', v_doc: 'Listing hash', v_terms: 'Terms hash', v_fields: 'Price, windows and refund tiers', v_text: 'Name and description', v_block: 'Category, delivery and origin', v_images: 'Image hashes', v_live: 'Not revoked, not expired', v_fund: 'Deposit', v_ok: 'Matches', v_bad: 'Does not match', v_na: 'Unable to read', v_fundV: a => `${a} USDC available`, v_rpc: n => `From ${n} node${n === 1 ? '' : 's'}`,
+      login: 'Sign in', logout: 'Sign out', loggedOut: 'Signed out', loginT: 'Sign in',
+     
+      sigErr: 'Invalid signature. Please sign the whole message with that address.', walletDenied: 'The wallet did not sign. Please try again.',
+      needLogin: 'Please sign in first.', delAcct: 'Delete account', delAcct2: 'Click again to delete', delDone: 'Account deleted', profile: 'Profile', nickname: 'Name', city: 'Location', bio: 'About', avatar: 'Picture', changeAvatar: 'Change picture', avBuyer: 'Picture', avShop: 'Shop picture', avHint: 'Shops you have written to see your buyer picture; the shop picture is public.', avUploading: 'Uploading', saved: 'Saved', nickPh: 'Up to 24 characters', bioPh: 'Up to 120 characters',
+      msgs: 'Messages', noMsgs: 'No messages yet', msgPh: 'Write a message', msgNote: 'Enquiries are not order evidence · after ordering, talk in Eravon', msgTooLong: 'Message too long. Please keep it within 2000 characters.', rate: 'Too many requests. Please try again later.', you: 'Me', pickConv: 'Select a conversation',
+      report: 'Report', reportT: 'Report', rp_prohibited: 'Item that cannot be sold here', rp_mismatch: 'Not as pictured or described', rp_scam: 'Scam or asking to deal off-site', rp_other: 'Other', reportNote: 'Details (optional)', reported: 'Report submitted',
+      ordersT: 'My orders', buyerAddr: 'Buyer address', addAddr: 'View orders', addrPh: 'Eravon buyer address 0x…', removeAddr: 'Remove',
+      bw: { on: 'On', off: 'Turn on notifications', turnOn: 'Turn on order notifications for this address', turnOff: 'Turn off order notifications for this address', k: 'Buyer addresses with order notifications', none: 'Off',
+        hint: 'Once on, the server records that this address is yours; turning it off deletes the record.',
+        login: 'Sign in to turn on order notifications', noChannel: 'On · please turn on browser push or Telegram under “Me › Notifications”', full: 'Order notifications are on for 20 addresses. Please turn off one you no longer use.' },
+      noOrders: 'No orders', ordAll: 'All', st: { pending: 'To open', opened: 'To deliver', delivered: 'To confirm', disputed: 'Disputed', closed: 'Closed' },
+      outShort: { refunded: 'Closed · refunded', released: 'Closed · paid to the seller', settled: 'Closed · settled', ruled: 'Closed · ruled', resigned: 'Closed · the judge resigned', lapsed: 'Closed · no ruling in time' },
+      pd: { t: 'Open data', lede: '',
+        nav: { stops: 'Stop list', rank: 'Ranking code', files: 'Raw files' }, catalog: 'Catalog', agents: 'Agent list', seeItems: 'Browse items', seeAgents: 'Browse agents', raw: 'Raw JSON', rawJs: 'Original file', upd: t => `Updated ${t}`, more: n => `Show ${n} more`,
+        catN: (n, m) => `${n} item${n === 1 ? '' : 's'} · ${m} shop${m === 1 ? '' : 's'}`,
+        heads: 'Read up to', headV: (b, t) => `Block ${b} · ${t}`, guildK: 'Guild address',
+        agN: n => `${n} agent${n === 1 ? '' : 's'}`,
+        stLede: 'Stopped sellers and agents are no longer shown here; orders already on chain run their course.', stN: n => `${n} address${n === 1 ? '' : 'es'}`, stNone: 'No stopped addresses',
+        stTh: ['Address', 'Order relied on', 'Note', 'Date'],
+        rkLede: 'The server orders recommendations, search and the agent list with this code, from the public catalog and your account’s records only; sales, reviews, deposits and prices play no part. Below is the source the server runs.', rkN: n => `${n} bytes`, rkOwn: 'My rules', rkSpec: 'Ranking spec', rkRepo: 'View on GitHub' },
+      rulT: 'Rulings', rulLede: '', rulGuild: 'Read the full judgments', rulNone: 'No rulings yet', rulDecided: p => `${p}% refunded`, rulRung: n => `Tier ${n + 1}`, rulTx: 'Ruling transaction', rulEntry: 'Judgment hash', rulOrder: 'Order address', rulAll: 'All rulings', myKeys: 'Seller addresses',
+      zItems: 'Items', zShop: 'Shop', buyerNick: 'Buyer name', buyerNickHint: 'Seen only by shops you write to. Left empty, your short address shows.', buyerFace: 'Buyer profile', buyerAvHint: 'Your picture and name are seen only by the shops and agents you write to.', rmAvatar: 'Remove picture', shopProfileT: 'Shop profile', shopName: 'Shop name', shopHint: 'This profile is public.', myKeysT: 'Eravon seller addresses', noKeys: 'No seller address linked yet', keyHow: 'Once bound, the address’s items and orders appear here.', viewShop: 'View shop page', depT: 'Deposit', needLoginSeller: 'Sign in to use the seller side', noConvBuyer: 'No enquiries yet', noConvSeller: 'No buyer enquiries yet', acctT: 'Account', sOrdersT: 'Shop orders', sMsgsT: 'Buyer enquiries', noSOrders: 'No orders yet',
+      addBtn: 'Add', delBtn: 'Delete',
+      nt: { k: 'Notifications', push: 'Browser push', pushOn: 'On for this browser', pushOff: 'Off', pushNo: 'This browser has no push', pushDenied: 'Blocked in the browser’s settings', turnOn: 'Turn on', turnOff: 'Turn off', devices: n => `${n} device${n === 1 ? '' : 's'}`,
+        tg: 'Telegram', tgOn: 'Linked', tgOff: 'Not linked', tgLink: 'Link', tgUnlink: 'Unlink', tgOpen: 'Open in Telegram and press Start', tgWait: 'Waiting for the link · good for 10 minutes',
+        test: 'Send a test notification', testSent: 'Sent', testNone: 'No notifications are on. Please turn on browser push or Telegram first.',
+        hint: '', ios: 'On iPhone and iPad, add this site to the Home Screen and open it from there to turn this on.',
+        bar: 'Notifications are off', barGo: 'Turn on notifications', eDenied: 'The browser refused notification permission. Please allow notifications in the browser’s site settings.', eFail: 'Turning it on failed. Please try again later.' },
+      tk: { t: 'Agent tokens', none: 'No tokens', make: 'New token', label: 'What it is for (optional)', labelPh: 'My AI agent', made: 'Token made · shown this once', keep: 'Please save the token in a file only you can read and give it to your AI agent’s MCP server:', revoke: 'Revoke', revoke2: 'Click again to revoke', revoked: 'Revoked',
+        used: t => `Last used ${t}`, unused: 'Not used yet', until: t => `Expires ${t}`, full: 'You hold 5 tokens already. Please revoke one first.',
+        hint: 'A token can read and write conversations, send buying requests, and submit declarations and reviews. It cannot change your profile, password or seller addresses, and cannot move money.' },
+      tz: { k: 'Time zone', sys: 'Follow the system', pick: 'Choose a time zone', search: 'Search a city, a region or UTC+8', hint: '', none: 'No match' },
+      acctMenu: 'My account', mOrders: 'Orders', mSettings: 'Settings', secOverview: 'Overview', secAccount: 'Account', secSecurity: 'Security', secPrivacy: 'Privacy', acctAddr: 'Account address', loginBy: 'Signed in with', bySig: 'A wallet signature', sessionK: 'Session', signedIn: 'Signed in', notIn: 'Not signed in', delAcctHint: 'Profile, picture and sign-in state are removed at once; enquiries you already sent remain with the other party.', clearHint: 'Clears this device’s records, buyer addresses and sign-in; your account’s records on the server stay.',
+      fe: { t: 'Fees', guild: 'See the guild’s quote',
+        site: 'This site', siteV: 'This site charges no listing fee, display fee or commission, and sells no placement.',
+        quote: 'The judge’s quote', quoteBy: 'The Akhuzan Covenant Guild’s standing quote, read from the chain.',
+        standby: 'Standby fee', standbyV: p => `${p}% of the price`, lit: 'Litigation fee', litV: p => `${p}% of the price, only when there is a dispute`,
+        accept: 'Time to accept', acceptV: 'Up to 18 hours', ruling: 'Time to rule', rulingV: 'Up to 30 days',
+        deposit: 'Deposit and settlement', depositBy: 'The Eravon contract holds and divides an order’s money.',
+        d1: 'The buyer pays the price and nothing more.',
+        d2: p => `When the order opens, the contract takes a deposit from the seller’s deposit vault: the standby fee plus the litigation fee, ${p}% of the price. An order cannot open while the deposit is short.`,
+        d3: 'The standby fee goes to the judge when the order completes, is settled, is refunded by the seller or is ruled on. It returns to the seller when the judge did not accept, resigned or did not rule in time.',
+        d4: 'With no dispute, the litigation fee in the deposit returns to the seller in full.',
+        d5: 'The Eravon contract has no owner, and the protocol itself charges nothing.',
+        dispute: 'When there is a dispute',
+        s1: p => `The buyer advances the litigation fee, ${p}% of the price, when asking for a refund.`,
+        s2: 'Once the judge rules, the buyer’s advance goes to the judge.',
+        s3: 'The litigation fee in the seller’s deposit follows the refund tier the ruling lands on: where that tier puts the fee on the seller, it goes to the buyer; where it puts the fee on the buyer, it returns to the seller. The no-refund tier puts it on the buyer, the full-refund tier on the seller.',
+        s4: 'Where the order ends without a ruling, the buyer’s advance returns to the buyer.',
+        ex: 'Worked example', amount: 'Price', buyer: 'Buyer', seller: 'Seller', judge: 'Judge',
+        c1: 'No dispute, the buyer confirms receipt', c2: 'Dispute, ruled a full refund', c3: 'Dispute, ruled no refund',
+        pays: v => `pays the price, ${v}`, gets: v => `receives the price, ${v}`, back: v => `gets the price back, ${v}`, noCost: 'bears no fee', costP: v => `bears the standby fee, ${v}`, costL: v => `bears the litigation fee, ${v}`, costPL: v => `bears both fees, ${v}`, getP: v => `receives the standby fee, ${v}`, getPL: v => `receives both fees, ${v}`,
+        gas: 'Chain fees', gasV: 'Charged by the chain. The seller pays to publish, open and submit delivery; the buyer pays to pay and confirm receipt.',
+        ref: 'Promotion and referrers', refV: 'Promotion shares, referrer shares and guild dues all come out of the judge’s income and cost buyers and sellers nothing more.', refGo: 'Help promote' },
+      rf: { t: 'Help promote', lede: 'Bring sellers and buying agents to Akhuzan Market. For 3 months from a seller’s first listing, The Akhuzan Covenant Guild shares 20% of the judge’s income with you on every order of a seller who signed up through your link.',
+        share: 'Share', shareV: '20% for 3 months after the seller’s first listing', from: 'Paid from', fromV: 'The judge’s standby and litigation fees, at no extra cost to buyers or sellers',
+        how: 'Settlement', howV: 'The guild posts a share declaration on chain and a contract divides the money',
+        steps: [['Get your link', 'Enter the address your share goes to and get your link.'], ['Share your link', 'Sellers and buying agents sign up for this site through it.'], ['The seller lists', 'Once the seller’s first item passes review, the guild posts the share declaration on chain.'], ['Shares follow by themselves', 'For the next 3 months a contract divides every order of that seller that this guild arbitrates. Each seller address counts once.']],
+        card: 'My promotion', locked: 'Sign in to view', addr: 'Address your share goes to', addrPh: '0x…', go: 'Get my link',
+        registered: 'Your link is ready', withdraw: 'Withdraw', withdraw2: 'Click again to withdraw', withdrawn: 'Registration withdrawn',
+        link: 'Your link', copyLink: 'Copy link', accounts: 'Accounts signed up', sellers: 'Sellers with items on sale', orders: 'Orders in the share period', due: 'Share due',
+        decls: 'Share declarations', declNone: 'Posted once your first seller lists', declV: (net, p, d, u) => `${net} · ${p}% · ${d} days per seller · until ${u}`, declTx: 'View the declaration on chain',
+        eTaken: 'This address is already registered. Please use a different address.', eFixed: 'The guild has posted declarations for this address; it can no longer change.', partner: 'Long-term referrers arrange their terms with the guild.', guild: 'Contact the guild', by: 'Promoted by',
+        abuse: 'Where the promotion rules are abused (for example by changing seller addresses to collect the share again, or by made-up orders), this site stops the seller addresses involved and names them on the stop list.', stops: 'See the stop list' },
+      ru: { t: 'My rules', setK: 'Current rules', nameK: 'Name', namePh: 'Name', none: 'No conditions set', shareB: 'Copy share link', resetB: 'Reset', reset2: 'Click again to reset', resetDone: 'Rules reset', linkCopied: 'Share link copied',
+        badLink: 'The rules in this link cannot be read. Please ask the sender for the link again.', spec: 'Rules format', colon: ': ',
+        rank: 'Ranking', filt: 'Filters', std: 'Seller standard', forAgents: 'Buying agents',
+        setHint: '',
+        filtHint: 'Filtered items are left out of lists; a direct link to an item still opens.',
+        stdHint: '',
+        agHint: '',
+        hideSellers: 'Blocked shops', addrPh: 'Address 0x…', hideCats: 'Blocked categories', chains: 'Only these networks', delivery: 'Delivered as', any: 'Any', priceMax: 'Highest price', assurance: 'Only these sources',
+        depositMin: 'Deposit at least', completedMin: 'Orders completed at least', noDisputes: 'No dispute on record', sinceDays: 'Selling for at least', bound: 'Shop bound to an account', onFail: 'When it falls short', mark: 'Say so', hide: 'Hide',
+        hideAgents: 'Blocked agents', disputesMax: 'Disputes at most', agSince: 'Selling for at least', unitU: 'USDC', unitN: 'orders', unitD: 'days', unitT: '',
+        hidden: n => `My rules hide ${n} item${n === 1 ? '' : 's'}`, hiddenAg: n => `My rules hide ${n} agent${n === 1 ? '' : 's'}`, paused: 'My rules are paused', showAll: 'Show all', resume: 'Resume', manage: 'Manage rules',
+        pass: 'Meets standard', short: w => `Below standard · ${w}`, stdK: 'Seller standard',
+        why: { deposit: n => `deposit under ${n} USDC`, completed: n => `fewer than ${n} orders`, disputes: 'has a dispute on record', since: n => `selling for under ${n} days`, bound: 'shop not bound to an account', disputesMax: n => `more than ${n} dispute${n === 1 ? '' : 's'}`, agSince: n => `selling for under ${n} days` },
+        block: 'Block', unblock: 'Unblock', blocked: 'Blocked · no longer shown in lists', unblocked: 'Unblocked', blockedShop: 'Shop blocked', blockedAgent: 'Agent blocked',
+        importT: 'Take up rules', importLede: 'This replaces your current filters and seller standard; your ranking stays as it is.', adopt: 'Take up', adopted: 'Rules taken up', emptySet: 'These rules set no conditions',
+        sum: { sellers: n => `${n} shop${n === 1 ? '' : 's'} blocked`, cats: n => `${n} categor${n === 1 ? 'y' : 'ies'} blocked`, chains: s => `only ${s}`, delivery: s => `only ${s}`, priceMax: n => `price up to ${n} USDC`, assurance: s => `sources: only ${s}`, std: s => `Sellers: ${s}`, stdHide: 'hidden when short', agHide: n => `${n} agent${n === 1 ? '' : 's'} blocked`, ag: s => `Agents: ${s}`,
+          deposit: n => `deposit at least ${n} USDC`, completed: n => `at least ${n} orders`, since: n => `selling for ${n}+ days`, disputesMax: n => `at most ${n} dispute${n === 1 ? '' : 's'}` } },
+      rk: { t: 'Recommendations', k: 'Ranked by', server: 'The server', local: 'Your own code (this device)', toLocal: 'Use your own code', toLocal2: 'Click again to confirm', toServer: 'Back to the server', setLocal: 'Ranking with your own code', setServer: 'Ranking by the server',
+        hintServer: 'The server ranks from your account’s records, the same on every device; the records are stored encrypted.', hintServerGuest: '',
+        hintLocal: 'Your browsing record stays on this device. Where no code is set, the server’s order without personal records is used.',
+        hintSwitch: 'Switching deletes the browsing record on the server; saved items and follows stay.',
+        codeK: 'Ranking code', codeNone: 'Not set', codeSet: 'Set', histK: 'Browsing record', exportK: 'My records', exportV: 'Export', source: 'Ranking code' }, legalK: 'Terms and privacy', addrNone: 'No buyer address added yet',
+      settling: 'Confirming', chainNow: 'On chain', chainSame: 'Matches', chainAhead: s => `On chain: ${s}. This page will follow shortly`, chainNone: 'The chain cannot be read. Please try again later.', chainUnopened: 'Not opened yet', paidSeen: v => `Received on chain · ${v} USDC`, paidNot: 'No payment seen on chain', reading: 'Reading the chain', eSettling: 'The latest step is still being confirmed. Please try again later.', unchecked: 'Not checked against the chain',
+      stLine: { pending: 'Paid · waiting for the seller to open', opened: 'Opened · waiting for delivery', delivered: 'Delivered · waiting for your confirmation', disputed: 'Disputed · waiting for a ruling' },
+      out: { released: 'Closed · paid to the seller', refunded: 'Closed · refunded in full', settled: p => `Closed · settled, ${p}% refunded`, ruled: p => `Closed · ruled, ${p}% refunded`, resigned: 'Closed · the judge resigned', lapsed: p => `Closed · no ruling in time, ${p}% refunded` },
+      dl: { deliverBy: 'Delivery', confirmBy: 'Confirmation' }, leftT: t => `${t} left`, overdue: 'Expired',
+      cause: ['Closed · delivery overdue, refunded in full', 'Closed · the judge did not take the case, refunded in full', 'Closed · the order expired, refunded in full', 'Closed · refunded by the seller', 'Closed · cancelled by the buyer, refunded in full'],
+      ev: { paid: 'Paid', opened: 'Case opened', delivered: 'Delivered', confirmed: 'Receipt confirmed', disputed: 'Refund requested', settled: 'Settled', ruled: 'Ruling', resigned: 'Judge resigned', lapsed: 'No ruling in time', refunded: 'Refunded', closed: 'Closed' },
+      act: { confirm: 'Confirm receipt', dispute: 'Request refund', cancel: 'Cancel order', show: 'View order', addr: 'Send address', saddr: 'Read address', claim: 'Submit delivery', refund: 'Refund', settle: 'Offer settlement' }, timeline: 'Progress', hide: 'Hide', orderAddrK: 'Order address', stageOf: (a, b) => `Phase ${a} of ${b}`,
+      payNext: n => `Pay phase ${n}`, writeReview: 'Write a review', reviewPh: 'Up to 500 characters', reviewDone: 'Review published', reviewDeny: 'Unable to publish. Please sign in with the order’s buyer address or refund address.', pendingGone: 'Remove',
+      inEravon: 'After ordering, please use Eravon to send the address, talk to the seller, confirm receipt, ask for a refund or cancel',
+      lv: { pay: 'Pay', confirm: 'Confirm receipt', post: 'Publish once', open: 'Open a case', claim: 'Submit delivery',
+        quick: s => `Confirms in about ${s} s`, none: 'No data', loading: 'Reading', feeK: 'Fee to pay',
+        sellHint: 'Fees are estimated at current chain prices and go to the chain. The seller pays to publish, open and submit delivery; the buyer pays to pay and confirm receipt.',
+        buyHint: 'Fees go to the chain and are paid in ETH from your Eravon wallet.' },
+      addrK: 'Delivery address', addrV: 'Send it to the seller in Eravon’s messages once the case opens', addrNote: 'Delivery address: send it to the seller in Eravon’s messages once the case opens',
+      addrT: 'Next: send your delivery address', addrNext: 'Once the order is open, please open it in Eravon and send your delivery address to the seller under “Messages”.',
+      qty: 'Quantity', qtyNote: (n, total) => `${n} separate orders · ${total} USDC in all`, qtyMax: n => `Up to ${n}`, paidOf: (k, n) => `Paid ${k} of ${n} orders`, payRest: n => `Pay the remaining ${n}`,
+      openK: 'Opening', openV: t => `The case opens within ${t} of payment, or the money returns in full\nYou can cancel any time before it opens`, eOpen: 'Invalid opening window. Please enter a whole number from 1 to 72, or leave it empty.', buyerOpen: 'The buyer may open the case',
+      stk: { t: 'Stock', edit: 'Change', unl: 'No limit', left: n => `${n} left`, out: 'Out of stock', taken: 'Taken down sold out · publish again in Eravon after restocking', leftL: 'Pieces left', leftPh: '10',
+        step1: 'Please first set the item’s remaining count in Eravon to the same number.', openE: 'Open Eravon', ok: 'Set to the same number in Eravon', save: 'Submit', saved: 'Updated', clear: 'Remove the stock count',
+        hint: 'This site and Eravon each keep a count that drops as orders open; keep the two the same when you change it. Eravon takes the item down when its count runs out.', eNum: 'Invalid number. Please enter a whole number from 0 to 100000.', eOk: 'Please change it in Eravon first and tick the box.', eDeny: 'This item does not belong to a seller address you have bound. Please sign in with the matching account.', none: 'No items for this seller address' },
+      how: { t: 'How escrow works', steps: [['Pay', 'The money goes into this order’s own contract, out of the seller’s reach. Before the case opens you can cancel at any time and it returns in full.'], ['Open', 'A judge takes the case and the seller’s deposit is locked. Send your delivery address to the seller in Eravon’s messages.'], ['Deliver', 'The seller ships and submits the proofs.'], ['Confirm', 'You confirm receipt and the money is paid to the seller.'], ['Dispute', 'If something is wrong, request a refund; the judge rules under the covenant.']],
+        liveT: 'Live from the chain · checkable', live: '', check: '' }, toEravon: 'Open the order in Eravon', sampleOpen: 'Sample data · no real order', reviewPics: 'Pictures (optional, up to 6)', addPic: 'Add a picture', reviewEmpty: 'The review is empty. Please add text or a picture.',
+      meT: 'Me', favT: 'Saved', seenT: 'Recently viewed', followT: 'Following', addrs: n => n ? `${n} address${n > 1 ? 'es' : ''}` : 'None added', lang: 'Language', langV: 'English', 
+      rankT: 'Custom ranking code', rankPh: 'function rank(items, ctx) {\n  return items;\n}', rankUse: 'Use', rankReset: 'Clear the code', rankBad: 'The code does not run. Please check it and try again.', rankOff: 'Custom ranking is not available on this site.', rankSet: 'Ranking code saved', rankUnset: 'Ranking code cleared',
+      clearAll: 'Local data', clearAll2: 'Click again to clear', cleared: 'Local data cleared', notSet: 'Not set', sellerCenter: 'Seller centre', sellItem: 'Sell an item',
+      st_opened: 'Opened · waiting for delivery', st_paid: 'Paid · waiting for the seller to open', st_none: 'Not paid yet', orderAddr: 'Order address', goOrders: 'View orders', goOn: 'Keep browsing',
+      bindT: 'Link your Eravon seller address', bindHint: 'The address you publish items with in the Eravon seller seat.', bindBtn: 'Link', bindDone: 'Linked', addKey: 'Add address', stLive: 'Linked · shop is live', stWait: 'Linked · takes effect once an item names this account', stOther: a => `Linked · the items name another account ${a}`, otherHint: 'Please sign in with the account the items name, or regenerate the block on the sell page with this account.', keysMax: 'This account has 20 seller addresses. Please unbind one you no longer use.', unbind: 'Remove', unbindDone: 'Removed',
+      sellerT: 'Seller centre', sellerAddr: 'Eravon seller address', sellerPh: '0x…', listingsT: 'Listings', noListings: 'No listings for this address', onSale: 'On sale', offSale: 'Not on sale', sellerOrders: 'Orders',
+      rv: { pending: 'In review', pass: 'Passed', reject: 'Rejected', invalid: 'Invalid format', quote: 'Quote · not in the catalog' },
+      lg: { create: 'Create account', user: 'User name', userHint: '3 to 24 lower-case letters, digits, underscores or hyphens.', pass: 'Password', newPass: 'New password', pass2: 'Confirm password', passHint: 'At least 8 characters · the recovery words reset it if you forget', working: 'Working', next: 'Next', back: 'Back',
+        forgot: 'Forgot password', or: 'or', wallet: 'Connect a browser wallet', walletHint: 'Sign in with a wallet address, no user name or password', noWallet: 'No browser wallet found. Please install a wallet extension or sign in with a user name.',
+        wordsHint: 'Please write these 12 words down in order. This site does not keep them; they are the only way back in if you forget your password.', wrote: 'Written down', checkHint: 'Please enter these two of the words you wrote down.', wordN: n => `Word ${n}`, reveal: 'Show', conceal: 'Hide', clearW: 'Clear', filled: (n, t) => `${n} of ${t} filled`, emptyWord: n => `Word ${n} is empty. Please fill it in.`, badWord: n => `Word ${n} is not in the word list. Please check the spelling.`,
+        words: 'Recovery words', wordsPh: '12 English words separated by spaces', recoverT: 'Set a new password with your recovery words', recoverHint: 'Enter the 12 words in order, or paste them all into the first box.', resetT: u => `New password for ${u}`, setT: 'Set a user name and password', savePass: 'Save',
+        wrong: 'Wrong user name or password. Please try again.', locked: '5 wrong tries in a row; locked for 15 minutes. Please try again later.', taken: 'That user name is taken. Please choose another.', eUser: 'Invalid user name. Please use 3 to 24 lower-case letters, digits, underscores or hyphens.', ePass: 'The password is too short. Please use at least 8 characters.', ePass2: 'The two passwords differ. Please enter them again.',
+        eWord: 'The words do not match. Please check them against the ones you wrote down.', eWords: 'Invalid recovery words. Please check the spelling and order of the 12 words.',
+        byUser: u => `User name · ${u}`, byWallet: 'A wallet signature', change: 'Change password', cur: 'Current password', changed: 'Password changed', showWords: 'Show recovery words', show: 'Show', wordsNote: 'Never give these words to anyone, and never send assets to this address.' },
+      ag: { nav: 'Agents',
+        destK: 'Ships to', home: 'Within China', sc: { home: 'Domestic', abroad: 'Cross-border', both: 'Domestic · Cross-border' }, scopeL: 'Scope', anyScope: 'Any scope', eScope: 'No scope chosen. Please choose at least 1.', buyKindL: 'Kind of buying', noneScope: 'No agents of this kind', destL: 'Deliver to', moreDest: n => ` and ${n} more`,
+        destHint: 'Please send the full address to the agent in Eravon messages once the order opens. The buyer pays import duty unless the quote says duty is included.',
+        linksL: 'Links', addLink: 'Add a link', addBtn: 'Add', linkMax: 'This request has 10 links. Please send the rest separately.', removeLink: 'Remove', linkDup: 'This link is already listed',
+        noneForDest: (p, c) => `No agents yet for ${p} who ship to ${c}`,
+        ch: { post: 'Postal parcels and EMS', express: 'International express', line: 'Dedicated lines and consolidators' }, channelsK: 'Channels', forwarderK: 'Forwarder', mergeK: 'Packs orders together', storageK: 'Free storage', storageN: n => `${n} days`, yes: 'Yes', no: 'No',
+        abroadL: 'Shipping abroad', destPick: 'Destinations', forwarderPh: 'Forwarder or consolidation warehouse (optional)', mergeL: 'I can pack several orders into one parcel', storageL: 'Free storage (days)',
+        eDest: 'No destination chosen. Please choose at least 1 country or region.', eChan: 'No channel chosen. Please choose at least 1.', eStorage: 'Free storage days are invalid. Please enter 0 to 365.',
+        abroadHint: 'You screen out what the destination forbids; anything that cannot be delivered is refunded by the refund tiers.',
+        stageL: 'Quote covers', stage: { all: 'One price (goods and freight)', goods: 'Goods only (to my warehouse, freight quoted later)', freight: 'Freight only (after packing and weighing)' }, stageShort: { all: 'One price', goods: 'Goods', freight: 'Freight' },
+        abroadT: c => `Ship to ${c}`, freightL: 'International freight (CNY)', weightL: 'Chargeable weight (kg, optional)', dutyL: 'Duties included: I pay the destination’s duties',
+        eFreight: 'The freight is invalid. Please enter yuan with at most two decimals.', eWeight: 'The weight is invalid. Please enter kilograms with at most three decimals.', moreLinksK: 'Other links in this order',
+        freightTitle: c => `International freight · to ${c}`, abroadSellHint: 'Once the buyer confirms the goods order, please open a freight order for the same request.',
+        freightK: 'Freight', weightK: 'Chargeable weight', dutyK: 'Duties', dutyBuyer: 'Paid by the buyer', dutyPaid: 'Included, paid by the agent', kg: g => `${(g / 1000).toLocaleString('en', { maximumFractionDigits: 3 })} kg`,
+        tiersAbroad: {
+          all: [[0, 'Delivered as agreed, proofs check out'], [50, 'Partly damaged on arrival, or the agreed proofs incomplete'], [100, 'Not delivered, lost, not as described, held or returned by customs, barred at the destination, or seized because of how the goods were paid for']],
+          goods: [[0, 'In the warehouse as agreed, proofs check out'], [50, 'In the warehouse, the agreed proofs incomplete'], [100, 'Never arrived, not as described, proofs do not check out, or seized because of how the goods were paid for']],
+          freight: [[0, 'Sent and delivered as agreed'], [50, 'Partly damaged on arrival'], [100, 'Lost, destroyed, held or returned by customs, or barred at the destination']] }, hero: 'Send a link, have it bought for you', heroSub: 'Hand what you found on a Chinese platform to a buying agent. Your payment stays in the order’s own contract and is released once the proofs check out.', pastePh: 'Paste an item link or share text', find: 'Find an agent',
+        eLink: 'No link found. Please paste an item link that starts with http or https.', takes: 'Works with', any: 'and other platforms',
+        how: [['Send the link', 'Say which variant and how many, and pick one or more agents'], ['Get a quote', 'See the platform price and the USDC quote side by side, and pay if you agree'], ['Receive and check', 'Look up the tracking number, invoice and serial number with their issuers']],
+        listT: 'Buying agents', page: 'Agent page', copyLink: 'Copy link', askAgent: 'Send to this agent', noAgent: 'Agent not found', noAgentSub: 'The declaration may have been withdrawn or stopped.', notTaken: p => `This agent does not take ${p} links. Please choose another agent or link.`, agentLede: '', agentRv: 'Buyer reviews', myPage: 'Your agent page', all: 'All agents', goods: 'On this market', rule: 'Markup', capK: 'Most per order', capV: v => `¥${v}`, capNone: 'No cap', proofs: 'Proofs handed over', platsK: 'Platforms', none: 'No agents yet', noneFor: p => `No agents for ${p} yet`, found: p => `Recognised · ${p}`, anyPlat: 'All platforms',
+        more: n => ` and ${n} more`, fresh: 'No orders yet', dep: v => `${v} USDC deposit`, viewShop: 'View shop page', recK: 'Record',
+        reqT: 'Buying request', reqLede: '', linkK: 'Link', spec: 'Variant and quantity', specPh: 'Black, 256 GB, 1 piece', city: 'Delivery city', cityPh: 'Chengdu', note: 'Notes', notePh: 'Shipped by the official store, with an e-invoice',
+        pick: 'Choose agents', send: n => n ? `Send to ${n} ${n === 1 ? 'agent' : 'agents'}` : 'Send the request', pickMax: '5 agents chosen. Please deselect one first.', ePick: 'No agent chosen. Please choose at least 1.', eSend: 'Sending failed. Please try again later.', change: 'Change the link', toAgent: 'Send this agent a request',
+        quote: 'Quote', quoting: 'Quoting a buying request', platPrice: p => `${p} price`, quotePrice: 'Quote', noQuote: 'Waiting for a quote', quoteOff: 'No longer on offer · cannot be paid', quoteStopped: 'This agent has been stopped · cannot be paid', quoteBad: 'Invalid format · cannot be paid',
+        endQuote: 'Decline to quote', tiers: [[0, 'Delivered as agreed, proofs check out'], [50, 'Goods arrived, promised proofs incomplete'], [100, 'Not delivered, not the item, proofs do not check out, or goods seized because of where the money that bought them came from']], reqsT: 'Requests', noReqs: 'No requests yet', view: 'Open', quoteReady: 'On chain · the buyer can pay from the conversation', backConv: 'Back to the conversation', network: 'Network',
+        sT: 'Buying agent', sLede: '', declT: 'Your declaration', declHint: 'The declaration appears in the agent list once reviewed.',
+        platsL: 'Platforms you take', ruleL: 'Markup', rulePh: 'From 8% over the listed price', capL: 'Most per order (yuan, optional)', capPh: 'Leave empty for no cap', capHint: 'Counted on one order’s listed prices on the platform, without markup or freight.', eCap: 'Invalid cap. Please enter a whole number from 1 to 9,999,999, or leave it empty.', proofsL: 'Proofs you hand over', save: 'Submit', saved: 'Submitted', withdraw: 'Withdraw', withdrawn: 'Withdrawn',
+        st: { pending: 'In review · listed once it passes', pass: 'Passed · in the agent list', reject: 'Rejected' }, stopped: 'Stopped · no longer shown on this market', ePlat: 'No platform chosen. Please choose at least 1.', eRule: 'No markup given. Please say in one line how you mark up.',
+        steps: [['Submit your declaration', 'Choose domestic buying, cross-border buying or both, say which platforms you take, how you mark up and which proofs you hand over, then wait for review.'], ['Link a seller address and fund the deposit', 'Quotes are published with your Eravon seller address, and each order takes a deposit when its case opens.'], ['Quote the requests you get', 'Buyers’ links show on this page; quote them one by one.'], ['Publish in Eravon', 'Once the quote is read from the chain, the buyer pays from the conversation.'], ['Buy and hand over the proofs', 'After the case opens, place the order and send the tracking number and other proofs through case messages. For orders sent abroad, the inspection photos go there too.']] },
+      src: { k: 'Source', own: 'Seller’s own', price: 'Platform price', yuan: v => `¥${v}`, proofsK: 'Proofs handed over', check: 'Check the proofs', via: 'The seller provides proofs in Eravon case messages',
+        asr: { verifiable: 'Verifiable', recorded: 'On record', sourced: 'Bought to order', own: 'Seller’s own' }, asrAll: 'Any source',
+        asrHint: { verifiable: 'The invoice or serial number can be checked with the issuer', recorded: 'The order and the exchange are kept on record', sourced: 'The seller buys it on the platform named', own: 'The seller’s own goods or service' },
+        proof: { waybill: 'Tracking number', invoice: 'Invoice', serial: 'Serial number', record: 'Kept record' },
+        how: { waybill: 'Look up the delivery record on the courier’s site', invoice: 'Check the invoice number, date and amount on the State Taxation Administration’s verification site', serial: 'Look the serial number up on the brand’s site', record: 'Check the record’s hash with Zikaron' },
+        open: 'Open the verification site', kind: 'Where it comes from', kOwn: 'My own', kBuy: 'Bought to order', link: 'Source link', linkPh: 'Paste the item link or share text', plat: 'Platform', priceL: 'Platform price (yuan)', proofsL: 'Proofs you promise',
+        eLink: 'Invalid link. Please paste an item link that starts with http or https.', ePrice: 'Invalid price. Please enter an amount with at most two decimals.', eProof: 'No proof chosen. Please choose at least 1.',
+        c2cHint: 'Platforms of private sellers issue no invoice. Please keep the confirmation window shorter than that platform’s, and keep a record when you order.' },
+      pw: { title: 'Publishing', name: 'Item name', desc: 'Description', del: 'Delivery notes', imgs: 'Images', count: n => `${n}`, price: 'Price', deliver: 'Delivery window', confirm: 'Confirmation window', tiers: 'Refund tiers', cat: 'Category', from: 'Ships from', ref: 'Referrer', limit: 'Order limit', stages: 'Phases', none: '(empty)', want: 'Package', got: 'On chain',
+        every: 'Reading the chain every second', item: 'Item', dismiss: 'Remove', sample: 'Sample mode · the chain is not read', waitPost: 'Waiting for you to publish in Eravon', check: 'Check', review: 'Review', list: 'Listing', posted: 'On chain', postedSettling: 'On chain · confirming',
+        good: n => `All ${n} checks match`, bad: n => `${n} ${n === 1 ? 'field differs' : 'fields differ'} from the package`, listed: 'Listed', view: 'View item', listSoon: 'Passed · listed once confirmed', listing: 'Passed · being written to the catalog' },
+      rc: { 'M-BLOCK': 'Market block missing or invalid', 'M-CATEGORY': 'Invalid category', 'M-GUILD': 'The Akhuzan Covenant Guild is not a candidate judge', 'M-IMAGE': 'No usable image', 'M-TEXT': 'Control or direction-changing characters in the text', 'M-TOKEN': 'Settlement token is not this chain’s USDC', 'M-OPEN': 'Opening window longer than 3 days', 'M-MISMATCH': 'Not as pictured, or too little information', 'M-OTHER': 'Other' },
+      rcR: c => `Covenant item ${c}`,
+      badImg: 'Unable to read this image. Please choose another.', remove: 'Remove', rmTier: 'Delete', tierWhen: 'Applies when', tierPct: 'Refund share', cover: 'Cover', uploading: 'Uploading images', uploadErr: 'Image upload failed. Please try again.',
+      phaseWhat: 'Phase name', phaseAmt: 'Amount', phaseDays: 'Delivery', phaseNote: 'Delivery notes for this phase', dayU: 'days',
+      defTiers: [[0, 'Delivered as described'], [30, 'Minor flaw, still usable'], [100, 'Not delivered or not as described']],
+      eName: 'Name is empty. Please enter an item name.', eImg: 'No images yet. Please add at least 1.', ePrice: 'Invalid price. Please enter a price above 0.', ePricePh: 'Invalid phase amount. Please enter an amount above 0 for each phase.', eNet: 'No network selected. Please choose at least 1.',
+      eDd: 'Invalid delivery window. Please enter at least 1 day.', eCd: 'Invalid confirmation window. Please enter at least 1 day.', eT2: 'Too few refund tiers. Please set at least 2.', eT: 'Incomplete refund tier. Please enter a share from 0 to 100 and when it applies.', eTdup: 'Duplicate refund share. Please use a different share for each tier.', eTends: 'Refund tiers must start at 0% and end at 100%. Please add both.', ePh: 'Incomplete phase. Please enter a name, amount and days for each phase.',
+      itemName: 'Item name', yourShop: 'Your shop', zipDone: n => `Created · ${n}`, publishT: 'Publish with AI agent', payTitle: 'Pay with AI agent', orderTitle: a => `${a} with AI agent`,
+      pkgText: 'Description (enter it in Eravon exactly as shown)', pkgCopy: 'Copy description',
+    },
+  }[LANG];
+
+  /* ---------- 图标 ---------- */
+  const sv = (d, w = 2) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+  const ICON = {
+    search: sv('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'),
+    bell: sv('<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>'),
+    pin: sv('<path d="M12 21s-6.5-5.6-6.5-11A6.5 6.5 0 0 1 18.5 10c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>'),
+    heart: sv('<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>'),
+    home: sv('<path d="M4 10.5 12 4l8 6.5V20H4z"/>', 1.9),
+    grid: sv('<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>', 1.8),
+    plus: sv('<path d="M12 5v14M5 12h14"/>', 2.4),
+    orders: sv('<path d="M5.5 3.5h13v17l-2.6-1.6-2.3 1.6-2.1-1.6-2.1 1.6-2.3-1.6-2.6 1.6z"/><path d="M9 8.5h6M9 12.5h6"/>', 1.9),
+    me: sv('<circle cx="12" cy="8.5" r="3.8"/><path d="M4.8 20.2a7.2 7.2 0 0 1 14.4 0"/>', 1.9),
+    chat: sv('<path d="M4.5 5.5h15v11h-8.2L7 20v-3.5H4.5z"/>', 1.9),
+    term: sv('<rect x="3" y="4.5" width="18" height="15" rx="3.5"/><path d="m7.5 10 2.8 2.2-2.8 2.2M13 14.6h3.5"/>'),
+    check: sv('<path d="M5 12.5 10 17 19 7"/>', 2.6),
+    left: sv('<path d="m14.5 6-6 6 6 6"/>', 2.2), right: sv('<path d="m9.5 6 6 6-6 6"/>', 2.2),
+    down: sv('<path d="m6 9.5 6 6 6-6"/>', 2.2), upc: sv('<path d="m6 14.5 6-6 6 6"/>', 2.2),
+    erase: sv('<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 12.5h9l1-12.5"/>'),
+    code: sv('<path d="m8.5 7-5 5 5 5M15.5 7l5 5-5 5"/>'),
+    ext: sv('<path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/>'),
+    eye: sv('<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>', 1.8),
+    eyeoff: sv('<path d="M4 4l16 16"/><path d="M9.9 5.8A9.6 9.6 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-3 3.6M6.6 7.4A16 16 0 0 0 2.5 12S6 18.5 12 18.5a9 9 0 0 0 4-.9"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>', 1.8),
+    copy: sv('<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>'),
+    link: sv('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'),
+    filter: sv('<path d="M4 6.5h16M7 12h10M10 17.5h4"/>'),
+    clock: sv('<circle cx="12" cy="12" r="8"/><path d="M12 8v4.2l2.8 1.8"/>'),
+    shop: sv('<path d="M4 9.5 5.5 4.5h13L20 9.5"/><path d="M4 9.5a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0"/><path d="M5.5 12v7.5h13V12"/>', 1.9),
+    sort: sv('<path d="m8 10 4-4 4 4"/><path d="m8 14 4 4 4-4"/>'),
+    flag: sv('<path d="M6 21V4.5M6 5h11l-2 4 2 4H6"/>', 1.9),
+    qr: sv('<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2h-2zM18 14h2M14 18h2v2M20 17v3h-2"/>', 1.8),
+    shield: sv('<path d="M12 3.5 5 6v5.5c0 4.2 2.8 7.4 7 9 4.2-1.6 7-4.8 7-9V6z"/><path d="m9 12 2.2 2.2L15 10.5"/>', 1.8),
+    x: sv('<path d="M6 6l12 12M18 6 6 18"/>', 2.2),
+    lock: sv('<rect x="5.5" y="10.5" width="13" height="9.5" rx="2.2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>', 1.8),
+    minus: sv('<path d="M6 12h12"/>', 2.4),
+    c_electronics: sv('<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4.5" height="6.5" rx="1.8"/><rect x="16.5" y="14" width="4.5" height="6.5" rx="1.8"/>', 1.7),
+    c_food: sv('<path d="M4 10h13v3.5a5.5 5.5 0 0 1-5.5 5.5h-2A5.5 5.5 0 0 1 4 13.5z"/><path d="M17 11h1.3a2.6 2.6 0 0 1 0 5.2H16.5"/><path d="M8.5 3.5c-.9 1.1.9 2.1 0 3.2M12.5 3.5c-.9 1.1.9 2.1 0 3.2"/>', 1.7),
+    c_home: sv('<path d="M5 11V8.5a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3V11"/><path d="M3 13.2a2 2 0 0 1 4 0V15h10v-1.8a2 2 0 0 1 4 0V18.5H3z"/><path d="M6 18.5V20.5M18 18.5V20.5"/>', 1.7),
+    c_beauty: sv('<path d="M8.8 12.2h6.4v8.3H8.8z"/><path d="M10 12.2V7.3l4-3.3v8.2"/>', 1.7),
+    c_apparel: sv('<path d="M8.5 4 4 6.6l1.7 3.9 2.6-1.1V20h7.4V9.4l2.6 1.1L20 6.6 15.5 4a3.5 3.5 0 0 1-7 0z"/>', 1.7),
+    c_books: sv('<path d="M3 5.7C5.2 4.6 8.5 4.6 12 6.7c3.5-2.1 6.8-2.1 9-1V19c-2.2-1.1-5.5-1.1-9 1-3.5-2.1-6.8-2.1-9-1z"/><path d="M12 6.7V20"/>', 1.7),
+    c_services: sv('<path d="m14.5 4.5 5 5L9 20H4v-5z"/><path d="m12.5 6.5 5 5"/>', 1.7),
+    c_outdoor: sv('<path d="M3 19.5 9.5 7l4 7 2.5-4 5 9.5z"/><path d="M8 12.5l1.5 1.5 1.3-1.6"/>', 1.7),
+    c_digital: sv('<path d="M7 3.5h7l4 4v13H7z"/><path d="M14 3.5v4h4"/><path d="M12.5 11v5.5M10 14l2.5 2.5L15 14"/>', 1.7),
+  };
+  const catIcon = id => ICON['c_' + id] || ICON.grid;
+
+  /* ---------- 小件 ---------- */
+  function el(tag, attrs, ...kids) {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v == null || (v === false && !k.startsWith('aria-'))) continue;
+      if (k === 'class') n.className = v;
+      else if (k === 'html') n.innerHTML = v; /* 只用于本文件里的图标 */
+      else if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+      else if (k.startsWith('aria-')) n.setAttribute(k, String(v));
+      else n.setAttribute(k, v === true ? '' : v);
+    }
+    for (const c of kids.flat(3)) if (c != null && c !== false) n.append(c.nodeType ? c : document.createTextNode(String(c)));
+    return n;
+  }
+  const icon = (name, size) => el('span', { class: 'ic', 'aria-hidden': 'true', html: size ? ICON[name].replace('<svg', `<svg width="${size}" height="${size}"`) : ICON[name] });
+  const short = h => h.length > 16 ? h.slice(0, 8) + '…' + h.slice(-6) : h;
+  const num = n => Number(n).toLocaleString('en-US', { maximumFractionDigits: 6 });
+  const toast = (msg) => {
+    let t = $('.toast'); if (!t) { t = el('div', { class: 'toast', role: 'status' }); document.body.append(t); }
+    t.textContent = msg; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 2400);
+  };
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem('am.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem('am.' + k, JSON.stringify(v)); } catch (e) { } },
+    del(k) { try { localStorage.removeItem('am.' + k); } catch (e) { } },
+  };
+  const isAddr = v => /^0x[0-9a-fA-F]{40}$/.test(v);
+  /* 显示时区：默认跟随系统，可在「我的 › 账号」里改，只记在这台浏览器上。
+     服务器、链上与公开数据文件里的时间一律是 UTC；这里只管显示。期限照旧按「还剩多久」算，与时区无关 */
+  const sysTz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch (e) { return 'UTC'; } };
+  const tzOk = z => { try { new Intl.DateTimeFormat('en', { timeZone: z }); return true; } catch (e) { return false; } };
+  const tzOf = () => { const z = store.get('tz', ''); return z && tzOk(z) ? z : sysTz(); };
+  let tzF = null, tzFz = '';
+  const tzParts = d => {
+    const z = tzOf();
+    if (tzFz !== z) { tzF = new Intl.DateTimeFormat('en-CA', { timeZone: z, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }); tzFz = z; }
+    const p = {}; for (const x of tzF.formatToParts(d)) p[x.type] = x.value; return p;
+  };
+  /* 「2026-12-06 20:28」，按显示时区 */
+  const fmtTime = iso => { const d = new Date(iso); if (isNaN(d)) return ''; const p = tzParts(d); return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`; };
+  const fmtDate = iso => fmtTime(iso).slice(0, 10);
+  /* 一个时区此刻相对 UTC 的偏移，写成「UTC+8」「UTC−3:30」 */
+  const tzOffset = (zone, at) => {
+    try {
+      const s = new Intl.DateTimeFormat('en', { timeZone: zone || tzOf(), timeZoneName: 'shortOffset' }).formatToParts(at || new Date()).find(x => x.type === 'timeZoneName').value;
+      return s.replace('GMT', 'UTC').replace('-', '−').replace(/^UTC$/, 'UTC+0');
+    } catch (e) { return 'UTC'; }
+  };
+  /* 常用城市的中文名，搜「北京」「纽约」能找到；别的时区照英文城市名或偏移搜 */
+  const TZ_ZH = { 'Asia/Shanghai': '上海 北京 中国', 'Asia/Hong_Kong': '香港', 'Asia/Macau': '澳门', 'Asia/Taipei': '台北 台湾', 'Asia/Tokyo': '东京 日本', 'Asia/Seoul': '首尔 韩国', 'Asia/Singapore': '新加坡',
+    'Asia/Kuala_Lumpur': '吉隆坡 马来西亚', 'Asia/Bangkok': '曼谷 泰国', 'Asia/Ho_Chi_Minh': '胡志明市 越南', 'Asia/Manila': '马尼拉 菲律宾', 'Asia/Jakarta': '雅加达 印度尼西亚', 'Asia/Kolkata': '加尔各答 印度', 'Asia/Dubai': '迪拜 阿联酋',
+    'Asia/Riyadh': '利雅得 沙特', 'Asia/Jerusalem': '耶路撒冷 以色列', 'Asia/Almaty': '阿拉木图 哈萨克斯坦', 'Asia/Urumqi': '乌鲁木齐', 'Europe/Istanbul': '伊斯坦布尔 土耳其', 'Europe/Moscow': '莫斯科 俄罗斯', 'Europe/London': '伦敦 英国',
+    'Europe/Dublin': '都柏林 爱尔兰', 'Europe/Paris': '巴黎 法国', 'Europe/Berlin': '柏林 德国', 'Europe/Amsterdam': '阿姆斯特丹 荷兰', 'Europe/Brussels': '布鲁塞尔 比利时', 'Europe/Zurich': '苏黎世 瑞士', 'Europe/Vienna': '维也纳 奥地利',
+    'Europe/Rome': '罗马 意大利', 'Europe/Madrid': '马德里 西班牙', 'Europe/Lisbon': '里斯本 葡萄牙', 'Europe/Stockholm': '斯德哥尔摩 瑞典', 'Europe/Oslo': '奥斯陆 挪威', 'Europe/Copenhagen': '哥本哈根 丹麦', 'Europe/Helsinki': '赫尔辛基 芬兰',
+    'Europe/Warsaw': '华沙 波兰', 'Europe/Prague': '布拉格 捷克', 'Europe/Budapest': '布达佩斯 匈牙利', 'Europe/Athens': '雅典 希腊', 'America/New_York': '纽约 美国东部', 'America/Chicago': '芝加哥 美国中部', 'America/Denver': '丹佛 美国山地',
+    'America/Los_Angeles': '洛杉矶 旧金山 美国西部', 'America/Toronto': '多伦多 加拿大', 'America/Vancouver': '温哥华 加拿大', 'America/Mexico_City': '墨西哥城', 'America/Sao_Paulo': '圣保罗 巴西', 'America/Argentina/Buenos_Aires': '布宜诺斯艾利斯 阿根廷',
+    'America/Santiago': '圣地亚哥 智利', 'Africa/Johannesburg': '约翰内斯堡 南非', 'Australia/Sydney': '悉尼 澳大利亚', 'Australia/Melbourne': '墨尔本 澳大利亚', 'Australia/Perth': '珀斯 澳大利亚', 'Pacific/Auckland': '奥克兰 新西兰', 'UTC': '协调世界时' };
+  /* 全部时区，每个带当地的叫法（如「中国标准时间」），供设置里搜 */
+  const tzList = () => {
+    let zs; try { zs = Intl.supportedValuesOf('timeZone'); } catch (e) { zs = ['UTC', 'Asia/Shanghai', 'Asia/Hong_Kong', 'Asia/Tokyo', 'Asia/Singapore', 'Europe/London', 'Europe/Berlin', 'America/New_York', 'America/Los_Angeles', 'Australia/Sydney']; }
+    if (!zs.includes('UTC')) zs = ['UTC'].concat(zs);
+    return zs.map(z => {
+      let name = ''; try { name = new Intl.DateTimeFormat(EN ? 'en' : 'zh-Hans', { timeZone: z, timeZoneName: 'long' }).formatToParts(new Date()).find(x => x.type === 'timeZoneName').value; } catch (e) { }
+      const city = TZ_ZH[z] || '';
+      return { v: z, name: [...new Set([EN ? '' : city.split(' ')[0], name].filter(Boolean))].join(' · '), off: tzOffset(z), k: (z + ' ' + city + ' ' + name + ' ' + tzOffset(z)).toLowerCase().replace(/_/g, ' ') };
+    });
+  };
+  /* 时长：整天写天，否则整小时写小时，再否则写分钟 */
+  function dur(sec) { return sec % 86400 === 0 ? S.dur(sec / 86400, 'd') : sec % 3600 === 0 ? S.dur(sec / 3600, 'h') : sec >= 172800 ? S.dur(Math.round(sec / 86400), 'd') : sec >= 7200 ? S.dur(Math.round(sec / 3600), 'h') : S.dur(Math.max(1, Math.round(sec / 60)), 'm'); }
+  /* 设备：安卓与电脑走 Eravon 应用；苹果设备上还没有 Eravon，走 AI 代理。iPadOS 的浏览器自称 Mac，用「Mac 却有触屏」认。 */
+  const UA = navigator.userAgent;
+  const isAndroid = /Android/i.test(UA);
+  const isIOS = !isAndroid && (/iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1));
+  const isMobile = isAndroid || isIOS;
+  async function copyText(text, btn, pre) {
+    try { await navigator.clipboard.writeText(text); }
+    catch (e) { if (pre) { const r = document.createRange(); r.selectNodeContents(pre); const s = getSelection(); s.removeAllRanges(); s.addRange(r); } return false; }
+    if (btn) { btn.style.minWidth = btn.offsetWidth + 'px'; btn.style.height = btn.offsetHeight + 'px'; const keep = btn.innerHTML; btn.classList.add('done'); btn.innerHTML = ICON.check; btn.setAttribute('aria-label', S.copied); setTimeout(() => { btn.classList.remove('done'); btn.innerHTML = keep; btn.style.height = ''; btn.removeAttribute('aria-label'); }, 1600); }
+    return true;
+  }
+  const AV_COLORS = ['#3f6553', '#7a5c8a', '#a2643d', '#3d5e7a', '#8a6a3d', '#5b6b4a', '#7a4a4a'];
+  /* 头像：有图用图；没有则取名字首字，底色由地址定 */
+  /* 头像先在本机裁成正方形、缩到 512 像素，存成 JPEG（重新编码即去掉照片里的拍摄信息与定位），再上传：
+     手机拍的几兆大图也很快，服务器再缩成 256 像素 */
+  async function avatarBlob(file) {
+    const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    const side = Math.min(bmp.width, bmp.height), n = Math.min(512, side);
+    const cv = document.createElement('canvas'); cv.width = n; cv.height = n;
+    const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, n, n);
+    cx.drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, n, n);
+    return new Promise((ok, no) => cv.toBlob(b => b ? ok(b) : no(new Error('encode')), 'image/jpeg', 0.88));
+  }
+  /* 一行「头像」：现在的头像、「更换头像」、有头像时「移除」。kind 是 buyer（买家头像）或 shop（店铺头像） */
+  function avatarRow(kind, acct, took) {
+    const path = kind === 'shop' ? '/me/avatar' : '/me/buyer-avatar';
+    const face = () => kind === 'shop' ? shopProfile(acct) : buyerProfile(acct);
+    const has = () => !!(kind === 'shop' ? acct.avatar : acct.buyerAvatar);
+    const pick = el('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', hidden: true });
+    const box = el('div', { class: 'row avline', 'data-av': kind });
+    const draw = (busy) => box.replaceChildren(el('span', { class: 'k' }, kind === 'shop' ? S.avShop : S.avBuyer),
+      el('span', { class: 'v' }, el('span', { class: 'avslot' + (busy ? ' busy' : '') }, avatarOf(face(), 'lg')),
+        el('label', { class: 'linkbtn' }, pick, busy ? S.avUploading : S.changeAvatar),
+        has() && !busy ? el('button', { type: 'button', class: 'linkbtn', onclick: async () => { try { acct = await api('DELETE', path); took(acct); draw(); } catch (e) { toast(S.netErr); } } }, S.remove) : null));
+    pick.onchange = async () => {
+      const f = pick.files[0]; pick.value = ''; if (!f) return;
+      let blob; try { blob = await avatarBlob(f); } catch (e) { return toast(S.badImg); }
+      draw(true);
+      try { acct = await api('PUT', path, blob, 'image/jpeg'); took(acct); toast(S.saved); }
+      catch (e) { toast(e.code === 'E_TOO_LARGE' || e.code === 'E_FORM' ? S.badImg : e.code === 'E_RATE' ? S.rate : S.netErr); }
+      draw();
+    };
+    draw();
+    return box;
+  }
+  function avatarOf(p, cls) {
+    const c = 'av' + (cls ? ' ' + cls : '');
+    if (p && p.avatar) return el('img', { class: c, src: p.avatar, alt: '', loading: 'lazy' });
+    const seed = (p && p.address) || '0x0'; let n = 0; for (const ch of seed) n = (n * 31 + ch.charCodeAt(0)) >>> 0;
+    const name = (p && p.nickname) || '';
+    return el('span', { class: c, style: `background:${AV_COLORS[n % AV_COLORS.length]}`, 'aria-hidden': 'true' }, name ? [...name][0] : seed.slice(2, 3).toUpperCase());
+  }
+  function crow(label, value, opts = {}) {
+    const v = String(value);
+    return el('div', { class: 'crow' },
+      el('span', { class: 'k' }, label),
+      el('span', { class: 'v' + (opts.mono === false ? '' : ' mono') + (opts.wrap ? ' lines' : ''), title: opts.full || v }, opts.mono === false ? v : (/^(0x)?[0-9a-f]{40,}$/i.test(v) ? short(v) : v)),
+      el('span', { class: 'act' }, /* 两个固定位：复制、打开；没有的留空，图标上下对齐 */
+        opts.copy ? el('button', { type: 'button', class: 'mini', 'aria-label': S.copyV, title: S.copyV, html: ICON.copy, onclick: e => copyText(opts.copy, e.currentTarget) }) : el('span', { class: 'mini' }),
+        opts.link ? el('a', { class: 'mini', href: opts.link, target: '_blank', rel: 'noopener', 'aria-label': opts.linkLabel || S.open, title: opts.linkLabel || S.open, html: ICON.ext }) : el('span', { class: 'mini' })));
+  }
+  function emptyState(title, sub, ...acts) { return el('div', { class: 'empty' }, el('b', {}, title), sub ? el('p', {}, sub) : null, acts.filter(Boolean).length ? el('div', { class: 'acts' }, acts) : null); }
+  const segOf = (opts, cur, onpick) => el('div', { class: 'seg sm', role: 'tablist' }, opts.map(([k, label]) => el('button', { type: 'button', role: 'tab', 'aria-selected': k === cur, class: k === cur ? 'on' : '', onclick: () => onpick(k) }, label)));
+  /* 弹层：手机从底部升起，桌面居中 */
+  function sheetOf(title, body, foot) {
+    const close = () => { mask.classList.remove('on'); document.removeEventListener('keydown', esc); setTimeout(() => mask.remove(), 250); };
+    const esc = e => { if (e.key === 'Escape') close(); };
+    const mask = el('div', { class: 'mask', onclick: e => { if (e.target === mask) close(); } },
+      el('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true' },
+        el('header', {}, el('b', {}, title), el('button', { class: 'x', type: 'button', 'aria-label': S.close, html: ICON.x, onclick: close })),
+        el('div', { class: 'sbody' }, body), foot ? el('footer', {}, foot) : null));
+    document.body.append(mask); document.addEventListener('keydown', esc);
+    requestAnimationFrame(() => mask.classList.add('on'));
+    return { close, mask };
+  }
+
+  /* ---------- 数据：目录、资料、读数 ---------- */
+  let CAT, PROF = {}, STATE = { funds: {} }, CONF = { sample: false, rpc: {}, siteOrigin: location.origin }, PHOTOS = {};
+  let loading;
+  const getJSON = async (u, opt) => { const r = await fetch(u, { cache: 'no-cache' }); if (!r.ok) { if (opt) return null; throw new Error(u + ' ' + r.status); } return r.json(); };
+  /* 库存：卖家在卖家区设的剩余件数（stock.json），此后照这件商品新开的案数递减；没设的看上架时写的限单数；都没有就是不限。
+     返回剩余件数，不限时是 null */
+  let STOCK = {};
+  const stockLeft = it => {
+    const s = STOCK[it.id];
+    if (s) return Math.max(0, s.left - Math.max(0, (it.opened || 0) - s.opened));
+    return it.limit ? it.limit.left : null;
+  };
+  /* 无货：链上已因卖完下架（目录标了 soldOut），或剩余为 0 */
+  const soldOut = it => !!it.soldOut || stockLeft(it) === 0;
+  function loadCatalog() {
+    if (!loading) loading = (async () => {
+      const [cat, prof, state, conf, stock] = await Promise.all([
+        getJSON(ROOT + 'data/catalog.json'), getJSON(ROOT + 'data/profiles.json', true), getJSON(ROOT + 'data/state.json', true),
+        getJSON(ROOT + 'api/config', true).catch(() => null), getJSON(ROOT + 'data/stock.json', true).catch(() => null), syncRecords()]);
+      STOCK = (stock && stock.stock) || {};
+      const photos = cat.sample ? await getJSON(ROOT + 'data/photos.json', true).catch(() => null) : null; /* 样张图片的出处 */
+      CAT = cat; PROF = (prof && prof.accounts) || {}; if (state) STATE = state; if (conf) CONF = conf; PHOTOS = (photos && photos.items) || {};
+      CAT._items = new Map(CAT.items.map(i => [i.id, i])); CAT._sellers = new Map(CAT.sellers.map(s => [s.address, s]));
+      const bar = $('.sample'); if (bar) { bar.textContent = S.sample; bar.hidden = !CAT.sample; }
+      return CAT;
+    })();
+    return loading;
+  }
+  /* 带英文版的样张字段：l10n.en 里有就用 */
+  const L = (o, k) => (EN && o && o.l10n && o.l10n.en && o.l10n.en[k] != null) ? o.l10n.en[k] : o ? o[k] : undefined;
+  /* 代购名单：经审核的代购声明，另一份公开数据文件。次序由服务器照公开的排序代码给（/api/rank/agents），成交数不参与 */
+  let AGENTS = null, agentsP;
+  function loadAgents() { if (!agentsP) agentsP = getJSON(ROOT + 'data/agents.json', true).then(j => (AGENTS = (j && j.agents) || []), () => (AGENTS = [])); return agentsP; }
+  async function rankedAgents(platforms, country, scope) {
+    const by = new Map((AGENTS || []).map(a => [a.account, a]));
+    if (!by.size) return [];
+    try {
+      const r = await api('POST', '/rank/agents', { platforms: platforms ? [].concat(platforms) : [], country: country || null, scope: scope || null });
+      const sc = screenAgents(r.accounts.map(a => by.get(a)).filter(Boolean));
+      sc.keep.hidden = sc.hidden;
+      return sc.keep;
+    } catch (e) { toast(S.netErr); return []; }
+  }
+  const agentName = ag => L(ag, 'nickname') || short(ag.account);
+  /* 代购范围：国内、跨境，或两样都做。声明里没有 home 一项的按接国内订单算 */
+  const scopeOf = ag => ag.home === false ? 'abroad' : ag.ship ? 'both' : 'home';
+  const scopeTag = ag => el('span', { class: 'sctag sc-' + scopeOf(ag) }, S.ag.sc[scopeOf(ag)]);
+  const agentProfile = ag => ({ address: ag.account, nickname: agentName(ag), avatar: ag.avatar ? ROOT + ag.avatar.replace(/^\//, '') : null });
+  const agentRecord = ag => {
+    const fund = Object.entries(ag.funds || {}).map(([c, f]) => fundAvail(c, f)).filter(v => v != null), dep = fund.length ? Math.max(...fund) : null;
+    return [ag.completed ? S.doneN(ag.completed) : S.ag.fresh, ag.completed ? (ag.disputes ? S.disputesN(ag.disputes) : S.noDisputes) : null, dep != null ? S.ag.dep(num(String(dep))) : null].filter(Boolean);
+  };
+  /* 每单金额上限：声明里写了才有，按人民币元；没写就是不限 */
+  const capText = ag => ag.cap ? S.ag.capV(num(String(ag.cap))) : S.ag.capNone;
+  function agentCard(ag, o = {}) {
+    const G = S.ag, names = ag.platforms.map(platName);
+    return el(o.tag || 'button', Object.assign({ class: 'ag' + (o.on ? ' on' : '') }, o.tag ? {} : { type: 'button' }, o.attrs || {}, { onclick: o.onclick || (() => openAgent(ag)) }),
+      el('div', { class: 'agh' }, avatarOf(agentProfile(ag), 'lg'), el('div', {}, el('b', {}, agentName(ag)), el('small', {}, names.slice(0, 3).join(S.sep) + (names.length > 3 ? G.more(names.length - 3) : ''))), scopeTag(ag)),
+      el('div', { class: 'agr' }, el('span', {}, G.rule), el('b', {}, L(ag, 'rule'))),
+      ag.cap ? el('div', { class: 'agr agcap' }, el('span', {}, G.capK), el('b', {}, capText(ag))) : null,
+      el('div', { class: 'agr' }, el('span', {}, G.proofs), el('b', {}, ag.proofs.length ? ag.proofs.map(k => S.src.proof[k]).join(S.sep) : '—')),
+      el('div', { class: 'agr' }, el('span', {}, G.destK), el('b', {}, shipText(ag))),
+      el('div', { class: 'agf' }, agentRecord(ag).join(S.sep)), verdictTag(agentShort(ag)));
+  }
+  /* 一位代购的全部声明 */
+  /* 代购页的地址：发出去就是这位代购的声明，点进来可以直接发链接给他 */
+  const agentHref = ag => 'agent.html?a=' + ag.account;
+  const agentUrl = ag => new URL(agentHref(ag), location.href).href;
+  const copyAgentLink = ag => el('button', { type: 'button', class: 'linkbtn', onclick: async () => { if (await copyText(agentUrl(ag))) toast(S.linkCopied); } }, S.ag.copyLink);
+  function openAgent(ag, foot) {
+    if (foot === undefined && ZONE === 'buyer') foot = el('button', { type: 'button', class: 'btn primary', onclick: () => { const r = pastedReq() || {}; try { sessionStorage.setItem('am.req', JSON.stringify(Object.assign(r, { to: ag.account }))); } catch (e) { } location.href = 'request.html'; } }, S.ag.toAgent);
+    sheetOf(agentName(ag), [agentView(ag), ZONE === 'buyer' ? el('div', { class: 'agshare' }, el('a', { class: 'linkbtn', href: agentHref(ag) }, S.ag.page), copyAgentLink(ag)) : null], foot || null);
+  }
+  function agentView(ag) {
+    const G = S.ag, shops = (ag.sellers || []).filter(k => CAT._sellers && CAT._sellers.has(k));
+    return el('div', { class: 'agsheet' },
+      el('div', { class: 'agh' }, avatarOf(agentProfile(ag), 'xl'), el('div', {}, el('b', {}, agentName(ag)), L(ag, 'bio') ? el('small', {}, L(ag, 'bio')) : null), scopeTag(ag)),
+      el('div', { class: 'cbox' }, crow(G.platsK, ag.platforms.map(platName).join(S.sep), { mono: false }), crow(G.rule, L(ag, 'rule'), { mono: false }), crow(G.capK, capText(ag), { mono: false }),
+        crow(G.proofs, ag.proofs.length ? ag.proofs.map(k => S.src.proof[k]).join(S.sep) : '—', { mono: false }),
+        crow(G.destK, [ag.home === false ? null : G.home].concat(ag.ship ? ag.ship.to.map(ccName) : []).filter(Boolean).join(S.sep), { mono: false, wrap: true }),
+        ag.ship ? crow(G.channelsK, ag.ship.channels.map(k => G.ch[k]).join(S.sep), { mono: false }) : null,
+        ag.ship && ag.ship.forwarder ? crow(G.forwarderK, L(ag.ship, 'forwarder'), { mono: false }) : null,
+        ag.ship ? crow(G.mergeK, ag.ship.merge ? G.yes : G.no, { mono: false }) : null,
+        ag.ship && ag.ship.storage ? crow(G.storageK, G.storageN(ag.ship.storage), { mono: false }) : null,
+        crow(G.recK, agentRecord(ag).join(S.sep), { mono: false }),
+        (why => why == null ? null : crow(S.ru.stdK, why.length ? why.join(S.sep) : S.ru.pass, { mono: false, wrap: true }))(agentShort(ag))),
+      shops.length ? el('a', { class: 'linkbtn', href: 'shop.html?s=' + shops[0] }, G.viewShop) : null);
+  }
+  /* 粘贴链接的框：认出链接与平台后交给 go。链接只记在这个标签页里，不进网址 */
+  function pasteBox(go, big, label) {
+    const G = S.ag, inp = el('input', { class: big ? '' : 'inp', placeholder: G.pastePh, 'aria-label': G.pastePh, spellcheck: 'false', autocomplete: 'off', enterkeyhint: 'go' });
+    const err = el('div', { class: 'err' }, G.eLink);
+    inp.addEventListener('input', () => err.classList.remove('on'));
+    return el('form', { class: 'paste', onsubmit: e => {
+      e.preventDefault();
+      const link = findLink(inp.value), p = link ? platformOfUrl(link) : null;
+      if (!link) { err.classList.add('on'); return; }
+      /* 起一条新请求时记下这条链接；往已有的请求里再加一条（给了 label）时由调用方自己记 */
+      if (!label) { try { sessionStorage.setItem('am.req', JSON.stringify({ link, platform: p ? p.id : 'other' })); } catch (x) { } }
+      go(link, p ? p.id : 'other');
+    } }, el('div', { class: 'pin' }, inp, el('button', { class: 'btn primary', type: 'submit' }, label || G.find)), err);
+  }
+  const pastedReq = () => { try { return JSON.parse(sessionStorage.getItem('am.req') || 'null'); } catch (e) { return null; } };
+  const itemOf = id => CAT._items.get(id);
+  const sellerOf = it => CAT._sellers.get(typeof it === 'string' ? it : it.seller);
+  /* 店铺 = 卖家钥在标记块里写了账号，且该账号也认了这把卖家钥（profiles.json 的 sellers）。只有一头的不算：名字用卖家钥地址的缩写，没有咨询 */
+  function shopOf(s) {
+    const q = s && s.account && PROF[s.account], bound = !!(q && (q.sellers || []).includes(s.address)), p = bound ? q : {};
+    return { address: s ? (bound ? s.account : s.address) : '0x0', nickname: L(p, 'nickname') || (s ? short(s.address) : ''), city: L(p, 'city') || '', bio: L(p, 'bio') || '', avatar: p.avatar ? ROOT + p.avatar.replace(/^\//, '') : null, hasAccount: bound };
+  }
+  const catOf = id => CAT.categories.find(c => c.id === id);
+  const catName = id => { const c = catOf(id); return c ? c[LANG] : id; };
+  const subOf = (c, s) => { const k = catOf(c); return k && k.subs.find(x => x.id === s); };
+  const subName = (c, s) => { const x = subOf(c, s); return x ? x[LANG] : s; };
+  const chainOf = id => CAT.chains.find(c => c.id === +id) || CAT.chains[0];
+  const netName = id => { const c = chainOf(id); return EN ? c.name : c.nameZh || c.name; };
+  /* 来源平台：表在目录数据里（与服务器同一张），按顺序匹配链接的主机名，都不中的归「其他平台」 */
+  const platOf = id => (CAT.platforms || []).find(p => p.id === id) || null;
+  const platName = id => { const p = platOf(id); return p ? (EN ? p.en : p.zh) : id; };
+  /* 收货地：中国境内是 CN，海外用 ISO 3166-1 两位码；名称取浏览器的地区名，港澳台用短名 */
+  const CCS = ['US', 'CA', 'GB', 'IE', 'DE', 'FR', 'IT', 'ES', 'PT', 'NL', 'BE', 'LU', 'CH', 'AT', 'SE', 'NO', 'DK', 'FI', 'PL', 'CZ', 'HU', 'GR', 'RO',
+    'AU', 'NZ', 'JP', 'KR', 'SG', 'MY', 'TH', 'VN', 'PH', 'ID', 'IN', 'AE', 'SA', 'QA', 'IL', 'TR', 'KZ', 'BR', 'MX', 'AR', 'CL', 'ZA', 'HK', 'MO', 'TW'];
+  const CC_SHORT = { zh: { HK: '香港', MO: '澳门', TW: '台湾' }, en: { HK: 'Hong Kong', MO: 'Macao', TW: 'Taiwan' } };
+  let ccNames = null;
+  const ccName = cc => {
+    if (!cc || cc === 'CN') return S.ag.home;
+    if (CC_SHORT[LANG][cc]) return CC_SHORT[LANG][cc];
+    try { ccNames = ccNames || new Intl.DisplayNames([EN ? 'en' : 'zh-Hans'], { type: 'region' }); return ccNames.of(cc) || cc; } catch (e) { return cc; }
+  };
+  /* 发货地：国家或地区（ISO 3166-1 全表），或国内省份（CN- 加 ISO 3166-2 码）。名称两种语言都算进搜索词 */
+  const ALL_CC = 'AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW'.split(' ');
+  const PROV = { BJ: ['北京', 'Beijing'], TJ: ['天津', 'Tianjin'], HE: ['河北', 'Hebei'], SX: ['山西', 'Shanxi'], NM: ['内蒙古', 'Inner Mongolia'], LN: ['辽宁', 'Liaoning'], JL: ['吉林', 'Jilin'], HL: ['黑龙江', 'Heilongjiang'], SH: ['上海', 'Shanghai'], JS: ['江苏', 'Jiangsu'], ZJ: ['浙江', 'Zhejiang'], AH: ['安徽', 'Anhui'], FJ: ['福建', 'Fujian'], JX: ['江西', 'Jiangxi'], SD: ['山东', 'Shandong'], HA: ['河南', 'Henan'], HB: ['湖北', 'Hubei'], HN: ['湖南', 'Hunan'], GD: ['广东', 'Guangdong'], GX: ['广西', 'Guangxi'], HI: ['海南', 'Hainan'], CQ: ['重庆', 'Chongqing'], SC: ['四川', 'Sichuan'], GZ: ['贵州', 'Guizhou'], YN: ['云南', 'Yunnan'], XZ: ['西藏', 'Tibet'], SN: ['陕西', 'Shaanxi'], GS: ['甘肃', 'Gansu'], QH: ['青海', 'Qinghai'], NX: ['宁夏', 'Ningxia'], XJ: ['新疆', 'Xinjiang'] };
+  let ccBoth = null;
+  const regionName = (cc, lang) => {
+    if (CC_SHORT[lang][cc]) return CC_SHORT[lang][cc];
+    try { ccBoth = ccBoth || { zh: new Intl.DisplayNames(['zh-Hans'], { type: 'region' }), en: new Intl.DisplayNames(['en'], { type: 'region' }) }; return ccBoth[lang].of(cc) || cc; } catch (e) { return cc; }
+  };
+  const placeName = code => {
+    if (!code) return '';
+    if (code.startsWith('CN-')) { const p = PROV[code.slice(3)]; return p ? p[EN ? 1 : 0] : code; }
+    return regionName(code, LANG);
+  };
+  const places = () => {
+    const by = (a, b) => a.t.localeCompare(b.t, EN ? 'en' : 'zh-Hans-u-co-pinyin');
+    return {
+      provinces: Object.entries(PROV).map(([c, n]) => ({ v: 'CN-' + c, t: n[EN ? 1 : 0], k: (n[0] + ' ' + n[1] + ' cn-' + c).toLowerCase() })).sort(by),
+      countries: ALL_CC.map(c => ({ v: c, t: regionName(c, LANG), k: (regionName(c, 'zh') + ' ' + regionName(c, 'en') + ' ' + c).toLowerCase() })).sort(by),
+    };
+  };
+  const countries = () => CCS.slice().sort((a, b) => ccName(a).localeCompare(ccName(b), EN ? 'en' : 'zh-Hans-u-co-pinyin'));
+  /* 一位代购寄往哪里：一行字 */
+  const shipText = ag => { const to = (ag.ship && ag.ship.to) || []; return to.length ? to.slice(0, 3).map(ccName).join(S.sep) + (to.length > 3 ? S.ag.moreDest(to.length - 3) : '') : S.ag.home; };
+
+  /* 粘贴进来的常是一段分享文字：取其中第一个 http(s) 链接，写成只含 ASCII 的形式 */
+  const findLink = text => { const m = String(text || '').match(/https?:\/\/[^\s"'<>，。、）)】」]+/i); if (!m) return null; try { const u = new URL(m[0]); return /^https?:$/.test(u.protocol) && u.hostname.includes('.') ? u.href : null; } catch (e) { return null; } };
+  const platformOfUrl = url => { let h; try { h = new URL(url).hostname.toLowerCase(); } catch (e) { return null; } const ps = CAT.platforms || []; return ps.find(p => p.hosts.some(x => h === x || h.endsWith('.' + x))) || ps[ps.length - 1] || null; };
+  const hostOf = url => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch (e) { return ''; } };
+  /* 卡片与商品页上的来源标记：自有的不标 */
+  const asrBadge = it => it.assurance && it.assurance !== 'own' ? el('span', { class: 'asr asr-' + it.assurance, title: S.src.asrHint[it.assurance] }, S.src.asr[it.assurance], it.source ? el('small', {}, platName(it.source.platform)) : null) : null;
+  const netShort = id => { const c = chainOf(id); return EN ? c.short || c.name : c.shortZh || c.short || c.name; };
+  const prefChain = () => store.get('chain', 8453);
+  const scan = (kind, v, cid) => `${chainOf(cid == null ? prefChain() : cid).explorer}/${kind}/${v}`;
+  const netSeg = (ids, cur, onpick) => el('div', { class: 'seg sm net', role: 'radiogroup', 'aria-label': S.network }, ids.map(id => el('button', { type: 'button', role: 'radio', 'aria-checked': id === cur, class: id === cur ? 'on' : '', onclick: () => onpick(id) }, el('i', { class: 'dot n-' + chainOf(id).key }), netShort(id))));
+  /* 各链的实时读数（规范 §5.11）：服务器每几秒读一次链，页面每 5 秒取一次，每张卡各自跟着更新。
+     读数超过 90 秒没换新，按读不到算 */
+  const LIVE = { by: {}, skew: 0, got: false, subs: new Set(), on: false };
+  const liveTell = () => { for (const f of [...LIVE.subs]) { if (f.el.isConnected) { f.seen = true; f(); } else if (f.seen) LIVE.subs.delete(f); } };
+  function liveStart() {
+    if (LIVE.on) return; LIVE.on = true;
+    const take = d => { LIVE.by = {}; for (const c of d.chains || []) LIVE.by[c.chain] = c; LIVE.skew = (Date.parse(d.now) || Date.now()) - Date.now(); LIVE.got = true; liveTell(); };
+    /* 第一次不等那 5 秒；答不上来也算问过了，卡上从「读取中」换成「暂时读不到」 */
+    fetch(ROOT + 'api/chains/live', { cache: 'no-store' }).then(r => r.ok ? r.json() : { chains: [] }).then(take, () => take({ chains: [] }));
+    watch(() => '/chains/live', take, 5000);
+    setInterval(liveTell, 5000);
+  }
+  const liveSub = (node, fn) => { liveStart(); fn.el = node; LIVE.subs.add(fn); fn(); };
+  const liveAge = r => Math.max(0, Math.round((Date.now() + LIVE.skew - Date.parse(r.at)) / 1000));
+  const liveOf = id => { const r = LIVE.by[id]; return r && liveAge(r) <= 90 ? r : null; };
+  /* 一步的费用：有价源写美元到小数点后六位，没有的写 ETH */
+  const feeText = st => { if (!st) return '—'; if (st.usd != null) return '$' + st.usd; const w = BigInt(st.wei), E = 10n ** 18n; return `${w / E}.${String(w % E).padStart(18, '0').slice(0, 9)} ETH`; };
+  const blockText = ms => ms % 1000 ? (ms / 1000).toFixed(1) : String(ms / 1000);
+  /* 每条链一张小卡：这一方要付的几步各多少美元，以及一笔交易最快多久确认（一个块的间隔）。
+     买家单选（o.cur、o.onpick），卖家多选（o.multi、o.checked；卡里是一个 checkbox，值是链号） */
+  function chainCards(ids, o) {
+    const V = S.lv, keys = o.role === 'seller' ? ['post', 'open', 'claim'] : ['pay', 'confirm'];
+    const wrap = el('div', { class: 'ccards' + (o.multi ? ' multi' : ''), role: o.multi ? 'group' : 'radiogroup', 'aria-label': S.network });
+    const cards = ids.map(id => {
+      const fees = keys.map(k => ({ k, v: el('b', {}, '') }));
+      const meta = el('span', { class: 'cmeta' }), none = el('span', { class: 'cnone' }, V.loading);
+      const rows = el('span', { class: 'cfees', hidden: true }, fees.map(f => el('span', { class: 'cfee', 'data-step': f.k }, el('span', {}, V[f.k]), f.v)), meta);
+      const head = el('span', { class: 'cnet' }, el('i', { class: 'dot n-' + chainOf(id).key }), el('b', {}, netName(id)));
+      /* plain：只给人看的读数（费用页），不是可选项 */
+      const card = o.plain ? el('div', { class: 'ccard plain', 'data-chain': id }, head, rows, none) : o.multi
+        ? el('label', { class: 'ccard', 'data-chain': id }, el('input', { type: 'checkbox', value: id, checked: (o.checked || []).includes(id), onchange: () => o.onchange && o.onchange() }), head, rows, none)
+        : el('button', { type: 'button', class: 'ccard' + (id === o.cur ? ' on' : ''), role: 'radio', 'aria-checked': id === o.cur, 'data-chain': id,
+          onclick: () => { for (const c of cards) { const on = c.id === id; c.card.classList.toggle('on', on); c.card.setAttribute('aria-checked', on); } if (o.onpick) o.onpick(id); } }, head, rows, none);
+      return { id, card, fees, meta, none, rows };
+    });
+    wrap.append(...cards.map(c => c.card));
+    /* 只换文字，不重建节点：正在点的卡不会被换掉 */
+    liveSub(wrap, () => { for (const c of cards) {
+      const r = liveOf(c.id);
+      c.rows.hidden = !r; c.none.hidden = !!r;
+      if (!r) { c.none.textContent = LIVE.got ? V.none : V.loading; continue; }
+      for (const f of c.fees) f.v.textContent = feeText(r.steps[f.k]);
+      c.meta.textContent = V.quick(blockText(r.blockMs));
+    } });
+    return wrap;
+  }
+  const img = (im, w) => ROOT + 'img/' + im.sha256 + (w ? `-${w}.webp` : '.jpg');
+  const imgSha = (sha, w) => ROOT + 'img/' + sha + (w ? `-${w}.webp` : '.jpg');
+  const staged = it => it.phases.length > 1;
+  const fundAvail = (chain, fund) => { const f = STATE.funds && STATE.funds[chain] && STATE.funds[chain][fund]; return f ? Number(f.available) / 1e6 : null; };
+  /* 开一个案，卖家的押金要盖住待命费与诉讼费(行会的报价，随 state.json 给出)：amount 是最小单位的十进制串，交回同单位的 BigInt；没有报价时交回 null */
+  function depositNeed(amount) {
+    const d = STATE.deposit; if (!d) return null;
+    try {
+      const a = BigInt(amount), big = v => BigInt(v || 0);
+      let fee = big(d.feeFixed) + a * BigInt(d.feeBps || 0) / 10000n;
+      if (big(d.feeMin) > 0n && fee < big(d.feeMin)) fee = big(d.feeMin);
+      if (big(d.feeMax) > 0n && fee > big(d.feeMax)) fee = big(d.feeMax);
+      return a * BigInt(d.premiumBps || 0) / 10000n + fee;
+    } catch (e) { return null; }
+  }
+  /* 某条链上这件商品的押金够不够开一个案：true、false；读数或报价缺着时 null */
+  function depositOk(it, chain) {
+    const need = depositNeed(it.phases[0].amount), l = (it.phases[0].listings || []).find(x => x.chain === +chain);
+    const f = l && STATE.funds && STATE.funds[chain] && STATE.funds[chain][l.fund];
+    if (need == null || !f) return null;
+    try { return BigInt(f.available) >= need; } catch (e) { return null; }
+  }
+  /* 可付款的各条链里，有一条够就算够；都读到了且都不够才算不够 */
+  function depositAny(it) {
+    const r = it.chains.map(c => depositOk(it, c));
+    return r.includes(true) ? true : r.length && r.every(x => x === false) ? false : null;
+  }
+  const BRAND = EN ? 'Akhuzan Market' : '圣山市场';
+
+  /* ---------- 接口与会话 ---------- */
+  const session = { get token() { return store.get('session', null); }, account: null };
+  class ApiError extends Error { constructor(code, status, message) { super(message || code); this.code = code; this.status = status; } }
+  async function api(method, path, body, raw) {
+    /* 公开数据的查询不带登录令牌：服务器无从把查的地址与账号连起来 */
+    const open_ = method === 'GET' && /^\/(orders\?|seller\/|config$|health$|accounts\/)/.test(path);
+    const h = {}; const t = open_ ? null : session.token; if (t) h.Authorization = 'Bearer ' + t;
+    let payload;
+    if (raw) { payload = body; h['Content-Type'] = raw; } else if (body !== undefined) { payload = JSON.stringify(body); h['Content-Type'] = 'application/json'; }
+    let r;
+    try { r = await fetch(ROOT + 'api' + path, { method, headers: h, body: payload, cache: 'no-store' }); }
+    catch (e) { throw new ApiError('E_NET', 0); }
+    let j = null; try { j = await r.json(); } catch (e) { }
+    if (!r.ok) {
+      const code = (j && j.error && j.error.code) || 'E_SERVER';
+      if (code === 'E_AUTH' && t) { store.del('session'); session.account = null; paintAccount(); }
+      throw new ApiError(code, r.status, j && j.error && j.error.message);
+    }
+    return j;
+  }
+  const say = e => toast(e && e.code === 'E_RATE' ? S.rate : e && e.code === 'E_AUTH' ? S.needLogin : S.netErr);
+  /* ---------- 账号的记录：看过、收藏、关注、时区。登录后以服务器上那份为准（各设备一致），本机留一份副本供页面直接读；
+     没登录时只存在本机，登录时并入账号。账号选了「自定义排序（本机）」时，看过的东西只留在本机，服务器不存 ---------- */
+  let REC = null, recP;
+  const rankLocal = () => session.token ? !!(REC && REC.local) : !!store.get('rankLocal', false);
+  function applyRecords(r) {
+    REC = r; store.set('recOwner', r.account);
+    store.set('fav', r.fav); store.set('follow', r.follow);
+    if (!r.local) { store.set('seen', r.seen); store.del('hist'); }
+    if (r.tz !== store.get('tz', '')) store.set('tz', r.tz);
+    r.rules ? store.set('rules', r.rules) : store.del('rules');
+    if (r.referredBy) store.set('ref', r.referredBy);
+    return r;
+  }
+  const deviceRecords = local => ({ fav: store.get('fav', []).slice(0, 500), follow: store.get('follow', []).slice(0, 200), seen: local ? [] : store.get('seen', []).slice(0, 60), tz: store.get('tz', ''), rules: store.get('rules', null) ? rulesOf() : null,
+    hist: local ? [] : store.get('hist', []).slice(-200).map(e => ({ c: String(e.c || ''), b: String(e.b || ''), s: String(e.s || ''), t: Number(e.t) || 0, w: e.w === 3 ? 3 : 1 })) });
+  function syncRecords(force) {
+    if (!session.token) { REC = null; recP = null; return Promise.resolve(null); }
+    if (!recP || force) recP = (async () => {
+      let r; try { r = await api('GET', '/me/records'); } catch (e) { return null; }
+      const owner = store.get('recOwner', '');
+      if (owner !== r.account) {
+        if (!owner) {
+          /* 这台设备在登录前攒下的记录：并入账号 */
+          const mine = deviceRecords(r.local);
+          if (mine.fav.length || mine.follow.length || mine.seen.length || mine.hist.length || mine.tz || mine.rules) { try { r = await api('POST', '/me/records/merge', mine); } catch (e) { } }
+        } else { store.del('hist'); store.del('seen'); } /* 上一个账号留在本机的 */
+      }
+      /* 本机记着推广人而账号还没有：记到账号上（只记第一个） */
+      const ref = store.get('ref', '');
+      if (!r.referredBy && isAddr(ref)) { try { r = await api('PUT', '/me/records', { referredBy: ref }); } catch (e) { } }
+      return applyRecords(r);
+    })();
+    return recP;
+  }
+  /* 退出登录：账号的清单不留在这台设备上；只在本机的浏览记录（自定义排序时）留着，等同一个账号回来 */
+  function dropRecords() {
+    const local = !!(REC && REC.local);
+    store.del('fav'); store.del('follow'); store.del('rules');
+    if (!local) { store.del('seen'); store.del('hist'); store.del('recOwner'); }
+    REC = null; recP = null;
+  }
+  /* 换排序方式。local 为真：自定义排序（本机），服务器删掉已存的浏览记录；为假：服务器推荐，本机攒下的并回账号 */
+  async function setRankLocal(local) {
+    if (!session.token) { local ? store.set('rankLocal', true) : store.del('rankLocal'); return; }
+    let r = await api('PUT', '/me/records', { local });
+    if (!local) { const mine = deviceRecords(false); if (mine.hist.length || mine.seen.length) r = await api('POST', '/me/records/merge', { hist: mine.hist, seen: mine.seen }); }
+    applyRecords(r);
+  }
+  async function clearHistory() {
+    if (session.token && !rankLocal()) applyRecords(await api('DELETE', '/me/records/hist'));
+    store.set('hist', []); store.set('seen', []);
+  }
+  function setTz(v) { store.set('tz', v); if (session.token) api('PUT', '/me/records', { tz: v }).then(applyRecords, () => toast(S.netErr)); }
+  /* 关注或取消关注一家店铺；交回现在是否关注 */
+  function toggleFollow(address, after) {
+    let f = store.get('follow', []); const on = !f.includes(address);
+    f = on ? [address].concat(f) : f.filter(x => x !== address); store.set('follow', f);
+    toast(on ? S.followOn : S.followOff);
+    if (session.token) api(on ? 'PUT' : 'DELETE', '/me/follow/' + address).then(r => { store.set('follow', r.follow); if (REC) REC.follow = r.follow; },
+      () => { store.set('follow', on ? f.filter(x => x !== address) : [address].concat(f)); toast(S.netErr); if (after) after(); });
+    return on;
+  }
+
+  /* ---------- 我的规则 akhuzan.rules/1（spec/rules.md）：不想看到什么（筛），对卖家与代购的标准（标）。
+     是设置，不是代码：跟着账号同步，可导出、分享、被别人原样采用。页面在这里套用 ---------- */
+  const RULES_FORMAT = 'akhuzan.rules/1', ASSURANCES = ['verifiable', 'recorded', 'sourced', 'own'];
+  /* 把任意来的东西（导入的文件、分享链接、本机存的）收成一份合规的规则，不合规的条目丢掉；根本不是规则就交回 null。
+     收出来的一定过得了服务器的检查（src/rules.rs） */
+  function cleanRules(x) {
+    if (!x || typeof x !== 'object' || x.format !== RULES_FORMAT) return null;
+    const arr = v => Array.isArray(v) ? v : [], uniq = a => [...new Set(a)];
+    const amt = v => { v = Number(v); return Number.isFinite(v) && v > 0 ? Math.min(v, 1e9) : 0; };
+    const cnt = (v, max) => { v = Math.floor(Number(v)); return Number.isFinite(v) && v > 0 ? Math.min(v, max) : 0; };
+    const addrs = v => uniq(arr(v).map(a => String(a).toLowerCase()).filter(a => /^0x[0-9a-f]{40}$/.test(a))).slice(0, 200);
+    const fail = v => v === 'hide' ? 'hide' : 'mark';
+    const i = x.items || {}, s = x.standard || {}, a = x.agents || {}, dm = Math.floor(Number(a.disputesMax));
+    return { format: RULES_FORMAT, name: [...String(x.name || '').replace(/[\u0000-\u001f\u007f-\u009f]/g, '').trim()].slice(0, 40).join('').trim(),
+      items: { hideSellers: addrs(i.hideSellers), hideCategories: uniq(arr(i.hideCategories).map(String).filter(c => /^[a-z0-9_-]{1,32}(\/[a-z0-9_-]{1,32})?$/.test(c))).slice(0, 100),
+        chains: uniq(arr(i.chains).map(Number).filter(n => Number.isInteger(n) && n > 0)).sort((p, q) => p - q).slice(0, 20),
+        delivery: ['physical', 'digital'].includes(i.delivery) ? i.delivery : '', priceMax: amt(i.priceMax), assurance: uniq(arr(i.assurance).filter(k => ASSURANCES.includes(k))) },
+      standard: { depositMin: amt(s.depositMin), completedMin: cnt(s.completedMin, 1e6), noDisputes: !!s.noDisputes, sinceDays: cnt(s.sinceDays, 36500), bound: !!s.bound, onFail: fail(s.onFail) },
+      agents: { hide: addrs(a.hide), depositMin: amt(a.depositMin), completedMin: cnt(a.completedMin, 1e6), disputesMax: a.disputesMax != null && Number.isFinite(dm) && dm >= 0 ? Math.min(dm, 1e6) : -1, sinceDays: cnt(a.sinceDays, 36500), onFail: fail(a.onFail) } };
+  }
+  const RULES0 = cleanRules({ format: RULES_FORMAT });
+  let rulesMemo = [undefined, RULES0];
+  function rulesOf() {
+    let raw = null; try { raw = localStorage.getItem('am.rules'); } catch (e) { }
+    if (raw !== rulesMemo[0]) { let v = null; try { v = cleanRules(JSON.parse(raw)); } catch (e) { } rulesMemo = [raw, v || RULES0]; }
+    return rulesMemo[1];
+  }
+  /* 设了条件没有（名字不算） */
+  const rulesOn = r => JSON.stringify(Object.assign({}, r || rulesOf(), { name: '' })) !== JSON.stringify(RULES0);
+  /* 暂停只管这个标签页：为了看一眼被筛掉的 */
+  const rulesPaused = () => { try { return sessionStorage.getItem('am.rulesOff') === '1'; } catch (e) { return false; } };
+  const pauseRules = on => { try { on ? sessionStorage.setItem('am.rulesOff', '1') : sessionStorage.removeItem('am.rulesOff'); } catch (e) { } };
+  const activeRules = () => rulesPaused() ? RULES0 : rulesOf();
+  /* 换成这一套（null 或没有任何内容即恢复默认）。登录时记到账号上；没记成就说明 */
+  function setRules(r) {
+    const c = r && cleanRules(r), keep = !!c && (rulesOn(c) || !!c.name);
+    keep ? store.set('rules', c) : store.del('rules');
+    if (REC) REC.rules = keep ? c : null;
+    if (!session.token) return Promise.resolve(true);
+    return (keep ? api('PUT', '/me/rules', c) : api('DELETE', '/me/rules')).then(() => true, e => { toast(e.code === 'E_RATE' ? S.rate : S.netErr); return false; });
+  }
+  const depositOf = funds => { const v = Object.entries(funds || {}).map(([c, f]) => fundAvail(c, f)).filter(x => x != null); return v.length ? Math.max(...v) : 0; };
+  const daysSince = iso => { const t = Date.parse(iso); return t ? (Date.now() - t) / 864e5 : 0; };
+  /* 筛：这件商品该不该藏起来 */
+  function itemHidden(it, r) {
+    const i = r.items, s = sellerOf(it), acct = s && shopOf(s).hasAccount ? s.account : null;
+    return i.hideSellers.includes(it.seller) || (!!acct && i.hideSellers.includes(acct))
+      || i.hideCategories.includes(it.category) || i.hideCategories.includes(it.category + '/' + it.sub)
+      || (i.chains.length > 0 && !(it.chains || []).some(c => i.chains.includes(Number(c))))
+      || (!!i.delivery && it.delivery !== i.delivery)
+      || (i.priceMax > 0 && Number(it.price) > i.priceMax)
+      || (i.assurance.length > 0 && !i.assurance.includes(it.assurance));
+  }
+  const stdSet = s => s.depositMin > 0 || s.completedMin > 0 || s.noDisputes || s.sinceDays > 0 || s.bound;
+  /* 标：这位卖家够不够我的标准。没设标准交回 null；够交回空表；不够交回各条原因 */
+  function sellerShort(address, r) {
+    r = r || activeRules(); const st = r.standard; if (!stdSet(st)) return null;
+    const s = sellerOf(address), why = [], W = S.ru.why;
+    if (st.depositMin > 0 && depositOf(s && s.funds) < st.depositMin) why.push(W.deposit(num(st.depositMin)));
+    if (st.completedMin > 0 && ((s && s.completed) || 0) < st.completedMin) why.push(W.completed(st.completedMin));
+    if (st.noDisputes && s && s.disputes && s.disputes.length) why.push(W.disputes);
+    if (st.sinceDays > 0 && daysSince(s && s.since) < st.sinceDays) why.push(W.since(st.sinceDays));
+    if (st.bound && !(s && shopOf(s).hasAccount)) why.push(W.bound);
+    return why;
+  }
+  const agStdSet = a => a.depositMin > 0 || a.completedMin > 0 || a.disputesMax >= 0 || a.sinceDays > 0;
+  function agentShort(ag, r) {
+    r = r || activeRules(); const a = r.agents; if (!agStdSet(a)) return null;
+    const why = [], W = S.ru.why;
+    if (a.depositMin > 0 && depositOf(ag.funds) < a.depositMin) why.push(W.deposit(num(a.depositMin)));
+    if (a.completedMin > 0 && (ag.completed || 0) < a.completedMin) why.push(W.completed(a.completedMin));
+    if (a.disputesMax >= 0 && (ag.disputes || 0) > a.disputesMax) why.push(W.disputesMax(a.disputesMax));
+    if (a.sinceDays > 0 && daysSince(ag.since) < a.sinceDays) why.push(W.agSince(a.sinceDays));
+    return why;
+  }
+  /* 一批商品过一遍规则：留下的，和藏起来几件 */
+  function screen(items) {
+    const r = activeRules(); if (!rulesOn(r)) return { keep: items, hidden: 0 };
+    const strict = r.standard.onFail === 'hide' && stdSet(r.standard);
+    const keep = items.filter(it => !itemHidden(it, r) && !(strict && sellerShort(it.seller, r).length));
+    return { keep, hidden: items.length - keep.length };
+  }
+  function screenAgents(list) {
+    const r = activeRules(); if (!rulesOn(r)) return { keep: list, hidden: 0 };
+    const strict = r.agents.onFail === 'hide' && agStdSet(r.agents);
+    const keep = list.filter(ag => !r.agents.hide.includes(ag.account) && !(strict && agentShort(ag, r).length));
+    return { keep, hidden: list.length - keep.length };
+  }
+  /* 有东西被规则藏起来（或规则暂停着）时的那一行：说清藏了几件，可以看一眼全部，可以去改规则 */
+  function rulesNote(hidden, agents) {
+    const paused = rulesPaused() && rulesOn(rulesOf());
+    if (!hidden && !paused) return null;
+    return el('div', { class: 'rnote' }, el('span', {}, paused ? S.ru.paused : agents ? S.ru.hiddenAg(hidden) : S.ru.hidden(hidden)),
+      el('button', { type: 'button', class: 'linkbtn', onclick: () => { pauseRules(!paused); location.reload(); } }, paused ? S.ru.resume : S.ru.showAll),
+      el('a', { class: 'linkbtn', href: 'me.html#rules' }, S.ru.manage));
+  }
+  /* 标的那个小记号：符合，或没达到（写第一条原因，其余在悬停提示里） */
+  const verdictTag = why => why == null ? null : why.length ? el('span', { class: 'myv no', title: why.join(S.sep) }, S.ru.short(why[0])) : el('span', { class: 'myv ok' }, icon('check', 12), S.ru.pass);
+  /* 屏蔽或取消屏蔽一家店铺（地址是卖家钥，店铺绑定了账号时连账号一起认）、一位代购 */
+  function toggleBlock(kind, address) {
+    const r = JSON.parse(JSON.stringify(rulesOf())), list = kind === 'agent' ? r.agents.hide : r.items.hideSellers, on = !list.includes(address);
+    if (on) list.unshift(address); else list.splice(list.indexOf(address), 1);
+    setRules(r); toast(on ? S.ru.blocked : S.ru.unblocked);
+    return on;
+  }
+  /* 规则写进分享链接的 # 之后（不经过服务器），再读回来 */
+  const rulesToLink = r => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(r)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  function rulesFromLink(s) {
+    try { const b = atob(s.replace(/-/g, '+').replace(/_/g, '/')); return cleanRules(JSON.parse(new TextDecoder().decode(Uint8Array.from(b, ch => ch.charCodeAt(0))))); } catch (e) { return null; }
+  }
+  /* 一套规则说成几句话：导入前给人看的就是这个 */
+  function rulesSummary(r) {
+    const M = S.ru.sum, i = r.items, s = r.standard, a = r.agents, out = [];
+    if (i.hideSellers.length) out.push(M.sellers(i.hideSellers.length));
+    if (i.hideCategories.length) out.push(M.cats(i.hideCategories.length) + S.ru.colon + i.hideCategories.map(c => { const [k, b] = c.split('/'); return b ? `${catName(k)} › ${subName(k, b)}` : catName(k); }).join(S.sep));
+    if (i.chains.length) out.push(M.chains(i.chains.map(netShort).join(S.sep)));
+    if (i.delivery) out.push(M.delivery(i.delivery === 'digital' ? S.digital : S.physical));
+    if (i.priceMax) out.push(M.priceMax(num(i.priceMax)));
+    if (i.assurance.length) out.push(M.assurance(i.assurance.map(k => S.src.asr[k]).join(S.sep)));
+    const st = [s.depositMin ? M.deposit(num(s.depositMin)) : null, s.completedMin ? M.completed(s.completedMin) : null, s.noDisputes ? S.ru.noDisputes : null, s.sinceDays ? M.since(s.sinceDays) : null, s.bound ? S.ru.bound : null].filter(Boolean);
+    if (st.length) out.push(M.std(st.concat(s.onFail === 'hide' ? [M.stdHide] : []).join(S.sep)));
+    if (a.hide.length) out.push(M.agHide(a.hide.length));
+    const at = [a.depositMin ? M.deposit(num(a.depositMin)) : null, a.completedMin ? M.completed(a.completedMin) : null, a.disputesMax >= 0 ? M.disputesMax(a.disputesMax) : null, a.sinceDays ? M.since(a.sinceDays) : null].filter(Boolean);
+    if (at.length) out.push(M.ag(at.concat(a.onFail === 'hide' ? [M.stdHide] : []).join(S.sep)));
+    return out;
+  }
+
+  let meP;
+  function me(force) {
+    if (!session.token) { session.account = null; return Promise.resolve(null); }
+    if (!meP || force) meP = api('GET', '/me').then(a => (session.account = a), () => (session.account = null));
+    return meP;
+  }
+  /* 守着一个公开接口：页面看得见时每隔 ms 问一次，带上次答复的标签；没变化时服务器只答 304，不带正文。
+     path 是函数，交回此刻要问的路径(没有可问的交回 null)；路径变了就从头问。 */
+  function watch(path, onData, ms) {
+    let tag = null, last = null, busy = false, off = false;
+    async function tick() {
+      if (off || busy || document.hidden) return;
+      const p = path(); if (!p) return;
+      if (p !== last) { tag = null; last = p; }
+      busy = true;
+      try {
+        const r = await fetch(ROOT + 'api' + p, { headers: tag ? { 'If-None-Match': tag } : {}, cache: 'no-store' });
+        if (r.status === 200) { const j = await r.json(); if (!off && path() === p) { tag = r.headers.get('ETag'); onData(j); } }
+      } catch (e) { /* 断线时不打扰：下一次再问 */ } finally { busy = false; }
+    }
+    const timer = setInterval(tick, ms || 2000);
+    document.addEventListener('visibilitychange', tick);
+    return { now: tick, stop() { off = true; clearInterval(timer); document.removeEventListener('visibilitychange', tick); } };
+  }
+  /* 一个账号两张脸：店铺资料(店名、头像)是公开的；买东西时用买家昵称，没有头像，不填就是地址的缩写 */
+  const shopProfile = a => a ? { address: a.address, nickname: a.nickname || short(a.address), avatar: a.avatar ? ROOT + a.avatar.replace(/^\//, '') : null } : null;
+  const buyerProfile = a => a ? { address: a.address, nickname: a.buyerNickname || short(a.address), avatar: a.buyerAvatar ? ROOT + a.buyerAvatar.replace(/^\//, '') : null } : null;
+  const myProfile = a => ZONE === 'seller' ? shopProfile(a) : buyerProfile(a);
+
+  /* 助记词的两种窗：看（默认遮住，点「显示」才出明文，复制不必先显示）与填（每格一个词，默认遮住；整组粘贴进任一格会依次分到后面各格；
+     空格或回车跳到下一格，空格里退格回到上一格；离开一格时核对词表，前 4 个字母能定下唯一的词就补全） */
+  const MASK = '••••••';
+  function wordsView(words) {
+    const G = S.lg; let open = false;
+    const cells = words.map((w, i) => el('li', { 'data-n': i + 1 }, el('span', { class: 'w' })));
+    const grid = el('ol', { class: 'words' }, cells);
+    const tog = el('button', { type: 'button', class: 'wtool', onclick: () => { open = !open; paint(); } });
+    const cp = el('button', { type: 'button', class: 'wtool', onclick: e => copyText(words.join(' '), e.currentTarget) }, icon('copy', 15), el('span', {}, S.copy));
+    function paint() {
+      cells.forEach((c, i) => { c.firstChild.textContent = open ? words[i] : MASK; });
+      grid.classList.toggle('masked', !open);
+      tog.replaceChildren(icon(open ? 'eyeoff' : 'eye', 15), el('span', {}, open ? G.conceal : G.reveal)); tog.setAttribute('aria-pressed', String(open));
+    }
+    paint();
+    return el('div', { class: 'wbox' }, el('div', { class: 'wbar' }, el('span', { class: 'wtitle' }, G.words), el('span', { class: 'wtools' }, tog, cp)), grid);
+  }
+  async function wordsInput(idx, onEnter) {
+    const G = S.lg, list = await window.AMKeys.wordList(), known = new Set(list); let open = false;
+    const fix = v => { v = v.trim().toLowerCase(); if (v.length >= 4 && !known.has(v)) { const m = list.filter(w => w.startsWith(v)); if (m.length === 1) return m[0]; } return v; };
+    const ins = idx.map(n => el('input', { class: 'inp sec', type: 'text', autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', 'data-lpignore': 'true', 'data-1p-ignore': 'true', 'aria-label': G.wordN(n + 1) }));
+    const grid = el('ol', { class: 'words wordin' + (idx.length < 3 ? ' two' : '') }, ins.map((x, k) => el('li', { 'data-n': idx[k] + 1 }, x)));
+    const count = el('span', { class: 'wcount' });
+    const mark = x => { x.value = fix(x.value); x.classList.toggle('bad', !!x.value && !known.has(x.value)); };
+    const paintCount = () => { count.textContent = idx.length > 2 ? G.filled(ins.filter(x => x.value.trim()).length, idx.length) : ''; };
+    ins.forEach((x, k) => {
+      x.addEventListener('input', () => {
+        x.classList.remove('bad');
+        if (/\s/.test(x.value)) {
+          const parts = x.value.split(/\s+/).filter(Boolean);
+          let j = k; for (const p of parts) { if (j >= ins.length) break; ins[j].value = p.toLowerCase(); mark(ins[j]); j++; }
+          if (!parts.length) x.value = '';
+          (ins[Math.min(j, ins.length - 1)]).focus();
+        }
+        paintCount();
+      });
+      x.addEventListener('keydown', e => {
+        if (e.key === 'Enter') { e.preventDefault(); mark(x); if (k + 1 < ins.length) ins[k + 1].focus(); else if (onEnter) onEnter(); }
+        else if (e.key === 'Backspace' && !x.value && k > 0) { e.preventDefault(); ins[k - 1].focus(); }
+      });
+      x.addEventListener('blur', () => { mark(x); paintCount(); });
+    });
+    const tog = el('button', { type: 'button', class: 'wtool', onclick: () => { open = !open; paint(); } });
+    const clr = el('button', { type: 'button', class: 'wtool', onclick: () => { ins.forEach(x => { x.value = ''; x.classList.remove('bad'); }); paintCount(); ins[0].focus(); } }, icon('erase', 15), el('span', {}, G.clearW));
+    function paint() {
+      ins.forEach(x => x.classList.toggle('sec', !open));
+      tog.replaceChildren(icon(open ? 'eyeoff' : 'eye', 15), el('span', {}, open ? G.conceal : G.reveal)); tog.setAttribute('aria-pressed', String(open));
+    }
+    paint(); paintCount();
+    return {
+      node: el('div', { class: 'wbox' }, el('div', { class: 'wbar' }, el('span', { class: 'wtitle' }, G.words, count), el('span', { class: 'wtools' }, tog, idx.length > 2 ? clr : null)), grid),
+      /* 交出各格的词；有空格或不在词表里的，抛出指明第几个词的错 */
+      words() {
+        ins.forEach(mark);
+        const k = ins.findIndex(x => !x.value || x.classList.contains('bad'));
+        if (k >= 0) { ins[k].focus(); throw { userMsg: (ins[k].value ? G.badWord : G.emptyWord)(idx[k] + 1) }; }
+        return ins.map(x => x.value);
+      },
+      focus: () => ins[0].focus(),
+    };
+  }
+  /* 登录：让地址签一段话(EIP-4361)。两条路二选一：本站账号（助记词生成的钥，凭用户名与密码登录），或浏览器钱包。 */
+  async function signIn(address, signer) {
+    const ch = await api('POST', '/auth/challenge', { address });
+    const signature = await signer(ch.message);
+    const r = await api('POST', '/auth/login', { address, nonce: ch.nonce, signature });
+    store.set('session', r.token); session.account = r.account; meP = Promise.resolve(r.account); paintAccount();
+    return r.account;
+  }
+  const took = r => { store.set('session', r.token); session.account = r.account; meP = Promise.resolve(r.account); paintAccount(); return r.account; };
+  const userOk = u => /^[a-z0-9][a-z0-9_-]{2,23}$/.test(u);
+  /* 本站账号的钥只在浏览器内存里出现：登录时凭密码从服务器取回密文、解开、签名，用完即弃，不落在本机存储里 */
+  async function vaultKey(username, password) {
+    const K = window.AMKeys, pk = await K.passKeys(username, password);
+    const box = await api('POST', '/auth/vault/open', { username, auth: pk.auth });
+    const entropy = await K.openEntropy(pk.seal, username, box.boxNonce, box.sealed);
+    const key = await K.keyFromWords((await K.entropyToWords(entropy)).join(' '));
+    if (key.address !== box.address) throw new ApiError('E_AUTH', 401);
+    return key;
+  }
+  async function vaultLogin(username, password) { const key = await vaultKey(username, password); return signIn(key.address, m => window.AMKeys.signPersonal(key.priv, m)); }
+  /* 新建（path 为 create）或重设密码（reset）：用密码封好助记词熵交给服务器保管，由钥签名证明是本人 */
+  async function vaultSave(path, key, username, password) {
+    const K = window.AMKeys, pk = await K.passKeys(username, password), box = await K.sealEntropy(pk.seal, username, key.entropy);
+    const ch = await api('POST', '/auth/challenge', { address: key.address });
+    const body = Object.assign({ address: key.address, nonce: ch.nonce, signature: await K.signPersonal(key.priv, ch.message), auth: pk.auth }, box, path === 'create' ? { username } : {});
+    return took(await api('POST', '/auth/vault/' + path, body));
+  }
+  const loginErr = e => e instanceof ApiError ? ({ E_NET: S.netErr, E_RATE: S.rate, E_LOCKED: S.lg.locked, E_TAKEN: S.lg.taken, E_AUTH: S.lg.wrong }[e.code] || S.netErr) : (e && e.userMsg) || S.lg.wrong;
+  function openLogin(then) {
+    const G = S.lg, done = async acct => { sh.close(); await syncRecords(true); if (then) then(acct); else location.reload(); };
+    const body = el('div', { class: 'login' }), err = el('div', { class: 'err' });
+    const fail = m => { err.textContent = m; err.classList.add('on'); };
+    /* 一步里的主按钮：做的时候停用并写「处理中」，出错写在下面 */
+    const act = (label, f) => { const b = el('button', { type: 'button', class: 'btn primary', onclick: async () => { err.classList.remove('on'); const t = b.textContent; b.disabled = true; b.textContent = G.working; try { await f(); } catch (e) { fail(loginErr(e)); } b.disabled = false; b.textContent = t; } }, label); return b; };
+    const field = (label, attrs) => { const i = el('input', Object.assign({ class: 'inp', spellcheck: 'false', autocapitalize: 'off' }, attrs)); return [el('label', {}, label, i), i]; };
+    const passPair = () => { const [l1, p1] = field(G.pass, { type: 'password', autocomplete: 'new-password' }), [l2, p2] = field(G.pass2, { type: 'password', autocomplete: 'new-password' });
+      return { nodes: [l1, l2, el('p', { class: 'hint' }, G.passHint)], value: () => { if (p1.value.length < 8) throw { userMsg: G.ePass }; if (p1.value !== p2.value) throw { userMsg: G.ePass2 }; return p1.value; } }; };
+    const userField = () => { const [l, i] = field(G.user, { autocomplete: 'username', maxlength: 24 }); return { nodes: [l, el('p', { class: 'hint' }, G.userHint)], value: () => { const u = i.value.trim().toLowerCase(); if (!userOk(u)) throw { userMsg: G.eUser }; return u; } }; };
+    const wallet = () => window.ethereum ? el('button', { type: 'button', class: 'opt', onclick: async () => {
+      err.classList.remove('on');
+      try {
+        let accts; try { accts = await window.ethereum.request({ method: 'eth_requestAccounts' }); } catch (e) { throw { userMsg: S.walletDenied }; }
+        const a = accts[0];
+        done(await signIn(a, async m => { try { return await window.ethereum.request({ method: 'personal_sign', params: ['0x' + [...new TextEncoder().encode(m)].map(b => b.toString(16).padStart(2, '0')).join(''), a] }); } catch (e) { throw { userMsg: S.walletDenied }; } }));
+      } catch (e) { fail(loginErr(e)); }
+    } }, el('span', {}, el('b', {}, G.wallet), el('small', {}, G.walletHint)), icon('right', 16)) : el('p', { class: 'hint center' }, G.noWallet);
+    const tabs = mode => el('div', { class: 'seg wide' }, [['in', S.login], ['new', G.create]].map(([k, t]) => el('button', { type: 'button', class: k === mode ? 'on' : '', onclick: () => { if (k !== mode) show(k); } }, t)));
+    const put = (...kids) => { err.classList.remove('on'); body.replaceChildren(...kids, err); };
+    function show(mode) {
+      if (mode === 'in') {
+        const [lu, u] = field(G.user, { autocomplete: 'username', maxlength: 24 }), [lp, p] = field(G.pass, { type: 'password', autocomplete: 'current-password' });
+        const go = act(S.login, async () => { const name = u.value.trim().toLowerCase(); if (!userOk(name) || !p.value) throw { userMsg: G.wrong }; done(await vaultLogin(name, p.value)); });
+        p.addEventListener('keydown', e => { if (e.key === 'Enter') go.click(); });
+        put(tabs('in'), el('div', { class: 'form' }, lu, lp, el('div', { class: 'acts' }, go, el('button', { type: 'button', class: 'linkbtn', onclick: () => show('words') }, G.forgot))),
+          el('div', { class: 'or' }, G.or), wallet());
+      } else if (mode === 'new') newAccount();
+      else recover();
+    }
+    /* 新建账号三步：抄下助记词、验两个词、设用户名与密码 */
+    async function newAccount() {
+      const K = window.AMKeys, entropy = await K.newEntropy(), words = await K.entropyToWords(entropy);
+      const view = wordsView(words);
+      const step2 = async () => {
+        const pick = [...words.keys()].sort(() => Math.random() - 0.5).slice(0, 2).sort((a, b) => a - b);
+        let go; const wi = await wordsInput(pick, () => go.click());
+        go = act(G.next, async () => { if (wi.words().some((w, n) => w !== words[pick[n]])) throw { userMsg: G.eWord }; step3(); });
+        put(tabs('new'), el('div', { class: 'form' }, el('p', { class: 'hint' }, G.checkHint), wi.node,
+          el('div', { class: 'acts' }, go, el('button', { type: 'button', class: 'linkbtn', onclick: step1 }, G.back))));
+        wi.focus();
+      };
+      const step3 = () => {
+        const u = userField(), p = passPair();
+        put(tabs('new'), el('div', { class: 'form' }, u.nodes, p.nodes,
+          el('div', { class: 'acts' }, act(G.create, async () => { const name = u.value(), pw = p.value(); const key = await K.keyFromWords(words.join(' ')); done(await vaultSave('create', key, name, pw)); }))));
+      };
+      const step1 = () => put(tabs('new'), el('p', { class: 'hint' }, G.wordsHint), view,
+        el('div', { class: 'acts' }, el('button', { type: 'button', class: 'btn primary', onclick: step2 }, G.wrote)),
+        el('div', { class: 'or' }, G.or), wallet());
+      step1();
+    }
+    /* 用助记词：推出钥、签名登录。已有用户名的重设密码；没有的（这组词还没在本站设过用户名）补设 */
+    async function recover() {
+      let go; const wi = await wordsInput([...Array(12).keys()], () => go.click());
+      go = act(G.next, async () => {
+          const ws = wi.words();
+          let key; try { key = await window.AMKeys.keyFromWords(ws.join(' ')); } catch (e) { throw { userMsg: G.eWords }; }
+          const acct = await signIn(key.address, m => window.AMKeys.signPersonal(key.priv, m));
+          const u = acct.username ? null : userField(), p = passPair();
+          put(el('div', { class: 'form' }, el('b', {}, acct.username ? G.resetT(acct.username) : G.setT), u ? u.nodes : null, p.nodes,
+            el('div', { class: 'acts' }, act(G.savePass, async () => { const pw = p.value(); done(await vaultSave(acct.username ? 'reset' : 'create', key, acct.username || u.value(), pw)); }))));
+      });
+      put(el('div', { class: 'form' }, el('b', {}, G.recoverT), el('p', { class: 'hint' }, G.recoverHint), wi.node,
+        el('div', { class: 'acts' }, go, el('button', { type: 'button', class: 'linkbtn', onclick: () => show('in') }, G.back))));
+      wi.focus();
+    }
+    show('in');
+    const sh = sheetOf(S.loginT, body);
+  }
+  function needLogin(then) { me().then(a => a ? then(a) : openLogin(then)); }
+  async function logout() { try { await api('POST', '/auth/logout'); } catch (e) { } store.del('session'); session.account = null; meP = null; dropRecords(); toast(S.loggedOut); paintAccount(); }
+
+  /* 举报 */
+  function openReport(kind, target) {
+    needLogin(() => {
+      let reason = 'prohibited';
+      const note = el('textarea', { class: 'ta sm', placeholder: S.reportNote, maxlength: 500, 'aria-label': S.reportNote });
+      const opts = el('div', { class: 'radios' }, ['prohibited', 'mismatch', 'scam', 'other'].map(k => el('label', { class: 'radio' }, el('input', { type: 'radio', name: 'rp', value: k, checked: k === reason, onchange: () => { reason = k; } }), S['rp_' + k])));
+      const go = el('button', { type: 'button', class: 'btn primary', onclick: async () => { go.disabled = true; try { await api('POST', '/reports', { kind, target, reason, note: note.value.trim() || undefined }); sh.close(); toast(S.reported); } catch (e) { go.disabled = false; say(e); } } }, S.report);
+      const sh = sheetOf(S.reportT, el('div', { class: 'form' }, opts, note), go);
+    });
+  }
+
+  /* ---------- 提示词面板 ---------- */
+  function openPrompt(kind, params, opts = {}) {
+    const pre = el('pre', { tabindex: '0', class: 'code' });
+    const render = () => { pre.textContent = window.PROMPTS.make(kind, LANG, params); };
+    const optBox = el('div', { class: 'form' });
+    if (opts.refund) {
+      const inp = el('input', { class: 'inp mono', id: 'refund', placeholder: S.refundPh, spellcheck: 'false', autocomplete: 'off' });
+      inp.value = store.get('refund', '');
+      const err = el('div', { class: 'err' }, S.addrErr);
+      const ok = v => !v || isAddr(v);
+      inp.addEventListener('input', () => { const v = inp.value.trim(); err.classList.toggle('on', !ok(v)); if (ok(v)) { params.refund = v; store.set('refund', v); render(); } });
+      params.refund = ok(inp.value.trim()) ? inp.value.trim() : '';
+      optBox.append(el('label', { for: 'refund' }, S.refund), inp, err);
+    }
+    render();
+    sheetOf(opts.title || S.promptKey, [optBox.childNodes.length ? optBox : null, pre], el('button', { class: 'btn primary copy', type: 'button', onclick: e => copyText(pre.textContent, e.currentTarget, pre) }, S.copy));
+  }
+  /* 要收货地址的：实物商品，以及代购报价（报价不进目录，一律当实物） */
+  const needsAddr = (it, quote) => quote || !it || it.delivery !== 'digital';
+  const promptKey = (onclick, lg) => el('button', { class: 'pk' + (lg ? ' lg' : ''), type: 'button', title: S.promptKey, onclick }, icon('term'), el('span', {}, S.promptKey));
+
+  /* ---------- 顶栏：账号、未读、手机页签、回到顶部、搜索联想 ---------- */
+  function paintAccount() {
+    const a = session.account, slot = $('.nav .acct');
+    if (slot) { slot.replaceChildren(a ? avatarOf(myProfile(a)) : icon('me'), el('span', {}, S.acctMenu)); slot.classList.toggle('in', !!a); }
+    /* 「我的账户」下的小菜单：订单排第一，看订单不必登录 */
+    const menu = $('.acctmenu');
+    if (menu) {
+      const link = (href, label) => el('a', { href }, label);
+      menu.replaceChildren(...[
+        a ? el('div', { class: 'hd' }, myProfile(a).nickname) : null,
+        link('orders.html', S.mOrders), link('me.html#fav', S.favT), link('me.html#seen', S.seenT), link('me.html#account', S.mSettings),
+        el('hr'),
+        a ? el('button', { type: 'button', onclick: () => logout().then(() => location.reload()) }, S.logout)
+          : el('button', { type: 'button', onclick: () => openLogin() }, S.login)].filter(Boolean));
+    }
+    document.dispatchEvent(new CustomEvent('am:account'));
+  }
+  async function paintUnread() {
+    if (!session.token) return $$('.unread').forEach(x => { x.hidden = true; });
+    /* 未读按区分：这一区的数字标在「消息」上，另一区有未读时开关上亮一个点 */
+    try {
+      const u = await api('GET', '/unread'), mine = u[ZONE] || 0, other = ZONE === 'seller' ? 'buyer' : 'seller';
+      $$('.unread').forEach(x => { x.hidden = !mine; x.textContent = mine > 99 ? '99+' : String(mine); });
+      $$('.zdot').forEach(x => { x.hidden = !(x.dataset.z === other && u[other] > 0); });
+    } catch (e) { }
+  }
+  function chrome() {
+    const top = $('.top');
+    if (top) addEventListener('scroll', () => {
+      top.classList.toggle('scrolled', scrollY > 4);
+      /* 小节导航贴到顶栏下面时，两条并成一整块实底：中间不透出滚过去的内容，也不留分隔线 */
+      const nav = $('.subnav:not(.static)');
+      document.body.classList.toggle('navstuck', !!nav && nav.getBoundingClientRect().top <= top.getBoundingClientRect().bottom + 1);
+    }, { passive: true });
+    const tb = $('.tabbar');
+    if (tb) {
+      const cur = ZONE === 'seller' ? { seller: 'items', sell: 'items', sagent: 'agent', sorders: 'orders', messages: 'messages', sshop: 'shop' }[PAGE]
+        : { feed: 'feed', agents: 'agents', agent: 'agents', request: 'agents', category: 'category', list: 'category', item: 'category', shop: 'category', messages: 'messages', orders: 'me', me: 'me' }[PAGE];
+      const tab = (href, k, ic, label, badge) => el('a', { href, class: cur === k ? 'on' : '' }, el('span', { class: 'ti' }, icon(ic), badge ? el('i', { class: 'unread', hidden: true }) : null), el('span', {}, label));
+      if (ZONE === 'seller') tb.replaceChildren(tab('seller.html', 'items', 'grid', S.zItems), tab('seller-agent.html', 'agent', 'link', S.ag.nav), tab('seller-orders.html', 'orders', 'orders', B.tOrders), tab('seller-messages.html', 'messages', 'chat', B.tMsgs, true), tab('seller-shop.html', 'shop', 'shop', S.zShop));
+      else tb.replaceChildren(tab('index.html', 'feed', 'home', B.tFeed), tab('agents.html', 'agents', 'link', S.ag.nav), tab('category.html', 'category', 'grid', S.zItems), tab('messages.html', 'messages', 'chat', B.tMsgs, true), tab('me.html', 'me', 'me', B.tMe));
+    }
+    const lg = $('.langsw'); if (lg) lg.href = lg.getAttribute('href') + location.search + location.hash;
+    const tt = el('button', { class: 'totop', type: 'button', 'aria-label': S.top, title: S.top, html: ICON.upc, onclick: () => scrollTo({ top: 0, behavior: 'smooth' }) });
+    document.body.append(tt);
+    addEventListener('scroll', () => tt.classList.toggle('on', scrollY > 1400), { passive: true });
+    me().then(() => { paintAccount(); paintUnread(); });
+    setInterval(() => { if (!document.hidden) paintUnread(); }, 60000);
+  }
+  function searchBox() {
+    const f = $('.search'); if (!f) return;
+    const inp = $('input', f), box = $('.suggest', f);
+    if (PAGE === 'list' && qs.get('q')) inp.value = qs.get('q');
+    let rows = [], cur = -1, sgSeq = 0, sgTimer;
+    const remember = q => { const r = store.get('qs', []).filter(x => x !== q); r.unshift(q); store.set('qs', r.slice(0, 8)); };
+    f.addEventListener('submit', e => { e.preventDefault(); if (cur >= 0 && rows[cur]) { rows[cur].click(); return; } const q = inp.value.trim(); if (!q) return; remember(q); location.href = 'list.html?q=' + encodeURIComponent(q); });
+    function draw() {
+      const q = inp.value.trim(); cur = -1;
+      const parts = [];
+      if (!q) {
+        const r = store.get('qs', []);
+        if (r.length) parts.push(el('div', { class: 'sg-h' }, el('span', {}, S.recent), el('button', { type: 'button', onmousedown: e => { e.preventDefault(); store.set('qs', []); draw(); } }, S.clear)),
+          el('div', { class: 'sg-chips' }, r.map(x => el('a', { href: 'list.html?q=' + encodeURIComponent(x), class: 'chip' }, x))));
+      } else if (CAT) {
+        const ql = q.toLowerCase(), subs = [];
+        for (const c of CAT.categories) { if (c[LANG].toLowerCase().includes(ql)) subs.push([c, null]); for (const s of c.subs) if (s[LANG].toLowerCase().includes(ql)) subs.push([c, s]); }
+        subs.slice(0, 3).forEach(([c, s]) => parts.push(el('a', { class: 'sg-row', href: `list.html?c=${c.id}` + (s ? `&s=${s.id}` : '') }, el('span', { class: 'ic', html: catIcon(c.id) }), el('span', {}, s ? `${c[LANG]} › ${s[LANG]}` : c[LANG]))));
+        CAT.sellers.filter(s => shopOf(s).nickname.toLowerCase().includes(ql)).slice(0, 2).forEach(s => parts.push(el('a', { class: 'sg-row', href: 'shop.html?s=' + s.address }, icon('shop'), el('span', {}, shopOf(s).nickname))));
+        /* 商品一段由服务器按搜索词给：停手 0.15 秒再问，问的时候又打了字的那一次作废 */
+        const mine = ++sgSeq;
+        clearTimeout(sgTimer);
+        sgTimer = setTimeout(async () => {
+          const hits = await ranked(screen(CAT.items).keep, { query: q, quiet: true });
+          if (mine !== sgSeq || inp.value.trim() !== q) return;
+          hits.slice(0, 6).forEach(it => box.append(el('a', { class: 'sg-row', href: 'item.html?id=' + it.id }, icon('search'), el('span', {}, L(it, 'title')))));
+          box.hidden = !box.children.length; rows = $$('a.sg-row', box);
+        }, 150);
+      }
+      box.replaceChildren(...parts); box.hidden = !parts.length;
+      rows = $$('a.sg-row', box);
+    }
+    inp.addEventListener('focus', () => { loadCatalog().then(draw, () => { }); draw(); });
+    inp.addEventListener('input', draw);
+    inp.addEventListener('blur', () => setTimeout(() => { box.hidden = true; }, 150));
+    inp.addEventListener('keydown', e => {
+      if (e.key === 'Escape') { box.hidden = true; inp.blur(); }
+      if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && rows.length) { e.preventDefault(); cur = (cur + (e.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length; rows.forEach((r, i) => r.classList.toggle('on', i === cur)); }
+    });
+    addEventListener('keydown', e => { if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); inp.focus(); } });
+  }
+
+  /* ---------- 排序：次序由服务器照公开的排序代码算（/api/rank，输入是公开目录与账号的记录）。
+     账号选了「自定义排序（本机）」并在这台设备上填了代码时，推荐流改由那段代码在本机算 ---------- */
+  function logEvent(it, w) {
+    if (session.token && !rankLocal()) {
+      if (w === 1) { const s = store.get('seen', []).filter(x => x !== it.id); s.unshift(it.id); store.set('seen', s.slice(0, 60)); }
+      api('POST', '/me/records/event', { id: it.id, w }).catch(() => { });
+      return;
+    }
+    const h = store.get('hist', []); h.push({ c: it.category, b: it.sub, s: it.seller, t: Date.now(), w }); store.set('hist', h.slice(-200));
+    if (w === 1) { const s = store.get('seen', []).filter(x => x !== it.id); s.unshift(it.id); store.set('seen', s.slice(0, 60)); }
+  }
+  /* 给服务器的那一小部分商品（items 就是整个目录时不必列号） */
+  const idsOf = items => items.length === CAT.items.length ? undefined : items.map(i => i.id);
+  async function ranked(items, o = {}) {
+    if (!items.length) return [];
+    const by = new Map(items.map(i => [i.id, i]));
+    try {
+      const r = await api('POST', '/rank', { ids: idsOf(items), mode: o.mode || 'local', query: o.query || '', lang: LANG });
+      return r.ids.map(id => by.get(id)).filter(Boolean);
+    } catch (e) { if (!o.quiet) toast(S.netErr); return o.query ? [] : items; }
+  }
+  async function similarTo(item, items, n) {
+    items = screen(items).keep;
+    if (!items.length) return [];
+    const by = new Map(items.map(i => [i.id, i]));
+    try { return (await api('POST', '/rank/similar', { id: item.id, ids: idsOf(items), n, lang: LANG })).ids.map(id => by.get(id)).filter(Boolean); }
+    catch (e) { return []; }
+  }
+  /* 自定义排序代码在隔离的 Worker 里跑(rank-sandbox.js：没有网络，读不到页面与本机存储)；它收到的是目录条目的精简形与本机的浏览记录 */
+  const slim = it => ({ id: it.id, seller: it.seller, category: it.category, sub: it.sub, price: Number(it.price), postedAt: it.postedAt, title: L(it, 'title'), words: [catName(it.category), subName(it.category, it.sub), shopOf(sellerOf(it)).nickname, it.title].join(' ') });
+  const ctxOf = o => Object.assign({ mode: 'local', hist: store.get('hist', []), now: Date.now(), day: new Date().toISOString().slice(0, 10), query: '' }, o);
+  let sandboxOk;
+  async function sandboxReady() {
+    if (sandboxOk == null) { try { const r = await fetch(ROOT + 'rank-sandbox.js', { method: 'HEAD', cache: 'no-store' }); sandboxOk = r.ok && /connect-src 'none'/.test(r.headers.get('content-security-policy') || ''); } catch (e) { sandboxOk = false; } }
+    return sandboxOk;
+  }
+  function runCustom(code, items, o) {
+    return new Promise((res, rej) => {
+      let w; const end = (f, v) => { clearTimeout(tm); if (w) w.terminate(); f(v); };
+      const tm = setTimeout(() => end(rej, new Error('timeout')), 2000);
+      try { w = new Worker(ROOT + 'rank-sandbox.js'); } catch (e) { return end(rej, e); }
+      w.onmessage = e => e.data && e.data.ok ? end(res, e.data.ids) : end(rej, new Error((e.data && e.data.error) || 'bad'));
+      w.onerror = e => end(rej, e);
+      w.postMessage({ code, items: items.map(slim), ctx: ctxOf(o) });
+    });
+  }
+  /* 页面用的排序入口。自定义排序开着、这台设备上填了代码、又是推荐模式时，先由服务器按搜索词筛出商品，再交给那段代码排；
+     代码出错或两秒没交回，用服务器给的次序 */
+  async function order(items, o = {}) {
+    /* 先过我的规则（o.all 时不过：正在看的就是某一家店铺），藏起来几件记在交回的那一列上，画的时候说明 */
+    const sc = o.all ? { keep: items, hidden: 0 } : screen(items);
+    const out = await orderOf(sc.keep, o);
+    out.hidden = sc.hidden;
+    return out;
+  }
+  async function orderOf(items, o) {
+    const code = store.get('rankCode', '');
+    if (rankLocal() && code && (!o.mode || o.mode === 'local') && await sandboxReady()) {
+      try {
+        const pool = o.query ? await ranked(items, o) : items;
+        const ids = await runCustom(code, pool, o);
+        const by = new Map(pool.map(i => [i.id, i])), out = [];
+        for (const id of ids) if (by.has(id)) { out.push(by.get(id)); by.delete(id); }
+        return out.concat([...by.values()]);
+      } catch (e) { }
+    }
+    return ranked(items, o);
+  }
+
+  /* ---------- 商品卡片：图在上、占得不多，下面几行字说价格、交付、发货、网络与店铺的底子。一次画一批，滚到底再画下一批 ---------- */
+  function card(it) {
+    const s_ = sellerOf(it), sp = shopOf(s_), im = it.images[0], favs = store.get('fav', []), ph = it.phases[0];
+    const fav = el('button', { class: 'fav' + (favs.includes(it.id) ? ' on' : ''), type: 'button', 'aria-label': S.fav, 'aria-pressed': favs.includes(it.id), html: ICON.heart, onclick: e => { e.preventDefault(); e.stopPropagation(); toggleFav(it, fav); } });
+    const left_ = stockLeft(it), lim = soldOut(it) ? el('span', { class: 'lim out' }, S.soldOut) : left_ != null && left_ <= 5 ? el('span', { class: 'lim' }, S.left(left_)) : null;
+    const how = [staged(it) ? `${S.phases(it.phases.length)}${S.sep}${S.firstIn(dur(ph.deliveryWindow))}` : ph.deliveryWindow ? S.deliverIn(dur(ph.deliveryWindow)) : null,
+      it.delivery === 'digital' ? S.digital : it.ship ? S.ag.sc.abroad : it.source ? S.ag.sc.home : it.shipFrom ? S.fromCity(placeName(it.shipFrom)) : null].filter(Boolean);
+    const nets = (it.chains || []).map(netShort).join(S.comma);
+    const dep = it.chains ? depositAny(it) : null, nd = s_ && s_.disputes ? s_.disputes.length : 0;
+    const base = s_ ? [s_.completed ? S.doneN(s_.completed) : null, s_.completed || nd ? (nd ? S.disputesN(nd) : S.noDisputes) : null].filter(Boolean) : [];
+    return el('a', { class: 'card rise', href: 'item.html?id=' + it.id },
+      el('div', { class: 'ph' }, im ? el('img', { src: im.url || img(im, 480), alt: '', loading: 'lazy', decoding: 'async', width: im.w, height: im.h }) : null, asrBadge(it)),
+      el('div', { class: 'body' },
+        el('h3', {}, L(it, 'title')),
+        el('div', { class: 'pr' }, el('div', { class: 'price' }, el('b', {}, Number(it.price) ? num(it.price) : '—'), el('small', {}, 'USDC')), fav),
+        el('div', { class: 'terms' }, how.join(S.sep)),
+        nets || lim ? el('div', { class: 'terms' }, nets, nets && lim ? S.sep : null, lim) : null,
+        el('div', { class: 'who' }, el('b', {}, sp.nickname)),
+        base.length || dep != null ? el('div', { class: 'who' }, base.join(S.sep), base.length && dep != null ? S.sep : null, dep == null ? null : el('span', { class: dep ? '' : 'short' }, dep ? S.depOk : S.depShort)) : null,
+        verdictTag(sellerShort(it.seller))));
+  }
+  function toggleFav(it, btn) {
+    let f = store.get('fav', []); const on = !f.includes(it.id);
+    f = on ? [it.id].concat(f) : f.filter(x => x !== it.id); store.set('fav', f);
+    const paint = v => { if (btn) { btn.classList.toggle('on', v); btn.setAttribute('aria-pressed', v); } };
+    paint(on);
+    toast(on ? S.favOn : S.favOff);
+    if (session.token) {
+      /* 账号的收藏记在服务器上（收藏那一下的记录也由它写）；没记成就退回去并说明 */
+      api(on ? 'PUT' : 'DELETE', '/me/fav/' + encodeURIComponent(it.id)).then(r => { store.set('fav', r.fav); if (REC) REC.fav = r.fav; },
+        () => { store.set('fav', on ? f.filter(x => x !== it.id) : [it.id].concat(f)); paint(!on); toast(S.netErr); });
+      if (on && rankLocal()) logEvent(it, 3);
+    } else if (on) logEvent(it, 3);
+    return on;
+  }
+  const BATCH = 40;
+  /* host 是 .feed：一行几件由样式按宽度定 */
+  function feedInto(host, items) {
+    host._shown = 0;
+    host._more = () => {
+      const from = host._shown, to = Math.min(items.length, from + BATCH);
+      for (let i = from; i < to; i++) { const c = card(items[i]); c.style.animationDelay = Math.min(i - from, 12) * 20 + 'ms'; host.append(c); }
+      host._shown = to;
+      if (host._sent) host._sent.hidden = to >= items.length;
+    };
+    const note = rulesNote(items.hidden || 0);
+    host.replaceChildren(...(note ? [note] : []));
+    host._more();
+  }
+  function skeleton(host, n = 10) {
+    host.replaceChildren(...Array.from({ length: n }, () => el('div', { class: 'card sk' }, el('div', { class: 'ph' }), el('div', { class: 'body' }, el('i'), el('i', { class: 's' })))));
+  }
+
+  /* 付款：安卓与电脑打开 Eravon；站点是合规的 https 地址时用调起形，付完回到 paid.html */
+  /* 付完回跳时带回这个只存在本机的随机数：别人做的回跳链接没有它，记不进本机订单 */
+  function payToken() {
+    let t = store.get('payToken', '');
+    if (!/^[0-9a-f]{32}$/.test(t)) { t = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join(''); store.set('payToken', t); }
+    return t;
+  }
+  /* count 大于 1 时在调起链接上带件数（&n=）：Eravon 照它一单接一单地下；不认这一项的旧版只下一单 */
+  function payHref(link, itemId, count) {
+    const e = link.split('?e=')[1], n = count > 1 ? '&n=' + count : '';
+    const back = `${location.origin}${location.pathname.replace(/[^/]*$/, '')}paid.html?id=${encodeURIComponent(itemId)}&t=${payToken()}`;
+    const u = new URL(back);
+    const okHost = u.protocol === 'https:' && u.hostname.split('.').length >= 2 && /^[a-z]/i.test(u.hostname.split('.').pop()) && back.length <= 2048;
+    if (!okHost) return n ? `eravon://launch?e=${e}${n}` : link;
+    const b64 = btoa(back).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    return `eravon://launch?e=${e}&back=${b64}${n}`;
+  }
+
+  window.AM = { $, $$, qs, B, PAGE, ROOT, LANG, EN, S, ICON, catIcon, el, icon, short, num, toast, store, isAddr, fmtTime, fmtDate, tzOf, sysTz, tzOffset, tzList, dur, isAndroid, isIOS, isMobile, copyText, avatarOf, crow, emptyState, segOf, sheetOf,
+    loadCatalog, get CAT() { return CAT; }, get PROF() { return PROF; }, get STATE() { return STATE; }, get CONF() { return CONF; }, get PHOTOS() { return PHOTOS; },
+    L, itemOf, sellerOf, shopOf, catOf, catName, subOf, subName, chainOf, netName, netShort, prefChain, scan, netSeg, img, imgSha, staged, fundAvail, depositNeed, depositOk, depositAny, BRAND,
+    platOf, platName, platformOfUrl, findLink, hostOf, asrBadge, loadAgents, rankedAgents, ccName, countries, placeName, places, shipText, scopeOf, capText, needsAddr, avatarRow, avatarBlob, chainCards, liveSub, liveOf, feeText, scopeTag, agentCard, agentView, agentHref, agentUrl, copyAgentLink, agentName, agentProfile, agentRecord, openAgent, pasteBox, pastedReq, get AGENTS() { return AGENTS; },
+    ZONE, session, api, watch, ApiError, say, me, myProfile, shopProfile, buyerProfile, openLogin, needLogin, logout, vaultKey, vaultSave, wordsView, openReport, openPrompt, promptKey, paintAccount, paintUnread,
+    logEvent, ranked, order, similarTo, sandboxReady, runCustom, card, toggleFav, toggleFollow, syncRecords, dropRecords, rankLocal, setRankLocal, clearHistory, setTz, get REC() { return REC; },
+    RULES_FORMAT, ASSURANCES, cleanRules, rulesOf, rulesOn, rulesPaused, setRules, screen, sellerShort, agentShort, rulesNote, verdictTag, toggleBlock, rulesToLink, rulesFromLink, rulesSummary, itemHidden, feedInto, skeleton, payHref, payToken, stockLeft, soldOut, get STOCK() { return STOCK; }, set STOCK(v) { STOCK = v; } };
+  chrome(); searchBox();
+})();

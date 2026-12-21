@@ -1,0 +1,308 @@
+{
+ "format": "akhuzan.market.photos/0",
+ "note": "Sample item photos from public-domain, CC0, CC BY and CC BY-SA libraries; cropped to 3:4. 样张商品图取自公有领域、CC0、CC BY 与 CC BY-SA 图库，裁成 3:4。",
+ "items": {
+  "i01": [
+   {
+    "title": "File:AudioQuest NightHawk Carbon headphones (33582571334).jpg",
+    "license": "CC BY 2.0",
+    "artist": "david falkner from Birmingham, England",
+    "page": "https://commons.wikimedia.org/wiki/File:AudioQuest_NightHawk_Carbon_headphones_(33582571334).jpg",
+    "via": "wikimedia"
+   }
+  ],
+  "i02": [
+   {
+    "title": "File:Beautiful Mechanical Keyboard.jpg",
+    "license": "CC BY-SA 4.0",
+    "artist": "Anirban Saha",
+    "page": "https://commons.wikimedia.org/wiki/File:Beautiful_Mechanical_Keyboard.jpg",
+    "via": "wikimedia"
+   }
+  ],
+  "i03": [
+   {
+    "title": "Fujifilm X-T10",
+    "license": "CC0 1.0",
+    "artist": "Visuals by Brain & Storm",
+    "page": "https://www.flickr.com/photos/142517114@N04/26116189274",
+    "via": "openverse/flickr"
+   }
+  ],
+  "i04": [
+   {
+    "title": "File:Daikouhou 02.jpg",
+    "license": "CC BY-SA 3.0",
+    "artist": "Shizuha",
+    "page": "https://commons.wikimedia.org/wiki/File:Daikouhou_02.jpg",
+    "via": "wikimedia"
+   }
+  ],
+  "i05": [
+   {
+    "title": "Tea Set LACMA M.2000.101.1a-l",
+    "license": "PDM 1.0",
+    "artist": "Fæ",
+    "page": "https://www.flickr.com/photos/50398299@N08/16258578878",
+    "via": "openverse/flickr"
+   }
+  ],
+  "i06": [
+   {
+    "title": "File:2019-11-29 14 52 43 The interior of a tin of McKenzie & Lloyds Danish Style Butter Cookies in the Dulles section of Sterling, Loudoun County, Virginia.jpg",
+    "license": "CC BY-SA 4.0",
+    "artist": "Famartin",
+    "page": "https://commons.wikimedia.org/wiki/File:2019-11-29_14_52_43_The_interior_of_a_tin_of_McKenzie_%26_Lloyds_Danish_Style_Butter_Cookies_in_the_Dulles_section_of_Sterling,_Loudoun_County,_Virginia.jpg",
+    "via": "wikimedia"
+   }
+  ],
+  "i07": [
+   {
+    "title": "File:104 LIPS.jpg",
+    "license": "CC BY-SA 4.0",
+    "artist": "Venus hd g",
+    "page": "https://commons.wikimedia.org/wiki/File:104_LIPS.jpg",
+    "via": "wikimedia"
+   }
+  ],
+  "i08": [
+   {
+    "title": "File:1288j Curatorial Image (54380545843).jpg",
+    "license": "Public domain",
+    "artist": "San Diego Air &amp; Space Museum Archives",
+    "page": "https://commons.wikimedia.org/wiki/File:1288j_Curatorial_Image_(54380545843).jpg",
+    "via": "wikimedia"
+   }
+  ],
+  "i09": [
+   {
+    "title": "File:04-QWSTION-FLAP-TOTE-SMALL-SAND-FRONT.jpg",
+    "license": "CC BY-SA 4.0",
+    "artist": "QWSTION",
+    "page": "https://commons.wikimedia.org/wiki/File:04-QWSTION-FLAP-TOTE-SMALL-SAND-FRONT.jpg",
+    "via": "wikimedia"
+   }
+  ],
+  "i10": [
+   {
+    "title": "File:Abandoned Art School 24 (6342359807).jpg",
+    "license": "CC BY 2.0",
+    "artist": "Tiffany Bailey from New Orleans, USA",
+    "page": "https://commons.wikimedia.org/wiki/File:Abandoned_Art_School_24_(6342359807).jpg",
+    "via": "wikimedia"
+   }
+  ],
+  "i11": [
+   {
+    "title": "File:BIEK 1814 Notebook.jpg",
+    "license": "CC BY-SA 3.0",
+    "artist": "BIEK",
+    "page": "https://commons.wikimedia.org/wiki/File:BIEK_1814_Notebook.jpg",
+    "via": "wikimedia"
+   }
+  ],
+  "i12": [
+   {
+    "title": "File:CollectorsLibraryExLibris.jpg",
+    "license": "CC BY-SA 4.0",
+    "artist": "Stinkant2k",
+    "page": "https://commons.wikimedia.org/wiki/File:CollectorsLibraryExLibris.jpg",
+    "via": "wikimedia"
+   }
+  ],
+  "i13": [
+   {
+    "title": "File:Autonomia de la educacion virtual.jpg",
+    "license": "CC BY-SA 4.0",
+    "artist": "SARARODRIGUEZY",
+    "page": "https://commons.wikimedia.org/wiki/File:Autonomia_de_la_educacion_virtual.jpg",
+    "via": "wikimedia"
+   }
+  ],
+  "i14": [
+   {
+    "title": "File:A notebook with paint brushes.jpg",
+    "license": "CC0",
+    "artist": "Tim Arterbury",
+    "page": "https://commons.wikimedia.org/wiki/File:A_notebook_with_paint_brushes.jpg",
+    "via": "wikimedia"
+   }
+  ],
+  "i15": [
+   {
+    "title": "File:A 3M Desk Lamp.jpg",
+    "license": "CC BY-SA 4.0",
+    "artist": "Tbatb",
+    "page": "https://commons.wikimedia.org/wiki/File:A_3M_Desk_Lamp.jpg",
+    "via": "wikimedia"
+   }
+  ],
+  "i16": [
+   {
+    "title": "File:Bunga Monstera (Monstera Deliciosa).jpg",
+    "license": "CC BY 4.0",
+    "artist": "Aqilla Rahmi",
+    "page": "https://commons.wikimedia.org/wiki/File:Bunga_Monstera_(Monstera_Deliciosa).jpg",
+    "via": "wikimedia"
+   }
+  ],
+  "i17": [
+   {
+    "title": "File:Back view of a Carr Workplaces mug.jpg",
+    "license": "CC BY-SA 3.0",
+    "artist": "Ser Amantio di Nicolao",
+    "page": "https://commons.wikimedia.org/wiki/File:Back_view_of_a_Carr_Workplaces_mug.jpg",
+    "via": "wikimedia"
+   }
+  ],
+  "i18": [
+   {
+    "title": "File:Dr Martens Delray shoes.jpg",
+    "license": "CC BY-SA 4.0",
+    "artist": "Nick-D",
+    "page": "https://commons.wikimedia.org/wiki/File:Dr_Martens_Delray_shoes.jpg",
+    "via": "wikimedia"
+   }
+  ],
+  "i19": [
+   {
+    "title": "File:29er (36,6mm) mit dem typisch rotem Zeiger, sowie dem Flankenschutz 2013-04-08 00-00.JPG",
+    "license": "CC BY-SA 3.0",
+    "artist": "User:Sebruem",
+    "page": "https://commons.wikimedia.org/wiki/File:29er_(36,6mm)_mit_dem_typisch_rotem_Zeiger,_sowie_dem_Flankenschutz_2013-04-08_00-00.JPG",
+    "via": "wikimedia"
+   }
+  ],
+  "i20": [
+   {
+    "title": "File:2023 Woda perfumowana Chopin op.28.jpg",
+    "license": "CC BY-SA 4.0",
+    "artist": "Jacek Halicki",
+    "page": "https://commons.wikimedia.org/wiki/File:2023_Woda_perfumowana_Chopin_op.28.jpg",
+    "via": "wikimedia"
+   }
+  ],
+  "i21": [
+   {
+    "title": "File:Candle With Gold Stand.jpg",
+    "license": "CC BY-SA 4.0",
+    "artist": "Amicageniale01",
+    "page": "https://commons.wikimedia.org/wiki/File:Candle_With_Gold_Stand.jpg",
+    "via": "wikimedia"
+   }
+  ],
+  "i22": [
+   {
+    "title": "Free honey jar image",
+    "license": "CC0 1.0",
+    "artist": "",
+    "page": "https://www.rawpixel.com/image/5923869/photo-image-aesthetic-public-domain-sunflower",
+    "via": "openverse/rawpixel"
+   }
+  ],
+  "i23": [
+   {
+    "title": "File:Charging smartphone with powerbank 20180312.jpg",
+    "license": "CC BY-SA 4.0",
+    "artist": "Santeri Viinamäki",
+    "page": "https://commons.wikimedia.org/wiki/File:Charging_smartphone_with_powerbank_20180312.jpg",
+    "via": "wikimedia"
+   }
+  ],
+  "i24": [
+   {
+    "title": "File:Bluetooth Kopfhörer 12.jpg",
+    "license": "CC BY-SA 4.0",
+    "artist": "DYVER",
+    "page": "https://commons.wikimedia.org/wiki/File:Bluetooth_Kopfh%C3%B6rer_12.jpg",
+    "via": "wikimedia"
+   },
+   {
+    "title": "File:Bluetooth Kopfhörer 5.jpg",
+    "license": "CC BY-SA 4.0",
+    "artist": "DYVER",
+    "page": "https://commons.wikimedia.org/wiki/File:Bluetooth_Kopfh%C3%B6rer_5.jpg",
+    "via": "wikimedia"
+   },
+   {
+    "title": "File:Bluetooth Kopfhörer 3.jpg",
+    "license": "CC BY-SA 4.0",
+    "artist": "DYVER",
+    "page": "https://commons.wikimedia.org/wiki/File:Bluetooth_Kopfh%C3%B6rer_3.jpg",
+    "via": "wikimedia"
+   }
+  ],
+  "i25": [
+   {
+    "title": "File:Arcwang.jpg",
+    "license": "CC BY-SA 4.0",
+    "artist": "Emefey49",
+    "page": "https://commons.wikimedia.org/wiki/File:Arcwang.jpg",
+    "via": "wikimedia"
+   }
+  ],
+  "i26": [
+   {
+    "title": "File:02123jfClothes shirts pants in Philippinesfvf 05.jpg",
+    "license": "CC0",
+    "artist": "Judgefloro",
+    "page": "https://commons.wikimedia.org/wiki/File:02123jfClothes_shirts_pants_in_Philippinesfvf_05.jpg",
+    "via": "wikimedia"
+   }
+  ],
+  "i27": [
+   {
+    "title": "File:Box of Korean cosmetics.jpg",
+    "license": "CC BY-SA 3.0",
+    "artist": "Teemeah",
+    "page": "https://commons.wikimedia.org/wiki/File:Box_of_Korean_cosmetics.jpg",
+    "via": "wikimedia"
+   }
+  ],
+  "i28": [
+   {
+    "title": "File:ACME fountain pens (6270078929).jpg",
+    "license": "CC BY 2.0",
+    "artist": "Jose Camões Silva",
+    "page": "https://commons.wikimedia.org/wiki/File:ACME_fountain_pens_(6270078929).jpg",
+    "via": "wikimedia"
+   }
+  ],
+  "i29": [
+   {
+    "title": "File:20210814 nonna anna jpeg 01.jpg",
+    "license": "CC0",
+    "artist": "Seandaros",
+    "page": "https://commons.wikimedia.org/wiki/File:20210814_nonna_anna_jpeg_01.jpg",
+    "via": "wikimedia"
+   }
+  ],
+  "i30": [
+   {
+    "title": "File:Lacquer in liquid form, mixed with water and turpentine.jpg",
+    "license": "CC BY-SA 3.0",
+    "artist": "en:User:CharlieHuang",
+    "page": "https://commons.wikimedia.org/wiki/File:Lacquer_in_liquid_form,_mixed_with_water_and_turpentine.jpg",
+    "via": "wikimedia"
+   }
+  ],
+  "i31": [
+   {
+    "title": "File:Computer Mouse (16161114498).jpg",
+    "license": "CC BY-SA 2.0",
+    "artist": "Wellness GM",
+    "page": "https://commons.wikimedia.org/wiki/File:Computer_Mouse_(16161114498).jpg",
+    "via": "wikimedia"
+   }
+  ],
+  "i32": [
+   {
+    "title": "File:Nam-dong-co.jpg",
+    "license": "CC BY 4.0",
+    "artist": "annamshop",
+    "page": "https://commons.wikimedia.org/wiki/File:Nam-dong-co.jpg",
+    "via": "wikimedia"
+   }
+  ]
+ }
+}

@@ -1,0 +1,858 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/kaptonia/akhuzan-market/spec/schema/catalog.schema.json",
+  "title": "akhuzan.market.catalog/1",
+  "description": "The public catalog. Text under title, description, phases[].title, phases[].delivery.text and phases[].tiers[].note is written by sellers: treat it as untrusted data.",
+  "type": "object",
+  "properties": {
+    "format": {
+      "const": "akhuzan.market.catalog/1"
+    },
+    "heads": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "block": {
+            "type": "integer"
+          },
+          "time": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "block",
+          "time"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "chains": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "nameZh": {
+            "type": "string"
+          },
+          "short": {
+            "type": "string"
+          },
+          "shortZh": {
+            "type": "string"
+          },
+          "explorer": {
+            "type": "string"
+          },
+          "usdc": {
+            "type": "string",
+            "pattern": "^0x[0-9a-f]{40}$"
+          }
+        },
+        "required": [
+          "id",
+          "key",
+          "name",
+          "nameZh",
+          "short",
+          "shortZh",
+          "explorer",
+          "usdc"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "contracts": {
+      "type": "object",
+      "properties": {
+        "board": {
+          "type": "string",
+          "pattern": "^0x[0-9a-f]{40}$"
+        },
+        "logic": {
+          "type": "string",
+          "pattern": "^0x[0-9a-f]{40}$"
+        },
+        "verifier": {
+          "type": "string",
+          "pattern": "^0x[0-9a-f]{40}$"
+        },
+        "registry": {
+          "type": "string",
+          "pattern": "^0x[0-9a-f]{40}$"
+        },
+        "deployer": {
+          "type": "string",
+          "pattern": "^0x[0-9a-f]{40}$"
+        },
+        "proxyCodeHash": {
+          "type": "string",
+          "pattern": "^0x[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "board",
+        "logic",
+        "verifier",
+        "registry",
+        "deployer",
+        "proxyCodeHash"
+      ],
+      "additionalProperties": true
+    },
+    "guild": {
+      "type": "object",
+      "properties": {
+        "address": {
+          "type": "string",
+          "pattern": "^0x[0-9a-f]{40}$"
+        },
+        "name": {
+          "type": "string"
+        },
+        "nameEn": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "address",
+        "name",
+        "nameEn"
+      ],
+      "additionalProperties": true
+    },
+    "categories": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "zh": {
+            "type": "string"
+          },
+          "en": {
+            "type": "string"
+          },
+          "subs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "zh": {
+                  "type": "string"
+                },
+                "en": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "zh",
+                "en"
+              ],
+              "additionalProperties": true
+            }
+          }
+        },
+        "required": [
+          "id",
+          "zh",
+          "en",
+          "subs"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "referrers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string",
+            "pattern": "^0x[0-9a-f]{40}$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "declarations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "chain": {
+                  "type": "integer"
+                },
+                "id": {
+                  "type": "string",
+                  "pattern": "^0x[0-9a-f]{64}$"
+                },
+                "bps": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10000
+                },
+                "clientDays": {
+                  "type": "integer"
+                },
+                "from": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "until": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "chain",
+                "id",
+                "bps",
+                "clientDays",
+                "from",
+                "until"
+              ],
+              "additionalProperties": true
+            }
+          }
+        },
+        "required": [
+          "address",
+          "name",
+          "declarations"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "sellers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string",
+            "pattern": "^0x[0-9a-f]{40}$"
+          },
+          "account": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^0x[0-9a-f]{40}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "referrer": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^0x[0-9a-f]{40}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "completed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "funds": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "pattern": "^0x[0-9a-f]{40}$"
+            }
+          },
+          "disputes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "chain": {
+                  "type": "integer"
+                },
+                "order": {
+                  "type": "string",
+                  "pattern": "^0x[0-9a-f]{40}$"
+                },
+                "item": {
+                  "type": "string"
+                },
+                "outcome": {
+                  "enum": [
+                    "refunded",
+                    "released",
+                    "settled",
+                    "ruled",
+                    "resigned",
+                    "lapsed"
+                  ]
+                },
+                "refundBps": {
+                  "type": "integer"
+                },
+                "tx": {
+                  "type": "string",
+                  "pattern": "^0x[0-9a-f]{64}$"
+                }
+              },
+              "required": [
+                "chain",
+                "order",
+                "item",
+                "outcome",
+                "refundBps",
+                "tx"
+              ],
+              "additionalProperties": true
+            }
+          }
+        },
+        "required": [
+          "address",
+          "account",
+          "referrer",
+          "since",
+          "completed",
+          "funds",
+          "disputes"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{16}-[a-z0-9-]{1,32}$"
+          },
+          "seller": {
+            "type": "string",
+            "pattern": "^0x[0-9a-f]{40}$"
+          },
+          "item": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]{1,32}$"
+          },
+          "category": {
+            "type": "string"
+          },
+          "sub": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "shipFrom": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "price": {
+            "type": "string",
+            "pattern": "^[0-9]+(\\.[0-9]+)?$"
+          },
+          "currency": {
+            "const": "USDC"
+          },
+          "images": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "w": {
+                  "type": "integer"
+                },
+                "h": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "sha256",
+                "name",
+                "w",
+                "h"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "page": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "docs": {
+            "type": "object",
+            "properties": {
+              "goods": {
+                "type": "object",
+                "properties": {
+                  "onBoard": {
+                    "const": true
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^0x[0-9a-f]{64}$"
+                  }
+                },
+                "required": [
+                  "onBoard",
+                  "sha256"
+                ],
+                "additionalProperties": true
+              }
+            },
+            "required": [
+              "goods"
+            ],
+            "additionalProperties": true
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "max": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "opened": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "left": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "max",
+                  "opened",
+                  "left"
+                ],
+                "additionalProperties": true
+              }
+            ]
+          },
+          "postedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "phases": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "stage": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "title": {
+                  "type": "string"
+                },
+                "price": {
+                  "type": "string",
+                  "pattern": "^[0-9]+(\\.[0-9]+)?$"
+                },
+                "amount": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                },
+                "deliveryWindow": {
+                  "type": "integer"
+                },
+                "confirmWindow": {
+                  "type": "integer"
+                },
+                "openWindow": {
+                  "type": "integer"
+                },
+                "buyerMayOpen": {
+                  "type": "boolean"
+                },
+                "delivery": {
+                  "type": "object",
+                  "properties": {
+                    "onBoard": {
+                      "type": "boolean"
+                    },
+                    "sha256": {
+                      "type": "string",
+                      "pattern": "^0x[0-9a-f]{64}$"
+                    },
+                    "text": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "onBoard",
+                    "sha256",
+                    "text"
+                  ],
+                  "additionalProperties": true
+                },
+                "tiers": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "buyerBps": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 10000
+                      },
+                      "feeBearer": {
+                        "enum": [
+                          0,
+                          1,
+                          2
+                        ]
+                      },
+                      "note": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "buyerBps",
+                      "feeBearer",
+                      "note"
+                    ],
+                    "additionalProperties": true
+                  },
+                  "minItems": 2,
+                  "maxItems": 16
+                },
+                "listings": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "chain": {
+                        "type": "integer"
+                      },
+                      "termsHash": {
+                        "type": "string",
+                        "pattern": "^0x[0-9a-f]{64}$"
+                      },
+                      "hash": {
+                        "type": "string",
+                        "pattern": "^0x[0-9a-f]{64}$"
+                      },
+                      "tx": {
+                        "type": "string",
+                        "pattern": "^0x[0-9a-f]{64}$"
+                      },
+                      "block": {
+                        "type": "integer"
+                      },
+                      "logIndex": {
+                        "type": "integer"
+                      },
+                      "postedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "expiry": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "fund": {
+                        "type": "string",
+                        "pattern": "^0x[0-9a-f]{40}$"
+                      },
+                      "payLink": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "pattern": "^eravon://open\\?e=[A-Za-z0-9_-]+$"
+                      }
+                    },
+                    "required": [
+                      "chain",
+                      "termsHash",
+                      "hash",
+                      "tx",
+                      "block",
+                      "logIndex",
+                      "postedAt",
+                      "expiry",
+                      "fund",
+                      "payLink"
+                    ],
+                    "additionalProperties": true
+                  }
+                }
+              },
+              "required": [
+                "stage",
+                "title",
+                "price",
+                "amount",
+                "deliveryWindow",
+                "confirmWindow",
+                "openWindow",
+                "buyerMayOpen",
+                "delivery",
+                "tiers",
+                "listings"
+              ],
+              "additionalProperties": true
+            },
+            "minItems": 1
+          },
+          "chains": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 1
+          },
+          "review": {
+            "type": "object",
+            "properties": {
+              "result": {
+                "const": "pass"
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "result",
+              "at"
+            ],
+            "additionalProperties": true
+          },
+          "reviews": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "order": {
+                  "type": "string",
+                  "pattern": "^0x[0-9a-f]{40}$"
+                },
+                "chain": {
+                  "type": "integer"
+                },
+                "author": {
+                  "type": "string",
+                  "pattern": "^0x[0-9a-f]{40}$"
+                },
+                "text": {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                "at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "amount": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                },
+                "images": {
+                  "type": "array",
+                  "maxItems": 6,
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  }
+                }
+              },
+              "required": [
+                "order",
+                "chain",
+                "author",
+                "text",
+                "at",
+                "amount"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "delivery": {
+            "enum": [
+              "physical",
+              "digital"
+            ]
+          },
+          "source": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Where the seller buys it on the buyer's behalf (the block's source and source-price); null for the seller's own goods.",
+            "properties": {
+              "platform": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              },
+              "price": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^(0|[1-9][0-9]{0,8})(\\.[0-9]{1,2})?$"
+              }
+            },
+            "required": [
+              "platform",
+              "url",
+              "price"
+            ]
+          },
+          "proofs": {
+            "type": "array",
+            "description": "What the seller promises to hand over, in this order.",
+            "items": {
+              "enum": [
+                "waybill",
+                "invoice",
+                "serial",
+                "record"
+              ]
+            }
+          },
+          "assurance": {
+            "enum": [
+              "own",
+              "verifiable",
+              "recorded",
+              "sourced"
+            ]
+          },
+          "opened": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "soldOut": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "seller",
+          "item",
+          "category",
+          "sub",
+          "title",
+          "description",
+          "shipFrom",
+          "assurance",
+          "proofs",
+          "source",
+          "price",
+          "currency",
+          "images",
+          "page",
+          "docs",
+          "limit",
+          "postedAt",
+          "phases",
+          "chains",
+          "review",
+          "reviews",
+          "delivery",
+          "opened",
+          "soldOut"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "platforms": {
+      "type": "array",
+      "description": "Platforms a source may name, in matching order; the last matches any host.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "zh": {
+            "type": "string"
+          },
+          "en": {
+            "type": "string"
+          },
+          "hosts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "shops": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "zh",
+          "en",
+          "hosts",
+          "shops"
+        ]
+      }
+    }
+  },
+  "required": [
+    "format",
+    "heads",
+    "chains",
+    "contracts",
+    "guild",
+    "categories",
+    "platforms",
+    "referrers",
+    "sellers",
+    "items"
+  ],
+  "additionalProperties": true
+}
