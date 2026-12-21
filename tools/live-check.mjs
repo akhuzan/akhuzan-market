@@ -157,6 +157,19 @@ try {
   const q = await http('GET', `/api/quotes?ref=${readB.request || convA.request}`);
   ok(q.status === 200 && Array.isArray(q.body.quotes), '按请求编号读报价（链上还没有，答空）');
 
+  step('会话导出为证据');
+  const V = require('../web/verify.js');
+  const signer = (await http('GET', '/api/config')).body.transcriptSigner;
+  const tr = await http('GET', `/api/conversations/${convA.id}/transcript`, { token: B.token });
+  ok(tr.status === 200 && tr.body.signer === signer && tr.body.about.kind === 'request' && tr.body.timeline.some(e => e.type === 'request')
+    && tr.body.timeline.some(e => e.type === 'message' && e.from === 'seller' && e.text === '收到，稍后报价。'), '买家导出整段会话：请求、回复与签名地址');
+  ok((await V.transcript(tr.body, K)).ok === true, '与浏览器同一份 verify.js 核得过');
+  const edited = structuredClone(tr.body); edited.timeline.at(-1).text += '。';
+  ok((await V.transcript(edited, K)).why === 'digest', '改一个字即核不过');
+  ok([403, 404].includes((await http('GET', `/api/conversations/${convA.id}/transcript`, { token: C.token })).status), '旁人导不出');
+  const said = execFileSync('ssh', [HOST, 'f=$(mktemp) && cat > $f && chmod 644 $f && akhuzan-market-admin evidence verify $f; rm -f $f'], { encoding: 'utf8', input: JSON.stringify(tr.body) });
+  ok(said.startsWith('VERIFIED') && !said.includes('稍后报价'), '服务器上的命令行核得过，不印消息');
+
   step('代理令牌与 MCP');
   const tk = await http('POST', '/api/me/tokens', { token: B.token, body: { label: '验收' } });
   ok(tk.status === 200 && /^amk_[0-9a-f]{64}$/.test(tk.body.token), '建一枚代理令牌');
