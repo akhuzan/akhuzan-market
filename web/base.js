@@ -812,20 +812,32 @@
   const scan = (kind, v, cid) => `${chainOf(cid == null ? prefChain() : cid).explorer}/${kind}/${v}`;
   const netSeg = (ids, cur, onpick) => el('div', { class: 'seg sm net', role: 'radiogroup', 'aria-label': S.network }, ids.map(id => el('button', { type: 'button', role: 'radio', 'aria-checked': id === cur, class: id === cur ? 'on' : '', onclick: () => onpick(id) }, el('i', { class: 'dot n-' + chainOf(id).key }), netShort(id))));
   /* 各链的实时读数（规范 §5.11）：服务器每几秒读一次链，页面每 5 秒取一次，每张卡各自跟着更新。
-     读数超过 90 秒没换新，按读不到算 */
+     读数超过 90 秒没换新，按读不到算。上一次取到的读数存在本机：页面一打开先显示它，第一份新读数到了即换上 */
   const LIVE = { by: {}, skew: 0, got: false, subs: new Set(), on: false };
   const liveTell = () => { for (const f of [...LIVE.subs]) { if (f.el.isConnected) { f.seen = true; f(); } else if (f.seen) LIVE.subs.delete(f); } };
   function liveStart() {
     if (LIVE.on) return; LIVE.on = true;
-    const take = d => { LIVE.by = {}; for (const c of d.chains || []) LIVE.by[c.chain] = c; LIVE.skew = (Date.parse(d.now) || Date.now()) - Date.now(); LIVE.got = true; liveTell(); };
+    const kept = store.get('live', null);
+    if (kept && Array.isArray(kept.chains)) for (const c of kept.chains) if (c && c.chain && c.steps) LIVE.by[c.chain] = c;
+    const take = d => {
+      LIVE.by = {}; for (const c of d.chains || []) LIVE.by[c.chain] = c; LIVE.skew = (Date.parse(d.now) || Date.now()) - Date.now(); LIVE.got = true;
+      if ((d.chains || []).length) store.set('live', { chains: d.chains });
+      liveTell();
+    };
     /* 第一次不等那 5 秒；答不上来也算问过了，卡上从「读取中」换成「暂时读不到」 */
     fetch(ROOT + 'api/chains/live', { cache: 'no-store' }).then(r => r.ok ? r.json() : { chains: [] }).then(take, () => take({ chains: [] }));
     watch(() => '/chains/live', take, 5000);
     setInterval(liveTell, 5000);
   }
-  const liveSub = (node, fn) => { liveStart(); fn.el = node; LIVE.subs.add(fn); fn(); };
+  /* 卡片做好时常常还没放进页面，那时到的读数要等它进了页面再画一次，免得空等下一轮 */
+  const liveSub = (node, fn) => {
+    liveStart(); fn.el = node; LIVE.subs.add(fn); fn();
+    let n = 0; const kick = () => { if (node.isConnected) fn(); else if (++n < 300) requestAnimationFrame(kick); };
+    requestAnimationFrame(kick);
+  };
   const liveAge = r => Math.max(0, Math.round((Date.now() + LIVE.skew - Date.parse(r.at)) / 1000));
-  const liveOf = id => { const r = LIVE.by[id]; return r && liveAge(r) <= 90 ? r : null; };
+  /* 第一份新读数到来之前，本机存着的上一次读数照用，不论多旧 */
+  const liveOf = id => { const r = LIVE.by[id]; return r && (!LIVE.got || liveAge(r) <= 90) ? r : null; };
   /* 一步的费用：有价源写美元到小数点后六位，没有的写 ETH */
   const feeText = st => { if (!st) return '—'; if (st.usd != null) return '$' + st.usd; const w = BigInt(st.wei), E = 10n ** 18n; return `${w / E}.${String(w % E).padStart(18, '0').slice(0, 9)} ETH`; };
   const blockText = ms => ms % 1000 ? (ms / 1000).toFixed(1) : String(ms / 1000);

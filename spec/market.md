@@ -290,7 +290,7 @@ Eravon、Galeed、Zikaron 的钥不对任意消息签名，所以不能直接用
 
 `GET /api/chains/live` 交回 `{now, chains:[{chain, at, block, blockMs, gasWei, ethUsd, l1, steps:{<步>:{by, txs, wei, usd}}}]}`：`at` 是读数的时刻，`blockMs` 出块间隔（毫秒），`gasWei` 基础费加小费，`ethUsd` 价源的价（两位小数，没有为 `null`），`l1` 是否含 L1 数据费，`steps` 的键为 `pay`、`confirm`、`post`、`open`、`claim`，`by` 是 `buyer` 或 `seller`，`usd` 没有价源时为 `null`。超过 90 秒没有新读数的链不在答复里。带 `ETag`。`akhuzan-market chains [--json]` 在命令行把每条链读一遍打印出来。价源地址与是否 OP Stack 对链号 1、10、8453、11155111 是内置的，别的链在配置里给 `eth_usd`、`op_stack`。
 
-这些数只是选择旁边的参考，取自谁都能再读一遍的链上公开状态；目录、审核与订单都不依赖它。
+页面把上一次取到的读数存在浏览器里，下次打开先显示它，第一份新读数到了即换上；新读数先于卡片进页面到达时，卡片一进页面就画上。这些数只是选择旁边的参考，取自谁都能再读一遍的链上公开状态；目录、审核与订单都不依赖它。
 
 ### 5.12 账号的记录与排序
 
