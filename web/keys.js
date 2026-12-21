@@ -60,6 +60,19 @@
     const sig = await s.signAsync(keccak256(buf), unhex(priv), { lowS: true });
     return '0x' + sig.r.toString(16).padStart(64, '0') + sig.s.toString(16).padStart(64, '0') + (27 + sig.recovery).toString(16);
   }
+  /* 从 personal_sign 的签名恢复出签名地址(小写)。签名不成形、s 偏高或恢复不出公钥时抛错 */
+  async function recoverPersonal(message, sig) {
+    if (!/^0x[0-9a-fA-F]{130}$/.test(sig)) throw new Error('bad signature');
+    const v = parseInt(sig.slice(130), 16), rec = v >= 27 ? v - 27 : v;
+    if (rec !== 0 && rec !== 1) throw new Error('bad signature');
+    const s = await load(), m = new TextEncoder().encode(message);
+    const pre = new TextEncoder().encode('\x19Ethereum Signed Message:\n' + m.length);
+    const buf = new Uint8Array(pre.length + m.length); buf.set(pre); buf.set(m, pre.length);
+    const S = new s.Signature(BigInt('0x' + sig.slice(2, 66)), BigInt('0x' + sig.slice(66, 130)), rec);
+    if (S.hasHighS()) throw new Error('bad signature');
+    const pub = S.recoverPublicKey(keccak256(buf)).toBytes(false);
+    return '0x' + hex(keccak256(pub.slice(1)).slice(12));
+  }
   /* ---------- 助记词：BIP-39，12 个英文词 = 128 位熵 + 4 位校验 ---------- */
   const subtle = () => (root.crypto || globalThis.crypto).subtle;
   const utf8 = t => new TextEncoder().encode(t);
@@ -121,6 +134,6 @@
     const k = await subtle().importKey('raw', sealKey, 'AES-GCM', false, ['decrypt']);
     return new Uint8Array(await subtle().decrypt({ name: 'AES-GCM', iv: unhex(boxNonce), additionalData: utf8(String(username).trim().toLowerCase()) }, k, unhex(sealed)));
   }
-  root.AMKeys = { generate, fromPriv, signPersonal, checksum, keccak256, hex, unhex, newEntropy, entropyToWords, wordsToEntropy, keyFromWords, wordList: loadWords, passKeys, sealEntropy, openEntropy, PASS_ROUNDS,
+  root.AMKeys = { generate, fromPriv, signPersonal, recoverPersonal, checksum, keccak256, hex, unhex, newEntropy, entropyToWords, wordsToEntropy, keyFromWords, wordList: loadWords, passKeys, sealEntropy, openEntropy, PASS_ROUNDS,
     _use: m => { lib = Promise.resolve(m); }, _words: l => { words = Promise.resolve(l); } };
 })(typeof window !== 'undefined' ? window : globalThis);

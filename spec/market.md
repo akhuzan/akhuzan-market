@@ -219,7 +219,40 @@ Eravon、Galeed、Zikaron 的钥不对任意消息签名，所以不能直接用
 
 买家就一件商品向店铺的账号发起会话；一个（商品、买家账号）一段会话。消息是纯文本，至多 2000 字。服务器用 AES-256-GCM 加密后存库（密钥由服务器密钥经 HKDF-SHA256 派生，附加数据绑定会话号、发送者与时间），库文件泄露读不出内容；会话双方登录后读到明文。运营方持有服务器密钥，可以解密，用于处理举报。
 
-咨询消息不是案内消息：不进 Eravon，不作订单的证据。下单之后的沟通在 Eravon 里进行。
+咨询消息不是案内消息：不进 Eravon。下单之后的沟通在 Eravon 里进行。
+
+**导出为证据。** 会话的任何一方可以把整段会话导出为一份会话记录，在 Eravon 的争议里作为证据上交。`GET /api/conversations/<会话号>/transcript`（要登录，只给会话双方）答一个 JSON 对象：
+
+| 字段 | 内容 |
+| --- | --- |
+| `type` | `akhuzan-market/transcript/1` |
+| `site` | 签发站点的地址 |
+| `conversation` | 会话号 |
+| `about` | `{kind, id}`：`item` 与商品 id，或 `request` 与代购请求的编号 |
+| `buyer`、`seller` | 会话两边的账号地址 |
+| `exportedAt` | 导出时刻 |
+| `timeline` | 按时间排的条目，见下 |
+| `digest`、`signer`、`signature` | 指纹、签名地址、签名 |
+
+`timeline` 的条目有三种，以 `type` 区分：
+
+- `message`：`id`、`from`（`buyer` 或 `seller`）、`at`、`text`。
+- `request`：代购请求，`id`、`from`、`at`、`request`（买家发出的请求，JSON 文本）。
+- `order`：一笔订单，放在它开单的时刻：`chain`、`order`（订单地址）、`termsHash`、`buyer`、`seller`（链上的两个地址）、`amount`、`at`（开单时刻）、`status`（导出时的状态）、`link`。同一秒里消息在前、订单在后。
+
+订单怎样进记录由 `link` 写明：
+
+- `quote`：代购请求的会话。带着这个请求编号、署着这位代购账号的报价，其下开的订单全部列入。
+- `named`：商品的会话。这件商品的订单里，买家地址是买家账号登记过的（§5.6）那些。
+- `given`：商品的会话。导出的一方用 `?order=<订单地址>,…`（至多 20 个）指明的订单；指明的不是这件商品的订单（代购请求的会话里，不是其报价下的订单）时答 400。
+
+记录总是整段会话，不能只导一部分。
+
+**指纹与签名。** 指纹是 SHA-256，输入是下列各值依次拼接，每个值写成 4 字节大端长度加它的 UTF-8 字节，数字写成十进制：`type`、`site`、`conversation`、`about.kind`、`about.id`、`buyer`、`seller`、`exportedAt`、条目数；然后每个条目依次是它的 `type` 与上面列出的各字段，按列出的次序。`digest` 是这个指纹的 `0x` 十六进制。签名是对文本 `akhuzan-market/transcript/1 <digest>` 的 personal_sign（EIP-191，secp256k1，低 s），`signer` 是签名地址。签名钥由服务器密钥经 HKDF-SHA256 派生，只作此用；地址在 `/api/config` 的 `transcriptSigner` 与「公开数据」页公布。
+
+核验一份记录：字段恰好是上面这些（多一个、少一个都不算）；重算的指纹等于 `digest`；从签名恢复出的地址等于 `signer`，且等于站点公布的签名地址。改一个字、少一条、调换次序，指纹都变。核验不问服务器：「公开数据」页在浏览器里验，文件不上传；`akhuzan-market evidence verify <文件> [--signer 0x…]` 离线验，只印结论与概要，不印消息。
+
+服务器不留存导出的文件，也不记谁导出过。记录证明的是这些消息在本站的这段会话里按这个次序出现过，以及所列订单在链上的事实；`named` 与 `given` 两种订单与会话的买家账号是否同一人，记录不作证明。
 
 限额：每个账号每天新开会话至多 30 段，每 10 分钟发消息至多 40 条。
 
@@ -448,7 +481,7 @@ JSON 进出。出错：HTTP 状态码加 `{"error":{"code":"E_…","message":"�
 | 方法与路径 | 登录 | 说明 |
 |---|---|---|
 | `GET /api/health` | | `{ok, version, chains:{<链号>:{head, latest, behind, tip}}}`；`head` 是已沉下去并入库的块，`tip` 是链头层读到的最新块（关着或尚未读到时为 `null`） |
-| `GET /api/config` | | `{siteOrigin, sample, trading, previewUrl, rpc:{<链号>:[网址…]}}`；`rpc` 是供浏览器直接读链的公共节点；`trading` 为 `false` 时本站是预览版（见下）|
+| `GET /api/config` | | `{siteOrigin, sample, trading, previewUrl, transcriptSigner, rpc:{<链号>:[网址…]}}`；`rpc` 是供浏览器直接读链的公共节点；`transcriptSigner` 是会话记录的签名地址（§5.3）；`trading` 为 `false` 时本站是预览版（见下）|
 | `GET /api/chains/live` | | 各链此刻的读数：各步的费用、出块间隔（5.11）|
 | `POST /api/rank` `{ids?, mode?, query?, lang?}` | 可带 | `{now, day, ids}`：商品的次序（5.12，`spec/rank.md`）|
 | `POST /api/rank/similar` `{id, ids?, n?, lang?}` | 可带 | `{now, day, ids}`：相似商品 |
@@ -482,6 +515,7 @@ JSON 进出。出错：HTTP 状态码加 `{"error":{"code":"E_…","message":"�
 | `POST /api/conversations` `{item}` | 是 | 就该商品向店铺账号开会话（已有则交回原来的）`{id}`；店铺没有账号、或账号没绑定这个卖家地址时 `E_FORM`，自己的店铺 `E_FORBIDDEN` |
 | `GET /api/conversations/<id>?after=<消息号>` | 是 | `{id, item, peer, role, messages:[{id, from, text, at}]}`；读即记为已读 |
 | `POST /api/conversations/<id>/messages` `{text}` | 是 | `{id, at}` |
+| `GET /api/conversations/<id>/transcript[?order=<订单地址>,…]` | 是 | 整段会话的记录，带本站签名（§5.3「导出为证据」）；只给会话双方 |
 | `GET /api/unread` | 是 | `{count, buyer, seller}`：未读总数，以及这个账号作为买家、作为店铺各有几条 |
 | `POST /api/reports` `{kind, target, reason, note?}` | 是 | `kind`：`item`、`shop`、`message`、`review`；`reason`：`prohibited`、`mismatch`、`scam`、`other`。`{ok:true}` |
 | `GET /api/orders?buyer=<地址,…>`、`?seller=<地址>` 或 `?order=<订单地址,…>` | | `{now, orders:[…]}`，见下。按订单地址查，用于付款回跳后只知道订单地址的页面：查到后把订单里的买家地址记进本机，此后按买家地址查。答复带 `ETag`（只由订单决定，不含 `now`）；请求带 `If-None-Match` 且相同时答 `304` |
@@ -530,7 +564,7 @@ JSON 进出。出错：HTTP 状态码加 `{"error":{"code":"E_…","message":"�
 
 `fees.html`（「费用」页）写明本站不收费、判官的报价（待命费率与诉讼费率取自 `state.json` 的 `deposit`）、Eravon 合约怎样收押金与分配、争议时诉讼费的去向，并按成交价算一遍三种结局。`promote.html`（「帮助推广」页）见第十二节。
 
-`data.html`（「公开数据」页）分三节：停用名单把 `stops.json` 按原样画成表（全站只此一处列出）；排序代码取自 `/api/rank/source`，显示全文与浏览器对读到的字节算出的 SHA-256；原始文件一节给 `catalog.json` 与 `agents.json` 各一行（格式名、条数、上面那个改动时间、原文链接），不再把内容列一遍，另附目录读到了哪一块与各合约地址。页面不另存一份内容，每次打开都读这几份文件。
+`data.html`（「公开数据」页）分四节：停用名单把 `stops.json` 按原样画成表（全站只此一处列出）；排序代码取自 `/api/rank/source`，显示全文与浏览器对读到的字节算出的 SHA-256；原始文件一节给 `catalog.json` 与 `agents.json` 各一行（格式名、条数、上面那个改动时间、原文链接），不再把内容列一遍，另附目录读到了哪一块与各合约地址；核验会话记录一节列出签名地址，读入一份会话记录在浏览器里验（§5.3），先只显示结论与概要，正文按了才显示。页面不另存一份内容，每次打开都读这几份文件。
 
 **预览版。** 配置里 `trading = false` 时，本站是预览版：首页写明「预览版，将在下一次 Eravon 更新后开放交易」，配置了 `preview_url`（另起一个 `sample = true` 的实例跑样张版）时后面跟一个「进入预览」，按当前语言打开样张版；商品页的付款键换成不可点的「尚未开放交易」，扫码付款、报价卡的付款键、下一期付款、补付其余件数一概不给；MCP 的每个工具结果去掉所有 `payLink`，并带一句 `trading` 说明。浏览、账号、上架、代购请求与会话照常。浏览器读不到 `/api/config` 时按锁着处理，MCP 也一样。这把锁只管本站给出的入口：链上的上架记录是公开的，任何人仍可在 Eravon 里直接据此开案。改成 `true` 并重启即开放交易。
 

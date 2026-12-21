@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """全流程验收：在本机分叉的 Sepolia 上真发一条带市场标记块的上架记录，走完
-登录 → 传图 → 发上公告板 → 待审 → 审核通过 → 进目录 → 核对(与浏览器同一份 verify.js) → MCP 核对 → 咨询 →
+登录 → 传图 → 发上公告板 → 待审 → 审核通过 → 进目录 → 核对(与浏览器同一份 verify.js) → 咨询 → 会话导出为证据 → MCP 核对 →
 中间人注记排队与签发脚本(用一个假的 galeed 代替真的) → 管理口 → 加密备份与恢复 → 链上下架 → 目录里消失。
 
 需要：Foundry 的 anvil 与 cast、node、已构建的 akhuzan-market。分叉出来的链上，公告板与标准合约是真合约，
@@ -268,6 +268,30 @@ console.log(JSON.stringify({{ r, r2 }}));
         ok(th['messages'][-1]['text'] == secret_text and http('GET', '/api/unread', token=tok)[1]['count'] == 0, '店铺账号读到明文，读后未读清零')
         blob = b''.join(open(os.path.join(f'{work}/data', f), 'rb').read() for f in os.listdir(f'{work}/data') if f.startswith('akhuzan-market.db'))
         ok(secret_text.encode() not in blob, '库文件里没有明文')
+
+        step('会话导出为证据：整段记录带本站签名，命令行与浏览器同一份 verify.js 都核得过，改一个字即核不过')
+        st, tr = http('GET', f'/api/conversations/{conv["id"]}/transcript', token=bl['token'])
+        signer = http('GET', '/api/config')[1]['transcriptSigner']
+        ok(st == 200 and tr['signer'] == signer and tr['timeline'][-1]['text'] == secret_text and tr['about'] == {'kind': 'item', 'id': it['id']}, '买家导出：全部消息、商品与签名地址')
+        ok(http('GET', f'/api/conversations/{conv["id"]}/transcript', token=tok)[1]['timeline'] == tr['timeline'], '店铺账号导出的是同一段')
+        ok(http('GET', f'/api/conversations/{conv["id"]}/transcript')[0] == 401, '不登录导不出')
+        json.dump(tr, open(f'{work}/transcript.json', 'w'), ensure_ascii=False, indent=2)
+        edited = json.loads(json.dumps(tr)); edited['timeline'][-1]['text'] += '。'
+        json.dump(edited, open(f'{work}/transcript-edited.json', 'w'), ensure_ascii=False)
+        out = subprocess.run([a.bin, '--config', cfg, 'evidence', 'verify', f'{work}/transcript.json'], capture_output=True, text=True)
+        ok(out.returncode == 0 and out.stdout.startswith('VERIFIED') and secret_text not in out.stdout, '命令行核得过，不印消息')
+        ok(subprocess.run([a.bin, '--config', cfg, 'evidence', 'verify', f'{work}/transcript-edited.json'], capture_output=True).returncode != 0, '改过的文件命令行核不过')
+        open(f'{work}/transcript.mjs', 'w').write(f'''import {{ createRequire }} from 'node:module';
+import {{ readFileSync }} from 'node:fs';
+import * as secp from '{REPO}/web/vendor/noble-secp256k1.js';
+const require = createRequire(import.meta.url);
+require('{REPO}/web/keys.js'); const K = globalThis.AMKeys; K._use(secp);
+const V = require('{REPO}/web/verify.js');
+const read = f => JSON.parse(readFileSync('{work}/' + f, 'utf8'));
+console.log(JSON.stringify([await V.transcript(read('transcript.json'), K), await V.transcript(read('transcript-edited.json'), K)]));
+''')
+        v = json.loads(sh('node', f'{work}/transcript.mjs'))
+        ok(v[0] == {'ok': True, 'signer': signer} and v[1] == {'ok': False, 'why': 'digest'}, f'浏览器那份代码结论相同：{v}')
 
         step('MCP：AI 代理经标准输入输出读目录并核对')
         reqs = [{'jsonrpc': '2.0', 'id': 1, 'method': 'initialize', 'params': {'protocolVersion': '2024-11-05', 'capabilities': {}, 'clientInfo': {'name': 'e2e', 'version': '0'}}},

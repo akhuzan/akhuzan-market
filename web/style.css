@@ -1376,6 +1376,26 @@ img.av{object-fit:cover;background:var(--bg2)}
 .promo .fdl{max-width:62ch}
 
 /* 公开数据 · 原始文件：一份文件一块 */
+/* 核验会话记录 */
+.tvdrop{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:14px 0;padding:18px;border:1.5px dashed var(--line);border-radius:14px;color:var(--ink3);font-size:13.5px}
+.tvdrop.over{border-color:var(--accent-line);background:var(--accent-soft)}
+.tvout{display:flex;flex-direction:column;gap:12px}
+.tvres{display:flex;align-items:center;gap:10px;font-size:15px}
+.tvres i{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;flex:none}
+.tvres i svg{width:15px;height:15px}
+.tvres.ok i{background:var(--accent-soft);color:var(--accent-ink)}
+.tvres.bad i,.tvres.warn i{background:var(--warm-soft);color:var(--warm)}
+.tvres.bad b,.tvres.warn b{color:var(--warm)}
+.tvlog{display:flex;flex-direction:column;gap:10px;padding:14px;border:1px solid var(--line2);border-radius:14px;max-width:72ch}
+.tvlog[hidden]{display:none}
+.tvmsg small{display:block;margin-bottom:3px;color:var(--ink3);font-size:12px}
+.tvmsg .b{margin:0;padding:8px 12px;border-radius:12px;background:var(--bg2);font:inherit;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere;width:fit-content;max-width:100%}
+.tvmsg.seller .b{background:var(--accent-soft)}
+.tvmark{display:flex;align-items:center;gap:10px;color:var(--ink3);font-size:12.5px}
+.tvmark::before,.tvmark::after{content:"";flex:1;border-top:1px dashed var(--line)}
+.xlbl{font-size:13px;font-weight:600;color:var(--ink2);padding:6px 2px 2px}
+.xord{display:flex;flex-direction:column;gap:1px;min-width:0}
+.xord small{color:var(--ink3);font-size:12.5px}
 .dfile{padding:16px 0;border-top:1px solid var(--line2);scroll-margin-top:calc(var(--hh) + 60px)}
 .dfile:first-of-type{border-top:0;padding-top:4px}
 .dfile .dhead{display:flex;align-items:baseline;justify-content:space-between;gap:12px}

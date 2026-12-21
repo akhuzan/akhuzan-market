@@ -24,6 +24,29 @@ const m = enc(msg), pre = enc('\x19Ethereum Signed Message:\n' + m.length), buf 
 const S = new secp.Signature(BigInt('0x' + sig.slice(2, 66)), BigInt('0x' + sig.slice(66, 130)), parseInt(sig.slice(130), 16) - 27);
 const pub = S.recoverPublicKey(K.keccak256(buf)).toRawBytes(false);
 assert.strictEqual('0x' + K.hex(K.keccak256(pub.slice(1)).slice(12)), g.address);
+assert.strictEqual(await K.recoverPersonal(msg, sig), g.address);
+await assert.rejects(K.recoverPersonal(msg, '0x1234'));
+/* 会话记录：同一份夹具，服务器的测试(src/transcript.rs)也读它。原样核得过；改一个字、少一条、调次序、换签名者、多一个字段都核不过 */
+{
+  const V = require('../web/verify.js');
+  const fx = () => JSON.parse(readFileSync(new URL('../tests/fixtures/transcript.json', import.meta.url), 'utf8'));
+  const t = fx();
+  assert.strictEqual(await V.transcriptDigest(t), t.digest);
+  assert.deepStrictEqual(await V.transcript(t, K), { ok: true, signer: t.signer });
+  const after = async f => { const x = fx(); f(x); return (await V.transcript(x, K)).why; };
+  assert.strictEqual(await after(x => { x.timeline[2].text = '不包邮。'; }), 'digest');
+  assert.strictEqual(await after(x => { x.timeline.splice(0, 1); }), 'digest');
+  assert.strictEqual(await after(x => { x.timeline.reverse(); }), 'digest');
+  assert.strictEqual(await after(x => { x.exportedAt = '2026-12-22T18:00:00Z'; }), 'digest');
+  assert.strictEqual(await after(x => { x.signer = '0x' + '77'.repeat(20); }), 'signature');
+  assert.strictEqual(await after(x => { x.signature = x.signature.slice(0, -2) + '1c'; }), 'signature');
+  assert.strictEqual(await after(x => { x.note = 'added'; }), 'shape');
+  assert.strictEqual(await after(x => { x.timeline[0].extra = 1; }), 'shape');
+  assert.strictEqual(await after(x => { delete x.timeline[1].link; }), 'shape');
+  assert.strictEqual(await after(x => { x.conversation = '7'; }), 'shape');
+  assert.strictEqual((await V.transcript({}, K)).why, 'shape');
+  assert.strictEqual((await V.transcript(null, K)).why, 'shape');
+}
 /* 助记词：词表的 SHA-256 是 BIP-39 英文表的公开值；全零的熵是 BIP-39 的第一条测试向量 */
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';

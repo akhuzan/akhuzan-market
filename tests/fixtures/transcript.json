@@ -1,0 +1,43 @@
+{
+  "type": "akhuzan-market/transcript/1",
+  "site": "https://market.example",
+  "conversation": 7,
+  "about": {
+    "kind": "item",
+    "id": "0xabc/lamp0001"
+  },
+  "buyer": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+  "seller": "0xc2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2",
+  "exportedAt": "2026-12-21T18:00:00Z",
+  "timeline": [
+    {
+      "type": "message",
+      "id": 1,
+      "from": "buyer",
+      "at": "2026-12-10T14:00:00Z",
+      "text": "包邮吗？\n第二行"
+    },
+    {
+      "type": "order",
+      "chain": 8453,
+      "order": "0xe2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2",
+      "termsHash": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "buyer": "0xd4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "seller": "0xc3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+      "amount": "25000000",
+      "at": "2026-12-10T14:02:00Z",
+      "status": "opened",
+      "link": "given"
+    },
+    {
+      "type": "message",
+      "id": 2,
+      "from": "seller",
+      "at": "2026-12-10T14:05:00Z",
+      "text": "包邮。"
+    }
+  ],
+  "digest": "0x002e06cbfe78869efacddbe105fd5ea88bd23636654c1e2fd6ba612339cccae5",
+  "signer": "0xdb3678c817669f3b297316d3e872dc0720642a0d",
+  "signature": "0x95e4be18ce4a5aa568e00c8c2bde0cc352adabef30b76cc335476090a4f27174565a2ffeafa8e59284fe6ba62aba1489c23577db3ccf94009b2b509a9cb15e351b"
+}

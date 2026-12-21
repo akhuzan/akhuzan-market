@@ -152,6 +152,44 @@
     return { phase, status: p ? p[0] : null, outcome: p ? p[1] : null, balance: bal.answers.length ? Number(BigInt(bal.answers[0])) / 1e6 : null, nodes: st.answers.length };
   }
 
-  const api = { item, balance, order, parseTerms, splitGoods };
+  /* ---------- 会话记录(spec §5.3)：会话双方导出、交给判官的文件 ----------
+     指纹 = SHA-256(各字段依次拼接，每个字段是 4 字节大端长度 + UTF-8 字节)；字段次序固定，见 transcriptFields。
+     签名是对「akhuzan-market/transcript/1 <指纹>」的 personal_sign。文件里多一个字段、少一个字段都不算会话记录。 */
+  const T_KIND = 'akhuzan-market/transcript/1';
+  const T_TOP = ['type', 'site', 'conversation', 'about', 'buyer', 'seller', 'exportedAt', 'timeline', 'digest', 'signer', 'signature'];
+  const T_ENTRY = {
+    message: ['id', 'from', 'at', 'text'], request: ['id', 'from', 'at', 'request'],
+    order: ['chain', 'order', 'termsHash', 'buyer', 'seller', 'amount', 'at', 'status', 'link'],
+  };
+  const T_INT = { conversation: 1, id: 1, chain: 1 };
+  function transcriptFields(t) {
+    const bad = () => { throw new Error('shape'); };
+    const obj = (o, keys) => { if (!o || typeof o !== 'object' || Array.isArray(o)) bad(); const ks = Object.keys(o); if (ks.length !== keys.length || keys.some(k => !(k in o))) bad(); };
+    const val = (o, k, int = T_INT[k]) => { const v = o[k]; if (int ? !(Number.isSafeInteger(v) && v >= 0) : typeof v !== 'string') bad(); return String(v); };
+    obj(t, T_TOP); obj(t.about, ['kind', 'id']); if (!Array.isArray(t.timeline)) bad();
+    const f = [val(t, 'type'), val(t, 'site'), val(t, 'conversation'), val(t.about, 'kind'), val(t.about, 'id', 0), val(t, 'buyer'), val(t, 'seller'), val(t, 'exportedAt'), String(t.timeline.length)];
+    for (const e of t.timeline) {
+      const keys = e && T_ENTRY[e.type]; if (!keys) bad();
+      obj(e, ['type', ...keys]); f.push(e.type, ...keys.map(k => val(e, k)));
+    }
+    val(t, 'digest'); val(t, 'signer'); val(t, 'signature');
+    return f;
+  }
+  async function transcriptDigest(t) {
+    const parts = transcriptFields(t).map(v => new TextEncoder().encode(v));
+    const buf = new Uint8Array(parts.reduce((n, p) => n + 4 + p.length, 0)); let at = 0;
+    for (const p of parts) { new DataView(buf.buffer).setUint32(at, p.length); buf.set(p, at + 4); at += 4 + p.length; }
+    return sha256(buf);
+  }
+  /* 交回 {ok: true, signer} 或 {ok: false, why}：why 是 shape(不是会话记录)、digest(内容被改过)、signature(签名不对) */
+  async function transcript(t, keys) {
+    let d; try { d = await transcriptDigest(t); } catch (e) { return { ok: false, why: 'shape' }; }
+    if (t.type !== T_KIND) return { ok: false, why: 'shape' };
+    if (d !== t.digest) return { ok: false, why: 'digest' };
+    let who; try { who = await (keys || window.AMKeys).recoverPersonal(`${T_KIND} ${t.digest}`, t.signature); } catch (e) { return { ok: false, why: 'signature' }; }
+    return who === t.signer.toLowerCase() ? { ok: true, signer: who } : { ok: false, why: 'signature' };
+  }
+
+  const api = { item, balance, order, parseTerms, splitGoods, transcript, transcriptDigest };
   if (typeof module === 'object' && module.exports) module.exports = api; else window.AMVerify = api;
 })();

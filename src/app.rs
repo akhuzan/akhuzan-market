@@ -48,6 +48,8 @@ pub struct App {
     pub cfg: Config,
     pub store: Arc<Store>,
     pub cipher: MessageCipher,
+    /// Signs conversations exported for the judge (spec §5.3).
+    pub signer: crate::transcript::Signer,
     /// Seals accounts' records (spec §5.12).
     pub records: crate::crypto::RecordCipher,
     /// The published catalog as ranking reads it.
@@ -97,6 +99,7 @@ impl App {
             fees: crate::fees::Fees::open(&cfg),
             market,
             cipher: MessageCipher::new(&cfg.secret),
+            signer: crate::transcript::Signer::new(&cfg.secret)?,
             records: crate::crypto::RecordCipher::new(&cfg.secret),
             rank: Default::default(),
             csp: HeaderValue::from_str(&csp).context("connect_src makes an invalid header")?,

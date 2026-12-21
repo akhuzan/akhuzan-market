@@ -2454,6 +2454,209 @@ async fn adversarial_listings() {
     );
 }
 
+/// A conversation exported for the judge (spec §5.3): the whole of it, signed, with the
+/// orders it is about set into it; the command line checks a file offline and a changed one
+/// fails.
+#[tokio::test]
+async fn transcripts() {
+    let (a, a_url) = start_mock(ALPHA, true).await;
+    let (_b, b_url) = start_mock(BETA, true).await;
+    let srv = start(&a_url, &b_url).await;
+    let (agent, agent_token) = srv.sign_in(81).await;
+    let (buyer, buyer_token) = srv.sign_in(82).await;
+    let (_, stranger_token) = srv.sign_in(83).await;
+    let seller = format!("0x{}", "8e".repeat(20));
+    let authed = |method: reqwest::Method, path: String, token: String, body: Option<Value>| {
+        let (http, base) = (srv.http.clone(), srv.base.clone());
+        async move {
+            let mut r = http.request(method, format!("{base}{path}")).bearer_auth(token);
+            if let Some(b) = body {
+                r = r.json(&b);
+            }
+            let r = r.send().await.unwrap();
+            (r.status().as_u16(), r.json::<Value>().await.unwrap_or(Value::Null))
+        }
+    };
+    let (put, get) = (reqwest::Method::PUT, reqwest::Method::GET);
+    let (_, me) = authed(
+        put.clone(),
+        "/api/me/agent".into(),
+        agent_token.clone(),
+        Some(json!({"platforms": ["jd"], "rule": "标价的 8%", "proofs": ["waybill"]})),
+    )
+    .await;
+    assert!(srv.cli(&["agent", "pass", me["agent"]["key"].as_str().unwrap()]).0);
+    assert_eq!(authed(put.clone(), format!("/api/me/sellers/{seller}"), agent_token.clone(), None).await.0, 200);
+    let signer = srv.get("/api/config").await.1["transcriptSigner"].as_str().unwrap().to_string();
+    assert!(signer.starts_with("0x") && signer.len() == 42, "{signer}");
+
+    // An item of the agent's shop, and a request to the agent.
+    let pic = srv.upload(&agent_token, 12).await["sha256"].as_str().unwrap().to_string();
+    let item = id_of(&seller, "lamp0002");
+    let listed = post_listing(
+        &a,
+        &spec(
+            ALPHA,
+            &seller,
+            &goods(
+                "台灯",
+                "黄铜。",
+                &format!("item lamp0002\ncategory home/tableware\naccount {agent}\nlimit 5"),
+                &[(&pic, "图.jpg")],
+            ),
+        ),
+        101,
+    );
+    set_latest(&a, 103);
+    srv.indexed(103, 100).await;
+    let key = srv.pending_key(&item).await;
+    assert!(srv.cli(&["review", "pass", &key]).0);
+    wait("the lamp", || async { srv.item(&item).is_some() }).await;
+    let jd = "https://item.jd.com/100012043978.html";
+    let (st, made) = srv
+        .post_json(
+            "/api/requests",
+            &buyer_token,
+            json!({"agents": [agent], "links": [jd], "spec": "黑色，1 件", "city": "成都", "note": ""}),
+        )
+        .await;
+    assert_eq!(st, 200, "{made}");
+    let (rid, number) = (made[0]["id"].as_i64().unwrap(), made[0]["ref"].as_str().unwrap().to_string());
+    let say = |id: i64, token: &str, text: &str| {
+        let (path, token, body) = (format!("/api/conversations/{id}/messages"), token.to_string(), json!({"text": text}));
+        let srv = &srv;
+        async move { assert_eq!(srv.post_json(&path, &token, body).await.0, 200) }
+    };
+    say(rid, &agent_token, "明天能下单。\n运费另算。").await;
+    say(rid, &buyer_token, "好。").await;
+
+    // The agent's quote and an order under it; an order of the item, by a buyer key.
+    let q = post_listing(
+        &a,
+        &spec(
+            ALPHA,
+            &seller,
+            &goods(
+                "降噪耳机 黑色",
+                "按链接代购。",
+                &format!(
+                    "item q{}\ncategory electronics/audio\naccount {agent}\nsource jd {jd}\nsource-price 1899\nproof waybill\nlimit 1\nquote {number}",
+                    &number[..8]
+                ),
+                &[],
+            ),
+        ),
+        104,
+    );
+    let (under_quote, of_item) = (format!("0x{}", "f1".repeat(20)), format!("0x{}", "f2".repeat(20)));
+    open_order(&a, &under_quote, &seller, &q.terms_hash, 25_000_000, 105, true);
+    open_order(&a, &of_item, &seller, &listed.terms_hash, 25_000_000, 105, true);
+    set_latest(&a, 108);
+    srv.indexed(108, 100).await;
+    wait("both orders", || async {
+        srv.get(&format!("/api/orders?seller={seller}")).await.1["orders"]
+            .as_array()
+            .is_some_and(|o| o.len() == 2)
+    })
+    .await;
+
+    // The request's conversation: everything said, and the order under its quote.
+    let path = format!("/api/conversations/{rid}/transcript");
+    let (st, t) = authed(get.clone(), path.clone(), buyer_token.clone(), None).await;
+    assert_eq!(st, 200, "{t}");
+    assert_eq!(
+        (t["type"].as_str(), t["signer"].as_str(), t["about"]["kind"].as_str(), t["about"]["id"].as_str()),
+        (
+            Some("akhuzan-market/transcript/1"),
+            Some(signer.as_str()),
+            Some("request"),
+            Some(number.as_str())
+        ),
+        "{t}"
+    );
+    assert_eq!((t["buyer"].as_str(), t["seller"].as_str()), (Some(buyer.as_str()), Some(agent.as_str())));
+    let line = t["timeline"].as_array().unwrap();
+    let kinds: Vec<&str> = line.iter().map(|e| e["type"].as_str().unwrap()).collect();
+    // The mock's blocks are older than the messages, so the order stands first.
+    assert_eq!(kinds, ["order", "request", "message", "message"], "{t}");
+    assert_eq!(
+        (
+            line[0]["order"].as_str(),
+            line[0]["link"].as_str(),
+            line[0]["buyer"].as_str(),
+            line[0]["termsHash"].as_str()
+        ),
+        (Some(under_quote.as_str()), Some("quote"), Some(BUYER), Some(q.terms_hash.as_str())),
+        "{t}"
+    );
+    assert!(line[1]["request"].as_str().unwrap().contains(jd) && line[1]["from"] == "buyer");
+    assert_eq!(
+        (line[2]["from"].as_str(), line[2]["text"].as_str()),
+        (Some("seller"), Some("明天能下单。\n运费另算。"))
+    );
+    // The agent's export holds the same; a third account gets none.
+    let (_, ta) = authed(get.clone(), path.clone(), agent_token.clone(), None).await;
+    assert_eq!(ta["timeline"], t["timeline"]);
+    assert_eq!(authed(get.clone(), path.clone(), stranger_token.clone(), None).await.0, 403);
+    assert_eq!(srv.get(&path).await.0, 401);
+    // An order of the item is not an order of this request.
+    assert_eq!(authed(get.clone(), format!("{path}?order={of_item}"), buyer_token.clone(), None).await.0, 400);
+
+    // The file checks offline; nothing of what was said is printed.
+    let file = srv.dir.path().join("transcript.json");
+    std::fs::write(&file, serde_json::to_string_pretty(&t).unwrap()).unwrap();
+    let (ok, out, err) = srv.cli(&["evidence", "verify", file.to_str().unwrap()]);
+    assert!(
+        ok && out.starts_with("VERIFIED") && out.contains(&under_quote) && !out.contains("运费"),
+        "{out}{err}"
+    );
+    // One character changed, a message taken out, or another site's signer: not verified.
+    let mut edited = t.clone();
+    edited["timeline"][3]["text"] = json!("好的。");
+    std::fs::write(&file, edited.to_string()).unwrap();
+    let (ok, out, _) = srv.cli(&["evidence", "verify", file.to_str().unwrap()]);
+    assert!(!ok && out.starts_with("NOT VERIFIED") && out.contains("changed"), "{out}");
+    let mut cut = t.clone();
+    cut["timeline"].as_array_mut().unwrap().remove(2);
+    std::fs::write(&file, cut.to_string()).unwrap();
+    assert!(!srv.cli(&["evidence", "verify", file.to_str().unwrap()]).0);
+    std::fs::write(&file, t.to_string()).unwrap();
+    let (ok, out, _) = srv.cli(&["evidence", "verify", file.to_str().unwrap(), "--signer", &format!("0x{}", "77".repeat(20))]);
+    assert!(!ok && out.contains("not by"), "{out}");
+    std::fs::write(&file, "{}").unwrap();
+    assert!(!srv.cli(&["evidence", "verify", file.to_str().unwrap()]).0);
+
+    // The item's conversation: an order is in it once the exporting side gives it, or the
+    // buyer's account has named the key that opened it.
+    let (st, conv) = srv.post_json("/api/conversations", &buyer_token, json!({"item": item})).await;
+    assert_eq!(st, 200, "{conv}");
+    let iid = conv["id"].as_i64().unwrap();
+    say(iid, &buyer_token, "灯罩是玻璃的吗？").await;
+    let path = format!("/api/conversations/{iid}/transcript");
+    let orders = |t: &Value| -> Vec<(String, String)> {
+        t["timeline"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|e| e["type"] == "order")
+            .map(|e| (e["order"].as_str().unwrap().to_string(), e["link"].as_str().unwrap().to_string()))
+            .collect()
+    };
+    let (_, t) = authed(get.clone(), path.clone(), agent_token.clone(), None).await;
+    assert_eq!((t["about"]["kind"].as_str(), t["about"]["id"].as_str()), (Some("item"), Some(item.as_str())));
+    assert!(orders(&t).is_empty(), "{t}");
+    let (st, t) = authed(get.clone(), format!("{path}?order={of_item}"), agent_token.clone(), None).await;
+    assert_eq!((st, orders(&t)), (200, vec![(of_item.clone(), "given".to_string())]), "{t}");
+    assert_eq!(
+        authed(get.clone(), format!("{path}?order={under_quote}"), agent_token.clone(), None).await.0,
+        400
+    );
+    assert_eq!(authed(get.clone(), format!("{path}?order=nonsense"), agent_token.clone(), None).await.0, 400);
+    assert_eq!(authed(put, format!("/api/me/buyers/{BUYER}"), buyer_token.clone(), None).await.0, 200);
+    let (_, t) = authed(get, path, agent_token.clone(), None).await;
+    assert_eq!(orders(&t), vec![(of_item.clone(), "named".to_string())], "{t}");
+}
+
 /// Orders show as of the newest block, marked as settling, and follow the chain there:
 /// what a reorganisation takes away is gone with the next read, and nothing of it is stored.
 #[tokio::test]

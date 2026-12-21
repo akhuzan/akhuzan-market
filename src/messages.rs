@@ -44,6 +44,11 @@ fn request_of(text: &str) -> Option<Value> {
     serde_json::from_str(text.strip_prefix(REQUEST_MARK)?).ok()
 }
 
+/// The same, as the JSON text it was stored as.
+pub(crate) fn request_text(text: &str) -> Option<&str> {
+    text.strip_prefix(REQUEST_MARK)
+}
+
 /// The buying agent's account a request with this number went to.
 pub fn request_agent(c: &Connection, r#ref: &str) -> rusqlite::Result<Option<String>> {
     c.query_row("SELECT seller FROM conversations WHERE item = ?", [format!("{REQUEST_ITEM}{}", r#ref)], |r| {
@@ -57,18 +62,23 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/conversations", get(list).post(open))
         .route("/requests", post(request))
         .route("/conversations/{id}", get(read))
+        .route("/conversations/{id}/transcript", get(crate::transcript::export))
         .route("/conversations/{id}/messages", post(send))
         .route("/unread", get(unread))
 }
 
-struct Conversation {
-    id: i64,
-    item: String,
-    buyer: String,
-    seller: String,
+pub(crate) struct Conversation {
+    pub(crate) id: i64,
+    pub(crate) item: String,
+    pub(crate) buyer: String,
+    pub(crate) seller: String,
 }
 
 impl Conversation {
+    /// The number of the buying request it is about, if it is about one.
+    pub(crate) fn request(&self) -> Option<&str> {
+        self.item.strip_prefix(REQUEST_ITEM)
+    }
     fn role(&self, me: &str) -> &'static str {
         if self.buyer == me {
             "buyer"
@@ -85,7 +95,7 @@ impl Conversation {
     }
 }
 
-fn parse_id(id: &str) -> ApiResult<i64> {
+pub(crate) fn parse_id(id: &str) -> ApiResult<i64> {
     id.parse::<i64>()
         .ok()
         .filter(|n| *n > 0)
@@ -93,7 +103,7 @@ fn parse_id(id: &str) -> ApiResult<i64> {
 }
 
 /// The conversation, if `me` is one of its two participants.
-fn load_for(c: &Connection, id: i64, me: &str) -> ApiResult<Conversation> {
+pub(crate) fn load_for(c: &Connection, id: i64, me: &str) -> ApiResult<Conversation> {
     let conv = c
         .query_row("SELECT id, item, buyer, seller FROM conversations WHERE id = ?", [id], |r| {
             Ok(Conversation {
@@ -130,7 +140,7 @@ fn peer_json(c: &Connection, address: &str, peer_is_buyer: bool) -> ApiResult<Va
     })
 }
 
-fn sender_bytes(a: &str) -> ApiResult<[u8; 20]> {
+pub(crate) fn sender_bytes(a: &str) -> ApiResult<[u8; 20]> {
     eth::address_bytes(a).ok_or_else(|| ApiError::from(anyhow::anyhow!("stored sender {a} is malformed")))
 }
 

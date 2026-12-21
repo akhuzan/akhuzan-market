@@ -41,5 +41,6 @@ pub mod rules;
 pub mod statics;
 pub mod stock;
 pub mod tokens;
+pub mod transcript;
 pub mod verify;
 pub mod webpush;

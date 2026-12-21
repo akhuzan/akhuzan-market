@@ -20,6 +20,7 @@ const USAGE: &str =
   referrer      referrers who registered, and the share declarations posted for them (akhuzan-market referrer help)
   backup        encrypted backups: now, list, verify <file>, restore <file> --into <dir>
   verify        re-derive a published catalog from the chains: verify --catalog <file or URL> [--images]
+  evidence      check a conversation exported for the judge, offline: evidence verify <file> [--signer 0x…]
   chains        read every chain once: what the market's steps cost now and the block interval: chains [--json]
   mcp           a read-only MCP server on stdin and stdout for AI agents: mcp --site <base URL> [--rpc <chain id>=<URL>]...
                 (needs no config)
@@ -71,7 +72,7 @@ async fn real_main() -> Result<bool> {
                 return Ok(true);
             }
             "run" | "check" | "version" => cmd = a,
-            "review" | "buyer-review" | "agent" | "stop" | "referrer" | "backup" | "verify" | "mcp" | "notify" | "chains" | "rank" => {
+            "review" | "buyer-review" | "agent" | "stop" | "referrer" | "backup" | "verify" | "evidence" | "mcp" | "notify" | "chains" | "rank" => {
                 cmd = a;
                 rest = args.by_ref().collect();
             }
@@ -104,6 +105,7 @@ async fn real_main() -> Result<bool> {
         "referrer" => akhuzan_market::referrers::run(&cfg, &rest).map(|_| true),
         "notify" => akhuzan_market::notify::run_cli(&cfg, &rest).map(|_| true),
         "backup" => backup::run(&cfg, &rest).map(|_| true),
+        "evidence" => akhuzan_market::transcript::run(&cfg, &rest),
         "chains" => akhuzan_market::fees::run_cli(&cfg, &rest).await,
         "verify" => {
             let (catalog, images) = verify::parse_args(&rest)?;

@@ -723,9 +723,33 @@
       const quotesEl = thread.request ? el('div', { class: 'quotes' }, mineAs === 'buyer' ? el('p', { class: 'hint center' }, G.noQuote) : null) : null;
       if (thread.request) quoteWatch = A.watch(() => '/quotes?ref=' + thread.request, d => { const stick = log.scrollHeight - log.scrollTop - log.clientHeight < 80; quotesEl.replaceChildren(d.quotes.length ? d.quotes.map(quoteCard) : mineAs === 'buyer' ? el('p', { class: 'hint center' }, G.noQuote) : null); if (stick) log.scrollTop = log.scrollHeight; }, 2000);
       if (quotesEl) log.append(quotesEl);
+      /* 导出为证据：整段会话，带本站签名。代购请求的订单由服务器按报价放进去；商品会话列出这件商品上自己这边的订单，勾选的标进记录 */
+      const exportConv = async () => {
+        const T = S.tr; let cands = [];
+        if (!thread.request && !A.CAT.sample) {
+          try {
+            const addrs = mineAs === 'buyer' ? store.get('buyers', []) : (acct.sellers || []);
+            if (addrs.length) cands = (await A.api('GET', `/orders?${mineAs}=` + addrs.join(','))).orders.filter(o => o.item === thread.item && !o.quote).slice(0, 20);
+          } catch (e) { }
+        }
+        const picked = new Set(mineAs === 'buyer' ? cands.map(o => o.order) : []);
+        const rows = cands.map(o => el('label', { class: 'radio' }, el('input', { type: 'checkbox', checked: picked.has(o.order), onchange: e => { if (e.target.checked) picked.add(o.order); else picked.delete(o.order); } }),
+          el('span', { class: 'xord' }, el('span', { class: 'mono' }, short(o.order)), el('small', {}, T.orderLine(fmtTime(o.events[0].at), num(o.price), S.st[o.status] || o.status)))));
+        const go = el('button', { type: 'button', class: 'btn primary', onclick: async () => {
+          go.disabled = true;
+          try {
+            const t = await A.api('GET', `/conversations/${id}/transcript` + (picked.size ? '?order=' + [...picked].join(',') : ''));
+            const a = el('a', { href: URL.createObjectURL(new Blob([JSON.stringify(t, null, 2) + '\n'], { type: 'application/json' })), download: `akhuzan-transcript-${id}-${t.exportedAt.slice(0, 10)}.json` });
+            document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+            sh.close(); toast(T.done);
+          } catch (e) { go.disabled = false; toast(S.netErr); }
+        } }, T.go);
+        const sh = sheetOf(T.exportT, el('div', { class: 'form' }, el('p', { class: 'hint' }, T.exportNote), rows.length ? el('div', { class: 'radios' }, el('b', { class: 'xlbl' }, T.marks), rows) : null), go);
+      };
       const quoteBtn = asked && mineAs === 'seller' ? el('button', { type: 'button', class: 'btn primary sm', onclick: () => { try { sessionStorage.setItem('am.quote', JSON.stringify(Object.assign({ ref: thread.request, conv: id }, asked))); } catch (e) { } location.href = 'sell.html'; } }, G.quote) : null;
       paneEl.replaceChildren(...[
         el('header', { class: 'chead' }, el('a', { class: 'back iconbtn', href: '#', 'aria-label': S.msgs, html: ICON.left }), avatarOf(p), el('b', {}, p.nickname), quoteBtn,
+          el('button', { type: 'button', class: 'iconbtn', id: 'exportconv', 'aria-label': S.tr.exportT, title: S.tr.exportT, html: ICON.save, onclick: exportConv }),
           el('button', { type: 'button', class: 'iconbtn', 'aria-label': S.report, title: S.report, html: ICON.flag, onclick: () => { const m = lastPeer(); if (m) A.openReport('message', `${id}:${m.id}`); else A.openReport('shop', thread.peer.address); } })),
         it || (cv && cv.itemTitle) ? el(it ? 'a' : 'div', { class: 'citem', href: it ? 'item.html?id=' + it.id : null }, (it && it.images[0]) ? el('img', { src: A.img(it.images[0], 480), alt: '' }) : (cv && cv.itemImage ? el('img', { src: imgSha(cv.itemImage, 480), alt: '' }) : null),
           el('span', {}, it ? L(it, 'title') : cv.itemTitle), it ? el('span', { class: 'price' }, el('b', {}, num(it.price)), el('small', {}, 'USDC')) : null) : null,
@@ -1211,6 +1235,38 @@
       td('', A.fmtDate(s.at)));
 
     const C = CAT.contracts || {}, X = v => scan('address', v);
+    /* 核验会话记录：文件在浏览器里读、在浏览器里验，不上传。先只给结论与概要，正文按了才显示 */
+    function verifySec() {
+      const T = S.tr, signer = A.transcriptSigner(), out = el('div', { class: 'tvout' });
+      const utc = s => fmtTime(s);
+      async function check(file) {
+        let t = null; try { t = JSON.parse(await file.text()); } catch (e) { }
+        const r = await window.AMVerify.transcript(t);
+        if (!r.ok) { out.replaceChildren(el('div', { class: 'tvres bad' }, el('i', { html: ICON.x }), el('b', {}, T.bad[r.why]))); return; }
+        const ours = !!signer && r.signer === signer.toLowerCase(), line = t.timeline, orders = line.filter(e => e.type === 'order');
+        const body = el('div', { class: 'tvlog', hidden: true }, line.map(e => e.type === 'order'
+          ? el('div', { class: 'tvmark' }, T.mark(short(e.order), utc(e.at)))
+          : el('div', { class: 'tvmsg ' + e.from }, el('small', {}, `${T.who[e.from] || e.from}${S.sep}${utc(e.at)}`),
+            e.type === 'request' ? el('pre', { class: 'b' }, `${T.reqT}\n${(() => { try { return JSON.stringify(JSON.parse(e.request), null, 1); } catch (x) { return e.request; } })()}`) : el('div', { class: 'b' }, e.text))));
+        const toggle = el('button', { type: 'button', class: 'btn sm', onclick: () => { body.hidden = !body.hidden; toggle.textContent = body.hidden ? T.show : T.hide; } }, T.show);
+        out.replaceChildren(
+          el('div', { class: 'tvres ' + (ours ? 'ok' : 'warn') }, el('i', { html: ours ? ICON.check : ICON.x }), el('b', {}, ours ? T.ok : T.other)),
+          el('div', { class: 'cbox' },
+            crow(T.signerK, r.signer, { copy: r.signer }),
+            crow(T.conv, `#${t.conversation}${S.sep}${T.about[t.about.kind] || t.about.kind} ${t.about.id}`, { mono: false, full: t.about.id }),
+            crow(T.buyer, t.buyer, { copy: t.buyer }), crow(T.seller, t.seller, { copy: t.seller }),
+            crow(T.at, utc(t.exportedAt), { mono: false }), crow(T.count, T.countV(line.length - orders.length), { mono: false }),
+            orders.map(o => crow(T.orders, `${short(o.order)}${S.sep}${netName(o.chain)}${S.sep}${utc(o.at)}${S.sep}${T.link[o.link] || o.link}`, { mono: false, copy: o.order, link: scan('address', o.order, o.chain), full: o.order }))),
+          el('div', { class: 'acts' }, toggle), body);
+      }
+      const input = el('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: () => { if (input.files[0]) check(input.files[0]); input.value = ''; } });
+      const drop = el('div', { class: 'tvdrop', id: 'tvdrop' }, el('button', { type: 'button', class: 'btn', onclick: () => input.click() }, T.pick), el('span', {}, T.drop), input);
+      drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
+      drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+      drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); const f = e.dataTransfer.files[0]; if (f) check(f); });
+      return el('section', { class: 'sec', id: 'verify' }, el('h2', {}, D.nav.verify), el('p', { class: 'lede' }, T.lede),
+        signer ? el('div', { class: 'cbox' }, crow(T.signerK, signer, { copy: signer })) : null, drop, out);
+    }
     const SECS = Object.entries(D.nav);
     const code = el('pre', { class: 'dcode', tabindex: '0' }, el('code', {}, rank.body));
     const shaRow = el('div', { class: 'cbox' });
@@ -1238,7 +1294,8 @@
             C.board ? crow(S.boardC, C.board, { copy: C.board, link: X(C.board) }) : null)),
         el('div', { class: 'dfile', id: 'agents' },
           el('div', { class: 'dhead' }, el('h3', {}, D.agents), el('a', { class: 'more', href: 'agents.html' }, D.seeAgents, icon('right', 14))),
-          meta(ags.body.format, D.agN(agents.length), ags.at, ROOT + 'data/agents.json'))));
+          meta(ags.body.format, D.agN(agents.length), ags.at, ROOT + 'data/agents.json'))),
+      verifySec());
     /* 排序代码的摘要：浏览器对服务器给出的字节算，任何人可拿去与仓库里的 src/rank.rs 对照 */
     try {
       const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(rank.body)))].map(b => b.toString(16).padStart(2, '0')).join('');
