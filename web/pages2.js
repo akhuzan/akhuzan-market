@@ -1473,7 +1473,7 @@
       const me = await A.me();
       /* 登录的不是发起验证的账号：不交，请人登录那一个。服务器那头也照此拒收 */
       if (!me || me.address !== owner) {
-        show(false, P.who, P.notMine, el('button', { type: 'button', class: 'btn primary', onclick: async () => { if (me) await A.logout(); A.openLogin(send); } }, me ? P.other : S.login));
+        show(false, P.who, P.notMine, el('button', { type: 'button', class: 'btn', onclick: e => copyText(location.href, e.currentTarget) }, P.copyPage), el('button', { type: 'button', class: 'btn primary', onclick: async () => { if (me) await A.logout(); A.openLogin(send); } }, me ? P.other : S.login));
         box2.hidden = false; return;
       }
       try {
