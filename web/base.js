@@ -85,7 +85,7 @@
       msgs: '消息', noMsgs: '暂无消息', msgPh: '输入消息', msgNote: '会话可导出为证据 · 下单后请在 Eravon 中沟通', msgTooLong: '消息过长。请控制在 2000 字以内。', rate: '操作过于频繁。请稍后重试。', you: '我', pickConv: '选择会话',
       report: '举报', reportT: '举报', rp_prohibited: '不可出售的品类', rp_mismatch: '图文与实际不符', rp_scam: '诈骗或引导站外交易', rp_other: '其他', reportNote: '补充说明（选填）', reported: '已提交举报',
       /* 订单 */
-      ordersT: '我的订单', buyerAddr: '买家地址', addAddr: '查看订单', addrPh: 'Eravon 买家地址 0x…', buyerWhy: 'Eravon 买家身份的地址，用于下单。添加后，其链上订单同步到本站。登录本站的钱包或助记词仅作站内账号，不用于交易。', removeAddr: '移除',
+      ordersT: '我的订单', buyerAddr: '买家地址', addAddr: '查看订单', addrPh: 'Eravon 买家地址 0x…', buyerWhy: 'Eravon 买家身份的地址，用于下单。添加后，其链上订单同步到本站。用外部钱包或本站账号登录的，登录地址仅作站内账号，不用于交易。', removeAddr: '移除',
       bw: { on: '已开启', off: '开启通知', turnOn: '为该地址开启订单通知', turnOff: '关闭该地址的订单通知', k: '订单通知的买家地址', none: '未开启',
         hint: '开启后，服务器会记下该地址属于你的账号；关闭即删除。',
         login: '登录后可开启订单通知', noChannel: '已开启 · 请在「我的 › 通知」中开启浏览器推送或 Telegram', full: '订单通知已达 20 个地址。请先关闭不再使用的地址。' },
@@ -179,7 +179,7 @@
       act: { confirm: '确认收货', dispute: '申请退款', cancel: '取消订单', show: '查看订单', addr: '发收货地址', saddr: '看收货地址', claim: '提交交付', refund: '退款', settle: '和解要约' }, timeline: '进度', hide: '收起', orderAddrK: '订单地址', stageOf: (a, b) => `第 ${a} 期，共 ${b} 期`,
       payNext: n => `支付第 ${n} 期`, writeReview: '写评价', reviewPh: '至多 500 字', reviewDone: '已发布评价', reviewDeny: '无法发布评价。请确认该订单由本账号购买，且尚未评价。',
       prove: { t: '验证买家地址', lede: '请在 Eravon 中点「确认」，证明该订单由你购买。不花费 Gas，每个买家地址只需验证一次。', acct: '本站账号', go: '在 Eravon 中验证', qr: '用手机上的 Eravon 扫码', phone: '手机浏览器需登录同一账号；无法登录时，可把返回的地址复制到此浏览器打开。', copy: '复制验证链接', wait: '等待 Eravon 确认', done: '已验证',
-        later: '请用该订单的退款地址登录后评价。退款地址在 Eravon 中的，待 Eravon 更新后可评价。', busy: '正在验证', back: '请回到原来的页面继续写评价。', bad: '验证未完成', stale: '链接已失效，请重新验证。', retry: '重试', who: '请登录发起验证的账号', notMine: '无法在此登录时，可复制本页地址，在已登录该账号的浏览器中打开。请勿发给他人。如果不是你本人发起的验证，请关闭此页。', copyPage: '复制本页地址', other: '切换账号' }, pendingGone: '移除',
+        later: '请用该订单的退款地址登录后评价。退款地址在 Eravon 中的，待 Eravon 更新后可评价。', busy: '正在验证', back: '请回到原来的页面继续。', login: '验证后，也可用该 Eravon 身份登录本账号。', taken: '该地址已是本站的另一个账号。请用它登录，或先删除那个账号。', bad: '验证未完成', stale: '链接已失效，请重新验证。', retry: '重试', who: '请登录发起验证的账号', notMine: '无法在此登录时，可复制本页地址，在已登录该账号的浏览器中打开。请勿发给他人。如果不是你本人发起的验证，请关闭此页。', copyPage: '复制本页地址', other: '切换账号' }, pendingGone: '移除',
       inEravon: '下单后的收货地址、沟通、确认收货、申请退款与取消订单请在 Eravon 中操作',
       lv: { pay: '付款', confirm: '确认收货', post: '发布一次', open: '每单开案', claim: '提交交付',
         quick: s => `最快确认 约 ${s} 秒`, none: '暂无数据', loading: '读取中', feeK: '付款手续费',
@@ -201,11 +201,14 @@
       /* 付款结果 */
       st_opened: '已开案 · 等待交付', st_paid: '已付款 · 等待卖家开案', st_none: '尚未付款', orderAddr: '订单地址', goOrders: '查看订单', goOn: '继续浏览',
       /* 卖家中心 */
-      bindT: '绑定 Eravon 卖家地址', bindHint: 'Eravon 卖家身份的地址，用于发布商品与接单。绑定后，其上架记录与订单同步到本站。登录本站的钱包或助记词仅作站内账号，不用于交易。', bindBtn: '绑定', bindDone: '已绑定', addKey: '添加地址', stLive: '已绑定 · 店铺已生效', stWait: '已绑定 · 商品写明本账号后生效', stOther: a => `已绑定 · 商品写的是另一个账号 ${a}`, otherHint: '请登录商品里写的那个账号，或在上架页用本账号重新生成标记块。', keysMax: '卖家地址已达 20 个。请先解除不再使用的地址。', unbind: '解除', unbindDone: '已解除',
+      bindT: '绑定 Eravon 卖家地址', bindHint: 'Eravon 卖家身份的地址，用于发布商品与接单。绑定后，其上架记录与订单同步到本站。用外部钱包或本站账号登录的，登录地址仅作站内账号，不用于交易。', bindBtn: '绑定', bindDone: '已绑定', addKey: '添加地址', stLive: '已绑定 · 店铺已生效', stWait: '已绑定 · 商品写明本账号后生效', stOther: a => `已绑定 · 商品写的是另一个账号 ${a}`, otherHint: '请登录商品里写的那个账号，或在上架页用本账号重新生成标记块。', keysMax: '卖家地址已达 20 个。请先解除不再使用的地址。', unbind: '解除', unbindDone: '已解除',
       sellerT: '卖家中心', sellerAddr: 'Eravon 卖家地址', sellerPh: '0x…', listingsT: '上架记录', noListings: '该地址暂无上架记录', onSale: '在售', offSale: '未在售', sellerOrders: '订单',
       rv: { pending: '待审核', pass: '已通过', reject: '已驳回', invalid: '格式无效', quote: '报价 · 不进目录' },
       lg: { create: '新建账号', user: '用户名', userHint: '3 至 24 位，小写字母、数字、下划线与短横。', pass: '密码', newPass: '新密码', pass2: '确认密码', passHint: '至少 8 位 · 忘记密码时可用助记词重设', working: '处理中', next: '下一步', back: '返回',
-        forgot: '忘记密码', or: '或', wallet: '连接浏览器钱包', walletHint: '使用钱包地址登录，无需用户名与密码', walletWait: '请在钱包中确认', noWallet: '未检测到浏览器钱包。请安装钱包扩展，或使用用户名登录。',
+        forgot: '忘记密码', or: '或使用本站账号', wallet: '用外部钱包登录', walletHint: 'MetaMask、Rabby 等浏览器钱包', walletWait: '请在钱包中确认', noWallet: '未检测到浏览器钱包',
+        ev: { k: '用 Eravon 登录', hint: '在 Eravon 中选择身份并确认', seen: '你咨询的店铺可看到登录地址，并查到它在链上的订单。', waitT: '请在 Eravon 中确认登录', wait: '选择身份并点「登录」。完成后本页自动登录。', open: '打开 Eravon', none: '没有打开？请先安装或更新 Eravon。', get: '下载 Eravon',
+          t: '登录', busy: '正在登录', done: '已登录', doneSub: '可关闭本页，回到原来的页面。', bad: '登录未完成', stale: '登录链接已失效。请重新登录。', sig: '签名无效。请重新登录。', other: '请在开始登录的浏览器中打开', otherSub: '可复制本页地址，粘贴到开始登录的浏览器。请勿发给他人。如果不是你本人在登录，请关闭此页。',
+          rowK: 'Eravon 登录', rowHint: '添加后，可用该 Eravon 身份登录本账号。', ph: 'Eravon 地址 0x…', add: '添加', addT: '添加 Eravon 登录', addLede: '请在 Eravon 中点「确认」。之后可用该 Eravon 身份登录本账号。不花费 Gas。', addrK: 'Eravon 地址', removed: '已移除。其他设备上的登录随之退出。', mine: '该地址就是本账号', byAddr: 'Eravon 或外部钱包' },
         wordsHint: '请按顺序抄下这 12 个词。本站不保存其明文，忘记密码时只能凭它找回账号。', wrote: '已抄写', checkHint: '请填入你抄下的这两个词。', wordN: n => `第 ${n} 个词`, reveal: '显示', conceal: '隐藏', clearW: '清空', filled: (n, t) => `已填 ${n} / ${t}`, emptyWord: n => `第 ${n} 个词为空。请填写。`, badWord: n => `第 ${n} 个词不在词表里。请检查拼写。`,
         words: '助记词', wordsPh: '12 个英文词，空格分开', recoverT: '用助记词重设密码', recoverHint: '按顺序填入 12 个词，或将整组粘贴到第一格。', resetT: u => `为 ${u} 设新密码`, setT: '设用户名与密码', savePass: '保存',
         wrong: '用户名或密码错误。请重试。', locked: '连续输错 5 次，已锁定 15 分钟。请稍后重试。', taken: '用户名已被使用。请换一个。', eUser: '用户名格式无效。请用 3 至 24 位小写字母、数字、下划线或短横。', ePass: '密码太短。请至少用 8 位。', ePass2: '两次输入的密码不一致。请重新输入。',
@@ -389,7 +392,7 @@
       act: { confirm: 'Confirm receipt', dispute: 'Request refund', cancel: 'Cancel order', show: 'View order', addr: 'Send address', saddr: 'Read address', claim: 'Submit delivery', refund: 'Refund', settle: 'Offer settlement' }, timeline: 'Progress', hide: 'Hide', orderAddrK: 'Order address', stageOf: (a, b) => `Phase ${a} of ${b}`,
       payNext: n => `Pay phase ${n}`, writeReview: 'Write a review', reviewPh: 'Up to 500 characters', reviewDone: 'Review published', reviewDeny: 'Unable to publish. Check that this account bought the order and has not reviewed it yet.',
       prove: { t: 'Verify your buyer address', lede: 'Press Confirm in Eravon to show that you bought this order. It costs no gas, and each buyer address is verified once.', acct: 'Account here', go: 'Verify in Eravon', qr: 'Scan with Eravon on your phone', phone: 'Your phone’s browser must be signed in to the same account. If it cannot be, open the return address in this browser instead.', copy: 'Copy verification link', wait: 'Waiting for Eravon', done: 'Verified',
-        later: 'Sign in with the order’s refund address to review it. If the refund address is in Eravon, you can review after the next Eravon update.', busy: 'Verifying', back: 'Go back to the page you came from to write your review.', bad: 'Not verified', stale: 'The link has expired. Please verify again.', retry: 'Try again', who: 'Sign in to the account that asked', notMine: 'If you cannot sign in here, copy this page’s address and open it in the browser where that account is signed in. Do not send it to anyone else. If you did not start this yourself, close this page.', copyPage: 'Copy page address', other: 'Switch account' }, pendingGone: 'Remove',
+        later: 'Sign in with the order’s refund address to review it. If the refund address is in Eravon, you can review after the next Eravon update.', busy: 'Verifying', back: 'Go back to the page you came from.', login: 'Once verified, that Eravon identity can also sign in to this account.', taken: 'That address is another account here. Sign in with it, or delete that account first.', bad: 'Not verified', stale: 'The link has expired. Please verify again.', retry: 'Try again', who: 'Sign in to the account that asked', notMine: 'If you cannot sign in here, copy this page’s address and open it in the browser where that account is signed in. Do not send it to anyone else. If you did not start this yourself, close this page.', copyPage: 'Copy page address', other: 'Switch account' }, pendingGone: 'Remove',
       inEravon: 'After ordering, please use Eravon to send the address, talk to the seller, confirm receipt, ask for a refund or cancel',
       lv: { pay: 'Pay', confirm: 'Confirm receipt', post: 'Publish once', open: 'Open a case', claim: 'Submit delivery',
         quick: s => `Confirms in about ${s} s`, none: 'No data', loading: 'Reading', feeK: 'Fee to pay',
@@ -412,7 +415,10 @@
       sellerT: 'Seller centre', sellerAddr: 'Eravon seller address', sellerPh: '0x…', listingsT: 'Listings', noListings: 'No listings for this address', onSale: 'On sale', offSale: 'Not on sale', sellerOrders: 'Orders',
       rv: { pending: 'In review', pass: 'Passed', reject: 'Rejected', invalid: 'Invalid format', quote: 'Quote · not in the catalog' },
       lg: { create: 'Create account', user: 'User name', userHint: '3 to 24 lower-case letters, digits, underscores or hyphens.', pass: 'Password', newPass: 'New password', pass2: 'Confirm password', passHint: 'At least 8 characters · the recovery words reset it if you forget', working: 'Working', next: 'Next', back: 'Back',
-        forgot: 'Forgot password', or: 'or', wallet: 'Connect a browser wallet', walletHint: 'Sign in with a wallet address, no user name or password', walletWait: 'Please confirm in your wallet', noWallet: 'No browser wallet found. Please install a wallet extension or sign in with a user name.',
+        forgot: 'Forgot password', or: 'or use an account here', wallet: 'Sign in with an external wallet', walletHint: 'MetaMask, Rabby and other browser wallets', walletWait: 'Please confirm in your wallet', noWallet: 'No browser wallet found',
+        ev: { k: 'Sign in with Eravon', hint: 'Choose an identity in Eravon and confirm', seen: 'Shops you write to can see the address you sign in with and look up its orders on chain.', waitT: 'Confirm the sign-in in Eravon', wait: 'Choose an identity and press “Sign in”. This page then signs you in.', open: 'Open Eravon', none: 'Nothing opened? Please install or update Eravon first.', get: 'Download Eravon',
+          t: 'Sign in', busy: 'Signing in', done: 'Signed in', doneSub: 'You can close this page and go back to the one you came from.', bad: 'Not signed in', stale: 'The sign-in link has expired. Please sign in again.', sig: 'Invalid signature. Please sign in again.', other: 'Open this in the browser where you started', otherSub: 'Copy this page’s address and paste it into the browser where you started signing in. Do not send it to anyone else. If you are not signing in yourself, close this page.',
+          rowK: 'Eravon sign-in', rowHint: 'Once added, that Eravon identity can sign in to this account.', ph: 'Eravon address 0x…', add: 'Add', addT: 'Add an Eravon sign-in', addLede: 'Press Confirm in Eravon. That Eravon identity can then sign in to this account. It costs no gas.', addrK: 'Eravon address', removed: 'Removed. Other devices are signed out.', mine: 'That address is this account', byAddr: 'Eravon or an external wallet' },
         wordsHint: 'Please write these 12 words down in order. This site does not keep them; they are the only way back in if you forget your password.', wrote: 'Written down', checkHint: 'Please enter these two of the words you wrote down.', wordN: n => `Word ${n}`, reveal: 'Show', conceal: 'Hide', clearW: 'Clear', filled: (n, t) => `${n} of ${t} filled`, emptyWord: n => `Word ${n} is empty. Please fill it in.`, badWord: n => `Word ${n} is not in the word list. Please check the spelling.`,
         words: 'Recovery words', wordsPh: '12 English words separated by spaces', recoverT: 'Set a new password with your recovery words', recoverHint: 'Enter the 12 words in order, or paste them all into the first box.', resetT: u => `New password for ${u}`, setT: 'Set a user name and password', savePass: 'Save',
         wrong: 'Wrong user name or password. Please try again.', locked: '5 wrong tries in a row; locked for 15 minutes. Please try again later.', taken: 'That user name is taken. Please choose another.', eUser: 'Invalid user name. Please use 3 to 24 lower-case letters, digits, underscores or hyphens.', ePass: 'The password is too short. Please use at least 8 characters.', ePass2: 'The two passwords differ. Please enter them again.',
@@ -1214,7 +1220,7 @@
       focus: () => ins[0].focus(),
     };
   }
-  /* 登录：让地址签一段话(EIP-4361)。两条路二选一：本站账号（助记词生成的钥，凭用户名与密码登录），或浏览器钱包。 */
+  /* 登录：让地址签一段话。三条路：Eravon 身份（经 eravon://login 链接）、浏览器钱包、本站账号（助记词生成的钥，凭用户名与密码登录）。 */
   async function signIn(address, signer) {
     const ch = await api('POST', '/auth/challenge', { address });
     const signature = await signer(ch.message);
@@ -1242,7 +1248,32 @@
     return took(await api('POST', '/auth/vault/' + path, body));
   }
   const loginErr = e => e instanceof ApiError ? ({ E_NET: S.netErr, E_RATE: S.rate, E_LOCKED: S.lg.locked, E_TAKEN: S.lg.taken, E_AUTH: S.lg.wrong }[e.code] || S.netErr) : (e && e.userMsg) || S.lg.wrong;
-  function openLogin(then) {
+  /* 用 Eravon 登录：本浏览器留一个随机秘密，只把它的哈希交给服务器；Eravon 带签名回到 signin.html，那一页凭秘密换到登录。
+     没有秘密的浏览器换不到，所以别人发来的登录链接登录不了谁。做完后那一页删去秘密，原来的页面据此知道已登录 */
+  const eLogins = () => { const all = store.get('elogin', {}), now = Date.now(); return Object.fromEntries(Object.entries(all).filter(([, e]) => e && e.x > now).slice(-4)); };
+  async function eravonLogin() {
+    const K = window.AMKeys, secret = K.hex(crypto.getRandomValues(new Uint8Array(32)));
+    const challenge = K.hex(new Uint8Array(await crypto.subtle.digest('SHA-256', K.unhex(secret)))), last = store.get('eaddr', '');
+    const r = await api('POST', '/auth/eravon/link', Object.assign({ challenge, lang: LANG }, isAddr(last) ? { address: last } : {}));
+    store.set('elogin', Object.assign(eLogins(), { [r.nonce]: { s: secret, x: Date.parse(r.expiresAt), to: location.href } }));
+    return r;
+  }
+  async function eravonFinish(nonce, address, signature, seat) {
+    const all = eLogins(), mine = all[nonce];
+    if (!mine) throw new ApiError('E_OTHER', 0);
+    const drop = () => { delete all[nonce]; store.set('elogin', all); };
+    let acct; try { acct = took(await api('POST', '/auth/eravon', { nonce, secret: mine.s, address, signature })); }
+    catch (e) { if (['E_NOT_FOUND', 'E_FORBIDDEN'].includes(e.code)) drop(); throw e; }
+    const a = address.toLowerCase();
+    store.set('eaddr', a);
+    if (seat === 'buyer' && !store.get('buyers', []).some(x => x.toLowerCase() === a)) store.set('buyers', store.get('buyers', []).concat(a));
+    if (seat === 'seller') store.set('eseller', { account: acct.address, address: a });
+    await syncRecords(true);
+    drop();
+    return { acct, to: mine.to };
+  }
+  async function openLogin(then) {
+    if (!CAT) try { CONF = Object.assign({}, CONF, await api('GET', '/config')); } catch (e) { }
     const G = S.lg, done = async acct => { sh.close(); await syncRecords(true); if (then) then(acct); else location.reload(); };
     const body = el('div', { class: 'login' }), err = el('div', { class: 'err' });
     const fail = m => { err.textContent = m; err.classList.add('on'); };
@@ -1254,7 +1285,7 @@
     const userField = () => { const [l, i] = field(G.user, { autocomplete: 'username', maxlength: 24 }); return { nodes: [l, el('p', { class: 'hint' }, G.userHint)], value: () => { const u = i.value.trim().toLowerCase(); if (!userOk(u)) throw { userMsg: G.eUser }; return u; } }; };
     /* 钱包接连收到「连接」与「签名」两个请求：连接的窗口还没关完时，有的钱包不弹第二个窗口，所以中间隔半秒。
        等钱包答复期间按钮上写「请在钱包中确认」：窗口没弹出来的，用户知道去钱包里找 */
-    const wallet = () => window.ethereum ? el('button', { type: 'button', class: 'opt', onclick: async ev => {
+    const wallet = () => window.ethereum ? el('button', { type: 'button', class: 'opt', id: 'lg-wallet', onclick: async ev => {
       const b = ev.currentTarget, tip = $('small', b);
       err.classList.remove('on'); b.disabled = true; tip.textContent = G.walletWait; tip.classList.add('on');
       try {
@@ -1264,16 +1295,34 @@
         done(await signIn(a, async m => { try { return await window.ethereum.request({ method: 'personal_sign', params: ['0x' + [...new TextEncoder().encode(m)].map(b => b.toString(16).padStart(2, '0')).join(''), a] }); } catch (e) { throw { userMsg: S.walletDenied }; } }));
       } catch (e) { fail(loginErr(e)); }
       b.disabled = false; tip.textContent = G.walletHint; tip.classList.remove('on');
-    } }, el('span', {}, el('b', {}, G.wallet), el('small', {}, G.walletHint)), icon('right', 16)) : el('p', { class: 'hint center' }, G.noWallet);
-    const tabs = mode => el('div', { class: 'seg wide' }, [['in', S.login], ['new', G.create]].map(([k, t]) => el('button', { type: 'button', class: k === mode ? 'on' : '', onclick: () => { if (k !== mode) show(k); } }, t)));
-    const put = (...kids) => { err.classList.remove('on'); body.replaceChildren(...kids, err); };
+    } }, el('span', {}, el('b', {}, G.wallet), el('small', {}, G.walletHint)), icon('right', 16)) : el('button', { type: 'button', class: 'opt', id: 'lg-wallet', disabled: true }, el('span', {}, el('b', {}, G.wallet), el('small', {}, G.noWallet)));
+    const eravon = () => CONF.eravonLogin && !isIOS ? el('button', { type: 'button', class: 'opt', id: 'lg-eravon', onclick: async ev => {
+      const b = ev.currentTarget; err.classList.remove('on'); b.disabled = true;
+      try { waitEravon(await eravonLogin()); } catch (e) { fail(loginErr(e)); b.disabled = false; }
+    } }, el('span', {}, el('b', {}, G.ev.k), el('small', {}, G.ev.hint)), icon('right', 16)) : null;
+    /* 等 Eravon：签名带回的那一页开在另一个标签页，登录写进本机存储，这里随即接着做 */
+    function waitEravon(r) {
+      const go = el('a', { class: 'btn primary', id: 'lg-open', href: r.link }, G.ev.open);
+      const look = async () => {
+        if (!sh.mask.isConnected || !go.isConnected) return stop();
+        if (eLogins()[r.nonce] || !session.token) return;
+        stop(); const acct = await me(true); if (acct) done(acct);
+      };
+      const stop = () => { window.removeEventListener('storage', look); document.removeEventListener('visibilitychange', look); };
+      window.addEventListener('storage', look); document.addEventListener('visibilitychange', look);
+      put(el('div', { class: 'form', id: 'lg-wait' }, el('b', {}, G.ev.waitT), el('p', { class: 'hint', role: 'status' }, G.ev.wait),
+        el('p', { class: 'hint' }, G.ev.none, ' ', el('a', { class: 'more', href: 'https://galeed.xyz/download', target: '_blank', rel: 'noopener' }, G.ev.get)),
+        el('div', { class: 'acts' }, go, el('button', { type: 'button', class: 'linkbtn', onclick: () => { stop(); show('in'); } }, G.back))));
+      go.click();
+    }
+    const put = (...kids) => { err.classList.remove('on'); body.replaceChildren(...kids.filter(Boolean), err); };
     function show(mode) {
       if (mode === 'in') {
         const [lu, u] = field(G.user, { autocomplete: 'username', maxlength: 24 }), [lp, p] = field(G.pass, { type: 'password', autocomplete: 'current-password' });
         const go = act(S.login, async () => { const name = u.value.trim().toLowerCase(); if (!userOk(name) || !p.value) throw { userMsg: G.wrong }; done(await vaultLogin(name, p.value)); });
         p.addEventListener('keydown', e => { if (e.key === 'Enter') go.click(); });
-        put(tabs('in'), el('div', { class: 'form' }, lu, lp, el('div', { class: 'acts' }, go, el('button', { type: 'button', class: 'linkbtn', onclick: () => show('words') }, G.forgot))),
-          el('div', { class: 'or' }, G.or), wallet());
+        put(eravon(), wallet(), el('p', { class: 'hint' }, G.ev.seen), el('div', { class: 'or' }, G.or),
+          el('div', { class: 'form' }, lu, lp, el('div', { class: 'acts' }, go, el('button', { type: 'button', class: 'btn', onclick: () => show('new') }, G.create), el('button', { type: 'button', class: 'linkbtn', onclick: () => show('words') }, G.forgot))));
       } else if (mode === 'new') newAccount();
       else recover();
     }
@@ -1285,18 +1334,17 @@
         const pick = [...words.keys()].sort(() => Math.random() - 0.5).slice(0, 2).sort((a, b) => a - b);
         let go; const wi = await wordsInput(pick, () => go.click());
         go = act(G.next, async () => { if (wi.words().some((w, n) => w !== words[pick[n]])) throw { userMsg: G.eWord }; step3(); });
-        put(tabs('new'), el('div', { class: 'form' }, el('p', { class: 'hint' }, G.checkHint), wi.node,
+        put(el('div', { class: 'form' }, el('b', {}, G.create), el('p', { class: 'hint' }, G.checkHint), wi.node,
           el('div', { class: 'acts' }, go, el('button', { type: 'button', class: 'linkbtn', onclick: step1 }, G.back))));
         wi.focus();
       };
       const step3 = () => {
         const u = userField(), p = passPair();
-        put(tabs('new'), el('div', { class: 'form' }, u.nodes, p.nodes,
+        put(el('div', { class: 'form' }, el('b', {}, G.create), u.nodes, p.nodes,
           el('div', { class: 'acts' }, act(G.create, async () => { const name = u.value(), pw = p.value(); const key = await K.keyFromWords(words.join(' ')); done(await vaultSave('create', key, name, pw)); }))));
       };
-      const step1 = () => put(tabs('new'), el('p', { class: 'hint' }, G.wordsHint), view,
-        el('div', { class: 'acts' }, el('button', { type: 'button', class: 'btn primary', onclick: step2 }, G.wrote)),
-        el('div', { class: 'or' }, G.or), wallet());
+      const step1 = () => put(el('div', { class: 'form' }, el('b', {}, G.create), el('p', { class: 'hint' }, G.wordsHint), view,
+        el('div', { class: 'acts' }, el('button', { type: 'button', class: 'btn primary', onclick: step2 }, G.wrote), el('button', { type: 'button', class: 'linkbtn', onclick: () => show('in') }, G.back))));
       step1();
     }
     /* 用助记词：推出钥、签名登录。已有用户名的重设密码；没有的（这组词还没在本站设过用户名）补设 */
@@ -1314,8 +1362,8 @@
         el('div', { class: 'acts' }, go, el('button', { type: 'button', class: 'linkbtn', onclick: () => show('in') }, G.back))));
       wi.focus();
     }
-    show('in');
     const sh = sheetOf(S.loginT, body);
+    show('in');
   }
   function needLogin(then) { me().then(a => a ? then(a) : openLogin(then)); }
   async function logout() { try { await api('POST', '/auth/logout'); } catch (e) { } store.del('session'); session.account = null; meP = null; dropRecords(); toast(S.loggedOut); paintAccount(); }
@@ -1591,7 +1639,7 @@
     loadCatalog, get CAT() { return CAT; }, get PROF() { return PROF; }, get STATE() { return STATE; }, get CONF() { return CONF; }, get PHOTOS() { return PHOTOS; },
     locked, previewUrl: () => CONF.previewUrl || '', transcriptSigner: () => CONF.transcriptSigner || '', L, itemOf, sellerOf, shopOf, catOf, catName, subOf, subName, chainOf, netName, netShort, prefChain, scan, netSeg, img, imgSha, staged, fundAvail, depositNeed, depositOk, depositAny, BRAND,
     platOf, platName, platformOfUrl, findLink, hostOf, asrBadge, loadAgents, rankedAgents, ccName, countries, placeName, places, shipText, scopeOf, capText, needsAddr, avatarRow, avatarBlob, chainCards, liveSub, liveOf, feeText, scopeTag, agentCard, agentView, agentHref, agentUrl, copyAgentLink, agentName, agentProfile, agentRecord, openAgent, pasteBox, pastedReq, get AGENTS() { return AGENTS; },
-    ZONE, session, api, watch, ApiError, say, me, myProfile, shopProfile, buyerProfile, openLogin, needLogin, logout, vaultKey, vaultSave, wordsView, openReport, openPrompt, promptKey, paintAccount, paintUnread,
+    ZONE, session, api, watch, ApiError, say, me, myProfile, shopProfile, buyerProfile, openLogin, needLogin, logout, eravonFinish, vaultKey, vaultSave, wordsView, openReport, openPrompt, promptKey, paintAccount, paintUnread,
     logEvent, ranked, order, similarTo, sandboxReady, runCustom, card, toggleFav, toggleFollow, syncRecords, dropRecords, rankLocal, setRankLocal, clearHistory, setTz, get REC() { return REC; },
     RULES_FORMAT, ASSURANCES, cleanRules, rulesOf, rulesOn, rulesPaused, setRules, screen, sellerShort, agentShort, rulesNote, verdictTag, toggleBlock, rulesToLink, rulesFromLink, rulesSummary, itemHidden, feedInto, skeleton, payHref, payToken, stockLeft, soldOut, get STOCK() { return STOCK; }, set STOCK(v) { STOCK = v; } };
   chrome(); searchBox();

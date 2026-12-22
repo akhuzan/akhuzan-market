@@ -15,7 +15,7 @@ use std::time::Instant;
 /// What a request costs against, each with its own bucket per visitor.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Class {
-    /// POST /api/auth/challenge, /api/auth/login and /api/auth/vault/…
+    /// POST /api/auth/challenge, /api/auth/login, /api/auth/eravon… and /api/auth/vault/…
     SignIn,
     /// POST /api/images and PUT /api/me/avatar: both decode and re-encode a picture.
     Image,
@@ -40,7 +40,12 @@ impl Class {
         let write = matches!(*method, Method::POST | Method::PUT | Method::DELETE | Method::PATCH);
         if !write {
             Class::Read
-        } else if path == "/api/auth/challenge" || path == "/api/auth/login" || path.starts_with("/api/auth/vault/") {
+        } else if path == "/api/auth/challenge"
+            || path == "/api/auth/login"
+            || path == "/api/auth/eravon"
+            || path.starts_with("/api/auth/eravon/")
+            || path.starts_with("/api/auth/vault/")
+        {
             Class::SignIn
         } else if path == "/api/images" || path == "/api/me/avatar" {
             Class::Image
@@ -263,6 +268,8 @@ mod tests {
         assert_eq!(Class::of(&Method::POST, "/api/auth/login"), Class::SignIn);
         assert_eq!(Class::of(&Method::POST, "/api/auth/challenge"), Class::SignIn);
         assert_eq!(Class::of(&Method::POST, "/api/auth/vault/open"), Class::SignIn);
+        assert_eq!(Class::of(&Method::POST, "/api/auth/eravon"), Class::SignIn);
+        assert_eq!(Class::of(&Method::POST, "/api/auth/eravon/link"), Class::SignIn);
         assert_eq!(Class::of(&Method::POST, "/api/images"), Class::Image);
         assert_eq!(Class::of(&Method::PUT, "/api/me/avatar"), Class::Image);
         assert_eq!(Class::of(&Method::DELETE, "/api/me/avatar"), Class::Image);

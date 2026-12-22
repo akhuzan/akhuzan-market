@@ -474,6 +474,16 @@ CREATE TABLE proof_requests (
 CREATE INDEX proof_requests_account ON proof_requests (account, expires_at);
 CREATE INDEX proof_requests_expiry ON proof_requests (expires_at);
 "#,
+    // 22: sign-in links Eravon was asked with (spec §5.1). `challenge` is the SHA-256 of a secret
+    // that stays in the browser that asked; only that browser can finish the sign-in.
+    r#"
+CREATE TABLE eravon_logins (
+  nonce      TEXT    PRIMARY KEY,
+  challenge  BLOB    NOT NULL,
+  expires_at INTEGER NOT NULL
+) WITHOUT ROWID;
+CREATE INDEX eravon_logins_expiry ON eravon_logins (expires_at);
+"#,
 ];
 
 pub fn now() -> i64 {

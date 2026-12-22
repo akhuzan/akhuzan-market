@@ -319,6 +319,7 @@ async fn housekeeping(app: Arc<App>) {
                 let now = db::now();
                 let n = c.execute("DELETE FROM auth_nonces WHERE expires_at <= ?", [now])?;
                 c.execute("DELETE FROM proof_requests WHERE expires_at <= ?", [now])?;
+                c.execute("DELETE FROM eravon_logins WHERE expires_at <= ?", [now])?;
                 let s = c.execute("DELETE FROM sessions WHERE expires_at <= ?", [now])?;
                 Ok::<_, anyhow::Error>((n, s))
             })

@@ -2116,3 +2116,151 @@ async fn records_and_ranking() {
         .unwrap();
     assert_eq!(left, 0);
 }
+
+/// Signing in with an Eravon identity, and the account an address opens.
+#[tokio::test]
+async fn eravon_sign_in() {
+    let off = start().await;
+    let challenge = |secret: u8| hex(&Sha256::digest([secret; 32]));
+    let (st, v) = off.post("/api/auth/eravon/link", None, json!({"challenge": challenge(1)})).await;
+    assert_eq!((st, code(&v)), (403, "E_FORBIDDEN"), "off unless the config says so");
+    assert_eq!(off.get("/api/config", None).await.1["eravonLogin"], false);
+
+    let srv = start_with("eravon_login = true\nbuyer_proofs = true\n", "http").await;
+    assert_eq!(srv.get("/api/config", None).await.1["eravonLogin"], true);
+    let (seller, visitor) = (key(61), key(62));
+    let address = address_of(&seller);
+    // The nonce, the expiry and the return address Eravon reads out of a link.
+    let ask = |secret: u8, body: Value| {
+        let (srv, mut body) = (&srv, body);
+        async move {
+            body["challenge"] = json!(challenge(secret));
+            let (st, v) = srv.post("/api/auth/eravon/link", None, body).await;
+            assert_eq!(st, 200, "{v}");
+            let link = v["link"].as_str().unwrap().strip_prefix("eravon://login?").unwrap().to_string();
+            let part = |k: &str| link.split('&').find_map(|p| p.strip_prefix(&format!("{k}="))).map(str::to_string);
+            let back = base64::Engine::decode(&base64::engine::general_purpose::URL_SAFE_NO_PAD, part("back").unwrap()).unwrap();
+            assert_eq!(part("n").as_deref(), v["nonce"].as_str());
+            (part("n").unwrap(), part("x").unwrap(), String::from_utf8(back).unwrap(), part("a"))
+        }
+    };
+    let text = |a: &str, n: &str, x: &str| format!("eravon.login/1\nsite:127.0.0.1\naddress:{a}\nnonce:{n}\nexpires:{x}");
+    let finish = |secret: u8, n: &str, a: &str, sig: String| {
+        let (srv, body) = (&srv, json!({"nonce": n, "secret": hex(&[secret; 32]), "address": a, "signature": sig}));
+        async move { srv.post("/api/auth/eravon", None, body).await }
+    };
+    for bad in [json!({"lang": "fr"}), json!({"address": "0x12"})] {
+        let mut b = bad.clone();
+        b["challenge"] = json!(challenge(1));
+        assert_eq!(srv.post("/api/auth/eravon/link", None, b).await.0, 400, "{bad}");
+    }
+    assert_eq!(srv.post("/api/auth/eravon/link", None, json!({"challenge": "12"})).await.0, 400);
+
+    let (n, x, back, hint) = ask(1, json!({"lang": "en", "address": address})).await;
+    assert_eq!((back, hint), (format!("{}/en/signin.html?n={n}", srv.base), Some(address.clone())));
+    let sig = sign(&seller, &text(&address, &n, &x));
+    // A link sent to somebody else: it comes back to a browser without the secret.
+    let (st, v) = finish(2, &n, &address, sig.clone()).await;
+    assert_eq!((st, code(&v)), (404, "E_NOT_FOUND"), "another browser: {v}");
+    assert_eq!(finish(1, &n, &address, "0x12".into()).await.0, 400, "a malformed signature spends nothing");
+    let (st, v) = finish(1, &n, &address, sig.clone()).await;
+    assert_eq!(
+        (st, v["account"]["address"].as_str()),
+        (200, Some(address.as_str())),
+        "a new account of its own: {v}"
+    );
+    let own = v["token"].as_str().unwrap().to_string();
+    assert_eq!(srv.get("/api/me", Some(&own)).await.1["address"], address.as_str());
+    let (st, v) = finish(1, &n, &address, sig).await;
+    assert_eq!((st, code(&v)), (404, "E_NOT_FOUND"), "a link works once: {v}");
+
+    // What is signed for another site, by another key, or as an address proof signs nobody in.
+    for wrong in ["site", "key", "kind", "nonce"] {
+        let (n, x, back, hint) = ask(3, json!({})).await;
+        assert_eq!((back, hint), (format!("{}/signin.html?n={n}", srv.base), None));
+        let good = text(&address, &n, &x);
+        let sig = match wrong {
+            "site" => sign(&seller, &good.replace("127.0.0.1", "shop.example")),
+            "key" => sign(&visitor, &good),
+            "kind" => sign(
+                &seller,
+                &format!("eravon.address/1\nsite:127.0.0.1\naccount:{address}\naddress:{address}\nnonce:{n}\nexpires:{x}"),
+            ),
+            _ => sign(&seller, &good.replace(&n, &"0".repeat(32))),
+        };
+        let (st, v) = finish(3, &n, &address, sig).await;
+        assert_eq!((st, code(&v)), (403, "E_FORBIDDEN"), "{wrong}: {v}");
+        if wrong == "key" {
+            assert_eq!(finish(3, &n, &address, sign(&seller, &good)).await.0, 404, "and the link is spent");
+        }
+    }
+    let (n, _, _, _) = ask(4, json!({})).await;
+    srv.db()
+        .execute("UPDATE eravon_logins SET expires_at = 1700000000 WHERE nonce = ?", [&n])
+        .unwrap();
+    assert_eq!(
+        finish(4, &n, &address, sign(&seller, &text(&address, &n, "1700000000"))).await.0,
+        404,
+        "expired"
+    );
+}
+
+/// An address proven for an account signs in to that account, by either road.
+#[tokio::test]
+async fn proven_addresses_open_the_account() {
+    let srv = start_with("eravon_login = true\nbuyer_proofs = true\n", "http").await;
+    let user = srv.sign_in(63).await;
+    let (eravon, taken) = (key(64), srv.sign_in(65).await);
+    let address = address_of(&eravon);
+    // An agent token may not add a way in.
+    let (_, v) = srv.post("/api/me/tokens", Some(&user.token), json!({"label": "agent"})).await;
+    let agent = v["token"].as_str().unwrap().to_string();
+    assert_eq!(srv.post("/api/proofs/link", Some(&agent), json!({"address": address})).await.0, 401);
+    // An address that is an account is nobody else's to prove.
+    let (st, v) = srv.post("/api/proofs/link", Some(&user.token), json!({"address": taken.address})).await;
+    assert_eq!((st, code(&v)), (409, "E_TAKEN"), "{v}");
+
+    let (st, v) = srv.post("/api/proofs/link", Some(&user.token), json!({"address": address})).await;
+    assert_eq!(st, 200, "{v}");
+    let link = v["link"].as_str().unwrap().to_string();
+    let part = |k: &str| link.split(['?', '&']).find_map(|p| p.strip_prefix(&format!("{k}="))).unwrap().to_string();
+    let text = format!(
+        "eravon.address/1\nsite:127.0.0.1\naccount:{}\naddress:{address}\nnonce:{}\nexpires:{}",
+        user.address,
+        part("n"),
+        part("x")
+    );
+    let answer = json!({"nonce": part("n"), "signature": sign(&eravon, &text)});
+    assert_eq!(srv.post("/api/proofs", Some(&user.token), answer).await.0, 200);
+
+    let by_eravon = || async {
+        let challenge = hex(&Sha256::digest([9; 32]));
+        let (_, v) = srv.post("/api/auth/eravon/link", None, json!({"challenge": challenge})).await;
+        let (n, link) = (v["nonce"].as_str().unwrap().to_string(), v["link"].as_str().unwrap().to_string());
+        let x = link.split('&').find_map(|p| p.strip_prefix("x=")).unwrap();
+        let sig = sign(&eravon, &format!("eravon.login/1\nsite:127.0.0.1\naddress:{address}\nnonce:{n}\nexpires:{x}"));
+        let body = json!({"nonce": n, "secret": hex(&[9; 32]), "address": address, "signature": sig});
+        let (st, v) = srv.post("/api/auth/eravon", None, body).await;
+        assert_eq!(st, 200, "{v}");
+        (v["account"]["address"].as_str().unwrap().to_string(), v["token"].as_str().unwrap().to_string())
+    };
+    let (account, by_link) = by_eravon().await;
+    assert_eq!(account, user.address, "the account the address was proven for");
+    // The same key in a browser wallet opens the same account.
+    let ch = srv.challenge(&address).await;
+    let body = json!({"address": address, "nonce": ch["nonce"], "signature": sign(&eravon, ch["message"].as_str().unwrap())});
+    let (st, v) = srv.post("/api/auth/login", None, body).await;
+    assert_eq!((st, v["account"]["address"].as_str()), (200, Some(user.address.as_str())), "{v}");
+
+    // Taken off, it opens the account no more, and what it opened is closed.
+    let path = format!("/api/proofs/{address}");
+    let del = |t: String| srv.call(reqwest::Method::DELETE, &path, Some(Box::leak(t.into_boxed_str())), None);
+    assert_eq!(del(agent.clone()).await.0, 401);
+    assert_eq!(del(taken.token.clone()).await.0, 200, "nothing of another account's goes");
+    assert_eq!(srv.get("/api/me", Some(&by_link)).await.1["proven"], json!([address]));
+    let (st, v) = del(user.token.clone()).await;
+    assert_eq!((st, v["proven"].clone()), (200, json!([])), "{v}");
+    assert_eq!(srv.get("/api/me", Some(&by_link)).await.0, 401, "sessions opened with it end");
+    assert_eq!(srv.get("/api/me", Some(&user.token)).await.0, 200, "the one that asked stays");
+    assert_eq!(by_eravon().await.0, address, "from here it is an account of its own");
+}

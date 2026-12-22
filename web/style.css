@@ -236,8 +236,11 @@ main.wrap{min-height:60vh}
 .row .v{text-align:right;min-width:0;overflow-wrap:anywhere;display:inline-flex;align-items:center;gap:8px;justify-content:flex-end}
 a.row:hover{background:var(--bg2)}
 .row.col{flex-direction:column;align-items:stretch;gap:8px}
-.row .edit{display:flex;gap:8px}
-.row .edit .inp{flex:1}
+/* 一格一键：键收在框内右端 */
+.row .edit,.rowin,.pfield .edit{position:relative;display:flex}
+.row .edit .inp,.rowin .inp,.pfield .edit .inp{flex:1;min-width:0;padding-right:92px}
+.pfield .edit .inp{padding-right:116px}
+.row .edit .btn,.rowin .btn,.pfield .edit .btn{position:absolute;right:5px;top:5px;bottom:5px;height:auto;min-height:0;padding-block:0}
 .empty{padding:72px 20px;text-align:center;color:var(--ink2);display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;grid-column:1/-1}
 .empty b{font-size:16px;color:var(--ink);font-weight:600}
 .empty p{margin:0;font-size:14px}
@@ -1045,6 +1048,8 @@ img.av{object-fit:cover;background:var(--bg2)}
 .login .opt small{font-size:12.5px;color:var(--ink3);font-weight:400}
 .login .opt small.on{color:var(--accent-ink);font-weight:600}
 .login .opt:disabled{cursor:default}
+.login .opt:disabled b{color:var(--ink3);font-weight:500}
+.login .opt:disabled:hover{border-color:var(--line2);background:var(--bg)}
 .login .opt .ic{color:var(--ink3);flex:none}
 .more-opt{border-top:1px solid var(--line);padding-top:10px}
 .more-opt summary{cursor:pointer;font-size:13.5px;color:var(--ink2);list-style:none}
@@ -1052,8 +1057,6 @@ img.av{object-fit:cover;background:var(--bg2)}
 .more-opt summary:hover{color:var(--ink)}
 .more-opt[open] summary{margin-bottom:10px;color:var(--ink);font-weight:600}
 .more-opt[open]{display:flex;flex-direction:column;gap:10px}
-.rowin{display:flex;gap:8px}
-.rowin .inp{flex:1;min-width:0}
 .radios{display:flex;flex-direction:column;gap:2px}
 .radio{display:flex;align-items:center;gap:10px;padding:9px 2px;font-size:14.5px;font-weight:400!important;margin:0!important;cursor:pointer}
 .radio input{width:17px;height:17px;margin:0;accent-color:var(--accent-line)}
@@ -1371,8 +1374,6 @@ img.av{object-fit:cover;background:var(--bg2)}
 .pcard .form .acts{margin-top:4px}
 .pcard .form .acts .btn{width:100%}
 .pfield{display:flex;flex-direction:column;gap:8px}
-.pfield .edit{display:flex;gap:8px}
-.pfield .edit .inp{min-width:0;flex:1}
 .pfield .rsum a{color:inherit;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
 .pfield .rsum a:hover{text-decoration-color:currentColor}
 .ptiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}

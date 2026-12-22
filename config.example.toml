@@ -57,6 +57,10 @@ trading = true
 # leave it false and only the order's refund address can review.
 buyer_proofs = false
 
+# true: the sign-in box offers "Sign in with Eravon". It takes an Eravon release that opens
+# eravon://login links; until one is out, leave it false.
+eravon_login = false
+
 # Where the sample edition of the site runs (another instance with sample = true); while
 # trading is false the home page notice links to it. Empty: no link.
 preview_url = ""

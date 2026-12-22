@@ -61,10 +61,10 @@ try {
       fake.open = true; await until(() => fake.yes || fake.no); const no = fake.no; fake.yes = fake.no = false; if (no) throw { code: 4001 };
       return AMKeys.signPersonal(k.priv, new TextDecoder().decode(AMKeys.unhex(params[0]))); } }; })()`);
   await ev(`AM.openLogin()`); await sleep(300);
-  const opt = () => ev(`(() => { const b = document.querySelector('.sheet .login .opt'); return b && { tip: b.querySelector('small').textContent, off: b.disabled }; })()`);
+  const opt = () => ev(`(() => { const b = document.querySelector('#lg-wallet'); return b && { tip: b.querySelector('small').textContent, off: b.disabled }; })()`);
   const idle = await opt();
-  ok(!idle.off && idle.tip.includes('无需用户名与密码'), '按钮平时写用途');
-  await ev(`document.querySelector('.sheet .login .opt').click()`);
+  ok(!idle.off && idle.tip.includes('浏览器钱包'), '按钮平时写用途');
+  await ev(`document.querySelector('#lg-wallet').click()`);
   await until('连接窗口', () => ev(`fake.asked.length === 1 && fake.open`));
   let w = await opt(); ok(w.off && w.tip === '请在钱包中确认', '等钱包答复时写「请在钱包中确认」，不能重复点');
   await shot('l0-wallet');
@@ -75,7 +75,7 @@ try {
   await until('签名窗口打开', () => ev(`fake.open`)); await ev(`fake.no = true`);
   await until('拒签', async () => (await sheet()).includes('钱包未签名'));
   w = await opt(); ok(!w.off && w.tip === idle.tip, '在钱包里拒签：写明原因，按钮恢复，可以重试');
-  await ev(`fake.asked = []; document.querySelector('.sheet .login .opt').click()`);
+  await ev(`fake.asked = []; document.querySelector('#lg-wallet').click()`);
   await until('再连接', () => ev(`fake.asked.length === 1 && fake.open`)); const wa = await ev(`fake.address`); await ev(`fake.yes = true`);
   await until('再签名', () => ev(`fake.asked.length === 2 && fake.open`)); await ev(`fake.yes = true`);
   ok((await until('钱包登录', me)).address === wa, '签名后登录成功，账号就是钱包地址');
@@ -84,7 +84,7 @@ try {
   step('新建账号：抄助记词、验两个词、设用户名与密码');
   await go('/');
   await ev(`AM.openLogin()`); await sleep(300);
-  ok((await sheet()).includes('登录') && (await sheet()).includes('新建账号') && (await sheet()).includes('忘记密码'), '登录面板：登录、新建账号、忘记密码，另有浏览器钱包一路');
+  ok((await sheet()).includes('登录') && (await sheet()).includes('新建账号') && (await sheet()).includes('忘记密码'), '登录面板：登录、新建账号、忘记密码，另有外部钱包一路');
   await click('新建账号');
   await until('助记词', () => ev(`document.querySelectorAll('.sheet .words li').length === 12`));
   ok(await ev(`[...document.querySelectorAll('.sheet .words li .w')].every(x => x.textContent === '••••••')`), '助记词默认遮住');

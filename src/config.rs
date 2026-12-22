@@ -35,6 +35,8 @@ struct Raw {
     #[serde(default)]
     buyer_proofs: bool,
     #[serde(default)]
+    eravon_login: bool,
+    #[serde(default)]
     preview_url: String,
     #[serde(default)]
     guild: Option<RawGuild>,
@@ -373,6 +375,9 @@ pub struct Config {
     /// True: an account can prove an Eravon address its own and review the orders of it (spec §七).
     /// It takes an Eravon that opens `eravon://prove?…` links.
     pub buyer_proofs: bool,
+    /// True: an Eravon identity can sign in (spec §5.1). It takes an Eravon that opens
+    /// `eravon://login?…` links.
+    pub eravon_login: bool,
     /// Where the sample edition of the site runs; the preview notice links to it. Empty: no link.
     pub preview_url: String,
     pub guild: Guild,
@@ -399,6 +404,7 @@ impl std::fmt::Debug for Config {
             .field("sample", &self.sample)
             .field("trading", &self.trading)
             .field("buyer_proofs", &self.buyer_proofs)
+            .field("eravon_login", &self.eravon_login)
             .field("preview_url", &self.preview_url)
             .field("guild", &self.guild)
             .field("chains", &self.chains)
@@ -545,6 +551,7 @@ impl Config {
             sample: raw.sample,
             trading: raw.trading,
             buyer_proofs: raw.buyer_proofs,
+            eravon_login: raw.eravon_login,
             preview_url,
             guild,
             chains,

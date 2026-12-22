@@ -36,16 +36,16 @@
     });
   }
   /* 请 Eravon 证明一个买家地址归本站账号。签名由 Eravon 带回 proven.html，那一页开在另一个标签页或手机上，所以这里隔几秒问一次账号 */
-  async function proveSheet(buyer, then) {
-    const P = S.prove; let r;
+  async function proveSheet(buyer, then, login) {
+    const P = S.prove, V = S.lg.ev; let r;
     const ask = async () => { r = await A.api('POST', '/proofs/link', { address: buyer, lang: LANG }); };
-    try { await ask(); } catch (e) { return toast(e.code === 'E_RATE' ? S.rate : S.netErr); }
+    try { await ask(); } catch (e) { return toast(e.code === 'E_RATE' ? S.rate : e.code === 'E_TAKEN' ? P.taken : S.netErr); }
     const go = isIOS ? null : el('a', { class: 'btn primary', id: 'prove-go', href: r.link }, P.go);
     const cp = el('button', { type: 'button', class: 'btn', id: 'prove-copy', onclick: e => copyText(r.link, e.currentTarget) }, P.copy);
     const code = el('div', { class: 'qrbox' }), draw = () => { if (window.AMQR && !A.isAndroid) code.innerHTML = window.AMQR.svg(r.link, 264); };
     draw();
-    const sh = sheetOf(P.t, el('div', { class: 'form', id: 'prove' }, el('p', { class: 'hint' }, P.lede),
-      el('div', { class: 'cbox' }, crow(S.buyerAddr, buyer, { copy: buyer }), crow(P.acct, A.session.account.address, { copy: A.session.account.address })),
+    const sh = sheetOf(login ? V.addT : P.t, el('div', { class: 'form', id: 'prove' }, el('p', { class: 'hint' }, login ? V.addLede : A.CONF.eravonLogin ? P.lede + P.login : P.lede),
+      el('div', { class: 'cbox' }, crow(login ? V.addrK : S.buyerAddr, buyer, { copy: buyer }), crow(P.acct, A.session.account.address, { copy: A.session.account.address })),
       window.AMQR && !A.isAndroid ? [el('label', {}, P.qr), code, el('p', { class: 'hint center' }, P.phone)] : null, el('p', { class: 'hint center', role: 'status' }, P.wait)), [cp, go]);
     let busy = false;
     const look = async () => {
@@ -514,13 +514,27 @@
             el('button', { type: 'button', class: 'linkbtn', id: 'tz-edit', onclick: () => tzSheet(draw) }, S.edit))),
         null);
     }
+    /* 能登录本账号的 Eravon 地址：添加要在 Eravon 中确认，移除时别处的登录一并退出 */
+    function eravonBox() {
+      const V = S.lg.ev, inp = el('input', { class: 'inp mono', id: 'ev-addr', placeholder: V.ph, spellcheck: 'false', autocomplete: 'off', 'aria-label': V.addrK }), bad = errBox(S.addrErr);
+      const say = m => { bad.textContent = m; bad.classList.add('on'); };
+      const add = () => { const v = inp.value.trim().toLowerCase(); bad.classList.remove('on');
+        if (!isAddr(v)) return say(S.addrErr); if (v === acct.address) return say(V.mine);
+        proveSheet(v, () => { acct = A.session.account; draw(); }, true); };
+      inp.addEventListener('keydown', e => { if (e.key === 'Enter') add(); });
+      return el('div', { class: 'box', id: 'evlogin' }, el('div', { class: 'row col' }, el('span', { class: 'k' }, V.rowK),
+        acct.proven.length ? el('div', { class: 'addrs' }, acct.proven.map(a => el('span', { class: 'addr' }, el('span', { class: 'mono' }, short(a)), el('button', { type: 'button', 'aria-label': S.removeAddr, title: S.removeAddr, html: ICON.x, onclick: async () => {
+          try { acct = A.session.account = await A.api('DELETE', '/proofs/' + a); toast(V.removed); draw(); } catch (e) { A.say(e); } } })))) : null,
+        el('div', { class: 'edit' }, inp, el('button', { type: 'button', class: 'btn sm', onclick: add }, V.add)), bad, el('p', { class: 'hint' }, V.rowHint)));
+    }
     function security() {
       return el('div', { class: 'stack' },
         el('div', { class: 'box' },
-          acct ? row(S.loginBy, el('span', {}, acct.username ? S.lg.byUser(acct.username) : S.lg.byWallet)) : row(S.sessionK, el('span', { class: 'faint' }, S.notIn), loginBtn()),
+          acct ? row(S.loginBy, el('span', {}, acct.username ? S.lg.byUser(acct.username) : A.CONF.eravonLogin ? S.lg.ev.byAddr : S.lg.byWallet)) : row(S.sessionK, el('span', { class: 'faint' }, S.notIn), loginBtn()),
           acct && acct.username ? row(S.lg.pass, el('span'), el('button', { type: 'button', class: 'linkbtn', onclick: () => changePass(acct, async () => { acct = await A.me(); draw(); }) }, S.lg.change)) : null,
           acct && acct.username ? row(S.lg.words, el('span'), el('button', { type: 'button', class: 'linkbtn', onclick: () => showWords(acct) }, S.lg.show)) : null,
           acct ? row(S.sessionK, el('span', { class: 'faint' }, S.signedIn), el('button', { type: 'button', class: 'btn sm', onclick: async () => { await A.logout(); acct = null; draw(); } }, S.logout)) : null),
+        acct && A.CONF.eravonLogin && A.CONF.buyerProofs ? eravonBox() : null,
         acct ? (() => { const h = el('div', { class: 'stack', id: 'tokens' }); tokensBox(h); return h; })() : null,
         acct ? el('div', { class: 'box' }, row(S.delAcct, twice('del', S.delBtn, S.delAcct2, async () => {
           try { await A.api('DELETE', '/me'); store.del('session'); A.dropRecords(); A.session.account = null; acct = null; toast(S.delDone); A.paintAccount(); draw(); } catch (e) { toast(S.netErr); }
@@ -930,6 +944,9 @@
   /* 店铺 = 卖家地址在链上的商品里写了账号 + 账号在这里绑定了卖家地址。绑定就是开店的那一步；链上那一半由上架页生成的标记块写好 */
   function bindForm(onBound, opts = {}) {
     const inp = el('input', { class: 'inp mono', placeholder: S.sellerPh, spellcheck: 'false', autocomplete: 'off', 'aria-label': S.sellerAddr });
+    /* 用 Eravon 卖家身份登录的，地址已经知道 */
+    const es = store.get('eseller', null), acc = A.session.account;
+    if (es && acc && es.account === acc.address && !(acc.sellers || []).includes(es.address)) inp.value = es.address;
     const bad = errBox(S.addrErr);
     const go = el('button', { type: 'button', class: 'btn primary', onclick: async () => {
       const v = inp.value.trim().toLowerCase(); bad.classList.remove('on');
@@ -1482,12 +1499,37 @@
         show(true, P.done, P.back, orders());
       } catch (e) {
         if (e.code === 'E_AUTH') return send();
-        if (['E_NOT_FOUND', 'E_FORM', 'E_FORBIDDEN'].includes(e.code)) show(false, P.bad, P.stale, orders());
+        if (['E_NOT_FOUND', 'E_FORM', 'E_FORBIDDEN', 'E_TAKEN'].includes(e.code)) show(false, P.bad, e.code === 'E_TAKEN' ? P.taken : P.stale, orders());
         else show(false, P.bad, e.code === 'E_RATE' ? S.rate : S.netErr, el('button', { type: 'button', class: 'btn primary', onclick: send }, P.retry));
       }
     };
     if (!nonce || !signature || !isAddr(owner)) return show(false, P.bad, P.stale, orders());
     send();
+  }
+
+  /* ---------- Eravon 带回登录签名的那一页：只有发起登录的浏览器换得到登录 ---------- */
+  async function pageSignin() {
+    const box = $('#signin'), V = S.lg.ev, nonce = qs.get('n') || '', signature = qs.get('eravon_proof') || '', address = qs.get('eravon_address') || '';
+    const mark = el('div', { class: 'pmark' }), head = el('h1', {}), note = el('p', { class: 'hint center' }), acts = el('div', { class: 'acts' }), who = el('div', { class: 'cbox', hidden: true });
+    const show = (good, text, sub, ...btns) => { who.hidden = true; mark.className = 'pmark' + (good ? ' ok' : ''); mark.innerHTML = good ? ICON.check : ICON.clock; head.textContent = text; note.textContent = sub || ''; note.hidden = !sub; acts.replaceChildren(...btns); };
+    const signed = (acct, to) => { show(true, V.done, V.doneSub, el('a', { class: 'btn primary', href: to || 'index.html' }, S.goOn)); who.replaceChildren(crow(S.prove.acct, acct.address, { copy: acct.address })); who.hidden = false; };
+    const again = () => el('button', { type: 'button', class: 'btn primary', onclick: () => A.openLogin(a => signed(a)) }, S.login);
+    box.replaceChildren(el('div', { class: 'paid' }, mark, head, who, note, acts));
+    const send = async () => {
+      show(false, V.busy);
+      try {
+        const r = await A.eravonFinish(nonce, address, signature, qs.get('eravon_seat'));
+        history.replaceState(null, '', location.pathname); /* 签名不留在地址栏里 */
+        signed(r.acct, r.to);
+      } catch (e) {
+        if (e.code === 'E_OTHER') show(false, V.other, V.otherSub, el('button', { type: 'button', class: 'btn', onclick: ev => copyText(location.href, ev.currentTarget) }, S.prove.copyPage));
+        else if (['E_NOT_FOUND', 'E_FORM', 'E_FORBIDDEN'].includes(e.code)) show(false, V.bad, e.code === 'E_FORBIDDEN' ? V.sig : V.stale, again());
+        else show(false, V.bad, e.code === 'E_RATE' ? S.rate : S.netErr, el('button', { type: 'button', class: 'btn primary', onclick: send }, S.prove.retry));
+      }
+    };
+    if (nonce && signature && isAddr(address)) return send();
+    const acct = await A.me();
+    acct ? signed(acct) : show(false, V.bad, V.stale, again());
   }
 
   /* ---------- 付完回跳页：Eravon 带回订单地址、链号与状态 ---------- */
@@ -1878,6 +1920,6 @@
     A.loadCatalog().catch(() => { });
   }
 
-  A.pages = Object.assign(A.pages || {}, { orders: pageOrders, me: pageMe, messages: pageMessages, seller: pageSeller, sorders: pageSeller, sshop: pageSellerShop, sagent: pageSellerAgent, rulings: pageRulings, data: pageData, fees: pageFees, promote: pagePromote, paid: pagePaid, proven: pageProven, sell: pageSell, start: pageStart, legal: () => { A.loadCatalog().catch(() => { }); } });
+  A.pages = Object.assign(A.pages || {}, { orders: pageOrders, me: pageMe, messages: pageMessages, seller: pageSeller, sorders: pageSeller, sshop: pageSellerShop, sagent: pageSellerAgent, rulings: pageRulings, data: pageData, fees: pageFees, promote: pagePromote, paid: pagePaid, proven: pageProven, signin: pageSignin, sell: pageSell, start: pageStart, legal: () => { A.loadCatalog().catch(() => { }); } });
   (A.pages[PAGE] || (() => { }))();
 })();

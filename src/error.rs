@@ -60,6 +60,14 @@ impl ApiError {
     pub fn taken() -> ApiError {
         ApiError::new(StatusCode::CONFLICT, "E_TAKEN", "that user name is taken")
     }
+    /// The address is an account here already.
+    pub fn is_account() -> ApiError {
+        ApiError::new(
+            StatusCode::CONFLICT,
+            "E_TAKEN",
+            "this address is an account here already; sign in with it, or delete that account first",
+        )
+    }
     /// Too many wrong passwords in a row: the vault opens for nobody until the time given.
     pub fn locked(until: i64) -> ApiError {
         ApiError::new(

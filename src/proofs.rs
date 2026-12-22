@@ -1,15 +1,17 @@
 //! Eravon addresses an account has proven to be its own (spec §七): the site hands out an
 //! `eravon://prove?…` link, Eravon signs six fixed lines with the address's key and sends the
 //! signature back to `proven.html`, which posts it here. Reviews are written on the strength
-//! of it: an Eravon address signs nothing else, so its holder cannot sign in with it.
+//! of it, and an Eravon identity that signs in (`auth`) lands in the account its address was
+//! proven for. A proven address opens the account, so only the account itself may add or remove
+//! one: an agent token may not.
 //!
 //! The account is the one that asked for the link, and only a browser signed in to it may hand
 //! the signature in. A link names the account of whoever made it, so anyone can send a buyer
 //! one that names their own: confirmed in Eravon, it comes back to the buyer's browser, where
 //! that account is not signed in, and proves nothing.
 
-use axum::extract::State;
-use axum::routing::post;
+use axum::extract::{Path, State};
+use axum::routing::{delete, post};
 use axum::{Json, Router};
 use base64::Engine;
 use rusqlite::{params, Connection, OptionalExtension};
@@ -18,7 +20,7 @@ use serde_json::{json, Value};
 use std::sync::Arc;
 
 use crate::app::App;
-use crate::auth::Actor;
+use crate::auth::Auth;
 use crate::crypto::{hex_encode, random};
 use crate::db::{self, iso};
 use crate::error::{ApiError, ApiResult, JsonBody};
@@ -32,7 +34,10 @@ pub const PROVEN_MAX: i64 = 20;
 const OPEN_MAX: i64 = 20;
 
 pub fn routes() -> Router<Arc<App>> {
-    Router::new().route("/proofs", post(answer)).route("/proofs/link", post(link))
+    Router::new()
+        .route("/proofs", post(answer))
+        .route("/proofs/link", post(link))
+        .route("/proofs/{address}", delete(remove))
 }
 
 /// The six lines Eravon signs. It takes the site from the host of the return address.
@@ -41,12 +46,33 @@ pub fn proof_text(site: &str, account: &str, address: &str, nonce: &str, expires
 }
 
 pub fn proof_link(back: &str, account: &str, address: &str, nonce: &str, expires: i64) -> String {
-    let back = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(back);
+    let back = b64url(back);
     format!("eravon://prove?a={address}&u={account}&n={nonce}&x={expires}&back={back}")
 }
 
+pub fn b64url(s: &str) -> String {
+    base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(s)
+}
+
+/// The account an address signs in to: its own where it has one, else the one it was proven
+/// for, else a new one of its own. An address that is an account is never proven for another,
+/// so the first two do not compete.
+pub fn account_of(c: &Connection, address: &str) -> rusqlite::Result<String> {
+    if is_account(c, address)? {
+        return Ok(address.to_string());
+    }
+    let held = c
+        .query_row("SELECT account FROM proven_addresses WHERE address = ?", [address], |r| r.get(0))
+        .optional()?;
+    Ok(held.unwrap_or_else(|| address.to_string()))
+}
+
+fn is_account(c: &Connection, address: &str) -> rusqlite::Result<bool> {
+    c.query_row("SELECT EXISTS (SELECT 1 FROM accounts WHERE address = ?)", [address], |r| r.get(0))
+}
+
 /// The host of the site's own origin, without its port.
-fn host(app: &App) -> String {
+pub fn host(app: &App) -> String {
     let d = app.cfg.domain();
     match d.rsplit_once(':') {
         Some((h, p)) if !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()) => h,
@@ -83,7 +109,7 @@ struct LinkReq {
     lang: String,
 }
 
-async fn link(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): JsonBody<LinkReq>) -> ApiResult<Json<Value>> {
+async fn link(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody<LinkReq>) -> ApiResult<Json<Value>> {
     open(&app)?;
     let address = eth::parse_address(&req.address).ok_or_else(|| ApiError::form("address must be 0x and 40 hexadecimal digits"))?;
     let page = match req.lang.as_str() {
@@ -99,6 +125,9 @@ async fn link(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): Js
     app.store
         .write(move |c| {
             let tx = c.transaction()?;
+            if addr != acc && is_account(&tx, &addr)? {
+                return Err(ApiError::is_account());
+            }
             let held: i64 = tx.query_row(
                 "SELECT COUNT(*) FROM proven_addresses WHERE account = ? AND address <> ?",
                 params![acc, addr],
@@ -136,7 +165,7 @@ struct AnswerReq {
 /// Take a signature back, from the account that asked for the link and no other.
 /// The return page can be loaded again: an answered link answers the same until it is swept.
 /// Refusals of the proof are never `E_AUTH`: the page would take that for its session ending.
-async fn answer(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): JsonBody<AnswerReq>) -> ApiResult<Json<Value>> {
+async fn answer(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody<AnswerReq>) -> ApiResult<Json<Value>> {
     open(&app)?;
     let sig = eth::parse_signature(req.signature.trim()).map_err(|_| ApiError::form("signature must be 65 bytes of hex with v 0, 1, 27 or 28 and low s"))?;
     let nonce = req.nonce.clone();
@@ -173,6 +202,9 @@ async fn answer(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): 
                 let tx = c.transaction()?;
                 // Spent once; the account may have been deleted since.
                 if tx.execute("UPDATE proof_requests SET done = 1 WHERE nonce = ? AND done = 0", [&n])? == 1 {
+                    if addr != acc && is_account(&tx, &addr)? {
+                        return Err(ApiError::is_account());
+                    }
                     let held: i64 = tx.query_row(
                         "SELECT COUNT(*) FROM proven_addresses WHERE account = ? AND address <> ?",
                         params![acc, addr],
@@ -195,6 +227,28 @@ async fn answer(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): 
         tracing::info!("an address was proven");
     }
     Ok(Json(json!({"account": account, "address": address})))
+}
+
+/// Take an address off the account: it no longer opens it, and the account's other sessions
+/// end, since any of them may have been opened with it.
+async fn remove(State(app): State<Arc<App>>, auth: Auth, Path(address): Path<String>) -> ApiResult<Json<Value>> {
+    let address = eth::parse_address(&address).ok_or_else(|| ApiError::form("address must be 0x and 40 hexadecimal digits"))?;
+    let account = app
+        .store
+        .write(move |c| {
+            let tx = c.transaction()?;
+            if tx.execute("DELETE FROM proven_addresses WHERE address = ? AND account = ?", [&address, &auth.address])? == 1 {
+                tx.execute(
+                    "DELETE FROM sessions WHERE address = ? AND token_hash != ?",
+                    params![auth.address, &auth.token_hash[..]],
+                )?;
+            }
+            let acc = crate::accounts::load(&tx, &auth.address)?.ok_or_else(|| ApiError::not_found("no such account"))?;
+            tx.commit()?;
+            Ok::<_, ApiError>(acc)
+        })
+        .await?;
+    Ok(Json(account.private_json()))
 }
 
 #[cfg(test)]
