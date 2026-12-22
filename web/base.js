@@ -205,7 +205,7 @@
       sellerT: '卖家中心', sellerAddr: 'Eravon 卖家地址', sellerPh: '0x…', listingsT: '上架记录', noListings: '该地址暂无上架记录', onSale: '在售', offSale: '未在售', sellerOrders: '订单',
       rv: { pending: '待审核', pass: '已通过', reject: '已驳回', invalid: '格式无效', quote: '报价 · 不进目录' },
       lg: { create: '新建账号', user: '用户名', userHint: '3 至 24 位，小写字母、数字、下划线与短横。', pass: '密码', newPass: '新密码', pass2: '确认密码', passHint: '至少 8 位 · 忘记密码时可用助记词重设', working: '处理中', next: '下一步', back: '返回',
-        forgot: '忘记密码', or: '或使用本站账号', wallet: '用外部钱包登录', walletHint: 'MetaMask、Rabby 等浏览器钱包', walletWait: '请在钱包中确认', noWallet: '未检测到浏览器钱包',
+        forgot: '忘记密码', noAcct: '没有账号？', or: '或使用本站账号', wallet: '用外部钱包登录', walletHint: 'MetaMask、Rabby 等浏览器钱包', walletWait: '请在钱包中确认', noWallet: '未检测到浏览器钱包',
         ev: { k: '用 Eravon 登录', hint: '在 Eravon 中选择身份并确认', seen: '你咨询的店铺可看到登录地址，并查到它在链上的订单。', waitT: '请在 Eravon 中确认登录', wait: '选择身份并点「登录」。完成后本页自动登录。', open: '打开 Eravon', none: '没有打开？请先安装或更新 Eravon。', get: '下载 Eravon',
           t: '登录', busy: '正在登录', done: '已登录', doneSub: '可关闭本页，回到原来的页面。', bad: '登录未完成', stale: '登录链接已失效。请重新登录。', sig: '签名无效。请重新登录。', other: '请在开始登录的浏览器中打开', otherSub: '可复制本页地址，粘贴到开始登录的浏览器。请勿发给他人。如果不是你本人在登录，请关闭此页。',
           rowK: 'Eravon 登录', rowHint: '添加后，可用该 Eravon 身份登录本账号。', ph: 'Eravon 地址 0x…', add: '添加', addT: '添加 Eravon 登录', addLede: '请在 Eravon 中点「确认」。之后可用该 Eravon 身份登录本账号。不花费 Gas。', addrK: 'Eravon 地址', removed: '已移除。其他设备上的登录随之退出。', mine: '该地址就是本账号', byAddr: 'Eravon 或外部钱包' },
@@ -415,7 +415,7 @@
       sellerT: 'Seller centre', sellerAddr: 'Eravon seller address', sellerPh: '0x…', listingsT: 'Listings', noListings: 'No listings for this address', onSale: 'On sale', offSale: 'Not on sale', sellerOrders: 'Orders',
       rv: { pending: 'In review', pass: 'Passed', reject: 'Rejected', invalid: 'Invalid format', quote: 'Quote · not in the catalog' },
       lg: { create: 'Create account', user: 'User name', userHint: '3 to 24 lower-case letters, digits, underscores or hyphens.', pass: 'Password', newPass: 'New password', pass2: 'Confirm password', passHint: 'At least 8 characters · the recovery words reset it if you forget', working: 'Working', next: 'Next', back: 'Back',
-        forgot: 'Forgot password', or: 'or use an account here', wallet: 'Sign in with an external wallet', walletHint: 'MetaMask, Rabby and other browser wallets', walletWait: 'Please confirm in your wallet', noWallet: 'No browser wallet found',
+        forgot: 'Forgot password', noAcct: 'No account yet?', or: 'or use an account here', wallet: 'Sign in with an external wallet', walletHint: 'MetaMask, Rabby and other browser wallets', walletWait: 'Please confirm in your wallet', noWallet: 'No browser wallet found',
         ev: { k: 'Sign in with Eravon', hint: 'Choose an identity in Eravon and confirm', seen: 'Shops you write to can see the address you sign in with and look up its orders on chain.', waitT: 'Confirm the sign-in in Eravon', wait: 'Choose an identity and press “Sign in”. This page then signs you in.', open: 'Open Eravon', none: 'Nothing opened? Please install or update Eravon first.', get: 'Download Eravon',
           t: 'Sign in', busy: 'Signing in', done: 'Signed in', doneSub: 'You can close this page and go back to the one you came from.', bad: 'Not signed in', stale: 'The sign-in link has expired. Please sign in again.', sig: 'Invalid signature. Please sign in again.', other: 'Open this in the browser where you started', otherSub: 'Copy this page’s address and paste it into the browser where you started signing in. Do not send it to anyone else. If you are not signing in yourself, close this page.',
           rowK: 'Eravon sign-in', rowHint: 'Once added, that Eravon identity can sign in to this account.', ph: 'Eravon address 0x…', add: 'Add', addT: 'Add an Eravon sign-in', addLede: 'Press Confirm in Eravon. That Eravon identity can then sign in to this account. It costs no gas.', addrK: 'Eravon address', removed: 'Removed. Other devices are signed out.', mine: 'That address is this account', byAddr: 'Eravon or an external wallet' },
@@ -1312,7 +1312,7 @@
       window.addEventListener('storage', look); document.addEventListener('visibilitychange', look);
       put(el('div', { class: 'form', id: 'lg-wait' }, el('b', {}, G.ev.waitT), el('p', { class: 'hint', role: 'status' }, G.ev.wait),
         el('p', { class: 'hint' }, G.ev.none, ' ', el('a', { class: 'more', href: 'https://galeed.xyz/download', target: '_blank', rel: 'noopener' }, G.ev.get)),
-        el('div', { class: 'acts' }, go, el('button', { type: 'button', class: 'linkbtn', onclick: () => { stop(); show('in'); } }, G.back))));
+        el('div', { class: 'acts' }, el('button', { type: 'button', class: 'btn', onclick: () => { stop(); show('in'); } }, G.back), go)));
       go.click();
     }
     const put = (...kids) => { err.classList.remove('on'); body.replaceChildren(...kids.filter(Boolean), err); };
@@ -1320,9 +1320,11 @@
       if (mode === 'in') {
         const [lu, u] = field(G.user, { autocomplete: 'username', maxlength: 24 }), [lp, p] = field(G.pass, { type: 'password', autocomplete: 'current-password' });
         const go = act(S.login, async () => { const name = u.value.trim().toLowerCase(); if (!userOk(name) || !p.value) throw { userMsg: G.wrong }; done(await vaultLogin(name, p.value)); });
+        go.classList.add('wide');
         p.addEventListener('keydown', e => { if (e.key === 'Enter') go.click(); });
         put(eravon(), wallet(), el('p', { class: 'hint' }, G.ev.seen), el('div', { class: 'or' }, G.or),
-          el('div', { class: 'form' }, lu, lp, el('div', { class: 'acts' }, go, el('button', { type: 'button', class: 'btn', onclick: () => show('new') }, G.create), el('button', { type: 'button', class: 'linkbtn', onclick: () => show('words') }, G.forgot))));
+          el('div', { class: 'form' }, lu, el('div', { class: 'pwf' }, lp, el('button', { type: 'button', class: 'linkbtn', onclick: () => show('words') }, G.forgot)), go,
+            el('p', { class: 'swap' }, G.noAcct, ' ', el('button', { type: 'button', class: 'linkbtn', onclick: () => show('new') }, G.create))));
       } else if (mode === 'new') newAccount();
       else recover();
     }
@@ -1335,7 +1337,7 @@
         let go; const wi = await wordsInput(pick, () => go.click());
         go = act(G.next, async () => { if (wi.words().some((w, n) => w !== words[pick[n]])) throw { userMsg: G.eWord }; step3(); });
         put(el('div', { class: 'form' }, el('b', {}, G.create), el('p', { class: 'hint' }, G.checkHint), wi.node,
-          el('div', { class: 'acts' }, go, el('button', { type: 'button', class: 'linkbtn', onclick: step1 }, G.back))));
+          el('div', { class: 'acts' }, el('button', { type: 'button', class: 'btn', onclick: step1 }, G.back), go)));
         wi.focus();
       };
       const step3 = () => {
@@ -1344,7 +1346,7 @@
           el('div', { class: 'acts' }, act(G.create, async () => { const name = u.value(), pw = p.value(); const key = await K.keyFromWords(words.join(' ')); done(await vaultSave('create', key, name, pw)); }))));
       };
       const step1 = () => put(el('div', { class: 'form' }, el('b', {}, G.create), el('p', { class: 'hint' }, G.wordsHint), view,
-        el('div', { class: 'acts' }, el('button', { type: 'button', class: 'btn primary', onclick: step2 }, G.wrote), el('button', { type: 'button', class: 'linkbtn', onclick: () => show('in') }, G.back))));
+        el('div', { class: 'acts' }, el('button', { type: 'button', class: 'btn', onclick: () => show('in') }, G.back), el('button', { type: 'button', class: 'btn primary', onclick: step2 }, G.wrote))));
       step1();
     }
     /* 用助记词：推出钥、签名登录。已有用户名的重设密码；没有的（这组词还没在本站设过用户名）补设 */
@@ -1359,7 +1361,7 @@
             el('div', { class: 'acts' }, act(G.savePass, async () => { const pw = p.value(); done(await vaultSave(acct.username ? 'reset' : 'create', key, acct.username || u.value(), pw)); }))));
       });
       put(el('div', { class: 'form' }, el('b', {}, G.recoverT), el('p', { class: 'hint' }, G.recoverHint), wi.node,
-        el('div', { class: 'acts' }, go, el('button', { type: 'button', class: 'linkbtn', onclick: () => show('in') }, G.back))));
+        el('div', { class: 'acts' }, el('button', { type: 'button', class: 'btn', onclick: () => show('in') }, G.back), go)));
       wi.focus();
     }
     const sh = sheetOf(S.loginT, body);

@@ -1016,7 +1016,13 @@ img.av{object-fit:cover;background:var(--bg2)}
 .login .form label{display:flex;flex-direction:column;gap:6px;margin-top:2px}
 .login .form label .inp{font-weight:400}
 .login .form>b{font-size:15px}
-.login .acts{margin-top:6px}
+/* 返回在左，主键在右；只有主键时也靠右 */
+.login .acts{margin-top:10px;display:flex;justify-content:space-between;gap:12px}
+.login .acts .btn:only-child{margin-left:auto}
+.login .btn.wide{width:100%;justify-content:center;margin-top:10px}
+.login .pwf{position:relative}
+.login .pwf .linkbtn{position:absolute;right:0;top:-2px;font-size:13px}
+.login .swap{margin:4px 0 0;text-align:center;font-size:13px;color:var(--ink3)}
 .login .or{display:flex;align-items:center;gap:12px;margin:4px 0;font-size:12.5px;color:var(--ink3)}
 .login .or::before,.login .or::after{content:"";flex:1;border-top:1px solid var(--line)}
 .seg.wide{display:flex}
