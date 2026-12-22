@@ -203,7 +203,7 @@
       sellerT: '卖家中心', sellerAddr: 'Eravon 卖家地址', sellerPh: '0x…', listingsT: '上架记录', noListings: '该地址暂无上架记录', onSale: '在售', offSale: '未在售', sellerOrders: '订单',
       rv: { pending: '待审核', pass: '已通过', reject: '已驳回', invalid: '格式无效', quote: '报价 · 不进目录' },
       lg: { create: '新建账号', user: '用户名', userHint: '3 至 24 位，小写字母、数字、下划线与短横。', pass: '密码', newPass: '新密码', pass2: '确认密码', passHint: '至少 8 位 · 忘记密码时可用助记词重设', working: '处理中', next: '下一步', back: '返回',
-        forgot: '忘记密码', or: '或', wallet: '连接浏览器钱包', walletHint: '使用钱包地址登录，无需用户名与密码', noWallet: '未检测到浏览器钱包。请安装钱包扩展，或使用用户名登录。',
+        forgot: '忘记密码', or: '或', wallet: '连接浏览器钱包', walletHint: '使用钱包地址登录，无需用户名与密码', walletWait: '请在钱包中确认', noWallet: '未检测到浏览器钱包。请安装钱包扩展，或使用用户名登录。',
         wordsHint: '请按顺序抄下这 12 个词。本站不保存其明文，忘记密码时只能凭它找回账号。', wrote: '已抄写', checkHint: '请填入你抄下的这两个词。', wordN: n => `第 ${n} 个词`, reveal: '显示', conceal: '隐藏', clearW: '清空', filled: (n, t) => `已填 ${n} / ${t}`, emptyWord: n => `第 ${n} 个词为空。请填写。`, badWord: n => `第 ${n} 个词不在词表里。请检查拼写。`,
         words: '助记词', wordsPh: '12 个英文词，空格分开', recoverT: '用助记词重设密码', recoverHint: '按顺序填入 12 个词，或将整组粘贴到第一格。', resetT: u => `为 ${u} 设新密码`, setT: '设用户名与密码', savePass: '保存',
         wrong: '用户名或密码错误。请重试。', locked: '连续输错 5 次，已锁定 15 分钟。请稍后重试。', taken: '用户名已被使用。请换一个。', eUser: '用户名格式无效。请用 3 至 24 位小写字母、数字、下划线或短横。', ePass: '密码太短。请至少用 8 位。', ePass2: '两次输入的密码不一致。请重新输入。',
@@ -408,7 +408,7 @@
       sellerT: 'Seller centre', sellerAddr: 'Eravon seller address', sellerPh: '0x…', listingsT: 'Listings', noListings: 'No listings for this address', onSale: 'On sale', offSale: 'Not on sale', sellerOrders: 'Orders',
       rv: { pending: 'In review', pass: 'Passed', reject: 'Rejected', invalid: 'Invalid format', quote: 'Quote · not in the catalog' },
       lg: { create: 'Create account', user: 'User name', userHint: '3 to 24 lower-case letters, digits, underscores or hyphens.', pass: 'Password', newPass: 'New password', pass2: 'Confirm password', passHint: 'At least 8 characters · the recovery words reset it if you forget', working: 'Working', next: 'Next', back: 'Back',
-        forgot: 'Forgot password', or: 'or', wallet: 'Connect a browser wallet', walletHint: 'Sign in with a wallet address, no user name or password', noWallet: 'No browser wallet found. Please install a wallet extension or sign in with a user name.',
+        forgot: 'Forgot password', or: 'or', wallet: 'Connect a browser wallet', walletHint: 'Sign in with a wallet address, no user name or password', walletWait: 'Please confirm in your wallet', noWallet: 'No browser wallet found. Please install a wallet extension or sign in with a user name.',
         wordsHint: 'Please write these 12 words down in order. This site does not keep them; they are the only way back in if you forget your password.', wrote: 'Written down', checkHint: 'Please enter these two of the words you wrote down.', wordN: n => `Word ${n}`, reveal: 'Show', conceal: 'Hide', clearW: 'Clear', filled: (n, t) => `${n} of ${t} filled`, emptyWord: n => `Word ${n} is empty. Please fill it in.`, badWord: n => `Word ${n} is not in the word list. Please check the spelling.`,
         words: 'Recovery words', wordsPh: '12 English words separated by spaces', recoverT: 'Set a new password with your recovery words', recoverHint: 'Enter the 12 words in order, or paste them all into the first box.', resetT: u => `New password for ${u}`, setT: 'Set a user name and password', savePass: 'Save',
         wrong: 'Wrong user name or password. Please try again.', locked: '5 wrong tries in a row; locked for 15 minutes. Please try again later.', taken: 'That user name is taken. Please choose another.', eUser: 'Invalid user name. Please use 3 to 24 lower-case letters, digits, underscores or hyphens.', ePass: 'The password is too short. Please use at least 8 characters.', ePass2: 'The two passwords differ. Please enter them again.',
@@ -1248,13 +1248,18 @@
     const passPair = () => { const [l1, p1] = field(G.pass, { type: 'password', autocomplete: 'new-password' }), [l2, p2] = field(G.pass2, { type: 'password', autocomplete: 'new-password' });
       return { nodes: [l1, l2, el('p', { class: 'hint' }, G.passHint)], value: () => { if (p1.value.length < 8) throw { userMsg: G.ePass }; if (p1.value !== p2.value) throw { userMsg: G.ePass2 }; return p1.value; } }; };
     const userField = () => { const [l, i] = field(G.user, { autocomplete: 'username', maxlength: 24 }); return { nodes: [l, el('p', { class: 'hint' }, G.userHint)], value: () => { const u = i.value.trim().toLowerCase(); if (!userOk(u)) throw { userMsg: G.eUser }; return u; } }; };
-    const wallet = () => window.ethereum ? el('button', { type: 'button', class: 'opt', onclick: async () => {
-      err.classList.remove('on');
+    /* 钱包接连收到「连接」与「签名」两个请求：连接的窗口还没关完时，有的钱包不弹第二个窗口，所以中间隔半秒。
+       等钱包答复期间按钮上写「请在钱包中确认」：窗口没弹出来的，用户知道去钱包里找 */
+    const wallet = () => window.ethereum ? el('button', { type: 'button', class: 'opt', onclick: async ev => {
+      const b = ev.currentTarget, tip = $('small', b);
+      err.classList.remove('on'); b.disabled = true; tip.textContent = G.walletWait; tip.classList.add('on');
       try {
         let accts; try { accts = await window.ethereum.request({ method: 'eth_requestAccounts' }); } catch (e) { throw { userMsg: S.walletDenied }; }
         const a = accts[0];
+        await new Promise(r => setTimeout(r, 500));
         done(await signIn(a, async m => { try { return await window.ethereum.request({ method: 'personal_sign', params: ['0x' + [...new TextEncoder().encode(m)].map(b => b.toString(16).padStart(2, '0')).join(''), a] }); } catch (e) { throw { userMsg: S.walletDenied }; } }));
       } catch (e) { fail(loginErr(e)); }
+      b.disabled = false; tip.textContent = G.walletHint; tip.classList.remove('on');
     } }, el('span', {}, el('b', {}, G.wallet), el('small', {}, G.walletHint)), icon('right', 16)) : el('p', { class: 'hint center' }, G.noWallet);
     const tabs = mode => el('div', { class: 'seg wide' }, [['in', S.login], ['new', G.create]].map(([k, t]) => el('button', { type: 'button', class: k === mode ? 'on' : '', onclick: () => { if (k !== mode) show(k); } }, t)));
     const put = (...kids) => { err.classList.remove('on'); body.replaceChildren(...kids, err); };

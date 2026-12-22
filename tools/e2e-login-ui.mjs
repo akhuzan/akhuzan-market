@@ -3,7 +3,7 @@
 //
 //   node tools/e2e-login-ui.mjs [--site http://localhost:8750]
 //
-// 用本机 Chrome 的无头模式（临时资料夹）：新建账号（抄助记词、验两个词、设用户名与密码）→ 退出 →
+// 用本机 Chrome 的无头模式（临时资料夹）：浏览器钱包登录（假钱包）→ 新建账号（抄助记词、验两个词、设用户名与密码）→ 退出 →
 // 凭用户名与密码登录 → 输错密码 → 在「安全」里改密码、看助记词 → 退出后凭助记词重设密码 →
 // 连错 5 次被锁。中间有几处停顿，是在等登录接口的限速回满。
 import { spawn } from 'node:child_process';
@@ -49,6 +49,37 @@ try {
   await cdp('Emulation.setFocusEmulationEnabled', { enabled: true }); // 无头窗口也照常发 focus 与 blur
   await cdp('Emulation.setDeviceMetricsOverride', { width: 1280, height: 1000, deviceScaleFactor: 1, mobile: false });
   const user = 'ui' + Date.now().toString(36), pass1 = '第一个密码 one', pass2 = 'second-password-2', pass3 = 'third password 3';
+
+  step('浏览器钱包：连接与签名两个请求，中间留出窗口关闭的时间');
+  // 假钱包：连接的窗口关闭后 400 毫秒内来的签名请求不弹窗，与接连两个请求时漏弹窗口的钱包一样
+  await go('/');
+  await ev(`(async () => { const k = await AMKeys.generate(); let closed = 0; window.fake = { denied: true, missed: 0, asked: [], address: k.address };
+    const until = f => new Promise(r => { const t = setInterval(() => { if (f()) { clearInterval(t); r(); } }, 20); });
+    window.ethereum = { request: async ({ method, params }) => { fake.asked.push(method); fake.open = false;
+      if (method === 'eth_requestAccounts') { fake.open = true; await until(() => fake.yes); fake.yes = false; closed = Date.now(); return [k.address]; }
+      if (Date.now() - closed < 400) { fake.missed++; return new Promise(() => {}); }
+      fake.open = true; await until(() => fake.yes || fake.no); const no = fake.no; fake.yes = fake.no = false; if (no) throw { code: 4001 };
+      return AMKeys.signPersonal(k.priv, new TextDecoder().decode(AMKeys.unhex(params[0]))); } }; })()`);
+  await ev(`AM.openLogin()`); await sleep(300);
+  const opt = () => ev(`(() => { const b = document.querySelector('.sheet .login .opt'); return b && { tip: b.querySelector('small').textContent, off: b.disabled }; })()`);
+  const idle = await opt();
+  ok(!idle.off && idle.tip.includes('无需用户名与密码'), '按钮平时写用途');
+  await ev(`document.querySelector('.sheet .login .opt').click()`);
+  await until('连接窗口', () => ev(`fake.asked.length === 1 && fake.open`));
+  let w = await opt(); ok(w.off && w.tip === '请在钱包中确认', '等钱包答复时写「请在钱包中确认」，不能重复点');
+  await shot('l0-wallet');
+  await ev(`fake.yes = true`);
+  await until('签名窗口', () => ev(`fake.asked.length === 2`));
+  ok(await ev(`fake.missed === 0`), '连接的窗口关完才请求签名，签名窗口弹得出来');
+  w = await opt(); ok(w.off && w.tip === '请在钱包中确认', '等签名时仍写「请在钱包中确认」');
+  await until('签名窗口打开', () => ev(`fake.open`)); await ev(`fake.no = true`);
+  await until('拒签', async () => (await sheet()).includes('钱包未签名'));
+  w = await opt(); ok(!w.off && w.tip === idle.tip, '在钱包里拒签：写明原因，按钮恢复，可以重试');
+  await ev(`fake.asked = []; document.querySelector('.sheet .login .opt').click()`);
+  await until('再连接', () => ev(`fake.asked.length === 1 && fake.open`)); const wa = await ev(`fake.address`); await ev(`fake.yes = true`);
+  await until('再签名', () => ev(`fake.asked.length === 2 && fake.open`)); await ev(`fake.yes = true`);
+  ok((await until('钱包登录', me)).address === wa, '签名后登录成功，账号就是钱包地址');
+  await sleep(1500); await signOut(); await sleep(21000);
 
   step('新建账号：抄助记词、验两个词、设用户名与密码');
   await go('/');
