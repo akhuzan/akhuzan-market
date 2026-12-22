@@ -131,17 +131,18 @@ try {
   step('卖家区「库存」：改剩余件数，Eravon 里也改好、勾了确认才提交');
   const wait = async (what, f, secs = 30) => { const t = Date.now(); for (;;) { if (await f()) return; if (Date.now() - t > secs * 1000) throw new Error('等不到：' + what); await sleep(250); } };
   const txt = sel => ev(`(document.querySelector(${JSON.stringify(sel)}) || {}).innerText || ''`);
-  await wait('库存一栏', async () => (await txt('#stock')).includes(name));
-  ok((await txt('#stock')).includes('不限'), '这件商品起初「不限」');
-  await ev(`document.querySelector('#stock [data-stock]').click()`);
+  // 商品按编号排，编号是随机的：认准这一件的那一行，不取第一行
+  const itemId = href.split('id=')[1], key = `#stock [data-stock="${itemId}"]`, rowText = () => ev(`(document.querySelector('${key}') || { closest: () => ({}) }).closest('.lrow').innerText || ''`);
+  await wait('库存一栏', async () => (await rowText()).includes(name));
+  ok((await rowText()).includes('不限'), '这件商品起初「不限」');
+  await ev(`document.querySelector('${key}').click()`);
   await wait('改库存面板', () => ev(`!!document.getElementById('st-left')`));
   ok((await txt('.sheet')).includes('请先在 Eravon 中将该商品的剩余件数改为相同数值'), '面板写明：Eravon 里也要改成同一个数');
   await ev(`(() => { const i = document.getElementById('st-left'); i.value = '5'; document.getElementById('st-save').click(); })()`);
   await wait('拦下', async () => (await txt('.sheet .err.on')).includes('请先在 Eravon 中改好并勾选确认'));
   ok(true, '没勾「Eravon 中已改好」时不提交');
   await ev(`(() => { document.getElementById('st-ok').click(); document.getElementById('st-save').click(); })()`);
-  await wait('剩 5 件', async () => (await txt('#stock')).includes('剩 5 件'));
-  const itemId = href.split('id=')[1];
+  await wait('剩 5 件', async () => (await rowText()).includes('剩 5 件'));
   await wait('stock.json', () => ev(`fetch('/data/stock.json', { cache: 'no-store' }).then(r => r.json()).then(j => (j.stock[${JSON.stringify(itemId)}] || {}).left === 5)`));
   ok(true, '提交后这一行写着「剩 5 件」，公开的 stock.json 里也是 5');
   await go('/' + href);
@@ -158,11 +159,12 @@ try {
   await until('卖家区的面板', s => s.includes('已上架'));
 
   step('再发一版改了价的：面板报与商品包不符');
+  const listed = () => ev(`document.querySelectorAll('#listings .lrow').length`), before = await listed();
   execFileSync('python3', ['-P', join(REPO, 'tools/publish-package.py'), zip, '--set', 'price=21'], { encoding: 'utf8' });
   await until('与商品包不符', s => /1 项与商品包不符/.test(s) && s.includes('18.5 USDC') && s.includes('21 USDC'));
   ok(true, '「1 项与商品包不符」：价格，商品包 18.5 USDC，链上 21 USDC');
-  for (let i = 0; i < 40 && (await ev(`document.querySelectorAll('#listings .lrow').length`)) < 3; i++) await sleep(250);
-  ok((await ev(`document.querySelectorAll('#listings .lrow').length`)) >= 3 && (await ev(`document.querySelector('#listings .box').innerText`)).includes('确认中'), '「上架记录」里新的一版自己出现，标着确认中');
+  await wait('上架记录里的新一版', async () => (await listed()) > before && (await txt('#listings .box')).includes('确认中'));
+  ok(true, '「上架记录」里新的一版自己出现，标着确认中');
   await shot('5-mismatch');
   console.log('\n界面全流程通过');
   code = 0;
