@@ -3,8 +3,10 @@
 //! signature back to `proven.html`, which posts it here. Reviews are written on the strength
 //! of it: an Eravon address signs nothing else, so its holder cannot sign in with it.
 //!
-//! The account is the one that asked for the link, never one the return names: the page the
-//! signature comes back to may open in a browser nobody is signed in on.
+//! The account is the one that asked for the link, and only a browser signed in to it may hand
+//! the signature in. A link names the account of whoever made it, so anyone can send a buyer
+//! one that names their own: confirmed in Eravon, it comes back to the buyer's browser, where
+//! that account is not signed in, and proves nothing.
 
 use axum::extract::State;
 use axum::routing::post;
@@ -91,7 +93,8 @@ async fn link(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): Js
     };
     let nonce = hex_encode(&random::<16>()?);
     let expires = db::now() + PROOF_TTL;
-    let back = format!("{}/{page}?n={nonce}", app.cfg.site_origin);
+    // The account is there for the page to say whom to sign in as; nothing here reads it back.
+    let back = format!("{}/{page}?n={nonce}&u={}", app.cfg.site_origin, auth.address);
     let (n, acc, addr) = (nonce.clone(), auth.address.clone(), address.clone());
     app.store
         .write(move |c| {
@@ -130,10 +133,10 @@ struct AnswerReq {
     signature: String,
 }
 
-/// Take a signature back. Asks for no session; the nonce names the account that asked.
+/// Take a signature back, from the account that asked for the link and no other.
 /// The return page can be loaded again: an answered link answers the same until it is swept.
-/// Refusals are never `E_AUTH`: the page would take that for its own session ending.
-async fn answer(State(app): State<Arc<App>>, JsonBody(req): JsonBody<AnswerReq>) -> ApiResult<Json<Value>> {
+/// Refusals of the proof are never `E_AUTH`: the page would take that for its session ending.
+async fn answer(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): JsonBody<AnswerReq>) -> ApiResult<Json<Value>> {
     open(&app)?;
     let sig = eth::parse_signature(req.signature.trim()).map_err(|_| ApiError::form("signature must be 65 bytes of hex with v 0, 1, 27 or 28 and low s"))?;
     let nonce = req.nonce.clone();
@@ -151,6 +154,9 @@ async fn answer(State(app): State<Arc<App>>, JsonBody(req): JsonBody<AnswerReq>)
     let Some((account, address, expires, done)) = row else {
         return Err(ApiError::not_found("this link is unknown or has expired; ask for a new one"));
     };
+    if account != auth.address {
+        return Err(ApiError::forbidden("this link was made for another account; sign in to that one"));
+    }
     let text = proof_text(&host(&app), &account, &address, &req.nonce, expires);
     let signer = eth::recover_personal(&text, &sig).map_err(|_| ApiError::forbidden("the signature does not verify"))?;
     if signer != address {

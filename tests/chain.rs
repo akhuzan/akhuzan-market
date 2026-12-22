@@ -2192,17 +2192,14 @@ async fn reviews_referrals_and_mcp() {
             read_proof_link(v["link"].as_str().unwrap())
         }
     };
-    let answer = |nonce: &str, signature: String| {
-        let (body, s) = (json!({"nonce": nonce, "signature": signature}), &srv);
-        async move {
-            // No session: the page Eravon comes back to may be in another browser.
-            let r = s.http.post(format!("{}/api/proofs", s.base)).json(&body).send().await.unwrap();
-            (r.status().as_u16(), r.json::<Value>().await.unwrap())
-        }
+    let answer_as = |t: &str, nonce: &str, signature: String| {
+        let (t, body, s) = (t.to_string(), json!({"nonce": nonce, "signature": signature}), &srv);
+        async move { s.post_json("/api/proofs", &t, body).await }
     };
+    let answer = |nonce: &str, signature: String| answer_as(&reader, nonce, signature);
     let l = ask(&reader, "en").await;
     assert_eq!((l["a"].as_str(), l["u"].as_str()), (eravon.as_str(), reader_address.as_str()));
-    assert_eq!(l["back"], format!("{}/en/proven.html?n={}", srv.base, l["n"]));
+    assert_eq!(l["back"], format!("{}/en/proven.html?n={}&u={reader_address}", srv.base, l["n"]));
     let text = |l: &BTreeMap<String, String>| {
         format!(
             "eravon.address/1\nsite:127.0.0.1\naccount:{}\naddress:{}\nnonce:{}\nexpires:{}",
@@ -2235,6 +2232,19 @@ async fn reviews_referrals_and_mcp() {
     lapsed.insert("x".into(), past.to_string());
     assert_eq!(answer(&old["n"], personal_sign(&eravon_key, &text(&lapsed))).await.0, 404);
     let sig = personal_sign(&eravon_key, &text(&l));
+    // A link someone else made, confirmed by the buyer: it comes back to a browser where the
+    // account that made it is not signed in.
+    let (st, v) = answer_as(&stranger, &l["n"], sig.clone()).await;
+    assert_eq!((st, v["error"]["code"].as_str()), (403, Some("E_FORBIDDEN")), "another account: {v}");
+    let bare = srv
+        .http
+        .post(format!("{}/api/proofs", srv.base))
+        .json(&json!({"nonce": l["n"], "signature": sig}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(bare.status(), 401, "nobody signed in");
+    assert_eq!(right(&reader).await.1["can"], false);
     let proved = (200, json!({"account": reader_address, "address": eravon}));
     assert_eq!(answer(&l["n"], sig.clone()).await, proved);
     assert_eq!(answer(&l["n"], sig).await, proved, "the page loaded again");
@@ -2251,7 +2261,7 @@ async fn reviews_referrals_and_mcp() {
     assert_eq!(review(&reader, 0xe3, "别人的").await.0, 403, "no other order comes with it");
     // Proven for another account, the address is no longer the first one's.
     let again = ask(&stranger, "zh").await;
-    assert_eq!(answer(&again["n"], personal_sign(&eravon_key, &text(&again))).await.0, 200);
+    assert_eq!(answer_as(&stranger, &again["n"], personal_sign(&eravon_key, &text(&again))).await.0, 200);
     assert_eq!(
         (right(&reader).await.1["can"].clone(), right(&stranger).await.1["can"].clone()),
         (json!(false), json!(true))

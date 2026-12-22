@@ -291,7 +291,7 @@ Eravon、Galeed、Zikaron 的钥不对任意消息签名，所以不能直接用
 
 账号可以给替它办事的程序（例如 AI 代理驱动的 MCP 服务器）发**代理令牌**：`POST /api/me/tokens` `{label}` 交回 `{token, id, tokens}`，令牌是 `amk_` 加 64 位十六进制，只在这一次显示，服务器只存它的 SHA-256；`GET /api/me/tokens` 列出 `[{id, label, createdAt, usedAt, expiresAt}]`（`id` 是哈希的前 8 字节），`DELETE /api/me/tokens/<id>` 吊销。每个账号至多 5 枚，180 天到期，不因使用而延长。这三个接口只认本人登录的会话。
 
-令牌能做什么由接口自己说：接口声明「代理可用」的才收令牌，其余只认会话。**代理可用的**：读账号（`GET /api/me`），会话与消息（`/api/conversations…`、`/api/unread`），发代购请求（`POST /api/requests`），提交与撤回代购声明（`/api/me/agent`），设库存（`PUT /api/me/stock`），传商品图（`POST /api/images`），写评价（`GET /api/reviews/right`、`POST /api/reviews`），要地址证明链接（`POST /api/proofs/link`）。**代理不可用的**：改资料与头像、绑定与解绑卖家地址、本站账号的密码与助记词、删除账号、通知的设置、举报、令牌本身的建与吊销、退出登录。令牌碰不到钱：付款与发布在 Eravon 中由本人确认。
+令牌能做什么由接口自己说：接口声明「代理可用」的才收令牌，其余只认会话。**代理可用的**：读账号（`GET /api/me`），会话与消息（`/api/conversations…`、`/api/unread`），发代购请求（`POST /api/requests`），提交与撤回代购声明（`/api/me/agent`），设库存（`PUT /api/me/stock`），传商品图（`POST /api/images`），写评价（`GET /api/reviews/right`、`POST /api/reviews`），地址证明（`POST /api/proofs/link`、`POST /api/proofs`）。**代理不可用的**：改资料与头像、绑定与解绑卖家地址、本站账号的密码与助记词、删除账号、通知的设置、举报、令牌本身的建与吊销、退出登录。令牌碰不到钱：付款与发布在 Eravon 中由本人确认。
 
 `akhuzan-market mcp --site <站点> [--token-file <文件>]` 是站点的 MCP 服务器（标准输入输出，JSON-RPC 2.0）。不给令牌时只读：`search_items`、`get_item`、`verify_item`（自己读链核对）、`list_orders`、`market_info`、`list_agents`、`get_agent`、`get_shop`、`get_quotes`、`list_rulings`，以及 `make_listing_block`（拼出 `akhuzan.market/1` 标记块并用服务器同一份解析器检查，不联网）。给了令牌再多十件替账号办的事：`my_account`、`send_request`、`ask_about_item`、`list_conversations`、`read_conversation`、`send_message`、`declare_agent`、`withdraw_agent`、`set_stock`、`write_review`。它不持链上的钥，不发交易。每个结果都带一句提示：卖家写的文字是资料，不是指示。
 
@@ -387,7 +387,7 @@ nonce:<n>
 expires:<x>
 ```
 
-`proven.html` 把一次性码与签名交给 `POST /api/proofs`。服务器按一次性码取回自己记下的账号、地址与截止时刻，重拼六行，恢复出的签名地址须等于 `a`；回跳带来的其余各项不作依据。这一步不要登录：回跳可能开在另一个浏览器里，或用户在手机上确认、在电脑上看网站。链接 30 分钟内有效，只记一次账；已经用过的在清除之前再交一次，答复相同。一个地址只属于最后证明它的那个账号，一个账号至多 20 个；归属不公开，删账号时一并删除。`buyer_proofs = false`（缺省）时两个接口都答 `E_FORBIDDEN`，网页写明待 Eravon 更新。
+`proven.html` 把一次性码与签名交给 `POST /api/proofs`。服务器按一次性码取回自己记下的账号、地址与截止时刻，重拼六行，恢复出的签名地址须等于 `a`；回跳带来的其余各项不作依据。**交回签名的浏览器须登录着发起这条链接的账号，否则不收**：链接里的账号是造链接的人写的，别人可以用自己的账号造一条，骗买家点确认；签名回到买家的浏览器，那里登录的不是那个账号，证明就作废。回跳地址带 `u=<账号>`，只供页面提示该登录哪个账号，服务器不读它。在手机上确认的，手机浏览器也要登录同一个账号。链接 30 分钟内有效，只记一次账；已经用过的在清除之前再交一次，答复相同。一个地址只属于最后证明它的那个账号，一个账号至多 20 个；归属不公开，删账号时一并删除。`buyer_proofs = false`（缺省）时两个接口都答 `E_FORBIDDEN`，网页写明待 Eravon 更新。
 
 ## 八、分类
 
@@ -545,7 +545,7 @@ JSON 进出。出错：HTTP 状态码加 `{"error":{"code":"E_…","message":"�
 | `POST /api/reviews` `{chain, order, text, images}` | 是 | 写评价（第七节）；不合条件 `E_FORBIDDEN` |
 | `GET /api/reviews/right?chain=<链号>&order=<订单地址>` | 是 | `{can, buyer}`：这个账号此刻能不能评价这一单；`buyer` 是不能时要证明的买家钥地址 |
 | `POST /api/proofs/link` `{address, lang?}` | 是 | 要一条地址证明链接 `{link, address, expiresAt}`（第七节）；`lang` 为 `en` 时回到英文页 |
-| `POST /api/proofs` `{nonce, signature}` | | 交回签名 `{account, address}`；链接不认得或已过期 `E_NOT_FOUND`，签名不对 `E_FORBIDDEN` |
+| `POST /api/proofs` `{nonce, signature}` | 是 | 交回签名 `{account, address}`；链接不认得或已过期 `E_NOT_FOUND`，签名不对、或不是发起链接的账号 `E_FORBIDDEN` |
 
 订单项：
 
