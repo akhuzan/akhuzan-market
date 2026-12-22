@@ -149,7 +149,7 @@
         addrs.length ? el('div', { class: 'addrs' }, addrs.map(a => el('span', { class: 'addr' + (isOn(a) ? ' watched' : '') }, el('span', { class: 'mono' }, short(a)),
           watched ? el('button', { type: 'button', class: 'bell', 'data-watch': a, 'aria-pressed': isOn(a), title: isOn(a) ? W.turnOff : W.turnOn, 'aria-label': isOn(a) ? W.turnOff : W.turnOn, onclick: () => setWatch(a, !isOn(a)) }, icon('bell', 13), el('span', {}, isOn(a) ? W.on : W.off)) : null,
           el('button', { type: 'button', 'aria-label': S.removeAddr, title: S.removeAddr, html: ICON.x, onclick: () => remove(a) })))) : null,
-        addrs.length ? el('p', { class: 'hint', id: 'bw-hint' }, watched ? (anyOn && channel === false ? W.noChannel : W.hint) : W.login) : null);
+        addrs.length ? el('p', { class: 'hint', id: 'bw-hint' }, watched ? (anyOn && channel === false ? W.noChannel : W.hint) : W.login) : el('p', { class: 'hint', id: 'buyer-why' }, S.buyerWhy));
     }
     function draw() {
       body = el('div', {});
@@ -470,7 +470,8 @@
           el('div', { class: 'row col' }, el('span', { class: 'k' }, S.buyerAddr),
             buyers.length ? el('div', { class: 'addrs' }, buyers.map(a => el('span', { class: 'addr' }, el('span', { class: 'mono' }, short(a)), el('button', { type: 'button', 'aria-label': S.removeAddr, title: S.removeAddr, html: ICON.x, onclick: () => { store.set('buyers', store.get('buyers', []).filter(x => x !== a)); draw(); loadCounts(); } }))))
               : el('span', { class: 'faint' }, S.addrNone),
-            el('div', { class: 'edit' }, inp, el('button', { type: 'button', class: 'btn sm', onclick: add }, S.addBtn)), bad),
+            el('div', { class: 'edit' }, inp, el('button', { type: 'button', class: 'btn sm', onclick: add }, S.addBtn)), bad,
+            buyers.length ? null : el('p', { class: 'hint' }, S.buyerWhy)),
           refund()),
         el('div', { class: 'box', id: 'tzbox' },
           row(S.tz.k, el('span', { id: 'tz-now' }, store.get('tz', '') ? `${A.tzOf()} · ${A.tzOffset()}` : `${S.tz.sys} · ${A.sysTz()} · ${A.tzOffset()}`),
@@ -904,8 +905,8 @@
     inp.addEventListener('keydown', e => { if (e.key === 'Enter') go.click(); });
     if (opts.title === false) setTimeout(() => inp.focus());
     return el('div', { class: 'bindform' + (opts.card ? ' card-l' : '') },
-      opts.title === false ? null : el('h2', {}, S.bindT), el('p', { class: 'hint' }, S.bindHint),
-      el('div', { class: 'rowin' }, inp, go), bad);
+      opts.title === false ? null : el('h2', {}, S.bindT),
+      el('div', { class: 'rowin' }, inp, go), bad, el('p', { class: 'hint' }, S.bindHint));
   }
   /* 这把地址的店铺是否已生效：看链上商品写的账号 */
   function bindState(named, me) {
