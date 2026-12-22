@@ -1,14 +1,15 @@
 //! Buyer reviews (spec §七): `POST /api/reviews`, and `akhuzan-market buyer-review …` for
 //! the operator.
 //!
-//! The author must be one of the buyer's two addresses the order instance itself names: its
+//! The author is one of the buyer's two addresses the order instance itself names, which the
+//! account signs in with or has proven its own in Eravon (`proofs`). The instance's
 //! `seatOf` parties hold [buyerKey, sellerKey, sellerFund, buyerPayout, sellerPayout], frozen
 //! when the order opened, so they are read once per order and kept. Anyone can make the same
 //! `eth_call` and check an author.
 
 use anyhow::{anyhow, bail, Context, Result};
-use axum::extract::State;
-use axum::routing::post;
+use axum::extract::{Query, State};
+use axum::routing::{get, post};
 use axum::{Json, Router};
 use rusqlite::{params, OptionalExtension};
 use serde::Deserialize;
@@ -36,7 +37,7 @@ pub const USAGE: &str = "akhuzan-market buyer-review list [--json]
 akhuzan-market buyer-review remove <chain id> <order address>   take a review out of the catalog (the order stays reviewed)";
 
 pub fn routes() -> Router<Arc<App>> {
-    Router::new().route("/reviews", post(write))
+    Router::new().route("/reviews", post(write)).route("/reviews/right", get(right))
 }
 
 #[derive(Deserialize)]
@@ -98,6 +99,42 @@ async fn buyer_addresses(app: &Arc<App>, chain: u64, instance: &str, case_id: &s
         })
         .await?;
     Ok((key, payout))
+}
+
+/// Which of the buyer's two addresses the account speaks for: the one it signs in with, else
+/// one it proved its own. That address is the review's author, so the account stays private.
+async fn author_of(app: &Arc<App>, account: &str, key: &str, payout: &str) -> ApiResult<Option<String>> {
+    if account == key || account == payout {
+        return Ok(Some(account.to_string()));
+    }
+    let account = account.to_string();
+    let proven = app.store.read(move |c| Ok::<_, ApiError>(crate::proofs::proven_of(c, &account)?)).await?;
+    Ok([key, payout].into_iter().find(|a| proven.iter().any(|p| p == a)).map(str::to_string))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RightReq {
+    chain: u64,
+    order: String,
+}
+
+/// Whether the account can review the order as things stand, and the buyer address to prove
+/// when it cannot. The page asks before anything is written.
+async fn right(State(app): State<Arc<App>>, Actor(auth): Actor, Query(req): Query<RightReq>) -> ApiResult<Json<Value>> {
+    let order = eth::parse_address(&req.order).ok_or_else(|| ApiError::form("order must be 0x and 40 hexadecimal digits"))?;
+    let snap = app
+        .market
+        .snapshot()
+        .ok_or_else(|| ApiError::unavailable("the market is still reading the chains; try again shortly"))?;
+    let o = snap
+        .orders
+        .iter()
+        .find(|o| o.chain == req.chain && o.instance == order)
+        .ok_or_else(|| ApiError::not_found("this is not an order of the market"))?;
+    let (key, payout) = buyer_addresses(&app, o.chain, &o.instance, &o.case_id).await?;
+    let author = author_of(&app, &auth.address, &key, &payout).await?;
+    Ok(Json(json!({"can": author.is_some(), "buyer": key})))
 }
 
 async fn write(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): JsonBody<ReviewReq>) -> ApiResult<Json<Value>> {
@@ -172,11 +209,11 @@ async fn write(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): J
         return Err(ApiError::rate(format!("at most {DAILY_REVIEWS} reviews a day")));
     }
     let (key, payout) = buyer_addresses(&app, o.chain, &o.instance, &o.case_id).await?;
-    if me != key && me != payout {
+    let Some(me) = author_of(&app, &me, &key, &payout).await? else {
         return Err(ApiError::forbidden(
-            "only the buyer can review this order: sign in with its buyer key or its buyer payout address",
+            "only the buyer can review this order: sign in with its refund address, or prove its buyer address your own",
         ));
-    }
+    };
     let now = db::now();
     let (ch, inst, item, amount, t, m) = (o.chain as i64, o.instance.clone(), o.item.clone(), o.amount.clone(), text.clone(), me.clone());
     let pics = images.join(" ");

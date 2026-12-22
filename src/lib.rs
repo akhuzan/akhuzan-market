@@ -27,6 +27,7 @@ pub mod messages;
 pub mod notify;
 pub mod num;
 pub mod preview;
+pub mod proofs;
 pub mod publish;
 pub mod rank;
 pub mod ranking;

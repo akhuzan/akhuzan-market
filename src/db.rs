@@ -455,6 +455,25 @@ CREATE INDEX referral_notes_client ON referral_notes (client);
     r#"
 ALTER TABLE referrer_declarations ADD COLUMN tx TEXT NOT NULL DEFAULT '';
 "#,
+    // 21: Eravon addresses an account proved its own by a signature made in Eravon, and the
+    // links it was asked with (spec §七). Private: a review names the address, not the account.
+    r#"
+CREATE TABLE proven_addresses (
+  address TEXT    PRIMARY KEY,
+  account TEXT    NOT NULL,
+  at      INTEGER NOT NULL
+) WITHOUT ROWID;
+CREATE INDEX proven_addresses_account ON proven_addresses (account);
+CREATE TABLE proof_requests (
+  nonce      TEXT    PRIMARY KEY,
+  account    TEXT    NOT NULL,
+  address    TEXT    NOT NULL,
+  expires_at INTEGER NOT NULL,
+  done       INTEGER NOT NULL
+) WITHOUT ROWID;
+CREATE INDEX proof_requests_account ON proof_requests (account, expires_at);
+CREATE INDEX proof_requests_expiry ON proof_requests (expires_at);
+"#,
 ];
 
 pub fn now() -> i64 {

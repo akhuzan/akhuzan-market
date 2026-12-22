@@ -44,6 +44,8 @@ pub struct Account {
     pub sellers: Vec<String>,
     /// The buyer keys it named to be notified of their orders, sorted; private.
     pub buyers: Vec<String>,
+    /// The Eravon addresses it proved its own, sorted; private.
+    pub proven: Vec<String>,
     /// The name the account goes by as a buyer: shown to the shops it writes to, never public.
     pub buyer_nickname: String,
     /// The picture it goes by as a buyer: shown with that name, never public.
@@ -62,7 +64,7 @@ impl Account {
     pub fn private_json(&self) -> Value {
         json!({
             "address": self.address, "nickname": self.nickname, "bio": self.bio, "city": self.city,
-            "avatar": self.avatar_url(), "createdAt": iso(self.created_at), "sellers": self.sellers, "buyers": self.buyers,
+            "avatar": self.avatar_url(), "createdAt": iso(self.created_at), "sellers": self.sellers, "buyers": self.buyers, "proven": self.proven,
             "buyerNickname": self.buyer_nickname, "buyerAvatar": self.buyer_avatar.as_deref().map(App::img_url),
             "agent": self.agent, "username": self.username,
         })
@@ -76,6 +78,7 @@ impl Account {
 pub fn load(c: &Connection, address: &str) -> rusqlite::Result<Option<Account>> {
     let sellers = sellers_of(c, address)?;
     let buyers = buyers_of(c, address)?;
+    let proven = crate::proofs::proven_of(c, address)?;
     let agent = crate::agents::private_json(c, address)?;
     let username: Option<String> = c
         .query_row("SELECT username FROM vaults WHERE address = ?", [address], |r| r.get(0))
@@ -93,6 +96,7 @@ pub fn load(c: &Connection, address: &str) -> rusqlite::Result<Option<Account>> 
                 created_at: r.get(5)?,
                 sellers: sellers.clone(),
                 buyers: buyers.clone(),
+                proven: proven.clone(),
                 buyer_nickname: r.get(6)?,
                 buyer_avatar: r.get(7)?,
                 agent: agent.clone(),
@@ -361,6 +365,7 @@ async fn delete_me(State(app): State<Arc<App>>, auth: Auth) -> ApiResult<Json<Va
             tx.execute("DELETE FROM vaults WHERE address = ?", [&address])?;
             crate::notify::forget(&tx, &address)?;
             crate::tokens::forget(&tx, &address)?;
+            crate::proofs::forget(&tx, &address)?;
             crate::records::forget(&tx, &address)?;
             crate::referrers::forget(&tx, &address)?;
             tx.commit()?;

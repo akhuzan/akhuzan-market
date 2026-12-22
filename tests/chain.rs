@@ -12,7 +12,7 @@ use image::{DynamicImage, ImageFormat, RgbImage};
 use k256::ecdsa::SigningKey;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -418,6 +418,35 @@ fn decl(b: &str) -> String {
     format!("0x{}", b.repeat(32))
 }
 
+fn address_of(k: &SigningKey) -> String {
+    let p = k.verifying_key().to_sec1_point(false);
+    format!("0x{}", hex(&keccak(&p.as_bytes()[1..])[12..]))
+}
+
+fn personal_sign(k: &SigningKey, msg: &str) -> String {
+    let mut b = format!("\x19Ethereum Signed Message:\n{}", msg.len()).into_bytes();
+    b.extend_from_slice(msg.as_bytes());
+    let (sig, rid) = k.sign_prehash_recoverable(&keccak(&b));
+    let mut raw = sig.to_bytes().to_vec();
+    raw.push(27 + rid.to_byte());
+    format!("0x{}", hex(&raw))
+}
+
+/// What Eravon reads out of a proof link: its five parts, the return address decoded.
+fn read_proof_link(link: &str) -> BTreeMap<String, String> {
+    let mut parts: BTreeMap<String, String> = link
+        .strip_prefix("eravon://prove?")
+        .unwrap()
+        .split('&')
+        .map(|p| p.split_once('=').unwrap())
+        .map(|(k, v)| (k.to_string(), v.to_string()))
+        .collect();
+    let back = base64::Engine::decode(&base64::engine::general_purpose::URL_SAFE_NO_PAD, &parts["back"]).unwrap();
+    parts.insert("back".into(), String::from_utf8(back).unwrap());
+    assert_eq!(parts.len(), 5, "{link}");
+    parts
+}
+
 fn config_text(dir: &Path, site: &str, a: &str, b: &str) -> String {
     let chain = |key: &str, id: u64, usdc: &str, url: &str| {
         format!(
@@ -428,7 +457,7 @@ fn config_text(dir: &Path, site: &str, a: &str, b: &str) -> String {
         )
     };
     format!(
-        "data_dir = {:?}\nweb_dir = {:?}\nsite_origin = \"{site}\"\nsecret = \"{SECRET}\"\nadmin_token = \"{ADMIN_TOKEN}\"\n{}{}\
+        "data_dir = {:?}\nweb_dir = {:?}\nsite_origin = \"{site}\"\nsecret = \"{SECRET}\"\nadmin_token = \"{ADMIN_TOKEN}\"\nbuyer_proofs = true\n{}{}\
          [[referrers]]\naddress = \"{REFERRER}\"\nname = \"阿中\"\n\
          [[referrers.declarations]]\nchain = {ALPHA}\nid = \"{}\"\nbps = 5000\nclient_days = 90\nfrom = \"2026-11-01T00:00:00Z\"\nuntil = \"2099-12-31T00:00:00Z\"\n\
          [[referrers.declarations]]\nchain = {ALPHA}\nid = \"{}\"\nbps = 1000\nclient_days = 3650\nfrom = \"2026-11-01T00:00:00Z\"\nuntil = \"2099-12-31T00:00:00Z\"\n\
@@ -488,6 +517,10 @@ impl Srv {
         let t = res.text().await.unwrap();
         (s, serde_json::from_str(&t).unwrap_or(Value::String(t)))
     }
+    async fn get_json(&self, path: &str, token: &str) -> (u16, Value) {
+        let res = self.http.get(format!("{}{path}", self.base)).bearer_auth(token).send().await.unwrap();
+        (res.status().as_u16(), res.json().await.unwrap_or(Value::Null))
+    }
     fn catalog(&self) -> Value {
         std::fs::read(self.data().join("public/catalog.json"))
             .ok()
@@ -538,8 +571,7 @@ impl Srv {
     }
     async fn sign_in(&self, seed: u8) -> (String, String) {
         let k = SigningKey::from_slice(&[seed; 32]).unwrap();
-        let p = k.verifying_key().to_sec1_point(false);
-        let address = format!("0x{}", hex(&keccak(&p.as_bytes()[1..])[12..]));
+        let address = address_of(&k);
         let ch: Value = self
             .http
             .post(format!("{}/api/auth/challenge", self.base))
@@ -551,15 +583,10 @@ impl Srv {
             .await
             .unwrap();
         let msg = ch["message"].as_str().unwrap();
-        let mut b = format!("\x19Ethereum Signed Message:\n{}", msg.len()).into_bytes();
-        b.extend_from_slice(msg.as_bytes());
-        let (sig, rid) = k.sign_prehash_recoverable(&keccak(&b));
-        let mut raw = sig.to_bytes().to_vec();
-        raw.push(27 + rid.to_byte());
         let v: Value = self
             .http
             .post(format!("{}/api/auth/login", self.base))
-            .json(&json!({"address": address, "nonce": ch["nonce"], "signature": format!("0x{}", hex(&raw))}))
+            .json(&json!({"address": address, "nonce": ch["nonce"], "signature": personal_sign(&k, msg)}))
             .send()
             .await
             .unwrap()
@@ -1588,6 +1615,9 @@ async fn sample_mode() {
         .await;
     assert_eq!((st, v["error"]["code"].as_str()), (403, Some("E_FORBIDDEN")));
 
+    let (st, v) = srv.post_json("/api/proofs/link", &token, json!({"address": BUYER})).await;
+    assert_eq!((st, v["error"]["code"].as_str()), (403, Some("E_FORBIDDEN")));
+
     // MCP over the sample site.
     let answers = mcp(
         &srv.base,
@@ -1702,6 +1732,7 @@ async fn sample_mode() {
     .await;
     let c2: Value = http.get(format!("{base2}/api/config")).send().await.unwrap().json().await.unwrap();
     assert_eq!(c2["trading"], false);
+    assert_eq!(c2["buyerProofs"], false, "off unless the config says otherwise");
     assert_eq!(c2["previewUrl"], "https://preview.market.example", "kept without the trailing slash");
     let res = http.get(format!("{base2}/index.html")).send().await.unwrap();
     assert_eq!(res.headers()["x-robots-tag"], "noindex, nofollow", "made-up items stay out of search engines");
@@ -2037,6 +2068,8 @@ async fn reviews_referrals_and_mcp() {
     let (payout, payout_token) = srv.sign_in(21).await;
     let (key, key_token) = srv.sign_in(22).await;
     let (_, stranger) = srv.sign_in(23).await;
+    let eravon_key = SigningKey::from_slice(&[24; 32]).unwrap();
+    let eravon = address_of(&eravon_key);
     const AMOUNT: u128 = 25_000_000;
     let inst = |n: u8| format!("0x{}", format!("{n:02x}").repeat(20));
     let released = |n: u8, block: u64| {
@@ -2047,6 +2080,7 @@ async fn reviews_referrals_and_mcp() {
     };
     released(0xe1, 105);
     released(0xe4, 105);
+    released(0xe5, 105);
     open_order(&a, &inst(0xe2), &seller, &on_a.terms_hash, AMOUNT, 105, true);
     open_order(&a, &inst(0xe3), &seller, &on_a.terms_hash, AMOUNT, 105, true);
     event(&a, &inst(0xe3), "Refunded(uint8)", &[3], 106);
@@ -2057,6 +2091,8 @@ async fn reviews_referrals_and_mcp() {
         for (n, parties) in [
             (0xe1u8, [BUYER, seller.as_str(), seller.as_str(), payout.as_str(), seller.as_str()]),
             (0xe4u8, [key.as_str(), seller.as_str(), seller.as_str(), BUYER, seller.as_str()]),
+            // Eravon's own address as the refund address too, as it is unless the buyer changes it.
+            (0xe5u8, [eravon.as_str(), seller.as_str(), seller.as_str(), eravon.as_str(), seller.as_str()]),
             (0xe2u8, [BUYER, seller.as_str(), seller.as_str(), payout.as_str(), seller.as_str()]),
             (0xe3u8, [BUYER, seller.as_str(), seller.as_str(), payout.as_str(), seller.as_str()]),
         ] {
@@ -2069,7 +2105,7 @@ async fn reviews_referrals_and_mcp() {
     wait("the orders, settled", || async {
         srv.get(&format!("/api/orders?buyer={BUYER}")).await.1["orders"]
             .as_array()
-            .is_some_and(|o| o.len() == 4 && o.iter().all(|x| x["settling"] == false))
+            .is_some_and(|o| o.len() == 5 && o.iter().all(|x| x["settling"] == false))
     })
     .await;
     let review = |t: &str, n: u8, text: &str| {
@@ -2130,6 +2166,109 @@ async fn reviews_referrals_and_mcp() {
         })
     })
     .await;
+    // An order whose two buyer addresses are both Eravon's: the account proves the address its own.
+    let (reader_address, reader) = srv.sign_in(25).await;
+    let right = |t: &str| {
+        let (t, path, s) = (t.to_string(), format!("/api/reviews/right?chain={ALPHA}&order={}", inst(0xe5)), &srv);
+        async move { s.get_json(&path, &t).await }
+    };
+    assert_eq!(right(&reader).await, (200, json!({"can": false, "buyer": eravon})));
+    assert_eq!(review(&reader, 0xe5, "好").await.0, 403);
+    // Naming an address for notifications proves nothing.
+    let named = srv
+        .http
+        .put(format!("{}/api/me/buyers/{eravon}", srv.base))
+        .bearer_auth(&reader)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(named.status(), 200);
+    assert_eq!(right(&reader).await.1["can"], false);
+    let ask = |t: &str, lang: &str| {
+        let (t, body, s) = (t.to_string(), json!({"address": eravon, "lang": lang}), &srv);
+        async move {
+            let (st, v) = s.post_json("/api/proofs/link", &t, body).await;
+            assert_eq!(st, 200, "{v}");
+            read_proof_link(v["link"].as_str().unwrap())
+        }
+    };
+    let answer = |nonce: &str, signature: String| {
+        let (body, s) = (json!({"nonce": nonce, "signature": signature}), &srv);
+        async move {
+            // No session: the page Eravon comes back to may be in another browser.
+            let r = s.http.post(format!("{}/api/proofs", s.base)).json(&body).send().await.unwrap();
+            (r.status().as_u16(), r.json::<Value>().await.unwrap())
+        }
+    };
+    let l = ask(&reader, "en").await;
+    assert_eq!((l["a"].as_str(), l["u"].as_str()), (eravon.as_str(), reader_address.as_str()));
+    assert_eq!(l["back"], format!("{}/en/proven.html?n={}", srv.base, l["n"]));
+    let text = |l: &BTreeMap<String, String>| {
+        format!(
+            "eravon.address/1\nsite:127.0.0.1\naccount:{}\naddress:{}\nnonce:{}\nexpires:{}",
+            l["u"], l["a"], l["n"], l["x"]
+        )
+    };
+    let (st, v) = answer(&l["n"], personal_sign(&SigningKey::from_slice(&[25; 32]).unwrap(), &text(&l))).await;
+    assert_eq!((st, v["error"]["code"].as_str()), (403, Some("E_FORBIDDEN")), "another key: {v}");
+    let mut other = l.clone();
+    other.insert("u".into(), payout.clone());
+    assert_eq!(
+        answer(&l["n"], personal_sign(&eravon_key, &text(&other))).await.0,
+        403,
+        "signed for another account"
+    );
+    let elsewhere = text(&l).replace("site:127.0.0.1", "site:shop.example");
+    assert_eq!(answer(&l["n"], personal_sign(&eravon_key, &elsewhere)).await.0, 403, "signed for another site");
+    let (st, v) = answer(&"0".repeat(32), personal_sign(&eravon_key, &text(&l))).await;
+    assert_eq!((st, v["error"]["code"].as_str()), (404, Some("E_NOT_FOUND")), "a link this site never gave");
+    assert_eq!(answer(&l["n"], "0x12".into()).await.0, 400);
+    assert_eq!(right(&reader).await.1["can"], false, "none of those proved anything");
+    // An expired link takes no signature.
+    let old = ask(&reader, "zh").await;
+    let db = rusqlite::Connection::open(srv.data().join("akhuzan-market.db")).unwrap();
+    db.busy_timeout(Duration::from_secs(10)).unwrap();
+    let past: i64 = 1_700_000_000;
+    db.execute("UPDATE proof_requests SET expires_at = ? WHERE nonce = ?", rusqlite::params![past, old["n"]])
+        .unwrap();
+    let mut lapsed = old.clone();
+    lapsed.insert("x".into(), past.to_string());
+    assert_eq!(answer(&old["n"], personal_sign(&eravon_key, &text(&lapsed))).await.0, 404);
+    let sig = personal_sign(&eravon_key, &text(&l));
+    let proved = (200, json!({"account": reader_address, "address": eravon}));
+    assert_eq!(answer(&l["n"], sig.clone()).await, proved);
+    assert_eq!(answer(&l["n"], sig).await, proved, "the page loaded again");
+    assert_eq!(right(&reader).await.1["can"], true);
+    let (_, public) = srv.get(&format!("/api/accounts/{reader_address}")).await;
+    assert!(!public.to_string().contains(&eravon), "which addresses are an account's is not public");
+    let (st, v) = review(&reader, 0xe5, "用 Eravon 地址退款也能评价。").await;
+    assert_eq!(
+        (st, v["author"].as_str()),
+        (200, Some(eravon.as_str())),
+        "the review names the buyer address: {v}"
+    );
+    assert_eq!(review(&reader, 0xe5, "再写一条").await.0, 403);
+    assert_eq!(review(&reader, 0xe3, "别人的").await.0, 403, "no other order comes with it");
+    // Proven for another account, the address is no longer the first one's.
+    let again = ask(&stranger, "zh").await;
+    assert_eq!(answer(&again["n"], personal_sign(&eravon_key, &text(&again))).await.0, 200);
+    assert_eq!(
+        (right(&reader).await.1["can"].clone(), right(&stranger).await.1["can"].clone()),
+        (json!(false), json!(true))
+    );
+    // It goes with the account.
+    let gone = srv.http.delete(format!("{}/api/me", srv.base)).bearer_auth(&reader).send().await.unwrap();
+    assert_eq!(gone.status(), 200);
+    let left: i64 = db
+        .query_row("SELECT COUNT(*) FROM proof_requests WHERE account = ?", [&reader_address], |r| r.get(0))
+        .unwrap();
+    assert_eq!(left, 0);
+    drop(db);
+    wait("the proven buyer's review in the catalog", || async {
+        srv.item(&cup_id)
+            .is_some_and(|i| i["reviews"].as_array().is_some_and(|r| r.iter().any(|x| x["order"] == inst(0xe5))))
+    })
+    .await;
     // The published catalog still re-derives from the chain, reviews and all.
     let cfg = Config::parse(&srv.cfg_text).unwrap();
     let path = srv.data().join("public/catalog.json");
@@ -2143,13 +2282,13 @@ async fn reviews_referrals_and_mcp() {
     // The operator takes one out on a report; the order stays reviewed.
     let (ok, out, err) = srv.cli(&["buyer-review", "list", "--json"]);
     assert!(ok, "{err}");
-    assert_eq!(out.lines().count(), 3);
+    assert_eq!(out.lines().count(), 4);
     let (ok, _, err) = srv.cli(&["buyer-review", "remove", &ALPHA.to_string(), &inst(0xe4)]);
     assert!(ok, "{err}");
     let (ok, _, err) = srv.cli(&["buyer-review", "remove", &ALPHA.to_string(), &inst(0xe4)]);
     assert!(!ok && err.contains("removed already"), "{err}");
     wait("the removal", || async {
-        srv.item(&cup_id).is_some_and(|i| i["reviews"].as_array().is_some_and(|r| r.len() == 2))
+        srv.item(&cup_id).is_some_and(|i| i["reviews"].as_array().is_some_and(|r| r.len() == 3))
     })
     .await;
     let (st, _) = review(&key_token, 0xe4, "又来").await;
@@ -2259,7 +2398,7 @@ async fn reviews_referrals_and_mcp() {
     assert_eq!(same.len(), 1);
     assert_eq!(same[0]["seller"], seller);
     assert_eq!(same[0]["title"], "青瓷茶杯");
-    assert_eq!(same[0]["reviews"].as_array().unwrap().len(), 2);
+    assert_eq!(same[0]["reviews"].as_array().unwrap().len(), 3);
     assert!(cat["sellers"].as_array().unwrap().iter().all(|s| s["address"] != impostor));
 
     // Pictures no listing names are removed 90 days after their upload; named ones stay.

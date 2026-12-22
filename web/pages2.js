@@ -25,29 +25,65 @@
     drawSeg(); render();
     sheetOf(S.promptKey, [seg, pre], el('button', { class: 'btn primary copy', type: 'button', onclick: e => copyText(pre.textContent, e.currentTarget, pre) }, S.copy));
   }
+  /* 评价要先认出买家：账号地址就是订单的买家地址或退款地址，或者在 Eravon 里证明过其中一个归自己 */
   function openReview(o, done) {
-    A.needLogin(() => {
-      const ta = el('textarea', { class: 'ta', maxlength: 500, placeholder: S.reviewPh, 'aria-label': S.writeReview });
-      const err = errBox();
-      const fail_ = m => { err.textContent = m; err.classList.add('on'); };
-      /* 图片：至多 6 张，先在本机缩小并重新编码（去掉拍摄信息），发布时再上传 */
-      const pics = [], picker = el('input', { type: 'file', id: 'rv-img', accept: 'image/*', multiple: true, hidden: true });
-      const drop = el('div', { class: 'drop sm', id: 'rv-drop' });
-      const drawPics = () => drop.replaceChildren(...pics.map((im, i) => el('div', { class: 'thumb' }, el('img', { src: im.url, alt: '' }), el('button', { class: 'x', type: 'button', 'aria-label': S.remove, html: ICON.x, onclick: () => { pics.splice(i, 1); drawPics(); } }))),
-        pics.length < 6 ? el('label', { class: 'addimg' }, picker, icon('plus'), S.addPic) : null);
-      picker.onchange = async () => { for (const f of picker.files) { if (!f.type.startsWith('image/') || pics.length >= 6) continue; try { const im = await shrink(f); if (!pics.some(x => x.sha === im.sha)) pics.push(im); } catch (e) { toast(S.badImg); } } picker.value = ''; drawPics(); };
-      drawPics();
-      const go = el('button', { type: 'button', class: 'btn primary', onclick: async () => {
-        const text = ta.value.trim(); err.classList.remove('on');
-        if (!text && !pics.length) return fail_(S.reviewEmpty);
-        go.disabled = true;
-        try {
-          for (const im of pics) { if (im.up) continue; const r = await A.api('POST', '/images', im.u8, 'image/jpeg'); if (r.sha256 !== im.sha) throw new A.ApiError('E_FORM', 400); im.up = true; }
-          await A.api('POST', '/reviews', { chain: o.chain, order: o.order, text, images: pics.map(im => im.sha) }); sh.close(); toast(S.reviewDone); done();
-        } catch (e) { go.disabled = false; fail_(e.code === 'E_FORBIDDEN' ? S.reviewDeny : e.code === 'E_SETTLING' ? S.eSettling : e.code === 'E_RATE' ? S.rate : S.netErr); }
-      } }, S.writeReview);
-      const sh = sheetOf(S.writeReview, el('div', { class: 'form' }, ta, el('label', {}, S.reviewPics), drop, err), go);
+    A.needLogin(async () => {
+      if (A.CAT.sample) return reviewForm(o, done);
+      let r; try { r = await A.api('GET', `/reviews/right?chain=${o.chain}&order=${o.order}`); } catch (e) { return toast(e.code === 'E_RATE' ? S.rate : S.netErr); }
+      if (r.can) reviewForm(o, done);
+      else if (A.CONF.buyerProofs) proveSheet(r.buyer, () => reviewForm(o, done));
+      else sheetOf(S.writeReview, el('p', { class: 'hint', id: 'rv-later' }, S.prove.later));
     });
+  }
+  /* 请 Eravon 证明一个买家地址归本站账号。签名由 Eravon 带回 proven.html，那一页可能开在别的浏览器里，所以这里隔几秒问一次账号 */
+  async function proveSheet(buyer, then) {
+    const P = S.prove; let r;
+    const ask = async () => { r = await A.api('POST', '/proofs/link', { address: buyer, lang: LANG }); };
+    try { await ask(); } catch (e) { return toast(e.code === 'E_RATE' ? S.rate : S.netErr); }
+    const go = isIOS ? null : el('a', { class: 'btn primary', id: 'prove-go', href: r.link }, P.go);
+    const cp = el('button', { type: 'button', class: 'btn', id: 'prove-copy', onclick: e => copyText(r.link, e.currentTarget) }, P.copy);
+    const code = el('div', { class: 'qrbox' }), draw = () => { if (window.AMQR && !A.isAndroid) code.innerHTML = window.AMQR.svg(r.link, 264); };
+    draw();
+    const sh = sheetOf(P.t, el('div', { class: 'form', id: 'prove' }, el('p', { class: 'hint' }, P.lede),
+      el('div', { class: 'cbox' }, crow(S.buyerAddr, buyer, { copy: buyer }), crow(P.acct, A.session.account.address, { copy: A.session.account.address })),
+      window.AMQR && !A.isAndroid ? [el('label', {}, P.qr), code] : null, el('p', { class: 'hint center', role: 'status' }, P.wait)), [cp, go]);
+    let busy = false;
+    const look = async () => {
+      if (!sh.mask.isConnected) { clearInterval(timer); document.removeEventListener('visibilitychange', look); return; }
+      if (busy || document.hidden) return;
+      busy = true;
+      try {
+        const me = await A.api('GET', '/me');
+        if (!sh.mask.isConnected) return;
+        if (me.proven.includes(buyer)) { clearInterval(timer); document.removeEventListener('visibilitychange', look); A.session.account = me; sh.close(); toast(P.done); then(); }
+        /* 链接快到期时换一条 */
+        else if (Date.parse(r.expiresAt) - Date.now() < 5 * 60e3) { await ask(); if (go) go.href = r.link; draw(); }
+      } catch (e) { /* 断线时不打扰：下一次再问 */ } finally { busy = false; }
+    };
+    const timer = setInterval(look, 3000);
+    document.addEventListener('visibilitychange', look);
+  }
+  function reviewForm(o, done) {
+    const ta = el('textarea', { class: 'ta', maxlength: 500, placeholder: S.reviewPh, 'aria-label': S.writeReview });
+    const err = errBox();
+    const fail_ = m => { err.textContent = m; err.classList.add('on'); };
+    /* 图片：至多 6 张，先在本机缩小并重新编码（去掉拍摄信息），发布时再上传 */
+    const pics = [], picker = el('input', { type: 'file', id: 'rv-img', accept: 'image/*', multiple: true, hidden: true });
+    const drop = el('div', { class: 'drop sm', id: 'rv-drop' });
+    const drawPics = () => drop.replaceChildren(...pics.map((im, i) => el('div', { class: 'thumb' }, el('img', { src: im.url, alt: '' }), el('button', { class: 'x', type: 'button', 'aria-label': S.remove, html: ICON.x, onclick: () => { pics.splice(i, 1); drawPics(); } }))),
+      pics.length < 6 ? el('label', { class: 'addimg' }, picker, icon('plus'), S.addPic) : null);
+    picker.onchange = async () => { for (const f of picker.files) { if (!f.type.startsWith('image/') || pics.length >= 6) continue; try { const im = await shrink(f); if (!pics.some(x => x.sha === im.sha)) pics.push(im); } catch (e) { toast(S.badImg); } } picker.value = ''; drawPics(); };
+    drawPics();
+    const go = el('button', { type: 'button', class: 'btn primary', onclick: async () => {
+      const text = ta.value.trim(); err.classList.remove('on');
+      if (!text && !pics.length) return fail_(S.reviewEmpty);
+      go.disabled = true;
+      try {
+        for (const im of pics) { if (im.up) continue; const r = await A.api('POST', '/images', im.u8, 'image/jpeg'); if (r.sha256 !== im.sha) throw new A.ApiError('E_FORM', 400); im.up = true; }
+        await A.api('POST', '/reviews', { chain: o.chain, order: o.order, text, images: pics.map(im => im.sha) }); sh.close(); toast(S.reviewDone); done();
+      } catch (e) { go.disabled = false; fail_(e.code === 'E_FORBIDDEN' ? S.reviewDeny : e.code === 'E_SETTLING' ? S.eSettling : e.code === 'E_RATE' ? S.rate : S.netErr); }
+    } }, S.writeReview);
+    const sh = sheetOf(S.writeReview, el('div', { class: 'form' }, ta, el('label', {}, S.reviewPics), drop, err), go);
   }
   /* 浏览器直接读链得到的订单此刻：chainSeen[订单地址] = { phase, status, outcome, balance }；读不到时是 false */
   const chainSeen = {};
@@ -1425,6 +1461,28 @@
     document.addEventListener('visibilitychange', refresh);
   }
 
+  /* ---------- Eravon 带回地址证明的那一页：把签名交给服务器。账号由一次性码认，不看这个浏览器登没登录 ---------- */
+  async function pageProven() {
+    const box = $('#proven'), P = S.prove, nonce = qs.get('n') || '', signature = qs.get('eravon_proof') || '';
+    const mark = el('div', { class: 'pmark' }), head = el('h1', {}), note = el('p', { class: 'hint center' }), acts = el('div', { class: 'acts' });
+    const show = (good, text, sub, ...btns) => { mark.className = 'pmark' + (good ? ' ok' : ''); mark.innerHTML = good ? ICON.check : ICON.clock; head.textContent = text; note.textContent = sub || ''; note.hidden = !sub; acts.replaceChildren(...btns); };
+    const orders = () => el('a', { class: 'btn primary', href: 'orders.html' }, S.goOrders);
+    box.replaceChildren(el('div', { class: 'paid' }, mark, head, note, acts));
+    const send = async () => {
+      show(false, P.busy);
+      try {
+        await A.api('POST', '/proofs', { nonce, signature });
+        history.replaceState(null, '', location.pathname);
+        show(true, P.done, P.back, orders());
+      } catch (e) {
+        if (['E_NOT_FOUND', 'E_FORM', 'E_FORBIDDEN'].includes(e.code)) show(false, P.bad, P.stale, orders());
+        else show(false, P.bad, e.code === 'E_RATE' ? S.rate : S.netErr, el('button', { type: 'button', class: 'btn primary', onclick: send }, P.retry));
+      }
+    };
+    if (!nonce || !signature) return show(false, P.bad, P.stale, orders());
+    send();
+  }
+
   /* ---------- 付完回跳页：Eravon 带回订单地址、链号与状态 ---------- */
   async function pagePaid() {
     const box = $('#paid'), G0 = S.ag;
@@ -1813,6 +1871,6 @@
     A.loadCatalog().catch(() => { });
   }
 
-  A.pages = Object.assign(A.pages || {}, { orders: pageOrders, me: pageMe, messages: pageMessages, seller: pageSeller, sorders: pageSeller, sshop: pageSellerShop, sagent: pageSellerAgent, rulings: pageRulings, data: pageData, fees: pageFees, promote: pagePromote, paid: pagePaid, sell: pageSell, start: pageStart, legal: () => { A.loadCatalog().catch(() => { }); } });
+  A.pages = Object.assign(A.pages || {}, { orders: pageOrders, me: pageMe, messages: pageMessages, seller: pageSeller, sorders: pageSeller, sshop: pageSellerShop, sagent: pageSellerAgent, rulings: pageRulings, data: pageData, fees: pageFees, promote: pagePromote, paid: pagePaid, proven: pageProven, sell: pageSell, start: pageStart, legal: () => { A.loadCatalog().catch(() => { }); } });
   (A.pages[PAGE] || (() => { }))();
 })();

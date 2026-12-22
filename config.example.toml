@@ -52,6 +52,11 @@ sample = false
 # from a listing on chain). Set it to true and restart to open trading.
 trading = true
 
+# true: a buyer can prove in Eravon that a buyer address is theirs and then review its
+# orders. It takes an Eravon release that opens eravon://prove links; until one is out,
+# leave it false and only the order's refund address can review.
+buyer_proofs = false
+
 # Where the sample edition of the site runs (another instance with sample = true); while
 # trading is false the home page notice links to it. Empty: no link.
 preview_url = ""
