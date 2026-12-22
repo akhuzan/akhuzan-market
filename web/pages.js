@@ -64,7 +64,7 @@
     setB();
     box.replaceChildren(
       el('div', { class: 'crumb' }, el('a', { href: 'agents.html' }, G.listT), el('span', { class: 'sep' }, '/'), el('span', {}, A.agentName(ag))),
-      el('div', { class: 'narrow agentpage' },
+      el('div', { class: 'agentpage' },
         A.pasteBox(go, false, G.askAgent), err,
         A.agentView(ag),
         el('div', { class: 'agshare' }, A.copyAgentLink(ag), blockBtn),
@@ -116,9 +116,11 @@
       });
     };
     function draw() {
-      if (!req || !req.links || !req.links.length) {
+      const empty = !req || !req.links || !req.links.length;
+      box.parentElement.classList.toggle('col', empty); // 只有一个粘贴框时整栏居中，选代购时两栏占满
+      if (empty) {
         return box.replaceChildren(el('div', { class: 'pagehead' }, el('h1', {}, G.reqT)),
-          el('div', { class: 'narrow' }, A.pasteBox((link, plat) => { keep(Object.assign({}, req, { links: [{ link, platform: plat }] })); draw(); })));
+          el('div', {}, A.pasteBox((link, plat) => { keep(Object.assign({}, req, { links: [{ link, platform: plat }] })); draw(); })));
       }
       refresh();
       /* 每条链接一行，可移除；再加一条走同一个粘贴框 */
@@ -591,12 +593,12 @@
           segOf([['local', S.rec], ['latest', S.latest], ['priceUp', S.priceUp]], sort, k => { sort = k; draw(); })), all.length ? host : el('div', { class: 'empty-s' }, S.noItems));
         feedInto(host, await A.order(all.filter(it => !sub || it.category === sub), { mode: sort, all: true }));
       } else if (tab === 'reviews') {
-        body.replaceChildren(reviews.length ? el('div', { class: 'box narrow' }, reviews.map(([r, it]) => reviewRow(r, it))) : el('div', { class: 'empty-s narrow' }, S.noReviews));
+        body.replaceChildren(reviews.length ? el('div', { class: 'box' }, reviews.map(([r, it]) => reviewRow(r, it))) : el('div', { class: 'empty-s' }, S.noReviews));
       } else {
         const nets = Object.keys(s.funds || {}).map(Number).sort((a, b) => CAT.chains.findIndex(c => c.id === a) - CAT.chains.findIndex(c => c.id === b));
         if (!nets.includes(net)) net = nets[0];
         const X = (k, v) => scan(k, v, net), f = s.funds[net], av = f ? fundAvail(net, f) : null;
-        body.replaceChildren(...(nets.length ? [el('div', { class: 'lbar plain' }, netSeg(nets, net, x => { net = x; store.set('chain', x); draw(); }))] : []), el('div', { class: 'cgrid narrow' },
+        body.replaceChildren(...(nets.length ? [el('div', { class: 'lbar plain' }, netSeg(nets, net, x => { net = x; store.set('chain', x); draw(); }))] : []), el('div', { class: 'cgrid' },
           el('div', { class: 'cgroup' }, el('h3', {}, S.g_seller),
             crow(S.sellerKey, s.address, { copy: s.address, link: X('address', s.address) }),
             sp.hasAccount ? crow(S.shopAcct, s.account, { copy: s.account }) : null,

@@ -208,6 +208,10 @@ def build(lang):
 </div></footer>
 <nav class="tabbar" aria-label="{t["brand"]}"></nav>'''
 
+    # 版心：没有侧栏的页整栏居中（col 读与填的，col list 一条条列的），表单带小侧栏的整组居中（col pair），其余占满
+    COL = {'agent': ' col', 'sshop': ' col', 'start': ' col', 'legal': ' col', 'rulings': ' col list', 'fees': ' col list', 'seller': ' col list', 'sorders': ' col list',
+           'sagent': ' col pair', 'sell': ' col pair', 'promote': ' col pair'}
+
     def page(fn, pid, title, on, body, zone='buyer'):
         tabs = t['tabs']
         html = f'''<!doctype html>
@@ -221,7 +225,7 @@ def build(lang):
 </head><body data-page="{pid}" data-zone="{zone}" data-root="{root}" data-t-feed="{tabs[0]}" data-t-cat="{tabs[1]}" data-t-msgs="{tabs[2]}" data-t-orders="{tabs[3]}" data-t-me="{tabs[4]}">
 <div class="sample" hidden></div>
 {top(fn, on, zone)}
-<main class="wrap">
+<main class="wrap{COL.get(pid, "")}">
 {body}
 </main>
 {foot_of(zone)}

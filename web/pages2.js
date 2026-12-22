@@ -155,7 +155,7 @@
       body = el('div', {});
       const H = S.how;
       box.replaceChildren(el('div', { class: 'pagehead' }, el('h1', {}, S.ordersT)),
-        el('div', { class: 'opage' }, el('div', { class: 'narrow' }, addrBar(store.get('buyers', [])), body),
+        el('div', { class: 'opage' }, el('div', {}, addrBar(store.get('buyers', [])), body),
           el('aside', { class: 'oside' },
             el('div', { class: 'ocardinfo', id: 'ohow' }, el('h3', {}, H.t), el('ol', {}, H.steps.map(([h, t], i) => el('li', {}, el('i', {}, String(i + 1)), el('div', {}, el('b', {}, h), el('span', {}, t)))))))));
       drawBody();
@@ -977,12 +977,12 @@
     function draw() {
       const keys = mine();
       if (!keys.length) {
-        return box.replaceChildren(el('div', { class: 'pagehead' }, el('h1', {}, title)), el('div', { class: 'narrow' }, bindForm(k => pick(k), { card: true }), pubs()));
+        return box.replaceChildren(el('div', { class: 'pagehead' }, el('h1', {}, title)), el('div', {}, bindForm(k => pick(k), { card: true }), pubs()));
       }
       const now = orders ? Date.parse(orders.now) : Date.now();
       box.replaceChildren(
-        el('div', { class: 'pagehead row' }, el('h1', {}, title), view === 'items' ? el('a', { class: 'btn primary sm', href: 'sell.html' }, icon('plus', 15), S.sellItem) : null),
-        el('div', { class: 'narrow' },
+        el('div', { class: 'pagehead flat' }, el('h1', {}, title), view === 'items' ? el('a', { class: 'btn primary sm', href: 'sell.html' }, icon('plus', 15), S.sellItem) : null),
+        el('div', {},
           el('div', { class: 'addrbar' },
             el('div', { class: 'addrs' }, el('span', { class: 'faint lb' }, S.myKeys), keys.map(k => el('button', { type: 'button', class: 'addr' + (k === addr ? ' on' : ''), onclick: () => pick(k) }, el('span', { class: 'mono' }, short(k)))),
               adding ? null : el('button', { type: 'button', class: 'linkbtn', onclick: () => { adding = true; draw(); } }, S.addKey)),
@@ -995,7 +995,7 @@
             return el('section', { class: 'sec', id: 'stock' }, el('h2', {}, K.t),
               items.length ? el('div', { class: 'box' }, items.map(it => { const left = A.stockLeft(it), out = A.soldOut(it); return el('div', { class: 'lrow' },
                 el('div', { class: 'lt' }, el('a', { href: 'item.html?id=' + it.id }, el('b', {}, L(it, 'title'))), it.soldOut ? el('span', { class: 'faint' }, K.taken) : null),
-                el('div', { class: 'lr row' }, el('span', { class: 'tag ' + (out ? 'warm' : left == null ? '' : 'ok') }, out ? K.out : left == null ? K.unl : K.left(left)),
+                el('div', { class: 'lr flat' }, el('span', { class: 'tag ' + (out ? 'warm' : left == null ? '' : 'ok') }, out ? K.out : left == null ? K.unl : K.left(left)),
                   el('button', { type: 'button', class: 'btn sm', 'data-stock': it.id, onclick: () => stockSheet(it, draw) }, K.edit))); }))
                 : el('div', { class: 'empty-s' }, K.none));
           })() : null,
@@ -1041,7 +1041,7 @@
       };
       reqs.replaceChildren(el('h2', {}, G.reqsT), list.length ? el('div', { class: 'box' }, list.map(c => el('div', { class: 'lrow' },
         el('div', { class: 'lt' }, el('b', {}, c.peer.nickname || short(c.peer.address)), el('span', { class: 'faint' }, [c.lastAt ? fmtTime(c.lastAt) : null, c.lastText || G.reqT].filter(Boolean).join(S.sep))),
-        el('div', { class: 'lr row' }, c.unread ? el('i', { class: 'unread inline' }, c.unread > 99 ? '99+' : c.unread) : null,
+        el('div', { class: 'lr flat' }, c.unread ? el('i', { class: 'unread inline' }, c.unread > 99 ? '99+' : c.unread) : null,
           el('a', { class: 'btn sm', href: 'seller-messages.html#c=' + c.id }, G.view), el('button', { type: 'button', class: 'btn primary sm', onclick: () => quoteFor(c) }, G.quote)))))
         : el('div', { class: 'empty-s' }, G.noReqs));
     }
@@ -1098,7 +1098,7 @@
       box.replaceChildren(
         el('div', { class: 'pagehead' }, el('h1', {}, G.sT)),
         el('div', { class: 'agpage' },
-          el('div', { class: 'narrow' },
+          el('div', {},
             ntSlot, state,
             el('section', { class: 'sec first' }, el('h2', {}, G.declT),
               el('div', { class: 'form inline' },
@@ -1145,7 +1145,7 @@
       const funds = keys.map(k => A.CAT._sellers.get(k)).filter(Boolean).flatMap(s => Object.entries(s.funds || {}).map(([chain, fund]) => ({ chain: +chain, fund, av: A.fundAvail(chain, fund) })));
       box.replaceChildren(
         el('div', { class: 'pagehead' }, el('h1', {}, S.zShop)),
-        el('div', { class: 'narrow' },
+        el('div', {},
           el('section', { class: 'sec first' }, el('h2', {}, S.shopProfileT),
             el('div', { class: 'form inline' },
               el('div', { class: 'avrow' }, el('span', { class: 'avslot' }, avatarOf(A.shopProfile(acct), 'xl')), el('label', { class: 'btn sm' }, pick, S.changeAvatar)),
@@ -1174,7 +1174,7 @@
     const guild = /^https:\/\//.test(d.guild || '') ? d.guild : null;
     box.replaceChildren(
       el('div', { class: 'pagehead' }, el('h1', {}, S.rulT)),
-      el('div', { class: 'narrow wide' },
+      el('div', {},
         guild ? el('a', { class: 'more', href: guild, target: '_blank', rel: 'noopener' }, S.rulGuild, icon('ext', 13)) : null,
         d.rulings.length ? el('div', { class: 'rulist' }, d.rulings.map(r => {
           const it = A.itemOf(r.item), s = sellerOf(r.seller), sp = shopOf(s || { address: r.seller }), X = (k, v) => scan(k, v, r.chain);
@@ -1336,7 +1336,7 @@
     const ids = A.CAT.chains.map(c => c.id);
     box.replaceChildren(
       el('div', { class: 'pagehead' }, el('h1', {}, F.t)),
-      el('div', { class: 'narrow wide fees' },
+      el('div', { class: 'fees' },
         sec('site', F.site, el('p', {}, F.siteV)),
         sec('quote', F.quote, el('p', { class: 'faint' }, F.quoteBy),
           dl([[F.standby, F.standbyV(pct(pb))], [F.lit, F.litV(pct(fb))], [F.accept, F.acceptV], [F.ruling, F.rulingV]]),
