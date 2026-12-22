@@ -100,10 +100,11 @@ async fn enter(app: &Arc<App>, address: String) -> ApiResult<Json<Value>> {
 
 // ---------------------------------------------------------------- Eravon
 
-/// The five lines an Eravon identity signs to sign in. The first keeps it apart from the
-/// address proof (`proofs::proof_text`).
-pub fn eravon_text(site: &str, address: &str, nonce: &str, expires: i64) -> String {
-    format!("eravon.login/1\nsite:{site}\naddress:{address}\nnonce:{nonce}\nexpires:{expires}")
+/// The six lines an Eravon identity signs to sign in. The first keeps it apart from the
+/// address proof (`proofs::proof_text`), the last ties it to the page it returns to.
+pub fn eravon_text(site: &str, address: &str, nonce: &str, expires: i64, back: &str) -> String {
+    let back = crate::proofs::back_line(back);
+    format!("eravon.login/1\nsite:{site}\naddress:{address}\nnonce:{nonce}\nexpires:{expires}\n{back}")
 }
 
 pub fn eravon_login_link(back: &str, nonce: &str, expires: i64, hint: Option<&str>) -> String {
@@ -146,12 +147,12 @@ async fn eravon_link(State(app): State<Arc<App>>, JsonBody(req): JsonBody<Eravon
     let nonce = hex_encode(&random::<16>()?);
     let expires = db::now() + NONCE_TTL;
     let back = format!("{}/{page}?n={nonce}", app.cfg.site_origin);
-    let n = nonce.clone();
+    let (n, sent) = (nonce.clone(), back.clone());
     app.store
         .write(move |c| {
             c.execute(
-                "INSERT INTO eravon_logins (nonce, challenge, expires_at) VALUES (?,?,?)",
-                params![n, challenge, expires],
+                "INSERT INTO eravon_logins (nonce, challenge, back, expires_at) VALUES (?,?,?,?)",
+                params![n, challenge, sent, expires],
             )?;
             Ok::<_, ApiError>(())
         })
@@ -181,23 +182,23 @@ async fn eravon_login(State(app): State<Arc<App>>, JsonBody(req): JsonBody<Eravo
     let challenge = sha256(&bytes_of("secret", &req.secret, 32)?);
     let nonce = req.nonce.clone();
     // Spent by the first attempt from the right browser, whatever comes of it.
-    let expires: Option<i64> = app
+    let row: Option<(i64, String)> = app
         .store
         .write(move |c| {
             Ok::<_, ApiError>(
                 c.query_row(
-                    "DELETE FROM eravon_logins WHERE nonce = ? AND challenge = ? RETURNING expires_at",
+                    "DELETE FROM eravon_logins WHERE nonce = ? AND challenge = ? RETURNING expires_at, back",
                     params![nonce, &challenge[..]],
-                    |r| r.get(0),
+                    |r| Ok((r.get(0)?, r.get(1)?)),
                 )
                 .optional()?,
             )
         })
         .await?;
-    let Some(expires) = expires.filter(|e| *e > db::now()) else {
+    let Some((expires, back)) = row.filter(|(e, _)| *e > db::now()) else {
         return Err(ApiError::not_found("this sign-in is unknown to this browser or has expired; start again"));
     };
-    let text = eravon_text(&crate::proofs::host(&app), &address, &req.nonce, expires);
+    let text = eravon_text(&crate::proofs::host(&app), &address, &req.nonce, expires, &back);
     let signer = eth::recover_personal(&text, &sig).map_err(|_| ApiError::forbidden("the signature does not verify"))?;
     if signer != address {
         return Err(ApiError::forbidden("the signature is from a different address"));
@@ -594,9 +595,9 @@ mod tests {
     #[test]
     fn the_text_and_link_eravon_reads() {
         let (address, nonce) = ("0x19e7e376e7c213b7e7e7e46cc70a5dd086daff2a", "0123456789abcdef0123456789abcdef");
-        let text = eravon_text("shop.example", address, nonce, 1_800_000_000);
-        assert_eq!(text.len(), 141);
-        let sig = "0x04fcd4478cc634295edf50946343bdb8318405ad8f54e298d0280ef6f3568126138c4cde4635cd3d820d65249d3b89f747ab003c79233816a75ef18de0aebfd31c";
+        let text = eravon_text("shop.example", address, nonce, 1_800_000_000, "https://shop.example/signin?r=1");
+        assert_eq!(text.len(), 211);
+        let sig = "0xf1960ade8e89ac555c19c2c86fa0edf989dcce44b5545c38cdbf00addc4451fe764abc451ac8e20f5701e7708e2cf62deed42e19931ba9c4fe02fc09057d4d031c";
         assert_eq!(eth::recover_personal(&text, &eth::parse_signature(sig).unwrap()).unwrap(), address);
         let link = "eravon://login?n=0123456789abcdef0123456789abcdef&x=1800000000&back=aHR0cHM6Ly9zaG9wLmV4YW1wbGUvc2lnbmluP3I9MQ";
         assert_eq!(eravon_login_link("https://shop.example/signin?r=1", nonce, 1_800_000_000, None), link);

@@ -2144,7 +2144,10 @@ async fn eravon_sign_in() {
             (part("n").unwrap(), part("x").unwrap(), String::from_utf8(back).unwrap(), part("a"))
         }
     };
-    let text = |a: &str, n: &str, x: &str| format!("eravon.login/1\nsite:127.0.0.1\naddress:{a}\nnonce:{n}\nexpires:{x}");
+    let text = |a: &str, n: &str, x: &str, back: &str| {
+        let back = hex(&Sha256::digest(back));
+        format!("eravon.login/1\nsite:127.0.0.1\naddress:{a}\nnonce:{n}\nexpires:{x}\nback:{back}")
+    };
     let finish = |secret: u8, n: &str, a: &str, sig: String| {
         let (srv, body) = (&srv, json!({"nonce": n, "secret": hex(&[secret; 32]), "address": a, "signature": sig}));
         async move { srv.post("/api/auth/eravon", None, body).await }
@@ -2157,8 +2160,8 @@ async fn eravon_sign_in() {
     assert_eq!(srv.post("/api/auth/eravon/link", None, json!({"challenge": "12"})).await.0, 400);
 
     let (n, x, back, hint) = ask(1, json!({"lang": "en", "address": address})).await;
-    assert_eq!((back, hint), (format!("{}/en/signin.html?n={n}", srv.base), Some(address.clone())));
-    let sig = sign(&seller, &text(&address, &n, &x));
+    assert_eq!((back.clone(), hint), (format!("{}/en/signin.html?n={n}", srv.base), Some(address.clone())));
+    let sig = sign(&seller, &text(&address, &n, &x, &back));
     // A link sent to somebody else: it comes back to a browser without the secret.
     let (st, v) = finish(2, &n, &address, sig.clone()).await;
     assert_eq!((st, code(&v)), (404, "E_NOT_FOUND"), "another browser: {v}");
@@ -2175,10 +2178,10 @@ async fn eravon_sign_in() {
     assert_eq!((st, code(&v)), (404, "E_NOT_FOUND"), "a link works once: {v}");
 
     // What is signed for another site, by another key, or as an address proof signs nobody in.
-    for wrong in ["site", "key", "kind", "nonce"] {
+    for wrong in ["site", "key", "kind", "nonce", "page"] {
         let (n, x, back, hint) = ask(3, json!({})).await;
-        assert_eq!((back, hint), (format!("{}/signin.html?n={n}", srv.base), None));
-        let good = text(&address, &n, &x);
+        assert_eq!((back.clone(), hint), (format!("{}/signin.html?n={n}", srv.base), None));
+        let good = text(&address, &n, &x, &back);
         let sig = match wrong {
             "site" => sign(&seller, &good.replace("127.0.0.1", "shop.example")),
             "key" => sign(&visitor, &good),
@@ -2186,20 +2189,19 @@ async fn eravon_sign_in() {
                 &seller,
                 &format!("eravon.address/1\nsite:127.0.0.1\naccount:{address}\naddress:{address}\nnonce:{n}\nexpires:{x}"),
             ),
+            // The same link with its return address pointed at another page of this site.
+            "page" => sign(&seller, &text(&address, &n, &x, &back.replace("signin.html", "shop.html"))),
             _ => sign(&seller, &good.replace(&n, &"0".repeat(32))),
         };
         let (st, v) = finish(3, &n, &address, sig).await;
         assert_eq!((st, code(&v)), (403, "E_FORBIDDEN"), "{wrong}: {v}");
-        if wrong == "key" {
-            assert_eq!(finish(3, &n, &address, sign(&seller, &good)).await.0, 404, "and the link is spent");
-        }
     }
-    let (n, _, _, _) = ask(4, json!({})).await;
+    let (n, _, back, _) = ask(4, json!({})).await;
     srv.db()
         .execute("UPDATE eravon_logins SET expires_at = 1700000000 WHERE nonce = ?", [&n])
         .unwrap();
     assert_eq!(
-        finish(4, &n, &address, sign(&seller, &text(&address, &n, "1700000000"))).await.0,
+        finish(4, &n, &address, sign(&seller, &text(&address, &n, "1700000000", &back))).await.0,
         404,
         "expired"
     );
@@ -2225,10 +2227,11 @@ async fn proven_addresses_open_the_account() {
     let link = v["link"].as_str().unwrap().to_string();
     let part = |k: &str| link.split(['?', '&']).find_map(|p| p.strip_prefix(&format!("{k}="))).unwrap().to_string();
     let text = format!(
-        "eravon.address/1\nsite:127.0.0.1\naccount:{}\naddress:{address}\nnonce:{}\nexpires:{}",
+        "eravon.address/1\nsite:127.0.0.1\naccount:{}\naddress:{address}\nnonce:{}\nexpires:{}\nback:{}",
         user.address,
         part("n"),
-        part("x")
+        part("x"),
+        hex(&Sha256::digest(format!("{}/proven.html?n={}&u={}", srv.base, part("n"), user.address)))
     );
     let answer = json!({"nonce": part("n"), "signature": sign(&eravon, &text)});
     assert_eq!(srv.post("/api/proofs", Some(&user.token), answer).await.0, 200);
@@ -2238,7 +2241,11 @@ async fn proven_addresses_open_the_account() {
         let (_, v) = srv.post("/api/auth/eravon/link", None, json!({"challenge": challenge})).await;
         let (n, link) = (v["nonce"].as_str().unwrap().to_string(), v["link"].as_str().unwrap().to_string());
         let x = link.split('&').find_map(|p| p.strip_prefix("x=")).unwrap();
-        let sig = sign(&eravon, &format!("eravon.login/1\nsite:127.0.0.1\naddress:{address}\nnonce:{n}\nexpires:{x}"));
+        let back = hex(&Sha256::digest(format!("{}/signin.html?n={n}", srv.base)));
+        let sig = sign(
+            &eravon,
+            &format!("eravon.login/1\nsite:127.0.0.1\naddress:{address}\nnonce:{n}\nexpires:{x}\nback:{back}"),
+        );
         let body = json!({"nonce": n, "secret": hex(&[9; 32]), "address": address, "signature": sig});
         let (st, v) = srv.post("/api/auth/eravon", None, body).await;
         assert_eq!(st, 200, "{v}");

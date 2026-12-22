@@ -1,5 +1,5 @@
 //! Eravon addresses an account has proven to be its own (spec §七): the site hands out an
-//! `eravon://prove?…` link, Eravon signs six fixed lines with the address's key and sends the
+//! `eravon://prove?…` link, Eravon signs seven fixed lines with the address's key and sends the
 //! signature back to `proven.html`, which posts it here. Reviews are written on the strength
 //! of it, and an Eravon identity that signs in (`auth`) lands in the account its address was
 //! proven for. A proven address opens the account, so only the account itself may add or remove
@@ -21,7 +21,7 @@ use std::sync::Arc;
 
 use crate::app::App;
 use crate::auth::Auth;
-use crate::crypto::{hex_encode, random};
+use crate::crypto::{hex_encode, random, sha256};
 use crate::db::{self, iso};
 use crate::error::{ApiError, ApiResult, JsonBody};
 use crate::eth;
@@ -40,9 +40,18 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/proofs/{address}", delete(remove))
 }
 
-/// The six lines Eravon signs. It takes the site from the host of the return address.
-pub fn proof_text(site: &str, account: &str, address: &str, nonce: &str, expires: i64) -> String {
-    format!("eravon.address/1\nsite:{site}\naccount:{account}\naddress:{address}\nnonce:{nonce}\nexpires:{expires}")
+/// The seven lines Eravon signs. It takes the site from the host of the return address; the
+/// last line is the hash of the whole of it (`back_line`).
+pub fn proof_text(site: &str, account: &str, address: &str, nonce: &str, expires: i64, back: &str) -> String {
+    let back = back_line(back);
+    format!("eravon.address/1\nsite:{site}\naccount:{account}\naddress:{address}\nnonce:{nonce}\nexpires:{expires}\n{back}")
+}
+
+/// Binds a signature to the page it returns to. Without it, whoever asked for a link could
+/// point it at another page of this host and read the signature wherever that page leaks its
+/// address. The site puts in the address it sent, never one that comes back.
+pub fn back_line(back: &str) -> String {
+    format!("back:{}", hex_encode(&sha256(back.as_bytes())))
 }
 
 pub fn proof_link(back: &str, account: &str, address: &str, nonce: &str, expires: i64) -> String {
@@ -121,7 +130,7 @@ async fn link(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody<L
     let expires = db::now() + PROOF_TTL;
     // The account is there for the page to say whom to sign in as; nothing here reads it back.
     let back = format!("{}/{page}?n={nonce}&u={}", app.cfg.site_origin, auth.address);
-    let (n, acc, addr) = (nonce.clone(), auth.address.clone(), address.clone());
+    let (n, acc, addr, sent) = (nonce.clone(), auth.address.clone(), address.clone(), back.clone());
     app.store
         .write(move |c| {
             let tx = c.transaction()?;
@@ -143,8 +152,8 @@ async fn link(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody<L
                 params![acc, OPEN_MAX - 1],
             )?;
             tx.execute(
-                "INSERT INTO proof_requests (nonce, account, address, expires_at, done) VALUES (?,?,?,?,0)",
-                params![n, acc, addr, expires],
+                "INSERT INTO proof_requests (nonce, account, address, expires_at, back, done) VALUES (?,?,?,?,?,0)",
+                params![n, acc, addr, expires, sent],
             )?;
             tx.commit()?;
             Ok::<_, ApiError>(())
@@ -169,24 +178,26 @@ async fn answer(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody
     open(&app)?;
     let sig = eth::parse_signature(req.signature.trim()).map_err(|_| ApiError::form("signature must be 65 bytes of hex with v 0, 1, 27 or 28 and low s"))?;
     let nonce = req.nonce.clone();
-    let row: Option<(String, String, i64, bool)> = app
+    let row: Option<(String, String, i64, bool, String)> = app
         .store
         .read(move |c| {
             Ok::<_, ApiError>(
-                c.query_row("SELECT account, address, expires_at, done FROM proof_requests WHERE nonce = ?", [nonce], |r| {
-                    Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
-                })
+                c.query_row(
+                    "SELECT account, address, expires_at, done, back FROM proof_requests WHERE nonce = ?",
+                    [nonce],
+                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+                )
                 .optional()?,
             )
         })
         .await?;
-    let Some((account, address, expires, done)) = row else {
+    let Some((account, address, expires, done, back)) = row else {
         return Err(ApiError::not_found("this link is unknown or has expired; ask for a new one"));
     };
     if account != auth.address {
         return Err(ApiError::forbidden("this link was made for another account; sign in to that one"));
     }
-    let text = proof_text(&host(&app), &account, &address, &req.nonce, expires);
+    let text = proof_text(&host(&app), &account, &address, &req.nonce, expires, &back);
     let signer = eth::recover_personal(&text, &sig).map_err(|_| ApiError::forbidden("the signature does not verify"))?;
     if signer != address {
         return Err(ApiError::forbidden("the signature is from a different address"));
@@ -260,9 +271,9 @@ mod tests {
     fn the_text_and_link_eravon_reads() {
         let (account, address) = ("0x00000000000000000000000000000000000000ab", "0x19e7e376e7c213b7e7e7e46cc70a5dd086daff2a");
         let nonce = "0123456789abcdef0123456789abcdef";
-        let text = proof_text("shop.example", account, address, nonce, 1_800_000_000);
-        assert_eq!(text.len(), 194);
-        let sig = "0xc105c6074f404b788c33555557354d589b4dbb6446451fdf72b8607ff894eeb373d9244897d910ac66ad4aa94d6dd6a44e58d079f28eaae9d91b5fd338b179c81c";
+        let text = proof_text("shop.example", account, address, nonce, 1_800_000_000, "https://shop.example/proof?r=1");
+        assert_eq!(text.len(), 264);
+        let sig = "0x670862c7cd96db4f84344474c95b9e48728a865de3443fd3c37be2cff686b80a5dd2e0b1a70cd2959a23bbfc41df2e44a727d9ede54b007421e8774d3d448f151c";
         assert_eq!(eth::recover_personal(&text, &eth::parse_signature(sig).unwrap()).unwrap(), address);
         assert_eq!(
             proof_link("https://shop.example/proof?r=1", account, address, nonce, 1_800_000_000),

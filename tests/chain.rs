@@ -2202,8 +2202,12 @@ async fn reviews_referrals_and_mcp() {
     assert_eq!(l["back"], format!("{}/en/proven.html?n={}&u={reader_address}", srv.base, l["n"]));
     let text = |l: &BTreeMap<String, String>| {
         format!(
-            "eravon.address/1\nsite:127.0.0.1\naccount:{}\naddress:{}\nnonce:{}\nexpires:{}",
-            l["u"], l["a"], l["n"], l["x"]
+            "eravon.address/1\nsite:127.0.0.1\naccount:{}\naddress:{}\nnonce:{}\nexpires:{}\nback:{}",
+            l["u"],
+            l["a"],
+            l["n"],
+            l["x"],
+            hex(&<sha2::Sha256 as sha2::Digest>::digest(&l["back"]))
         )
     };
     let (st, v) = answer(&l["n"], personal_sign(&SigningKey::from_slice(&[25; 32]).unwrap(), &text(&l))).await;
@@ -2217,6 +2221,13 @@ async fn reviews_referrals_and_mcp() {
     );
     let elsewhere = text(&l).replace("site:127.0.0.1", "site:shop.example");
     assert_eq!(answer(&l["n"], personal_sign(&eravon_key, &elsewhere)).await.0, 403, "signed for another site");
+    let mut page = l.clone();
+    page.insert("back".into(), l["back"].replace("proven.html", "shop.html"));
+    assert_eq!(
+        answer(&l["n"], personal_sign(&eravon_key, &text(&page))).await.0,
+        403,
+        "signed for another page of this site"
+    );
     let (st, v) = answer(&"0".repeat(32), personal_sign(&eravon_key, &text(&l))).await;
     assert_eq!((st, v["error"]["code"].as_str()), (404, Some("E_NOT_FOUND")), "a link this site never gave");
     assert_eq!(answer(&l["n"], "0x12".into()).await.0, 400);
