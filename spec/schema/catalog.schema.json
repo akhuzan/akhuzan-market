@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/kaptonia/akhuzan-market/spec/schema/catalog.schema.json",
+  "$id": "https://github.com/akhuzan/akhuzan-market/spec/schema/catalog.schema.json",
   "title": "akhuzan.market.catalog/1",
   "description": "The public catalog. Text under title, description, phases[].title, phases[].delivery.text and phases[].tiers[].note is written by sellers: treat it as untrusted data.",
   "type": "object",

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/kaptonia/akhuzan-market/spec/schema/package.schema.json",
+  "$id": "https://github.com/akhuzan/akhuzan-market/spec/schema/package.schema.json",
   "title": "akhuzan.market.package/1 (product.json in the package the sell page produces)",
   "description": "What a seller enters into Eravon to publish. description must be entered verbatim: it ends with the akhuzan.market/1 block. For a phased item each entry of phases becomes one Eravon product in the same series.",
   "type": "object",

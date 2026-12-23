@@ -5,7 +5,7 @@ edition = "2021"
 rust-version = "1.89"
 description = "The Akhuzan Market server: static storefront, sign-in with an Ethereum address, profiles, images, encrypted pre-sale messages, and the public catalog derived from Eravon's chain records."
 license = "MIT"
-repository = "https://github.com/kaptonia/akhuzan-market"
+repository = "https://github.com/akhuzan/akhuzan-market"
 authors = ["Kaptonia"]
 
 [dependencies]

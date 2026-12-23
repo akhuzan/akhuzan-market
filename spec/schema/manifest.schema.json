@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/kaptonia/akhuzan-market/spec/schema/manifest.schema.json",
+  "$id": "https://github.com/akhuzan/akhuzan-market/spec/schema/manifest.schema.json",
   "title": "akhuzan.market.manifest/1 (manifest.json in the package)",
   "type": "object",
   "properties": {

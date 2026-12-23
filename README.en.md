@@ -78,7 +78,7 @@ The server never handles funds, keeps nobody's keys and signs for nobody. Paying
 Needs Rust 1.89 or newer. Sample mode reads no chain and uses the example catalog in the repository:
 
 ```sh
-git clone https://github.com/kaptonia/akhuzan-market
+git clone https://github.com/akhuzan/akhuzan-market
 cd akhuzan-market
 cargo build --release
 python3 sample/gen.py                       # writes example data to sample/data (needs Pillow)
@@ -147,7 +147,7 @@ On Ubuntu 24.04:
 ```sh
 curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal && . "$HOME/.cargo/env"
 sudo apt-get install -y build-essential pkg-config
-git clone https://github.com/kaptonia/akhuzan-market && cd akhuzan-market
+git clone https://github.com/akhuzan/akhuzan-market && cd akhuzan-market
 cargo build --release
 sudo sh deploy/install.sh target/release/akhuzan-market
 ```

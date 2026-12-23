@@ -198,7 +198,7 @@ def build(lang):
 </div></header>'''
 
     def fcol(h, links):
-        out = ''.join(f'<a href="{u.format(root=root, covenant=t["covenant"], guild=t["guild"], repo="https://github.com/kaptonia/akhuzan-market")}">{x}</a>' for u, x in links)
+        out = ''.join(f'<a href="{u.format(root=root, covenant=t["covenant"], guild=t["guild"], repo="https://github.com/akhuzan/akhuzan-market")}">{x}</a>' for u, x in links)
         return f'<div><h4>{h}</h4>{out}</div>'
     # 页脚随区：买家区只列购物一栏，卖家区只列出售一栏；数据与行会两栏两边都有
     def foot_of(zone):

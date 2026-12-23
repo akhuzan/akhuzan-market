@@ -78,7 +78,7 @@ akhuzan-market 是「圣山市场」的全部代码：一家判官行会自己�
 需要 Rust 1.89 以上。样张模式不读链，用仓库里带的示例目录：
 
 ```sh
-git clone https://github.com/kaptonia/akhuzan-market
+git clone https://github.com/akhuzan/akhuzan-market
 cd akhuzan-market
 cargo build --release
 python3 sample/gen.py                       # 生成示例数据到 sample/data（要 Pillow）
@@ -147,7 +147,7 @@ curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8751/admin/reports?statu
 ```sh
 curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal && . "$HOME/.cargo/env"
 sudo apt-get install -y build-essential pkg-config
-git clone https://github.com/kaptonia/akhuzan-market && cd akhuzan-market
+git clone https://github.com/akhuzan/akhuzan-market && cd akhuzan-market
 cargo build --release
 sudo sh deploy/install.sh target/release/akhuzan-market
 ```

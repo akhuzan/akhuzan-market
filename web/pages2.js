@@ -1252,7 +1252,7 @@
 
   /* ---------- 公开数据：停用名单（画成表）、排序代码（全文与摘要）、原始文件（目录与代购名单各一行，附原文） ---------- */
   async function pageData() {
-    const box = $('#data'), D = S.pd, REPO = 'https://github.com/kaptonia/akhuzan-market';
+    const box = $('#data'), D = S.pd, REPO = 'https://github.com/akhuzan/akhuzan-market';
     /* 一份文件：内容，加服务器给的最后改动时间（/data/ 下的文件只在内容变了才重写） */
     const get = async (u, text) => {
       const r = await fetch(ROOT + u, { cache: 'no-cache' }); if (!r.ok) throw new Error(u);
