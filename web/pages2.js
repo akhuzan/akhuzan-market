@@ -36,16 +36,16 @@
     });
   }
   /* 请 Eravon 证明一个买家地址归本站账号。签名由 Eravon 带回 proven.html，那一页开在另一个标签页或手机上，所以这里隔几秒问一次账号 */
-  async function proveSheet(buyer, then, login) {
-    const P = S.prove, V = S.lg.ev; let r;
+  async function proveSheet(buyer, then) {
+    const P = S.prove; let r;
     const ask = async () => { r = await A.api('POST', '/proofs/link', { address: buyer, lang: LANG }); };
     try { await ask(); } catch (e) { return toast(e.code === 'E_RATE' ? S.rate : e.code === 'E_TAKEN' ? P.taken : S.netErr); }
     const go = isIOS ? null : el('a', { class: 'btn primary', id: 'prove-go', href: r.link }, P.go);
     const cp = el('button', { type: 'button', class: 'btn', id: 'prove-copy', onclick: e => copyText(r.link, e.currentTarget) }, P.copy);
     const code = el('div', { class: 'qrbox' }), draw = () => { if (window.AMQR && !A.isAndroid) code.innerHTML = window.AMQR.svg(r.link, 264); };
     draw();
-    const sh = sheetOf(login ? V.addT : P.t, el('div', { class: 'form', id: 'prove' }, el('p', { class: 'hint' }, login ? V.addLede : A.CONF.eravonLogin ? P.lede + P.login : P.lede),
-      el('div', { class: 'cbox' }, crow(login ? V.addrK : S.buyerAddr, buyer, { copy: buyer }), crow(P.acct, A.session.account.address, { copy: A.session.account.address })),
+    const sh = sheetOf(P.t, el('div', { class: 'form', id: 'prove' }, el('p', { class: 'hint' }, A.CONF.eravonLogin ? P.lede + P.login : P.lede),
+      el('div', { class: 'cbox' }, crow(S.buyerAddr, buyer, { copy: buyer }), crow(P.acct, A.session.account.address, { copy: A.session.account.address })),
       window.AMQR && !A.isAndroid ? [el('label', {}, P.qr), code, el('p', { class: 'hint center' }, P.phone)] : null, el('p', { class: 'hint center', role: 'status' }, P.wait)), [cp, go]);
     let busy = false;
     const look = async () => {
@@ -514,18 +514,13 @@
             el('button', { type: 'button', class: 'linkbtn', id: 'tz-edit', onclick: () => tzSheet(draw) }, S.edit))),
         null);
     }
-    /* 能登录本账号的 Eravon 地址：添加要在 Eravon 中确认，移除时别处的登录一并退出 */
-    function eravonBox() {
-      const V = S.lg.ev, inp = el('input', { class: 'inp mono', id: 'ev-addr', placeholder: V.ph, spellcheck: 'false', autocomplete: 'off', 'aria-label': V.addrK }), bad = errBox(S.addrErr);
-      const say = m => { bad.textContent = m; bad.classList.add('on'); };
-      const add = () => { const v = inp.value.trim().toLowerCase(); bad.classList.remove('on');
-        if (!isAddr(v)) return say(S.addrErr); if (v === acct.address) return say(V.mine);
-        proveSheet(v, () => { acct = A.session.account; draw(); }, true); };
-      inp.addEventListener('keydown', e => { if (e.key === 'Enter') add(); });
-      return el('div', { class: 'box', id: 'evlogin' }, el('div', { class: 'row col' }, el('span', { class: 'k' }, V.rowK),
+    /* 绑定的地址：都能登录本账号。移除时别处的登录一并退出 */
+    function linkedBox() {
+      const V = S.lg.ev;
+      return el('div', { class: 'box', id: 'linked' }, el('div', { class: 'row col' }, el('span', { class: 'k' }, V.rowK),
         acct.proven.length ? el('div', { class: 'addrs' }, acct.proven.map(a => el('span', { class: 'addr' }, el('span', { class: 'mono' }, short(a)), el('button', { type: 'button', 'aria-label': S.removeAddr, title: S.removeAddr, html: ICON.x, onclick: async () => {
           try { acct = A.session.account = await A.api('DELETE', '/proofs/' + a); toast(V.removed); draw(); } catch (e) { A.say(e); } } })))) : null,
-        el('div', { class: 'edit' }, inp, el('button', { type: 'button', class: 'btn sm', onclick: add }, V.add)), bad, el('p', { class: 'hint' }, V.rowHint)));
+        el('p', { class: 'hint' }, V.rowHint), el('div', {}, el('button', { type: 'button', class: 'btn sm', id: 'linked-add', onclick: () => A.openBind(() => { acct = A.session.account; draw(); }) }, S.bd.add))));
     }
     function security() {
       return el('div', { class: 'stack' },
@@ -534,7 +529,7 @@
           acct && acct.username ? row(S.lg.pass, el('span'), el('button', { type: 'button', class: 'linkbtn', onclick: () => changePass(acct, async () => { acct = await A.me(); draw(); }) }, S.lg.change)) : null,
           acct && acct.username ? row(S.lg.words, el('span'), el('button', { type: 'button', class: 'linkbtn', onclick: () => showWords(acct) }, S.lg.show)) : null,
           acct ? row(S.sessionK, el('span', { class: 'faint' }, S.signedIn), el('button', { type: 'button', class: 'btn sm', onclick: async () => { await A.logout(); acct = null; draw(); } }, S.logout)) : null),
-        acct && A.CONF.eravonLogin && A.CONF.buyerProofs ? eravonBox() : null,
+        acct ? linkedBox() : null,
         acct ? (() => { const h = el('div', { class: 'stack', id: 'tokens' }); tokensBox(h); return h; })() : null,
         acct ? el('div', { class: 'box' }, row(S.delAcct, twice('del', S.delBtn, S.delAcct2, async () => {
           try { await A.api('DELETE', '/me'); store.del('session'); A.dropRecords(); A.session.account = null; acct = null; toast(S.delDone); A.paintAccount(); draw(); } catch (e) { toast(S.netErr); }
@@ -1402,63 +1397,63 @@
     const at = location.hash && document.getElementById(location.hash.slice(1)); if (at) at.scrollIntoView();
   }
 
-  /* ---------- 帮助推广：左边是说明，右边是「我的推广」卡片。未登录时卡片锁着；登录后填接收分成的地址生成推广链接，
-     此后显示链接、经链接来的账号与卖家、分成期内的订单、应得分成（服务器按各单链上 Closed 记录里判官的所得算出）与行会发的分成声明。
+  /* ---------- 帮助推广：左边是说明，右边是「我的推广」小面板。未登录，或没有绑定钱包或 Eravon 时锁着；绑定后显示推广链接、
+     应得分成（服务器按各单链上 Closed 记录里判官的所得算出）、经链接来的账号与卖家、分成期内的订单，以及行会发的分成声明。
      推广人的地址不在任何公开页面上显示 ---------- */
   async function pagePromote() {
     const box = $('#promote'), F = S.rf;
     try { await A.loadCatalog(); } catch (e) { return fail(box); }
     const card = el('aside', { class: 'pcard', id: 'rf-card' });
-    let acct = await A.me(), mine = null, armed = false;
+    let acct = await A.me(), mine = null;
     const load = async () => { if (!acct) { mine = null; return; } try { mine = (await A.api('GET', '/me/promoter')).promoter; } catch (e) { /* 读不到时留着上一次的 */ } };
-    const usdc = v => `${num(String(Number(v) / 1e6))} USDC`;
-    const tile = (id, k, v) => el('div', { class: 'ptile' }, el('b', { id }, v), el('span', {}, k));
-    const tiles = m => el('div', { class: 'ptiles' },
-      tile('rf-accounts', F.accounts, m ? num(String(m.accounts)) : '—'), tile('rf-sellers', F.sellers, m ? num(String(m.sellers)) : '—'),
-      tile('rf-orders', F.orders, m ? num(String(m.orders)) : '—'), tile('rf-due', F.due, m ? usdc(m.due) : '—'));
-    const head = () => el('h2', {}, F.card);
+    const failReg = e => toast(e.code === 'E_FORM' ? (mine && mine.declarations.length ? F.eFixed : F.eTaken) : e.code === 'E_RATE' ? S.rate : S.netErr);
+    const register = async (a, said) => { try { mine = (await A.api('PUT', '/me/promoter', { address: a })).promoter; toast(said); } catch (e) { failReg(e); } acct = A.session.account || acct; draw(); };
+    const bind = () => A.openBind(a => register(a, F.registered));
+    const big = (id, text, onclick, ic) => el('button', { type: 'button', class: 'btn primary', id, onclick }, ic ? icon(ic, 19) : null, el('span', {}, text));
+    const shut = (text, b) => el('div', { class: 'lk' }, el('div', { class: 'u off' }, icon('lock', 18), el('span', {}, text)), b);
+    const nums = m => [
+      el('div', { class: 'pnum' }, el('span', {}, F.due), el('b', { id: 'rf-due' }, m ? num(String(Number(m.due) / 1e6)) : '—', m ? el('small', {}, 'USDC') : null)),
+      el('dl', { class: 'p3' }, [['accounts', F.accounts], ['sellers', F.sellers], ['orders', F.orders]].map(([k, t]) => el('div', {}, el('dd', { id: 'rf-' + k }, m ? num(String(m[k])) : '—'), el('dt', {}, t))))];
+    function link() {
+      const url = `${location.origin}${location.pathname.replace(/[^/]*$/, '')}seller-start.html?ref=${mine.address}`;
+      const b = big('rf-copy', F.copyLink, () => copy(), 'copy'); let t;
+      const copy = async () => { if (!await copyText(url)) return; b.replaceChildren(icon('check', 19), el('span', {}, F.copied)); clearTimeout(t); t = setTimeout(() => b.replaceChildren(icon('copy', 19), el('span', {}, F.copyLink)), 1800); };
+      return el('div', { class: 'lk' }, el('button', { type: 'button', class: 'u', id: 'rf-link', title: url, 'data-url': url, onclick: copy }, icon('link', 18), el('span', {}, location.host + '/', el('b', {}, '…' + mine.address.slice(-6)))), b);
+    }
+    /* 更换收款地址：点一个即换；行会发过声明的不能换，也不给这枚键 */
+    function changeSheet() {
+      let armed = false, t;
+      const wd = el('button', { type: 'button', class: 'btn', id: 'rf-withdraw', onclick: async () => {
+        if (!armed) { armed = true; wd.textContent = F.withdraw2; wd.classList.add('danger'); t = setTimeout(() => { armed = false; wd.textContent = F.withdraw; wd.classList.remove('danger'); }, 4000); return; }
+        clearTimeout(t); sh.close();
+        try { await A.api('DELETE', '/me/promoter'); mine = null; toast(F.withdrawn); } catch (e) { toast(e.code === 'E_FORM' ? F.eFixed : S.netErr); }
+        draw();
+      } }, F.withdraw);
+      const sh = sheetOf(F.addr, el('div', { class: 'login', id: 'rf-change' }, A.ownAddrs(acct).map(a => el('button', { type: 'button', class: 'opt', 'aria-pressed': String(a === mine.address), onclick: () => { sh.close(); if (a !== mine.address) register(a, F.changed); } },
+        el('span', { class: 'mono', title: a }, short(a)), a === mine.address ? icon('check', 16) : null)),
+      el('button', { type: 'button', class: 'opt', id: 'rf-other', onclick: () => { sh.close(); A.openBind(a => register(a, F.changed)); } }, el('span', {}, F.other), icon('right', 16)),
+      el('div', { class: 'acts' }, wd, el('span', {}))));
+    }
     function draw() {
-      card.classList.toggle('locked', !acct);
-      if (!acct) {
-        return card.replaceChildren(head(), tiles(null),
-          el('div', { class: 'plock' }, icon('lock', 22), el('span', {}, F.locked),
-            el('button', { type: 'button', class: 'btn primary sm', id: 'rf-login', onclick: () => A.openLogin(async a => { acct = a; await load(); draw(); }) }, S.login)));
+      const own = A.ownAddrs(acct), open = !!(mine && mine.bound), head = el('h2', {}, F.card);
+      card.classList.toggle('locked', !open);
+      if (!acct) return card.replaceChildren(head, shut(F.lockIn, big('rf-login', S.login, () => A.openLogin(async a => { acct = a; await load(); draw(); }))), ...nums(null));
+      if (!own.length) return card.replaceChildren(head, shut(F.lockBind, big('rf-bind', F.bind, bind)), ...nums(null));
+      if (!open) {
+        /* 账号已有归自己的地址：一个就直接用，几个就选一个 */
+        const pick = own.length > 1 ? el('select', { class: 'sel mono', id: 'rf-pick', 'aria-label': F.addr }, own.map(a => el('option', { value: a }, short(a)))) : null;
+        return card.replaceChildren(head, el('div', { class: 'lk' }, el('div', { class: 'u' + (pick ? ' has' : '') }, pick || [el('span', {}, F.addr), el('span', { class: 'mono', title: own[0] }, short(own[0]))]),
+          big('rf-go', F.go, () => register(pick ? pick.value : own[0], F.registered))), ...nums(null));
       }
-      if (!mine) {
-        const addr = el('input', { class: 'inp mono', id: 'rf-addr', placeholder: F.addrPh, spellcheck: 'false', autocomplete: 'off' });
-        const err = errBox();
-        const go = el('button', { type: 'button', class: 'btn primary', id: 'rf-go', onclick: async () => {
-          err.classList.remove('on');
-          const v = addr.value.trim();
-          if (!isAddr(v)) { err.textContent = S.addrErr; err.classList.add('on'); return; }
-          go.disabled = true;
-          try { mine = (await A.api('PUT', '/me/promoter', { address: v })).promoter; toast(F.registered); draw(); }
-          catch (e) { go.disabled = false; err.textContent = e.code === 'E_FORM' ? F.eTaken : e.code === 'E_RATE' ? S.rate : S.netErr; err.classList.add('on'); }
-        } }, F.go);
-        return card.replaceChildren(head(), el('div', { class: 'form' }, el('label', { for: 'rf-addr' }, F.addr), addr, err, el('div', { class: 'acts' }, go)));
-      }
-      const declared = mine.declarations.length > 0;
-      const link = `${location.origin}${location.pathname.replace(/[^/]*$/, '')}seller-start.html?ref=${mine.address}`;
+      const fixed = mine.declarations.length > 0;
       const decl = d => {
         const text = F.declV(netName(d.chain), num(String(d.bps / 100)), d.clientDays, A.fmtDate(d.until));
         return el('li', {}, d.tx ? el('a', { href: A.scan('tx', d.tx, d.chain), target: '_blank', rel: 'noopener', title: F.declTx, 'aria-label': `${text} · ${F.declTx}` }, text, icon('ext', 13)) : text);
       };
-      card.replaceChildren(head(),
-        el('div', { class: 'pfield' }, el('label', { for: 'rf-link' }, F.link),
-          el('div', { class: 'edit' }, el('input', { class: 'inp mono sm', id: 'rf-link', readonly: true, value: link, onfocus: e => e.target.select() }),
-            el('button', { type: 'button', class: 'btn sm primary', id: 'rf-copy', onclick: async e => { if (await copyText(link, e.currentTarget)) toast(S.linkCopied); } }, F.copyLink))),
-        tiles(mine),
-        el('div', { class: 'pfield' }, el('span', { class: 'k' }, F.decls),
-          declared ? el('ul', { class: 'rsum', id: 'rf-decls' }, mine.declarations.map(decl)) : el('span', { class: 'faint', id: 'rf-decls' }, F.declNone)),
-        el('div', { class: 'pfoot' },
-          el('span', { class: 'k' }, F.addr), el('span', { class: 'mono', id: 'rf-address', title: mine.address }, short(mine.address)),
-          el('button', { type: 'button', class: 'mini', 'aria-label': S.copyV, title: S.copyV, html: ICON.copy, onclick: e => copyText(mine.address, e.currentTarget) }),
-          declared ? null : el('button', { type: 'button', class: 'btn sm' + (armed ? ' danger' : ''), id: 'rf-withdraw', onclick: async () => {
-            if (!armed) { armed = true; draw(); setTimeout(() => { if (armed) { armed = false; draw(); } }, 4000); return; }
-            armed = false;
-            try { await A.api('DELETE', '/me/promoter'); mine = null; toast(F.withdrawn); } catch (e) { toast(e.code === 'E_FORM' ? F.eFixed : S.netErr); }
-            draw();
-          } }, armed ? F.withdraw2 : F.withdraw)));
+      card.replaceChildren(head, link(), ...nums(mine), el('div', { class: 'prow' },
+        fixed ? el('div', { class: 'decls' }, el('span', { class: 'k' }, F.decls), el('ul', { id: 'rf-decls' }, mine.declarations.map(decl))) : null,
+        el('div', {}, el('span', { class: 'k' }, F.addr), el('span', { class: 'r' }, el('button', { type: 'button', class: 'mono', id: 'rf-address', title: mine.address, onclick: async () => { if (await copyText(mine.address)) toast(S.copied); } }, short(mine.address)),
+          fixed ? null : el('button', { type: 'button', class: 'linkbtn', id: 'rf-change-go', onclick: changeSheet }, F.change)))));
     }
     const dl = rows => el('dl', { class: 'fdl' }, rows.map(([k, v]) => el('div', {}, el('dt', {}, k), el('dd', {}, v))));
     box.replaceChildren(
@@ -1466,14 +1461,14 @@
       el('div', { class: 'promo' },
         el('div', { class: 'fees' },
           el('p', { class: 'lede' }, F.lede),
-          dl([[F.share, F.shareV], [F.from, F.fromV], [F.how, F.howV]]),
+          dl([[F.share, F.shareV], [F.term, F.termV], [F.from, F.fromV], [F.how, F.howV]]),
           el('ol', { class: 'fsteps' }, F.steps.map(([h, t], i) => el('li', {}, el('i', {}, String(i + 1)), el('div', {}, el('b', {}, h), el('span', {}, t))))),
           el('p', { class: 'fabuse', id: 'rf-abuse' }, F.abuse, ' ', el('a', { class: 'more', href: 'data.html#stops' }, F.stops, icon('right', 14))),
           el('p', { class: 'fpartner' }, F.partner, ' ', el('a', { class: 'more', href: 'https://akhuzan.xyz/guild.html#g5', target: '_blank', rel: 'noopener' }, F.guild, icon('ext', 13)))),
         card));
     await load(); draw();
-    /* 数字随链上的订单变：页面开着时每分钟重读一次，切回来时也读一次。正在填地址或待确认撤回时不重画 */
-    const refresh = async () => { if (document.hidden || !acct || !mine || armed) return; await load(); if (!armed) draw(); };
+    /* 数字随链上的订单变：页面开着时每分钟重读一次，切回来时也读一次；没变就不重画 */
+    const refresh = async () => { if (document.hidden || !acct || !mine) return; const was = JSON.stringify(mine); await load(); if (JSON.stringify(mine) !== was) draw(); };
     setInterval(refresh, 60000);
     document.addEventListener('visibilitychange', refresh);
   }
@@ -1520,9 +1515,11 @@
       try {
         const r = await A.eravonFinish(nonce, address, signature, qs.get('eravon_seat'));
         history.replaceState(null, '', location.pathname); /* 签名不留在地址栏里 */
+        if (r.bound) { show(true, S.bd.done, S.bd.doneSub, el('a', { class: 'btn primary', href: r.to }, S.goOn)); who.replaceChildren(crow(S.rf.addr, r.bound, { copy: r.bound })); who.hidden = false; return; }
         signed(r.acct, r.to);
       } catch (e) {
         if (e.code === 'E_OTHER') show(false, V.other, V.otherSub, el('button', { type: 'button', class: 'btn', onclick: ev => copyText(location.href, ev.currentTarget) }, S.prove.copyPage));
+        else if (e.code === 'E_TAKEN') show(false, S.prove.bad, S.prove.taken);
         else if (['E_NOT_FOUND', 'E_FORM', 'E_FORBIDDEN'].includes(e.code)) show(false, V.bad, e.code === 'E_FORBIDDEN' ? V.sig : V.stale, again());
         else show(false, V.bad, e.code === 'E_RATE' ? S.rate : S.netErr, el('button', { type: 'button', class: 'btn primary', onclick: send }, S.prove.retry));
       }

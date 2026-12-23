@@ -45,7 +45,7 @@ Everyone can decide how they use the market: which shops and categories to block
 
 ### Promotion and referrers
 
-Anyone can help promote the market: register the address a share goes to on the “Help promote” page and get a link. For a period from the first listing of a seller who signed up through the link, the guild shares the judge’s income with the promoter. Who the promoter is follows from the link the account signed up with and nothing the seller writes; a seller key counts once; a promoter’s address is shown on no public page. Long-term referrers who arrange their terms with the guild are entered by the operator (`akhuzan-market referrer declare`), listed publicly, and named by sellers in the market block of what they list. For both, the server queues the client notes that the guild’s own machine sends with `tools/referral-signer`, and a contract splits the share. The rules are in section 12 of [`spec/market.md`](spec/market.md).
+Anyone can help promote the market: link a wallet or an Eravon identity on the “Help promote” page, which becomes the address the share goes to, and get a link. For a period from the first listing of a seller who signed up through the link, the guild shares the judge’s income with the promoter. Who the promoter is follows from the link the account signed up with and nothing the seller writes; a seller key counts once; a promoter’s address is shown on no public page. Long-term referrers who arrange their terms with the guild are entered by the operator (`akhuzan-market referrer declare`), listed publicly, and named by sellers in the market block of what they list. For both, the server queues the client notes that the guild’s own machine sends with `tools/referral-signer`, and a contract splits the share. The rules are in section 12 of [`spec/market.md`](spec/market.md).
 
 ### Accounts and enquiries
 
@@ -196,6 +196,7 @@ python3 tools/e2e-fork.py        # the whole path on a local Sepolia fork (needs
 python3 tools/e2e-fork.py --keep --no-revoke && node tools/e2e-publish-ui.mjs --work <the kept directory it prints>
 node tools/e2e-agent-ui.mjs --work <the same kept directory>   # buying agents, end to end
 node tools/e2e-login-ui.mjs      # signing in with an account made here (against a running server)
+node tools/e2e-promote-ui.mjs    # help promote: linking an address, getting, moving and withdrawing the link
 node tools/e2e-account-ui.mjs    # notifications (browser push, Telegram), buyer pictures, agent tokens (starts its own sample server)
 ```
 

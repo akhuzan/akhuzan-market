@@ -164,7 +164,7 @@ async fn eravon_link(State(app): State<Arc<App>>, JsonBody(req): JsonBody<Eravon
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct EravonLoginReq {
+pub struct EravonLoginReq {
     nonce: String,
     secret: String,
     address: String,
@@ -176,7 +176,14 @@ struct EravonLoginReq {
 /// that does not hold the secret, and the one that does never sees the signature.
 /// Refusals are never `E_AUTH`: the page would take that for a session ending.
 async fn eravon_login(State(app): State<Arc<App>>, JsonBody(req): JsonBody<EravonLoginReq>) -> ApiResult<Json<Value>> {
-    eravon_open(&app)?;
+    let address = eravon_signer(&app, &req).await?;
+    enter(&app, address).await
+}
+
+/// The Eravon identity that answered a link this browser asked for: it signs in
+/// (`eravon_login`), or is taken into the account signed in (`proofs::eravon`).
+pub async fn eravon_signer(app: &App, req: &EravonLoginReq) -> ApiResult<String> {
+    eravon_open(app)?;
     let address = eth::parse_address(&req.address).ok_or_else(|| ApiError::form("address must be 0x and 40 hexadecimal digits"))?;
     let sig = eth::parse_signature(req.signature.trim()).map_err(|_| ApiError::form("signature must be 65 bytes of hex with v 0, 1, 27 or 28 and low s"))?;
     let challenge = sha256(&bytes_of("secret", &req.secret, 32)?);
@@ -198,12 +205,12 @@ async fn eravon_login(State(app): State<Arc<App>>, JsonBody(req): JsonBody<Eravo
     let Some((expires, back)) = row.filter(|(e, _)| *e > db::now()) else {
         return Err(ApiError::not_found("this sign-in is unknown to this browser or has expired; start again"));
     };
-    let text = eravon_text(&crate::proofs::host(&app), &address, &req.nonce, expires, &back);
+    let text = eravon_text(&crate::proofs::host(app), &address, &req.nonce, expires, &back);
     let signer = eth::recover_personal(&text, &sig).map_err(|_| ApiError::forbidden("the signature does not verify"))?;
     if signer != address {
         return Err(ApiError::forbidden("the signature is from a different address"));
     }
-    enter(&app, address).await
+    Ok(address)
 }
 
 /// The address that signed the sign-in message this nonce was issued for.

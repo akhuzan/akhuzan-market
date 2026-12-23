@@ -1,7 +1,7 @@
 //! Promoters and referrers (spec §十二).
 //!
 //! A **promoter** registers on the site: a signed-in account names the address its share is
-//! to go to and gets a link. Accounts that arrive by the link keep the promoter
+//! to go to, one known to be its holder's (`proofs::holds`), and gets a link. Accounts that arrive by the link keep the promoter
 //! (`accounts.referred_by`); when a listing of such an account passes review, its seller key
 //! owes a client note under the promoter's declaration, once (`referrals::promoted`). A
 //! promoter is not listed in the catalog and its address is shown to nobody but the sellers
@@ -181,6 +181,7 @@ fn view(c: &Connection, account: &str, orders: &[OrderFact]) -> Result<Value> {
     let mut p = figures(c, &address, orders)?;
     p["address"] = json!(address);
     p["at"] = json!(iso(at));
+    p["bound"] = json!(crate::proofs::holds(c, account, &address)?);
     p["declarations"] = json!(ds);
     Ok(json!({ "promoter": p }))
 }
@@ -196,7 +197,8 @@ struct RegisterReq {
     address: String,
 }
 
-/// `{address}`: register the address the account's share goes to. It can change only while
+/// `{address}`: register the address the account's share goes to, the wallet or Eravon
+/// identity the account signs in with or one it proved (`proofs`). It can change only while
 /// the guild has declared nothing for it.
 async fn register(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody<RegisterReq>) -> ApiResult<Json<Value>> {
     let address = eth::parse_address(&req.address).ok_or_else(|| ApiError::form("the address must be 0x and 40 hexadecimal digits"))?;
@@ -205,6 +207,9 @@ async fn register(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBo
         .store
         .write(move |c| {
             let tx = c.transaction()?;
+            if !crate::proofs::holds(&tx, &account, &address)? {
+                return Err(ApiError::forbidden("prove that this address is yours first"));
+            }
             let held: Option<(Option<String>, i64)> = tx
                 .query_row("SELECT account, promo FROM referrers WHERE address = ?", [&address], |r| {
                     Ok((r.get(0)?, r.get(1)?))

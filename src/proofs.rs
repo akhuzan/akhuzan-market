@@ -9,6 +9,10 @@
 //! the signature in. A link names the account of whoever made it, so anyone can send a buyer
 //! one that names their own: confirmed in Eravon, it comes back to the buyer's browser, where
 //! that account is not signed in, and proves nothing.
+//!
+//! Two more roads lead to the same place. A browser wallet signs a message that names both the
+//! address and the account (`wallet`). An Eravon identity chosen in Eravon answers a sign-in
+//! link of the browser that is signed in to the account (`eravon`).
 
 use axum::extract::{Path, State};
 use axum::routing::{delete, post};
@@ -32,11 +36,15 @@ pub const PROOF_TTL: i64 = 1800;
 pub const PROVEN_MAX: i64 = 20;
 /// Links one account may have open at a time.
 const OPEN_MAX: i64 = 20;
+/// Stands in `proof_requests.back` for a request a browser wallet answers: it returns to no page.
+const WALLET: &str = "wallet";
 
 pub fn routes() -> Router<Arc<App>> {
     Router::new()
         .route("/proofs", post(answer))
         .route("/proofs/link", post(link))
+        .route("/proofs/wallet", post(wallet))
+        .route("/proofs/eravon", post(eravon))
         .route("/proofs/{address}", delete(remove))
 }
 
@@ -57,6 +65,19 @@ pub fn back_line(back: &str) -> String {
 pub fn proof_link(back: &str, account: &str, address: &str, nonce: &str, expires: i64) -> String {
     let back = b64url(back);
     format!("eravon://prove?a={address}&u={account}&n={nonce}&x={expires}&back={back}")
+}
+
+/// What a browser wallet shows and signs. It opens unlike a sign-in message, so neither
+/// passes for the other.
+pub fn wallet_text(domain: &str, origin: &str, account: &str, address: &str, nonce: &str, expires: i64) -> String {
+    format!(
+        "{domain} asks you to confirm that this address is yours:\n{}\n\n\
+         It is linked to the Akhuzan Market account {} and can sign in to it. This sends no transaction and moves no funds.\n\n\
+         URI: {origin}\nNonce: {nonce}\nExpires: {}",
+        eth::checksum(address),
+        eth::checksum(account),
+        iso(expires)
+    )
 }
 
 pub fn b64url(s: &str) -> String {
@@ -103,6 +124,68 @@ pub fn proven_of(c: &Connection, account: &str) -> rusqlite::Result<Vec<String>>
         .collect()
 }
 
+/// Whether the address is known to be the account holder's: the one the account signs in with,
+/// unless its key is one this site's page made (a user-name account), or one proven for it.
+pub fn holds(c: &Connection, account: &str, address: &str) -> rusqlite::Result<bool> {
+    if address == account {
+        return c.query_row("SELECT NOT EXISTS (SELECT 1 FROM vaults WHERE address = ?)", [account], |r| r.get(0));
+    }
+    c.query_row(
+        "SELECT EXISTS (SELECT 1 FROM proven_addresses WHERE address = ? AND account = ?)",
+        [address, account],
+        |r| r.get(0),
+    )
+}
+
+/// Whether the account may take the address: it is no account of its own, and there is room.
+fn admits(c: &Connection, account: &str, address: &str) -> ApiResult<()> {
+    if address != account && is_account(c, address)? {
+        return Err(ApiError::is_account());
+    }
+    let held: i64 = c.query_row(
+        "SELECT COUNT(*) FROM proven_addresses WHERE account = ? AND address <> ?",
+        [account, address],
+        |r| r.get(0),
+    )?;
+    if held >= PROVEN_MAX {
+        return Err(ApiError::form(format!("an account holds at most {PROVEN_MAX} proven addresses")));
+    }
+    Ok(())
+}
+
+/// An address belongs to one account: the one it was proven for last.
+fn take(c: &Connection, account: &str, address: &str, at: i64) -> ApiResult<()> {
+    admits(c, account, address)?;
+    c.execute(
+        "INSERT INTO proven_addresses (address, account, at) VALUES (?1,?2,?3)
+         ON CONFLICT (address) DO UPDATE SET account = ?2, at = ?3",
+        params![address, account, at],
+    )?;
+    Ok(())
+}
+
+/// Write down a request to be answered. The oldest open ones give way, so that a page opened
+/// again never runs out.
+async fn request(app: &App, account: String, address: String, nonce: String, expires: i64, back: String) -> ApiResult<()> {
+    app.store
+        .write(move |c| {
+            let tx = c.transaction()?;
+            admits(&tx, &account, &address)?;
+            tx.execute(
+                "DELETE FROM proof_requests WHERE account = ?1 AND nonce NOT IN
+                   (SELECT nonce FROM proof_requests WHERE account = ?1 ORDER BY expires_at DESC LIMIT ?2)",
+                params![account, OPEN_MAX - 1],
+            )?;
+            tx.execute(
+                "INSERT INTO proof_requests (nonce, account, address, expires_at, back, done) VALUES (?,?,?,?,?,0)",
+                params![nonce, account, address, expires, back],
+            )?;
+            tx.commit()?;
+            Ok::<_, ApiError>(())
+        })
+        .await
+}
+
 pub fn forget(c: &Connection, account: &str) -> rusqlite::Result<()> {
     c.execute("DELETE FROM proven_addresses WHERE account = ?", [account])?;
     c.execute("DELETE FROM proof_requests WHERE account = ?", [account])?;
@@ -130,38 +213,45 @@ async fn link(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody<L
     let expires = db::now() + PROOF_TTL;
     // The account is there for the page to say whom to sign in as; nothing here reads it back.
     let back = format!("{}/{page}?n={nonce}&u={}", app.cfg.site_origin, auth.address);
-    let (n, acc, addr, sent) = (nonce.clone(), auth.address.clone(), address.clone(), back.clone());
+    request(&app, auth.address.clone(), address.clone(), nonce.clone(), expires, back.clone()).await?;
+    Ok(Json(
+        json!({"link": proof_link(&back, &auth.address, &address, &nonce, expires), "address": address, "expiresAt": iso(expires)}),
+    ))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WalletReq {
+    address: String,
+}
+
+/// The message a browser wallet signs to prove its address; answered like a link.
+async fn wallet(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody<WalletReq>) -> ApiResult<Json<Value>> {
+    let address = eth::parse_address(&req.address).ok_or_else(|| ApiError::form("address must be 0x and 40 hexadecimal digits"))?;
+    let nonce = hex_encode(&random::<16>()?);
+    let expires = db::now() + PROOF_TTL;
+    let message = wallet_text(app.cfg.domain(), &app.cfg.site_origin, &auth.address, &address, &nonce, expires);
+    request(&app, auth.address, address.clone(), nonce.clone(), expires, WALLET.into()).await?;
+    Ok(Json(json!({"message": message, "nonce": nonce, "address": address, "expiresAt": iso(expires)})))
+}
+
+/// Take in the Eravon identity that answered a sign-in link of this browser. The link names no
+/// address, so the person picks one in Eravon; the browser proves with its secret that it asked.
+async fn eravon(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody<crate::auth::EravonLoginReq>) -> ApiResult<Json<Value>> {
+    let address = crate::auth::eravon_signer(&app, &req).await?;
+    let (account, a) = (auth.address.clone(), address.clone());
     app.store
         .write(move |c| {
             let tx = c.transaction()?;
-            if addr != acc && is_account(&tx, &addr)? {
-                return Err(ApiError::is_account());
+            if !holds(&tx, &account, &a)? {
+                take(&tx, &account, &a, db::now())?;
             }
-            let held: i64 = tx.query_row(
-                "SELECT COUNT(*) FROM proven_addresses WHERE account = ? AND address <> ?",
-                params![acc, addr],
-                |r| r.get(0),
-            )?;
-            if held >= PROVEN_MAX {
-                return Err(ApiError::form(format!("an account holds at most {PROVEN_MAX} proven addresses")));
-            }
-            // The oldest open links give way, so that a page opened again never runs out.
-            tx.execute(
-                "DELETE FROM proof_requests WHERE account = ?1 AND nonce NOT IN
-                   (SELECT nonce FROM proof_requests WHERE account = ?1 ORDER BY expires_at DESC LIMIT ?2)",
-                params![acc, OPEN_MAX - 1],
-            )?;
-            tx.execute(
-                "INSERT INTO proof_requests (nonce, account, address, expires_at, back, done) VALUES (?,?,?,?,?,0)",
-                params![n, acc, addr, expires, sent],
-            )?;
             tx.commit()?;
             Ok::<_, ApiError>(())
         })
         .await?;
-    Ok(Json(
-        json!({"link": proof_link(&back, &auth.address, &address, &nonce, expires), "address": address, "expiresAt": iso(expires)}),
-    ))
+    tracing::info!("an address was proven");
+    Ok(Json(json!({"account": auth.address, "address": address})))
 }
 
 #[derive(Deserialize)]
@@ -175,7 +265,6 @@ struct AnswerReq {
 /// The return page can be loaded again: an answered link answers the same until it is swept.
 /// Refusals of the proof are never `E_AUTH`: the page would take that for its session ending.
 async fn answer(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody<AnswerReq>) -> ApiResult<Json<Value>> {
-    open(&app)?;
     let sig = eth::parse_signature(req.signature.trim()).map_err(|_| ApiError::form("signature must be 65 bytes of hex with v 0, 1, 27 or 28 and low s"))?;
     let nonce = req.nonce.clone();
     let row: Option<(String, String, i64, bool, String)> = app
@@ -197,7 +286,12 @@ async fn answer(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody
     if account != auth.address {
         return Err(ApiError::forbidden("this link was made for another account; sign in to that one"));
     }
-    let text = proof_text(&host(&app), &account, &address, &req.nonce, expires, &back);
+    let text = if back == WALLET {
+        wallet_text(app.cfg.domain(), &app.cfg.site_origin, &account, &address, &req.nonce, expires)
+    } else {
+        open(&app)?;
+        proof_text(&host(&app), &account, &address, &req.nonce, expires, &back)
+    };
     let signer = eth::recover_personal(&text, &sig).map_err(|_| ApiError::forbidden("the signature does not verify"))?;
     if signer != address {
         return Err(ApiError::forbidden("the signature is from a different address"));
@@ -213,23 +307,7 @@ async fn answer(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody
                 let tx = c.transaction()?;
                 // Spent once; the account may have been deleted since.
                 if tx.execute("UPDATE proof_requests SET done = 1 WHERE nonce = ? AND done = 0", [&n])? == 1 {
-                    if addr != acc && is_account(&tx, &addr)? {
-                        return Err(ApiError::is_account());
-                    }
-                    let held: i64 = tx.query_row(
-                        "SELECT COUNT(*) FROM proven_addresses WHERE account = ? AND address <> ?",
-                        params![acc, addr],
-                        |r| r.get(0),
-                    )?;
-                    if held >= PROVEN_MAX {
-                        return Err(ApiError::form(format!("an account holds at most {PROVEN_MAX} proven addresses")));
-                    }
-                    // An address belongs to one account: the one it was proven for last.
-                    tx.execute(
-                        "INSERT INTO proven_addresses (address, account, at) VALUES (?1,?2,?3)
-                         ON CONFLICT (address) DO UPDATE SET account = ?2, at = ?3",
-                        params![addr, acc, now],
-                    )?;
+                    take(&tx, &acc, &addr, now)?;
                 }
                 tx.commit()?;
                 Ok::<_, ApiError>(())
@@ -265,6 +343,22 @@ async fn remove(State(app): State<Arc<App>>, auth: Auth, Path(address): Path<Str
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// No wording of one kind of signature passes for another.
+    #[test]
+    fn what_a_wallet_signs() {
+        let (account, address) = ("0x00000000000000000000000000000000000000ab", "0x19e7e376e7c213b7e7e7e46cc70a5dd086daff2a");
+        let text = wallet_text("shop.example", "https://shop.example", account, address, "00ff", 1_800_000_000);
+        assert!(
+            text.starts_with("shop.example asks you to confirm that this address is yours:\n0x19E7"),
+            "{text}"
+        );
+        assert!(
+            text.contains(&eth::checksum(account)) && text.ends_with("\nNonce: 00ff\nExpires: 2027-01-15T08:00:00Z"),
+            "{text}"
+        );
+        assert!(!text.contains("wants you to sign in") && !text.contains("eravon."));
+    }
 
     /// The values both sides are held to: Eravon signs these bytes with the key 0x11…11.
     #[test]

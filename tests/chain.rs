@@ -4140,13 +4140,11 @@ async fn promotion() {
     let (_b, b_url) = start_mock(BETA, true).await;
     let srv = start(&a_url, &b_url).await;
     let (seller, token) = srv.sign_in(21).await;
-    let (_, ptoken) = srv.sign_in(22).await;
+    let (promoter, ptoken) = srv.sign_in(22).await;
     let (shop, stoken) = srv.sign_in(23).await;
-    let (_, p2token) = srv.sign_in(24).await;
+    let (promoter2, p2token) = srv.sign_in(24).await;
     let (shop2, s2token) = srv.sign_in(25).await;
     let (seller2, token2) = srv.sign_in(26).await;
-    let promoter = format!("0x{}", "33".repeat(20));
-    let promoter2 = format!("0x{}", "44".repeat(20));
     let call = |method: reqwest::Method, path: &str, token: &str, body: Option<Value>| {
         let (http, url, token) = (srv.http.clone(), format!("{}{path}", srv.base), token.to_string());
         async move {
@@ -4180,7 +4178,7 @@ async fn promotion() {
         (Some(promoter.as_str()), Some(0), Some(0))
     );
     let (st, v) = call(M::PUT, "/api/me/promoter", &p2token, Some(json!({"address": promoter}))).await;
-    assert_eq!((st, v["error"]["code"].as_str()), (400, Some("E_FORM")), "{v}");
+    assert_eq!((st, v["error"]["code"].as_str()), (403, Some("E_FORBIDDEN")), "somebody else's: {v}");
     let (st, _) = call(M::PUT, "/api/me/promoter", &p2token, Some(json!({"address": "0x12"}))).await;
     assert_eq!(st, 400);
     let (st, _) = call(M::PUT, "/api/me/promoter", &p2token, Some(json!({"address": promoter2}))).await;
@@ -4265,9 +4263,7 @@ async fn promotion() {
         "{v}"
     );
     assert_eq!(v["promoter"]["declarations"][0]["tx"], format!("0x{}", "d1".repeat(32)).as_str());
-    // What is declared can no longer move or be withdrawn.
-    let (st, _) = call(M::PUT, "/api/me/promoter", &ptoken, Some(json!({"address": format!("0x{}", "55".repeat(20))}))).await;
-    assert_eq!(st, 400);
+    // What is declared can no longer be withdrawn (nor moved: `promoters_prove_their_address`).
     let (st, _) = call(M::DELETE, "/api/me/promoter", &ptoken, None).await;
     assert_eq!(st, 400);
 
@@ -4374,8 +4370,8 @@ async fn promotion() {
     let cfg = Config::parse(&bare).unwrap();
     assert!(akhuzan_market::verify::run(&cfg, path.to_str().unwrap(), false).await.unwrap());
 
-    // The account goes; the declared promoter stays on record without an owner, and whoever
-    // registers its address takes it up. An application goes with its account.
+    // The account goes; the declared promoter stays on record without an owner, and only
+    // whoever holds its address takes it up. An application goes with its account.
     let res = srv.http.delete(format!("{}/api/me", srv.base)).bearer_auth(&ptoken).send().await.unwrap();
     assert_eq!(res.status().as_u16(), 200);
     let (ok, out, _) = srv.cli(&["referrer", "list", "--json"]);
@@ -4385,18 +4381,20 @@ async fn promotion() {
             .any(|l| l.contains(&promoter) && l.contains("\"account\":\"\"") && l.contains("\"kind\":\"promoter\"")),
         "{out}"
     );
-    let (_, fresh) = srv.sign_in(27).await;
+    let (_, stranger) = srv.sign_in(27).await;
+    let (st, _) = call(M::PUT, "/api/me/promoter", &stranger, Some(json!({"address": promoter}))).await;
+    assert_eq!(st, 403);
+    let (_, fresh) = srv.sign_in(22).await;
     let (st, v) = call(M::PUT, "/api/me/promoter", &fresh, Some(json!({"address": promoter}))).await;
     assert_eq!((st, v["promoter"]["declarations"].as_array().map(Vec::len)), (200, Some(1)), "{v}");
-    let (_, pending) = srv.sign_in(28).await;
-    let lone = format!("0x{}", "66".repeat(20));
-    call(M::PUT, "/api/me/promoter", &pending, Some(json!({"address": lone}))).await;
+    let (lone, pending) = srv.sign_in(28).await;
+    assert_eq!(call(M::PUT, "/api/me/promoter", &pending, Some(json!({"address": lone}))).await.0, 200);
     srv.http.delete(format!("{}/api/me", srv.base)).bearer_auth(&pending).send().await.unwrap();
     let (_, out, _) = srv.cli(&["referrer", "list"]);
     assert!(!out.contains(&lone), "{out}");
 
     // A referrer the guild entered by hand is another matter: listed, and not a promoter's address to take.
-    let agreed = format!("0x{}", "77".repeat(20));
+    let (agreed, newcomer) = srv.sign_in(29).await;
     let (ok, _, err) = srv.cli(&[
         "referrer",
         "declare",
@@ -4425,7 +4423,6 @@ async fn promotion() {
             .any(|r| r["address"] == agreed.as_str() && r["name"] == "老朋友")
     })
     .await;
-    let (_, newcomer) = srv.sign_in(29).await;
     let (st, _) = call(M::PUT, "/api/me/promoter", &newcomer, Some(json!({"address": agreed}))).await;
     assert_eq!(st, 400);
 }

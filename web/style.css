@@ -241,10 +241,9 @@ main.wrap{min-height:60vh}
 a.row:hover{background:var(--bg2)}
 .row.col{flex-direction:column;align-items:stretch;gap:8px}
 /* 一格一键：键收在框内右端 */
-.row .edit,.rowin,.pfield .edit{position:relative;display:flex}
-.row .edit .inp,.rowin .inp,.pfield .edit .inp{flex:1;min-width:0;padding-right:92px}
-.pfield .edit .inp{padding-right:116px}
-.row .edit .btn,.rowin .btn,.pfield .edit .btn{position:absolute;right:5px;top:5px;bottom:5px;height:auto;min-height:0;padding-block:0}
+.row .edit,.rowin{position:relative;display:flex}
+.row .edit .inp,.rowin .inp{flex:1;min-width:0;padding-right:92px}
+.row .edit .btn,.rowin .btn{position:absolute;right:5px;top:5px;bottom:5px;height:auto;min-height:0;padding-block:0}
 .empty{padding:72px 20px;text-align:center;color:var(--ink2);display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;grid-column:1/-1}
 .empty b{font-size:16px;color:var(--ink);font-weight:600}
 .empty p{margin:0;font-size:14px}
@@ -1375,32 +1374,46 @@ img.av{object-fit:cover;background:var(--bg2)}
 .fabuse{margin:22px 0 0;padding:12px 14px;border-radius:var(--r-s);background:var(--warn-soft);color:var(--warn);font-size:13.5px;line-height:1.7;max-width:62ch}
 .fabuse .more{color:inherit}
 
-/* 帮助推广：说明在左，「我的推广」卡片在右 */
+/* 帮助推广：说明在左，「我的推广」小面板在右。推广链接一整块，键与框同宽；下面一个总数、三个小数、收款地址 */
 .promo{--side:380px;padding-bottom:40px}
-.pcard{position:sticky;top:calc(var(--hh) + 20px);border:1px solid var(--line);border-radius:var(--r);background:var(--card);padding:20px;display:flex;flex-direction:column;gap:16px}
-.pcard h2{margin:0;font-size:16px;font-weight:600}
-.pcard .form{display:flex;flex-direction:column;gap:8px}
-.pcard .form label,.pfield>label,.pfield>.k,.pfoot .k{font-size:13px;color:var(--ink3)}
-.pcard .form .acts{margin-top:4px}
-.pcard .form .acts .btn{width:100%}
-.pfield{display:flex;flex-direction:column;gap:8px}
-.pfield .rsum a{color:inherit;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
-.pfield .rsum a:hover{text-decoration-color:currentColor}
-.ptiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.ptile{border:1px solid var(--line2);border-radius:var(--r-s);padding:12px 14px;display:flex;flex-direction:column;gap:2px;min-width:0}
-.ptile b{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ptile span{font-size:12.5px;color:var(--ink3);line-height:1.4}
-.pfoot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border-top:1px solid var(--line2);padding-top:14px;font-size:13.5px}
-.pfoot .btn{margin-left:auto}
-.pcard.locked{position:sticky}
-.pcard.locked .ptiles{opacity:.45}
-.plock{display:flex;flex-direction:column;align-items:center;gap:10px;padding:6px 0 4px;color:var(--ink2);font-size:14px}
-.plock .ic{color:var(--ink3)}
-@media (max-width:900px){.promo{grid-template-columns:1fr;gap:24px}.pcard{position:static}.pcard.locked{position:static}}
-
-.plock .ic svg{width:22px;height:22px}
-.pfield .rsum a .ic{display:inline-block;vertical-align:-2px;margin-left:4px}
+.promo>*{min-width:0}
 .promo .fdl{max-width:62ch}
+.pcard{position:sticky;top:calc(var(--hh) + 20px);border:1px solid var(--line);border-radius:var(--r-card);background:var(--card);padding:24px}
+.pcard h2{margin:0 0 16px;font-size:17.5px;font-weight:600}
+.lk{border:1px solid var(--line2);border-radius:20px;padding:6px;transition:border-color .15s}
+.lk:has(button:hover){border-color:var(--accent-line)}
+.lk .u{display:flex;align-items:center;gap:10px;width:100%;height:50px;padding:0 12px;border:0;background:none;font-size:15px;color:var(--ink2);text-align:left;min-width:0}
+.lk .u>span:not(.ic){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lk .u b{font-weight:500;color:var(--ink)}
+.lk .u .ic{color:var(--accent-ink)}
+.lk .u.off .ic{color:var(--ink3)}
+.lk .u .mono{margin-left:auto;color:var(--ink)}
+.lk .u.has{padding:0 0 6px}
+.lk .u.has .sel{height:44px;border-radius:14px}
+.lk>.btn{width:100%;height:52px;border-radius:14px;font-size:16px;gap:9px}
+.pnum{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:24px 2px 0}
+.pnum span{font-size:14px;color:var(--ink2)}
+.pnum b{font-size:30px;font-weight:600;line-height:1.2}
+.pnum small{font-size:14px;font-weight:500;color:var(--ink3);margin-left:6px}
+.p3{display:grid;grid-template-columns:repeat(3,1fr);margin:16px 0 0;padding:14px 0 0;border-top:1px solid var(--line)}
+.p3 div{text-align:center;border-left:1px solid var(--line);min-width:0}
+.p3 div:first-child{border-left:0}
+.p3 dd{margin:0;font-size:19px;font-weight:600;line-height:1.35}
+.p3 dt{font-size:12.5px;color:var(--ink3)}
+.pcard.locked .pnum,.pcard.locked .p3{opacity:.5}
+.prow{margin:20px 0 -8px;border-top:1px solid var(--line)}
+.prow>div{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:50px;padding:0 2px;font-size:14.5px}
+.prow>div+div{border-top:1px solid var(--line)}
+.prow .k{color:var(--ink2);white-space:nowrap}
+.prow .r{display:inline-flex;align-items:center;gap:12px}
+.prow button.mono{border:0;background:none;padding:0;color:inherit}
+.prow button.mono:hover{color:var(--accent-ink)}
+.prow .decls{flex-direction:column;align-items:stretch;gap:4px;padding-block:13px}
+.prow ul{list-style:none;margin:0;padding:0;font-size:13.5px;line-height:1.6}
+.prow li a:hover{color:var(--accent-ink)}
+.prow li .ic{display:inline-block;vertical-align:-2px;margin-left:4px}
+@media (max-width:900px){.promo{grid-template-columns:minmax(0,1fr);gap:24px}.pcard{position:static}.pcard:not(.locked){order:-1}}
+@media (max-width:760px){.pcard{padding:20px}}
 
 /* 公开数据 · 原始文件：一份文件一块 */
 /* 核验会话记录 */
@@ -1433,8 +1446,9 @@ img.av{object-fit:cover;background:var(--bg2)}
 .dcode{overflow:hidden;cursor:pointer;outline:0}
 .dcode:focus{overflow:auto;cursor:text;border-color:var(--accent-line)}
 
-/* 预览版：首页一句，交易开放后不再出现 */
+/* 首页顶上的条带：预览版一句（交易开放后不再出现），帮助推广一句 */
 .previewnote{margin:22px 0 0;padding:9px 10px 9px 16px;border-radius:var(--r-s);background:var(--warn-soft);color:var(--warn);font-size:14px;line-height:1.6;display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap}
 .previewnote .btn{background:var(--card);color:var(--ink);border-color:transparent;gap:2px}
 .previewnote .btn:hover{background:var(--bg)}
+.previewnote+.previewnote{margin-top:10px}
 .previewnote+.dg{margin-top:14px}

@@ -125,16 +125,17 @@ try {
   ok((await http('GET', '/api/me/records')).status === 401, '不登录读不到记录');
 
   step('推广登记');
-  const rfAddr = '0x' + '34'.repeat(20);
+  const rfAddr = B.address, rfOther = '0x' + '34'.repeat(20);
+  ok((await http('PUT', '/api/me/promoter', { token: B.token, body: { address: rfOther } })).status === 403, '没有证明归自己的地址登记不了');
   const rf = await http('PUT', '/api/me/promoter', { token: B.token, body: { address: rfAddr } });
-  ok(rf.status === 200 && rf.body.promoter.address === rfAddr && rf.body.promoter.declarations.length === 0 && rf.body.promoter.sellers === 0, '登记后有自己的记录，尚无声明');
+  ok(rf.status === 200 && rf.body.promoter.address === rfAddr && rf.body.promoter.bound === true && rf.body.promoter.declarations.length === 0 && rf.body.promoter.sellers === 0, '登记后有自己的记录，尚无声明');
   ok(rf.body.promoter.accounts === 0 && rf.body.promoter.orders === 0 && rf.body.promoter.due === '0', '卡片上的数字：账号、订单、应得分成都从零起');
-  ok((await http('PUT', '/api/me/promoter', { token: A.token, body: { address: rfAddr } })).status === 400, '同一地址不能由另一个账号登记');
+  ok((await http('PUT', '/api/me/promoter', { token: A.token, body: { address: rfAddr } })).status === 403, '别人的地址登记不了');
   ok(cli('referrer', 'list', '--status', 'pending').split('\n').some(l => l.includes(rfAddr) && l.includes('promoter')), '服务器命令行的清单里有它，标为推广人');
   ok(!JSON.stringify((await http('GET', '/data/catalog.json')).body).includes(rfAddr.slice(2)), '推广人的地址不进公开目录');
   ok((await http('DELETE', '/api/me/promoter', { token: B.token })).body.promoter === null, '撤回登记');
-  const rb = await http('PUT', '/api/me/records', { token: B.token, body: { referredBy: rfAddr } });
-  ok(rb.body.referredBy === rfAddr && (await http('PUT', '/api/me/records', { token: B.token, body: { referredBy: '0x' + '56'.repeat(20) } })).body.referredBy === rfAddr, '账号记下带它来的推广人，只记第一个');
+  const rb = await http('PUT', '/api/me/records', { token: B.token, body: { referredBy: rfOther } });
+  ok(rb.body.referredBy === rfOther && (await http('PUT', '/api/me/records', { token: B.token, body: { referredBy: '0x' + '56'.repeat(20) } })).body.referredBy === rfOther, '账号记下带它来的推广人，只记第一个');
   for (const p of ['/fees.html', '/promote.html', '/en/fees.html', '/en/promote.html']) ok((await http('GET', p)).status === 200, `${p} 200`);
 
   step('代购请求与会话');

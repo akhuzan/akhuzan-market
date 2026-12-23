@@ -51,7 +51,7 @@
   const S = {
     zh: {
       sample: '样张 · 商品、卖家、订单与链上记录均为示例',
-      preview: '预览版，将在下一次 Eravon 更新后开放交易', enterPreview: '进入预览', locked: '尚未开放交易',
+      preview: '预览版，将在下一次 Eravon 更新后开放交易', enterPreview: '进入预览', promoNote: '开站期活动：介绍卖家入驻，6 个月内分得判官收入的 30%', locked: '尚未开放交易',
       favOn: '已收藏', favOff: '已取消收藏', fav: '收藏', close: '关闭', copied: '已复制', copy: '复制', share: '复制链接', linkCopied: '已复制链接', top: '回到顶部', cancel: '取消', ok: '确定', save: '保存', edit: '编辑', send: '发送', retry: '重试',
       netErr: '无法连接服务器。请稍后重试。', loadErr: '无法读取目录。请刷新页面。',
       promptKey: '提示词', refund: '退款地址', refundPh: '0x…（选填）', addrErr: '地址格式无效。请填写 0x 开头的 40 位十六进制地址。',
@@ -138,14 +138,15 @@
         pays: v => `支付货款 ${v}`, gets: v => `收到货款 ${v}`, back: v => `收回货款 ${v}`, noCost: '不承担费用', costP: v => `承担待命费 ${v}`, costL: v => `承担诉讼费 ${v}`, costPL: v => `承担待命费与诉讼费 ${v}`, getP: v => `收到待命费 ${v}`, getPL: v => `收到待命费与诉讼费 ${v}`,
         gas: '链上手续费', gasV: '由所在链收取。发布、开案与提交交付由卖家支付，付款与确认收货由买家支付。',
         ref: '推广与中间人', refV: '推广分成、中间人分成与行会会费均出自判官的收入，不向买卖双方另行收取。', refGo: '帮助推广' },
-      rf: { t: '帮助推广', lede: '把卖家或代购介绍到圣山市场。经你的推广链接注册的卖家，自首次上架起 3 个月内每成交一单，圣山契约行会从判官的收入中向你分成 20%。',
-        share: '分成比例', shareV: '卖家首次上架后 3 个月内 20%', from: '分成来源', fromV: '判官的待命费与诉讼费，不向买卖双方另行收取',
+      bd: { t: '绑定地址', evHint: '买家或卖家身份均可', wallet: '外部钱包', waitT: '请在 Eravon 中确认', wait: '选择买家或卖家身份并点「登录」。完成后本页自动继续。不花费 Gas。', note: '绑定后，该地址也可登录本账号。', add: '绑定', done: '已绑定', doneSub: '可关闭本页，回到原来的页面。' },
+      rf: { t: '帮助推广', lede: '把卖家或代购介绍到圣山市场。开站期活动：经你的推广链接注册的卖家，自首次上架起 6 个月内每成交一单，圣山契约行会从判官的收入中向你分成 30%。',
+        share: '分成比例', shareV: '卖家首次上架后 6 个月内 30%', term: '开站期活动', termV: '比例与期限如有调整，在本页公布，只适用于此后上架的卖家；已上架的照原来的分成', from: '分成来源', fromV: '判官的待命费与诉讼费，不向买卖双方另行收取',
         how: '结算方式', howV: '行会在链上发布分成声明，由合约自动分账',
-        steps: [['生成推广链接', '填写接收分成的地址，得到推广链接。'], ['分享推广链接', '卖家或代购通过链接注册本站账号。'], ['卖家上架', '该卖家的首件商品通过审核后，行会在链上发布分成声明。'], ['自动分成', '此后 3 个月内，该卖家由本行会仲裁的订单按声明分账。每个卖家地址只计一次。']],
-        card: '我的推广', locked: '登录后查看', addr: '接收分成的地址', addrPh: '0x…', go: '生成推广链接',
-        registered: '已生成推广链接', withdraw: '撤回登记', withdraw2: '再点一次撤回', withdrawn: '已撤回登记',
-        link: '推广链接', copyLink: '复制链接', accounts: '经链接注册的账号', sellers: '已上架的卖家', orders: '分成期内的订单', due: '应得分成',
-        decls: '分成声明', declNone: '首位卖家上架后发布', declV: (net, p, d, u) => `${net} · ${p}% · 每位卖家 ${d} 天 · 有效至 ${u}`, declTx: '查看链上声明',
+        steps: [['绑定收款地址', '绑定钱包或 Eravon，得到推广链接。'], ['分享推广链接', '卖家或代购通过链接注册本站账号。'], ['卖家上架', '该卖家的首件商品通过审核后，行会在链上发布分成声明。'], ['自动分成', '此后 6 个月内，该卖家由本行会仲裁的订单按声明分账。每个卖家地址只计一次。']],
+        card: '我的推广', copyLink: '复制推广链接', copied: '已复制', lockIn: '登录后得到推广链接', lockBind: '绑定后得到推广链接', bind: '绑定钱包或 Eravon', go: '生成推广链接',
+        due: '应得分成', accounts: '注册账号', sellers: '上架卖家', orders: '分成订单', addr: '收款地址', change: '更换', other: '绑定其他地址',
+        registered: '已生成推广链接', changed: '已更换收款地址', withdraw: '撤回登记', withdraw2: '再点一次撤回', withdrawn: '已撤回登记',
+        decls: '分成声明', declV: (net, p, d, u) => `${net} · ${p}% · 每位卖家 ${d} 天 · 有效至 ${u}`, declTx: '查看链上声明',
         eTaken: '该地址已被登记。请更换地址。', eFixed: '行会已为该地址发布分成声明，地址不可更改。', partner: '长期合作的中间人由行会另行约定。', guild: '联系行会', by: '推广人',
         abuse: '滥用推广规则的（例如反复更换卖家地址以重复取得分成，或虚构交易），本站将停用相关卖家地址，并在停用名单中公示。', stops: '查看停用名单' },
       ru: { t: '我的规则', setK: '当前规则', nameK: '名称', namePh: '规则名称', none: '未设置任何条件', shareB: '复制分享链接', resetB: '恢复默认', reset2: '再点一次恢复', resetDone: '已恢复默认', linkCopied: '已复制分享链接',
@@ -208,7 +209,7 @@
         forgot: '忘记密码', noAcct: '没有账号？', or: '或使用本站账号', wallet: '用外部钱包登录', walletHint: 'MetaMask、Rabby 等浏览器钱包', walletWait: '请在钱包中确认', noWallet: '未检测到浏览器钱包',
         ev: { k: '用 Eravon 登录', hint: '在 Eravon 中选择身份并确认', seen: '你咨询的店铺可看到登录地址，并查到它在链上的订单。', waitT: '请在 Eravon 中确认登录', wait: '选择身份并点「登录」。完成后本页自动登录。', open: '打开 Eravon', none: '没有打开？请先安装或更新 Eravon。', get: '下载 Eravon',
           t: '登录', busy: '正在登录', done: '已登录', doneSub: '可关闭本页，回到原来的页面。', bad: '登录未完成', stale: '登录链接已失效。请重新登录。', sig: '签名无效。请重新登录。', other: '请在开始登录的浏览器中打开', otherSub: '可复制本页地址，粘贴到开始登录的浏览器。请勿发给他人。如果不是你本人在登录，请关闭此页。',
-          rowK: 'Eravon 登录', rowHint: '添加后，可用该 Eravon 身份登录本账号。', ph: 'Eravon 地址 0x…', add: '添加', addT: '添加 Eravon 登录', addLede: '请在 Eravon 中点「确认」。之后可用该 Eravon 身份登录本账号。不花费 Gas。', addrK: 'Eravon 地址', removed: '已移除。其他设备上的登录随之退出。', mine: '该地址就是本账号', byAddr: 'Eravon 或外部钱包' },
+          rowK: '绑定的地址', rowHint: '可用这些地址登录本账号。', removed: '已移除。其他设备上的登录随之退出。', byAddr: 'Eravon 或外部钱包' },
         wordsHint: '请按顺序抄下这 12 个词。本站不保存其明文，忘记密码时只能凭它找回账号。', wrote: '已抄写', checkHint: '请填入你抄下的这两个词。', wordN: n => `第 ${n} 个词`, reveal: '显示', conceal: '隐藏', clearW: '清空', filled: (n, t) => `已填 ${n} / ${t}`, emptyWord: n => `第 ${n} 个词为空。请填写。`, badWord: n => `第 ${n} 个词不在词表里。请检查拼写。`,
         words: '助记词', wordsPh: '12 个英文词，空格分开', recoverT: '用助记词重设密码', recoverHint: '按顺序填入 12 个词，或将整组粘贴到第一格。', resetT: u => `为 ${u} 设新密码`, setT: '设用户名与密码', savePass: '保存',
         wrong: '用户名或密码错误。请重试。', locked: '连续输错 5 次，已锁定 15 分钟。请稍后重试。', taken: '用户名已被使用。请换一个。', eUser: '用户名格式无效。请用 3 至 24 位小写字母、数字、下划线或短横。', ePass: '密码太短。请至少用 8 位。', ePass2: '两次输入的密码不一致。请重新输入。',
@@ -268,7 +269,7 @@
     },
     en: {
       sample: 'Sample · items, sellers, orders and chain records are examples',
-      preview: 'Preview. Trading opens after the next Eravon update.', enterPreview: 'Open the preview', locked: 'Trading not open yet',
+      preview: 'Preview. Trading opens after the next Eravon update.', enterPreview: 'Open the preview', promoNote: 'Launch offer: bring in a seller and get 30% of the judge’s income for 6 months', locked: 'Trading not open yet',
       favOn: 'Saved', favOff: 'Removed', fav: 'Save', close: 'Close', copied: 'Copied', copy: 'Copy', share: 'Copy link', linkCopied: 'Link copied', top: 'Back to top', cancel: 'Cancel', ok: 'OK', save: 'Save', edit: 'Edit', send: 'Send', retry: 'Retry',
       netErr: 'Unable to reach the server. Please try again later.', loadErr: 'Unable to read the catalog. Please refresh the page.',
       promptKey: 'Prompt', refund: 'Refund address', refundPh: '0x… (optional)', addrErr: 'Invalid address. Please enter 0x followed by 40 hex characters.',
@@ -351,14 +352,15 @@
         pays: v => `pays the price, ${v}`, gets: v => `receives the price, ${v}`, back: v => `gets the price back, ${v}`, noCost: 'bears no fee', costP: v => `bears the standby fee, ${v}`, costL: v => `bears the litigation fee, ${v}`, costPL: v => `bears both fees, ${v}`, getP: v => `receives the standby fee, ${v}`, getPL: v => `receives both fees, ${v}`,
         gas: 'Chain fees', gasV: 'Charged by the chain. The seller pays to publish, open and submit delivery; the buyer pays to pay and confirm receipt.',
         ref: 'Promotion and referrers', refV: 'Promotion shares, referrer shares and guild dues all come out of the judge’s income and cost buyers and sellers nothing more.', refGo: 'Help promote' },
-      rf: { t: 'Help promote', lede: 'Bring sellers and buying agents to Akhuzan Market. For 3 months from a seller’s first listing, The Akhuzan Covenant Guild shares 20% of the judge’s income with you on every order of a seller who signed up through your link.',
-        share: 'Share', shareV: '20% for 3 months after the seller’s first listing', from: 'Paid from', fromV: 'The judge’s standby and litigation fees, at no extra cost to buyers or sellers',
+      bd: { t: 'Link an address', evHint: 'A buyer or seller identity', wallet: 'External wallet', waitT: 'Confirm in Eravon', wait: 'Choose a buyer or seller identity and press “Sign in”. This page then goes on by itself. It costs no gas.', note: 'Once linked, the address can also sign in to this account.', add: 'Link', done: 'Linked', doneSub: 'You can close this page and go back to the other one.' },
+      rf: { t: 'Help promote', lede: 'Bring sellers and buying agents to Akhuzan Market. Launch offer: for 6 months from a seller’s first listing, The Akhuzan Covenant Guild shares 30% of the judge’s income with you on every order of a seller who signed up through your link.',
+        share: 'Share', shareV: '30% for 6 months after the seller’s first listing', term: 'Launch offer', termV: 'Any change to the share or the period is announced here and applies only to sellers who list after it; sellers already listed keep theirs', from: 'Paid from', fromV: 'The judge’s standby and litigation fees, at no extra cost to buyers or sellers',
         how: 'Settlement', howV: 'The guild posts a share declaration on chain and a contract divides the money',
-        steps: [['Get your link', 'Enter the address your share goes to and get your link.'], ['Share your link', 'Sellers and buying agents sign up for this site through it.'], ['The seller lists', 'Once the seller’s first item passes review, the guild posts the share declaration on chain.'], ['Shares follow by themselves', 'For the next 3 months a contract divides every order of that seller that this guild arbitrates. Each seller address counts once.']],
-        card: 'My promotion', locked: 'Sign in to view', addr: 'Address your share goes to', addrPh: '0x…', go: 'Get my link',
-        registered: 'Your link is ready', withdraw: 'Withdraw', withdraw2: 'Click again to withdraw', withdrawn: 'Registration withdrawn',
-        link: 'Your link', copyLink: 'Copy link', accounts: 'Accounts signed up', sellers: 'Sellers with items on sale', orders: 'Orders in the share period', due: 'Share due',
-        decls: 'Share declarations', declNone: 'Posted once your first seller lists', declV: (net, p, d, u) => `${net} · ${p}% · ${d} days per seller · until ${u}`, declTx: 'View the declaration on chain',
+        steps: [['Link your address', 'Link a wallet or Eravon and get your link.'], ['Share your link', 'Sellers and buying agents sign up for this site through it.'], ['The seller lists', 'Once the seller’s first item passes review, the guild posts the share declaration on chain.'], ['Shares follow by themselves', 'For the next 6 months a contract divides every order of that seller that this guild arbitrates. Each seller address counts once.']],
+        card: 'My promotion', copyLink: 'Copy your link', copied: 'Copied', lockIn: 'Sign in to get your link', lockBind: 'Link an address to get your link', bind: 'Link a wallet or Eravon', go: 'Get my link',
+        due: 'Share due', accounts: 'Sign-ups', sellers: 'Sellers', orders: 'Orders', addr: 'Payout address', change: 'Change', other: 'Link another address',
+        registered: 'Your link is ready', changed: 'Payout address changed', withdraw: 'Withdraw', withdraw2: 'Click again to withdraw', withdrawn: 'Registration withdrawn',
+        decls: 'Share declarations', declV: (net, p, d, u) => `${net} · ${p}% · ${d} days per seller · until ${u}`, declTx: 'View the declaration on chain',
         eTaken: 'This address is already registered. Please use a different address.', eFixed: 'The guild has posted declarations for this address; it can no longer change.', partner: 'Long-term referrers arrange their terms with the guild.', guild: 'Contact the guild', by: 'Promoted by',
         abuse: 'Where the promotion rules are abused (for example by changing seller addresses to collect the share again, or by made-up orders), this site stops the seller addresses involved and names them on the stop list.', stops: 'See the stop list' },
       ru: { t: 'My rules', setK: 'Current rules', nameK: 'Name', namePh: 'Name', none: 'No conditions set', shareB: 'Copy share link', resetB: 'Reset', reset2: 'Click again to reset', resetDone: 'Rules reset', linkCopied: 'Share link copied',
@@ -418,7 +420,7 @@
         forgot: 'Forgot password', noAcct: 'No account yet?', or: 'or use an account here', wallet: 'Sign in with an external wallet', walletHint: 'MetaMask, Rabby and other browser wallets', walletWait: 'Please confirm in your wallet', noWallet: 'No browser wallet found',
         ev: { k: 'Sign in with Eravon', hint: 'Choose an identity in Eravon and confirm', seen: 'Shops you write to can see the address you sign in with and look up its orders on chain.', waitT: 'Confirm the sign-in in Eravon', wait: 'Choose an identity and press “Sign in”. This page then signs you in.', open: 'Open Eravon', none: 'Nothing opened? Please install or update Eravon first.', get: 'Download Eravon',
           t: 'Sign in', busy: 'Signing in', done: 'Signed in', doneSub: 'You can close this page and go back to the one you came from.', bad: 'Not signed in', stale: 'The sign-in link has expired. Please sign in again.', sig: 'Invalid signature. Please sign in again.', other: 'Open this in the browser where you started', otherSub: 'Copy this page’s address and paste it into the browser where you started signing in. Do not send it to anyone else. If you are not signing in yourself, close this page.',
-          rowK: 'Eravon sign-in', rowHint: 'Once added, that Eravon identity can sign in to this account.', ph: 'Eravon address 0x…', add: 'Add', addT: 'Add an Eravon sign-in', addLede: 'Press Confirm in Eravon. That Eravon identity can then sign in to this account. It costs no gas.', addrK: 'Eravon address', removed: 'Removed. Other devices are signed out.', mine: 'That address is this account', byAddr: 'Eravon or an external wallet' },
+          rowK: 'Linked addresses', rowHint: 'These addresses can sign in to this account.', removed: 'Removed. Other devices are signed out.', byAddr: 'Eravon or an external wallet' },
         wordsHint: 'Please write these 12 words down in order. This site does not keep them; they are the only way back in if you forget your password.', wrote: 'Written down', checkHint: 'Please enter these two of the words you wrote down.', wordN: n => `Word ${n}`, reveal: 'Show', conceal: 'Hide', clearW: 'Clear', filled: (n, t) => `${n} of ${t} filled`, emptyWord: n => `Word ${n} is empty. Please fill it in.`, badWord: n => `Word ${n} is not in the word list. Please check the spelling.`,
         words: 'Recovery words', wordsPh: '12 English words separated by spaces', recoverT: 'Set a new password with your recovery words', recoverHint: 'Enter the 12 words in order, or paste them all into the first box.', resetT: u => `New password for ${u}`, setT: 'Set a user name and password', savePass: 'Save',
         wrong: 'Wrong user name or password. Please try again.', locked: '5 wrong tries in a row; locked for 15 minutes. Please try again later.', taken: 'That user name is taken. Please choose another.', eUser: 'Invalid user name. Please use 3 to 24 lower-case letters, digits, underscores or hyphens.', ePass: 'The password is too short. Please use at least 8 characters.', ePass2: 'The two passwords differ. Please enter them again.',
@@ -1251,26 +1253,32 @@
   /* 用 Eravon 登录：本浏览器留一个随机秘密，只把它的哈希交给服务器；Eravon 带签名回到 signin.html，那一页凭秘密换到登录。
      没有秘密的浏览器换不到，所以别人发来的登录链接登录不了谁。做完后那一页删去秘密，原来的页面据此知道已登录 */
   const eLogins = () => { const all = store.get('elogin', {}), now = Date.now(); return Object.fromEntries(Object.entries(all).filter(([, e]) => e && e.x > now).slice(-4)); };
-  async function eravonLogin() {
+  async function eravonLogin(bind) {
     const K = window.AMKeys, secret = K.hex(crypto.getRandomValues(new Uint8Array(32)));
     const challenge = K.hex(new Uint8Array(await crypto.subtle.digest('SHA-256', K.unhex(secret)))), last = store.get('eaddr', '');
     const r = await api('POST', '/auth/eravon/link', Object.assign({ challenge, lang: LANG }, isAddr(last) ? { address: last } : {}));
-    store.set('elogin', Object.assign(eLogins(), { [r.nonce]: { s: secret, x: Date.parse(r.expiresAt), to: location.href } }));
+    store.set('elogin', Object.assign(eLogins(), { [r.nonce]: { s: secret, x: Date.parse(r.expiresAt), to: location.href, bind } }));
     return r;
   }
   async function eravonFinish(nonce, address, signature, seat) {
     const all = eLogins(), mine = all[nonce];
     if (!mine) throw new ApiError('E_OTHER', 0);
     const drop = () => { delete all[nonce]; store.set('elogin', all); };
-    let acct; try { acct = took(await api('POST', '/auth/eravon', { nonce, secret: mine.s, address, signature })); }
-    catch (e) { if (['E_NOT_FOUND', 'E_FORBIDDEN'].includes(e.code)) drop(); throw e; }
-    const a = address.toLowerCase();
+    const a = address.toLowerCase(), body = { nonce, secret: mine.s, address, signature };
+    let acct;
+    try {
+      /* 发起时登录着的账号要绑定这个身份：绑进去，不换登录 */
+      if (mine.bind) {
+        const now = await me(); if (!now || now.address !== mine.bind) throw new ApiError('E_OTHER', 0);
+        await api('POST', '/proofs/eravon', body); acct = await me(true);
+      } else acct = took(await api('POST', '/auth/eravon', body));
+    } catch (e) { if (['E_NOT_FOUND', 'E_FORBIDDEN', 'E_TAKEN'].includes(e.code)) drop(); throw e; }
     store.set('eaddr', a);
     if (seat === 'buyer' && !store.get('buyers', []).some(x => x.toLowerCase() === a)) store.set('buyers', store.get('buyers', []).concat(a));
     if (seat === 'seller') store.set('eseller', { account: acct.address, address: a });
-    await syncRecords(true);
+    if (!mine.bind) await syncRecords(true);
     drop();
-    return { acct, to: mine.to };
+    return { acct, to: mine.to, bound: mine.bind ? a : null };
   }
   async function openLogin(then) {
     if (!CAT) try { CONF = Object.assign({}, CONF, await api('GET', '/config')); } catch (e) { }
@@ -1366,6 +1374,55 @@
     }
     const sh = sheetOf(S.loginT, body);
     show('in');
+  }
+  /* 归本账号的地址：登录用的钱包或 Eravon 身份，加上绑定过的。本站页面造的钥（用户名账号）不算 */
+  const ownAddrs = a => a ? (a.username ? [] : [a.address]).concat(a.proven || []) : [];
+  /* 绑定一个地址：在 Eravon 里选一个身份，或用浏览器钱包签名。then(地址) */
+  async function openBind(then) {
+    if (!CAT) try { CONF = Object.assign({}, CONF, await api('GET', '/config')); } catch (e) { }
+    const acct = await me(); if (!acct) return openLogin(() => openBind(then));
+    const G = S.lg, B = S.bd, body = el('div', { class: 'login', id: 'bind' }), err = el('div', { class: 'err' });
+    const fail = e => { err.textContent = e.userMsg || (e.code === 'E_TAKEN' ? S.prove.taken : e.code === 'E_RATE' ? S.rate : e.code === 'E_FORBIDDEN' ? S.sigErr : S.netErr); err.classList.add('on'); };
+    const done = a => { sh.close(); toast(B.done); then(a); };
+    const put = (...kids) => { err.classList.remove('on'); body.replaceChildren(...kids.filter(Boolean), err); };
+    const opt = (id, k, hint, off, f) => el('button', { type: 'button', class: 'opt', id, disabled: off, onclick: f }, el('span', {}, el('b', {}, k), el('small', {}, hint)), off ? null : icon('right', 16));
+    async function byWallet(ev) {
+      const b = ev.currentTarget, tip = $('small', b);
+      err.classList.remove('on'); b.disabled = true; tip.textContent = G.walletWait; tip.classList.add('on');
+      try {
+        let accts; try { accts = await window.ethereum.request({ method: 'eth_requestAccounts' }); } catch (e) { throw { userMsg: S.walletDenied }; }
+        const a = accts[0].toLowerCase();
+        if (!ownAddrs(acct).includes(a)) {
+          const q = await api('POST', '/proofs/wallet', { address: a });
+          await new Promise(r => setTimeout(r, 500));
+          let signature; try { signature = await window.ethereum.request({ method: 'personal_sign', params: ['0x' + [...new TextEncoder().encode(q.message)].map(x => x.toString(16).padStart(2, '0')).join(''), a] }); } catch (e) { throw { userMsg: S.walletDenied }; }
+          await api('POST', '/proofs', { nonce: q.nonce, signature }); await me(true);
+        }
+        return done(a);
+      } catch (e) { fail(e); }
+      b.disabled = false; tip.textContent = G.walletHint; tip.classList.remove('on');
+    }
+    async function byEravon(ev) {
+      const b = ev.currentTarget; err.classList.remove('on'); b.disabled = true;
+      let r; try { r = await eravonLogin(acct.address); } catch (e) { fail(e); b.disabled = false; return; }
+      const go = el('a', { class: 'btn primary', id: 'bind-open', href: r.link }, G.ev.open);
+      const stop = () => { window.removeEventListener('storage', look); document.removeEventListener('visibilitychange', look); };
+      const look = async () => {
+        if (!sh.mask.isConnected || !go.isConnected) return stop();
+        if (eLogins()[r.nonce]) return;
+        const a = store.get('eaddr', ''), now = await me(true);
+        if (go.isConnected && ownAddrs(now).includes(a)) { stop(); done(a); }
+      };
+      window.addEventListener('storage', look); document.addEventListener('visibilitychange', look);
+      put(el('div', { class: 'form' }, el('b', {}, B.waitT), el('p', { class: 'hint', role: 'status' }, B.wait),
+        el('p', { class: 'hint' }, G.ev.none, ' ', el('a', { class: 'more', href: 'https://galeed.xyz/download', target: '_blank', rel: 'noopener' }, G.ev.get)),
+        el('div', { class: 'acts' }, el('button', { type: 'button', class: 'btn', onclick: () => { stop(); pick(); } }, G.back), go)));
+      go.click();
+    }
+    const pick = () => put(CONF.eravonLogin && !isIOS ? opt('bind-eravon', 'Eravon', B.evHint, false, byEravon) : null,
+      opt('bind-wallet', B.wallet, window.ethereum ? G.walletHint : G.noWallet, !window.ethereum, byWallet), el('p', { class: 'hint' }, B.note));
+    pick();
+    const sh = sheetOf(B.t, body);
   }
   function needLogin(then) { me().then(a => a ? then(a) : openLogin(then)); }
   async function logout() { try { await api('POST', '/auth/logout'); } catch (e) { } store.del('session'); session.account = null; meP = null; dropRecords(); toast(S.loggedOut); paintAccount(); }
@@ -1641,7 +1698,7 @@
     loadCatalog, get CAT() { return CAT; }, get PROF() { return PROF; }, get STATE() { return STATE; }, get CONF() { return CONF; }, get PHOTOS() { return PHOTOS; },
     locked, previewUrl: () => CONF.previewUrl || '', transcriptSigner: () => CONF.transcriptSigner || '', L, itemOf, sellerOf, shopOf, catOf, catName, subOf, subName, chainOf, netName, netShort, prefChain, scan, netSeg, img, imgSha, staged, fundAvail, depositNeed, depositOk, depositAny, BRAND,
     platOf, platName, platformOfUrl, findLink, hostOf, asrBadge, loadAgents, rankedAgents, ccName, countries, placeName, places, shipText, scopeOf, capText, needsAddr, avatarRow, avatarBlob, chainCards, liveSub, liveOf, feeText, scopeTag, agentCard, agentView, agentHref, agentUrl, copyAgentLink, agentName, agentProfile, agentRecord, openAgent, pasteBox, pastedReq, get AGENTS() { return AGENTS; },
-    ZONE, session, api, watch, ApiError, say, me, myProfile, shopProfile, buyerProfile, openLogin, needLogin, logout, eravonFinish, vaultKey, vaultSave, wordsView, openReport, openPrompt, promptKey, paintAccount, paintUnread,
+    ZONE, session, api, watch, ApiError, say, me, myProfile, shopProfile, buyerProfile, openLogin, openBind, ownAddrs, needLogin, logout, eravonFinish, vaultKey, vaultSave, wordsView, openReport, openPrompt, promptKey, paintAccount, paintUnread,
     logEvent, ranked, order, similarTo, sandboxReady, runCustom, card, toggleFav, toggleFollow, syncRecords, dropRecords, rankLocal, setRankLocal, clearHistory, setTz, get REC() { return REC; },
     RULES_FORMAT, ASSURANCES, cleanRules, rulesOf, rulesOn, rulesPaused, setRules, screen, sellerShort, agentShort, rulesNote, verdictTag, toggleBlock, rulesToLink, rulesFromLink, rulesSummary, itemHidden, feedInto, skeleton, payHref, payToken, stockLeft, soldOut, get STOCK() { return STOCK; }, set STOCK(v) { STOCK = v; } };
   chrome(); searchBox();

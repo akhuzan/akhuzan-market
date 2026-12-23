@@ -157,6 +157,8 @@
       $('#dg').before(el('div', { class: 'previewnote', id: 'preview' }, el('span', {}, S.preview),
         pv ? el('a', { class: 'btn sm', id: 'enterpreview', href: pv + (LANG === 'en' ? '/en/' : '/') }, S.enterPreview, icon('right', 14)) : null));
     }
+    /* 帮助推广：同一个样子的条带，排在预览版那条下面；预览版那条不在时它就是第一条 */
+    if (!$('#promonote')) $('#dg').before(el('div', { class: 'previewnote', id: 'promonote' }, el('span', {}, S.promoNote), el('a', { class: 'btn sm', href: 'promote.html' }, S.fe.refGo, icon('right', 14))));
     dgHero($('#dg'));
     A.loadAgents().then(async () => {
       const top = (await A.rankedAgents()).slice(0, 4), box = $('#agents');

@@ -417,6 +417,11 @@ back:<回跳地址原文字节的 SHA-256，小写十六进制>
 
 `proven.html` 把一次性码与签名交给 `POST /api/proofs`。服务器按一次性码取回自己记下的账号、地址、截止时刻与发出去的那条回跳地址，重拼七行，恢复出的签名地址须等于 `a`；回跳带来的其余各项不作依据。**交回签名的浏览器须登录着发起这条链接的账号，否则不收**：链接里的账号是造链接的人写的，别人可以用自己的账号造一条，骗买家点确认；签名回到买家的浏览器，那里登录的不是那个账号，证明就作废。回跳地址带 `u=<账号>`，只供页面提示该登录哪个账号，服务器不读它。在手机上确认的，手机浏览器也要登录同一个账号；用浏览器钱包登录的账号在那里登不上，可以把回跳后的整条地址复制到已登录的浏览器里打开。链接 30 分钟内有效，只记一次账；已经用过的在清除之前再交一次，答复相同。一个地址只属于最后证明它的那个账号，一个账号至多 20 个；归属不公开，删账号时一并删除。`DELETE /api/proofs/<地址>` 移除一个，本账号别处的登录随之结束。证明过的地址等于一种登录方式，所以这几个接口只认本人登录的会话，代理令牌不能用。`buyer_proofs = false`（缺省）时前两个接口都答 `E_FORBIDDEN`，网页写明待 Eravon 更新。
 
+**绑定的另外两条路。** 「帮助推广」的小面板与「我的 › 安全」用同一个弹层绑定地址，都不用手填。绑定与上面的证明是一回事：记在同一处，都能登录本账号，规矩也相同（已是本站账号的地址 `409 E_TAKEN`，代理令牌不能绑）。
+
+- **外部钱包**：`POST /api/proofs/wallet` 给出一段话，写明本站、该地址与要绑到的账号、一次性码与截止时刻，开头与登录的那段不同，两者不能互相冒用。浏览器钱包用 `personal_sign` 签名，交回 `POST /api/proofs`。样张模式也可用。
+- **Eravon**：链接不写地址，由人在 Eravon 里选买家或卖家身份。用的是登录链接（§5.1）：发起的浏览器记下密钥与当时登录的账号，`signin.html` 收到签名后交给 `POST /api/proofs/eravon`，绑进那个账号，登录不变。密钥只在发起的浏览器里，把链接发给别人绑不走别人的地址。`eravon_login` 打开时可用。
+
 ## 八、分类
 
 ```
@@ -574,6 +579,8 @@ JSON 进出。出错：HTTP 状态码加 `{"error":{"code":"E_…","message":"�
 | `POST /api/reviews` `{chain, order, text, images}` | 是 | 写评价（第七节）；不合条件 `E_FORBIDDEN` |
 | `GET /api/reviews/right?chain=<链号>&order=<订单地址>` | 是 | `{can, buyer}`：这个账号此刻能不能评价这一单；`buyer` 是不能时要证明的买家钥地址 |
 | `POST /api/proofs/link` `{address, lang?}` | 是 | 要一条地址证明链接 `{link, address, expiresAt}`（第七节）；`lang` 为 `en` 时回到英文页 |
+| `POST /api/proofs/wallet` `{address}` | 是 | 要一段给浏览器钱包签的话 `{message, nonce, address, expiresAt}`（第七节）；签名同样交给 `POST /api/proofs` |
+| `POST /api/proofs/eravon` `{nonce, secret, address, signature}` | 是 | 把在 Eravon 里选的身份绑定到登录着的账号 `{account, address}`：各项同 `POST /api/auth/eravon`，链接也由 `POST /api/auth/eravon/link` 要来 |
 | `POST /api/proofs` `{nonce, signature}` | 是 | 交回签名 `{account, address}`；链接不认得或已过期 `E_NOT_FOUND`，签名不对、或不是发起链接的账号 `E_FORBIDDEN` |
 | `DELETE /api/proofs/<地址>` | 是 | 移除一个证明过的地址，本账号别处的登录随之结束；交回账号 |
 
@@ -631,8 +638,8 @@ JSON 进出。出错：HTTP 状态码加 `{"error":{"code":"E_…","message":"�
 
 **推广**是本站自助的办法：任何人都可以帮助推广，在一段期限内分得判官收入的一部分。推广人不进公开名单，地址不在任何公开页面上显示。
 
-- **登记。** 「帮助推广」页（`promote.html`）右侧是「我的推广」卡片，未登录时锁着。登录后填接收分成的地址即得推广链接：`PUT /api/me/promoter` `{address}`，`GET` 同址读自己的登记，`DELETE` 撤回。一个账号一个地址，一个地址一个账号；运营方录入为中间人的地址不能登记。行会为它记下声明之后，地址不能再改，登记不能再撤，账号删除后登记照旧留着，重新登记这个地址的账号接手。
-- **卡片上的数字**随 `GET /api/me/promoter` 给出，只给登记的账号自己看：`{promoter: {address, at, accounts, sellers, orders, due, declarations} | null}`。页面开着时每分钟重读一次。
+- **登记。** 「帮助推广」页（`promote.html`）右侧是「我的推广」小面板。收款地址须是**归本账号的地址**：登录用的钱包或 Eravon 身份，或绑定过的地址（第七节）；本站页面造的钥（用户名账号，§5.1）不算，没有别的地址时小面板锁着，先要绑定。绑定后即得推广链接：`PUT /api/me/promoter` `{address}`（不是归本账号的地址答 `403 E_FORBIDDEN`），`GET` 同址读自己的登记，`DELETE` 撤回。一个账号一个地址，一个地址一个账号；运营方录入为中间人的地址不能登记。行会为它记下声明之后，地址不能再改，登记不能再撤，账号删除后登记照旧留着，日后由能证明这个地址归自己的账号登记接手。绑定移除之后登记照旧有效，`bound` 为假，小面板重新锁上。
+- **卡片上的数字**随 `GET /api/me/promoter` 给出，只给登记的账号自己看：`{promoter: {address, at, bound, accounts, sellers, orders, due, declarations} | null}`。页面开着时每分钟重读一次。
   - `accounts`：经它的链接来的账号数。
   - `sellers`：其中现有商品在售的卖家地址数。
   - `orders`：它名下的客户注记覆盖的订单数。一条已发上链的推广注记覆盖这样的订单：在注记的链上、注记的客户是买卖任一方、开案晚于注记发出、且不晚于注记发出后声明许诺的客户期。同一客户在一条链上有几条注记的，只认最早发出的一条（Galeed 的规则）。注记发出的时刻取服务器收到回报的时刻。

@@ -2207,6 +2207,123 @@ async fn eravon_sign_in() {
     );
 }
 
+/// A promoter's share goes to an address known to be its holder's: the wallet or Eravon identity
+/// the account signs in with, or one it proved. The key of a user-name account is neither.
+#[tokio::test]
+async fn promoters_prove_their_address() {
+    let srv = start_with("eravon_login = true\n", "http").await;
+    let kept = json!({"username": "promo", "auth": "a1".repeat(32), "boxNonce": "b2".repeat(12), "sealed": "b2".repeat(32)});
+    let own = key(91);
+    let user = address_of(&own);
+    let ch = srv.challenge(&user).await;
+    let mut body = json!({"address": user, "nonce": ch["nonce"], "signature": sign(&own, ch["message"].as_str().unwrap())});
+    body.as_object_mut().unwrap().extend(kept.as_object().unwrap().clone());
+    let (st, v) = srv.post("/api/auth/vault/create", None, body).await;
+    assert_eq!(st, 200, "{v}");
+    let token = v["token"].as_str().unwrap().to_string();
+    let put = |t: String, a: String| {
+        srv.call(
+            reqwest::Method::PUT,
+            "/api/me/promoter",
+            Some(Box::leak(t.into_boxed_str())),
+            Some(json!({"address": a})),
+        )
+    };
+    let mine = || async { srv.get("/api/me/promoter", Some(&token)).await.1["promoter"].clone() };
+
+    // Neither its own key, made by the page, nor an address nobody proved.
+    let (wallet, wallet2, eravon) = (key(92), key(93), key(94));
+    let (w, e) = (address_of(&wallet), address_of(&eravon));
+    for a in [&user, &w] {
+        let (st, v) = put(token.clone(), a.clone()).await;
+        assert_eq!((st, code(&v)), (403, "E_FORBIDDEN"), "{a}: {v}");
+    }
+
+    // A browser wallet signs a message that names the address and the account.
+    let ask = |a: String| {
+        let (srv, token) = (&srv, token.clone());
+        async move { srv.post("/api/proofs/wallet", Some(&token), json!({"address": a})).await }
+    };
+    let (_, v) = srv.post("/api/me/tokens", Some(&token), json!({"label": "agent"})).await;
+    let agent = v["token"].as_str().unwrap().to_string();
+    assert_eq!(srv.post("/api/proofs/wallet", Some(&agent), json!({"address": w})).await.0, 401);
+    assert_eq!(srv.post("/api/proofs/wallet", None, json!({"address": w})).await.0, 401);
+    assert_eq!(ask("0x12".into()).await.0, 400);
+    let other = srv.sign_in(95).await;
+    let (st, v) = ask(other.address.clone()).await;
+    assert_eq!((st, code(&v)), (409, "E_TAKEN"), "an account of its own: {v}");
+    let (st, v) = ask(w.clone()).await;
+    assert_eq!(st, 200, "{v}");
+    let (nonce, text) = (v["nonce"].as_str().unwrap().to_string(), v["message"].as_str().unwrap().to_string());
+    assert!(text.to_lowercase().contains(&w) && text.to_lowercase().contains(&user), "{text}");
+    let answer = |t: String, sig: String| {
+        let (srv, body) = (&srv, json!({"nonce": nonce, "signature": sig}));
+        async move { srv.post("/api/proofs", Some(&t), body).await }
+    };
+    assert_eq!(answer(token.clone(), sign(&wallet2, &text)).await.0, 403, "another key");
+    assert_eq!(answer(other.token.clone(), sign(&wallet, &text)).await.0, 403, "another account");
+    // Nor does a sign-in message signed by the same key pass for it.
+    let login = srv.challenge(&w).await;
+    assert_eq!(answer(token.clone(), sign(&wallet, login["message"].as_str().unwrap())).await.0, 403);
+    assert_eq!(answer(token.clone(), sign(&wallet, &text)).await.0, 200);
+    let (st, v) = put(token.clone(), w.clone()).await;
+    assert_eq!(
+        (st, v["promoter"]["address"].as_str(), v["promoter"]["bound"].as_bool()),
+        (200, Some(w.as_str()), Some(true)),
+        "{v}"
+    );
+
+    // An Eravon identity picked in Eravon answers a sign-in link of this browser.
+    let link = |secret: u8| {
+        let (srv, e, eravon) = (&srv, e.clone(), &eravon);
+        async move {
+            let ch = hex(&Sha256::digest([secret; 32]));
+            let (_, v) = srv.post("/api/auth/eravon/link", None, json!({"challenge": ch})).await;
+            let (n, link) = (v["nonce"].as_str().unwrap().to_string(), v["link"].as_str().unwrap().to_string());
+            let x = link.split('&').find_map(|p| p.strip_prefix("x=")).unwrap();
+            let back = hex(&Sha256::digest(format!("{}/signin.html?n={n}", srv.base)));
+            let sig = sign(
+                eravon,
+                &format!("eravon.login/1\nsite:127.0.0.1\naddress:{e}\nnonce:{n}\nexpires:{x}\nback:{back}"),
+            );
+            json!({"nonce": n, "secret": hex(&[secret; 32]), "address": e, "signature": sig})
+        }
+    };
+    let mut wrong = link(7).await;
+    wrong["secret"] = json!(hex(&[8u8; 32]));
+    assert_eq!(srv.post("/api/proofs/eravon", Some(&token), wrong).await.0, 404, "another browser");
+    let good = link(7).await;
+    assert_eq!(srv.post("/api/proofs/eravon", None, good.clone()).await.0, 401);
+    assert_eq!(srv.post("/api/proofs/eravon", Some(&agent), good.clone()).await.0, 401);
+    let (st, v) = srv.post("/api/proofs/eravon", Some(&token), good).await;
+    assert_eq!(
+        (st, v["account"].as_str(), v["address"].as_str()),
+        (200, Some(user.as_str()), Some(e.as_str())),
+        "{v}"
+    );
+    let mut both = vec![w.clone(), e.clone()];
+    both.sort();
+    assert_eq!(srv.get("/api/me", Some(&token)).await.1["proven"], json!(both));
+    assert_eq!(put(token.clone(), e.clone()).await.0, 200, "it moves while nothing is declared");
+
+    // An address taken off the account stands as registered, and says it is no longer proven.
+    let path = format!("/api/proofs/{e}");
+    srv.call(reqwest::Method::DELETE, &path, Some(&token), None).await;
+    let p = mine().await;
+    assert_eq!((p["address"].as_str(), p["bound"].as_bool()), (Some(e.as_str()), Some(false)), "{p}");
+    // Once the guild has declared for it, it moves no more.
+    srv.db()
+        .execute(
+            "INSERT INTO referrer_declarations (id, address, chain, bps, client_days, from_at, until_at, created_at, tx) VALUES ('0xd1', ?, 1, 2000, 90, 0, 9999999999, 0, '')",
+            [&e],
+        )
+        .unwrap();
+    assert_eq!(put(token.clone(), w.clone()).await.0, 400);
+
+    // An account that signs in with a wallet needs nothing more.
+    assert_eq!(put(other.token.clone(), other.address.clone()).await.0, 200);
+}
+
 /// An address proven for an account signs in to that account, by either road.
 #[tokio::test]
 async fn proven_addresses_open_the_account() {

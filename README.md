@@ -45,7 +45,7 @@ akhuzan-market 是「圣山市场」的全部代码：一家判官行会自己�
 
 ### 推广与中间人
 
-任何人都可以帮助推广：在「帮助推广」页登记接收分成的地址，得到推广链接。经链接注册的卖家，自首次上架起一段期限内，行会从判官的收入里向推广人分成。推广人是谁只看账号注册时用的链接，卖家改不了；一把卖家钥只算一次；推广人的地址不在任何公开页面上显示。行会另行约定的长期中间人由运营方手工录入（`akhuzan-market referrer declare`），进公开名单，卖家在商品的标记块里写明。两者的客户注记都由服务器排队，行会的人用 `tools/referral-signer` 发上链，分成由合约自动分出。规则见 [`spec/market.md`](spec/market.md) 第十二节。
+任何人都可以帮助推广：在「帮助推广」页绑定一个钱包或 Eravon 身份作为收款地址，得到推广链接。经链接注册的卖家，自首次上架起一段期限内，行会从判官的收入里向推广人分成。推广人是谁只看账号注册时用的链接，卖家改不了；一把卖家钥只算一次；推广人的地址不在任何公开页面上显示。行会另行约定的长期中间人由运营方手工录入（`akhuzan-market referrer declare`），进公开名单，卖家在商品的标记块里写明。两者的客户注记都由服务器排队，行会的人用 `tools/referral-signer` 发上链，分成由合约自动分出。规则见 [`spec/market.md`](spec/market.md) 第十二节。
 
 ### 账号与咨询
 
@@ -196,6 +196,7 @@ python3 tools/e2e-fork.py        # 在本机分叉的 Sepolia 上走完整条链
 python3 tools/e2e-fork.py --keep --no-revoke && node tools/e2e-publish-ui.mjs --work <上一条打印的 kept 目录>
 node tools/e2e-agent-ui.mjs --work <同一个 kept 目录>
 node tools/e2e-login-ui.mjs      # 本站账号的登录（对着一台在跑的服务器）
+node tools/e2e-promote-ui.mjs    # 帮助推广：绑定收款地址、得到链接、更换与撤回
 node tools/e2e-account-ui.mjs    # 通知（浏览器推送、Telegram）、买家头像、代理令牌（自己起一台样张服务器）
 # 部署之后，对着正式服务器做接口全检（经 ssh 隧道；不发链上交易，跑完把建过的账号与声明删掉）：
 ssh -N -L 18750:127.0.0.1:8750 -L 18751:127.0.0.1:8751 <服务器> &
