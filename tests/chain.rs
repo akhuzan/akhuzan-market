@@ -664,6 +664,9 @@ where
     let end = std::time::Instant::now() + Duration::from_secs(40);
     while std::time::Instant::now() < end {
         if f().await {
+            // Most conditions read the published files, which the server writes a moment
+            // before the view its endpoints answer from: let that follow.
+            tokio::time::sleep(Duration::from_millis(400)).await;
             return;
         }
         tokio::time::sleep(Duration::from_millis(150)).await;
