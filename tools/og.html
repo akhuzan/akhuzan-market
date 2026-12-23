@@ -1,18 +1,19 @@
 <!doctype html>
-<!-- 站点的分享图（1200×630）：左边站标银币，右边题字。tools/og.sh 用无头 Chrome 把这一页截成 web/og.png 与 web/en/og.png -->
+<!-- 站点的分享图（1200×630）：左边站标银币，右边题字，浅绿底，底部两层远山。tools/og.sh 用无头 Chrome 把这一页截成 web/og.png 与 web/en/og.png -->
 <html><head><meta charset="utf-8"><style>
-html,body{margin:0;width:1200px;height:630px;background:#fff;overflow:hidden}
-body{display:grid;place-items:center;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Helvetica Neue",Arial,sans-serif}
-.row{display:flex;align-items:center;gap:72px;margin-bottom:14px}
-.coin{width:340px;height:340px;flex:none}
+html,body{margin:0;width:1200px;height:630px;overflow:hidden}
+body{display:grid;place-items:center;background:linear-gradient(180deg,#f7faf8,#e6f0ea);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Helvetica Neue",Arial,sans-serif}
+.hills{position:fixed;inset:0;width:1200px;height:630px}
+.row{position:relative;display:flex;align-items:center;gap:72px;margin-bottom:54px}
+.coin{width:352px;height:352px;flex:none;filter:drop-shadow(0 4px 5px #1f3a2e40) drop-shadow(0 22px 30px #1f3a2e40)}
 .m{display:flex;flex-direction:column;gap:26px;line-height:1}
-b{font-weight:300;font-size:104px;letter-spacing:.3em;margin-right:-.3em;color:#5b6360;white-space:nowrap}
-small{font-size:50px;font-weight:600;color:#141615;white-space:nowrap;letter-spacing:.37em;margin-right:-.37em}
+b{font-weight:300;font-size:104px;letter-spacing:.3em;margin-right:-.3em;color:#46504c;white-space:nowrap}
+small{font-size:50px;font-weight:600;color:#1f5642;white-space:nowrap;letter-spacing:.37em;margin-right:-.37em}
 .en small{font-size:40px;letter-spacing:.06em;margin-right:0}
 .en b{font-size:86px;letter-spacing:.02em;margin-right:0}
-.bar{position:fixed;left:0;right:0;bottom:0;height:14px;background:#cfe8dc}
 </style></head><body>
-<div class="row"><img class="coin" src="brand/coin-1024.png" alt=""><div class="m" id="m"><b></b><small></small></div></div><div class="bar"></div>
+<svg class="hills" viewBox="0 0 1200 630"><path fill="#d3e6db" d="M0 630L0 532.7L12 531.4L24 528.0L36 526.3L48 523.6L60 518.3L72 515.2L84 515.9L96 510.5L108 507.4L120 507.7L132 502.4L144 500.9L156 496.2L168 493.8L180 488.5L192 493.8L204 497.9L216 499.5L228 503.5L240 506.3L252 506.6L264 512.6L276 514.9L288 516.5L300 518.2L312 524.6L324 525.7L336 529.5L348 532.9L360 534.8L372 538.3L384 538.5L396 542.8L408 543.6L420 548.1L432 550.1L444 548.9L456 551.1L468 552.6L480 555.9L492 553.1L504 552.9L516 549.5L528 547.7L540 544.4L552 541.4L564 539.4L576 536.3L588 534.6L600 530.4L612 528.2L624 524.5L636 521.7L648 516.8L660 511.0L672 510.5L684 507.4L696 503.4L708 498.2L720 495.0L732 489.0L744 487.9L756 482.8L768 477.6L780 472.7L792 472.1L804 468.7L816 460.6L828 459.6L840 453.7L852 448.4L864 444.8L876 442.6L888 444.5L900 445.1L912 451.8L924 453.2L936 458.8L948 459.3L960 463.8L972 466.0L984 465.5L996 469.2L1008 467.5L1020 467.7L1032 471.1L1044 469.5L1056 471.1L1068 472.8L1080 474.3L1092 472.8L1104 472.8L1116 476.7L1128 474.5L1140 477.4L1152 477.1L1164 474.7L1176 474.9L1188 479.4L1200 486.4L1200 630Z"/><path fill="#b9d6c7" d="M0 630L0 579.7L12 580.6L24 575.1L36 575.2L48 570.6L60 569.0L72 574.2L84 573.3L96 577.2L108 578.5L120 580.6L132 582.8L144 583.4L156 587.0L168 584.9L180 586.1L192 585.7L204 587.1L216 587.8L228 589.8L240 587.5L252 586.0L264 585.5L276 586.8L288 581.4L300 581.9L312 579.2L324 578.5L336 575.4L348 575.0L360 572.4L372 571.1L384 570.2L396 566.9L408 563.2L420 560.9L432 562.4L444 558.6L456 555.3L468 556.3L480 552.7L492 551.2L504 549.7L516 545.2L528 543.3L540 543.2L552 538.0L564 539.8L576 539.3L588 543.9L600 546.1L612 549.2L624 550.9L636 551.7L648 552.6L660 554.5L672 558.0L684 560.0L696 560.3L708 565.6L720 566.0L732 568.7L744 568.7L756 570.7L768 571.7L780 574.8L792 575.5L804 576.7L816 577.0L828 579.1L840 579.4L852 576.6L864 577.4L876 576.3L888 578.0L900 578.8L912 575.2L924 576.9L936 574.3L948 572.3L960 574.3L972 571.5L984 569.0L996 567.9L1008 564.9L1020 563.3L1032 561.2L1044 558.8L1056 557.1L1068 553.5L1080 550.4L1092 552.7L1104 555.2L1116 559.2L1128 560.8L1140 564.9L1152 566.0L1164 569.0L1176 572.3L1188 570.8L1200 572.7L1200 630Z"/></svg>
+<div class="row"><img class="coin" src="brand/coin-1024.png" alt=""><div class="m" id="m"><b></b><small></small></div></div>
 <script>
 const en = location.hash === '#en';
 if (en) document.getElementById('m').className = 'm en';
