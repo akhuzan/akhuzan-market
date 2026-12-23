@@ -827,7 +827,8 @@ span.mini{pointer-events:none}
 .otl .proofs{max-width:560px;background:var(--bg);border-radius:var(--r)}
 @media (max-width:560px){.oacts{width:100%;justify-content:flex-end}.oitem{grid-template-columns:56px minmax(0,1fr);}.oitem img{width:56px;height:75px}.oitem .price{grid-column:2}}
 
-/* ---------- 我的账户：左边二级菜单，右边内容 ---------- */
+/* ---------- 我的账户：左边二级菜单，右边内容；窄屏改成目录与分页 ---------- */
+.acctup,.setlist{display:none}
 .acctpage{display:grid;grid-template-columns:196px minmax(0,1fr);gap:clamp(40px,5vw,72px);align-items:start}
 .acctnav{position:sticky;top:calc(var(--hh) + 16px);display:flex;flex-direction:column;gap:2px}
 .acctnav h3{font-size:12px;font-weight:500;color:var(--ink3);margin:18px 10px 6px}
@@ -844,10 +845,23 @@ span.mini{pointer-events:none}
 .acctmain .row.col .addrs{margin:0}
 @media (max-width:900px){
   .acctpage{grid-template-columns:minmax(0,1fr);gap:18px}
-  .acctnav{position:static;flex-direction:row;gap:4px;overflow-x:auto;scrollbar-width:none;padding-bottom:10px;border-bottom:1px solid var(--line)}
-  .acctnav::-webkit-scrollbar{display:none}
-  .acctnav h3{display:none}
-  .acctnav a{flex:none;height:34px}
+  .acctnav,.pagehead.in,.acctpage.home>.acctup,.acctpage.home>.acctmain>h2,.acctpage.home .wacts{display:none}
+  .acctup{display:inline-flex;align-items:center;gap:4px;justify-self:start;min-height:44px;margin:8px 0 0 -4px;padding-right:12px;font-size:14.5px;color:var(--ink2)}
+  .acctpage:not(.home){gap:0}
+  .acctpage:not(.home)>.acctmain>h2{font-size:25px;margin:2px 0 18px}
+  .setlist{display:block}
+  .mine3{display:grid;grid-template-columns:repeat(3,1fr);padding:4px 0}
+  .mine3 .row{flex-direction:column-reverse;justify-content:center;gap:2px;border:0;padding:10px 8px}
+  .mine3 .row .k{font-size:12px;color:var(--ink3)}
+  .mine3 .row .v{font-size:20px;font-weight:700;color:var(--ink)}
+  .mine3 .row .v .ic,.mine3 .row:last-child{display:none}
+}
+/* 手机一屏放下全部入口：底部页签已写着「我的」，目录页的大标题只留给读屏 */
+@media (max-width:760px){
+  .pagehead:has(+.acctpage.home) h1{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}
+  .acctpage.home{margin-top:14px}
+  .acctpage.home .stack{gap:10px}
+  .acctpage.home .setlist .row{min-height:46px}
 }
 .oshort{display:block;border:1px solid var(--line);border-radius:var(--r);padding:14px 16px 16px;transition:border-color .15s}
 .oshort:hover{border-color:var(--line2)}

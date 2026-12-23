@@ -423,7 +423,7 @@
     const reset = el('button', { type: 'button', class: 'btn', onclick: () => { store.del('rankCode'); sh.close(); toast(S.rankUnset); done(); } }, S.rankReset);
     const sh = sheetOf(S.rankT, el('div', { class: 'form' }, ta, err, el('a', { class: 'more', href: 'data.html#rank' }, S.code, icon('right', 14))), [reset, use]);
   }
-  /* ---------- 我的账户：左边一列二级菜单，右边是那一项的内容。上半是自己的东西(概览、订单、收藏、足迹、关注)，下半是设置(账户、安全、隐私) ---------- */
+  /* ---------- 我的账户：左边一列二级菜单，右边是那一项的内容；窄屏没有这一列，概览列出全部入口，点进去各成一页。上半是自己的东西(概览、订单、收藏、足迹、关注)，下半是设置(账户、安全、隐私) ---------- */
   async function pageMe() {
     const box = $('#me');
     try { await A.loadCatalog(); } catch (e) { return fail(box); }
@@ -436,10 +436,21 @@
     let acct = await A.me(), counts = {}, armed = null, editing = false;
     const host = el('div', { class: 'feed' });
     const took = a => { acct = a; A.session.account = a; A.paintAccount(); };
-    const go = k => { sec = k; armed = null; editing = false; history.replaceState(null, '', '#' + k); draw(); };
+    /* 窄屏上概览就是目录：点一项进到那一页，返回键与手机自带的返回都回到目录原来的位置 */
+    const narrow = matchMedia('(max-width:900px)');
+    let listY = 0;
+    const show = k => { sec = k; armed = null; editing = false; draw(); if (narrow.matches) scrollTo(0, k === 'overview' ? listY : 0); };
+    const go = k => {
+      const into = narrow.matches && sec === 'overview' && k !== 'overview';
+      if (into) listY = scrollY;
+      history[into ? 'pushState' : 'replaceState'](into ? { me: 1 } : null, '', '#' + k); show(k);
+    };
+    const goUp = () => history.state && history.state.me ? history.back() : go('overview');
     const loadCounts = async () => { try { const d = await fetchOrders(store.get('buyers', [])); counts = {}; for (const o of pendingOrders(d.orders).concat(d.orders)) counts[o.status] = (counts[o.status] || 0) + 1; if (sec === 'overview') draw(); } catch (e) { } };
     const row = (k, ...v) => el('div', { class: 'row' }, el('span', { class: 'k' }, k), el('span', { class: 'v' }, ...v));
     const linkRow = (label, href, val, onclick) => el('a', { class: 'row', href, onclick }, el('span', { class: 'k' }, label), el('span', { class: 'v faint' }, val || '', icon('right', 14)));
+    const secRow = (k, label, val) => linkRow(label, '#' + k, val, e => { e.preventDefault(); go(k); });
+    const SETS = [['account', S.secAccount], ['notify', S.nt.k], ['security', S.secSecurity], ['rules', S.ru.t], ['privacy', S.secPrivacy]];
     const note = t => el('p', { class: 'note' }, t);
     const loginBtn = () => el('button', { type: 'button', class: 'btn primary sm', onclick: () => A.openLogin(a => { took(a); draw(); A.paintUnread(); }) }, S.login);
     /* 要点两次才做的事：第一次变成确认字样，四秒不点就复原 */
@@ -456,11 +467,10 @@
           : el('div', { class: 'whocard' }, el('span', { class: 'av lg ghost', html: ICON.me }), el('div', { class: 'meta' }, el('b', {}, S.notIn)), loginBtn()),
         el('a', { class: 'oshort', href: 'orders.html' }, el('div', { class: 'oh' }, el('b', {}, S.ordersT), icon('right', 14)),
           el('div', { class: 'og' }, ['pending', 'opened', 'delivered', 'disputed'].map(k => el('span', {}, el('b', {}, counts[k] || 0), el('small', {}, S.st[k]))))),
-        el('div', { class: 'box' },
-          linkRow(S.favT, '#fav', String(fav.length), e => { e.preventDefault(); go('fav'); }),
-          linkRow(S.seenT, '#seen', String(seen.length), e => { e.preventDefault(); go('seen'); }),
-          linkRow(S.followT, '#follow', String(follow.length), e => { e.preventDefault(); go('follow'); }),
-          linkRow(S.msgs, 'messages.html')));
+        el('div', { class: 'box mine3' },
+          secRow('fav', S.favT, String(fav.length)), secRow('seen', S.seenT, String(seen.length)), secRow('follow', S.followT, String(follow.length)),
+          linkRow(S.msgs, 'messages.html')),
+        el('div', { class: 'box setlist' }, SETS.map(([k, t]) => secRow(k, t))));
     }
     function saved(which) {
       if (which === 'follow') {
@@ -662,24 +672,22 @@
       const titles = { overview: S.secOverview, fav: S.favT, seen: S.seenT, follow: S.followT, account: S.secAccount, notify: S.nt.k, security: S.secSecurity, rules: S.ru.t, privacy: S.secPrivacy };
       const body = sec === 'overview' ? overview() : sec === 'account' ? account() : sec === 'notify' ? notify() : sec === 'security' ? security() : sec === 'rules' ? rulesSec() : sec === 'privacy' ? privacy() : saved(sec);
       box.replaceChildren(
-        el('div', { class: 'pagehead' }, el('h1', {}, S.acctMenu)),
-        el('div', { class: 'acctpage' },
+        el('div', { class: 'pagehead' + (sec === 'overview' ? '' : ' in') }, el('h1', {}, S.acctMenu)),
+        el('div', { class: 'acctpage' + (sec === 'overview' ? ' home' : '') },
+          el('a', { class: 'acctup', href: '#overview', onclick: e => { e.preventDefault(); goUp(); } }, icon('left', 16), S.acctMenu),
           el('nav', { class: 'acctnav', 'aria-label': S.acctMenu },
             el('h3', {}, S.acctMenu),
             item('overview', S.secOverview), el('a', { href: 'orders.html' }, el('span', {}, S.mOrders), icon('right', 13)),
             item('fav', S.favT, n('fav')), item('seen', S.seenT, n('seen')), item('follow', S.followT, n('follow')),
             el('h3', {}, S.mSettings),
-            item('account', S.secAccount), item('notify', S.nt.k), item('security', S.secSecurity), item('rules', S.ru.t), item('privacy', S.secPrivacy)),
+            SETS.map(([k, t]) => item(k, t))),
           el('div', { class: 'acctmain' }, el('h2', {}, titles[sec]), body)));
-      /* 手机上菜单是一条横滑的页签：把当前那一项滑进视野 */
-      const on = $('.acctnav a.on', box), nav = $('.acctnav', box);
-      if (on && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = on.offsetLeft - nav.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2;
     }
     const openShared = () => { if (shared == null) return; const x = A.rulesFromLink(shared); shared = null; if (x) importSheet(x); else toast(S.ru.badLink); };
     addEventListener('hashchange', () => {
-      const h = location.hash.slice(1), k = secOf(h);
+      const h = location.hash.slice(1), k = h ? secOf(h) : 'overview';
       if (h.startsWith('rules/')) { shared = h.slice(6); history.replaceState(null, '', '#rules'); }
-      if (k && k !== sec) { sec = k; armed = null; editing = false; draw(); }
+      if (k && k !== sec) show(k);
       openShared();
     });
     draw(); loadCounts(); openShared();
