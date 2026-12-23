@@ -59,6 +59,7 @@ try {
   ok(home.status === 200 && /default-src 'self'/.test(csp) && /frame-ancestors 'none'/.test(csp), '首页 200，带内容安全策略');
   ok(home.headers.get('x-content-type-options') === 'nosniff' && home.headers.get('referrer-policy') === 'same-origin' && !!home.headers.get('permissions-policy'), 'nosniff、同源引用、权限策略都在');
   ok(/og:title/.test(home.text) && /og:image/.test(home.text), '分享预览标签');
+  ok(/og:image" content="[^"]+\/og\.png\?v=[0-9a-f]{16}"/.test(home.text), '分享图的地址带内容摘要');
   for (const p of ['/en/', '/item.html', '/agents.html', '/start.html', '/seller-start.html', '/sell.html', '/legal.html', '/rulings.html', '/orders.html', '/me.html', '/llms.txt', '/manifest.webmanifest', '/sw.js', '/og.png', '/data.html', '/api/rank/source'])
     ok((await http('GET', p)).status === 200, `${p} 200`);
   const cfg = (await http('GET', '/api/config')).body;

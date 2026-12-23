@@ -78,15 +78,22 @@ pub async fn serve(State(app): State<Arc<App>>, req: Request) -> Response {
     if mount == "/" && mime.starts_with("text/html") {
         if let Ok(html) = std::str::from_utf8(&bytes) {
             let card = crate::preview::card(&app.cfg.public_dir(), &rel, req.uri().query().unwrap_or("")).await;
-            let html = crate::preview::inject(html, &app.cfg.site_origin, &rel, raw, card.as_ref());
+            // Chat apps keep a picture by its address, so the address carries the content tag.
+            let own = crate::preview::site_image(&rel);
+            let own = match file_tag(&app.cfg.web_dir.join(own)) {
+                Some(tag) => format!("/{own}?v={tag}"),
+                None => format!("/{own}"),
+            };
+            let html = crate::preview::inject(html, &app.cfg.site_origin, &rel, raw, &own, card.as_ref());
             bytes = version_assets(&html, &app.cfg.web_dir, &rel).into_bytes();
         }
     }
     let tag = tag_of(&bytes);
-    // A script or style sheet asked for by its current content tag (`?v=`, written into the
+    // A script, style sheet or picture asked for by its current content tag (`?v=`, written into the
     // pages below) never changes under that address, so the browser keeps it.
-    let pinned =
-        mount == "/" && matches!(ext(&file).as_str(), "js" | "css") && req.uri().query().is_some_and(|q| q.split('&').any(|kv| kv == format!("v={tag}")));
+    let pinned = mount == "/"
+        && matches!(ext(&file).as_str(), "js" | "css" | "png")
+        && req.uri().query().is_some_and(|q| q.split('&').any(|kv| kv == format!("v={tag}")));
     let cache = if immutable && rest.starts_with("a-") {
         Some(AVATAR)
     } else if immutable || pinned {

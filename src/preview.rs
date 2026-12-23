@@ -20,8 +20,14 @@ use crate::consts;
 const DESC_MAX: usize = 140;
 /// Longest title a preview carries, in characters.
 const TITLE_MAX: usize = 80;
-/// The site's own picture, beside each language's pages.
-const DEFAULT_IMAGE: &str = "og.png";
+/// The site's own picture for the page `rel`, a path under the web root: each language has one.
+pub fn site_image(rel: &str) -> &'static str {
+    if rel.starts_with("en/") {
+        "en/og.png"
+    } else {
+        "og.png"
+    }
+}
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Card {
@@ -313,9 +319,10 @@ fn between<'a>(html: &'a str, open: &str, close: &str) -> Option<(usize, usize, 
 
 /// The page with its head made a preview: the card's title and description in place of the
 /// page's own when there is a card, and Open Graph tags before `</head>`. `rel` is the page's
-/// path under the web root, `path` the address asked for (path and query). A page without a
-/// `<title>` or a `</head>` goes out as it is.
-pub fn inject(html: &str, origin: &str, rel: &str, path: &str, card: Option<&Card>) -> String {
+/// path under the web root, `path` the address asked for (path and query), `image` the site's
+/// own picture as an address from the site's root. A page without a `<title>` or a `</head>`
+/// goes out as it is.
+pub fn inject(html: &str, origin: &str, rel: &str, path: &str, image: &str, card: Option<&Card>) -> String {
     let en = rel.starts_with("en/");
     let site = if en { "Akhuzan Market" } else { "圣山市场" };
     let Some((ta, tb, own_title)) = between(html, "<title>", "</title>") else {
@@ -336,9 +343,7 @@ pub fn inject(html: &str, origin: &str, rel: &str, path: &str, card: Option<&Car
         (None, Some((_, _, d))) => d.to_string(),
         (None, None) => String::new(),
     };
-    let image = card
-        .and_then(|c| c.image.clone())
-        .unwrap_or_else(|| format!("/{}{DEFAULT_IMAGE}", if en { "en/" } else { "" }));
+    let image = card.and_then(|c| c.image.as_deref()).unwrap_or(image);
     let large = card.is_none_or(|c| c.large || c.image.is_none());
     let url = format!("{origin}{}", card.map(|c| c.path.as_str()).unwrap_or(path));
     let kind = if card.is_some_and(|c| c.large) { "product" } else { "website" };
@@ -376,21 +381,22 @@ mod tests {
 
     #[test]
     fn a_page_without_a_card_keeps_its_own_words() {
-        let out = inject(PAGE, "https://m.example", "list.html", "/list.html?q=x", None);
+        let out = inject(PAGE, "https://m.example", "list.html", "/list.html?q=x", "/og.png?v=1", None);
         assert!(out.contains("<title>商品 · 圣山市场</title>"));
         assert!(out.contains("<meta property=\"og:title\" content=\"商品 · 圣山市场\">"));
         assert!(out.contains("<meta property=\"og:description\" content=\"用 USDC 购买。\">"));
         assert!(out.contains("<meta property=\"og:url\" content=\"https://m.example/list.html?q=x\">"));
-        assert!(out.contains("<meta property=\"og:image\" content=\"https://m.example/og.png\">"));
+        assert!(out.contains("<meta property=\"og:image\" content=\"https://m.example/og.png?v=1\">"));
         assert!(out.contains("summary_large_image"));
         let en = inject(
             &PAGE.replace("圣山市场", "Akhuzan Market"),
             "https://m.example",
             "en/list.html",
             "/en/list.html",
+            "/en/og.png?v=2",
             None,
         );
-        assert!(en.contains("content=\"https://m.example/en/og.png\"") && en.contains("og:site_name\" content=\"Akhuzan Market\""));
+        assert!(en.contains("content=\"https://m.example/en/og.png?v=2\"") && en.contains("og:site_name\" content=\"Akhuzan Market\""));
     }
 
     #[test]
@@ -402,7 +408,7 @@ mod tests {
             large: true,
             path: "/item.html?id=x-1".into(),
         };
-        let out = inject(PAGE, "https://m.example", "item.html", "/item.html?id=x-1&utm=1", Some(&card));
+        let out = inject(PAGE, "https://m.example", "item.html", "/item.html?id=x-1&utm=1", "/og.png?v=1", Some(&card));
         assert!(!out.contains("<script>") && !out.contains("alert(1)</script>"));
         assert!(out.contains("<title>杯子 &quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt; · 18 USDC · 圣山市场</title>"));
         assert!(out.contains("<meta name=\"description\" content=\"白瓷 &amp; 手工 &lt;b&gt;\">"));
@@ -420,10 +426,10 @@ mod tests {
             desc: None,
             ..card.clone()
         };
-        let out = inject(PAGE, "https://m.example", "shop.html", "/shop.html", Some(&small));
+        let out = inject(PAGE, "https://m.example", "shop.html", "/shop.html", "/og.png?v=1", Some(&small));
         assert!(out.contains("twitter:card\" content=\"summary\"") && out.contains("content=\"用 USDC 购买。\""));
         let none = Card { image: None, ..small };
-        assert!(inject(PAGE, "https://m.example", "shop.html", "/shop.html", Some(&none)).contains("/og.png"));
+        assert!(inject(PAGE, "https://m.example", "shop.html", "/shop.html", "/og.png?v=1", Some(&none)).contains("/og.png?v=1"));
     }
 
     #[test]
@@ -434,7 +440,7 @@ mod tests {
         assert_eq!(param("id=a%22b", "id"), None);
         assert_eq!(param("sid=1", "id"), None);
         assert_eq!(short("0x1234567890abcdef"), "0x1234…cdef");
-        assert_eq!(inject("<p>no head</p>", "o", "a.html", "/a.html", None), "<p>no head</p>");
+        assert_eq!(inject("<p>no head</p>", "o", "a.html", "/a.html", "/og.png", None), "<p>no head</p>");
     }
 
     #[tokio::test]
