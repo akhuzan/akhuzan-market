@@ -221,7 +221,7 @@ def build(lang):
 <script type="speculationrules">{{"prerender":[{{"where":{{"and":[{{"href_matches":"/*"}},{{"not":{{"href_matches":"/api/*"}}}},{{"not":{{"href_matches":"/paid.html*"}}}},{{"not":{{"href_matches":"/*proven.html*"}}}},{{"not":{{"href_matches":"/*signin.html*"}}}},{{"not":{{"selector_matches":"[target=_blank],[download],[rel~=nofollow]"}}}}]}},"eagerness":"moderate"}}]}}</script>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141615" media="(prefers-color-scheme: dark)">
 <link rel="alternate" hreflang="zh-CN" href="{("" if lang == "zh" else "../") + fn}"><link rel="alternate" hreflang="en" href="{("en/" if lang == "zh" else "") + fn}">
-<link rel="icon" href="{root}favicon.ico" sizes="48x48"><link rel="icon" type="image/png" href="{root}icon-32.png" sizes="32x32"><link rel="apple-touch-icon" href="{root}icon-180.png"><link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="{root}style.css">
+<link rel="icon" href="{root}favicon.ico" sizes="48x48"><link rel="icon" type="image/svg+xml" href="{root}icon.svg" sizes="any"><link rel="apple-touch-icon" href="{root}icon-180.png"><link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="{root}style.css">
 </head><body data-page="{pid}" data-zone="{zone}" data-root="{root}" data-t-feed="{tabs[0]}" data-t-cat="{tabs[1]}" data-t-msgs="{tabs[2]}" data-t-orders="{tabs[3]}" data-t-me="{tabs[4]}">
 <div class="sample" hidden></div>
 {top(fn, on, zone)}
