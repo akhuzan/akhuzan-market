@@ -1,4 +1,8 @@
 /* 圣山市场 · Akhuzan Market 样式 */
+/* 地址、哈希与代码的字体，本站自带（vendor/geist-mono.woff2，只有半角字母、数字与符号）。
+   省略号另取系统的无衬线字体：等宽字体把三个点挤在一格里 */
+@font-face{font-family:"Geist Mono";src:url("vendor/geist-mono.woff2") format("woff2");font-weight:400 600;font-display:swap;unicode-range:U+20-7E}
+@font-face{font-family:"Geist Mono";src:local("Helvetica Neue"),local("HelveticaNeue"),local("Segoe UI"),local("Roboto"),local("Arial");font-weight:400 600;unicode-range:U+2026}
 :root{
   /* 文字一律按字体自带的字距排，中英文都不另加字距；只有字标（.brand）按中文拉开，英文版里 --cjk 为 0。
      数字与等宽字（价格、地址、哈希）的收紧两种语言都要，照旧直接写 */
@@ -13,7 +17,7 @@
   --shadow:0 1px 2px rgba(20,40,32,.04),0 12px 32px rgba(20,40,32,.08);
   --shadow-s:0 1px 2px rgba(20,40,32,.05);
   --font:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC","Helvetica Neue",Arial,sans-serif;
-  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  --mono:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){:root{
@@ -35,7 +39,7 @@ button:disabled{cursor:default}
 img{max-width:100%;display:block}
 h1,h2,h3{text-wrap:balance}
 :focus-visible{outline:2px solid var(--accent-line);outline-offset:2px;border-radius:inherit}
-.mono{font-family:var(--mono);font-size:.88em;letter-spacing:-.015em}
+.mono{font-family:var(--mono);font-size:.9em;letter-spacing:-.015em}
 .muted{color:var(--ink2)}.faint{color:var(--ink3)}
 .ic{display:inline-flex;align-items:center;flex:none}
 .ic svg{width:1em;height:1em}

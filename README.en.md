@@ -201,4 +201,4 @@ node tools/e2e-account-ui.mjs    # notifications (browser push, Telegram), buyer
 
 ## Licence
 
-MIT. noble-secp256k1 and qrcode-generator under `web/vendor/` carry their own MIT licences; bip39-english.txt is the English word list of the BIP-39 specification. For security matters see [SECURITY.md](SECURITY.md).
+MIT. noble-secp256k1 and qrcode-generator under `web/vendor/` carry their own MIT licences; bip39-english.txt is the English word list of the BIP-39 specification. geist-mono.woff2 is the half-width part of Geist Mono, under the SIL OFL 1.1. For security matters see [SECURITY.md](SECURITY.md).

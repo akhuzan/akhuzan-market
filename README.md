@@ -204,4 +204,4 @@ node tools/live-check.mjs --site http://127.0.0.1:18750 --admin http://127.0.0.1
 
 ## 许可
 
-MIT。`web/vendor/` 下的 noble-secp256k1 与 qrcode-generator 各有其 MIT 许可；bip39-english.txt 是 BIP-39 规范的英文词表。安全问题见 [SECURITY.md](SECURITY.md)。
+MIT。`web/vendor/` 下的 noble-secp256k1 与 qrcode-generator 各有其 MIT 许可；bip39-english.txt 是 BIP-39 规范的英文词表。geist-mono.woff2 是 Geist Mono 的半角字符部分，SIL OFL 1.1 许可。安全问题见 [SECURITY.md](SECURITY.md)。
