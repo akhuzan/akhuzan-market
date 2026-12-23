@@ -51,7 +51,7 @@
   const S = {
     zh: {
       sample: '样张 · 商品、卖家、订单与链上记录均为示例',
-      preview: '预览版，将在下一次 Eravon 更新后开放交易', enterPreview: '进入预览', promoNote: '开站期活动：介绍卖家入驻，6 个月内分得判官收入的 30%', locked: '尚未开放交易',
+      preview: '预览版，将在 Eravon 0.1.6 更新后开放交易', enterPreview: '进入预览', promoNote: '开站期活动：介绍卖家入驻，6 个月内分得判官收入的 30%', locked: '尚未开放交易',
       favOn: '已收藏', favOff: '已取消收藏', fav: '收藏', close: '关闭', copied: '已复制', copy: '复制', share: '复制链接', linkCopied: '已复制链接', top: '回到顶部', cancel: '取消', ok: '确定', save: '保存', edit: '编辑', send: '发送', retry: '重试',
       netErr: '无法连接服务器。请稍后重试。', loadErr: '无法读取目录。请刷新页面。',
       promptKey: '提示词', refund: '退款地址', refundPh: '0x…（选填）', addrErr: '地址格式无效。请填写 0x 开头的 40 位十六进制地址。',
@@ -269,7 +269,7 @@
     },
     en: {
       sample: 'Sample · items, sellers, orders and chain records are examples',
-      preview: 'Preview. Trading opens after the next Eravon update.', enterPreview: 'Open the preview', promoNote: 'Launch offer: bring in a seller and get 30% of the judge’s income for 6 months', locked: 'Trading not open yet',
+      preview: 'Preview. Trading opens after the Eravon 0.1.6 update.', enterPreview: 'Open the preview', promoNote: 'Launch offer: bring in a seller and get 30% of the judge’s income for 6 months', locked: 'Trading not open yet',
       favOn: 'Saved', favOff: 'Removed', fav: 'Save', close: 'Close', copied: 'Copied', copy: 'Copy', share: 'Copy link', linkCopied: 'Link copied', top: 'Back to top', cancel: 'Cancel', ok: 'OK', save: 'Save', edit: 'Edit', send: 'Send', retry: 'Retry',
       netErr: 'Unable to reach the server. Please try again later.', loadErr: 'Unable to read the catalog. Please refresh the page.',
       promptKey: 'Prompt', refund: 'Refund address', refundPh: '0x… (optional)', addrErr: 'Invalid address. Please enter 0x followed by 40 hex characters.',

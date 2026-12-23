@@ -158,7 +158,7 @@ impl Site {
 
 /// Said in every result while the site is a preview.
 pub const PREVIEW: &str =
-    "The market is a preview: trading opens after the next Eravon update. Until then it gives no way to pay, and the pay links are left out of every result.";
+    "The market is a preview: trading opens after the Eravon 0.1.6 update. Until then it gives no way to pay, and the pay links are left out of every result.";
 
 /// Takes every `payLink` out of a result, at any depth.
 fn strip_pay_links(v: &mut Value) {
