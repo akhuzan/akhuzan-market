@@ -10,7 +10,8 @@
   web/icon-180.png            iPhone 主屏，白底（iOS 不认透明）
   web/icon-192.png、512.png   安卓主屏与应用清单，透明底
   web/icon-maskable-512.png   应用清单的可裁形状，白底，银币缩在安全区里
-  tools/brand/coin-1024.png   大图，透明底（Telegram 头像、对外用图），不放进站点
+  tools/brand/coin-1024.png   大图，透明底（对外用图），不放进站点
+  tools/brand/avatar-1024.png 线条图，深绿底（Telegram 机器人头像），不放进站点；图形居中留边，裁成圆形也完整
 不写任何元数据。
 """
 import math
@@ -83,20 +84,31 @@ def line_svg():
             f'<path d="{d}"/></svg>\n')
 
 
-def line_png(n):
-    k = 16  # 先放大 16 倍画，再缩下来
-    f = n * k / 32
+def line_mask(n, k=16, scale=1.0):
+    """线条图的遮罩：先放大 k 倍画，再缩下来。scale 是图形占画面的比例，居中"""
+    f = n * k * scale / 32
+    o = n * k * (1 - scale) / 2
     mask = Image.new('L', (n * k, n * k), 0)
     dr = ImageDraw.Draw(mask)
     dots = [[on_circle(a + (b - a) * i / 60) for i in range(61)] for a, b in ARCS] + [RIDGE]
     for run in dots:
-        dr.line([(x * f, y * f) for x, y in run], fill=255, width=round(STROKE * f))
+        dr.line([(o + x * f, o + y * f) for x, y in run], fill=255, width=round(STROKE * f))
         for x, y in run:
             q = STROKE * f / 2
-            dr.ellipse((x * f - q, y * f - q, x * f + q, y * f + q), fill=255)
+            dr.ellipse((o + x * f - q, o + y * f - q, o + x * f + q, o + y * f + q), fill=255)
+    return mask.resize((n, n), Image.BOX)
+
+
+def line_png(n):
     im = Image.new('RGBA', (n, n), BOTH)
-    im.putalpha(mask.resize((n, n), Image.BOX))
+    im.putalpha(line_mask(n))
     return im
+
+
+def avatar(n=1024):
+    shade = Image.linear_gradient('L').resize((n, n), Image.BICUBIC)
+    ground = Image.composite(Image.new('RGB', (n, n), '#1b382d'), Image.new('RGB', (n, n), '#2b5545'), shade)
+    return Image.composite(Image.new('RGB', (n, n), '#dff0e7'), ground, line_mask(n, k=4, scale=0.69))
 
 
 with open(os.path.join(WEB, 'icon.svg'), 'w', encoding='utf-8') as fh:
@@ -110,3 +122,4 @@ save(size(192), 'icon-192.png', colors=256)
 save(size(512), 'icon-512.png', colors=256)
 save(on_white(size(512), scale=0.78), 'icon-maskable-512.png', colors=256)
 save(size(1024), 'coin-1024.png', root=os.path.join(HERE, 'brand'))
+save(avatar(), 'avatar-1024.png', root=os.path.join(HERE, 'brand'))
