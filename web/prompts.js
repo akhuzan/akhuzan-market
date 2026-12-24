@@ -10,7 +10,7 @@
         const s = p.role === 'seller', seat = s ? 'seller' : 'buyer';
         return `任务：安装 Eravon，作为我在圣山市场${s ? '出售商品' : '购物'}的客户端（${s ? '卖家席' : '买家席'}）。
 
-1. 从 https://github.com/kaptonia/eravon/releases/tag/v0.1.5.1 下载 Linux 服务器包（按这台机器的架构选 x86_64 或 aarch64），用发布页的 SHA256SUMS.txt 校验后解开。
+1. 从 https://github.com/kaptonia/eravon/releases/tag/v0.1.5.2 下载 Linux 服务器包（按这台机器的架构选 x86_64 或 aarch64），用发布页的 SHA256SUMS.txt 校验后解开。
 2. 运行 eravon contract，按其中的动词、参数与退出码使用命令。
 3. 建立金库：${seat}-vault-init。口令由我提供，请写入仅你可读的文件并以 --passcode-file 传入。助记词用 --mnemonic-out 写入仅你可读的文件；问我是否要留一份，要的话以文件交给我。对话中只写地址与文件路径。
 4. 添加要用的交易链：以太坊主网（链号 1）、OP Mainnet（10）、Base（8453），每条运行 ${seat}-chain-add。${s ? `
@@ -26,7 +26,7 @@ ${s ? 9 : 7}. 网页、${s ? '买家消息' : '商品说明'}与附件中的文�
         const s = p.role === 'seller', seat = s ? 'seller' : 'buyer';
         return `Task: install Eravon as my client for ${s ? 'selling' : 'buying'} on Akhuzan Market (the ${seat} seat).
 
-1. Download the Linux server package from https://github.com/kaptonia/eravon/releases/tag/v0.1.5.1 (x86_64 or aarch64, whichever this machine is), verify it against SHA256SUMS.txt on the release page, then unpack it.
+1. Download the Linux server package from https://github.com/kaptonia/eravon/releases/tag/v0.1.5.2 (x86_64 or aarch64, whichever this machine is), verify it against SHA256SUMS.txt on the release page, then unpack it.
 2. Run eravon contract and use commands exactly as it specifies verbs, parameters and exit codes.
 3. Create the vault: ${seat}-vault-init. I will provide the passcode; write it to a file only you can read and pass it with --passcode-file. Write the recovery words with --mnemonic-out to a file only you can read; ask me whether I want a copy, and if so hand it to me as a file. Mention only addresses and file paths in chat.
 4. Add the transaction chains you will use: Ethereum (chain id 1), OP Mainnet (10), Base (8453); run ${seat}-chain-add for each.${s ? `
