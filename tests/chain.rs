@@ -4714,6 +4714,13 @@ async fn receipts_reach_the_shop() {
     let late = hand(receipt(now - 10, &posted.terms_hash)).await.1;
     assert_eq!(late["orders"][0]["state"], "late");
 
+    // The buyer's page asks whether the shop has it, whoever handed it in; it learns that alone.
+    let (st, v) = srv.get(&format!("/api/receipts?order={order},{BUYER}")).await;
+    assert_eq!((st, v["told"].clone(), v.as_object().unwrap().len()), (200, json!([order]), 2), "{v}");
+    for bad in ["", "?order=", "?order=0x12", "?buyer=x"] {
+        assert_eq!(srv.get(&format!("/api/receipts{bad}")).await.0, 400, "{bad}");
+    }
+
     let mine = srv.get_as("/api/me/receipts", &shop_token).await.1;
     assert_eq!(mine["receipts"].as_array().unwrap().len(), 1, "{mine}");
     assert_eq!(

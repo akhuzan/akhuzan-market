@@ -389,6 +389,7 @@ back:<回跳地址原文字节的 SHA-256，小写十六进制>
 
 - **交进来。** `POST /api/receipts` `{receipt}`，不用登录。桌面付款回跳时，`paid.html` 从 `eravon_receipt` 取回执，随即从地址栏拿掉并交出，在哪台浏览器打开的回跳页都交；没交成的留在本机，订单页接着交；没有回跳的，订单页与付款结果页可以「贴入回执」。AI 代理付款后交 `buyer-order-sign` 答复里的 `receiptText`，或用 MCP 的 `hand_in_receipt`。
 - **怎么核。** 服务器按回执里的条款哈希找到本站的上架记录，用那份条款与回执自己算出订单地址（`eravon.terms/1` 第 4 节：EIP-712 结构哈希作盐，公共部署器 CREATE2），再读链：地址上没有合约、USDC 余额不低于价格，才收下。交回 `{orders:[{chain, order, state, seller, title, item, price}]}`，`state` 是 `told`（已转给卖家）、`unpaid`（链上还没见到款，隔几秒再交）、`opened`（已开案，不再需要）、`late`（已过开案期限）。条款不是本站的，或店铺账号没有与卖家钥互认的，答 `E_NOT_FOUND`；读不到链答 `E_SERVER`，稍后再交。
+- **交到没有。** `GET /api/receipts?order=<订单地址,…>`（至多 20 个，不用登录）交回 `{now, told:[<订单地址>…]}`：其中哪几单的回执已在卖家那里。买家页面据此写「已通知卖家开案」，不论回执是从本机、代理还是另一台设备交的。只答有，不答是谁的单、买的什么。
 - **给谁看。** `GET /api/me/receipts`（代理可用）只给收款店铺的账号：`{now, receipts:[{chain, order, seller, title, price, item, paidAt, openBy, receipt}]}`。卖家在「订单」页的「待开案」复制回执（几单可以合成一段），在 Eravon 点「粘贴回执」；代理对每一条运行 `seller-receipt-paste --receipt`，再运行 `seller-watch --scan --send true`。
 - **存多久。** 回执里有买家钥与退款地址，开案之前链上看不到，所以加密存放。开案、货款被取回或过了开案期限即删；余额在收下五分钟之内读到不足的不算，那可能是节点落后。
 
@@ -649,6 +650,7 @@ JSON 进出。出错：HTTP 状态码加 `{"error":{"code":"E_…","message":"�
 | `POST /api/reports` `{kind, target, reason, note?}` | 是 | `kind`：`item`、`shop`、`message`、`review`；`reason`：`prohibited`、`mismatch`、`scam`、`other`。`{ok:true}` |
 | `GET /api/orders?buyer=<地址,…>`、`?seller=<地址>` 或 `?order=<订单地址,…>` | | `{now, orders:[…]}`，见下。按订单地址查，用于付款回跳后只知道订单地址的页面：查到后把订单里的买家地址记进本机，此后按买家地址查。答复带 `ETag`（只由订单决定，不含 `now`）；请求带 `If-None-Match` 且相同时答 `304` |
 | `POST /api/receipts` `{receipt}` | | 把付款回执转给卖家（§5.8） |
+| `GET /api/receipts?order=<订单地址,…>` | | `{now, told:[…]}`：哪几单的回执已在卖家那里（§5.8） |
 | `GET /api/me/receipts` | 是 | 本店已付款、待开案的各单与回执（§5.8） |
 | `GET /api/seller/<卖家钥>/listings` | | 该卖家钥名下各版的审核状态 `[{item, chain, termsHash, title, postedAt, onSale, account, settling, quote, source, proofs, assurance, review:{result, codes, note, at}}]`，读到链头；`settling` 为真表示这一版的发布或撤下还在沉块线以上；`account` 是那一版的标记块里写的账号 |
 | `POST /api/requests` `{agents, links, country, spec, city, note}` | 是 | 向一位或几位代购发代购请求，交回 `[{id, ref, agent}]`（5.5） |

@@ -11,7 +11,7 @@
 //! answered to the shop's account alone and deleted once the case opens, the money is taken
 //! back or the time to open has passed.
 
-use axum::extract::State;
+use axum::extract::{RawQuery, State};
 use axum::http::HeaderMap;
 use axum::response::Response;
 use axum::routing::{get, post};
@@ -46,7 +46,7 @@ const OFFER: &str = "Offer(address sellerKey,address judge,address guild,address
 const ORDER: &str = "OrderTerms(Offer offer,address buyerKey,address buyerPayout,uint64 openBy,address prev)";
 
 pub fn routes() -> Router<Arc<App>> {
-    Router::new().route("/receipts", post(hand_in)).route("/me/receipts", get(mine))
+    Router::new().route("/receipts", post(hand_in).get(told)).route("/me/receipts", get(mine))
 }
 
 /// What a receipt says, and its one canonical spelling.
@@ -343,6 +343,36 @@ async fn keep(app: &Arc<App>, r: &Receipt, s: &Sold, order: &str, now: i64) -> A
             Ok::<_, ApiError>(())
         })
         .await
+}
+
+/// Orders one question may name.
+const ASK: usize = 20;
+
+/// `GET /api/receipts?order=<address,…>`: which of these paid orders the shop has the receipt
+/// of. For a buyer whose receipt went in from somewhere else (an agent, another device). It
+/// says yes or nothing: not whose order it is, for what, or that an address is unknown.
+async fn told(State(app): State<Arc<App>>, headers: HeaderMap, RawQuery(q): RawQuery) -> ApiResult<Response> {
+    let q = q.unwrap_or_default().replace("%2C", ",").replace("%2c", ",");
+    let list: Vec<String> = q
+        .strip_prefix("order=")
+        .filter(|v| !v.contains('&'))
+        .and_then(|v| v.split(',').map(parse_address).collect())
+        .filter(|l: &Vec<String>| l.len() <= ASK)
+        .ok_or_else(|| ApiError::form(format!("order is 1 to {ASK} order addresses")))?;
+    let out = app
+        .store
+        .read(move |c| {
+            let mut st = c.prepare("SELECT 1 FROM receipts WHERE address = ?")?;
+            let mut out = Vec::new();
+            for a in list {
+                if st.exists([&a])? {
+                    out.push(json!(a));
+                }
+            }
+            Ok::<_, ApiError>(out)
+        })
+        .await?;
+    Ok(crate::market::tagged(&headers, "told", out))
 }
 
 /// `GET /api/me/receipts`: the paid orders of the account's shop whose cases are not open,

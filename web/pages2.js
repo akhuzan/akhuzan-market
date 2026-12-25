@@ -55,6 +55,20 @@
     const again = () => { n = 0; show('', RC.busy); send(); };
     again(); return box;
   }
+  /* 本机没有回执的单：回执可能由代理或另一台设备交过了，问服务器。没交到的给「贴入回执」 */
+  function toldLine(order, done) {
+    const box = el('div', { class: 'rcline', role: 'status', hidden: true }); let n = 0, was = null;
+    const ask = async () => {
+      if (box.isConnected && !document.hidden) {
+        n++; let yes = null; try { yes = (await A.api('GET', '/receipts?order=' + order.toLowerCase())).told.length > 0; } catch (e) { }
+        if (yes) { box.className = 'rcline ok'; box.replaceChildren(icon('check', 15), el('span', {}, RC.told)); box.hidden = false; markTold([order]); return; }
+        if (yes === false && was === null) { was = false; box.className = 'rcline bad'; box.replaceChildren(icon('clock', 15), el('span', {}, RC.notyet), el('button', { type: 'button', class: 'linkbtn', onclick: () => openPaste(done) }, RC.paste)); box.hidden = false; }
+      }
+      setTimeout(ask, n < 24 ? 5000 : 30000);
+    };
+    setTimeout(ask, 0); return box;
+  }
+  const markTold = orders => { const has = new Set(orders.map(o => o.toLowerCase())); store.set('pending', store.get('pending', []).map(x => has.has(x.order.toLowerCase()) ? Object.assign(x, { told: true }) : x)); };
   /* 本机记下的待开案订单：把服务器认得的几单并进去 */
   function notePending(l, text) {
     let p = store.get('pending', []);
@@ -147,7 +161,7 @@
   const rcLines = new Map();
   function rcFor(o) {
     if (o.told) return el('div', { class: 'rcline ok' }, icon('check', 15), el('span', {}, RC.told));
-    if (!o.receipt) return el('div', { class: 'rcline bad' }, icon('clock', 15), el('span', {}, RC.fail), el('button', { type: 'button', class: 'linkbtn', onclick: () => openPaste(() => location.reload()) }, RC.paste));
+    if (!o.receipt) { if (!rcLines.has(o.order)) rcLines.set(o.order, toldLine(o.order, () => location.reload())); return rcLines.get(o.order); }
     if (!rcLines.has(o.receipt)) rcLines.set(o.receipt, receiptLine(o.receipt, l => notePending(l, o.receipt)));
     const line = rcLines.get(o.receipt); /* 几单共用一段合并回执的，只在头一单上写 */
     if (!line.dataset.at) line.dataset.at = o.order;
@@ -1820,10 +1834,9 @@
       };
       look();
     } else claimed();
-    const told = l => { const has = new Set(l.filter(o => o.state === 'told').map(o => o.order)); if (has.size) store.set('pending', store.get('pending', []).map(x => has.has(x.order.toLowerCase()) ? Object.assign(x, { told: true }) : x)); };
-    const pasteKey = () => el('div', { class: 'rcline' }, el('button', { type: 'button', class: 'linkbtn', id: 'rc-paste', onclick: () => openPaste(() => location.assign('orders.html')) }, RC.paste));
+    const told = l => markTold(l.filter(o => o.state === 'told').map(o => o.order));
     box.replaceChildren(el('div', { class: 'paid' },
-      mark, head, note, receipt ? receiptLine(receipt, told) : ok && st === 'paid' && !A.CAT.sample ? pasteKey() : null,
+      mark, head, note, receipt ? receiptLine(receipt, told) : ok && st === 'paid' && !A.CAT.sample ? toldLine(order, () => location.assign('orders.html')) : null,
       !it && pm ? el('div', { class: 'oitem' }, el('span', { class: 'noimg' }), el('div', { class: 'ot' }, el('b', {}, pm.title), el('span', { class: 'faint' }, G0.reqT)), el('div', { class: 'price' }, el('b', {}, num(pm.price)), el('small', {}, 'USDC'))) : null,
       it ? el('a', { class: 'oitem', href: 'item.html?id=' + it.id }, it.images[0] ? el('img', { src: A.img(it.images[0], 480), alt: '' }) : el('span', { class: 'noimg' }), el('div', { class: 'ot' }, el('b', {}, (paying && paying.title) || L(it, 'title')), el('span', { class: 'faint' }, shopOf(sellerOf(it)).nickname)), el('div', { class: 'price' }, el('b', {}, num((paying && paying.price) || it.phases[0].price)), el('small', {}, 'USDC'))) : null,
       ok ? el('div', { class: 'cbox' }, crow(S.network, netName(chain), { mono: false }), batch.map(o => crow(S.orderAddr, o, { copy: o, link: scan('address', o, chain) })),
