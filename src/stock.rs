@@ -32,12 +32,17 @@ pub fn routes() -> Router<Arc<App>> {
 struct SetReq {
     /// The item's id in the catalog.
     item: String,
+    /// For an item in several variants: which one, as its parts name it (`2.3`). Freight tiers
+    /// of one variant share its stock.
+    #[serde(default)]
+    option: Option<String>,
     /// Pieces left now; null takes the seller's number away (the listing's own limit, if it
     /// has one, counts again).
     left: Option<u64>,
 }
 
-/// `stock.json`: every number a seller has set, by item id.
+/// `stock.json`: every number a seller has set, by item id, and `<item id>#<option>` for a
+/// variant.
 pub fn stock_json(c: &Connection) -> anyhow::Result<Value> {
     let mut st = c.prepare("SELECT item, pieces, opened, set_at FROM stock ORDER BY item")?;
     let mut m = Map::new();
@@ -72,8 +77,19 @@ async fn set(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): Jso
         .and_then(|l| l.iter().find(|i| i["id"] == req.item.as_str()))
         .ok_or_else(|| ApiError::not_found("no such item in the catalog"))?;
     let seller = it["seller"].as_str().unwrap_or_default().to_string();
-    let opened = it["opened"].as_u64().unwrap_or(0);
-    let (account, item, now) = (auth.address.clone(), req.item.clone(), db::now());
+    let parts = it["parts"].as_array().map(Vec::as_slice).unwrap_or(&[]);
+    let (key, opened) = match &req.option {
+        None if parts.is_empty() || it["options"].as_array().is_some_and(Vec::is_empty) => (req.item.clone(), it["opened"].as_u64().unwrap_or(0)),
+        None => return Err(ApiError::form("this item has variants: say which one")),
+        Some(o) => {
+            let of: Vec<&Value> = parts.iter().filter(|p| p["option"] == o.as_str()).collect();
+            if of.is_empty() {
+                return Err(ApiError::not_found("no such variant of the item"));
+            }
+            (format!("{}#{o}", req.item), of.iter().filter_map(|p| p["opened"].as_u64()).sum())
+        }
+    };
+    let (account, item, now) = (auth.address.clone(), key, db::now());
     let left = req.left;
     app.store
         .write(move |c| {
@@ -95,7 +111,9 @@ async fn set(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): Jso
         .await?;
     // stock.json is written with the market's other files.
     app.market.changed();
-    Ok(Json(json!({"item": req.item, "left": req.left, "opened": opened, "at": iso(now)})))
+    Ok(Json(
+        json!({"item": req.item, "option": req.option, "left": req.left, "opened": opened, "at": iso(now)}),
+    ))
 }
 
 #[cfg(test)]

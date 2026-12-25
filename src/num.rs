@@ -51,6 +51,11 @@ pub fn dec_min<'a>(a: &'a str, b: &'a str) -> &'a str {
     }
 }
 
+/// Order of two whole numbers written without leading zeros.
+pub fn dec_cmp(a: &str, b: &str) -> std::cmp::Ordering {
+    (a.len(), a).cmp(&(b.len(), b))
+}
+
 /// Minimal units to a decimal price with `decimals` places, trailing zeros removed:
 /// `268000000` with 6 places is `268`, `1500000` is `1.5`.
 pub fn price(amount: &str, decimals: usize) -> String {

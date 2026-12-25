@@ -1137,6 +1137,11 @@ fn carried(l: &listing::Listing) -> Value {
         json!({
             "item": b.item, "category": b.category, "sub": b.sub, "shipFrom": b.ship_from, "delivery": if b.digital { "digital" } else { "physical" }, "account": b.account, "referrer": b.referrer, "limit": b.limit,
             "source": b.source_json(), "proofs": b.proofs, "quote": b.quote, "ship": b.ship_json(),
+            "part": b.part.as_ref().map(|p| json!({
+                "title": p.title, "options": p.options.iter().map(|(n, v)| json!({"name": n, "values": v})).collect::<Vec<_>>(),
+                "id": p.id, "all": p.all, "pic": p.pic,
+            })),
+            "freight": b.freight.as_ref().map(|f| f.json()), "elsewhere": b.freight.as_ref().map(|f| if f.ask { "ask" } else { "no" }),
         })
     });
     json!({

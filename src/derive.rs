@@ -295,6 +295,13 @@ pub struct PostingView {
     pub ship: Value,
     /// Its seller key, or the account it sells for, is on the stop list.
     pub stopped: bool,
+    /// The last moment it takes orders.
+    pub expiry: i64,
+    pub amount: String,
+    /// The combination it sells, and the item's own title, for an item in several.
+    pub part: Option<String>,
+    pub item_title: String,
+    pub image: Option<String>,
 }
 
 impl PostingView {
@@ -303,6 +310,7 @@ impl PostingView {
             "item": self.item, "chain": self.chain, "termsHash": self.terms_hash, "title": self.title,
             "postedAt": iso(self.time), "onSale": self.on_sale, "account": self.account,
             "quote": self.quote, "source": self.source, "proofs": self.proofs, "assurance": self.assurance, "ship": self.ship, "stopped": self.stopped,
+            "expiry": iso(self.expiry), "price": num::price(&self.amount, consts::DECIMALS), "part": self.part, "itemTitle": self.item_title, "image": self.image,
             "review": {"result": self.result, "codes": self.codes, "note": self.note, "at": self.at.map(iso)},
         })
     }
@@ -423,6 +431,20 @@ fn newest(recs: &[Rec], idx: impl Iterator<Item = usize>) -> Option<usize> {
     idx.max_by(|x, y| newer(&recs[*x].l, &recs[*y].l))
 }
 
+/// The combination a record sells; None for an item sold in one form.
+fn part_id(r: &Rec) -> Option<&str> {
+    r.block.as_ref().and_then(|b| b.part.as_ref()).map(|p| p.id.as_str())
+}
+
+/// Whether the item as `o` states it still offers what `r` sells.
+fn lists(o: &Rec, r: &Rec) -> bool {
+    let part = |x: &Rec| x.block.as_ref().and_then(|b| b.part.clone());
+    match (part(o), part(r)) {
+        (Some(a), Some(b)) => a.same_item(&b) && a.all.contains(&b.id),
+        _ => false,
+    }
+}
+
 /// The review decision stands; a record the test admission took in passes until the
 /// operator decides otherwise.
 fn passed(inp: &Inputs, r: &Rec) -> bool {
@@ -522,7 +544,15 @@ fn build_order(o: &OpenedRow, r: &Rec, logs: &[InstLog], names: &HashMap<String,
         case_id: o.case_id.clone(),
         item: r.id.clone(),
         title: r.l.title.clone(),
-        image: r.l.refs.images.iter().find(|i| inp.images.contains_key(&i.sha256)).map(|i| i.sha256.clone()),
+        image: r
+            .block
+            .as_ref()
+            .and_then(|b| b.part.as_ref()?.pic)
+            .and_then(|n| r.l.refs.images.get(n - 1))
+            .into_iter()
+            .chain(r.l.refs.images.iter())
+            .find(|i| inp.images.contains_key(&i.sha256))
+            .map(|i| i.sha256.clone()),
         stage: r.l.stage(),
         stages: r.l.stages(),
         seller: o.seller.clone(),
@@ -549,6 +579,66 @@ fn build_order(o: &OpenedRow, r: &Rec, logs: &[InstLog], names: &HashMap<String,
         ship: r.block.as_ref().map(|b| b.ship_json()).unwrap_or(Value::Null),
         sig: format!("{}:{}:{}", logs.len(), last.0, last.1),
     }
+}
+
+/// One combination of an item as the catalog shows it.
+struct Offered {
+    id: String,
+    amount: String,
+    sold_out: bool,
+    json: Value,
+}
+
+/// The combinations an item is sold in now, in the order its newest posting lists them: each
+/// at its price on the first chain that has it, with its listing on every chain. One whose
+/// order limit is used up and that Eravon has taken down stays, without a payment link.
+fn parts_of(cfg: &Config, recs: &[Rec], idxs: &[usize], shape: &listing::Part, opened: &HashMap<usize, u64>) -> Vec<Offered> {
+    let mut out = Vec::new();
+    for id in &shape.all {
+        let mine: Vec<usize> = idxs
+            .iter()
+            .copied()
+            .filter(|&i| recs[i].kept && part_id(&recs[i]) == Some(id.as_str()))
+            .collect();
+        let count: u64 = mine.iter().map(|i| opened.get(i).copied().unwrap_or(0)).sum();
+        let Some(newest_i) = newest(recs, mine.iter().copied()) else { continue };
+        let limit = recs[newest_i].block.as_ref().and_then(|b| b.limit);
+        let on_show = mine.iter().any(|&i| recs[i].shown);
+        let sold_out = !on_show && limit.is_some_and(|max| count >= max) && mine.iter().any(|&i| recs[i].taken);
+        let on: Vec<&Rec> = cfg
+            .chains
+            .iter()
+            .filter_map(|c| mine.iter().map(|&i| &recs[i]).find(|r| r.l.chain == c.id && (r.shown || (sold_out && r.taken))))
+            .collect();
+        let Some(first) = on.first() else { continue };
+        let Some(b) = first.block.as_ref() else { continue };
+        let Some(p) = b.part.as_ref() else { continue };
+        let mut listings: Vec<&&Rec> = on.iter().collect();
+        listings.sort_by_key(|x| x.l.chain);
+        let listings: Vec<Value> = listings
+            .iter()
+            .map(|x| {
+                json!({
+                    "chain": x.l.chain, "termsHash": x.l.terms_hash, "hash": x.l.hash, "tx": x.l.tx, "block": x.l.block,
+                    "logIndex": x.l.log_index, "postedAt": iso(x.l.time), "expiry": iso(x.l.expiry as i64), "fund": x.l.fund,
+                    "amount": x.l.amount, "payLink": if sold_out { Value::Null } else { json!(x.l.pay_link()) },
+                })
+            })
+            .collect();
+        out.push(Offered {
+            id: id.clone(),
+            amount: first.l.amount.clone(),
+            sold_out,
+            json: json!({
+                "id": id, "option": p.option(), "picks": p.picks, "tier": p.tier, "title": first.l.title,
+                "price": num::price(&first.l.amount, consts::DECIMALS), "amount": first.l.amount,
+                "freight": b.freight.as_ref().map(|f| f.json()), "pic": p.pic,
+                "limit": limit.map(|max| json!({"max": max, "opened": count, "left": max.saturating_sub(count)})),
+                "opened": count, "soldOut": sold_out, "listings": listings,
+            }),
+        });
+    }
+    out
 }
 
 pub fn chain_json(c: &crate::config::Chain) -> Value {
@@ -650,6 +740,11 @@ pub fn derive(cfg: &Config, inp: &Inputs) -> Snapshot {
                     proofs: l.market.as_ref().ok().map(|b| b.proofs.clone()).unwrap_or_default(),
                     assurance: l.market.as_ref().ok().map(|b| b.assurance()).unwrap_or("own"),
                     ship: l.market.as_ref().ok().map(|b| b.ship_json()).unwrap_or(Value::Null),
+                    expiry: l.expiry as i64,
+                    amount: l.amount.clone(),
+                    part: None,
+                    item_title: l.title.clone(),
+                    image: None,
                     stopped: inp.stops.contains(&l.seller) || l.market.as_ref().ok().and_then(|b| b.account.as_ref()).is_some_and(|a| inp.stops.contains(a)),
                 });
                 continue;
@@ -688,9 +783,14 @@ pub fn derive(cfg: &Config, inp: &Inputs) -> Snapshot {
         for &i in idxs {
             let r = &recs[i];
             let Some(head) = inp.heads.get(&r.l.chain) else { continue };
+            // Combinations of one item stand side by side; each is replaced by a later posting of
+            // the same one. The chain's newest posting says which there are: one it does not
+            // list, or one under other options, is no longer offered.
+            let mine = part_id(r);
             let superseded = idxs.iter().any(|&j| {
                 let o = &recs[j];
-                o.kept && o.l.chain == r.l.chain && o.l.stage() == r.l.stage() && (o.l.block, o.l.log_index) > (r.l.block, r.l.log_index)
+                let later = o.kept && o.l.chain == r.l.chain && o.l.stage() == r.l.stage() && (o.l.block, o.l.log_index) > (r.l.block, r.l.log_index);
+                later && (part_id(o) == mine || !lists(o, r))
             });
             let standing = r.kept && !superseded && r.l.expiry as i64 > head.time;
             let revoked = inp.revoked.contains(&(r.l.chain, r.l.seller.clone(), r.l.terms_hash.clone()));
@@ -776,6 +876,9 @@ pub fn derive(cfg: &Config, inp: &Inputs) -> Snapshot {
         let Some(ri) = newest(&recs, idxs.iter().copied().filter(|i| recs[*i].l.stage() == 1 && recs[*i].kept)) else {
             continue;
         };
+        // An item in several combinations is shown by the one with the lowest price on offer;
+        // its words, options and pictures are the newest posting's.
+        let shape = recs[ri].block.as_ref().and_then(|b| b.part.clone());
         let r = &recs[ri];
         // A quote answers one buyer's request: it is paid from the conversation it was sent
         // in and never enters the catalog (spec §二).
@@ -793,11 +896,22 @@ pub fn derive(cfg: &Config, inp: &Inputs) -> Snapshot {
         // the versions taken down, without a payment link. An item taken down with orders
         // still to take is simply gone.
         let full = r.block.as_ref().and_then(|b| b.limit).is_some_and(|max| item_opened >= max);
-        let sold_out = full && !idxs.iter().any(|&i| recs[i].shown) && idxs.iter().any(|&i| recs[i].taken);
+        let sold_out = shape.is_none() && full && !idxs.iter().any(|&i| recs[i].shown) && idxs.iter().any(|&i| recs[i].taken);
+        let parts = shape.as_ref().map(|p| parts_of(cfg, &recs, idxs, p, &opened_count)).unwrap_or_default();
+        let sold_out = if shape.is_some() {
+            !parts.is_empty() && parts.iter().all(|p| p.sold_out)
+        } else {
+            sold_out
+        };
+        let lead = parts
+            .iter()
+            .filter(|p| !p.sold_out || sold_out)
+            .min_by(|a, b| num::dec_cmp(&a.amount, &b.amount).then_with(|| a.id.cmp(&b.id)))
+            .map(|p| p.id.clone());
         let shown_on = |stage: u64, chain: u64| {
-            idxs.iter()
-                .copied()
-                .find(|&i| (recs[i].shown || (sold_out && recs[i].taken)) && recs[i].l.stage() == stage && recs[i].l.chain == chain)
+            idxs.iter().copied().find(|&i| {
+                (recs[i].shown || (sold_out && recs[i].taken)) && recs[i].l.stage() == stage && recs[i].l.chain == chain && part_id(&recs[i]) == lead.as_deref()
+            })
         };
         let chains: Vec<u64> = if stages > idxs.len() as u64 {
             Vec::new()
@@ -857,7 +971,9 @@ pub fn derive(cfg: &Config, inp: &Inputs) -> Snapshot {
             Some(b) => (b.source_json(), b.proofs.clone(), b.assurance()),
             None => (Value::Null, Vec::new(), "own"),
         };
-        let limit = limit.map(|max| json!({"max": max, "opened": item_opened, "left": max.saturating_sub(item_opened)}));
+        let limit = limit
+            .filter(|_| shape.is_none())
+            .map(|max| json!({"max": max, "opened": item_opened, "left": max.saturating_sub(item_opened)}));
         // Only reviews of this seller's own orders (an id another seller reached carries none).
         let own: HashSet<(u64, &str)> = orders.iter().filter(|o| &o.seller == seller).map(|o| (o.chain, o.instance.as_str())).collect();
         let mut reviews: Vec<Value> = inp
@@ -875,16 +991,21 @@ pub fn derive(cfg: &Config, inp: &Inputs) -> Snapshot {
             id: r.id.clone(),
             seller: seller.clone(),
             account,
-            title: r.l.title.clone(),
+            title: shape.as_ref().map(|p| p.title.clone()).unwrap_or_else(|| r.l.title.clone()),
             image_sha: images.first().and_then(|i| i["sha256"].as_str()).map(str::to_string),
         });
         items.push(json!({
             "id": r.id, "seller": seller, "item": r.item, "category": category, "sub": sub,
             // Goods sent from somewhere or bought for the buyer are a parcel; anything else, a digital delivery.
-            "title": r.l.title, "description": r.l.description, "delivery": if physical { "physical" } else { "digital" },
+            "title": shape.as_ref().map(|p| p.title.as_str()).unwrap_or(&r.l.title), "description": r.l.description, "delivery": if physical { "physical" } else { "digital" },
             "shipFrom": ship_from, "source": source, "proofs": proofs, "assurance": assurance,
             "opened": item_opened, "soldOut": sold_out,
             "price": num::price(&total, consts::DECIMALS), "currency": consts::CURRENCY,
+            "priceTo": parts.iter().map(|p| &p.amount).max_by(|a, b| num::dec_cmp(a, b)).map(|a| num::price(a, consts::DECIMALS)),
+            "options": shape.as_ref().map(|p| p.options.iter().map(|(n, v)| json!({"name": n, "values": v})).collect::<Vec<_>>()).unwrap_or_default(),
+            "parts": parts.iter().map(|p| p.json.clone()).collect::<Vec<_>>(),
+            "freight": r.block.as_ref().and_then(|b| b.freight.as_ref()).filter(|_| shape.is_none()).map(|f| f.json()),
+            "elsewhere": r.block.as_ref().and_then(|b| b.freight.as_ref()).map(|f| if f.ask { "ask" } else { "no" }),
             "images": images, "page": r.l.refs.page, "docs": {"goods": {"onBoard": true, "sha256": r.l.goods_sha}},
             "limit": limit, "postedAt": iso(r.l.time), "phases": phases, "chains": chains,
             "review": {"result": "pass", "at": iso(review)}, "reviews": reviews,
@@ -985,6 +1106,16 @@ pub fn derive(cfg: &Config, inp: &Inputs) -> Snapshot {
             assurance: r.block.as_ref().map(|b| b.assurance()).unwrap_or("own"),
             ship: r.block.as_ref().map(|b| b.ship_json()).unwrap_or(Value::Null),
             stopped: inp.stops.contains(&r.l.seller) || r.block.as_ref().and_then(|b| b.account.as_ref()).is_some_and(|a| inp.stops.contains(a)),
+            expiry: r.l.expiry as i64,
+            amount: r.l.amount.clone(),
+            part: part_id(r).map(str::to_string),
+            item_title: r
+                .block
+                .as_ref()
+                .and_then(|b| b.part.as_ref())
+                .map(|p| p.title.clone())
+                .unwrap_or_else(|| r.l.title.clone()),
+            image: present_images(inp, &r.l).first().and_then(|i| i["sha256"].as_str()).map(str::to_string),
         });
     }
     views.sort_by_key(|v| std::cmp::Reverse((v.time, v.chain, v.block, v.log_index)));

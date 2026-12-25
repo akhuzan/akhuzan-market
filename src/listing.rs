@@ -75,6 +75,61 @@ pub struct MarketBlock {
     pub quote: Option<String>,
     /// Where a quote sends the goods abroad, and what it covers.
     pub ship: Option<Ship>,
+    /// Which of an item's variants and freight tiers this posting sells; None for an item
+    /// sold in one form at one price.
+    pub part: Option<Part>,
+    /// Where the goods are sent and the freight inside the price; None when the seller does not say.
+    pub freight: Option<Freight>,
+}
+
+/// One combination an item is sold in (spec §二): the item's own title, its options with their
+/// values, the values this posting is for, and every combination now on offer.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Part {
+    pub title: String,
+    pub options: Vec<(String, Vec<String>)>,
+    /// `<value>.<value>-<tier>`: 1-based places in `options`, `0` for an item without options.
+    pub id: String,
+    /// Those places; empty without options.
+    pub picks: Vec<usize>,
+    /// The freight tier, 1 to 3.
+    pub tier: u32,
+    pub all: Vec<String>,
+    /// The picture of this combination, its 1-based place among the pictures.
+    pub pic: Option<usize>,
+}
+
+impl Part {
+    /// The combination without its tier: what stock is counted by.
+    pub fn option(&self) -> &str {
+        self.id.split('-').next().unwrap_or_default()
+    }
+    pub fn values(&self) -> Vec<&str> {
+        self.picks
+            .iter()
+            .zip(&self.options)
+            .filter_map(|(i, (_, v))| v.get(i - 1).map(String::as_str))
+            .collect()
+    }
+    /// Whether two postings offer the same item in the same options.
+    pub fn same_item(&self, o: &Part) -> bool {
+        self.title == o.title && self.options == o.options
+    }
+}
+
+/// `serves`, `postage` and `elsewhere`: the places a price sends to, the freight inside it in
+/// USDC, and whether a buyer elsewhere may ask.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Freight {
+    pub serves: Vec<String>,
+    pub postage: String,
+    pub ask: bool,
+}
+
+impl Freight {
+    pub fn json(&self) -> serde_json::Value {
+        serde_json::json!({"serves": self.serves, "postage": self.postage})
+    }
 }
 
 /// The `ship-to` line of a quote and the lines that go with it (spec §二).
@@ -329,10 +384,13 @@ pub fn review_key(item: &str, content_sha: &str) -> String {
     sha_hex(format!("{item}\n{content_sha}").as_bytes())
 }
 
-/// What a review decision is about: the whole terms document minus the four members that
-/// differ between chains and postings of the same offer (`chainId`, `token`, `nonce`,
-/// `expiry`), with the chain number taken out of each guild pointer. Everything else a
-/// seller can write is inside, so a version that changes any of it is a new thing to review.
+/// What a review decision is about: the goods and the words, not the figures. The whole terms
+/// document minus the members that differ between chains and postings of the same offer
+/// (`chainId`, `token`, `nonce`, `expiry`) and the price (`amount`), with the chain number
+/// taken out of each guild pointer, and the goods text without what tells one combination of
+/// an item from another (`plain_goods`). Everything else a seller can write is inside, so a
+/// version that changes any of it is a new thing to review, and one that changes the price,
+/// the freight or the stock is not.
 pub fn content_digest(terms: &Map<String, Value>, chain: u64) -> String {
     fn unchain(v: &mut Value, prefix: &str) {
         match v {
@@ -347,14 +405,43 @@ pub fn content_digest(terms: &Map<String, Value>, chain: u64) -> String {
         }
     }
     let mut t = terms.clone();
-    for k in ["chainId", "token", "nonce", "expiry"] {
+    for k in ["chainId", "token", "nonce", "expiry", "amount"] {
         t.remove(k);
+    }
+    if let Some(Value::String(g)) = t.get_mut("goods_md") {
+        *g = plain_goods(g);
     }
     if let Some(g) = t.get_mut("guilds") {
         unchain(g, &format!("galeed:guild:{chain}:"));
     }
     // serde_json keeps object members sorted by name, so the bytes are fixed.
     sha_hex(&serde_json::to_vec(&Value::Object(t)).unwrap_or_default())
+}
+
+/// The market block's lines that hold figures or name one combination: price beside the
+/// goods, places sent to, freight, pieces.
+const FIGURES: [&str; 8] = ["part ", "parts ", "pic ", "serves ", "postage ", "elsewhere ", "limit ", "source-price "];
+
+/// The goods text a review reads: the item's title on the first line, the block without its
+/// figures. The options stay, so a new variant is reviewed.
+fn plain_goods(goods: &str) -> String {
+    let Ok(b) = market_block(goods) else {
+        return goods.to_string();
+    };
+    let lines: Vec<&str> = goods.split('\n').collect();
+    let Some((open, Some(close))) = market_span(&lines) else {
+        return goods.to_string();
+    };
+    lines
+        .iter()
+        .enumerate()
+        .filter(|(i, l)| !(*i > open && *i < close && FIGURES.iter().any(|f| l.starts_with(f))))
+        .map(|(i, l)| match &b.part {
+            Some(p) if i == 0 => p.title.as_str(),
+            _ => l,
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 /// A character that moves the cursor, recolours or reorders the text around it: C0 and C1
@@ -695,8 +782,8 @@ pub fn market_block(goods: &str) -> Result<MarketBlock, BlockFault> {
             continue;
         }
         let (k, v) = l.split_once(' ').ok_or(BlockFault::Invalid)?;
-        // `source` may repeat: a quote for several links names each.
-        if k.is_empty() || v.is_empty() || (k != "source" && !seen.insert(k)) {
+        // `source` may repeat: a quote for several links names each. So may `option`.
+        if k.is_empty() || v.is_empty() || (k != "source" && k != "option" && !seen.insert(k)) {
             return Err(BlockFault::Invalid);
         }
         kv.push((k, v));
@@ -862,6 +949,15 @@ pub fn market_block(goods: &str) -> Result<MarketBlock, BlockFault> {
             consts::PROOFS.iter().filter(|k| distinct.contains(*k)).map(|k| k.to_string()).collect()
         }
     };
+    let freight = freight_of(&get)?;
+    if freight.is_some() && (digital || ship.is_some()) {
+        return Err(BlockFault::Invalid);
+    }
+    let options: Vec<&str> = kv.iter().filter(|(k, _)| *k == "option").map(|(_, v)| *v).collect();
+    let part = part_of(&get, &options, first_line(goods), freight.as_ref())?;
+    if part.is_some() && quote.is_some() {
+        return Err(BlockFault::Invalid);
+    }
     if !consts::category_ok(category, sub) {
         return Err(BlockFault::Category);
     }
@@ -886,7 +982,136 @@ pub fn market_block(goods: &str) -> Result<MarketBlock, BlockFault> {
         proofs,
         quote,
         ship,
+        part,
+        freight,
     })
+}
+
+fn first_line(goods: &str) -> &str {
+    goods.split('\n').next().unwrap_or_default().trim()
+}
+
+/// The lines that say where a price sends to (spec §二).
+fn freight_of<'a>(get: &impl Fn(&str) -> Option<&'a str>) -> Result<Option<Freight>, BlockFault> {
+    let Some(serves) = get("serves") else {
+        return if get("postage").is_some() || get("elsewhere").is_some() {
+            Err(BlockFault::Invalid)
+        } else {
+            Ok(None)
+        };
+    };
+    let list: Vec<String> = serves.split(' ').map(str::to_string).collect();
+    let distinct: BTreeSet<&String> = list.iter().collect();
+    if distinct.len() != list.len() || list.iter().any(|c| c != "*" && !consts::place_ok(c)) {
+        return Err(BlockFault::Invalid);
+    }
+    let postage = get("postage").unwrap_or("0");
+    let ask = match get("elsewhere") {
+        None => false,
+        Some("ask") => true,
+        Some(_) => return Err(BlockFault::Invalid),
+    };
+    if !yuan_ok(postage) {
+        return Err(BlockFault::Invalid);
+    }
+    Ok(Some(Freight {
+        serves: list,
+        postage: postage.to_string(),
+        ask,
+    }))
+}
+
+/// Characters of an option's name and of one of its values; how many values one has.
+pub const OPTION_NAME_MAX: usize = 12;
+pub const OPTION_VALUE_MAX: usize = 24;
+pub const OPTION_VALUES_MAX: usize = 20;
+/// Combinations one item is sold in, freight tiers counted.
+pub const PARTS_MAX: usize = 64;
+
+/// What a first line adds to the item's title for one combination: its values, and the
+/// freight in the price. Only these exact words, in either language, so the title line can
+/// hold nothing a review of the item has not seen.
+pub fn part_title(title: &str, values: &[&str], postage: Option<&str>, en: bool) -> String {
+    let mut t = title.to_string();
+    if !values.is_empty() {
+        t.push_str(&format!(" · {}", values.join(" / ")));
+    }
+    if let Some(p) = postage.filter(|p| *p != "0") {
+        t.push_str(&if en {
+            format!(" · incl. freight {p} USDC")
+        } else {
+            format!(" · 含运费 {p} USDC")
+        });
+    }
+    t
+}
+
+fn part_of<'a>(get: &impl Fn(&str) -> Option<&'a str>, options: &[&str], first: &str, freight: Option<&Freight>) -> Result<Option<Part>, BlockFault> {
+    let Some(id) = get("part") else {
+        return if !options.is_empty() || ["title", "parts", "pic"].iter().any(|k| get(k).is_some()) {
+            Err(BlockFault::Invalid)
+        } else {
+            Ok(None)
+        };
+    };
+    let words = |v: &str, max: usize| !v.is_empty() && v == v.trim() && v.chars().count() <= max && !v.contains(['|', '=']);
+    let title = get("title").filter(|t| words(t, 60)).ok_or(BlockFault::Invalid)?;
+    let mut opts: Vec<(String, Vec<String>)> = Vec::new();
+    for o in options {
+        let (name, values) = o.split_once('=').ok_or(BlockFault::Invalid)?;
+        let values: Vec<String> = values.split('|').map(str::to_string).collect();
+        let distinct: BTreeSet<&String> = values.iter().collect();
+        let fine = words(name, OPTION_NAME_MAX)
+            && values.len() <= OPTION_VALUES_MAX
+            && distinct.len() == values.len()
+            && values.iter().all(|v| words(v, OPTION_VALUE_MAX));
+        if !fine || opts.iter().any(|(n, _)| n == name) {
+            return Err(BlockFault::Invalid);
+        }
+        opts.push((name.to_string(), values));
+    }
+    if opts.len() > 2 {
+        return Err(BlockFault::Invalid);
+    }
+    let read = |id: &str| -> Option<(Vec<usize>, u32)> {
+        let (picks, tier) = id.split_once('-')?;
+        let whole = |v: &str| v.parse::<usize>().ok().filter(|n| n.to_string() == v);
+        let tier = whole(tier).filter(|t| (1..=3).contains(t))? as u32;
+        if opts.is_empty() {
+            return (picks == "0").then_some((Vec::new(), tier));
+        }
+        let picks: Vec<usize> = picks.split('.').map(whole).collect::<Option<_>>()?;
+        (picks.len() == opts.len() && picks.iter().zip(&opts).all(|(p, (_, v))| (1..=v.len()).contains(p))).then_some((picks, tier))
+    };
+    let (picks, tier) = read(id).ok_or(BlockFault::Invalid)?;
+    let all: Vec<String> = get("parts").ok_or(BlockFault::Invalid)?.split(' ').map(str::to_string).collect();
+    let distinct: BTreeSet<&String> = all.iter().collect();
+    if distinct.len() != all.len() || all.len() > PARTS_MAX || !all.iter().any(|p| p == id) || all.iter().any(|p| read(p).is_none()) {
+        return Err(BlockFault::Invalid);
+    }
+    let pic = match get("pic") {
+        None => None,
+        Some(v) => Some(
+            v.parse::<usize>()
+                .ok()
+                .filter(|n| n.to_string() == v && (1..=20).contains(n))
+                .ok_or(BlockFault::Invalid)?,
+        ),
+    };
+    let part = Part {
+        title: title.to_string(),
+        options: opts,
+        id: id.to_string(),
+        picks,
+        tier,
+        all,
+        pic,
+    };
+    let (values, postage) = (part.values(), freight.map(|f| f.postage.as_str()));
+    if ![false, true].iter().any(|en| part_title(title, &values, postage, *en) == first) {
+        return Err(BlockFault::Invalid);
+    }
+    Ok(Some(part))
 }
 
 /// An amount with at most two decimals, written without padding: yuan, or USDC in a rate.
@@ -909,6 +1134,69 @@ fn yuan_ok(v: &str) -> bool {
 pub(crate) mod tests {
     use super::*;
     use serde_json::json;
+
+    /// An item in variants and freight tiers: each posting is one combination, its first line
+    /// is the item's title with that combination's words and nothing else, and one review
+    /// covers them all whatever the price.
+    #[test]
+    fn variants_and_freight() {
+        let goods = |first: &str, body: &str| {
+            format!("{first}\n\n帆布鞋,尺码偏大半码。\n\n```akhuzan.market/1\nitem canvas-shoe\ncategory apparel/shoes\nship-from CN-GD\n{body}\n```")
+        };
+        let shape = "title 帆布鞋\noption 颜色=黑色|白色\noption 尺码=41|42\nparts 1.1-1 1.2-1 2.1-1 1.1-2";
+        let one = goods(
+            "帆布鞋 · 白色 / 41",
+            &format!("{shape}\npart 2.1-1\npic 2\nserves CN HK\nelsewhere ask\nlimit 5"),
+        );
+        let b = market_block(&one).unwrap();
+        let p = b.part.clone().unwrap();
+        assert_eq!(
+            (p.title.as_str(), p.values(), p.option(), p.tier, p.pic, p.all.len()),
+            ("帆布鞋", vec!["白色", "41"], "2.1", 1, Some(2), 4)
+        );
+        assert_eq!(
+            b.freight,
+            Some(Freight {
+                serves: vec!["CN".into(), "HK".into()],
+                postage: "0".into(),
+                ask: true
+            })
+        );
+        let two = goods("帆布鞋 · 黑色 / 41 · 含运费 6 USDC", &format!("{shape}\npart 1.1-2\nserves JP *\npostage 6"));
+        assert_eq!(market_block(&two).unwrap().freight.unwrap().postage, "6");
+        assert!(market_block(&goods(
+            "帆布鞋 · 黑色 / 41 · incl. freight 6 USDC",
+            &format!("{shape}\npart 1.1-2\nserves JP *\npostage 6")
+        ))
+        .is_ok());
+        // One item without options, in two freight tiers.
+        let plain = "title 帆布鞋\nparts 0-1 0-2";
+        assert!(market_block(&goods("帆布鞋", &format!("{plain}\npart 0-1\nserves CN"))).is_ok());
+        for (first, body) in [
+            ("帆布鞋 · 白色 / 41 · 送香烟", format!("{shape}\npart 2.1-1")),
+            ("帆布鞋", format!("{shape}\npart 2.1-1")),
+            ("帆布鞋 · 白色 / 42", format!("{shape}\npart 2.2-1")),
+            ("帆布鞋 · 白色 / 41", format!("{shape}\npart 2.3-1")),
+            ("帆布鞋 · 白色 / 41", format!("{shape}\npart 2.1-4")),
+            ("帆布鞋 · 白色 / 41", format!("{shape}\npart 2.1-1\nquote 0123456789abcdef")),
+            ("帆布鞋 · 白色 / 41", "title 帆布鞋\noption 颜色=黑色|白色".to_string()),
+            ("帆布鞋 · 白色", "title 帆布鞋\noption 颜色=黑色|黑色\npart 1-1\nparts 1-1".to_string()),
+            ("帆布鞋", "serves CN CN".to_string()),
+            ("帆布鞋", "serves cn".to_string()),
+            ("帆布鞋", "postage 6".to_string()),
+            ("帆布鞋", "serves CN\npostage 6.001".to_string()),
+            ("帆布鞋", "serves CN\nelsewhere yes".to_string()),
+        ] {
+            assert_eq!(market_block(&goods(first, &body)), Err(BlockFault::Invalid), "{first} {body}");
+        }
+        let digest = |g: &str, amount: &str| {
+            let t = json!({"goods_md": g, "amount": amount, "chainId": 1, "deliveryWindow": 5});
+            content_digest(t.as_object().unwrap(), 1)
+        };
+        assert_eq!(digest(&one, "268"), digest(&two, "300"), "another combination at another price");
+        assert_ne!(digest(&one, "1"), digest(&one.replace("41|42", "41|42|43"), "1"), "a new variant");
+        assert_ne!(digest(&one, "1"), digest(&one.replace("偏大", "偏小"), "1"), "other words");
+    }
 
     /// The two readers of a goods text (this one and web/verify.js) agree on white space:
     /// U+FEFF is not white space, U+0085 is.
@@ -935,14 +1223,11 @@ pub(crate) mod tests {
         other["nonce"] = json!(7);
         other["expiry"] = json!(99);
         other["guilds"][0]["pointer"] = json!("galeed:guild:10:0xabc");
+        // And another price: a review is about the goods.
+        other["amount"] = json!("2");
         assert_eq!(content_digest(&t(other), 10), d);
         // Anything else is new content.
-        for (k, v) in [
-            ("deliveryWindow", json!(6)),
-            ("amount", json!("2")),
-            ("sellerPayout", json!("0x01")),
-            ("buyerMayOpen", json!(false)),
-        ] {
+        for (k, v) in [("deliveryWindow", json!(6)), ("sellerPayout", json!("0x01")), ("buyerMayOpen", json!(false))] {
             let mut c = base.clone();
             c[k] = v;
             assert_ne!(content_digest(&t(c), 1), d, "{k}");

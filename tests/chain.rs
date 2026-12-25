@@ -997,11 +997,9 @@ async fn catalog_from_the_chain() {
     let on_a2 = post_listing(&a, &newer, 113);
     set_latest(&a, 115);
     srv.indexed(115, 104).await;
-    let key2 = srv.pending_key(&id).await;
-    assert_ne!(key2, key, "the amount is part of the review key");
-    // The newest version decides (spec §3.4): until it passes, the item is out of the catalog.
-    wait("the newer version waiting", || async { srv.item(&id).is_none() }).await;
-    srv.cli(&["review", "pass", &key2]);
+    // A price is not a matter for review: the decision on the goods covers it.
+    let (_, waiting, _) = srv.cli(&["review", "list", "--status", "pending"]);
+    assert!(!waiting.contains(&id), "{waiting}");
     wait("the newer version", || async {
         srv.item(&id).is_some_and(|i| i["chains"] == json!([ALPHA, BETA]))
     })
@@ -4300,6 +4298,142 @@ async fn parcels_and_progress() {
     })
     .await;
     assert_eq!(by_agent("PUT", "/api/progress", step(3, "checked", json!({}))).await.0, 400);
+}
+
+/// An item in variants and freight tiers (spec §3.3): each combination is its own posting on
+/// each chain, one review covers them all, a new price needs none, a combination the newest
+/// posting drops goes, and stock is counted by variant whatever the freight.
+#[tokio::test]
+async fn variants_and_freight() {
+    let (a, a_url) = start_mock(ALPHA, true).await;
+    let (b, b_url) = start_mock(BETA, true).await;
+    let srv = start(&a_url, &b_url).await;
+    let (account, token) = srv.sign_in(93).await;
+    let seller = format!("0x{}", "9b".repeat(20));
+    let red = srv.upload(&token, 51).await["sha256"].as_str().unwrap().to_string();
+    let blue = srv.upload(&token, 52).await["sha256"].as_str().unwrap().to_string();
+    let shape = "title 帆布鞋\noption 颜色=红|蓝";
+    let mut nonce = 0;
+    let mut one = |chain: u64, first: &str, part: &str, all: &str, more: &str, usdc: u128| {
+        nonce += 1;
+        let block = format!("item shoe0001\ncategory apparel/shoes\nship-from CN-GD\naccount {account}\n{shape}\npart {part}\nparts {all}\n{more}");
+        Spec {
+            nonce,
+            amount: usdc * 1_000_000,
+            ..spec(chain, &seller, &goods(first, "尺码偏大。", &block, &[(&red, "红.jpg"), (&blue, "蓝.jpg")]))
+        }
+    };
+    let all = "1-1 2-1 1-2 2-2";
+    let first = [
+        ("帆布鞋 · 红", "1-1", "pic 1\nserves CN\nelsewhere ask", 30),
+        ("帆布鞋 · 蓝", "2-1", "pic 2\nserves CN\nelsewhere ask", 28),
+        ("帆布鞋 · 红 · 含运费 6 USDC", "1-2", "pic 1\nserves JP KR\npostage 6\nelsewhere ask", 36),
+        ("帆布鞋 · 蓝 · 含运费 6 USDC", "2-2", "pic 2\nserves JP KR\npostage 6\nelsewhere ask", 34),
+    ];
+    let mut posted = Vec::new();
+    for (title, part, more, usdc) in first {
+        posted.push(post_listing(&a, &one(ALPHA, title, part, all, more, usdc), 101));
+    }
+    post_listing(&b, &one(BETA, "帆布鞋 · 红", "1-1", all, "pic 1\nserves CN\nelsewhere ask", 30), 101);
+    set_latest(&a, 103);
+    set_latest(&b, 103);
+    srv.indexed(103, 103).await;
+    let id = id_of(&seller, "shoe0001");
+    let key = srv.pending_key(&id).await;
+    let (_, waiting, _) = srv.cli(&["review", "list", "--status", "pending"]);
+    assert_eq!(waiting.matches("shoe0001").count(), 1, "one review for all: {waiting}");
+    assert!(srv.cli(&["review", "pass", &key]).0);
+    wait("the item", || async { srv.item(&id).is_some() }).await;
+    let it = srv.item(&id).unwrap();
+    assert_eq!(
+        (
+            it["title"].as_str(),
+            it["price"].as_str(),
+            it["priceTo"].as_str(),
+            it["options"].clone(),
+            it["elsewhere"].as_str()
+        ),
+        (
+            Some("帆布鞋"),
+            Some("28"),
+            Some("36"),
+            json!([{"name": "颜色", "values": ["红", "蓝"]}]),
+            Some("ask")
+        ),
+        "{it}"
+    );
+    let ids = |it: &Value| -> Vec<String> { it["parts"].as_array().unwrap().iter().map(|p| p["id"].as_str().unwrap().to_string()).collect() };
+    assert_eq!(ids(&it), ["1-1", "2-1", "1-2", "2-2"]);
+    let part = |it: &Value, id: &str| it["parts"].as_array().unwrap().iter().find(|p| p["id"] == id).cloned().unwrap();
+    let p = part(&it, "1-2");
+    assert_eq!(
+        (
+            p["price"].as_str(),
+            p["freight"].clone(),
+            p["pic"].as_u64(),
+            p["option"].as_str(),
+            p["listings"].as_array().unwrap().len()
+        ),
+        (Some("36"), json!({"serves": ["JP", "KR"], "postage": "6"}), Some(1), Some("1"), 1),
+        "{p}"
+    );
+    assert_eq!(part(&it, "1-1")["listings"].as_array().unwrap().len(), 2, "on both chains");
+    assert_eq!(it["phases"][0]["price"], "28", "shown by the lowest price");
+
+    // A new price for one combination: on sale at once, no new review, the others untouched.
+    post_listing(&a, &one(ALPHA, "帆布鞋 · 蓝", "2-1", all, "pic 2\nserves CN\nelsewhere ask", 25), 104);
+    set_latest(&a, 107);
+    wait("the new price", || async { srv.item(&id).is_some_and(|i| i["price"] == "25") }).await;
+    assert_eq!(ids(&srv.item(&id).unwrap()).len(), 4);
+    assert!(srv.cli(&["review", "list", "--status", "pending"]).1.trim().is_empty());
+
+    // Orders count by combination; the order carries the variant's words and its picture.
+    let inst = format!("0x{}", "d4".repeat(20));
+    open_order(&a, &inst, &seller, &posted[3].terms_hash, 34_000_000, 108, true);
+    set_latest(&a, 111);
+    wait("the order", || async { srv.item(&id).is_some_and(|i| i["opened"] == 1) }).await;
+    let o = srv.get(&format!("/api/orders?order={inst}")).await.1["orders"][0].clone();
+    assert_eq!(
+        (o["title"].as_str(), o["image"].as_str(), o["item"].as_str()),
+        (Some("帆布鞋 · 蓝 · 含运费 6 USDC"), Some(blue.as_str()), Some(id.as_str())),
+        "{o}"
+    );
+    let put = |body: Value| {
+        let (http, url, token) = (srv.http.clone(), format!("{}/api/me/stock", srv.base), token.clone());
+        async move {
+            let r = http.put(url).bearer_auth(token).json(&body).send().await.unwrap();
+            (r.status().as_u16(), r.json::<Value>().await.unwrap_or(Value::Null))
+        }
+    };
+    let linked = srv
+        .http
+        .put(format!("{}/api/me/sellers/{seller}", srv.base))
+        .bearer_auth(&token)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(linked.status(), 200);
+    assert_eq!(put(json!({"item": id, "left": 5})).await.0, 400, "which variant");
+    assert_eq!(put(json!({"item": id, "option": "3", "left": 5})).await.0, 404);
+    let (st, v) = put(json!({"item": id, "option": "2", "left": 5})).await;
+    assert_eq!((st, v["opened"].as_u64()), (200, Some(1)), "both freight tiers of the blue one: {v}");
+
+    // The newest posting on the chain says what is offered: red alone, without tiers.
+    post_listing(&a, &one(ALPHA, "帆布鞋 · 红", "1-1", "1-1", "pic 1\nserves CN", 31), 112);
+    set_latest(&a, 115);
+    wait("what was dropped", || async {
+        srv.item(&id).is_some_and(|i| i["parts"].as_array().is_some_and(|p| p.len() == 1))
+    })
+    .await;
+    let it = srv.item(&id).unwrap();
+    assert_eq!(
+        (it["price"].as_str(), it["elsewhere"].as_str(), it["opened"].as_u64()),
+        (Some("31"), Some("no"), Some(1)),
+        "{it}"
+    );
+    let (_, l) = srv.get(&format!("/api/seller/{seller}/listings")).await;
+    assert_eq!(l.as_array().unwrap().iter().filter(|x| x["onSale"] == true).count(), 2, "one on each chain");
+    assert!(l[0]["expiry"].is_string() && l[0]["itemTitle"] == "帆布鞋");
 }
 
 /// A node behind the log index (spec §4.1): an order's code is read at the block being settled,

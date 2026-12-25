@@ -1021,6 +1021,16 @@ async fn account_tool(site: &Site, name: &str, args: &Map<String, Value>) -> Res
 const POSTED: &str = "0xca08031897382908b25024f5c37159ed851efd7da524f9c97c2c18aded6a0c50";
 const CHECKS: [&str; 9] = ["posted", "doc", "terms", "fields", "text", "block", "images", "live", "fund"];
 
+/// The title the catalog shows for a goods text: the item's own, when the text is for one of
+/// its combinations.
+fn shown_title(goods: &str, first: &str) -> String {
+    listing::market_block(goods)
+        .ok()
+        .and_then(|b| b.part)
+        .map(|p| p.title)
+        .unwrap_or_else(|| first.to_string())
+}
+
 /// One JSON-RPC call to one node.
 async fn rpc(http: &reqwest::Client, url: &str, method: &str, params: Value) -> Option<Value> {
     let body = json!({"jsonrpc": "2.0", "id": 1, "method": method, "params": params});
@@ -1236,9 +1246,9 @@ async fn verify_item(site: &Site, args: &Map<String, Value>) -> Result<Value, Fa
     rep.put("fields", Some(fields_ok), None);
     let goods = t.get("goods_md").and_then(Value::as_str);
     let split = goods.map(listing::split_goods);
-    let text_ok = split
-        .as_ref()
-        .is_some_and(|(title, desc, _)| it["title"].as_str() == Some(title) && it["description"].as_str() == Some(desc));
+    let text_ok = split.as_ref().is_some_and(|(title, desc, _)| {
+        shown_title(goods.unwrap_or_default(), title) == it["title"].as_str().unwrap_or_default() && it["description"].as_str() == Some(desc)
+    });
     rep.put("text", Some(text_ok), None);
     // Category, delivery kind, origin, source and promised proofs as the market block says:
     // goods sent from somewhere or bought for the buyer are a parcel, anything else digital.
