@@ -23,7 +23,7 @@
 ## 代购
 - ../data/agents.json：代购名单（akhuzan.market.agents/1）。每位代购接哪些平台、怎么加价、交付哪些凭证、做国内代购还是跨境代购、寄往哪里；页面是 agent.html?a=<账号>。
 - 每位代购另有加价比例（fee）、运费表（rates）、禁寄物品（banned，由代购填写）、是否暂停接单（paused）与通常多久回复（reply）。
-- 买家把别的平台的商品链接发给代购（POST /api/requests，须登录或带代理令牌），代购在 Eravon 里发一条报价；../api/quotes?ref=<请求编号> 读报价与付款链接。
+- 买家把别的平台的商品链接发给代购（POST /api/requests，须登录或带代理令牌）；没有链接的写几个字或附图片，由代购找到商品并写明来源；代购在 Eravon 里发一条报价；../api/quotes?ref=<请求编号> 读报价与付款链接。
 - 寄往海外的多件商品：每件一张货款单（写明运价与免费仓储天数，签收后放款），入库后合成包裹（POST /api/parcels），再按写明的运价开一张运费单。GET /api/buying 读账号名下代购订单的进度与包裹。
 - ../data/stops.json：停用名单。
 

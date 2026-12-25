@@ -22,7 +22,7 @@ The storefront of The Akhuzan Covenant Guild. Buy and sell in USDC on Ethereum (
 ## Buying agents
 - ../data/agents.json: the agent list (akhuzan.market.agents/1). For each agent: the platforms it takes, how it marks up, the proofs it hands over, whether it buys for delivery inside China or across the border, and where it sends; its page is agent.html?a=<account>.
 - Each agent also gives its markup (fee), freight rates (rates), restricted items (banned, written by the agent), whether it is pausing (paused) and how soon it usually replies (reply).
-- A buyer sends links of goods on other platforms to agents (POST /api/requests, signed in or with an agent token); an agent publishes a quote in Eravon; ../api/quotes?ref=<request reference> reads the quotes and their payment links.
+- A buyer sends links of goods on other platforms to agents (POST /api/requests, signed in or with an agent token); something without a link is described in words or pictures, and the agent finds it and names the source; an agent publishes a quote in Eravon; ../api/quotes?ref=<request reference> reads the quotes and their payment links.
 - Several items sent abroad: one goods quote each (stating the freight rate and the days of free storage, released on delivery), packed into a parcel once in the warehouse (POST /api/parcels), then one freight quote at the stated rate. GET /api/buying reads the progress of the account’s buying orders and their parcels.
 - ../data/stops.json: the stop list.
 

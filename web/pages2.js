@@ -2124,7 +2124,7 @@
     function applyStage() {
       const st = stageSel.value, fr = st === 'freight';
       kindLab.hidden = kindSel.hidden = true; kindSel.value = fr ? 'own' : 'buy';
-      srcMore.hidden = false; linkField.hidden = true; priceField.hidden = fr;
+      srcMore.hidden = false; linkField.hidden = !!parcel || !asked.some((l, i) => chosen.has(i) && !l.url); priceField.hidden = fr;
       freightF.hidden = weightF.hidden = st !== 'all'; dutyF.hidden = st === 'goods';
       goodsF.hidden = stageHint.hidden = st !== 'goods'; parcelF.hidden = !fr; $('#fw-stage').hidden = fr;
       if (fr) { $('#f-cat').value = 'services/shipping'; paintCharge(true); $$('input', proofBox).forEach(i => { i.checked = i.value === 'waybill'; }); }

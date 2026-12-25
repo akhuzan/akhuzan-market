@@ -1,6 +1,6 @@
 /* 界面毛边检查：在页面里跑，交回一张单子。文字被框切掉、同一行里高低不齐、元素彼此压住、伸出屏幕。 */
 (() => {
-  const out = [], vis = e => { const r = e.getBoundingClientRect(), c = getComputedStyle(e); return r.width > 1 && r.height > 1 && c.visibility !== 'hidden' && c.opacity !== '0' && !e.closest('[hidden],.sk,.skl,.sheet .x'); };
+  const out = [], vis = e => { const r = e.getBoundingClientRect(), c = getComputedStyle(e); return r.width > 1 && r.height > 1 && c.visibility !== 'hidden' && c.opacity !== '0' && e.checkVisibility() && !e.closest('[hidden],.sk,.skl,.sheet .x'); };
   const name = e => (e.id ? '#' + e.id : e.tagName.toLowerCase() + (typeof e.className === 'string' && e.className ? '.' + e.className.trim().split(/\s+/).join('.') : '')) + ' 「' + (e.value || e.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 24) + '」';
   const root = document.querySelector('.sheet') || document.body, all = [...root.querySelectorAll('*')].filter(vis);
   /* 1 文字比框高或比框宽，又不是有意省略、可滚动的 */
@@ -21,7 +21,7 @@
   }
   /* 5 有边框或底色的小块：文字贴着边，左右留白差得多 */
   for (const e of all) {
-    if (!e.matches('button,.tag,.addr,.gchip,.chip,.btn,.pk,.lim,.plattag') || e.querySelector('input,svg,img')) continue; const c = getComputedStyle(e);
+    if (!e.matches('button,.tag,.addr,.gchip,.chip,.btn,.pk,.lim,.plattag') || e.matches('.ptile,.ag') || e.querySelector('input,svg,img')) continue; const c = getComputedStyle(e);
     if (c.backgroundColor === 'rgba(0, 0, 0, 0)' && c.borderTopWidth === '0px') continue; const t = document.createRange(); t.selectNodeContents(e); const a = t.getBoundingClientRect(), b = e.getBoundingClientRect(), l = a.left - b.left, r = b.right - a.right;
     if (a.width > 4 && (Math.min(l, r) < 4 || Math.abs(l - r) > 7) && b.width - a.width < 60) out.push(`贴边 ${name(e)} 左 ${l.toFixed(0)} 右 ${r.toFixed(0)}`);
   }

@@ -5,21 +5,21 @@
   const A = window.AM;
   const { $, $$, el, icon, ICON, S, LANG, store, sheetOf, toast, api, num } = A;
   const T = A.words({ en: {
-    where: 'Where should it go?', change: 'Change', pick: 'Choose your country', all: 'All countries and regions', any: 'All agents', find: 'Search countries and regions', none: 'No such country or region.',
-    agents: n => n === 1 ? '1 agent' : `${n} agents`, no: 'No agent yet', to: c => `Ships to ${c}`, home: 'Within China', noneT: c => `No agent ships to ${c} yet`, noneS: 'Leave your request here and you will be notified once one does.',
+    where: 'Where should it go?', pick: 'Choose your country', all: 'All countries and regions', any: 'All agents', find: 'Search countries and regions', none: 'No such country or region.',
+    agents: n => n === 1 ? '1 agent' : `${n} agents`, no: 'No agent yet', home: 'Within China', noneT: c => `No agent ships to ${c} yet`, noneS: 'Leave your request here and you will be notified once one does.',
     want: 'Notify me', wanted: 'You are on the list. You will be notified once an agent ships there.', unwant: 'Leave the list', wantN: n => `${n} waiting`, waitN: n => `${n} buyers waiting`,
     r: { top: 'Common', la: 'Latin America', me: 'Middle East', af: 'Africa', as: 'Asia', eu: 'Europe', na: 'North America', oc: 'Oceania' },
     kg: v => `about ${v} USDC for 1 kg`, freight: 'Freight', time: 'Transit', noRate: 'Asked in the quote',
     appT: 'Install Eravon', appS: 'Paying and confirming receipt happen in Eravon. Until you have the goods, your money stays in the order’s own contract.', app: [['Download Eravon', 'Android 11 or later.'], ['Install it', 'Open the downloaded file. If the phone asks, allow this browser to install apps.'], ['Create a wallet', 'Open Eravon, choose a passcode, then add USDC to the address under Receive.'], ['Come back here', 'Return to this page and go on. Your place is kept.']],
-    dl: mb => `Download for Android · ${mb} MB`, sha: 'File check (SHA-256)', have: 'Already installed', pay: 'Open Eravon', nothing: 'Eravon did not open. Please install it first, then come back to this page.', dlAgain: 'Download again', dling: 'Downloading. Open the file from the notification bar when it is done.',
+    dl: mb => `Download for Android · ${mb} MB`, sha: 'File check (SHA-256)', pay: 'Open Eravon', nothing: 'Eravon did not open. Please install it first, then come back to this page.', dling: 'Downloading. Open the file from the notification bar when it is done.',
   }, zh: {
-    where: '寄到哪里？', change: '更换', pick: '选择国家或地区', all: '全部国家和地区', any: '全部代购', find: '搜索国家或地区', none: '没有这个国家或地区。',
-    agents: n => `${n} 位代购`, no: '暂无代购', to: c => `寄往${c}`, home: '中国境内', noneT: c => `暂无代购寄往${c}`, noneS: '登记后，有代购可以寄到时会通知你。',
+    where: '寄到哪里？', pick: '选择国家或地区', all: '全部国家和地区', any: '全部代购', find: '搜索国家或地区', none: '没有这个国家或地区。',
+    agents: n => `${n} 位代购`, no: '暂无代购', home: '中国境内', noneT: c => `暂无代购寄往${c}`, noneS: '登记后，有代购可以寄到时会通知你。',
     want: '有代购时通知我', wanted: '已登记。有代购可以寄到时会通知你。', unwant: '取消登记', wantN: n => `${n} 人在等`, waitN: n => `${n} 位买家在等`,
     r: { top: '常用', la: '拉丁美洲', me: '中东', af: '非洲', as: '亚洲', eu: '欧洲', na: '北美', oc: '大洋洲' },
     kg: v => `1 kg 约 ${v} USDC`, freight: '国际运费', time: '时效', noRate: '以报价为准',
     appT: '安装 Eravon', appS: '付款与确认收货都在 Eravon 中进行。收到商品之前，货款一直在该订单的合约里。', app: [['下载 Eravon', '需要安卓 11 或更高版本。'], ['安装', '打开下载的文件。手机询问时，允许本浏览器安装应用。'], ['创建钱包', '打开 Eravon，设置口令，再把 USDC 转入「收款」里的地址。'], ['回到本页', '继续刚才的操作，进度会保留。']],
-    dl: mb => `下载安卓版 · ${mb} MB`, sha: '文件校验（SHA-256）', have: '已经安装', pay: '打开 Eravon', nothing: '未能打开 Eravon。请先安装，再回到本页。', dlAgain: '重新下载', dling: '正在下载。完成后，从通知栏打开该文件。',
+    dl: mb => `下载安卓版 · ${mb} MB`, sha: '文件校验（SHA-256）', pay: '打开 Eravon', nothing: '未能打开 Eravon。请先安装，再回到本页。', dling: '正在下载。完成后，从通知栏打开该文件。',
   } }, 'places');
 
   /* 各洲的国家与地区（ISO 3166-1）。没有常住居民的几处不列 */
@@ -32,7 +32,14 @@
     na: 'CA GL PM US', oc: 'AS AU CC CK CX FJ FM GU KI MH MP NC NF NR NU NZ PF PG PN PW SB TK TO TV VU WF WS',
   };
   for (const k of Object.keys(REG)) REG[k] = REG[k].split(' ');
-  const COMMON = ['VE', 'AR', 'NG', 'TR', 'LB', 'EG', 'BO', 'CU', 'PK', 'SY', 'GH', 'ZW', 'MX', 'BR', 'US', 'DE', 'FR', 'ES', 'JP', 'AU'];
+/* 每种语言先列说这种语言的国家与地区，之后才是其他的；洲的先后也照这个意思排 */
+  const SPOKEN = {
+    zh: 'CN HK TW MO SG MY', en: 'US GB CA AU NG GH KE ZA ZW PH IN PK NZ IE UG ZM JM TT',
+    es: 'VE AR MX CO PE CL EC BO CU DO GT HN SV NI CR PA PY UY ES PR GQ', ar: 'EG SY LB IQ JO YE SD DZ MA TN LY SA AE KW QA BH OM PS MR',
+    fr: 'FR CI SN CM CD HT MA DZ TN ML BF BJ TG GN NE GA CG MG TD BE CH CA LU',
+  }[LANG].split(' ');
+  const REGS = { zh: 'as eu na oc la me af', en: 'na eu af as oc la me', es: 'la eu na as af me oc', ar: 'me af eu as na la oc', fr: 'af eu na la me as oc' }[LANG].split(' ');
+  const COMMON = 'VE AR NG TR LB EG BO PK GH MX BR US DE FR ES JP AU'.split(' ');
   const known = new Set(Object.values(REG).flat());
   /* 国旗用系统自带的表情字；没有旗形的系统（Windows）显示成两个字母，照样认得出 */
   const flag = cc => el('span', { class: 'flag', 'aria-hidden': 'true' }, cc === 'CN' || /^[A-Z]{2}$/.test(cc) ? String.fromCodePoint(...[...cc].map(c => 0x1f1a5 + c.charCodeAt(0))) : '');
@@ -58,10 +65,12 @@
   /* 一格：旗、名字、有几位代购。small 是另写的一行小字 */
   const tile = (cc, n, on, onpick, small) => el('button', { type: 'button', class: 'ptile' + (on ? ' on' : '') + (n ? '' : ' none'), 'data-cc': cc, 'aria-pressed': !!on, onclick: () => onpick(cc) }, flag(cc), el('span', {}, el('b', {}, nameOf(cc)), small === null ? null : el('small', {}, small || (n ? T.agents(n) : T.no))));
   const byName = l => l.slice().sort((a, b) => nameOf(a).localeCompare(nameOf(b), A.SORT));
-  /* 常用一栏：自己所在的、有代购的（多的在前），不够再补几个 */
+  /* 常用一栏：已选的在最前；然后是说这种语言的（自己所在的先，有代购的先），再是其他有代购的，不够再补几个。
+     「中国境内」只有中文版列在这里面 */
   function common(n) {
-    const m = serving(), g = guess(), top = [...m.keys()].filter(c => c !== 'CN').sort((a, b) => m.get(b) - m.get(a) || nameOf(a).localeCompare(nameOf(b), A.SORT));
-    return [...new Set([place.get(), g, ...top, ...COMMON].filter(c => c && c !== 'CN'))].slice(0, n);
+    const m = serving(), g = guess(), more = (a, b) => (m.get(b) || 0) - (m.get(a) || 0), own = SPOKEN.slice().sort(more);
+    const rest = [...m.keys()].filter(c => !SPOKEN.includes(c)).sort((a, b) => more(a, b) || nameOf(a).localeCompare(nameOf(b), A.SORT));
+    return [...new Set([place.get(), SPOKEN.includes(g) ? g : '', ...own, g, ...rest, ...COMMON].filter(c => c && (c !== 'CN' || LANG === 'zh')))].slice(0, n);
   }
 
   /* 选国家的弹层：搜索、按洲翻、一格一国。value 是已选的（multi 时是一组），home 为真时有「中国境内」，notes 给每格另写的小字 */
@@ -75,10 +84,11 @@
     const words = new Map(A.places().countries.map(o => [o.v, o.k]));
     function draw() {
       const k = q.value.trim().toLowerCase();
-      tabs.replaceChildren(...['top', 'la', 'me', 'af', 'as', 'eu', 'na', 'oc'].map(r => el('button', { type: 'button', role: 'tab', class: 'chip' + (!k && r === reg ? ' on' : ''), 'aria-selected': !k && r === reg, 'data-r': r, onclick: () => { reg = r; q.value = ''; draw(); } }, T.r[r])));
+      tabs.replaceChildren(...['top', ...REGS].map(r => el('button', { type: 'button', role: 'tab', class: 'chip' + (!k && r === reg ? ' on' : ''), 'aria-selected': !k && r === reg, 'data-r': r, onclick: () => { reg = r; q.value = ''; draw(); } }, T.r[r])));
       let l = k ? byName([...known].filter(c => (words.get(c) || c.toLowerCase()).includes(k))) : reg === 'top' ? common(17) : byName(REG[reg]);
       if (multi && !k && reg === 'top') l = [...new Set([...cur(), ...l])];
-      if (home && ((!k && reg === 'top') || (k && (T.home + ' china 中国 cn').toLowerCase().includes(k)))) l = ['CN', ...l];
+      if (home && ((!k && reg === 'top') || (k && (T.home + ' china 中国 cn').toLowerCase().includes(k)))) l = ['CN', ...l.filter(c => c !== 'CN')];
+      if (!home) l = l.filter(c => c !== 'CN');
       grid.replaceChildren(...(l.length ? l.map(c => tile(c, m.get(c) || 0, has(c), choose, notes ? notes(c) : undefined)) : [el('div', { class: 'empty-s' }, T.none)]));
     }
     q.addEventListener('input', draw);
@@ -95,6 +105,16 @@
     const paint = () => { const v = value(); b.replaceChildren(v ? flag(v) : el('span', { class: 'flag globe', html: ICON.globe || ICON.grid }), el('span', { class: 'pn' }, v ? nameOf(v) : any || T.pick), icon('down', 14)); b.dataset.v = v || ''; };
     b.onclick = () => openPicker({ value, home, onpick: c => { onpick(c); paint(); } });
     paint(); b.paint = paint; return b;
+  }
+
+  /* 首页最上面一行：这台设备用的是本站有的另一种语言时，用那种语言问一句；选过语言、或关掉过，就不再问 */
+  const SAY = { zh: ['本站有中文版', '切换'], en: ['This site is available in English', 'Switch'], es: ['Este sitio está en español', 'Cambiar'], ar: ['هذا الموقع متاح بالعربية', 'تغيير'], fr: ['Ce site existe en français', 'Changer'] };
+  function langOffer() {
+    if (store.get('lang', '')) return null;
+    const l = (navigator.languages || []).map(x => x.split('-')[0]).find(x => SAY[x]); if (!l || l === LANG) return null;
+    const a = $(`.langsw nav a[lang="${l}"]`); if (!a) return null;
+    const box = el('div', { class: 'previewnote langoffer', lang: l, dir: l === 'ar' ? 'rtl' : 'ltr' }, el('span', {}, SAY[l][0]), el('span', { class: 'lo' }, el('a', { class: 'btn sm', href: a.getAttribute('href'), onclick: () => store.set('lang', l) }, SAY[l][1]), el('button', { type: 'button', class: 'mini', 'aria-label': S.close, html: ICON.x, onclick: () => { store.set('lang', LANG); box.remove(); } })));
+    return box;
   }
 
   /* 首页：寄到哪里。选好就去看能寄到那里的代购 */
@@ -155,5 +175,5 @@
       installSheet(a.getAttribute('href'), !!store.get('eravonHere', 0)); }, 1800);
   });
 
-  A.pl = { T, place, openPicker, placeBtn, homeEntry, flag, nameOf, serving, waiting, wantBox, shipRows, tile, guess, known, APK, dlKey, installSheet, rateP, get cnyUsd() { return rate; } };
+  A.pl = { T, langOffer, place, openPicker, placeBtn, homeEntry, flag, nameOf, serving, waiting, wantBox, shipRows, tile, guess, known, APK, dlKey, installSheet, rateP, get cnyUsd() { return rate; } };
 })();

@@ -25,7 +25,7 @@ try {
   step('代购：加价写成数字，不写补充说明也能提交；通过后填运费表与禁寄物品');
   await A.go('/seller-agent.html', `!!document.querySelector('#ag-fee')`);
   ok((await A.text('#sagent')).includes('暂无请求'), '还没有请求');
-  await A.ev(`(() => { const b = document.getElementById('sagent'); b.querySelector('input[value=jd]').click(); b.querySelector('input[value=taobao]').click(); document.getElementById('ag-abroad').click(); b.querySelector('#ag-dests input[value=JP]').click(); b.querySelector('#ag-dests input[value=US]').click(); })()`);
+  await A.ev(`(() => { const b = document.getElementById('sagent'); b.querySelector('input[value=jd]').click(); b.querySelector('input[value=taobao]').click(); document.getElementById('ag-abroad').click(); })()`); await A.pick('#ag-adddest', 'JP', 'US');
   await A.press('#sagent .form .btn.primary', '提交声明'); await A.has('#sagent .err.on', '尚未填写加价');
   await A.set({ '#ag-fee': '8', '#ag-min': '20', '#ag-cap': '3000' }); await A.press('#sagent .form .btn.primary', '提交声明');
   await A.has('#sagent', '待审核'); let key = null; for (let i = 0; i < 40 && !key; i++) { key = ((await A.api('GET', '/me')).body.agent || {}).key || null; if (!key) await sleep(250); } env.cli('agent', 'pass', key);
@@ -52,10 +52,10 @@ try {
   await B.until('两件', `document.querySelectorAll('.reqitem').length === 2`);
   await B.set({ '#rq-spec-0': '黑色 256GB', '#rq-qty-0': '1', '#rq-price-0': '1000', '#rq-spec-1': '樱花款，大号', '#rq-qty-1': '2', '#rq-price-1': '89.5' });
   await B.has('#rq-sum', '商品合计约 1,179 元');
-  await B.set({ '#rq-dest': 'JP' }); await B.until('代购卡', `!!document.querySelector('#request .ag')`);
+  await B.pick('#rq-dest', 'JP'); await B.until('代购卡', `!!document.querySelector('#request .ag')`);
   await B.set({ '#rq-weight': '1.2', '#rq-city': '大阪' });
-  await B.has('#request .agest', '约 1,273.32 元'); await B.has('#request .agest', '约 21 USDC');
-  await B.set({ '#rq-price-0': '2900' }); await B.has('#request .ag', '超出该代购每单上限'); await B.set({ '#rq-price-0': '1000' });
+  await B.has('#request .agest', '约 1,279 元'); await B.has('#request .agest', '约 21 USDC');
+  await B.set({ '#rq-price-0': '3100' }); await B.has('#request .ag', '超出该代购每单上限'); await B.set({ '#rq-price-0': '1000' });
   await B.ev(`(async () => { const cv = document.createElement('canvas'); cv.width = 900; cv.height = 1400; const x = cv.getContext('2d'); x.fillStyle = '#e9f0ec'; x.fillRect(0, 0, 900, 1400); x.fillStyle = '#2c6a53'; x.font = '90px sans-serif'; x.fillText('SKU 256GB', 180, 700); const b = await new Promise(r => cv.toBlob(r, 'image/png')), dt = new DataTransfer(); dt.items.add(new File([b], 's.png', { type: 'image/png' })); const f = document.querySelector('.reqitem .addshot input'); f.files = dt.files; f.dispatchEvent(new Event('change')); })()`);
   await B.until('截图缩略图', `document.querySelectorAll('.reqitem .bshot img').length === 1`);
   await B.click('#request .ag .banlink'); await B.has('.sheet', '禁寄物品 · 日本'); await B.has('.sheet', '单独的锂电池'); await B.shot('b1-ban'); await B.click('.sheet .x'); await B.until('弹层收起', `!document.querySelector('.mask')`);
@@ -144,7 +144,7 @@ try {
   ok(!env.cli('review', 'list', '--status', 'pending').includes('京东'), '报价不进待审清单');
   step('再买一次：带着原来的商品、规格、数量、收货地与代购');
   await B.go('/orders.html', `!!document.querySelector('[data-again="${orders[1].order}"]')`); await B.click(`[data-again="${orders[1].order}"]`); await B.until('请求页', `!!document.querySelector('#rq-spec-0') && !!document.querySelector('#request .ag.on')`);
-  ok((await B.ev(`[document.querySelectorAll('.reqitem').length, document.getElementById('rq-spec-0').value, document.getElementById('rq-qty-0').value, document.getElementById('rq-dest').value].join('|')`)) === '1|樱花款，大号|2|JP', '只带这一张单的商品');
+  ok((await B.ev(`[document.querySelectorAll('.reqitem').length, document.getElementById('rq-spec-0').value, document.getElementById('rq-qty-0').value, document.getElementById('rq-dest').dataset.v].join('|')`)) === '1|樱花款，大号|2|JP', '只带这一张单的商品');
 
   step('手机上滚动：底栏贴着屏幕底，顶栏贴着屏幕顶');
   await B.cdp('Emulation.setDeviceMetricsOverride', { width: 375, height: 700, deviceScaleFactor: 2, mobile: true }); await B.cdp('Emulation.setTouchEmulationEnabled', { enabled: true }); await B.go('/orders.html', `document.querySelectorAll('.otrack').length === 3`);
@@ -153,12 +153,12 @@ try {
   ok(seen.every(v => v.split(',').slice(1).join() === '0,0') && new Set(seen.map(v => v.split(',')[0])).size > 2, '拉到哪里两栏都不动：' + seen.join(' | ')); await B.cdp('Emulation.setTouchEmulationEnabled', { enabled: false }); await B.cdp('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
   step('英文与代购页');
   await B.go('/en/parcels.html', `!!document.querySelector('.optabs')`); await B.has('#parcels', 'Closed 1'); await B.go('/en/agent.html?a=' + agent, `!!document.querySelector('.svc')`); await B.has('#agentpage', '8% markup, at least ¥20 an order'); await B.has('#agentpage', 'first 0.5 kg 12 USDC'); await B.shot('b9-agent-en'); await B.go('/agent.html?a=' + agent, `!!document.querySelector('.svc')`); await B.shot('b9-agent', 375, 760);
-  await B.go('/start.html', `!!document.querySelector('.guide')`); await B.has('main', '准备 USDC 与少量 ETH');
+  await B.go('/start.html', `!!document.querySelector('.guide')`); await B.has('main', '准备 USDC');
   step('停掉卖家地址：报价不能再付，名单里没有了');
   env.cli('stop', 'add', SELLER, '--note', '验收'); await B.go('/messages.html#c=' + conv); await B.has('.log', '该代购已停用 · 不能付款', 30); await B.go('/agents.html', `!!document.querySelector('#agentspage .empty')`); ok(true, '停用生效');
   ok(!A.errs.length && !B.errs.length, '页面没有报错 ' + J([A.errs, B.errs]));
   step('退出登录：没发的请求清掉');
-  await B.ev(`AM.draft.set('req', { link: 'https://item.jd.com/1.html', platform: 'jd' })`); await B.go('/request.html', `!!document.querySelector('#rq-dest')`); await B.ev(`AM.logout()`); await B.until('已清', `!sessionStorage.getItem('am.req') && !sessionStorage.getItem('am.quote') && !localStorage.getItem('am.session')`); await B.go('/request.html', `!document.querySelector('#rq-dest') && !!document.querySelector('#request .paste')`); ok(true, '下一位打开是空的');
+  await B.ev(`AM.draft.set('req', { link: 'https://item.jd.com/1.html', platform: 'jd' })`); await B.go('/request.html', `!!document.querySelector('#rq-dest')`); await B.ev(`AM.logout()`); await B.until('已清', `!sessionStorage.getItem('am.req') && !sessionStorage.getItem('am.quote') && !localStorage.getItem('am.session')`); await B.go('/request.html', `!document.querySelector('.reqitem') && !!document.querySelector('#request .paste')`); ok(true, '下一位打开是空的');
 
   console.log('\n代购链路全检通过'); code = 0;
 } catch (e) { console.error(String(e && e.stack || e)); } finally { kill(); env.stop(); process.exit(code); }

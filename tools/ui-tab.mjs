@@ -46,7 +46,9 @@ export function browser(SITE, SHOTS) {
     const pack = async () => { const d = (await packs())[0].doc.drafts[0], src = [...d.description.matchAll(/^source (\S+) (\S+)$/gm)].map(m => ({ platform: m[1], url: m[2] })); return src.length ? { ...d, source: { ...src[0], ...(src.length > 1 ? { more: src.slice(1) } : {}) } } : d; };
     /* 放几张图：页面里现画的 */
     const addImages = async colors => { const was = await ev(`document.querySelectorAll('#drop .thumb').length`); await ev(`(async () => { const dt = new DataTransfer(); for (const c of ${J(colors)}) { const v = document.createElement('canvas'); v.width = 600; v.height = 800; const x = v.getContext('2d'); x.fillStyle = c; x.fillRect(0, 0, 600, 800); x.fillStyle = 'rgba(255,255,255,.8)'; x.fillRect(150, 300, 300, 200); dt.items.add(new File([await new Promise(r => v.toBlob(r, 'image/png'))], c.slice(1) + '.png', { type: 'image/png' })); } const f = document.getElementById('f-img'); f.files = dt.files; f.onchange(); })()`); await until('图片', `document.querySelectorAll('#drop .thumb').length === ${was + colors.length}`); };
-    return { cdp, ev, until, text, has, click, press, set, go, shot, api, signUp, pack, packs, addImages, errs };
+    /* 选国家：点开那枚按钮，按两位码搜到那一格点下；multi 时选完关掉 */
+    const pick = async (key, ...ccs) => { await click(key); await until('选国家', `!!document.querySelector('.ppick')`); for (const cc of ccs) { await set({ '#pl-q': cc.toLowerCase() }); await until('这一格 ' + cc, `!!document.querySelector('.ppick [data-cc="${cc}"]')`); await click(`.ppick [data-cc="${cc}"]`); } if (await ev(`!!document.querySelector('.ppick') && !!document.querySelector('.sheet footer .btn.primary')`)) await click('.sheet footer .btn.primary'); await until('选好', `!document.querySelector('.mask')`); };
+    return { pick, cdp, ev, until, text, has, click, press, set, go, shot, api, signUp, pack, packs, addImages, errs };
   }
   return { tab, rough, kill: () => chrome.kill() };
 }

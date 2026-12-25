@@ -1,5 +1,5 @@
 //! What reminders and the Telegram bot say in the languages the shop side is not written in
-//! (spec §5.10). Only what a buyer hears: a reminder about a shop goes out in English.
+//! (spec §5.6). Only what a buyer hears: a reminder about a shop goes out in English.
 
 /// A buyer's reminder in Spanish, Arabic or French; None for any other kind or language.
 pub fn buyer(kind: &str, lang: &str) -> Option<&'static str> {

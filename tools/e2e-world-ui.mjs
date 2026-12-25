@@ -1,0 +1,64 @@
+#!/usr/bin/env node
+// 验收：任何国家的人拿着稳定币从中国买东西，走到付款为止。环境同 tools/e2e-buying-ui.mjs（本机模拟链加一台临时服务器），不联网。
+//
+//   node tools/e2e-world-ui.mjs [--bin <akhuzan-market>] [--shots <存截图的目录>]
+//
+// 首页选国家 → 没有代购时登记等候 → 代购加上这个国家，等的人清掉 → 只列能寄到的代购，写每千克运费与时效
+// 没有链接的请求（文字或图片）→ 到手总价 → 代购填上找到的来源链接报价 → 买家付款
+// 安卓：没装 Eravon 时点付款出安装说明，装好回来同一枚键接着付；五种语言各页打得开、排得对
+import { join } from 'node:path';
+import { start, REPO, SELLER } from './buying-env.mjs';
+import { browser, step, ok } from './ui-tab.mjs';
+const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
+const SHOTS = arg('--shots'), J = JSON.stringify, sleep = ms => new Promise(r => setTimeout(r, ms));
+const env = await start({ port: 20000 + process.pid % 20000, bin: arg('--bin', join(REPO, 'target/debug/akhuzan-market')) }), { tab, kill } = browser(env.site, SHOTS);
+let code = 1;
+/* 模拟链上没有人民币的价源：给页面读到的实时读数里补上一条 */
+const RATE = `(() => { const f = window.fetch; window.fetch = async (u, o) => { const r = await f(u, o); if (!String(u).includes('api/chains/live')) return r; const j = await r.json(); j.chains.push({ chain: 1, cnyUsd: '0.15000000' }); return new Response(JSON.stringify(j), { status: 200, headers: { 'content-type': 'application/json' } }); }; })()`;
+try {
+  const A = await tab(), B = await tab();
+  const agent = await A.signUp({ nickname: '木棉代购' }); await B.signUp({ buyerNickname: 'María' }); await A.api('PUT', '/me/sellers/' + SELLER);
+  await B.cdp('Page.addScriptToEvaluateOnNewDocument', { source: RATE });
+  const declare = async to => { await A.api('PUT', '/me/agent', { platforms: ['jd', 'taobao'], fee: { bps: 800, min: '20' }, proofs: ['waybill'], home: true, ship: { to, channels: ['line'], merge: true, storage: 30 } }); env.cli('agent', 'pass', (await A.api('GET', '/me')).body.agent.key); };
+  const listed = f => A.until('名单更新', `fetch('/data/agents.json', { cache: 'no-store' }).then(r => r.json()).then(j => { const a = j.agents[0]; return !!a && (${f}); })`);
+  await declare(['JP']); await listed(`a.ship.to.includes('JP')`);
+
+  step('首页：选国家。委内瑞拉还没有代购，登记等候');
+  await B.go('/', `document.querySelectorAll('#whereto .ptile').length === 8`); await B.has('#whereto [data-cc=JP]', '1 位代购');
+  await B.pick('#allplaces', 'VE').catch(() => { }); await B.until('名单页', `location.search === '?to=VE' && !!document.querySelector('.wantbox #pl-want')`); await B.has('.wantbox', '暂无代购寄往委内瑞拉');
+  await B.click('#pl-want'); await B.has('.wantbox', '已登记'); await B.has('.wantbox', '1 人在等');
+
+  step('代购：选国家时看得到有几位买家在等；加上委内瑞拉，写运价');
+  await A.go('/seller-agent.html', `!!document.querySelector('#ag-adddest')`); await A.click('#ag-adddest'); await A.set({ '#pl-q': '委内' }); await A.has('.ppick [data-cc=VE]', '1 位买家在等'); await A.shot('w1-dests', 1280); await A.click('.sheet .x');
+  await declare(['JP', 'VE']); await A.api('PUT', '/me/agent/terms', { rates: [{ to: ['VE'], rate: { channel: 'line', first: 500, firstPrice: '16', step: 500, stepPrice: '7', volume: null }, days: [15, 28] }] }); await listed(`a.ship.to.includes('VE') && a.rates.length === 1`);
+  await B.go('/agents.html?to=VE', `!!document.querySelector('.ag')`); await B.has('.ag', '1 kg 约 23 USDC'); await B.has('.ag', '15 至 28 天'); ok((await B.ev(`document.getElementById('ag-to').innerText`)).includes('委内瑞拉'), '只列能寄到委内瑞拉的'); await B.shot('w2-agents'); await B.shot('w2-agents', 375, 760);
+
+  step('请求：没有链接，写几个字；到手总价照加价与运费表算');
+  await B.go('/request.html#describe', `!!document.querySelector('.reqitem')`); ok((await B.ev(`document.getElementById('rq-dest').dataset.v`)) === 'VE', '国家沿用刚才选的');
+  await B.click('#request .btn.lg'); await B.has('#request .err.on', '尚未说明要买什么');
+  await B.set({ '#rq-spec-0': '黑色双肩包，40 升', '#rq-qty-0': '2', '#rq-price-0': '100', '#rq-weight': '1.2' });
+  await B.has('#request .agest', '约 33 USDC'); await B.has('#request .agtotal', '约 63 USDC'); ok(true, '两件合成一张单：200 + 20 元 = 33 USDC，运费 30 USDC');
+  await B.shot('w3-request'); await B.shot('w3-request', 375, 760); await B.click('#request .ag'); await B.click('#request .btn.lg'); await B.until('进入会话', `/messages\\.html#c=\\d+/.test(location.href)`); await B.has('#messages .reqcard', '无链接'); await B.has('#messages .reqcard', '黑色双肩包，40 升 × 2');
+
+  step('代购：填上找到的来源链接报价；买家看到来源再付款');
+  await A.go('/seller-agent.html', `!!document.querySelector('[data-quote]')`); await A.click('[data-quote]'); await A.until('报价页', `!!document.querySelector('#fw-cover')`); await A.has('#sellform', '买家没有链接。请粘贴你找到的商品链接。');
+  await A.set({ '#f-cat': 'apparel/bags', '#f-price': '33', '#f-srcprice': '200' }); await A.click('#dl'); await A.until('没填链接不放行', `!!document.querySelector('.err.on[data-for=src]')`);
+  await A.set({ '#f-src': 'https://item.taobao.com/item.htm?id=99' }); const p = await A.pack(); ok(p.source.url.endsWith('id=99') && p.description.includes('黑色双肩包，40 升 × 2'), '标记块带来源链接，说明里带买家写的话');
+  env.chain.publish(p); await A.has('.pubwatch', '核对无误', 20); await A.go('/seller-agent.html', `!!document.querySelector('[data-quote]')`); await A.click('[data-quote]'); await A.has('#fw-cover', '已报价', 20); ok(true, '没有链接的那件也认得出已报过');
+  await B.until('报价卡', `!!document.querySelector('.quote a.btn.primary[href^="eravon://"]')`, 20); await B.has('.quote', '淘宝');
+
+  step('安卓：没装 Eravon，点付款出安装说明；装好回来接着付');
+  await B.cdp('Emulation.setUserAgentOverride', { userAgent: 'Mozilla/5.0 (Linux; Android 13; Pixel 6) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Mobile Safari/537.36' }); await B.cdp('Emulation.setFocusEmulationEnabled', { enabled: true });
+  const conv = await B.ev('location.hash'); await B.go('/es/messages.html' + conv, `!!document.querySelector('.quote a.btn.primary[href^="eravon://"]')`); const link = await B.ev(`document.querySelector('.quote a.btn.primary').getAttribute('href')`); await B.click('.quote a.btn.primary');
+  await B.has('.appsheet', 'Descarga Eravon', 6); ok((await B.ev(`document.querySelector('.appsheet [data-apk]').href`)).endsWith('-android-arm64.apk'), '直接下载安装包'); ok((await B.ev(`document.getElementById('app-go').getAttribute('href')`)) === link, '「打开 Eravon」用的是同一张单的链接'); await B.shot('w4-install', 375, 760); await B.click('.sheet .x');
+
+  step('五种语言：买家的页都打得开，只有英文的几页转过去');
+  for (const [l, word] of [['es', 'Compra en China'], ['ar', 'اشترِ من الصين'], ['fr', 'Achetez en Chine']]) {
+    await B.go(`/${l}/`, `document.querySelectorAll('#whereto .ptile').length === 8`); await B.has('.dg h1', word); ok((await B.ev(`getComputedStyle(document.body).direction`)) === (l === 'ar' ? 'rtl' : 'ltr'), l + ' 的排向'); await B.shot('w5-home-' + l); await B.shot('w5-home-' + l, 375, 760);
+    for (const f of ['agents', 'request', 'category', 'list', 'orders', 'parcels', 'messages', 'me', 'start']) await B.go(`/${l}/${f}.html`, `document.documentElement.lang === '${l}'`);
+  }
+  await B.cdp('Page.navigate', { url: env.site + '/fr/legal.html' }); await B.until('转到英文版', `location.pathname === '/en/legal.html' && !!document.querySelector('.legal')`);
+  await B.go('/es/start.html', `!!document.querySelector('.langsw')`); await B.ev(`document.querySelector('.langsw').open = true; document.querySelector('.langsw a[lang=ar]').click()`); await B.until('换语言留在同一页', `location.pathname === '/ar/start.html'`); ok((await B.ev(`localStorage.getItem('am.lang')`)) === '"ar"', '记住选的语言');
+  ok(!A.errs.length && !B.errs.length, '页面没有报错 ' + J([A.errs, B.errs]));
+  console.log('\n全球买家链路全检通过'); code = 0;
+} catch (e) { console.error(String(e && e.stack || e)); } finally { kill(); env.stop(); process.exit(code); }

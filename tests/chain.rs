@@ -3765,7 +3765,10 @@ async fn requests_abroad() {
         None,
     )
     .await;
-    assert_eq!(c["messages"][0]["request"]["links"], json!([{"spec": "黑色双肩包，40 升", "qty": 2}]));
+    assert_eq!(
+        c["messages"].as_array().unwrap().last().unwrap()["request"]["links"],
+        json!([{"spec": "黑色双肩包，40 升", "qty": 2}])
+    );
     // At home, as before: the country may be left out.
     assert_eq!(post(json!({"agents": [agent], "links": [jd]})).await.0, 200);
 

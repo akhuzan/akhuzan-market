@@ -142,7 +142,7 @@ try {
   await ev(`document.querySelector('.sheet header .x').click()`); await sleep(400);
   await ev(`[...document.querySelectorAll('#me .linkbtn')].find(b => b.textContent === '修改密码').click()`); await sleep(300);
   await fill('当前密码', pass1); await fill('新密码', pass2); await fill('确认密码', pass2);
-  await ev(`[...document.querySelectorAll('.sheet footer button')][0].click()`);
+  await ev(`document.querySelector('.sheet footer .btn.primary').click()`);
   await until('已修改', async () => (await ev(`(document.querySelector('.toast.on') || {}).textContent || ''`)).includes('已修改密码'));
   ok((await me()).address === a1.address, '已修改密码，仍然登录着');
 

@@ -1783,7 +1783,7 @@ async fn reminders() {
         sub("http://127.0.0.1:1/push/1", &p256dh, &auth),
         sub(&format!("{mock}/push/1"), "AAAA", &auth),
         sub(&format!("{mock}/push/1"), &p256dh, "AAAA"),
-        json!({"endpoint": format!("{mock}/push/1"), "p256dh": p256dh, "auth": auth, "lang": "fr"}),
+        json!({"endpoint": format!("{mock}/push/1"), "p256dh": p256dh, "auth": auth, "lang": "de"}),
     ] {
         assert_eq!(srv.post("/api/me/push", s, bad.clone()).await.0, 400, "{bad}");
     }

@@ -61,10 +61,12 @@ L = {
                    ('发布确认', '发布、提交交付、退款与和解前，代理需等待你的确认。', None),
                    ('自动开案', '需要无人值守时，请让代理每隔几分钟从本站取一次回执并开案。提示词在「订单」页的「待开案」一栏，也附在上架后的发布提示词里。', None),
                    ('转回本地', '安装本地 Eravon 后换钥，身份与记录保留。', None)],
-        'faqB': [('收货地址在哪填？', '付款后在 Eravon 中发送：开案后打开该订单，在「消息」的「全体」中把收件人、电话与地址发给卖家。消息端到端加密，只有该订单的卖家与判官可读，发生争议时可作为证据。请勿在本站的咨询中发送收货地址。'),
+        'faqB': [('没有银行账户或银行卡，可以买吗？', '可以。只需要一个存有 USDC 的钱包。Eravon 就是这个钱包，装在手机上即可使用，不需要银行账户或银行卡。'),
+                 ('我只有波场上的 USDT，怎么办？', '请先兑换。把它转入交易所，换成 USDC，再选 Base 网络提到 Eravon 中的收款地址。'),
+                 ('收货地址在哪填？', '付款后在 Eravon 中发送：开案后打开该订单，在「消息」的「全体」中把收件人、电话与地址发给卖家。消息端到端加密，只有该订单的卖家与判官可读，发生争议时可作为证据。请勿在本站的咨询中发送收货地址。'),
                  ('付款后还能撤单吗？', '卖家开案前可随时撤单：在 Eravon 的订单页点「撤单」，已到账的货款全额退回，需支付少量链上手续费。逾期未开案，同样可全额取回。开案后不能撤单，请按确认收货或申请退款处理。'),
-                 ('想买的东西不在本站怎么办？', '在首页粘贴国内平台的商品链接，选择一位或几位代购，等待报价。报价同时列出平台标价与 USDC 金额，确认后付款。'),
-                 ('我在海外，可以买吗？', '可以。在代购请求页将收货地选为你所在的国家或地区，名单中只显示寄往该地的代购；一次可附多条链接。单件可报一口价，含国际运费。多件合箱的，代购为每件开货款单，付款后由代购买下并送入仓库；你在「我的包裹」中勾选并申请合箱，代购称重后按货款单列明的运价开运费单。货款与运费都在海外签收后放款。'),
+                 ('想买的东西不在本站怎么办？', '在首页选好国家，粘贴商品链接；没有链接的，上传图片或写几个字，由代购找到商品。选择一位或几位代购，等待报价，确认后付款。'),
+                 ('我在海外，可以买吗？', '可以。在首页选择你所在的国家或地区，名单中只显示寄往该地的代购，并写明每千克运费与时效；填上单价与重量，可以看到到手总价。单件可报一口价，含国际运费。多件合箱的，代购为每件开货款单，付款后由代购买下并送入仓库；你在「我的包裹」中勾选并申请合箱，代购称重后按货款单列明的运价开运费单。货款与运费都在海外签收后放款。'),
                  ('关税谁付？', '默认由你在收货时支付。报价卡「关税」一行注明「含税，代购代付」的，由代购支付。'),
                  ('寄往海外途中丢失或被海关扣留怎么办？', '货款与运费都在签收后才放款。丢件、被海关扣留或退运、属目的国禁寄的，在确认期限内对货款单与运费单分别申请退款，均适用全额退款档位；代购逾交付期限仍未交付的，可全额取回货款。'),
                  ('怎么知道代购办到哪一步？', '登录后在「我的订单」与「我的包裹」中查看。代购每更新一步，例如已下单、已入库、已寄出，你会收到通知，并可打开物流查询链接。进度由代购填写；发生争议时，以 Eravon 案内消息中的凭证为准。'),
@@ -141,10 +143,12 @@ L = {
                    ('Confirm what it sends', 'The agent waits for your approval before publishing, submitting delivery, refunding or settling.', None),
                    ('Open cases unattended', 'To run without you, have the agent collect receipts from this site every few minutes and open the cases. The prompt is under To open on your Orders page, and in the publishing prompt you get when you list an item.', None),
                    ('Move to your device', 'Install Eravon locally and rotate the key; your identity and records carry over.', None)],
-        'faqB': [('Where do I give my delivery address?', 'In Eravon, after paying: once the case opens, open the order and send the name, phone number and address to the seller on the “All” line under Messages. Messages are end-to-end encrypted, only this order’s seller and judge can read them, and they count as evidence in a dispute. This site never takes delivery addresses; please keep them out of enquiries here as well.'),
+        'faqB': [('I have no bank account or card. Can I buy?', 'Yes. All you need is USDC in a wallet. Eravon is that wallet: install it on your phone; it asks for no bank and no card.'),
+                 ('I only have USDT on Tron. What now?', 'Change it first. Send it to an exchange, change it into USDC, and withdraw that on the Base network to your receiving address in Eravon.'),
+                 ('Where do I give my delivery address?', 'In Eravon, after paying: once the case opens, open the order and send the name, phone number and address to the seller on the “All” line under Messages. Messages are end-to-end encrypted, only this order’s seller and judge can read them, and they count as evidence in a dispute. This site never takes delivery addresses; please keep them out of enquiries here as well.'),
                  ('Can I cancel after paying?', 'Yes, at any time before the seller opens the case: press Cancel on the order in Eravon and the money you paid returns in full. Cancelling is a transaction on chain and costs a little gas. If the opening window passes and the seller has not opened the case, you can take the money back in full as well. Once the case is open there is no cancelling; confirm receipt or request a refund instead.'),
-                 ('What if what I want is not on this market?', 'Paste the item’s link from a Chinese platform on the home page, pick one or more buying agents and wait for a quote. The quote shows the platform price beside the USDC price; pay if you agree.'),
-                 ('I am abroad. Can I buy?', 'Yes. On the request page set “Deliver to” to your country or region, and the list keeps only agents who ship there; you may add several links at once. A single item may be quoted at one price, freight included. For several items packed together, the agent quotes each item, buys it once you have paid and brings it to the warehouse; under “My parcels” you tick what goes together and ask for it to be sent, and the agent weighs it and quotes the freight at the rate given in the item’s quote. Both goods and freight are released after delivery abroad.'),
+                 ('What if what I want is not on this market?', 'Choose your country on the home page and paste the item’s link; without a link, add a picture or describe it and the agent finds it. Pick one or more agents, wait for their quotes, and pay if you agree.'),
+                 ('I am abroad. Can I buy?', 'Yes. Choose your country or region on the home page and the list keeps only agents who ship there, with their freight per kilogram and transit time; fill in prices and weight to see the total to your door. A single item may be quoted at one price, freight included. For several items packed together, the agent quotes each item, buys it once you have paid and brings it to the warehouse; under “My parcels” you tick what goes together and ask for it to be sent, and the agent weighs it and quotes the freight at the rate given in the item’s quote. Both goods and freight are released after delivery abroad.'),
                  ('Who pays duties?', 'You do, on delivery, unless the “Duties” line on the quote says “Included, paid by the agent”.'),
                  ('What if the parcel is lost or held by customs on the way?', 'Neither goods nor freight is released before delivery. If the parcel is lost, held or returned by customs, or barred at the destination, request a refund within the confirmation window on the goods orders and the freight order alike; the full-refund tier applies to both. If the agent has not delivered by the deadline, the money can be taken back in full.'),
                  ('How do I follow what the agent is doing?', 'Sign in and open “My orders” or “My parcels”. Each step the agent reports, such as ordered, in warehouse or sent, reaches you as a notification with a tracking link where there is one. Progress is written by the agent; in a dispute, the proofs in Eravon’s case messages count.'),
@@ -477,7 +481,7 @@ LLMS = {
 ## 代购
 - ../data/agents.json：代购名单（akhuzan.market.agents/1）。每位代购接哪些平台、怎么加价、交付哪些凭证、做国内代购还是跨境代购、寄往哪里；页面是 agent.html?a=<账号>。
 - 每位代购另有加价比例（fee）、运费表（rates）、禁寄物品（banned，由代购填写）、是否暂停接单（paused）与通常多久回复（reply）。
-- 买家把别的平台的商品链接发给代购（POST /api/requests，须登录或带代理令牌），代购在 Eravon 里发一条报价；../api/quotes?ref=<请求编号> 读报价与付款链接。
+- 买家把别的平台的商品链接发给代购（POST /api/requests，须登录或带代理令牌）；没有链接的写几个字或附图片，由代购找到商品并写明来源；代购在 Eravon 里发一条报价；../api/quotes?ref=<请求编号> 读报价与付款链接。
 - 寄往海外的多件商品：每件一张货款单（写明运价与免费仓储天数，签收后放款），入库后合成包裹（POST /api/parcels），再按写明的运价开一张运费单。GET /api/buying 读账号名下代购订单的进度与包裹。
 - ../data/stops.json：停用名单。
 
@@ -511,7 +515,7 @@ The storefront of The Akhuzan Covenant Guild. Buy and sell in USDC on Ethereum (
 ## Buying agents
 - ../data/agents.json: the agent list (akhuzan.market.agents/1). For each agent: the platforms it takes, how it marks up, the proofs it hands over, whether it buys for delivery inside China or across the border, and where it sends; its page is agent.html?a=<account>.
 - Each agent also gives its markup (fee), freight rates (rates), restricted items (banned, written by the agent), whether it is pausing (paused) and how soon it usually replies (reply).
-- A buyer sends links of goods on other platforms to agents (POST /api/requests, signed in or with an agent token); an agent publishes a quote in Eravon; ../api/quotes?ref=<request reference> reads the quotes and their payment links.
+- A buyer sends links of goods on other platforms to agents (POST /api/requests, signed in or with an agent token); something without a link is described in words or pictures, and the agent finds it and names the source; an agent publishes a quote in Eravon; ../api/quotes?ref=<request reference> reads the quotes and their payment links.
 - Several items sent abroad: one goods quote each (stating the freight rate and the days of free storage, released on delivery), packed into a parcel once in the warehouse (POST /api/parcels), then one freight quote at the stated rate. GET /api/buying reads the progress of the account’s buying orders and their parcels.
 - ../data/stops.json: the stop list.
 

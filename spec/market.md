@@ -247,7 +247,7 @@ back:<回跳地址原文字节的 SHA-256，小写十六进制>
 
 | 接口 | 做什么 |
 |---|---|
-| `POST /api/auth/eravon/link` `{challenge, address?, lang?}` | 交回 `{link, nonce, expiresAt}`。`challenge` 是浏览器自己生成并留在本机的 32 字节随机秘密的 SHA-256；`address` 是上次登录用的地址，供 Eravon 预选；`lang` 为 `en` 时回跳到英文页 |
+| `POST /api/auth/eravon/link` `{challenge, address?, lang?}` | 交回 `{link, nonce, expiresAt}`。`challenge` 是浏览器自己生成并留在本机的 32 字节随机秘密的 SHA-256；`address` 是上次登录用的地址，供 Eravon 预选；`lang` 是回跳到哪种语言的页（`zh`、`en`、`es`、`ar`、`fr`） |
 | `POST /api/auth/eravon` `{nonce, secret, address, signature}` | 与 `/api/auth/login` 同样的答复。一次性码不认得、已用过、已过期，或秘密对不上，都答 `404 E_NOT_FOUND`；签名不对答 `403 E_FORBIDDEN` |
 
 服务器只按自己记下的一次性码、截止时刻与发出去的那条回跳地址重拼文字。**只有发起登录的那个浏览器能完成登录**：别人发来的登录链接，确认之后签名回到没有秘密的浏览器，换不到登录；发链接的人看不到签名。链接 10 分钟内有效，由对得上秘密的第一次尝试用掉，成败都算。`eravon_seat` 不在签名之内，只用来在本机预填：买家身份的地址加进订单页的买家地址，卖家身份的地址填进绑定框。签的第一行与地址证明不同，两种签名不能互相顶替。最后一行把签名绑在回跳的那一页上：发起的人若把链接里的回跳地址换成本站别的页面，想从那一页的地址里取走签名，得到的签名也核不过；地址证明同此。登录只给交来秘密与签名的那一次请求，不做「在别的设备上确认，这一页自动登录」。收签名的两页（`signin.html`、`proven.html`）只载入本站自己的脚本，不自动跳转，收下后从地址栏删去签名。`eravon_login = false`（缺省）时两个接口都答 `E_FORBIDDEN`，登录框里没有这一项。
@@ -316,7 +316,7 @@ back:<回跳地址原文字节的 SHA-256，小写十六进制>
 
 ### 5.4 代购声明与停用名单
 
-**代购声明。** 账号可以声明自己替买家在别的平台代买：`platforms`（接哪些平台的链接，取自第二节的平台表，至少一个）、`fee`（加价的数字：`{bps, min}`，标价的万分比 0 至 10000 与每单至少多少元；可空）与 `rule`（加价的补充说明，至多 60 字），两样至少写一样；价格由代购自己定，本站不设标准加价、`proofs`（交付哪些凭证，取自 `waybill`、`invoice`、`serial`、`record`）、`home`（做不做国内代购，即收货地在境内的订单，缺省 `true`）、`ship`（做跨境代购时写，不做为 `null`；`home` 为 `false` 时须有它，两样至少做一样：`to` 可寄往的国家或地区，ISO 3166-1 两位大写、不含 `CN`、1 至 60 个、按字母排；`channels` 渠道，取自 `post`（邮政小包与 EMS）、`express`（国际快递）、`line`（专线与集运），至少一个；`forwarder` 合作的转运公司或集运仓，至多 40 字，可空；`merge` 能否把几单合成一箱；`storage` 免费仓储天数，0 至 365）。`cap`（每单金额上限，可不写或为 `null`：这一单商品在平台上的标价合计至多多少，人民币元，1 至 9,999,999 的整数，不含加价与运费；它是代购自己公布的接单范围，买家照它选人，本站不拿它拦报价）。验货照片经开案后的案内消息交给买家，本站不另设一项。声明经运营方审核通过才出现在代购名单里；审核按声明的内容定键（SHA-256(`akhuzan.market.agent/1`、账号、平台、凭证、加价说明，换行分开；有 `ship` 时再加一行它的 JSON，只做跨境时再加一行 `abroad only`，有 `cap` 时再加一行 `cap <元>`)），改了内容就重新待审，内容没变则沿用原结论。`fee` 不在键里：它只有数字，改了立即生效。命令行：`akhuzan-market agent list|pass|reject`。
+**代购声明。** 账号可以声明自己替买家在别的平台代买：`platforms`（接哪些平台的链接，取自第二节的平台表，至少一个）、`fee`（加价的数字：`{bps, min}`，标价的万分比 0 至 10000 与每单至少多少元；可空）与 `rule`（加价的补充说明，至多 60 字），两样至少写一样；价格由代购自己定，本站不设标准加价、`proofs`（交付哪些凭证，取自 `waybill`、`invoice`、`serial`、`record`）、`home`（做不做国内代购，即收货地在境内的订单，缺省 `true`）、`ship`（做跨境代购时写，不做为 `null`；`home` 为 `false` 时须有它，两样至少做一样：`to` 可寄往的国家或地区，ISO 3166-1 两位大写、不含 `CN`、1 至 250 个、按字母排；`channels` 渠道，取自 `post`（邮政小包与 EMS）、`express`（国际快递）、`line`（专线与集运），至少一个；`forwarder` 合作的转运公司或集运仓，至多 40 字，可空；`merge` 能否把几单合成一箱；`storage` 免费仓储天数，0 至 365）。`cap`（每单金额上限，可不写或为 `null`：这一单商品在平台上的标价合计至多多少，人民币元，1 至 9,999,999 的整数，不含加价与运费；它是代购自己公布的接单范围，买家照它选人，本站不拿它拦报价）。验货照片经开案后的案内消息交给买家，本站不另设一项。声明经运营方审核通过才出现在代购名单里；审核按声明的内容定键（SHA-256(`akhuzan.market.agent/1`、账号、平台、凭证、加价说明，换行分开；有 `ship` 时再加一行它的 JSON，只做跨境时再加一行 `abroad only`，有 `cap` 时再加一行 `cap <元>`)），改了内容就重新待审，内容没变则沿用原结论。`fee` 不在键里：它只有数字，改了立即生效。命令行：`akhuzan-market agent list|pass|reject`。
 
 **服务数字。** 声明之外，代购另有一组不经审核、改了立即生效的内容：`PUT /api/me/agent/terms`（须先有声明，代理令牌可用），各项可只给一部分，没给的不变：
 - `paused`：暂停接单。名单里标明，新的代购请求不再收；已有的会话与订单照旧。
@@ -328,15 +328,17 @@ back:<回跳地址原文字节的 SHA-256，小写十六进制>
 
 `agents.json`（`akhuzan.market.agents/1`）公布通过了审核、未被停用的声明：`agents:[{account, nickname, bio, city, avatar, platforms, rule, proofs, home, ship, cap, scope, paused, fee, rates, banned, reply, sellers, since, completed, disputes, funds, reviewedAt, reviews}]`。`reviews` 是这位代购的报价订单收到的买家评价（形同目录里的 `reviews`）：报价不进目录，评价就列在代购页上。`scope` 由 `home` 与 `ship` 得出：`home`（只做国内代购）、`abroad`（只做跨境代购）、`both`。`sellers` 是与这个账号互认的卖家钥（卖家钥的上架记录写了这个账号，账号也绑定了这把卖家钥）；`since`、`completed`、`disputes`、`funds` 由这些卖家钥在链上的记录与订单数出，没有卖家钥时为空或 0。名单的次序由服务器照公开的排序代码给（`POST /api/rank/agents`：请求的几条链接所在的平台都要接；收货地在境内时只留做国内代购的，在海外时只留 `ship.to` 有那里的），成交数、争议数、押金与加价高低都不参与（`spec/rank.md`）。
 
+**寄到哪里。** 买家先选自己在哪个国家或地区，名单随即只留能寄到那里的代购，卡上写每千克约多少运费（该地最低的一行运价按 1 千克算）与时效。选择记在这台设备上；没选过时按设备自己的时区与语言猜一个排在前面，不问服务器。每种语言先列说那种语言的国家与地区，再列其他的。还没有代购寄往的地方，登录的账号可以登记等候：`PUT /api/me/places` `{country}`（海外的两位码，一个账号至多 5 处），`DELETE` 取消，`GET` 列出自己登记的，三者都交回 `{waiting:[…]}`。有通过审核、未停用、没有暂停接单的代购寄往那里时，发一条 `place` 通知（§5.6），登记随即删去；没有开通知的账号登记留着。`GET /api/places` 公布各地有几个账号在等：`{places:[{country, waiting}]}`，代购填可寄往的地方时看得到，不公布是谁。
+
 **停用名单。** 运营方可以停掉一个地址（卖家钥或账号）：`akhuzan-market stop add <地址>… [--order <链号>:<订单地址>] [--note …]`，`stop remove` 撤销。被停的卖家钥，以及替被停账号卖货的卖家钥，名下各版一律不进目录；被停的账号、名下有被停卖家钥的账号，不进代购名单，也收不到新的咨询与代购请求。链上的订单照旧走完，本站不能也不去拦。`stops.json`（`akhuzan.market.stops/1`）公布全部停用：`stops:[{address, order:{chain, address} | null, note, at}]`，`order` 是运营方所依据的那一单（例如判官认定代购用不法资金购货的那份裁决所在的订单），任何人可以到判决记录里对照。`akhuzan-market verify` 重建目录时读它。
 
 ### 5.5 代购请求与报价
 
-**请求。** 买家把 1 至 10 件商品发给一位或几位代购（至多 5 位）：`POST /api/requests` `{agents:[账号…], links:[{url, spec, qty, shots}…], country, city, note}`。`links` 的每一项是一件商品：`url` 须是 `http(s)` 链接、只含可见 ASCII、至多 300 字节，平台按第二节的平台表由链接认出；`spec` 是规格，自由文字，至多 200 字；`qty` 是数量，1 至 999；`shots` 是至多 3 张截图的编号（见下）；后三样可无，只写一个链接字符串也收。完全相同的项只留一条。`country` 是收货地，`CN`（或不写）为境内，海外写 ISO 3166-1 两位大写；`city`（收货城市，至多 40 字）、`note`（至多 500 字）可空，`spec` 也可以写在请求一级。详细地址照 §5.9 在 Eravon 里给。每位代购须在代购名单里（声明通过了审核）、没有暂停接单、接这几条链接的每个平台、收货地在境内时做国内代购、在海外时寄往那里、未被停用。一位买家与一位代购只有一个会话，第一次请求时开，此后的请求都进这同一个会话。每次请求对每位代购有一个随机的编号 `ref`（20 位十六进制），内容作为会话里的一条消息加密存放，与咨询消息同样处理；一个账号一天至多发 30 次（发给几位算几次）。接口交回 `[{id, ref, agent}]`，`id` 是会话。会话列表与会话以 `agent`（代购的账号）标出这是与代购的会话；请求那条消息带 `request`，形同上面发来的内容，另带 `ref` 与每条链接的 `platform`。用户发的消息里控制字符一律去掉，所以手打的消息冒充不了请求。
+**请求。** 买家把 1 至 10 件商品发给一位或几位代购（至多 5 位）：`POST /api/requests` `{agents:[账号…], links:[{url, spec, qty, shots}…], country, city, note}`。`links` 的每一项是一件商品：`url` 须是 `http(s)` 链接、只含可见 ASCII、至多 300 字节，平台按第二节的平台表由链接认出；没有链接的可以不写 `url`，这时 `spec` 与 `shots` 至少有一样，说明要买什么，由代购找到商品、报价时写上来源链接，这一项不参与「接哪些平台」的筛选；`spec` 是规格，自由文字，至多 200 字；`qty` 是数量，1 至 999；`shots` 是至多 3 张截图的编号（见下）；后三样可无，只写一个链接字符串也收。完全相同的项只留一条。`country` 是收货地，`CN`（或不写）为境内，海外写 ISO 3166-1 两位大写；`city`（收货城市，至多 40 字）、`note`（至多 500 字）可空，`spec` 也可以写在请求一级。详细地址照 §5.9 在 Eravon 里给。每位代购须在代购名单里（声明通过了审核）、没有暂停接单、接这几条链接的每个平台、收货地在境内时做国内代购、在海外时寄往那里、未被停用。一位买家与一位代购只有一个会话，第一次请求时开，此后的请求都进这同一个会话。每次请求对每位代购有一个随机的编号 `ref`（20 位十六进制），内容作为会话里的一条消息加密存放，与咨询消息同样处理；一个账号一天至多发 30 次（发给几位算几次）。接口交回 `[{id, ref, agent}]`，`id` 是会话。会话列表与会话以 `agent`（代购的账号）标出这是与代购的会话；请求那条消息带 `request`，形同上面发来的内容，另带 `ref` 与每条链接的 `platform`。用户发的消息里控制字符一律去掉，所以手打的消息冒充不了请求。
 
 `GET /api/requests`（代理令牌可用）列出账号发出与收到的请求，新的在前，至多 200 条：`[{ref, conversation, role, peer, at, declined, quotes, request}]`，`quotes` 是链上有几张报价答复它。
 
-请求页可以为每件商品填看到的单价，按各位代购的 `fee` 估出商品与加价合计，另按预计重量与 `rates` 估国际运费；单价与预计重量只在这一页上用，不发给服务器与代购。
+请求页可以为每件商品填看到的单价，按各位代购的 `fee` 估出商品与加价合计，另按预计重量与 `rates` 估国际运费，读得到人民币汇率时（§5.11 的 `cnyUsd`）合成一个到手总价，可以按它从低到高排。同一件商品不论几个都是一张单，数量写在备注里，所以加价与每单至少按每件商品的小计各算一次，再相加。单价与预计重量只在这一页上用，不发给服务器与代购；估价只给买家参考，以报价为准。
 
 **截图。** `POST /api/shots`（JPEG、PNG 或 WebP，每个账号每天至多 40 张）交回 `{id, w, h}`；服务器解开后重新编码成至多 1600 像素的 WebP（原文件里的拍摄信息随之去掉），加密存放。`GET /api/shots/<编号>` 须登录，只答复上传的人与带着它的请求的会话双方，别人得到 404。一天之内没有随请求发出的删去；发出的与会话同存。
 
@@ -350,7 +352,7 @@ back:<回跳地址原文字节的 SHA-256，小写十六进制>
 
 ### 5.6 通知
 
-账号不在网页上时，可以让服务器通知它：关注的店铺上新、收藏的商品降价或补货（同一家店每样一天至多一条）；自己的商品距到期不足 7 天、不足 1 天各一次；有新消息、收到代购请求、请求未被接下、报价上了链、代购更新了一步进度、买家申请合箱、商品或代购声明的审核有了结果；买家可以在「我的订单」里逐个为买家地址开订单通知（`PUT /api/me/buyers/<地址>`，`DELETE` 关掉；一个账号至多 20 个，不要求证明地址归属：订单本来公开在链上，开通知只让自己多知道这张单的公开进展）。开了，服务器就知道这个地址属于这个账号，此后这个地址的订单每一步都通知：已开案、卖家已交付、确认期限只剩不到一天、结案及怎么结的；开之前发生的不补发；关掉或删账号即删。卖家还会收到自己订单的几步：买家已付款（收到回执，当即通知）、有新订单（开案）、买家申请退款、订单结案及怎么结的（买家确认收货、和解、判官裁决、退款、判官辞任、判官逾期），结案的那一步只发一条。链上的事在落定之后才通知。两个渠道，各由账号自己开关：
+账号不在网页上时，可以让服务器通知它：关注的店铺上新、收藏的商品降价或补货（同一家店每样一天至多一条）；自己的商品距到期不足 7 天、不足 1 天各一次；有新消息、收到代购请求、请求未被接下、报价上了链、登记等候的国家有了代购、代购更新了一步进度、买家申请合箱、商品或代购声明的审核有了结果；买家可以在「我的订单」里逐个为买家地址开订单通知（`PUT /api/me/buyers/<地址>`，`DELETE` 关掉；一个账号至多 20 个，不要求证明地址归属：订单本来公开在链上，开通知只让自己多知道这张单的公开进展）。开了，服务器就知道这个地址属于这个账号，此后这个地址的订单每一步都通知：已开案、卖家已交付、确认期限只剩不到一天、结案及怎么结的；开之前发生的不补发；关掉或删账号即删。卖家还会收到自己订单的几步：买家已付款（收到回执，当即通知）、有新订单（开案）、买家申请退款、订单结案及怎么结的（买家确认收货、和解、判官裁决、退款、判官辞任、判官逾期），结案的那一步只发一条。链上的事在落定之后才通知。通知用开通它时那一页的语言；西班牙文、阿拉伯文、法文只有买家的通知，卖家的用英文。两个渠道，各由账号自己开关：
 
 - **浏览器推送（Web Push）。** 浏览器向它自己的推送服务订阅（`applicationServerKey` 是服务器的推送公钥），把订阅的地址与两把钥交给服务器：`POST /api/me/push` `{endpoint, p256dh, auth, lang}`，`DELETE /api/me/push` `{endpoint}` 取消。服务器按 RFC 8291 把通知加密给这个订阅，按 RFC 8292（VAPID）给请求签名，推送服务转交时读不到内容。`endpoint` 只收几家浏览器的推送服务（Chrome 与 Edge 的 FCM、Firefox、Safari、Windows），别的地址一律拒收：它是服务器要去发请求的地址。每个账号至多 5 个订阅，多了挤掉最早的；推送服务答复订阅已失效（404、410）时，服务器删掉它。服务器的推送钥由 `secret` 派生，不另存。
 - **Telegram。** 运营方在配置里给出自己的机器人（`[telegram]`）后才有。`POST /api/me/telegram` `{lang}` 交回一条一次性的链接 `https://t.me/<机器人>?start=<32 位十六进制>`，十分钟内有效；账号在 Telegram 里打开它、点「开始」，机器人收到 `/start <码>`，把那个聊天与账号绑在一起并答复。`DELETE /api/me/telegram` 或在聊天里发 `/stop` 解除。一个账号一个聊天，一个聊天一个账号；只认私聊。
@@ -409,7 +411,7 @@ back:<回跳地址原文字节的 SHA-256，小写十六进制>
 
 各步的 gas 用量与交易字节数是一张表（`src/fees.rs` 的 `STEPS`），取自标准合约在链上最近三十单的中位数，由 `tools/gas-measure.py` 量出；标准合约换代后重量。现行：付款 62,300（一笔 USDC 转账，转入从未持币的订单地址）、确认收货 486,000、发布 167,000、开案 281,000 + 2,709,000（先部署订单实例，再开案）、提交交付 179,000。
 
-`GET /api/chains/live` 交回 `{now, chains:[{chain, at, block, blockMs, gasWei, ethUsd, l1, steps:{<步>:{by, txs, wei, usd}}}]}`：`at` 是读数的时刻，`blockMs` 出块间隔（毫秒），`gasWei` 基础费加小费，`ethUsd` 价源的价（两位小数，没有为 `null`），`l1` 是否含 L1 数据费，`steps` 的键为 `pay`、`confirm`、`post`、`open`、`claim`，`by` 是 `buyer` 或 `seller`，`usd` 没有价源时为 `null`。超过 90 秒没有新读数的链不在答复里。带 `ETag`。`akhuzan-market chains [--json]` 在命令行把每条链读一遍打印出来。价源地址与是否 OP Stack 对链号 1、10、8453、11155111 是内置的，别的链在配置里给 `eth_usd`、`op_stack`。
+`GET /api/chains/live` 交回 `{now, chains:[{chain, at, block, blockMs, gasWei, ethUsd, cnyUsd, l1, steps:{<步>:{by, txs, wei, usd}}}]}`：`at` 是读数的时刻，`blockMs` 出块间隔（毫秒），`gasWei` 基础费加小费，`ethUsd` 价源的价（两位小数，没有为 `null`），`cnyUsd` 一元人民币合多少美元（八位小数，取自以太坊主网上 Chainlink 的 CNY/USD 价源，五天没更新的不用；只有主网那一项有，别的为 `null`），`l1` 是否含 L1 数据费，`steps` 的键为 `pay`、`confirm`、`post`、`open`、`claim`，`by` 是 `buyer` 或 `seller`，`usd` 没有价源时为 `null`。超过 90 秒没有新读数的链不在答复里。带 `ETag`。`akhuzan-market chains [--json]` 在命令行把每条链读一遍打印出来。价源地址与是否 OP Stack 对链号 1、10、8453、11155111 是内置的，别的链在配置里给 `eth_usd`、`op_stack`。
 
 页面把上一次取到的读数存在浏览器里，下次打开先显示它，第一份新读数到了即换上；新读数先于卡片进页面到达时，卡片一进页面就画上。这些数只是选择旁边的参考，取自谁都能再读一遍的链上公开状态；目录、审核与订单都不依赖它。
 
@@ -625,6 +627,8 @@ JSON 进出。出错：HTTP 状态码加 `{"error":{"code":"E_…","message":"�
 | `GET /api/me` | 是 | 账号 `{address, username, nickname, bio, city, avatar, createdAt, sellers, buyerNickname}`；`username` 是本站账号的用户名，钱包登录的账号为 `null`；`avatar` 是网址或 `null`，`sellers` 是绑定的卖家地址（卖家钥），`buyerNickname` 是买家昵称 |
 | `PUT /api/me/sellers/<卖家钥>`、`DELETE /api/me/sellers/<卖家钥>` | 是 | 绑定或解除一个 Eravon 卖家地址，交回账号 |
 | `PUT /api/me/agent` `{platforms, rule, proofs, home, ship}`、`DELETE /api/me/agent` | 是 | 提交（或改写）代购声明、撤回声明，交回账号；账号的 `agent` 为 `{platforms, rule, proofs, home, ship, scope, key, review:{result, codes, note, at}, stopped}` 或 `null`（5.4） |
+| `GET /api/places` | | 各地有几个账号在等代购（5.4）|
+| `GET`、`PUT`、`DELETE /api/me/places` `{country}` | 是 | 登记或取消等候一个国家的代购（5.4）|
 | `PUT /api/me` `{nickname?, bio?, city?, buyerNickname?}` | 是 | 改资料，交回账号。前三项是店铺资料，`buyerNickname` 是买家昵称 |
 | `PUT /api/me/avatar`（图片字节） | 是 | 交回账号 |
 | `DELETE /api/me/avatar` | 是 | 交回账号 |
@@ -658,7 +662,7 @@ JSON 进出。出错：HTTP 状态码加 `{"error":{"code":"E_…","message":"�
 | `GET /api/postings?account=<账号>&item=<标记块里的商品号>` | | `{now, postings:[…]}`，读到链头：标记块写了这个账号与商品号的各条上架记录，每条在 listings 的各项之外带 `seller`、`tx`、`block`、`settling` 与 `detail`（`title, description, goodsOnBoard, delivery, deliverySha256, deliveryOnBoard, images, amount, deliveryWindow, confirmWindow, tiers:[{bps, note}], series, block（含 `source`、`proofs`、`quote`）, tokenOk, guildOk, textOk`），供上架页与商品包逐项对照。带 `ETag`，没有变化时答 `304`。样张模式下恒为空 |
 | `POST /api/reviews` `{chain, order, text, images}` | 是 | 写评价（第七节）；不合条件 `E_FORBIDDEN` |
 | `GET /api/reviews/right?chain=<链号>&order=<订单地址>` | 是 | `{can, buyer}`：这个账号此刻能不能评价这一单；`buyer` 是不能时要证明的买家钥地址 |
-| `POST /api/proofs/link` `{address, lang?}` | 是 | 要一条地址证明链接 `{link, address, expiresAt}`（第七节）；`lang` 为 `en` 时回到英文页 |
+| `POST /api/proofs/link` `{address, lang?}` | 是 | 要一条地址证明链接 `{link, address, expiresAt}`（第七节）；`lang` 是回到哪种语言的页 |
 | `POST /api/proofs/wallet` `{address}` | 是 | 要一段给浏览器钱包签的话 `{message, nonce, address, expiresAt}`（第七节）；签名同样交给 `POST /api/proofs` |
 | `POST /api/proofs/eravon` `{nonce, secret, address, signature}` | 是 | 把在 Eravon 里选的身份绑定到登录着的账号 `{account, address}`：各项同 `POST /api/auth/eravon`，链接也由 `POST /api/auth/eravon/link` 要来 |
 | `POST /api/proofs` `{nonce, signature}` | 是 | 交回签名 `{account, address}`；链接不认得或已过期 `E_NOT_FOUND`，签名不对、或不是发起链接的账号 `E_FORBIDDEN` |
@@ -742,6 +746,8 @@ JSON 进出。出错：HTTP 状态码加 `{"error":{"code":"E_…","message":"�
 ## 十三、样张模式
 
 配置里 `sample = true` 时，服务器不读链：公开数据文件取自数据目录里现成的 `public/`（由 `sample/gen.py` 生成），启动时据 `catalog.json` 补出 `items/<id>.json` 与 `search.json`，并把商品、店铺账号装进库（咨询消息照常可用）；`/api/orders` 答 `sample/orders.json` 里买家地址相符的订单；`/api/seller/<卖家钥>/listings` 据目录作答；`/api/chains/live` 答 `sample/live.json` 里读好的一份，`at` 改成问的那一刻；`/api/config` 的 `sample` 为真。账号、消息、图片、举报与正式模式相同。样张版的每个回应都带 `X-Robots-Tag: noindex, nofollow`，里面虚构的商品与卖家不进搜索引擎。
+
+**语言。** 中文页在根目录，英文页在 `en/`。买家走的那条路（首页、代购、请求、商品、订单、包裹、消息、我的、上手）另有西班牙文 `es/`、阿拉伯文 `ar/`（从右往左排）与法文 `fr/`；卖家区与费用、约法、公开数据几页只有中英两种，这三种语言里打开它们就转到英文版。页面上的字由 `sample/pages.py` 与 `sample/lang_pages.py` 生成，脚本里的字在 `web/lang/<语言>.js`，没写到的一条用英文；`node tools/lang-check.mjs` 核对三份的条目齐不齐。目录数据只有中英两种，三种语言读英文的那一份。首页在访客的设备用的是另一种本站有的语言时，用那种语言问一句要不要换。
 
 样张数据在正式格式之外多带两样，只供演示：目录顶层的 `"sample": true`；商品、评价、订单、中间人与资料上的 `l10n`（`{"en": {…}}`，同名字段的英文版）。另有 `photos.json`（样张图片的出处与许可）。
 
