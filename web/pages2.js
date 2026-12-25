@@ -27,10 +27,10 @@
   }
   /* ---------- 回执 ----------
      买家付款之后、卖家开案之前，链上没有这一单的记录。Eravon 写给买家的回执交到服务器，服务器自己算出订单地址、
-     到链上核过货款，才转给卖家。交回各单的状态：told 已转给卖家，unpaid 链上还没见到款，opened 已开案，late 已过开案期限 */
+     到链上核过货款，才转给卖家。交回各单的状态：told 已转给卖家，unpaid 链上还没见到款，opened 已开案，refunded 没开案、货款已退回，late 已过开案期限 */
   const RC = S.rcp;
   const handIn = text => A.api('POST', '/receipts', { receipt: text }).then(d => d.orders);
-  const worst = l => ['unpaid', 'late', 'told', 'opened'].find(k => l.some(o => o.state === k));
+  const worst = l => ['unpaid', 'late', 'told', 'opened', 'refunded'].find(k => l.some(o => o.state === k));
   /* 几张单的回执合成一段，Eravon 一次收下，至多 10 张 */
   const joinReceipts = list => { const raw = t => JSON.parse(atob(t.slice(t.indexOf(':') + 1).replace(/-/g, '+').replace(/_/g, '/'))); return list.length === 1 ? list[0] : 'eravon-receipts:' + btoa(JSON.stringify({ base: {}, each: list.map(raw), v: 'eravon.receipts/1' })).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
   const copyKey = (text, label) => el('button', { type: 'button', class: 'linkbtn', onclick: e => copyText(text, e.currentTarget) }, label || RC.copy);
@@ -47,7 +47,7 @@
       }
       const st = worst(l); if (done) done(l, st);
       if (st === 'told') return show('ok', RC.told);
-      if (st === 'opened') return void (box.hidden = true);
+      if (st === 'opened' || st === 'refunded') return void (box.hidden = true);
       if (st === 'late') return show('bad', RC.late);
       if (++n < 24) { show('', RC.wait); setTimeout(send, 5000); return; }
       show('bad', RC.fail, el('button', { type: 'button', class: 'linkbtn', onclick: again }, RC.retry), copyKey(text));
@@ -72,7 +72,7 @@
   /* 本机记下的待开案订单：把服务器认得的几单并进去 */
   function notePending(l, text) {
     let p = store.get('pending', []);
-    for (const o of l.filter(x => x.state === 'told' || x.state === 'unpaid')) {
+    for (const o of l) {
       const was = p.find(x => x.order.toLowerCase() === o.order), it = A.itemOf(o.item);
       p = p.filter(x => x !== was);
       p.unshift(Object.assign({ order: o.order, chain: o.chain, item: o.item, title: o.title, image: it && it.images[0] ? it.images[0].sha256 : null, seller: o.seller, price: o.price, quote: !it, at: new Date().toISOString() }, was, { receipt: text, told: o.state === 'told' }));
@@ -86,7 +86,7 @@
       const say = m => { err.textContent = m; err.classList.add('on'); }, text = ta.value.trim();
       try {
         const l = await handIn(text), st = worst(l); notePending(l, text);
-        if (st === 'unpaid') say(RC.unpaid); else if (st === 'late') say(RC.late); else { sh.close(); toast(st === 'told' ? RC.told : S.stLine.opened); if (done) done(); }
+        if (st === 'unpaid') say(RC.unpaid); else if (st === 'late') say(RC.late); else { sh.close(); toast(st === 'told' ? RC.told : st === 'refunded' ? S.outShort.refunded : S.stLine.opened); if (done) done(); }
       } catch (e) { say(e.code === 'E_FORM' ? RC.bad : e.code === 'E_NOT_FOUND' ? RC.none : e.code === 'E_RATE' ? S.rate : S.netErr); }
       go.disabled = false;
     } }, RC.go);
@@ -155,7 +155,14 @@
   /* 浏览器直接读链得到的订单此刻：chainSeen[订单地址] = { phase, status, outcome, balance }；读不到时是 false */
   const chainSeen = {};
   const canRead = () => !A.CAT.sample && window.AMVerify;
-  async function readChain(o) { let r = null; try { r = await window.AMVerify.order(A.CAT, A.CONF, o.chain, o.order); } catch (e) { } chainSeen[o.order] = r || false; return r; }
+  async function readChain(o) { let r = null; try { r = await window.AMVerify.order(A.CAT, A.CONF, o.chain, o.order); } catch (e) { } chainSeen[o.order] = r || false; noteEnded(o.order, r); return r; }
+  /* 没开过案就了结的单不会出现在链上订单里，由本机记下它怎么了结的。「过期退回」是推断出来的(实例在、款不在)，连着三次读到才算，免得把落后的节点当真 */
+  const endSeen = {};
+  function noteEnded(order, r) {
+    const n = endSeen[order] = r && r.ended ? (endSeen[order] || 0) + 1 : 0;
+    if (!n || (r.ended === 2 && n < 3)) return;
+    store.set('pending', store.get('pending', []).map(x => x.order === order && x.ended !== r.ended ? Object.assign(x, { ended: r.ended }) : x));
+  }
   const phaseText = c => c.phase === 0 ? S.chainUnopened : c.status === 'closed' ? S.outShort[c.outcome] : S.stLine[c.status];
   /* 每张待开案的单，回执那一行只建一次：列表反复重画时放回同一行，不重复交 */
   const rcLines = new Map();
@@ -172,7 +179,7 @@
     const bought = more && more.o.kind !== 'own' && more.o.kind !== 'digital' ? more : null;
     const seen = chainSeen[o.order];
     /* 本机记下的待开案订单：链上已经开案的，照链上的阶段显示 */
-    if (o.local && seen && seen.phase >= 1) o = Object.assign({}, o, { status: seen.status, outcome: seen.outcome, settling: true });
+    if (o.local && !o.ended && seen && seen.phase >= 1) o = Object.assign({}, o, { status: seen.status, outcome: seen.outcome, settling: true });
     const CAT = A.CAT, it = o.quote ? null : A.itemOf(o.item), s = sellerOf(o.seller), sp = shopOf(s || { address: o.seller }), open_ = openSet.has(o.order);
     const dk = ['deliverBy', 'confirmBy'].find(x => o[x]);
     const deadline = dk && o.status !== 'closed' ? (() => { const t = leftOf(o[dk], now), soon = Date.parse(o[dk]) - now < 3 * 864e5; return el('span', { class: 'dl' + (soon ? ' soon' : '') }, icon('clock', 14), `${S.dl[dk]} · ${t}`); })() : null;
@@ -180,7 +187,7 @@
     const acts = { pending: ['cancel', 'show'], opened: physical ? ['addr', 'show'] : ['show'], delivered: ['confirm', 'dispute', 'show'], disputed: ['show'], closed: ['show'] }[o.status];
     const opened = !o.local && o.events.some(e => e.k === 'opened');
     const canReview = opened && !o.reviewed && !o.settling;
-    const paidLine = o.local && seen && seen.phase === 0 && seen.balance != null ? el('span', { class: 'dl' + (seen.balance >= Number(o.price) ? '' : ' soon') }, icon(seen.balance >= Number(o.price) ? 'check' : 'clock', 14), seen.balance >= Number(o.price) ? S.paidSeen(num(String(seen.balance))) : S.paidNot) : null;
+    const paidLine = o.local && !o.ended && seen && seen.phase === 0 && seen.balance != null ? el('span', { class: 'dl' + (seen.balance >= Number(o.price) ? '' : ' soon') }, icon(seen.balance >= Number(o.price) ? 'check' : 'clock', 14), seen.balance >= Number(o.price) ? S.paidSeen(num(String(seen.balance))) : S.paidNot) : null;
     const same = seen && seen.status === o.status && (seen.outcome || null) === (o.outcome || null);
     const check = async e => { const b = e.currentTarget; b.disabled = true; b.textContent = S.verifying; await readChain(o); redraw(); };
     /* 提示词键：开案后贴在「前往 Eravon 订单」右边（它就是那一步的提示词），开案前单独排在末尾 */
@@ -190,11 +197,11 @@
       el(it ? 'a' : 'div', { class: 'oitem', href: it ? 'item.html?id=' + it.id : null }, o.image ? el('img', { src: imgSha(o.image, 480), alt: '' }) : el('span', { class: 'noimg' }, icon(o.ship && o.ship.stage === 'freight' ? 'plane' : 'box', 24)),
         el('div', { class: 'ot' }, el('b', {}, L(o, 'title') || short(o.order)), el('span', { class: 'faint' }, [netName(o.chain), o.stages > 1 ? S.stageOf(o.stage, o.stages) : null].filter(Boolean).join(' · '))),
         el('div', { class: 'price' }, el('b', {}, num(o.price)), el('small', {}, 'USDC'))),
-      bought ? el('div', { class: 'otrack' }, A.bu.track(bought.o, bought.d)) : o.stages > 1 || (o.source && o.quote) ? null : el('div', { class: 'otrack' }, A.bu.ownTrack(o.local && seen && seen.phase === 0 && !(seen.balance >= Number(o.price)) ? Object.assign({}, o, { events: [] }) : o, digital, more && more.o),
+      o.ended ? null : bought ? el('div', { class: 'otrack' }, A.bu.track(bought.o, bought.d)) : o.stages > 1 || (o.source && o.quote) ? null : el('div', { class: 'otrack' }, A.bu.ownTrack(o.local && seen && seen.phase === 0 && !(seen.balance >= Number(o.price)) ? Object.assign({}, o, { events: [] }) : o, digital, more && more.o),
         !more && (o.steps || []).some(s => s.step === 'shipped') ? el('p', { class: 'hint prove' }, A.bu.T.proveHint, ' ', el('a', { class: 'linkbtn', href: 'me.html#security' }, A.bu.T.proveGo)) : null),
       digital && (o.status === 'pending' || o.status === 'opened') ? el('p', { class: 'oaddr' }, icon('chat', 14), el('span', {}, S.digNote)) : null,
       physical && (o.status === 'pending' || o.status === 'opened') ? el('p', { class: 'oaddr' }, icon('pin', 14), el('span', {}, S.addrNote)) : null,
-      o.local && !A.CAT.sample && !(seen && seen.phase >= 1) ? rcFor(o) : null,
+      o.local && !o.ended && !A.CAT.sample && !(seen && seen.phase >= 1) ? rcFor(o) : null,
       el('footer', {}, deadline || paidLine || el('span'),
         el('div', { class: 'oacts' },
           o.local ? el('button', { type: 'button', class: 'btn sm ghost', onclick: () => { store.set('pending', store.get('pending', []).filter(p => p.order !== o.order)); redraw(); } }, S.pendingGone) : null,
@@ -230,7 +237,7 @@
     const have = new Set(chainOrders.map(o => o.order.toLowerCase()));
     const keep = store.get('pending', []).filter(p => !have.has(p.order.toLowerCase()));
     store.set('pending', keep);
-    return keep.map(p => ({ order: p.order, chain: p.chain, item: p.item, title: p.title, image: p.image, stage: 1, stages: 1, seller: p.seller, price: p.price, quote: !!p.quote, receipt: p.receipt, told: !!p.told, status: 'pending', outcome: null, events: [{ k: 'paid', at: p.at, tx: null }], local: true }));
+    return keep.map(p => ({ order: p.order, chain: p.chain, item: p.item, title: p.title, image: p.image, stage: 1, stages: 1, seller: p.seller, price: p.price, quote: !!p.quote, receipt: p.receipt, told: !!p.told, ended: p.ended || null, status: p.ended ? 'closed' : 'pending', outcome: p.ended ? 'refunded' : null, refundCause: p.ended || null, events: [{ k: 'paid', at: p.at, tx: null }], local: true }));
   }
   async function fetchOrders(addrs) { return addrs.length ? A.api('GET', '/orders?buyer=' + addrs.join(',')) : { now: new Date().toISOString(), orders: [] }; }
   async function pageOrders() {
@@ -320,11 +327,11 @@
       const look = async () => {
         if (document.hidden) return;
         const have = new Set(data.orders.map(o => o.order.toLowerCase()));
-        const mine = store.get('pending', []).filter(p => !have.has(p.order.toLowerCase())).slice(0, 5);
+        const mine = store.get('pending', []).filter(p => !p.ended && !have.has(p.order.toLowerCase())).slice(0, 5);
         if (!mine.length) return;
-        const before = JSON.stringify(mine.map(p => chainSeen[p.order]));
+        const now_ = () => JSON.stringify([mine.map(p => chainSeen[p.order]), store.get('pending', []).map(p => p.ended)]), before = now_();
         await Promise.all(mine.map(readChain));
-        if (JSON.stringify(mine.map(p => chainSeen[p.order])) !== before) drawBody();
+        if (now_() !== before) drawBody();
       };
       look(); setInterval(look, 3000);
     }
@@ -858,13 +865,13 @@
       const Q = (k, ...v) => el('div', { class: 'q' }, el('span', {}, k), el('span', {}, v)), sh = q.ship, fr = !!sh && sh.stage === 'freight';
       /* 运费单与货款单里写的运价对照：高出的、运价已过期的都写明 */
       const ag = q.agreed, over = ag && !ag.expired ? A.bu.cents(q.price) - A.bu.cents(ag.price) : 0;
-      const why = q.order ? null : A.locked() ? S.locked : q.payLink ? null : q.stopped ? G.quoteStopped : q.review.result === 'invalid' ? G.quoteBad : G.quoteOff;
+      const why = q.order || q.paid ? null : A.locked() ? S.locked : q.payLink ? null : q.stopped ? G.quoteStopped : q.review.result === 'invalid' ? G.quoteBad : G.quoteOff;
       const buy = () => A.openPrompt('buy', { physical: !q.digital, id: q.item, link: q.payLink, price: q.price, chainId: q.chain, chainName: netName(q.chain), guild: LANG === 'en' ? A.CAT.guild.nameEn : A.CAT.guild.name }, { title: S.payTitle, refund: true });
       const pay = !q.payLink || mineAs !== 'buyer' || A.locked() ? null : [
         isIOS ? el('button', { type: 'button', class: 'btn primary', onclick: buy }, S.pay)
           : el('a', { class: 'btn primary', href: A.payHref(q.payLink, q.item), onclick: () => store.set('paying', { item: q.item, title: q.title, price: q.price, seller: q.seller, digital: q.digital }) }, S.pay),
         isIOS ? null : A.promptKey(buy)];
-      return el('div', { class: 'quote' + (q.payLink || q.order ? '' : ' off') },
+      return el('div', { class: 'quote' + (q.payLink || q.order || q.paid ? '' : ' off') },
         el('h4', {}, q.title, q.ship || q.source ? el('span', { class: 'sctag sc-' + (q.ship ? 'abroad' : 'home') }, G.sc[q.ship ? 'abroad' : 'home']) : null, q.ship ? el('span', { class: 'tag' }, G.stageShort[q.ship.stage]) : null, q.settling ? el('span', { class: 'tag settling' }, S.settling) : null),
         q.source ? el('div', { class: 'src' }, q.assurance === 'own' ? null : el('span', { class: 'asr inline asr-' + q.assurance }, S.src.asr[q.assurance]), el('a', { class: 'srclink', href: q.source.url, target: '_blank', rel: 'noopener noreferrer nofollow' }, `${A.platName(q.source.platform)}${S.sep}${A.hostOf(q.source.url)}`, icon('ext', 13))) : null,
         el('div', { class: 'two' }, q.source && q.source.price ? el('div', {}, el('span', {}, G.platPrice(A.platName(q.source.platform))), el('b', {}, num(q.source.price)), el('small', {}, LANG === 'en' ? 'CNY' : '元')) : null,
@@ -882,7 +889,7 @@
         el('div', { class: 'q' }, el('span', {}, S.confirm), el('span', {}, dur(q.confirmWindow))),
         el('div', { class: 'q' }, el('span', {}, G.network), el('span', {}, netName(q.chain))),
         sh && sh.stage === 'goods' ? el('p', { class: 'hint' }, U.freightPaid + (LANG === 'en' ? ' ' : '') + U.freeLate) : null,
-        why ? el('p', { class: 'hint warn' }, why) : null, q.order ? el('div', { class: 'acts' }, el('span', { class: 'tag ok' }, icon('check', 13), U.paid), el('a', { class: 'btn sm', href: mineAs === 'buyer' ? 'orders.html' : 'seller-orders.html' }, U.seeOrder)) : null,
+        why ? el('p', { class: 'hint warn' }, why) : null, q.order || q.paid ? el('div', { class: 'acts' }, el('span', { class: 'tag ok' }, icon('check', 13), q.order ? U.paid : S.stLine.pending), el('a', { class: 'btn sm', href: mineAs === 'buyer' ? 'orders.html' : 'seller-orders.html' }, U.seeOrder)) : null,
         pay ? el('div', { class: 'acts' }, pay) : null, pay ? A.bu.ethNote() : null);
     }
     let quoteWatch = null;
@@ -1789,7 +1796,7 @@
 
   /* ---------- 付完回跳页：Eravon 带回订单地址、链号与状态 ---------- */
   async function pagePaid() {
-    const box = $('#paid'), G0 = S.ag;
+    const box = $('#paid');
     try { await A.loadCatalog(); } catch (e) { return fail(box); }
     const it = A.itemOf(qs.get('id')) || null;
     /* 报价单不在目录里：标题与金额取点付款时记在本机的那几项 */
@@ -1820,24 +1827,33 @@
     const mark = el('div', { class: 'pmark' }), head = el('h1', {}), note = el('p', { class: 'hint center' });
     const show = (good, text, sub) => { mark.className = 'pmark' + (good ? ' ok' : ''); mark.innerHTML = good ? ICON.check : ICON.clock; head.textContent = text; note.textContent = sub || ''; note.hidden = !sub; };
     const claimed = () => show(ok, ok ? (st === 'opened' ? S.st_opened : S.st_paid) : S.st_none, ok && !A.CAT.sample ? S.unchecked : '');
+    /* 该付多少：目录里的读目录，点付款键的取当时记下的，报价单由服务器随回执答复；都没有时有款即写到账多少 */
+    let price = it ? Number((paying && paying.price) || it.phases[0].price) : pm ? Number(pm.price) : 0, back = 0;
     if (ok && !A.CAT.sample && window.AMVerify) {
       show(false, S.reading);
-      const price = it ? Number((paying && paying.price) || it.phases[0].price) : pm ? Number(pm.price) : 0; let n = 0;
+      let n = 0;
       const look = async () => {
         let c = null; try { c = await window.AMVerify.order(A.CAT, A.CONF, chain, order); } catch (e) { }
         if (!c) { if (n === 0) claimed(); }
+        else if (c.ended && (c.ended === 4 || ++back >= 3)) { show(true, S.cause[c.ended]); $$('.rcline', box).forEach(x => { x.hidden = true; }); return; }
         else if (c.phase >= 1) show(true, c.status === 'closed' ? S.outShort[c.outcome] : S.stLine[c.status]);
-        else if (c.balance != null && price > 0 && c.balance >= price) show(true, S.st_paid, S.paidSeen(num(String(c.balance))));
+        else if (c.balance > 0 && c.balance >= price) show(true, S.st_paid, S.paidSeen(num(String(c.balance))));
         else show(false, S.st_none, S.paidNot);
         /* 到账与开案之前接着看，至多两分钟 */
         if (++n < 60 && !(c && c.phase >= 1)) setTimeout(look, 2000);
       };
       look();
     } else claimed();
-    const told = l => markTold(l.filter(o => o.state === 'told').map(o => o.order));
+    const what = el('div', {}), goodsRow = (title, p) => what.replaceChildren(el('div', { class: 'oitem' }, el('span', { class: 'noimg' }, icon('box', 24)), el('div', { class: 'ot' }, el('b', {}, title), el('span', { class: 'faint' }, S.of.btn)), el('div', { class: 'price' }, el('b', {}, num(p)), el('small', {}, 'USDC'))));
+    if (!it && pm) goodsRow(pm.title, pm.price);
+    const told = l => {
+      const o = l.find(x => x.order === order);
+      if (o && !it && !pm) { price = Number(o.price); goodsRow(o.title, o.price); if (qs.get('t') === A.payToken()) notePending(l, receipt); }
+      markTold(l.filter(x => x.state === 'told').map(x => x.order));
+    };
     box.replaceChildren(el('div', { class: 'paid' },
       mark, head, note, receipt ? receiptLine(receipt, told) : ok && st === 'paid' && !A.CAT.sample ? toldLine(order, () => location.assign('orders.html')) : null,
-      !it && pm ? el('div', { class: 'oitem' }, el('span', { class: 'noimg' }), el('div', { class: 'ot' }, el('b', {}, pm.title), el('span', { class: 'faint' }, G0.reqT)), el('div', { class: 'price' }, el('b', {}, num(pm.price)), el('small', {}, 'USDC'))) : null,
+      it ? null : what,
       it ? el('a', { class: 'oitem', href: 'item.html?id=' + it.id }, it.images[0] ? el('img', { src: A.img(it.images[0], 480), alt: '' }) : el('span', { class: 'noimg' }), el('div', { class: 'ot' }, el('b', {}, (paying && paying.title) || L(it, 'title')), el('span', { class: 'faint' }, shopOf(sellerOf(it)).nickname)), el('div', { class: 'price' }, el('b', {}, num((paying && paying.price) || it.phases[0].price)), el('small', {}, 'USDC'))) : null,
       ok ? el('div', { class: 'cbox' }, crow(S.network, netName(chain), { mono: false }), batch.map(o => crow(S.orderAddr, o, { copy: o, link: scan('address', o, chain) })),
         want > 1 ? crow(S.qty, S.paidOf(Math.min(paidN, want), want), { mono: false }) : null) : null,
@@ -2112,7 +2128,7 @@
       const lim = $('#f-limit').value.trim();
       return {
         name: $('#f-name').value.trim(), category, sub, unit: GD.UNIT[$('#f-ddu').dataset.u || 'd'], unitC: fast.checked ? 60 : 86400, unitO: fast.checked ? 60 : 3600, variants: !phased && !quoting && variants.on ? variants.value : null, ship2: how.value === 'digital' || bought() && !!abroad || quoting ? null : freight.value, terms: quoting ? null : (A.session.account && A.session.account.terms) || null, description: $('#f-desc').value.trim(), delivery: how.value === 'digital' ? digital.text : $('#f-del').value.trim(), price,
-        deliveryDays: +$('#f-dd').value, confirmDays: +$('#f-cd').value, openHours: $('#f-open').value.trim() === '' ? (fast.checked ? 60 : 24) : +$('#f-open').value, how: bought() ? 'physical' : how.value, shipFrom: bought() || how.value === 'digital' ? '' : fromPick.value, limit: lim ? Math.floor(+lim) : null,
+        deliveryDays: +$('#f-dd').value, confirmDays: +$('#f-cd').value, openHours: $('#f-open').value.trim() === '' ? (fast.checked ? 60 : 24) : +$('#f-open').value, how: bought() ? 'physical' : how.value, shipFrom: bought() || how.value === 'digital' ? '' : fromPick.value, limitText: lim, limit: lim ? Math.floor(+lim) : null,
         tiers: $$('.tierrow', tiersHost).map(r => ({ pct: +$$('input', r)[0].value, when: $$('input', r)[1].value.trim(), raw: $$('input', r)[0].value })),
         phases, referrer: sel.value, chains: $$('#f-nets input:checked').map(i => +i.value),
         buy: kindSel.value === 'buy', srcLink: A.findLink(srcIn.value), srcPlat: (A.platformOfUrl(A.findLink(srcIn.value) || '') || {}).id || null, srcPrice: srcPrice.value.trim(), proofs: $$('input:checked', proofBox).map(i => i.value),
@@ -2151,6 +2167,7 @@
       if (!imgs.length && !quoting) errs.img = S.eImg;
       if (!d.chains.length) errs.nets = S.eNet;
       if (!d.variants && !(d.price > 0)) errs.price = d.phases ? S.ePricePh : S.ePrice;
+      if (!d.variants && !quoting && d.limitText !== '' && !/^[1-9]\d{0,5}$/.test(d.limitText)) errs.limit = +d.limitText === 0 ? GT.eOut : GT.eLimit;
       if (!d.phases && !(d.deliveryDays >= 1)) errs.dd = S.eDd;
       if (!Number.isInteger(d.openHours) || d.openHours < 1 || d.openHours > 72) errs.open = S.eOpen;
       if (!(d.confirmDays >= 1)) errs.cd = S.eCd;
@@ -2196,7 +2213,8 @@
       const opts = d.variants ? d.variants.options : [], tiers2 = d.ship2 ? d.ship2.tiers : [null], many = opts.length > 0 || tiers2.length > 1;
       const rows = d.variants ? d.variants.rows.filter(r => r.on) : [{ values: [], picks: [], price: String(d.price), stock: d.limit > 0 ? String(d.limit) : '', pic: null }];
       const idOf = (r, i) => (r.picks.join('.') || '0') + '-' + (i + 1);
-      const all = tiers2.flatMap((t, i) => rows.map(r => idOf(r, i)));
+      /* 卖完的规格仍列在商品里、写作无货，但没有件数可发：不出它的新版，原来那一版的限单数照旧管着它 */
+      const all = tiers2.flatMap((t, i) => rows.map(r => idOf(r, i))), sold = d.variants ? rows.filter(r => r.stock !== '0') : rows;
       /* 已开出的案数：改商品时，限单数是「已开的加上还能卖的」 */
       const openedOf = r => { if (!was || mode === 'copy') return 0; if (!opts.length) return was.opened; const same = JSON.stringify(was.options) === JSON.stringify(opts); return same ? was.parts.filter(p => p.option === r.picks.join('.')).reduce((a, p) => a + p.opened, 0) : 0; };
       const blockOf = (r, t, i) => ['```akhuzan.market/1', 'item ' + itemId, 'category ' + d.category + '/' + d.sub, d.shipFrom ? 'ship-from ' + d.shipFrom : null, d.how === 'digital' ? 'delivery digital' : null, 'account ' + acct.address,
@@ -2218,12 +2236,12 @@
         const sid = '0x' + hex(crypto.getRandomValues(new Uint8Array(32))), t = d.ship2 ? d.ship2.tiers[0] : null, blk = blockOf(Object.assign({}, rows[0], { stock: d.limit > 0 ? String(d.limit) : '' }), t, 0);
         drafts = d.phases.map((p, k) => Object.assign({}, base, { name: p.name, description: (k === 0 ? words : '') + blk + (k === 0 ? goodsRefs : ''), price: String(p.price), ...GD.lap('t1', p.days * (d.unitC === 60 ? 60 : 86400)), deliveryNote: withTerms(p.notes), seriesId: sid, stage: String(k + 1), stages: String(d.phases.length) }, k === 0 ? { buyerMayOpen: false } : {}, d.limit > 0 ? { limitOrders: true, maxOrders: d.limit } : {}));
       } else {
-        parts = tiers2.flatMap((t, i) => rows.map(r => ({ id: idOf(r, i), title: many ? GD.partTitle(d.name, r.values, t ? t.postage : '0') : d.name, price: t ? GD.plus(r.price, t.postage) : String(r.price), serves: t ? t.serves : null, postage: t ? t.postage : null, limit: r.stock !== '' ? +r.stock + openedOf(r) : null, left: r.stock !== '' ? +r.stock : null, block: blockOf(r, t, i) })));
+        parts = tiers2.flatMap((t, i) => sold.map(r => ({ id: idOf(r, i), title: many ? GD.partTitle(d.name, r.values, t ? t.postage : '0') : d.name, price: t ? GD.plus(r.price, t.postage) : String(r.price), serves: t ? t.serves : null, postage: t ? t.postage : null, limit: r.stock !== '' ? +r.stock + openedOf(r) : null, left: r.stock !== '' ? +r.stock : null, block: blockOf(r, t, i) })));
         drafts = parts.map(p => Object.assign({}, base, lap, { name: p.title, description: words + p.block + goodsRefs, price: p.price, deliveryNote: withTerms(d.delivery), buyerMayOpen: false }, p.left != null ? { limitOrders: true, maxOrders: p.left } : {}));
       }
       const description = drafts[0].description;
       /* 等待面板拿来与链上逐项对照的那几项 */
-      const watch = { name: d.name, description: d.description, deliveryNotes: d.phases ? null : withTerms(d.delivery), images: files.map(x => x.sha), price: d.phases ? d.price : parts[0].price, deliverySeconds: d.deliveryDays * d.unit, confirmSeconds: d.confirmDays * d.unitC,
+      const watch = { name: d.name, description: d.description, deliveryNotes: d.phases ? null : withTerms(d.delivery), images: files.map(x => x.sha), price: d.phases ? d.price : (parts[0] || {}).price, deliverySeconds: d.deliveryDays * d.unit, confirmSeconds: d.confirmDays * d.unitC,
         tiers: sorted.map(t => ({ pct: t.pct, when: t.when })), phases: d.phases ? d.phases.map(p => ({ name: p.name, price: p.price, seconds: p.days * (d.unitC === 60 ? 60 : 86400), notes: withTerms(p.notes) })) : null,
         parts: parts && parts.map(({ block, left, ...p }) => p), options: many ? opts : null,
         category: d.category, sub: d.sub, openWindowSeconds: d.openHours * d.unitO, buyerMayOpen: false, shipFrom: d.shipFrom || '', deliveryKind: d.how, referrer: ref ? ref.address : '', limit: d.phases && d.limit > 0 ? d.limit : null, chains: d.chains, source: src, proofs, quote: quoting ? quoting.ref : null, ship };
@@ -2284,18 +2302,22 @@
       $('#f-cd').value = big(w.confirmWindow); $('#f-open').value = w.openWindow === 86400 ? '' : Math.round(w.openWindow / (fast.checked ? 60 : 3600));
       tiersHost.replaceChildren(); w.tiers.forEach(t => addTier(t.bps / 100, t.note));
       syncFrom(); $('#f-cd').value = big(w.confirmWindow); $('#f-dd').value = Math.max(1, Math.round(w.deliveryWindow / GD.UNIT[$('#f-ddu').dataset.u || 'd']));
-      const left = x => x.limit == null ? '' : String(Math.max(0, x.limit - x.opened) || '');
+      /* 还剩几件，与买家看到的同一个算法：卖家另设的库存比上架时的限单数新，就用卖家设的。剩 0 就写 0 */
+      const left = (ps, opt) => {
+        const own = opt != null && w.options.length > 0, opened = own ? ps.reduce((a, p) => a + p.opened, 0) : w.opened, caps = ps.filter(p => p.limit != null).map(p => Math.max(0, p.limit - opened));
+        const n = A.leftOfSet(A.STOCK[own ? w.id + '#' + opt : w.id], opened, caps.length ? Math.min(...caps) : null, ps.map(p => p.postedAt).sort().pop()); return n == null ? '' : String(n);
+      };
       if (w.phases.length) {
         $('#f-phased').checked = true; $('#f-phased').onchange({ target: $('#f-phased') }); phHost.replaceChildren(); w.phases.forEach(() => addPhase());
-        $$('.phaserow', phHost).forEach((r, i) => { const p = w.phases[i], v = $$('input', r); v[0].value = i === 0 ? w.title : p.title; v[1].value = p.price; v[2].value = big(p.deliveryWindow); v[3].value = GD.ownNote(p.delivery); }); $('#f-limit').value = left(w); if (w.freight) freight.value = { tiers: [w.freight], ask: w.elsewhere === 'ask' };
+        $$('.phaserow', phHost).forEach((r, i) => { const p = w.phases[i], v = $$('input', r); v[0].value = i === 0 ? w.title : p.title; v[1].value = p.price; v[2].value = big(p.deliveryWindow); v[3].value = GD.ownNote(p.delivery); }); $('#f-limit').value = left([w]); if (w.freight) freight.value = { tiers: [w.freight], ask: w.elsewhere === 'ask' };
       } else if (w.parts.length) {
         const base = p => p.freight ? GD.usdc(GD.units(p.price) - GD.units(p.freight.postage)) : p.price, tiers = new Map(); w.parts.forEach(p => { if (p.freight) tiers.set(p.tier, p.freight); });
         if (tiers.size) freight.value = { tiers: [...tiers.entries()].sort((a, b) => a[0] - b[0]).map(e => e[1]), ask: w.elsewhere === 'ask' };
         if (w.options.length) {
           const by = new Map(w.parts.map(p => [p.option, p])), combos = w.options.reduce((l, o) => l.flatMap(a => o.values.map((v, i) => [...a, i + 1])), [[]]);
-          variants.value = { options: w.options, rows: combos.map(pk => { const p = by.get(pk.join('.')), sold = p ? w.parts.filter(x => x.option === p.option).reduce((a, x) => a + x.opened, 0) : 0; return { values: pk.map((n, i) => w.options[i].values[n - 1]), price: p ? base(p) : '', stock: p && p.limit != null ? String(Math.max(0, p.limit - sold) || '') : '', pic: p && p.pic ? p.pic - 1 : null, on: !!p }; }) };
-        } else { $('#f-price').value = base(w.parts[0]); $('#f-limit').value = left(w.parts[0]); }
-      } else { $('#f-price').value = w.freight ? GD.usdc(GD.units(w.price) - GD.units(w.freight.postage)) : w.price; $('#f-limit').value = left(w); if (w.freight) freight.value = { tiers: [w.freight], ask: w.elsewhere === 'ask' }; }
+          variants.value = { options: w.options, rows: combos.map(pk => { const p = by.get(pk.join('.')), stock = p ? left(w.parts.filter(x => x.option === p.option), p.option) : ''; return { values: pk.map((n, i) => w.options[i].values[n - 1]), price: p ? base(p) : '', stock: mode === 'copy' && stock === '0' ? '' : stock, out: mode !== 'copy' && stock === '0', pic: p && p.pic ? p.pic - 1 : null, on: !!p }; }) };
+        } else { $('#f-price').value = base(w.parts[0]); $('#f-limit').value = left(w.parts); }
+      } else { $('#f-price').value = w.freight ? GD.usdc(GD.units(w.price) - GD.units(w.freight.postage)) : w.price; $('#f-limit').value = left([w]); if (w.freight) freight.value = { tiers: [w.freight], ask: w.elsewhere === 'ask' }; }
       /* 图片本站都存着：取回原字节，哈希不变 */
       for (const im of w.images) { try { const r = await fetch(imgSha(im.sha256)); if (!r.ok) continue; const u8 = new Uint8Array(await r.arrayBuffer()); if (await sha256(u8) !== im.sha256) continue; imgs.push({ u8, sha: im.sha256, url: URL.createObjectURL(new Blob([u8], { type: 'image/jpeg' })), up: true }); } catch (e) { } }
       syncVar(); drawThumbs();

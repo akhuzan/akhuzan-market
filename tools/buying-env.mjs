@@ -28,13 +28,16 @@ const canon = o => JSON.stringify(o, (k, v) => v && typeof v === 'object' && !Ar
 function chain() {
   const T = { posted: keccak('Posted(address,bytes32,bytes32,bytes)'), opened: keccak('Opened(bytes32,address,address,address,uint256,bytes32)'), claimed: null, revoked: keccak('Revoked(address,bytes32)'), closed: keccak('Closed(uint8,uint256,uint256,uint256,uint256)') };
   const t0 = Math.floor(Date.now() / 1000) - 2000, latest = () => Math.floor((Date.now() / 1000 - t0) / 2), timeOf = b => t0 + 2 * b;
-  const logs = [], orders = new Map(), gone = new Set(); let seq = 0;
+  const logs = [], orders = new Map(), gone = new Set(), ended = new Map(); let seq = 0;
   const status = keccak('status()').slice(0, 10), seatOf = keccak('seatOf(bytes32,uint64)').slice(0, 10), bal = '0x70a08231', alw = '0xdd62ed3e';
   const push = (address, topics, data) => { const block = latest() + 1, tx = '0x' + pad((++seq).toString(16)); logs.push({ address, topics, data, block, i: logs.filter(l => l.block === block).length, tx }); return tx; };
   const q = n => '0x' + n.toString(16), many = v => v == null ? null : [].concat(v).map(x => x.toLowerCase());
   const call = (to, data) => {
     const o = orders.get(to);
+    if (ended.has(to) && data.startsWith(status)) return '0x' + [ended.get(to), ...Array(15).fill(0)].map(word).join('');
+    if (data.startsWith(bal) && ended.has('0x' + data.slice(-40))) return '0x' + word(0);
     if (o && data.startsWith(status)) return '0x' + [1, 1, 0, 0, 0, 0, o.claimed || 0, ...Array(9).fill(0)].map(word).join('');
+    if (!o && data.startsWith(status)) return '0x';
     if (o && data.startsWith(seatOf)) return '0x' + [word(32), ...Array.from({ length: 16 }, (_, i) => word(i === 6 ? o.at : i === 15 ? 512 : 0)), word(5), ...[BUYER, SELLER, SELLER, BUYER, SELLER].map(pad)].join('');
     if (to === LOGIC && data.startsWith('0xe46e3846')) return '0x' + word(gone.has('0x' + data.slice(-64)) ? 1 : 0);
     if (data.startsWith(bal) || data.startsWith(alw)) return '0x' + word(500_000_000);
@@ -48,7 +51,7 @@ function chain() {
       case 'eth_blockNumber': return ok(q(top));
       case 'eth_maxPriorityFeePerGas': return ok(q(1_000_000));
       case 'eth_getBlockByNumber': { const b = p[0] === 'latest' ? top : parseInt(p[0], 16); return ok(b > top ? null : { number: q(b), timestamp: q(timeOf(b)), baseFeePerGas: q(5_000_000) }); }
-      case 'eth_getCode': return ok(orders.has(p[0].toLowerCase()) ? CODE : '0x');
+      case 'eth_getCode': return ok(orders.has(p[0].toLowerCase()) || ended.has(p[0].toLowerCase()) ? CODE : '0x');
       case 'eth_getLogs': { const f = p[0], a = many(f.address), t = many((f.topics || [])[0]), from = parseInt(f.fromBlock, 16), to = f.toBlock === 'latest' ? top : parseInt(f.toBlock, 16); return ok(logs.filter(l => l.block >= from && l.block <= Math.min(to, top) && (!a || a.includes(l.address)) && (!t || t.includes(l.topics[0]))).map(show)); }
       case 'eth_getTransactionReceipt': { const l = logs.filter(x => x.tx === p[0]); return ok(l.length ? { status: '0x1', transactionHash: p[0], logs: l.map(show) } : null); }
       case 'eth_call': { const r = call(p[0].to.toLowerCase(), p[0].data.toLowerCase()); return r ? ok(r) : { jsonrpc: '2.0', id, error: { code: 3, message: 'execution reverted' } }; }
@@ -72,6 +75,8 @@ function chain() {
       push(BOARD, [T.posted, '0x' + pad(SELLER), hash, sha(doc)], '0x' + word(32) + word(doc.length) + body.toString('hex'));
       return { termsHash: hash, amount };
     },
+    /* 没开过案就了结的单：4 买家撤单，0 过了开案期限、货款已退 */
+    end(at, phase) { ended.set(at.toLowerCase(), phase); },
     /* 买家付款、卖家开案 */
     open({ termsHash, amount }, at) {
       const a = at || '0x' + randomBytes(20).toString('hex');

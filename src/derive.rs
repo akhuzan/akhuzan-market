@@ -505,7 +505,7 @@ fn build_order(o: &OpenedRow, r: &Rec, logs: &[InstLog], names: &HashMap<String,
         tx: o.tx.clone(),
     }];
     let (mut delivered, mut disputed, mut closed) = (false, false, None);
-    let mut cause = None;
+    let (mut cause, mut agreed) = (None, None);
     let mut ruling = None;
     for l in logs {
         let Some(Some(k)) = names.get(&l.topic0) else { continue };
@@ -514,6 +514,7 @@ fn build_order(o: &OpenedRow, r: &Rec, logs: &[InstLog], names: &HashMap<String,
             "delivered" => delivered = true,
             "disputed" => disputed = true,
             "refunded" => cause = words.first().and_then(num::word_u64),
+            "settled" | "lapsed" => agreed = words.first().and_then(num::word_u64),
             "ruled" => {
                 ruling = words.first().and_then(num::word_u64).zip(words.get(1)).map(|(rung, id)| Ruling {
                     rung,
@@ -535,10 +536,13 @@ fn build_order(o: &OpenedRow, r: &Rec, logs: &[InstLog], names: &HashMap<String,
     let (status, outcome, refund_bps, closed_tx, closed_at) = match &closed {
         Some((w, tx, at)) => {
             let outcome = w.first().and_then(num::word_u64).and_then(|t| OUTCOMES.get(t as usize).copied());
-            let paid = w.get(1).and_then(num::word_u128);
-            let amount = o.amount.parse::<u128>().ok().filter(|a| *a > 0);
-            let bps = match (paid, amount) {
-                (Some(p), Some(a)) => Some(p.checked_mul(10_000).map(|x| (x / a).min(10_000) as u64).unwrap_or(10_000)),
+            // The share of the price that went back, as the case fixed it. Not `Closed`'s
+            // buyerPaid over the price: the litigation fee returned to the buyer is in there too.
+            let bps = match outcome {
+                Some("refunded" | "resigned") => Some(10_000),
+                Some("released") => Some(0),
+                Some("settled" | "lapsed") => agreed,
+                Some("ruled") => ruling.as_ref().and_then(|x: &Ruling| r.l.tiers.get(x.rung as usize)).map(|t| t.buyer_bps),
                 _ => None,
             };
             ("closed", outcome, bps, Some(tx.clone()), Some(*at))

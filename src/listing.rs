@@ -387,11 +387,24 @@ pub fn review_key(item: &str, content_sha: &str) -> String {
 /// What a review decision is about: the goods and the words, not the figures. The whole terms
 /// document minus the members that differ between chains and postings of the same offer
 /// (`chainId`, `token`, `nonce`, `expiry`) and the price (`amount`), with the chain number
-/// taken out of each guild pointer, and the goods text without what tells one combination of
-/// an item from another (`plain_goods`). Everything else a seller can write is inside, so a
-/// version that changes any of it is a new thing to review, and one that changes the price,
-/// the freight or the stock is not.
+/// taken out of each guild pointer and the hash of its fee quote left out (each chain has a
+/// quote of its own, and a guild may renew it), and the goods text without what tells one
+/// combination of an item from another (`plain_goods`). Everything else a seller can write is
+/// inside, so a version that changes any of it is a new thing to review, and one that changes
+/// the price, the freight, the stock or the chain is not.
 pub fn content_digest(terms: &Map<String, Value>, chain: u64) -> String {
+    let mut t = terms.clone();
+    for seats in ["guilds", "judges"] {
+        for x in t.get_mut(seats).and_then(Value::as_array_mut).into_iter().flatten() {
+            x.as_object_mut().map(|o| o.remove("quoteHash"));
+        }
+    }
+    digest_with_quotes(&t, chain)
+}
+
+/// The digest review keys were made from up to schema 26, with the quote hashes in it: only
+/// the upgrade to 27 asks for it.
+pub fn digest_with_quotes(terms: &Map<String, Value>, chain: u64) -> String {
     fn unchain(v: &mut Value, prefix: &str) {
         match v {
             Value::String(s) => {
@@ -1214,7 +1227,7 @@ pub(crate) mod tests {
     fn content_digest_covers_what_a_seller_writes() {
         let t = |v: Value| v.as_object().unwrap().clone();
         let base = json!({"amount": "1", "chainId": 1, "token": "0xaa", "nonce": 1, "expiry": 9, "deliveryWindow": 5,
-            "guilds": [{"pointer": "galeed:guild:1:0xabc"}], "ladder": [{"buyerBps": 0, "note_md": "a"}]});
+            "guilds": [{"pointer": "galeed:guild:1:0xabc", "quoteHash": "0x01"}], "ladder": [{"buyerBps": 0, "note_md": "a"}]});
         let d = content_digest(&t(base.clone()), 1);
         // Another chain, token, nonce and expiry: the same content.
         let mut other = base.clone();
@@ -1223,6 +1236,7 @@ pub(crate) mod tests {
         other["nonce"] = json!(7);
         other["expiry"] = json!(99);
         other["guilds"][0]["pointer"] = json!("galeed:guild:10:0xabc");
+        other["guilds"][0]["quoteHash"] = json!("0x02");
         // And another price: a review is about the goods.
         other["amount"] = json!("2");
         assert_eq!(content_digest(&t(other), 10), d);

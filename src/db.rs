@@ -610,6 +610,9 @@ CREATE TABLE receipts (
 ) WITHOUT ROWID;
 CREATE INDEX receipts_account ON receipts (account);
 "#,
+    // 27: a review decision no longer depends on the fee quote a guild has on each chain (spec
+    // §六): the decisions move to the new keys (`rekey_reviews`).
+    "",
 ];
 
 pub fn now() -> i64 {
@@ -688,9 +691,42 @@ pub fn migrate(c: &mut Connection) -> Result<()> {
     for (i, step) in MIGRATIONS.iter().enumerate().skip(done) {
         let tx = c.transaction()?;
         tx.execute_batch(step).with_context(|| format!("migration {}", i + 1))?;
+        if i + 1 == 27 {
+            rekey_reviews(&tx).context("migration 27")?;
+        }
         tx.pragma_update(None, "user_version", (i + 1) as i64)?;
         tx.commit()?;
         tracing::info!(step = i + 1, "database migrated");
+    }
+    Ok(())
+}
+
+/// Copies each decision to the key its listing has now. Two decisions that meet at one key:
+/// the later one stands, as it did when both were about the same content.
+fn rekey_reviews(c: &Connection) -> Result<()> {
+    use crate::listing;
+    let mut st = c.prepare("SELECT chain, document FROM postings")?;
+    let mut rows = st.query([])?;
+    while let Some(r) = rows.next()? {
+        let (chain, doc) = (r.get::<_, i64>(0)? as u64, r.get::<_, Vec<u8>>(1)?);
+        let Some(t) = serde_json::from_slice::<serde_json::Value>(&doc)
+            .ok()
+            .and_then(|d| listing::terms_block(d["terms"]["inline_md"].as_str()?).ok())
+        else {
+            continue;
+        };
+        let Some(item) = t.get("goods_md").and_then(|g| listing::market_block(g.as_str()?).ok()).map(|b| b.item) else {
+            continue;
+        };
+        let old = listing::review_key(&item, &listing::digest_with_quotes(&t, chain));
+        let new = listing::review_key(&item, &listing::content_digest(&t, chain));
+        c.execute(
+            "INSERT INTO reviews (key, seller, item, status, codes, note, at)
+             SELECT ?2, seller, item, status, codes, note, at FROM reviews WHERE key = ?1
+             ON CONFLICT(key) DO UPDATE SET status = excluded.status, codes = excluded.codes, note = excluded.note, at = excluded.at
+             WHERE excluded.at > reviews.at",
+            [&old, &new],
+        )?;
     }
     Ok(())
 }
@@ -788,5 +824,41 @@ mod tests {
         assert_eq!(v as usize, MIGRATIONS.len());
         c.pragma_update(None, "user_version", 99).unwrap();
         assert!(migrate(&mut c).is_err());
+    }
+
+    /// Schema 27: the decision an item got on one chain covers it on another, whose guild has
+    /// another fee quote; where both had one, the later stands.
+    #[test]
+    fn decisions_move_to_the_keys_without_quotes() {
+        use crate::listing::{content_digest, digest_with_quotes, review_key};
+        let mut c = Connection::open_in_memory().unwrap();
+        for step in &MIGRATIONS[..26] {
+            c.execute_batch(step).unwrap();
+        }
+        c.pragma_update(None, "user_version", 26).unwrap();
+        let mut keys = Vec::new();
+        for (chain, quote, status, at) in [(1u64, "0x01", "reject", 5), (10, "0x02", "pass", 9)] {
+            let t = serde_json::json!({"chainId": chain, "amount": "1", "goods_md": "杯\n\n```akhuzan.market/1\nitem cup00001\ncategory home/tableware\n```",
+                "guilds": [{"pointer": format!("galeed:guild:{chain}:0xabc"), "quoteHash": quote}]});
+            let doc = serde_json::json!({"terms": {"inline_md": format!("```eravon.terms/1\n{t}\n```")}}).to_string();
+            c.execute(
+                "INSERT INTO postings (chain, block, log_index, tx, poster, key, hash, document, time) VALUES (?, 1, 0, '', '', '', '', ?, 0)",
+                rusqlite::params![chain as i64, doc.as_bytes()],
+            )
+            .unwrap();
+            let t = t.as_object().unwrap();
+            c.execute(
+                "INSERT INTO reviews (key, seller, item, status, at) VALUES (?, 's', 'cup00001', ?, ?)",
+                rusqlite::params![review_key("cup00001", &digest_with_quotes(t, chain)), status, at],
+            )
+            .unwrap();
+            keys.push(review_key("cup00001", &content_digest(t, chain)));
+        }
+        assert_eq!(keys[0], keys[1], "one item, one key");
+        migrate(&mut c).unwrap();
+        let got: (String, i64) = c
+            .query_row("SELECT status, at FROM reviews WHERE key = ?", [&keys[0]], |r| Ok((r.get(0)?, r.get(1)?)))
+            .unwrap();
+        assert_eq!(got, ("pass".into(), 9));
     }
 }

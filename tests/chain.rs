@@ -1223,7 +1223,8 @@ async fn series_and_orders() {
     assert_eq!(it["phases"][2]["price"], "50.5");
     assert!(it["phases"].as_array().unwrap().iter().all(|p| p["listings"].as_array().unwrap().len() == 1));
 
-    // One order per outcome, plus open ones.
+    // One order per outcome, plus open ones. The buyer of a case that was settled, ruled or left
+    // to lapse gets 5 USDC of litigation fee back too: that is no part of the refund.
     let mk = |n: u8| format!("0x{}", format!("{n:02x}").repeat(20));
     const AMOUNT: u128 = 100_000_000;
     let cases: [Case; 6] = [
@@ -1251,7 +1252,7 @@ async fn series_and_orders() {
                 ("DeliveryClaimed(bytes32)", &[1]),
                 ("Disputed()", &[]),
                 ("Settled(uint16)", &[3000]),
-                ("Closed(uint8,uint256,uint256,uint256,uint256)", &[2, 30_000_000, 70_000_000, 0, 0]),
+                ("Closed(uint8,uint256,uint256,uint256,uint256)", &[2, 35_000_000, 70_000_000, 0, 0]),
             ],
             Some(3000),
         ),
@@ -1261,7 +1262,7 @@ async fn series_and_orders() {
                 ("DeliveryClaimed(bytes32)", &[1]),
                 ("Disputed()", &[]),
                 ("Ruled(uint64,bytes32)", &[1, 9]),
-                ("Closed(uint8,uint256,uint256,uint256,uint256)", &[3, 50_000_000, 45_000_000, 5_000_000, 0]),
+                ("Closed(uint8,uint256,uint256,uint256,uint256)", &[3, 55_000_000, 45_000_000, 5_000_000, 0]),
             ],
             Some(5000),
         ),
@@ -1279,7 +1280,7 @@ async fn series_and_orders() {
                 ("DeliveryClaimed(bytes32)", &[1]),
                 ("Disputed()", &[]),
                 ("Lapsed(uint16)", &[5000]),
-                ("Closed(uint8,uint256,uint256,uint256,uint256)", &[5, 50_000_000, 50_000_000, 0, 0]),
+                ("Closed(uint8,uint256,uint256,uint256,uint256)", &[5, 55_000_000, 50_000_000, 0, 0]),
             ],
             Some(5000),
         ),
@@ -4628,6 +4629,32 @@ async fn own_orders_offers_and_reminders() {
     })
     .await;
     assert!(srv.item(&id_of(&seller, "offer001")).is_none(), "never in the catalog");
+
+    // Paid, and the case not open yet: the shop has the receipt, nothing is left to pay.
+    let ask = || async { srv.get(&format!("/api/quotes?ref={number}")).await.1["quotes"][0].clone() };
+    let before = ask().await;
+    assert!(before["paid"] == false && before["payLink"].is_string(), "{before}");
+    {
+        let c = rusqlite::Connection::open(srv.data().join("akhuzan-market.db")).unwrap();
+        c.busy_timeout(Duration::from_secs(5)).unwrap();
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() as i64;
+        c.execute(
+            "INSERT INTO receipts (chain, address, terms_hash, seller, account, open_by, at, sealed_at, nonce, body) VALUES (?, ?, ?, ?, ?, ?, ?, ?, x'', x'')",
+            rusqlite::params![
+                ALPHA as i64,
+                format!("0x{}", "e9".repeat(20)),
+                q.terms_hash,
+                seller,
+                shop,
+                now + 86_400,
+                now,
+                now
+            ],
+        )
+        .unwrap();
+    }
+    let after = ask().await;
+    assert!(after["paid"] == true && after["payLink"].is_null() && after["order"].is_null(), "{after}");
 }
 
 /// A paid order's receipt reaches the shop (spec §5.8): kept only when the chain has the money
@@ -4742,6 +4769,25 @@ async fn receipts_reach_the_shop() {
     let told = tool_json(&mcp(&srv.base, &[], vec![call_tool(1, "hand_in_receipt", json!({"receipt": good}))]).await[0]);
     assert_eq!(told["orders"][0]["state"], "told", "{told}");
 
+    // Deployed and not opened yet, the money there: still the shop's to open. Then the ways an
+    // order that never opens ends: taken back by the buyer, or refunded with the time run out.
+    let status = |phase: u128, seats: u128| {
+        let mut w = [0u128; 16];
+        (w[0], w[1]) = (phase, seats);
+        let mut st = a.lock().unwrap();
+        st.code.insert(order.clone(), PROXY_CODE.into());
+        st.calls.insert(
+            (order.clone(), consts::selector("status()")),
+            format!("0x{}", w.iter().map(|x| word(*x)).collect::<String>()),
+        );
+    };
+    for (phase, seats, held, want) in [(0, 0, 25_000_000, "told"), (0, 0, 0, "refunded"), (4, 0, 0, "refunded"), (4, 1, 0, "opened")] {
+        status(phase, seats);
+        fund(held);
+        let v = hand(good.clone()).await.1;
+        assert_eq!(v["orders"][0]["state"], want, "phase {phase}, {seats} seats, {held}");
+    }
+    status(1, 1);
     open_order(&a, &order, &seller, &posted.terms_hash, 25_000_000, 104, true);
     set_latest(&a, 107);
     wait("the order opened", || async {

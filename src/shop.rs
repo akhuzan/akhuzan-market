@@ -159,6 +159,8 @@ pub fn content(snap: &Snapshot, id: &str) -> Option<Value> {
     let price = |r: &Rec| num::price(&r.l.amount, consts::DECIMALS);
     let freight = |r: &Rec| r.block.as_ref().and_then(|b| b.freight.as_ref()).map(|f| f.json());
     let limit = |r: &Rec| r.block.as_ref().and_then(|b| b.limit);
+    // When each was last posted: a stock the seller set here after that counts instead (spec §5.8).
+    let posted = |r: &Rec| iso(r.l.time);
     let l = &newest.l;
     // Counted over the item's life, in whatever form it was sold.
     let total = opened(&|_| true);
@@ -168,7 +170,7 @@ pub fn content(snap: &Snapshot, id: &str) -> Option<Value> {
         "how": if b.physical() { "physical" } else { "digital" }, "shipFrom": b.ship_from, "quote": b.quote,
         "source": b.source_json(), "proofs": b.proofs, "referrer": b.referrer,
         "images": l.refs.images.iter().map(|i| json!({"sha256": i.sha256, "name": i.name})).collect::<Vec<_>>(),
-        "price": price(newest), "limit": limit(newest), "opened": total,
+        "price": price(newest), "limit": limit(newest), "opened": total, "postedAt": posted(newest),
         "freight": if shape.is_none() { freight(newest) } else { None },
         "elsewhere": b.freight.as_ref().map(|f| if f.ask { "ask" } else { "no" }),
         "options": shape.as_ref().map(|p| p.options.iter().map(|(n, v)| json!({"name": n, "values": v})).collect::<Vec<_>>()).unwrap_or_default(),
@@ -176,7 +178,7 @@ pub fn content(snap: &Snapshot, id: &str) -> Option<Value> {
             let p = part_of(r).unwrap_or_else(|| unreachable!("only records with a part are kept"));
             json!({
                 "id": p.id, "option": p.option(), "picks": p.picks, "tier": p.tier, "price": price(r), "freight": freight(r), "pic": p.pic,
-                "limit": limit(r), "opened": opened(&|x| part_of(x).is_some_and(|q| q.id == p.id && q.same_item(&p))),
+                "limit": limit(r), "postedAt": posted(r), "opened": opened(&|x| part_of(x).is_some_and(|q| q.id == p.id && q.same_item(&p))),
             })
         }).collect::<Vec<_>>(),
         "phases": if l.stages() > 1 {

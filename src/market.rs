@@ -1123,6 +1123,8 @@ async fn quotes(State(app): State<Arc<App>>, headers: HeaderMap, RawQuery(q): Ra
             })
             .await?
     };
+    let asked: Vec<(u64, String)> = views.iter().filter(|v| answers(v)).map(|v| (v.chain, v.terms_hash.clone())).collect();
+    let paid = app.store.read(move |c| crate::receipts::paid_terms(c, &asked)).await?;
     let state = live.as_ref().map(|l| &l.snap).unwrap_or(&snap);
     let mut out = Vec::new();
     for v in views.iter().filter(|v| answers(v)) {
@@ -1160,8 +1162,11 @@ async fn quotes(State(app): State<Arc<App>>, headers: HeaderMap, RawQuery(q): Ra
             .iter()
             .find(|o| o.chain == v.chain && o.terms_hash == v.terms_hash && o.outcome != Some("refunded"));
         j["order"] = json!(taken.map(|o| o.instance.clone()));
+        // Paid, and the case not open yet: the shop has the buyer's receipt (spec §5.8).
+        let waits = taken.is_none() && paid.contains(&(v.chain, v.terms_hash.clone()));
+        j["paid"] = json!(waits);
         // Payable while it is on sale, well formed and its seller is served.
-        j["payLink"] = if taken.is_none() && v.on_sale && v.result != "invalid" && v.result != "reject" && !v.stopped {
+        j["payLink"] = if taken.is_none() && !waits && v.on_sale && v.result != "invalid" && v.result != "reject" && !v.stopped {
             json!(l.pay_link())
         } else {
             Value::Null

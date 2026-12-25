@@ -277,7 +277,7 @@
       kinds: { t: '提醒内容', 'shop-new': '关注的店铺上新', 'price-drop': '收藏的商品降价', restock: '收藏的商品补货', expiring: '我的商品即将到期' },
       rehearsal: '演练站：只用测试网，这里的代币没有价值，数据随时会清空。', copyLink: '复制链接',
       gsl: { mine: '我的商品', title: { edit: '修改商品', renew: '续期', copy: '复制一件' }, edit: '修改', renew: '续期', copy: '复制一件', gone: '未找到这件商品', expired: '已到期', until: d => `有效至 ${d}`, soon: n => `${n} 天后到期，到期后不再接单`, packs: n => `${n} 个商品包`, posting: (n, t) => `已发布 ${n}/${t} 条`, allMatch: n => `${n} 条均与商品包一致`,
-        keep: '仅改动价格、库存或运费，无需重新审核。', again: '改动了商品内容，发布后需重新审核；审核通过前，本商品暂不展示。', oldLink: '新版发布后，请在 Eravon 中下架旧版。旧的付款链接在下架前仍可付款。', eCat: '请选择分类', ePhShip: '分期商品只能设一档运费。' },
+        keep: '仅改动价格、库存、运费或网络，无需重新审核。', again: '改动了商品内容，发布后需重新审核；审核通过前，本商品暂不展示。', oldLink: '新版发布后，请在 Eravon 中下架旧版。旧的付款链接在下架前仍可付款。', eCat: '请选择分类', ePhShip: '分期商品只能设一档运费。' },
       itemName: '商品名称', yourShop: '你的店铺', zipDone: n => `已生成 · ${n}`, publishT: '用 AI 代理发布', payTitle: '用 AI 代理付款', orderTitle: a => `用 AI 代理${a}`,
       pkgText: '商品说明（发布时原样填入 Eravon）', pkgCopy: '复制商品说明',
     },
@@ -501,7 +501,7 @@
       kinds: { t: 'What to remind me of', 'shop-new': 'New items in shops I follow', 'price-drop': 'Lower prices on saved items', restock: 'Saved items back in stock', expiring: 'My items about to expire' },
       rehearsal: 'Rehearsal site: test networks only. Tokens here are worth nothing and data is cleared at any time.', copyLink: 'Copy link',
       gsl: { mine: 'My items', title: { edit: 'Edit item', renew: 'Renew item', copy: 'Copy item' }, edit: 'Edit', renew: 'Renew', copy: 'Copy', gone: 'Item not found', expired: 'Expired', until: d => `valid to ${d}`, soon: n => `Expires in ${n} day${n === 1 ? '' : 's'}; it takes no orders after that`, packs: n => `${n} packages`, posting: (n, t) => `${n} of ${t} posted`, allMatch: n => `All ${n} match the package`,
-        keep: 'Only price, stock or freight changed. No new review is needed.', again: 'The item itself changed. It is reviewed again after publishing and is not shown until it passes.', oldLink: 'After publishing the new version, unlist the old one in Eravon. Old payment links work until then.', eCat: 'Choose a category', ePhShip: 'An item in phases takes one freight tier.' },
+        keep: 'Only price, stock, freight or networks changed. No new review is needed.', again: 'The item itself changed. It is reviewed again after publishing and is not shown until it passes.', oldLink: 'After publishing the new version, unlist the old one in Eravon. Old payment links work until then.', eCat: 'Choose a category', ePhShip: 'An item in phases takes one freight tier.' },
       itemName: 'Item name', yourShop: 'Your shop', zipDone: n => `Created · ${n}`, publishT: 'Publish with AI agent', payTitle: 'Pay with AI agent', orderTitle: a => `${a} with AI agent`,
       pkgText: 'Description (enter it in Eravon exactly as shown)', pkgCopy: 'Copy description',
     },
@@ -1805,6 +1805,6 @@
     platOf, platName, platformOfUrl, findLink, hostOf, asrBadge, loadAgents, rankedAgents, ccName, countries, placeName, places, shipText, scopeOf, capText, needsAddr, avatarRow, avatarBlob, chainCards, liveSub, liveOf, feeText, scopeTag, agentCard, agentView, agentHref, agentUrl, copyAgentLink, agentName, agentProfile, agentRecord, openAgent, pasteBox, pastedReq, get AGENTS() { return AGENTS; },
     ZONE, session, api, watch, ApiError, say, me, myProfile, shopProfile, buyerProfile, openLogin, openPassword, openBind, ownAddrs, needLogin, logout, eravonFinish, vaultKey, vaultSave, wordsView, openReport, openPrompt, promptKey, paintAccount, paintUnread,
     logEvent, ranked, order, similarTo, sandboxReady, runCustom, card, toggleFav, toggleFollow, syncRecords, dropRecords, rankLocal, setRankLocal, clearHistory, setTz, get REC() { return REC; },
-    RULES_FORMAT, ASSURANCES, cleanRules, rulesOf, rulesOn, rulesPaused, setRules, screen, sellerShort, agentShort, rulesNote, verdictTag, toggleBlock, rulesToLink, rulesFromLink, rulesSummary, itemHidden, feedInto, skeleton, payHref, payToken, stockLeft, optionLeft, soldOut, get STOCK() { return STOCK; }, set STOCK(v) { STOCK = v; } };
+    leftOfSet, RULES_FORMAT, ASSURANCES, cleanRules, rulesOf, rulesOn, rulesPaused, setRules, screen, sellerShort, agentShort, rulesNote, verdictTag, toggleBlock, rulesToLink, rulesFromLink, rulesSummary, itemHidden, feedInto, skeleton, payHref, payToken, stockLeft, optionLeft, soldOut, get STOCK() { return STOCK; }, set STOCK(v) { STOCK = v; } };
   chrome(); searchBox();
 })();

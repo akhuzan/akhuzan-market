@@ -7,7 +7,7 @@
   const T = EN ? {
     optT: 'Variants', addOpt: 'Add a variant', optName: 'Variant name', optNamePh: ['Color', 'Size'], optVal: 'Add an option', optValPh: ['Black', '41'], rmOpt: 'Remove variant', rmVal: v => `Remove ${v}`,
     combo: 'Combination', cPrice: 'Price', cStock: 'Stock', cPic: 'Picture', cOn: 'For sale', stockPh: 'No limit', fill: 'Fill all', fillP: 'Price', fillS: 'Stock', picT: 'Choose a picture', picNone: 'First picture',
-    eOpt: 'Name each variant and give it at least one option.', eRow: 'Give each combination for sale a price above 0.', eNoRow: 'Put at least one combination on sale.', eStock: 'Stock is a whole number from 1.', eMany: n => `${n} combinations with freight tiers; at most 64.`, eName: 'Names and options cannot contain | or =.',
+    eOpt: 'Name each variant and give it at least one option.', eRow: 'Give each combination for sale a price above 0.', eNoRow: 'Put at least one combination on sale.', eStock: 'Stock is a whole number from 1. Switch off what you no longer sell.', eLimit: 'A whole number from 1. Leave it empty for no limit.', eOut: 'Out of stock. Enter the number of pieces after restocking.', eMany: n => `${n} combinations with freight tiers; at most 64.`, eName: 'Names and options cannot contain | or =.',
     frT: 'Shipping', to: 'Ships to', postage: 'Freight', postagePh: '0 for free', addTier: 'Add a freight tier', other: 'Other places', otherNo: 'Not shipped', otherAsk: 'Ask first', mainland: 'Mainland China', every: 'Everywhere else', addPlace: 'Add places', find: 'Search', noPlace: 'No results', placeN: (l, n) => `${l} and ${n} more`,
     eServe: 'Choose at least one place for each tier.', eTwice: p => `${p} is in two tiers.`, ePost: 'Enter the freight of each tier with at most two decimals; 0 for free.',
     free: 'Free shipping', incl: v => `Includes ${v} USDC freight`, ships: 'Ships to', pickPlace: 'Choose where to ship', pickOpt: 'Choose a variant', notThere: 'Not shipped there', askThere: 'Ask about shipping there', from: 'from', choose: 'Choose variant',
@@ -20,7 +20,7 @@
   } : {
     optT: '规格', addOpt: '添加规格', optName: '规格名', optNamePh: ['颜色', '尺码'], optVal: '添加选项', optValPh: ['黑色', '41'], rmOpt: '删除规格', rmVal: v => `删除${v}`,
     combo: '组合', cPrice: '价格', cStock: '库存', cPic: '图片', cOn: '出售', stockPh: '不限', fill: '统一填写', fillP: '价格', fillS: '库存', picT: '选择图片', picNone: '第一张图',
-    eOpt: '请填写规格名，并至少添加一个选项。', eRow: '请为出售的每个组合填写大于 0 的价格。', eNoRow: '请至少出售一个组合。', eStock: '库存须为不小于 1 的整数。', eMany: n => `规格与运费共 ${n} 个组合，最多 64 个。`, eName: '规格名与选项不能含有 | 或 =。',
+    eOpt: '请填写规格名，并至少添加一个选项。', eRow: '请为出售的每个组合填写大于 0 的价格。', eNoRow: '请至少出售一个组合。', eStock: '库存须为不小于 1 的整数。不再出售的规格请关闭「出售」。', eLimit: '件数须为不小于 1 的整数。不限请留空。', eOut: '已无货。请填写补货后的件数。', eMany: n => `规格与运费共 ${n} 个组合，最多 64 个。`, eName: '规格名与选项不能含有 | 或 =。',
     frT: '寄送', to: '寄往', postage: '运费', postagePh: '0 为包邮', addTier: '添加一档运费', other: '其他地区', otherNo: '不寄', otherAsk: '先询价', mainland: '中国大陆', every: '其余所有地区', addPlace: '添加地区', find: '搜索', noPlace: '没有结果', placeN: (l, n) => `${l}等 ${n} 处`,
     eServe: '请为每一档选择寄往的地区。', eTwice: p => `${p}出现在两档里。`, ePost: '请填写每一档的运费，最多两位小数；包邮填 0。',
     free: '包邮', incl: v => `含运费 ${v} USDC`, ships: '寄往', pickPlace: '选择收货地', pickOpt: '选择规格', notThere: '暂不寄往该地', askThere: '询问能否寄送', from: '起', choose: '选择规格',
@@ -159,7 +159,7 @@
       el: host, redraw: drawGrid, T,
       get on() { return opts.length > 0; },
       get value() { const rows = combos().map(v => Object.assign({ values: v, picks: v.map((x, i) => opts.filter(o => o.values.length)[i].values.indexOf(x) + 1) }, cell(v))); return { options: opts.filter(o => o.values.length).map(o => ({ name: o.name, values: o.values.slice() })), rows }; },
-      set value(v) { opts = v.options.map(o => ({ name: o.name, values: o.values.slice() })); cells = {}; v.rows.forEach(r => { cells[key(r.values)] = { price: r.price, stock: r.stock, pic: r.pic, on: r.on }; }); draw(); },
+      set value(v) { opts = v.options.map(o => ({ name: o.name, values: o.values.slice() })); cells = {}; v.rows.forEach(r => { cells[key(r.values)] = { price: r.price, stock: r.stock, pic: r.pic, on: r.on, out: !!r.out }; }); draw(); },
       check(tiers) {
         if (opts.some(o => !o.name || !o.values.length)) return T.eOpt;
         if (opts.length === 2 && opts[0].name === opts[1].name) return T.eOpt;
@@ -167,7 +167,8 @@
         const on = this.value.rows.filter(r => r.on);
         if (!on.length) return T.eNoRow;
         if (on.some(r => !(units(r.price) > 0n))) return T.eRow;
-        if (on.some(r => r.stock !== '' && !(/^[1-9]\d{0,5}$/.test(r.stock)))) return T.eStock;
+        if (on.some(r => r.stock !== '' && !(/^[1-9]\d{0,5}$/.test(r.stock)) && !(r.out && r.stock === '0'))) return T.eStock;
+        if (on.every(r => r.stock === '0')) return T.eOut;
         if (on.length * tiers > 64) return T.eMany(on.length * tiers);
         return null;
       },

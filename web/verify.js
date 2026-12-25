@@ -140,6 +140,7 @@
 
   /* 订单实例此刻在链上的样子，浏览器直接读，不经本站服务器。status() 的第一个值是阶段(Eravon 标准的 Phase)：
      1 已开案 2 已交付 3 争议中 4 退款 5 放款 6 和解 7 裁决 8 判官辞任 9 逾期未判；地址上还没有合约(已付款、未开案)时答的是空，记作 0，另读它的 USDC 余额。
+     没开过案就了结的单，链上没有「开案」的记录，由 ended 说明：4 买家撤单，2 过了开案期限、货款已退(实例在、阶段仍是 0、款已不在)。
      两个节点答得不同时取靠后的阶段：节点只会落后，不会超前。读不到交回 null。 */
   const PHASES = [null, ['opened', null], ['delivered', null], ['disputed', null], ['closed', 'refunded'], ['closed', 'released'], ['closed', 'settled'], ['closed', 'ruled'], ['closed', 'resigned'], ['closed', 'lapsed']];
   async function order(cat, conf, chainId, addr) {
@@ -151,8 +152,11 @@
     if (!st.answers.length) return null;
     const phaseOf = a => { const h = String(a).replace(/^0x/, ''); if (!h) return 0; if (h.length < 64 * 16) return null; const n = Number(BigInt('0x' + h.slice(0, 64))); return n >= 0 && n <= 9 ? n : null; };
     const ps = st.answers.map(phaseOf); if (ps.some(p => p == null)) return null;
-    const phase = Math.max(...ps), p = PHASES[phase];
-    return { phase, status: p ? p[0] : null, outcome: p ? p[1] : null, balance: bal.answers.length ? Number(BigInt(bal.answers[0])) / 1e6 : null, nodes: st.answers.length };
+    const phase = Math.max(...ps), p = PHASES[phase], full = String(st.answers[ps.indexOf(phase)]).replace(/^0x/, '');
+    /* status() 的第 2 个值是席位数，第 13 个是名册指纹；开过案的至少有一样不为 0 */
+    const none = i => /^0{64}$/.test(full.slice(64 * i, 64 * i + 64)), empty = bal.answers.length > 0 && bal.answers.every(b => BigInt(b) === 0n);
+    const ended = !full || !none(1) || !none(12) ? null : phase === 4 ? 4 : phase === 0 && empty ? 2 : null;
+    return { ended, phase, status: p ? p[0] : null, outcome: p ? p[1] : null, balance: bal.answers.length ? Number(BigInt(bal.answers[0])) / 1e6 : null, nodes: st.answers.length };
   }
 
   /* ---------- 会话记录(spec §5.3)：会话双方导出、交给判官的文件 ----------

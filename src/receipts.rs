@@ -257,6 +257,21 @@ enum Held {
     Paid,
     Short,
     Opened,
+    /// Never opened, and the money sent back: the buyer took the order back, or the time to
+    /// open ran out.
+    Back,
+}
+
+/// How an order at its deployed contract stands, from the first words of `status()`, the
+/// sixteen the standard answers: its phase, its seats and the panel it drew from. None: the
+/// contract stands and nothing was ever opened or ended in it by a call that sets the phase.
+fn stands(words: &[[u8; 32]]) -> Option<Held> {
+    let zero = |i: usize| words.get(i).is_some_and(|w| w.iter().all(|b| *b == 0));
+    match words.first().and_then(num::word_u64) {
+        Some(0) => None,
+        Some(4) if zero(1) && zero(12) => Some(Held::Back),
+        _ => Some(Held::Opened),
+    }
 }
 
 async fn held(app: &App, chain: u64, address: &str, amount: &str) -> anyhow::Result<Held> {
@@ -268,13 +283,23 @@ async fn held(app: &App, chain: u64, address: &str, amount: &str) -> anyhow::Res
         .ok_or_else(|| anyhow::anyhow!("chain {chain} is not read here"))?;
     let data = format!("0x70a08231{:0>64}", address.trim_start_matches("0x"));
     let (code, bal) = tokio::join!(net.rpc.code(address), net.rpc.eth_call(&cc.usdc, &data));
-    if !code?.is_empty() {
-        return Ok(Held::Opened);
+    let deployed = !code?.is_empty();
+    if deployed {
+        let st = net.rpc.eth_call(address, &consts::selector("status()")).await?;
+        let words = num::words(&st).filter(|w| w.len() >= 16).ok_or_else(|| anyhow::anyhow!("a malformed status"))?;
+        if let Some(h) = stands(&words) {
+            return Ok(h);
+        }
     }
     let bal = num::words(&bal?)
         .and_then(|w| w.first().map(num::word_dec))
         .ok_or_else(|| anyhow::anyhow!("a malformed balance"))?;
-    Ok(if num::dec_cmp(&bal, amount).is_lt() { Held::Short } else { Held::Paid })
+    Ok(match num::dec_cmp(&bal, amount).is_lt() {
+        false => Held::Paid,
+        // Deployed, never opened, empty: refunded when the time to open ran out.
+        true if deployed && bal == "0" => Held::Back,
+        true => Held::Short,
+    })
 }
 
 #[derive(Deserialize)]
@@ -285,7 +310,8 @@ struct HandReq {
 
 /// `POST /api/receipts`: each order's address and how it stands. `told`: the shop has it now;
 /// `unpaid`: the price is not at the address (yet); `opened`: the case is open, the receipt is
-/// not needed; `late`: the time to open has passed.
+/// not needed; `refunded`: the order was never opened and the money went back; `late`: the time
+/// to open has passed.
 async fn hand_in(State(app): State<Arc<App>>, JsonBody(req): JsonBody<HandReq>) -> ApiResult<Json<Value>> {
     if app.cfg.sample {
         return Err(ApiError::forbidden("the sample site has no orders"));
@@ -300,11 +326,11 @@ async fn hand_in(State(app): State<Arc<App>>, JsonBody(req): JsonBody<HandReq>) 
         let t = terms_of(&app, &r.terms_hash, &s.seller).await?;
         let order = address(&t, &r).ok_or_else(|| ApiError::form("the receipt does not fit the terms it names"))?;
         let now = db::now();
-        let state = if r.open_by as i64 <= now {
-            "late"
-        } else {
+        let state = {
             match held(&app, s.chain, &order, &s.amount).await {
                 Ok(Held::Opened) => "opened",
+                Ok(Held::Back) => "refunded",
+                _ if r.open_by as i64 <= now => "late",
                 Ok(Held::Short) => "unpaid",
                 Ok(Held::Paid) => {
                     keep(&app, &r, &s, &order, now).await?;
@@ -343,6 +369,18 @@ async fn keep(app: &Arc<App>, r: &Receipt, s: &Sold, order: &str, now: i64) -> A
             Ok::<_, ApiError>(())
         })
         .await
+}
+
+/// The terms among these a buyer has paid under whose cases are not open yet.
+pub fn paid_terms(c: &rusqlite::Connection, of: &[(u64, String)]) -> ApiResult<std::collections::HashSet<(u64, String)>> {
+    let mut st = c.prepare("SELECT 1 FROM receipts WHERE chain = ? AND terms_hash = ? AND open_by > ?")?;
+    let mut out = std::collections::HashSet::new();
+    for (chain, terms) in of {
+        if st.exists(params![*chain as i64, terms, db::now()])? {
+            out.insert((*chain, terms.clone()));
+        }
+    }
+    Ok(out)
 }
 
 /// Orders one question may name.
@@ -445,8 +483,16 @@ async fn sweep(app: &Arc<App>) -> anyhow::Result<()> {
             false
         } else {
             let Ok(s) = sold(app, &terms_hash) else { continue };
-            // Opened: the settled snapshot has the order, or will; the page hides it meanwhile.
-            matches!(held(app, chain, &order, &s.amount).await, Ok(Held::Short | Held::Opened))
+            match held(app, chain, &order, &s.amount).await {
+                Ok(Held::Short | Held::Back) => true,
+                // Not before the market has the order itself: a quote is payable again when
+                // neither says it is paid.
+                Ok(Held::Opened) => {
+                    let m = &app.market;
+                    m.snapshot().is_some_and(|s| s.orders.iter().any(|o| o.chain == chain && o.instance == order))
+                }
+                Ok(Held::Paid) | Err(_) => false,
+            }
         };
         if over {
             done.push((chain, order));
