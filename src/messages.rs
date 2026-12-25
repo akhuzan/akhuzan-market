@@ -263,6 +263,8 @@ enum LinkReq {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ItemReq {
+    /// Left out when the buyer has no link: then `spec` or a screenshot says what it is.
+    #[serde(default)]
     url: String,
     #[serde(default)]
     spec: String,
@@ -292,10 +294,15 @@ async fn request(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req):
             LinkReq::Item(it) => it,
         };
         let link = it.url.trim().to_string();
-        let platform = crate::consts::platform_of(&link)
-            .filter(|_| link.len() <= 300 && link.bytes().all(|b| b.is_ascii_graphic()))
-            .ok_or_else(|| ApiError::form("links are http(s) links of printable ASCII, at most 300 bytes"))?
-            .id;
+        let platform = match link.is_empty() {
+            true => None,
+            false => Some(
+                crate::consts::platform_of(&link)
+                    .filter(|_| link.len() <= 300 && link.bytes().all(|b| b.is_ascii_graphic()))
+                    .ok_or_else(|| ApiError::form("links are http(s) links of printable ASCII, at most 300 bytes"))?
+                    .id,
+            ),
+        };
         let spec = clean_text(&it.spec);
         if spec.chars().count() > 200 || it.qty.is_some_and(|q| !(1..=QTY_MAX).contains(&q)) {
             return Err(ApiError::form(format!("a link's spec is at most 200 characters and its qty 1 to {QTY_MAX}")));
@@ -306,7 +313,13 @@ async fn request(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req):
                 crate::shots::PER_LINK
             )));
         }
-        let mut v = json!({"url": link, "platform": platform});
+        if platform.is_none() && spec.is_empty() && it.shots.is_empty() {
+            return Err(ApiError::form("an item without a link says what it is: spec, a screenshot, or both"));
+        }
+        let mut v = match platform {
+            Some(p) => json!({"url": link, "platform": p}),
+            None => json!({}),
+        };
         if !spec.is_empty() {
             v["spec"] = json!(spec);
         }
@@ -318,12 +331,12 @@ async fn request(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req):
         }
         if !links.contains(&v) {
             links.push(v);
-            platforms.push(platform);
+            platforms.extend(platform);
             shots.extend(it.shots);
         }
     }
     if links.is_empty() || links.len() > crate::consts::SOURCES_MAX {
-        return Err(ApiError::form(format!("a request carries between 1 and {} links", crate::consts::SOURCES_MAX)));
+        return Err(ApiError::form(format!("a request carries between 1 and {} items", crate::consts::SOURCES_MAX)));
     }
     let country = match req.country.trim() {
         "" | "CN" => "CN".to_string(),

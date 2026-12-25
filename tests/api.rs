@@ -2330,7 +2330,7 @@ async fn eravon_sign_in() {
         let (srv, body) = (&srv, json!({"nonce": n, "secret": hex(&[secret; 32]), "address": a, "signature": sig}));
         async move { srv.post("/api/auth/eravon", None, body).await }
     };
-    for bad in [json!({"lang": "fr"}), json!({"address": "0x12"})] {
+    for bad in [json!({"lang": "de"}), json!({"address": "0x12"})] {
         let mut b = bad.clone();
         b["challenge"] = json!(challenge(1));
         assert_eq!(srv.post("/api/auth/eravon/link", None, b).await.0, 400, "{bad}");

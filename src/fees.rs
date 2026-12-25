@@ -39,6 +39,10 @@ const SPAN: u64 = 50;
 /// A feed that has not been updated for this long is not used (their heartbeats are a day
 /// at most).
 const FEED_MAX_AGE: i64 = 2 * 86_400;
+/// The CNY/USD feed on Ethereum. A yuan's price does not follow the forex market over a weekend
+/// or a holiday, so its answer is good for longer.
+const CNY_USD: &str = "0xef8a4af35cd47424672e3c590abd37fbb7a7759a";
+const CNY_MAX_AGE: i64 = 5 * 86_400;
 
 /// `latestRoundData()` of a Chainlink aggregator: (roundId, answer, startedAt, updatedAt, …).
 const SEL_LATEST_ROUND: &str = "0xfeaf968c";
@@ -113,6 +117,9 @@ pub struct Reading {
     pub gas_wei: u128,
     /// One ETH in dollars × 10^8, from the feed. None without a usable feed.
     pub eth_usd: Option<u128>,
+    /// One yuan in dollars × 10^8, read on Ethereum only: what turns a platform's price into
+    /// the estimate a buyer sees (spec §5.5).
+    pub cny_usd: Option<u128>,
     /// The data fee in wei at the two `L1_SIZES`. None off the OP Stack.
     pub l1: Option<(u128, u128)>,
 }
@@ -169,7 +176,7 @@ pub fn entry(c: &Chain, r: &Reading) -> Value {
     json!({
         "chain": c.id, "at": iso(r.at), "block": r.block,
         "blockMs": r.block_ms,
-        "gasWei": r.gas_wei.to_string(), "ethUsd": r.eth_usd.map(usd2), "l1": r.l1.is_some(), "steps": steps,
+        "gasWei": r.gas_wei.to_string(), "ethUsd": r.eth_usd.map(usd2), "cnyUsd": r.cny_usd.map(|p| format!("{}.{:08}", p / 100_000_000, p % 100_000_000)), "l1": r.l1.is_some(), "steps": steps,
     })
 }
 
@@ -256,6 +263,15 @@ async fn block(net: &Net, n: u64) -> Result<(u128, u128)> {
     Ok((ms, base))
 }
 
+/// What a Chainlink feed answers, in dollars × 10^8; None when it does not, or its answer is
+/// older than `max_age`.
+async fn feed(net: &Net, address: &str, now: i64, max_age: i64) -> Option<u128> {
+    let round = net.rpc.eth_call_once(address, SEL_LATEST_ROUND).await.ok()?;
+    let dec = net.rpc.eth_call_once(address, SEL_DECIMALS).await.ok()?;
+    let (answer, updated, dec) = (word(&round, 1)?, word(&round, 3)?, word(&dec, 0)?);
+    (answer > 0 && dec <= 18 && now - (updated as i64) <= max_age).then(|| price8(answer, dec as u32))
+}
+
 /// One round on one chain.
 pub async fn read(c: &Chain, net: &Net, now: i64) -> Result<Reading> {
     let latest = net.rpc.call_once("eth_blockNumber", json!([])).await?;
@@ -273,21 +289,12 @@ pub async fn read(c: &Chain, net: &Net, now: i64) -> Result<Reading> {
         Err(_) => 0,
     };
     let eth_usd = match &c.eth_usd {
+        Some(f) => feed(net, f, now, FEED_MAX_AGE).await,
         None => None,
-        Some(feed) => {
-            let round = net.rpc.eth_call_once(feed, SEL_LATEST_ROUND).await;
-            let dec = net.rpc.eth_call_once(feed, SEL_DECIMALS).await;
-            match (round, dec) {
-                (Ok(r), Ok(d)) => {
-                    let (answer, updated, dec) = (word(&r, 1), word(&r, 3), word(&d, 0));
-                    match (answer, updated, dec) {
-                        (Some(a), Some(u), Some(d)) if a > 0 && d <= 18 && now - (u as i64) <= FEED_MAX_AGE => Some(price8(a, d as u32)),
-                        _ => None,
-                    }
-                }
-                _ => None,
-            }
-        }
+    };
+    let cny_usd = match c.id {
+        1 => feed(net, CNY_USD, now, CNY_MAX_AGE).await,
+        _ => None,
     };
     let l1 = if c.op_stack {
         let ask = |size: u64| {
@@ -308,6 +315,7 @@ pub async fn read(c: &Chain, net: &Net, now: i64) -> Result<Reading> {
         block_ms,
         gas_wei: base + tip,
         eth_usd,
+        cny_usd,
         l1,
     })
 }
@@ -402,6 +410,7 @@ mod tests {
             block_ms: 2000,
             gas_wei: 6_242_748,
             eth_usd: Some(153_753_117_201),
+            cny_usd: None,
             l1: None,
         }
     }

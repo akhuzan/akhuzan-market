@@ -44,11 +44,17 @@
   const PAGE = B.page, ROOT = B.root || '';
   /* 两个区：买家区(逛、买、看自己的订单)与卖家区(上架、看店铺的订单与咨询)。一个账号，两组页面，各有各的导航 */
   const ZONE = B.zone === 'seller' ? 'seller' : 'buyer';
-  const LANG = document.documentElement.lang.startsWith('en') ? 'en' : 'zh';
-  const EN = LANG === 'en';
+  /* 界面语言：中文、英文，以及买家区另有的西班牙文、阿拉伯文、法文。后三种的文字在各自的语言包里（web/lang/<语言>.js，
+     在本文件之前载入），没写到的一条用英文。EN：标点与数字照西文排；DL：商品等数据只有中英两份，读哪一份 */
+  const LANG = ['en', 'es', 'ar', 'fr'].find(l => document.documentElement.lang.startsWith(l)) || 'zh';
+  const EN = LANG !== 'zh', DL = EN ? 'en' : 'zh', LOC = { zh: 'zh-Hans', en: 'en', es: 'es', ar: 'ar-u-nu-latn', fr: 'fr' }[LANG];
+  const PACK = window.AMLANG || {};
+  const overlay = (a, b) => { if (!b) return a; const plain = x => x && typeof x === 'object' && !Array.isArray(x), o = Object.assign({}, a); for (const k of Object.keys(b)) o[k] = plain(a[k]) && plain(b[k]) ? overlay(a[k], b[k]) : b[k]; return o; };
+  /* 一份文字：{zh, en} 里取一份，再盖上语言包里同名的一节 */
+  const words = (both, part) => overlay(both[DL], PACK[part]);
 
   /* ---------- 界面文字(照产品文案规矩：能不写就不写，状态「状态 · 补充」，报错两段) ---------- */
-  const S = {
+  const S = words({
     zh: {
       sample: '样张 · 商品、卖家、订单与链上记录均为示例',
       preview: '预览版，将在 Eravon 0.1.6 更新后开放交易', enterPreview: '进入预览', promoNote: '开站期活动：介绍卖家入驻，6 个月内分得判官收入的 30%', locked: '尚未开放交易',
@@ -228,7 +234,7 @@
       ag: { nav: '代购',
         destK: '寄往', home: '中国境内', sc: { home: '国内代购', abroad: '跨境代购', both: '国内 · 跨境' }, scopeL: '代购范围', anyScope: '全部范围', eScope: '尚未选择代购范围。请至少选择 1 项。', buyKindL: '代购类型', noneScope: '暂无该类代购', destL: '收货地', moreDest: n => ` 等 ${n} 地`,
         destHint: '详细地址请在开案后通过 Eravon 消息发给代购。关税由买家承担，报价注明含税的除外。',
-        linksL: '链接', addLink: '添加链接', addBtn: '添加', linkMax: '链接已达 10 条。请分次发送。', removeLink: '移除', linkDup: '该链接已在列表中',
+        linksL: '链接', addLink: '添加商品', addBtn: '添加', linkMax: '链接已达 10 条。请分次发送。', removeLink: '移除', linkDup: '该链接已在列表中',
         noneForDest: (p, c) => `暂无接${p}并寄往${c}的代购`,
         ch: { post: '邮政小包与 EMS', express: '国际快递', line: '专线与集运' }, channelsK: '渠道', forwarderK: '合作转运', mergeK: '合箱', storageK: '免费仓储', storageN: n => `${n} 天`, yes: '可以', no: '不可以',
         abroadL: '跨境寄送', destPick: '可寄往的国家或地区', forwarderPh: '合作的转运公司或集运仓（选填）', mergeL: '可以把几单合成一箱寄', storageL: '免费仓储（天）',
@@ -242,9 +248,9 @@
         tiersAbroad: {
           all: [[0, '照约定送达，凭证核对无误'], [50, '送达时部分破损，或约定的凭证不全'], [100, '未送达、丢件、货不对板、被海关扣留或退运、属目的国禁寄，或货物因购货资金来路不法被追缴']],
           goods: [[0, '照约定送达，凭证核对无误；或代购已按约定运价开出运费单，买家逾免费仓储期仍未付款'], [50, '送达时部分破损，或约定的凭证不全'], [100, '未送达、丢件、货不对板、被海关扣留或退运、属目的国禁寄，或货物因购货资金来路不法被追缴']],
-          freight: [[0, '照约定寄出并送达'], [50, '送达时部分破损'], [100, '丢件、全损、被海关扣留或退运，或属目的国禁寄']] }, hero: '发一个链接，找人代购', heroSub: '国内平台上看中的东西，交给代购去买。货款存在这一单的合约里，凭证核对无误再放款。', pastePh: '粘贴商品链接或分享文字', find: '找代购',
+          freight: [[0, '照约定寄出并送达'], [50, '送达时部分破损'], [100, '丢件、全损、被海关扣留或退运，或属目的国禁寄']] }, hero: '有稳定币，就能从中国买东西', heroSub: '淘宝、京东、拼多多上的东西，由代购买下并寄到你手上。货款存在订单的合约里，收到之后才放给代购。', noLink: '没有链接？上传图片或写几个字', pastePh: '粘贴商品链接或分享文字', find: '找代购',
         eLink: '无法识别链接。请粘贴以 http 或 https 开头的商品链接。', takes: '支持', any: '以及其他平台',
-        how: [['发链接', '写明规格与数量，选一位或几位代购'], ['代购报价', '对照平台标价与 USDC 报价，确认后付款'], ['收货并核对', '运单号、发票与序列号可在官方渠道查验']],
+        how: [['说要买什么', '选国家，发链接或图片，先看到手总价'], ['付款', '代购报价后付款，货款存在订单的合约里'], ['收货', '收到后确认，货款才放给代购；没收到可以退款']],
         listT: '代购', page: '代购页', copyLink: '复制链接', askAgent: '发送给该代购', noAgent: '未找到该代购', noAgentSub: '声明可能已撤回或停用。', notTaken: p => `该代购不接${p}的链接。请更换代购或链接。`, agentLede: '', agentRv: '买家评价', myPage: '你的代购页', all: '全部代购', goods: '本站商品', rule: '加价', capK: '每单上限', capV: v => `${v} 元`, capNone: '不限', proofs: '交付凭证', platsK: '接单平台', none: '暂无代购', noneFor: p => `暂无接${p}的代购`, found: p => `已识别 · ${p}`, anyPlat: '全部平台',
         more: n => ` 等 ${n + 3} 个`, fresh: '尚无成交', dep: v => `押金 ${v} USDC`, viewShop: '查看店铺页', recK: '记录',
         reqT: '代购请求', reqLede: '', linkK: '链接', spec: '规格与数量', specPh: '黑色 256GB，1 件', city: '收货城市', cityPh: '成都', note: '补充说明', notePh: '要官方店发货，开电子发票',
@@ -455,7 +461,7 @@
       ag: { nav: 'Agents',
         destK: 'Ships to', home: 'Within China', sc: { home: 'Domestic', abroad: 'Cross-border', both: 'Domestic · Cross-border' }, scopeL: 'Scope', anyScope: 'Any scope', eScope: 'No scope chosen. Please choose at least 1.', buyKindL: 'Kind of buying', noneScope: 'No agents of this kind', destL: 'Deliver to', moreDest: n => ` and ${n} more`,
         destHint: 'Please send the full address to the agent in Eravon messages once the order opens. The buyer pays import duty unless the quote says duty is included.',
-        linksL: 'Links', addLink: 'Add a link', addBtn: 'Add', linkMax: 'This request has 10 links. Please send the rest separately.', removeLink: 'Remove', linkDup: 'This link is already listed',
+        linksL: 'Links', addLink: 'Add another item', addBtn: 'Add', linkMax: 'This request has 10 links. Please send the rest separately.', removeLink: 'Remove', linkDup: 'This link is already listed',
         noneForDest: (p, c) => `No agents yet for ${p} who ship to ${c}`,
         ch: { post: 'Postal parcels and EMS', express: 'International express', line: 'Dedicated lines and consolidators' }, channelsK: 'Channels', forwarderK: 'Forwarder', mergeK: 'Packs orders together', storageK: 'Free storage', storageN: n => `${n} days`, yes: 'Yes', no: 'No',
         abroadL: 'Shipping abroad', destPick: 'Destinations', forwarderPh: 'Forwarder or consolidation warehouse (optional)', mergeL: 'I can pack several orders into one parcel', storageL: 'Free storage (days)',
@@ -469,9 +475,9 @@
         tiersAbroad: {
           all: [[0, 'Delivered as agreed, proofs check out'], [50, 'Partly damaged on arrival, or the agreed proofs incomplete'], [100, 'Not delivered, lost, not as described, held or returned by customs, barred at the destination, or seized because of how the goods were paid for']],
           goods: [[0, 'Delivered as agreed, proofs check out; or the freight order was opened at the agreed rate and the buyer left it unpaid past the free storage'], [50, 'Partly damaged on arrival, or the agreed proofs incomplete'], [100, 'Not delivered, lost, not as described, held or returned by customs, barred at the destination, or seized because of how the goods were paid for']],
-          freight: [[0, 'Sent and delivered as agreed'], [50, 'Partly damaged on arrival'], [100, 'Lost, destroyed, held or returned by customs, or barred at the destination']] }, hero: 'Send a link, have it bought for you', heroSub: 'Hand what you found on a Chinese platform to a buying agent. Your payment stays in the order’s own contract and is released once the proofs check out.', pastePh: 'Paste an item link or share text', find: 'Find an agent',
+          freight: [[0, 'Sent and delivered as agreed'], [50, 'Partly damaged on arrival'], [100, 'Lost, destroyed, held or returned by customs, or barred at the destination']] }, hero: 'Buy from China with stablecoins', heroSub: 'An agent buys what you want on Taobao, JD or Pinduoduo and sends it to you. Your payment stays in the order’s own contract until you have the goods.', noLink: 'No link? Add a picture or describe it', pastePh: 'Paste an item link or share text', find: 'Find an agent',
         eLink: 'No link found. Please paste an item link that starts with http or https.', takes: 'Works with', any: 'and other platforms',
-        how: [['Send the link', 'Say which variant and how many, and pick one or more agents'], ['Get a quote', 'See the platform price and the USDC quote side by side, and pay if you agree'], ['Receive and check', 'Look up the tracking number, invoice and serial number with their issuers']],
+        how: [['Say what you want', 'Choose your country, send a link or a picture, and see the total to your door'], ['Pay', 'Pay the agent’s quote. The money stays in the order’s contract'], ['Receive', 'Confirm once you have it; only then is the agent paid. If it never comes, ask for a refund']],
         listT: 'Buying agents', page: 'Agent page', copyLink: 'Copy link', askAgent: 'Send to this agent', noAgent: 'Agent not found', noAgentSub: 'The declaration may have been withdrawn or stopped.', notTaken: p => `This agent does not take ${p} links. Please choose another agent or link.`, agentLede: '', agentRv: 'Buyer reviews', myPage: 'Your agent page', all: 'All agents', goods: 'On this market', rule: 'Markup', capK: 'Most per order', capV: v => `¥${v}`, capNone: 'No cap', proofs: 'Proofs handed over', platsK: 'Platforms', none: 'No agents yet', noneFor: p => `No agents for ${p} yet`, found: p => `Recognised · ${p}`, anyPlat: 'All platforms',
         more: n => ` and ${n} more`, fresh: 'No orders yet', dep: v => `${v} USDC deposit`, viewShop: 'View shop page', recK: 'Record',
         reqT: 'Buying request', reqLede: '', linkK: 'Link', spec: 'Variant and quantity', specPh: 'Black, 256 GB, 1 piece', city: 'Delivery city', cityPh: 'Chengdu', note: 'Notes', notePh: 'Shipped by the official store, with an e-invoice',
@@ -509,7 +515,7 @@
       itemName: 'Item name', yourShop: 'Your shop', zipDone: n => `Created · ${n}`, publishT: 'Publish with AI agent', payTitle: 'Pay with AI agent', orderTitle: a => `${a} with AI agent`,
       pkgText: 'Description (enter it in Eravon exactly as shown)', pkgCopy: 'Copy description',
     },
-  }[LANG];
+  }, 'base');
 
   /* ---------- 图标 ---------- */
   const sv = (d, w = 2) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
@@ -518,6 +524,9 @@
     bell: sv('<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>'),
     pin: sv('<path d="M12 21s-6.5-5.6-6.5-11A6.5 6.5 0 0 1 18.5 10c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>'),
     heart: sv('<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>'),
+    globe: sv('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.9 5.6 3.9 9s-1.3 6.4-3.9 9c-2.6-2.6-3.9-5.6-3.9-9S9.4 5.6 12 3z"/>'),
+    dl: sv('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>'),
+    pic: sv('<rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.5" cy="10" r="1.6"/><path d="M4 17l5-4.5 4 3.5 3-2.5 4 3.5"/>'),
     home: sv('<path d="M4 10.5 12 4l8 6.5V20H4z"/>', 1.9),
     grid: sv('<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>', 1.8),
     plus: sv('<path d="M12 5v14M5 12h14"/>', 2.4),
@@ -581,7 +590,7 @@
     for (const c of kids.flat(3)) if (c != null && c !== false) n.append(c.nodeType ? c : document.createTextNode(String(c)));
     return n;
   }
-  const icon = (name, size) => el('span', { class: 'ic', 'aria-hidden': 'true', html: size ? ICON[name].replace('<svg', `<svg width="${size}" height="${size}"`) : ICON[name] });
+  const icon = (name, size) => el('span', { class: 'ic', 'data-i': name, 'aria-hidden': 'true', html: size ? ICON[name].replace('<svg', `<svg width="${size}" height="${size}"`) : ICON[name] });
   const short = h => h.length > 16 ? h.slice(0, 8) + '…' + h.slice(-6) : h;
   const num = n => Number(n).toLocaleString('en-US', { maximumFractionDigits: 6 });
   const toast = (msg) => {
@@ -645,7 +654,7 @@
     let zs; try { zs = Intl.supportedValuesOf('timeZone'); } catch (e) { zs = ['UTC', 'Asia/Shanghai', 'Asia/Hong_Kong', 'Asia/Tokyo', 'Asia/Singapore', 'Europe/London', 'Europe/Berlin', 'America/New_York', 'America/Los_Angeles', 'Australia/Sydney']; }
     if (!zs.includes('UTC')) zs = ['UTC'].concat(zs);
     return zs.map(z => {
-      let name = ''; try { name = new Intl.DateTimeFormat(EN ? 'en' : 'zh-Hans', { timeZone: z, timeZoneName: 'long' }).formatToParts(new Date()).find(x => x.type === 'timeZoneName').value; } catch (e) { }
+      let name = ''; try { name = new Intl.DateTimeFormat(LOC, { timeZone: z, timeZoneName: 'long' }).formatToParts(new Date()).find(x => x.type === 'timeZoneName').value; } catch (e) { }
       const city = TZ_ZH[z] || '';
       return { v: z, name: [...new Set([EN ? '' : city.split(' ')[0], name].filter(Boolean))].join(' · '), off: tzOffset(z), k: (z + ' ' + city + ' ' + name + ' ' + tzOffset(z)).toLowerCase().replace(/_/g, ' ') };
     });
@@ -785,6 +794,8 @@
         getJSON(ROOT + 'api/config', true).catch(() => null), getJSON(ROOT + 'data/stock.json', true).catch(() => null), syncRecords()]);
       STOCK = (stock && stock.stock) || {};
       const photos = cat.sample ? await getJSON(ROOT + 'data/photos.json', true).catch(() => null) : null; /* 样张图片的出处 */
+      /* 分类名：语言包里有的用它 */
+      if (PACK.cats) for (const c of cat.categories) { c[LANG] = PACK.cats[c.id] || c.en; for (const x of c.subs) x[LANG] = PACK.cats[c.id + '/' + x.id] || x.en; }
       CAT = cat; PROF = (prof && prof.accounts) || {}; if (state) STATE = state; if (conf) CONF = conf; PHOTOS = (photos && photos.items) || {};
       CAT._items = new Map(CAT.items.map(i => [i.id, i])); CAT._sellers = new Map(CAT.sellers.map(s => [s.address, s]));
       const bar = $('.sample'); if (bar) { bar.textContent = CONF.rehearsal ? S.rehearsal : S.sample; bar.hidden = !CAT.sample && !CONF.rehearsal; }
@@ -826,9 +837,9 @@
       el('div', { class: 'agr' }, el('span', {}, G.rule), el('b', {}, U.markup(ag))),
       ag.cap ? el('div', { class: 'agr agcap' }, el('span', {}, G.capK), el('b', {}, capText(ag))) : null,
       el('div', { class: 'agr' }, el('span', {}, G.proofs), el('b', {}, ag.proofs.length ? ag.proofs.map(k => S.src.proof[k]).join(S.sep) : '—')),
-      el('div', { class: 'agr' }, el('span', {}, G.destK), el('b', {}, shipText(ag))),
+      o.to && o.to !== 'CN' ? window.AM.pl.shipRows(ag, o.to).map(([k, v]) => el('div', { class: 'agr' }, el('span', {}, k), el('b', {}, v))) : el('div', { class: 'agr' }, el('span', {}, G.destK), el('b', {}, shipText(ag))),
       o.ban ? el('div', { class: 'agr' }, el('span', {}, T.bansK), o.ban) : null,
-      est && est.rows.length ? el('div', { class: 'agest' }, est.rows.map(([k, v]) => el('div', { class: 'agr' }, el('span', {}, k), el('b', {}, v)))) : null,
+      est && est.rows.length ? el('div', { class: 'agest' }, est.rows.map(([k, v]) => el('div', { class: 'agr' }, el('span', {}, k), el('b', {}, v))), est.total ? el('div', { class: 'agr agtotal' }, el('span', {}, est.total[0]), el('b', {}, est.total[1])) : null) : null,
       est && est.over ? el('span', { class: 'tag warm' }, T.over) : null,
       el('div', { class: 'agf' }, agentRecord(ag).concat(ag.reply ? T.replyShort[ag.reply] : []).join(S.sep)), ag.paused ? el('span', { class: 'tag warm' }, T.paused) : null, verdictTag(agentShort(ag)));
   }
@@ -889,20 +900,20 @@
   const platOf = id => (CAT.platforms || []).find(p => p.id === id) || null;
   const platName = id => { const p = platOf(id); return p ? (EN ? p.en : p.zh) : id; };
   /* 收货地：中国境内是 CN，海外用 ISO 3166-1 两位码；名称取浏览器的地区名，港澳台用短名 */
-  const CCS = ['US', 'CA', 'GB', 'IE', 'DE', 'FR', 'IT', 'ES', 'PT', 'NL', 'BE', 'LU', 'CH', 'AT', 'SE', 'NO', 'DK', 'FI', 'PL', 'CZ', 'HU', 'GR', 'RO',
-    'AU', 'NZ', 'JP', 'KR', 'SG', 'MY', 'TH', 'VN', 'PH', 'ID', 'IN', 'AE', 'SA', 'QA', 'IL', 'TR', 'KZ', 'BR', 'MX', 'AR', 'CL', 'ZA', 'HK', 'MO', 'TW'];
   const CC_SHORT = { zh: { HK: '香港', MO: '澳门', TW: '台湾' }, en: { HK: 'Hong Kong', MO: 'Macao', TW: 'Taiwan' } };
+  const SORT = EN ? LOC : 'zh-Hans-u-co-pinyin';
   let ccNames = null;
   const ccName = cc => {
     if (!cc || cc === 'CN') return S.ag.home;
-    if (CC_SHORT[LANG][cc]) return CC_SHORT[LANG][cc];
-    try { ccNames = ccNames || new Intl.DisplayNames([EN ? 'en' : 'zh-Hans'], { type: 'region' }); return ccNames.of(cc) || cc; } catch (e) { return cc; }
+    if (CC_SHORT[LANG] && CC_SHORT[LANG][cc]) return CC_SHORT[LANG][cc];
+    try { ccNames = ccNames || new Intl.DisplayNames([LOC], { type: 'region' }); return ccNames.of(cc) || cc; } catch (e) { return cc; }
   };
   /* 发货地：国家或地区（ISO 3166-1 全表），或国内省份（CN- 加 ISO 3166-2 码）。名称两种语言都算进搜索词 */
   const ALL_CC = 'AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW'.split(' ');
   const PROV = { BJ: ['北京', 'Beijing'], TJ: ['天津', 'Tianjin'], HE: ['河北', 'Hebei'], SX: ['山西', 'Shanxi'], NM: ['内蒙古', 'Inner Mongolia'], LN: ['辽宁', 'Liaoning'], JL: ['吉林', 'Jilin'], HL: ['黑龙江', 'Heilongjiang'], SH: ['上海', 'Shanghai'], JS: ['江苏', 'Jiangsu'], ZJ: ['浙江', 'Zhejiang'], AH: ['安徽', 'Anhui'], FJ: ['福建', 'Fujian'], JX: ['江西', 'Jiangxi'], SD: ['山东', 'Shandong'], HA: ['河南', 'Henan'], HB: ['湖北', 'Hubei'], HN: ['湖南', 'Hunan'], GD: ['广东', 'Guangdong'], GX: ['广西', 'Guangxi'], HI: ['海南', 'Hainan'], CQ: ['重庆', 'Chongqing'], SC: ['四川', 'Sichuan'], GZ: ['贵州', 'Guizhou'], YN: ['云南', 'Yunnan'], XZ: ['西藏', 'Tibet'], SN: ['陕西', 'Shaanxi'], GS: ['甘肃', 'Gansu'], QH: ['青海', 'Qinghai'], NX: ['宁夏', 'Ningxia'], XJ: ['新疆', 'Xinjiang'] };
   let ccBoth = null;
   const regionName = (cc, lang) => {
+    if (lang === LANG && !['zh', 'en'].includes(lang)) return cc === 'CN' ? new Intl.DisplayNames([LOC], { type: 'region' }).of('CN') : ccName(cc);
     if (CC_SHORT[lang][cc]) return CC_SHORT[lang][cc];
     try { ccBoth = ccBoth || { zh: new Intl.DisplayNames(['zh-Hans'], { type: 'region' }), en: new Intl.DisplayNames(['en'], { type: 'region' }) }; return ccBoth[lang].of(cc) || cc; } catch (e) { return cc; }
   };
@@ -912,13 +923,13 @@
     return regionName(code, LANG);
   };
   const places = () => {
-    const by = (a, b) => a.t.localeCompare(b.t, EN ? 'en' : 'zh-Hans-u-co-pinyin');
+    const by = (a, b) => a.t.localeCompare(b.t, SORT);
     return {
       provinces: Object.entries(PROV).map(([c, n]) => ({ v: 'CN-' + c, t: n[EN ? 1 : 0], k: (n[0] + ' ' + n[1] + ' cn-' + c).toLowerCase() })).sort(by),
-      countries: ALL_CC.map(c => ({ v: c, t: regionName(c, LANG), k: (regionName(c, 'zh') + ' ' + regionName(c, 'en') + ' ' + c).toLowerCase() })).sort(by),
+      countries: ALL_CC.map(c => ({ v: c, t: regionName(c, LANG), k: [regionName(c, LANG), regionName(c, 'zh'), regionName(c, 'en'), c].join(' ').toLowerCase() })).sort(by),
     };
   };
-  const countries = () => CCS.slice().sort((a, b) => ccName(a).localeCompare(ccName(b), EN ? 'en' : 'zh-Hans-u-co-pinyin'));
+  const countries = () => [...window.AM.pl.known].sort((a, b) => ccName(a).localeCompare(ccName(b), SORT));
   /* 一位代购寄往哪里：一行字 */
   const shipText = ag => { const to = (ag.ship && ag.ship.to) || []; return to.length ? to.slice(0, 3).map(ccName).join(S.sep) + (to.length > 3 ? S.ag.moreDest(to.length - 3) : '') : S.ag.home; };
 
@@ -1020,7 +1031,7 @@
     const r = it.chains.map(c => depositOk(it, c));
     return r.includes(true) ? true : r.length && r.every(x => x === false) ? false : null;
   }
-  const BRAND = EN ? 'Akhuzan Market' : '圣山市场';
+  const BRAND = PACK.brand || (EN ? 'Akhuzan Market' : '圣山市场');
 
   /* ---------- 接口与会话 ---------- */
   const session = { get token() { return store.get('session', null); }, account: null };
@@ -1587,7 +1598,7 @@
   function openPrompt(kind, params, opts = {}) {
     if (kind === 'buy' && locked()) { toast(S.locked); return; } /* 预览版：付款提示词带着付款链接，不给 */
     const pre = el('pre', { tabindex: '0', class: 'code' });
-    const render = () => { pre.textContent = window.PROMPTS.make(kind, LANG, params); };
+    const render = () => { pre.textContent = window.PROMPTS.make(kind, DL, params); };
     const optBox = el('div', { class: 'form' });
     if (opts.refund) {
       const inp = el('input', { class: 'inp mono', id: 'refund', placeholder: S.refundPh, spellcheck: 'false', autocomplete: 'off' });
@@ -1649,7 +1660,8 @@
       if (ZONE === 'seller') tb.replaceChildren(tab('seller.html', 'items', 'grid', S.zItems), tab('seller-agent.html', 'agent', 'link', S.ag.nav), tab('seller-orders.html', 'orders', 'orders', B.tOrders), tab('seller-messages.html', 'messages', 'chat', B.tMsgs, true), tab('seller-shop.html', 'shop', 'shop', S.zShop));
       else tb.replaceChildren(tab('index.html', 'feed', 'home', B.tFeed), tab('agents.html', 'agents', 'link', S.ag.nav), tab('category.html', 'category', 'grid', S.zItems), tab('messages.html', 'messages', 'chat', B.tMsgs, true), tab('me.html', 'me', 'me', B.tMe));
     }
-    const lg = $('.langsw'); if (lg) lg.href = lg.getAttribute('href') + location.search + location.hash;
+    /* 语言菜单：换语言时留在同一页、同一处 */
+    const lg = $('.langsw'); if (lg) { lg.addEventListener('click', e => { const a = e.target.closest('a'); if (a) { store.set('lang', a.lang); a.href = a.getAttribute('href').split(/[?#]/)[0] + location.search + location.hash; } }); document.addEventListener('click', e => { if (lg.open && !lg.contains(e.target)) lg.open = false; }); lg.addEventListener('keydown', e => { if (e.key === 'Escape') { lg.open = false; $('summary', lg).focus(); } }); }
     const tt = el('button', { class: 'totop', type: 'button', 'aria-label': S.top, title: S.top, html: ICON.upc, onclick: () => scrollTo({ top: 0, behavior: 'smooth' }) });
     document.body.append(tt);
     addEventListener('scroll', () => tt.classList.toggle('on', scrollY > 1400), { passive: true });
@@ -1841,7 +1853,7 @@
     return `eravon://launch?e=${e}&back=${b64}${n}`;
   }
 
-  window.AM = { $, $$, qs, B, PAGE, ROOT, LANG, EN, S, ICON, catIcon, el, icon, short, num, toast, store, isAddr, fmtTime, fmtDate, tzOf, sysTz, tzOffset, tzList, dur, isAndroid, isIOS, isMobile, copyText, avatarOf, crow, emptyState, segOf, sheetOf,
+  window.AM = { $, $$, qs, B, PAGE, ROOT, LANG, EN, DL, LOC, SORT, words, S, ICON, catIcon, el, icon, short, num, toast, store, isAddr, fmtTime, fmtDate, tzOf, sysTz, tzOffset, tzList, dur, isAndroid, isIOS, isMobile, copyText, avatarOf, crow, emptyState, segOf, sheetOf,
     loadCatalog, get CAT() { return CAT; }, get PROF() { return PROF; }, get STATE() { return STATE; }, get CONF() { return CONF; }, get PHOTOS() { return PHOTOS; },
     locked, previewUrl: () => CONF.previewUrl || '', transcriptSigner: () => CONF.transcriptSigner || '', L, itemOf, sellerOf, shopOf, catOf, catName, subOf, subName, chainOf, netName, netShort, prefChain, scan, netSeg, img, imgSha, staged, fundAvail, depositNeed, depositOk, depositAny, BRAND,
     platOf, platName, platformOfUrl, findLink, hostOf, asrBadge, loadAgents, rankedAgents, ccName, countries, placeName, places, shipText, scopeOf, capText, needsAddr, avatarRow, avatarBlob, chainCards, liveSub, liveOf, feeText, scopeTag, agentCard, agentView, agentHref, agentUrl, copyAgentLink, agentName, agentProfile, agentRecord, openAgent, pasteBox, pastedReq, get AGENTS() { return AGENTS; },

@@ -4,7 +4,7 @@
   'use strict';
   const A = window.AM;
   const { $, $$, el, icon, ICON, S, LANG, EN, num, store, sheetOf } = A;
-  const T = EN ? {
+  const T = A.words({ en: {
     optT: 'Variants', addOpt: 'Add a variant', optName: 'Variant name', optNamePh: ['Color', 'Size'], optVal: 'Add an option', optValPh: ['Black', '41'], rmOpt: 'Remove variant', rmVal: v => `Remove ${v}`,
     combo: 'Combination', cPrice: 'Price', cStock: 'Stock', cPic: 'Picture', cOn: 'For sale', stockPh: 'No limit', fill: 'Fill all', fillP: 'Price', fillS: 'Stock', picT: 'Choose a picture', picNone: 'First picture',
     eOpt: 'Name each variant and give it at least one option.', eRow: 'Give each combination for sale a price above 0.', eNoRow: 'Put at least one combination on sale.', eStock: 'Stock is a whole number from 1. Switch off what you no longer sell.', eLimit: 'A whole number from 1. Leave it empty for no limit.', eOut: 'Out of stock. Enter the number of pieces after restocking.', eMany: n => `${n} combinations with freight tiers; at most 64.`, eName: 'Names and options cannot contain | or =.',
@@ -17,7 +17,7 @@
     
     dT: 'What the buyer receives', dWhat: 'Contents', dWhatPh: '120-page e-book, 3 brush packs', dForm: 'Format', dFormPh: 'PDF, ZIP', dLic: 'Licence', dLicPh: 'Personal use. No resale.', eWhat: 'Describe what the buyer receives.', hour: 'hours', dayU: 'days', minute: 'min', fast: 'Rehearsal: all windows in minutes',
     kindT: 'Type', phys: 'Physical goods', dig: 'Digital goods', physS: 'Shipped to the buyer', digS: 'Sent in Eravon messages',
-  } : {
+  }, zh: {
     optT: '规格', addOpt: '添加规格', optName: '规格名', optNamePh: ['颜色', '尺码'], optVal: '添加选项', optValPh: ['黑色', '41'], rmOpt: '删除规格', rmVal: v => `删除${v}`,
     combo: '组合', cPrice: '价格', cStock: '库存', cPic: '图片', cOn: '出售', stockPh: '不限', fill: '统一填写', fillP: '价格', fillS: '库存', picT: '选择图片', picNone: '第一张图',
     eOpt: '请填写规格名，并至少添加一个选项。', eRow: '请为出售的每个组合填写大于 0 的价格。', eNoRow: '请至少出售一个组合。', eStock: '库存须为不小于 1 的整数。不再出售的规格请关闭「出售」。', eLimit: '件数须为不小于 1 的整数。不限请留空。', eOut: '已无货。请填写补货后的件数。', eMany: n => `规格与运费共 ${n} 个组合，最多 64 个。`, eName: '规格名与选项不能含有 | 或 =。',
@@ -30,7 +30,7 @@
     
     dT: '交付内容', dWhat: '内容', dWhatPh: '120 页电子书，附 3 组笔刷', dForm: '格式', dFormPh: 'PDF、ZIP', dLic: '授权范围', dLicPh: '个人使用，不得转售', eWhat: '请写明买家会收到什么。', hour: '小时', dayU: '天', minute: '分钟', fast: '演练：三个期限都按分钟计',
     kindT: '类型', phys: '实物', dig: '数字商品', physS: '寄送给买家', digS: '在 Eravon 消息中交付',
-  };
+  } }, 'goods');
   /* 写进条款的几句话，中英各一套：改一件用另一种语言发布过的商品时，照原来的语言写，不算改了内容 */
   const LAW = { en: { head: '[Shop terms]', lDays: (d, w) => d ? `Returns: accepted without a reason within ${d} days of delivery. ${w === 'buyer' ? 'The buyer' : 'The seller'} pays the return freight.` : 'Returns: not accepted without a reason.', lFault: w => `Goods not as described: refunded after the buyer sends them back. ${w === 'buyer' ? 'The buyer' : 'The seller'} pays the return freight.`, lKeep: k => `Goods priced below ${k} USDC need not be sent back.`, lAddr: 'The return address is given in case messages.' }, zh: { head: '【店铺条款】', lDays: (d, w) => d ? `退货：签收后 ${d} 天内可无理由退货，寄回运费由${w === 'buyer' ? '买家' : '卖家'}承担。` : '退货：不接受无理由退货。', lFault: w => `货不对板：买家寄回后退款，寄回运费由${w === 'buyer' ? '买家' : '卖家'}承担。`, lKeep: k => `价格低于 ${k} USDC 的商品不用寄回。`, lAddr: '退货地址在案内消息中提供。' } };
   const MONEY = /^(0|[1-9]\d{0,8})(\.\d{1,2})?$/;
@@ -198,11 +198,11 @@
     const what = mk('f-what', T.dWhatPh, true), form = mk('f-form', T.dFormPh), lic = mk('f-lic', T.dLicPh);
     const f = (l, x, k) => el('div', { class: 'field' }, el('label', { for: x.id }, l), x, k ? el('div', { class: 'err', 'data-for': k }) : null);
     const host = el('div', { id: 'fw-digital', class: 'gdig' }, f(T.dT, what, 'what'), el('div', { class: 'grid2' }, f(T.dForm, form), f(T.dLic, lic)));
-    const KEYS = { zh: ['内容：', '格式：', '授权范围：'], en: ['Contents: ', 'Format: ', 'Licence: '] }; let lang = LANG;
+    const KEYS = { zh: ['内容：', '格式：', '授权范围：'], en: ['Contents: ', 'Format: ', 'Licence: '] }; let lang = A.DL;
     return { el: host, what, get text() { return [what, form, lic].map((x, i) => x.value.trim() ? KEYS[lang][i] + x.value.trim() : null).filter(Boolean).join('\n'); },
       /* 从交付说明读回：认得中英两种写法；认不出的整段放进「内容」 */
       set text(t) {
-        lang = (t || '').startsWith(KEYS.zh[0]) ? 'zh' : (t || '').startsWith(KEYS.en[0]) ? 'en' : LANG;
+        lang = (t || '').startsWith(KEYS.zh[0]) ? 'zh' : (t || '').startsWith(KEYS.en[0]) ? 'en' : A.DL;
         const keys = [0, 1, 2].map(i => [KEYS.zh[i], KEYS.en[i]]), got = ['', '', '']; let at = 0;
         (t || '').split('\n').forEach(l => { const i = keys.findIndex(k => k.some(p => l.startsWith(p))); if (i >= 0) { at = i; got[i] = l.slice(keys[i].find(p => l.startsWith(p)).length); } else got[at] += (got[at] ? '\n' : '') + l; });
         [what, form, lic].forEach((x, i) => { x.value = got[i].trim(); });
@@ -210,9 +210,9 @@
   }
 
   /* ---------- 店铺条款 ---------- */
-  const termsText = (t, digital, lang = LANG) => { const W = LAW[lang]; return !t ? '' : [W.head, ...(digital ? [] : [W.lDays(t.days, t.freight), W.lFault(t.fault), t.keep ? W.lKeep(t.keep) : null, W.lAddr]), t.words || null].filter(Boolean).join('\n'); };
+  const termsText = (t, digital, lang = A.DL) => { const W = LAW[lang]; return !t ? '' : [W.head, ...(digital ? [] : [W.lDays(t.days, t.freight), W.lFault(t.fault), t.keep ? W.lKeep(t.keep) : null, W.lAddr]), t.words || null].filter(Boolean).join('\n'); };
   /* 原先发布时用的是哪一种语言的条款；没有条款的照这一页的 */
-  const lawLang = text => Object.keys(LAW).find(k => (text || '').includes(LAW[k].head)) || LANG;
+  const lawLang = text => Object.keys(LAW).find(k => (text || '').includes(LAW[k].head)) || A.DL;
   const HEADS = Object.values(LAW).map(w => w.head);
   /* 链上交付说明里卖家自己写的那一段：去掉 Eravon 写在开头的期限，去掉结尾的店铺条款 */
   function ownNote(text) {

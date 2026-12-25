@@ -1,10 +1,15 @@
-"""生成中英两版各页 HTML：中文在根目录，英文在 en/。运行：python3 pages.py
+"""生成各页 HTML：中文在根目录，英文在 en/，买家区另有 es/、ar/、fr/。运行：python3 pages.py
 界面文字照「产品文案规矩」：能不写就不写，按钮写动作，状态写「状态 · 补充」。"""
 import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import lang_pages  # noqa: E402  西班牙文、阿拉伯文、法文的页面文字
 
 ROOT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'web')
 
 IC = {
+    'globe': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.9 5.6 3.9 9s-1.3 6.4-3.9 9c-2.6-2.6-3.9-5.6-3.9-9S9.4 5.6 12 3z"/></svg>',
     'search': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
     'orders': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M5.5 3.5h13v17l-2.6-1.6-2.3 1.6-2.1-1.6-2.1 1.6-2.3-1.6-2.6 1.6z"/><path d="M9 8.5h6M9 12.5h6"/></svg>',
     'chat': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M4.5 5.5h15v11h-8.2L7 20v-3.5H4.5z"/></svg>',
@@ -13,7 +18,7 @@ IC = {
 
 L = {
     'zh': {
-        'html': 'zh-CN', 'brand': '圣山市场', 'sample': '样张 · 商品、卖家、订单与链上记录均为示例', 'search': '搜索商品或店铺', 'searchL': '搜索', 'searchB': '搜索',
+        'html': 'zh-CN', 'langL': '语言', 'brand': '圣山市场', 'sample': '样张 · 商品、卖家、订单与链上记录均为示例', 'search': '搜索商品或店铺', 'searchL': '搜索', 'searchB': '搜索',
         'zBuyer': '买家', 'zSeller': '卖家', 'zone': '买家与卖家', 'sItems': '商品', 'sShop': '店铺', 't_sorders': '店铺订单', 't_smsgs': '买家咨询', 't_sshop': '店铺', 'acct': '我的账户', 'agents': '代购', 'goods': '商品', 'goodsH': '本站商品', 'allAgents': '全部代购 ›', 'doAgent': '做代购', 'reqT': '代购请求', 'cats': '分类', 'start': '上手', 'msgs': '消息', 'orders': '订单', 'me': '我的', 'sell': '上架商品', 'other': 'EN', 'otherL': 'English',
         'tabs': ('首页', '分类', '消息', '订单', '我的'),
         'desc': '用 USDC 购买，货款存入每笔订单的合约，争议按约法裁决。',
@@ -30,11 +35,12 @@ L = {
         'nets': '发布网络', 'netsHint': '手续费按当前链上价格估算，由所在链收取。发布、开案与提交交付由卖家支付，付款与确认收货由买家支付。', 'price': '价格', 'dd': '交付期限', 'cd': '确认期限', 'day': '天', 'phased': '分期交付', 'addPhase': '添加一期', 'tiers': '退款档位', 'addTier': '添加一档', 'ref': '中间人', 'refNone': '不登记',
         'addImg': '添加图片', 'dl': '下载商品包', 'preview': '预览',
         'tabB': '购买', 'tabS': '出售', 'tabA': 'AI 代理', 'tabQ': '常见问题',
-        'buyer': [('准备 USDC 与少量 ETH', '从交易所提取 USDC 到自己的地址，网络选择商品支持的一种：Base、OP Mainnet 或以太坊主网。同一网络上另备少量 ETH，用于支付链上手续费。只有 USDC 时，可在 Eravon 钱包的「兑换」中换取；在以太坊主网与 Base 上没有 ETH，可打开「免 Gas」。', 'feebtn'),
-                  ('安装 Eravon', '安卓安装买家端，电脑安装桌面版；苹果设备请使用 AI 代理。', 'dlbtn'),
-                  ('付款', '在商品页点「在 Eravon 中付款」，核验条款后付款。货款存入该订单的合约。卖家开案前，可随时在 Eravon 中撤单，货款全额退回；逾期未开案，也可全额取回。', None),
-                  ('发收货地址', '开案后请在 Eravon 中打开该订单，在「消息」中把收件人、电话与地址发给卖家。首次使用请先点「开通」。数字商品无需发送。', None),
-                  ('确认收货', '收货无误后确认收货；有问题请在确认期限内申请退款，按退款档位裁决。', 'ordbtn')],
+        'buyer': [('说要买什么', '选好国家，粘贴商品链接，或上传图片。填上单价与重量，就能看到各位代购的到手总价。选好代购后发送，等他报价。', 'askbtn'),
+                  ('准备 USDC', '从交易所提取 USDC，网络选 Base。只有波场上的 USDT 时，先转入交易所换成 USDC，再提到 Base。手续费以 ETH 支付，每步不到 1 美分；没有 ETH 时，可在 Eravon 钱包的「兑换」中打开「免 Gas」，用少量 USDC 换取。', 'feebtn'),
+                  ('安装 Eravon', '安卓手机安装买家端，电脑安装桌面版；苹果手机请使用 AI 代理。打开后设置口令，把 USDC 转入「收款」里的地址。', 'dlbtn'),
+                  ('付款', '在报价或商品页点「在 Eravon 中付款」，核验条款后付款。货款存入该订单的合约。卖家开案前可随时撤单，货款全额退回；逾期未开案，也可全额取回。', None),
+                  ('发收货地址', '开案后在 Eravon 中打开该订单，在「消息」中把收件人、电话与地址发给卖家。首次使用请先点「开通」。数字商品无需发送。', None),
+                  ('确认收货', '收货无误后确认收货，货款此时才放给卖家。没收到或有问题，请在确认期限内申请退款，按退款档位裁决。', 'ordbtn')],
         'seller': [('建立卖家身份', '安装 Eravon，在卖家席建立身份，收款地址填写自己的钱包。', 'dlbtn'),
                    ('绑定卖家地址', '登录后在卖家区绑定 Eravon 卖家地址，只需一次。上架页生成的标记块会写明本账号，商品上链后店铺资料与咨询随即生效。', None),
                    ('准备押金', '每笔订单开案时从金库划出押金，结案后退回。押金不足时无法开案。', None),
@@ -89,10 +95,10 @@ L = {
                  ('货款什么时候到账？', '买家确认收货后付到你的收款地址；确认期限过后买家没有确认，可以按条款到期结清。'),
                  ('买家申请退款怎么办？', '判官按该商品的退款档位裁决。你也可以发出和解要约，双方签名后按和解结案。'),
                  ('店铺的排名能提升吗？', '排序由服务器按公开代码计算，成交数、点击量与评价不参与；本站不出售展示位。')],
-        'dlE': '下载 Eravon', 'mkToken': '新建令牌', 'useA': '使用 AI 代理', 'sellB': '上架商品', 'covB': '查看约法', 'ordB': '查看订单', 'copy': '复制', 'startHB': '买家上手', 'startHS': '卖家上手',
+        'askB': '发代购请求', 'dlE': '下载 Eravon', 'mkToken': '新建令牌', 'useA': '使用 AI 代理', 'sellB': '上架商品', 'covB': '查看约法', 'ordB': '查看订单', 'copy': '复制', 'startHB': '买家上手', 'startHS': '卖家上手',
     },
     'en': {
-        'html': 'en', 'brand': 'Akhuzan Market', 'sample': 'Sample · items, sellers, orders and chain records are examples', 'search': 'Search', 'searchL': 'Search', 'searchB': 'Search',
+        'html': 'en', 'langL': 'Language', 'brand': 'Akhuzan Market', 'sample': 'Sample · items, sellers, orders and chain records are examples', 'search': 'Search', 'searchL': 'Search', 'searchB': 'Search',
         'zBuyer': 'Buy', 'zSeller': 'Sell', 'zone': 'Buying and selling', 'sItems': 'Items', 'sShop': 'Shop', 't_sorders': 'Shop orders', 't_smsgs': 'Buyer enquiries', 't_sshop': 'Shop', 'acct': 'My account', 'agents': 'Agents', 'goods': 'Items', 'goodsH': 'On this market', 'allAgents': 'All agents ›', 'doAgent': 'Become an agent', 'reqT': 'Buying request', 'cats': 'Categories', 'start': 'Guide', 'msgs': 'Messages', 'orders': 'Orders', 'me': 'Me', 'sell': 'Sell an item', 'other': '中文', 'otherL': '中文',
         'tabs': ('Home', 'Categories', 'Messages', 'Orders', 'Me'),
         'desc': 'Pay in USDC. Each order’s money sits in its own contract, and disputes are decided under a published covenant.',
@@ -109,11 +115,12 @@ L = {
         'nets': 'Networks', 'netsHint': 'Fees are estimated at the chain’s price right now and go to the chain, not to this site. The seller pays to publish, open a case and submit delivery; the buyer pays to pay and to confirm receipt.', 'price': 'Price', 'dd': 'Delivery', 'cd': 'Confirmation', 'day': 'days', 'phased': 'Deliver in phases', 'addPhase': 'Add phase', 'tiers': 'Refund tiers', 'addTier': 'Add tier', 'ref': 'Referrer', 'refNone': 'None',
         'addImg': 'Add image', 'dl': 'Download package', 'preview': 'Preview',
         'tabB': 'Buy', 'tabS': 'Sell', 'tabA': 'AI agent', 'tabQ': 'FAQ',
-        'buyer': [('Get USDC and a little ETH', 'Withdraw USDC from an exchange to your own address on a network the item supports: Base, OP Mainnet or Ethereum. Keep a little ETH on the same network for network fees. With USDC only, use Swap in the Eravon wallet; on Ethereum and Base you can turn on Gas-free when you have no ETH.', 'feebtn'),
-                  ('Install Eravon', 'Use the buyer app on Android or the desktop app on a computer. On Apple devices, use an AI agent.', 'dlbtn'),
-                  ('Pay', 'On the item page, tap “Pay in Eravon”, check the terms and pay. The money goes into the order’s own contract. Until the seller opens the case you can cancel in Eravon at any time and the money returns in full; if the opening window passes with no case, you can take it back in full as well.', None),
-                  ('Send your delivery address', 'Once the case opens, open the order in Eravon and send the name, phone number and address to the seller under Messages. The first time, press Enable. Digital goods need none.', None),
-                  ('Confirm receipt', 'Confirm receipt once the item arrives as described. If not, request a refund within the confirmation window; it is decided by the refund tiers.', 'ordbtn')],
+        'buyer': [('Say what you want', 'Choose your country, then paste a product link or add a picture. With the unit price and weight filled in, you see each agent’s total to your door. Send it to the agents you choose and wait for their quotes.', 'askbtn'),
+                  ('Get USDC', 'Withdraw USDC from an exchange on the Base network. If you hold USDT on Tron, send it to an exchange, change it into USDC and withdraw that to Base. Network fees are paid in ETH, less than a cent a step; without ETH, turn on Gas-free under Swap in the Eravon wallet and change a little USDC.', 'feebtn'),
+                  ('Install Eravon', 'The buyer app on an Android phone, the desktop app on a computer; on an iPhone, please use an AI agent. Open it, choose a passcode, and send USDC to the address under Receive.', 'dlbtn'),
+                  ('Pay', 'On the quote or the item page, choose Pay in Eravon, check the terms and pay. The money goes into the order’s own contract. Until the seller opens the case you can cancel for a full refund; if the case is not opened in time, you can take all of it back.', None),
+                  ('Send your address', 'Once the case is open, open the order in Eravon and send your name, phone and address under Messages. Choose Turn on the first time. Digital goods need none.', None),
+                  ('Confirm receipt', 'Confirm once the goods are right; only then is the seller paid. If they never came or something is wrong, ask for a refund within the confirmation window; it is decided by the refund tiers.', 'ordbtn')],
         'seller': [('Set up a seller identity', 'Install Eravon, create an identity in the seller seat and set your own wallet as the payout address.', 'dlbtn'),
                    ('Link your seller address', 'Sign in and link your Eravon seller address on the selling side, once. The block the sell page makes names this account, so your shop profile and enquiries take effect as soon as an item is on chain.', None),
                    ('Fund your deposit', 'Each order takes a deposit from your vault when the case opens and returns it at closing. Cases cannot open without enough deposit.', None),
@@ -168,18 +175,24 @@ L = {
                  ('When do I get paid?', 'When the buyer confirms receipt, to your payout address. If the confirmation window passes with no confirmation, you can settle the order under the terms.'),
                  ('A buyer has requested a refund. What now?', 'The judge decides it by the item’s refund tiers. You can also offer a settlement, which closes the case once you both sign.'),
                  ('Can I raise my shop’s ranking?', 'The server ranks with public code, and sales counts, clicks and reviews are never used. The market sells no placement.')],
-        'dlE': 'Download Eravon', 'mkToken': 'Make a token', 'useA': 'Use an AI agent', 'sellB': 'Sell an item', 'covB': 'Read the covenant', 'ordB': 'View orders', 'copy': 'Copy', 'startHB': 'Buyer guide', 'startHS': 'Seller guide',
+        'askB': 'Send a request', 'dlE': 'Download Eravon', 'mkToken': 'Make a token', 'useA': 'Use an AI agent', 'sellB': 'Sell an item', 'covB': 'Read the covenant', 'ordB': 'View orders', 'copy': 'Copy', 'startHB': 'Buyer guide', 'startHS': 'Seller guide',
     },
 }
+
+
+# 本站的语言，与各自的叫法。后三种只有买家区；页面上的文字在 sample/lang_pages.py，脚本里的文字在 web/lang/
+LANGS = [('zh', '中文'), ('en', 'English'), ('es', 'Español'), ('ar', 'العربية'), ('fr', 'Français')]
+ENGLISH_ONLY = {'rulings', 'data', 'fees', 'promote', 'legal'}
 
 
 def build(lang):
     t = L[lang]
     root = '' if lang == 'zh' else '../'
-    out_dir = ROOT if lang == 'zh' else os.path.join(ROOT, 'en')
+    out_dir = ROOT if lang == 'zh' else os.path.join(ROOT, lang)
     os.makedirs(out_dir, exist_ok=True)
-    other = 'en/' if lang == 'zh' else '../'
-    olang = 'en' if lang == 'zh' else 'zh'
+    full = lang in ('zh', 'en')
+    # 同一页在另一种语言里的地址
+    at = lambda l, fn: ('' if lang == 'zh' else '../') + ('' if l == 'zh' else l + '/') + fn
 
     def top(fn, on, zone):
         def a(href, label, k, ic=None):
@@ -190,7 +203,10 @@ def build(lang):
         # 买家｜卖家：两组页面之间的开关。另一边有未读消息时，它那一格上亮一个点
         sw = (f'<div class="zone" role="group" aria-label="{t["zone"]}"><a href="index.html"{" class=\"on\" aria-current=\"true\"" if zone == "buyer" else ""}>{t["zBuyer"]}<i class="zdot" data-z="buyer" hidden></i></a>'
               f'<a href="seller.html"{" class=\"on\" aria-current=\"true\"" if zone == "seller" else ""}>{t["zSeller"]}<i class="zdot" data-z="seller" hidden></i></a></div>')
-        lang_sw = f'<a class="langsw" href="{other}{fn}" hreflang="{olang}" lang="{olang}" aria-label="{t["otherL"]}">{t["other"]}</a>'
+        # 语言：一枚地球键，点开是这一页的各种语言。只有中英两种的页，另外三种指到英文
+        langs = LANGS if zone == 'buyer' else LANGS[:2]
+        rows = ''.join(f'<a href="{at(l, fn)}" hreflang="{l}" lang="{l}"{" class=\"on\" aria-current=\"true\"" if l == lang else ""}>{n}</a>' for l, n in langs)
+        lang_sw = f'<details class="langsw"><summary aria-label="{t["langL"]}">{IC["globe"]}<span>{dict(LANGS)[lang] if lang != "zh" else "中文"}</span></summary><nav aria-label="{t["langL"]}">{rows}</nav></details>'
         if zone == 'seller':
             return f'''<header class="top work"><div class="wrap">
 <a class="brand" href="seller.html"><b>{t["brand"]}</b><small>{t["sub"]}</small></a>
@@ -218,15 +234,26 @@ def build(lang):
     COL = {'agent': ' col', 'sshop': ' col', 'start': ' col', 'legal': ' col', 'rulings': ' col list', 'fees': ' col list', 'seller': ' col list', 'sorders': ' col list',
            'sagent': ' col pair', 'sell': ' col pair', 'promote': ' col pair'}
 
+    def ALT(fn, zone):
+        return ''.join(f'<link rel="alternate" hreflang="{"zh-CN" if l == "zh" else l}" href="{at(l, fn)}">' for l, _ in (LANGS if zone == 'buyer' else LANGS[:2]))
+
     def page(fn, pid, title, on, body, zone='buyer'):
+        # 西班牙文、阿拉伯文、法文只有买家走的那条路上的页；别的页在那几种语言里是一张转到英文版的页
+        if not full and (zone == 'seller' or pid in ENGLISH_ONLY):
+            open(os.path.join(out_dir, fn), 'w', encoding='utf-8').write(f'''<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>{B}</title><meta name="robots" content="noindex">
+<meta http-equiv="refresh" content="0;url=../en/{fn}"><link rel="canonical" href="../en/{fn}">
+</head><body><p><a href="../en/{fn}">{B}</a></p></body></html>
+''')
+            return
         tabs = t['tabs']
         html = f'''<!doctype html>
-<html lang="{t["html"]}"><head><meta charset="utf-8">
+<html lang="{t["html"]}"{' dir="rtl"' if lang == "ar" else ""}><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>{title}</title><meta name="description" content="{t["desc"]}">
 <script type="speculationrules">{{"prerender":[{{"where":{{"and":[{{"href_matches":"/*"}},{{"not":{{"href_matches":"/api/*"}}}},{{"not":{{"href_matches":"/paid.html*"}}}},{{"not":{{"href_matches":"/*proven.html*"}}}},{{"not":{{"href_matches":"/*signin.html*"}}}},{{"not":{{"selector_matches":"[target=_blank],[download],[rel~=nofollow]"}}}}]}},"eagerness":"moderate"}}]}}</script>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141615" media="(prefers-color-scheme: dark)">
-<link rel="alternate" hreflang="zh-CN" href="{("" if lang == "zh" else "../") + fn}"><link rel="alternate" hreflang="en" href="{("en/" if lang == "zh" else "") + fn}">
+{ALT(fn, zone)}
 <link rel="icon" href="{root}favicon.ico" sizes="48x48"><link rel="icon" type="image/svg+xml" href="{root}icon.svg" sizes="any"><link rel="apple-touch-icon" href="{root}icon-180.png"><link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="{root}style.css">
 </head><body data-page="{pid}" data-zone="{zone}" data-root="{root}" data-t-feed="{tabs[0]}" data-t-cat="{tabs[1]}" data-t-msgs="{tabs[2]}" data-t-orders="{tabs[3]}" data-t-me="{tabs[4]}">
 <div class="sample" hidden></div>
@@ -235,7 +262,7 @@ def build(lang):
 {body}
 </main>
 {foot_of(zone)}
-<script src="{root}prompts.js"></script><script src="{root}keys.js"></script><script src="{root}verify.js"></script><script src="{root}vendor/qrcode.js"></script><script src="{root}qr.js"></script><script src="{root}base.js"></script><script src="{root}pages.js"></script><script src="{root}buying.js"></script><script src="{root}goods.js"></script><script src="{root}pages2.js"></script>
+<script src="{root}prompts.js"></script><script src="{root}keys.js"></script><script src="{root}verify.js"></script><script src="{root}vendor/qrcode.js"></script><script src="{root}qr.js"></script>{f'<script src="{root}lang/{lang}.js"></script>' if not full else ''}<script src="{root}base.js"></script><script src="{root}places.js"></script><script src="{root}pages.js"></script><script src="{root}buying.js"></script><script src="{root}goods.js"></script><script src="{root}pages2.js"></script>
 </body></html>
 '''
         open(os.path.join(out_dir, fn), 'w', encoding='utf-8').write(html)
@@ -272,7 +299,7 @@ def build(lang):
     page('data.html', 'data', t['t_data'] + ' · ' + B, 'data', '<div id="data"></div>')
     page('fees.html', 'fees', t['t_fees'] + ' · ' + B, 'fees', '<div id="fees"></div>')
     page('promote.html', 'promote', t['t_promote'] + ' · ' + B, 'promote', '<div id="promote"></div>')
-    page('legal.html', 'legal', t['t_legal'] + ' · ' + B, 'legal', LEGAL[lang])
+    page('legal.html', 'legal', t['t_legal'] + ' · ' + B, 'legal', LEGAL.get(lang, ''))
 
     steps = ''.join(f'<li><b>{i + 1}</b>{s}</li>' for i, s in enumerate(t['steps']))
     page('sell.html', 'sell', t['t_sell'] + ' · ' + B, 'sell', f'''<div class="pagehead"><h1>{t["sellH"]}</h1><ol class="steps">{steps}</ol></div>
@@ -320,6 +347,8 @@ def build(lang):
             x = ''
             if extra == 'dlbtn':
                 x = f'<div class="acts"><a class="btn" href="https://galeed.xyz/download">{t["dlE"]}</a><a class="btn" href="#agent" data-goagent>{t["useA"]}</a></div>'
+            elif extra == 'askbtn':
+                x = f'<div class="acts"><a class="btn primary" href="request.html">{t["askB"]}</a></div>'
             elif extra == 'feebtn':
                 x = f'<div class="acts"><a class="btn" href="fees.html">{t["t_fees"]}</a></div>'
             elif extra == 'sellbtn':
@@ -494,7 +523,11 @@ The storefront of The Akhuzan Covenant Guild. Buy and sell in USDC on Ethereum (
 """,
 }
 
-for lg in ('zh', 'en'):
+# 语言包里没写到的一条用英文
+for lg, words in lang_pages.L.items():
+    L[lg] = {**L['en'], **words}
+for lg, _ in LANGS:
     build(lg)
-    open(os.path.join(ROOT if lg == 'zh' else os.path.join(ROOT, 'en'), 'llms.txt'), 'w', encoding='utf-8').write(LLMS[lg])
+    if lg in LLMS:
+        open(os.path.join(ROOT if lg == 'zh' else os.path.join(ROOT, 'en'), 'llms.txt'), 'w', encoding='utf-8').write(LLMS[lg])
 print('ok')

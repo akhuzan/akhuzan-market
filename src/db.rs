@@ -613,6 +613,17 @@ CREATE INDEX receipts_account ON receipts (account);
     // 27: a review decision no longer depends on the fee quote a guild has on each chain (spec
     // §六): the decisions move to the new keys (`rekey_reviews`).
     "",
+    r#"
+-- Buyers waiting for an agent that sends to a place (spec 5.4). A row goes once its account
+-- has been told that one does, or takes the wish back.
+CREATE TABLE place_wants (
+  account TEXT    NOT NULL,
+  country TEXT    NOT NULL,
+  at      INTEGER NOT NULL,
+  PRIMARY KEY (account, country)
+) WITHOUT ROWID;
+CREATE INDEX place_wants_country ON place_wants (country);
+"#,
 ];
 
 pub fn now() -> i64 {

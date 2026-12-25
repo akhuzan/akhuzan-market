@@ -2,17 +2,18 @@
 (function () {
   'use strict';
   const A = window.AM;
-  const { $, $$, qs, B, PAGE, ROOT, LANG, S, ICON, catIcon, el, icon, short, num, toast, store, fmtTime, dur, isIOS, isMobile, copyText, avatarOf, crow, emptyState, segOf, sheetOf,
+  const { $, $$, qs, B, PAGE, ROOT, LANG, EN, DL, S, ICON, catIcon, el, icon, short, num, toast, store, fmtTime, dur, isIOS, isMobile, copyText, avatarOf, crow, emptyState, segOf, sheetOf,
     L, sellerOf, shopOf, catOf, catName, subOf, subName, chainOf, netName, prefChain, scan, netSeg, img, staged, fundAvail, BRAND, card, feedInto, skeleton } = A;
   const fail = host => host.replaceChildren(emptyState(S.loadErr));
 
   /* ---------- 代购入口：粘贴链接的框、支持的平台、三步 ---------- */
   function dgHero(host, go) {
     if (!host) return;
-    const G = S.ag, ps = (A.CAT.platforms || []).filter(p => p.id !== 'other');
+    const G = S.ag, ps = (A.CAT.platforms || []).filter(p => p.id !== 'other'), where = el('div', { class: 'whereto', id: 'whereto' }); A.pl.homeEntry(where);
     host.replaceChildren(
-      el('div', { class: 'dgmain' }, el('h2', {}, G.hero), el('p', {}, G.heroSub),
+      el('div', { class: 'dgmain' }, el('div', { class: 'dgtop' }, el('div', {}, el('h1', {}, G.hero), el('p', {}, G.heroSub),
         A.pasteBox(go || (() => { location.href = 'request.html'; }), true),
+        el('a', { class: 'linkbtn nolink', href: 'request.html#describe' }, icon('pic', 16), G.noLink)), where),
         el('div', { class: 'plats' }, el('span', { class: 'lb' }, G.takes), ps.slice(0, 9).map(p => el('span', {}, A.platName(p.id))), el('span', { class: 'lb' }, G.any)),
         el('ol', { class: 'how3' }, G.how.map(([h, t], i) => el('li', {}, el('i', {}, String(i + 1)), el('span', {}, el('b', {}, h), t))))));
   }
@@ -22,27 +23,36 @@
     try { await A.loadCatalog(); } catch (e) { return fail(box); }
     await A.loadAgents();
     const G = S.ag, ids = () => (A.CAT.platforms || []).map(p => p.id);
-    let plat = ids().includes(location.hash.slice(1)) ? location.hash.slice(1) : '', scope = '';
+    let plat = ids().includes(location.hash.slice(1)) ? location.hash.slice(1) : '';
+    /* 寄到哪里：网址里写了的先用，其次是上次选的。选了就只列能寄到那里的 */
+    let to = qs.has('to') ? qs.get('to') : A.pl.place.get(); if (to !== 'CN' && !A.pl.known.has(to)) to = '';
+    if (to) A.pl.place.set(to);
     const taken = new Set((A.AGENTS || []).flatMap(a => a.platforms));
+    const setTo = c => { to = c; A.pl.place.set(c); keepUrl(); draw(); };
+    const keepUrl = () => history.replaceState(null, '', location.pathname + (to ? '?to=' + to : '') + (plat ? '#' + plat : ''));
+    const where = A.pl.placeBtn({ id: 'ag-to', value: () => to, home: true, any: A.pl.T.any, onpick: setTo });
     let seq = 0;
     async function draw() {
-      const mine = ++seq, list = await A.rankedAgents(plat, null, scope);
+      const mine = ++seq, list = await A.rankedAgents(plat, to || null);
       if (mine !== seq) return;
       const req = A.pastedReq();
       const chips = [['', G.anyPlat]].concat(ids().filter(p => taken.has(p) || p === plat).map(p => [p, A.platName(p)]));
+      const nobody = to && to !== 'CN' && !A.pl.serving().get(to);
+      where.paint();
       box.replaceChildren(
         el('div', { class: 'pagehead' }, el('h1', {}, G.listT)),
-        A.pasteBox((link, p) => { plat = p; history.replaceState(null, '', '#' + p); draw(); }),
-        req && req.platform === plat ? el('p', { class: 'found' }, el('span', { class: 'plattag' }, G.found(A.platName(plat))), el('span', { class: 'mono faint' }, A.hostOf(req.link))) : null,
-        el('div', { class: 'chips' }, chips.map(([k, t]) => el('button', { type: 'button', class: 'chip' + (k === plat ? ' on' : ''), onclick: () => { plat = k; history.replaceState(null, '', k ? '#' + k : location.pathname); draw(); } }, t))),
-        el('div', { class: 'chips', id: 'ag-scope' }, [['', G.anyScope], ['home', G.sc.home], ['abroad', G.sc.abroad]].map(([k, t]) => el('button', { type: 'button', class: 'chip' + (k === scope ? ' on' : ''), 'data-k': k, onclick: () => { scope = k; draw(); } }, t))),
+        el('div', { class: 'whereline' }, el('span', { class: 'wl' }, A.pl.T.where), where, to ? el('button', { type: 'button', class: 'linkbtn', id: 'ag-any', onclick: () => setTo('') }, A.pl.T.any) : null),
+        nobody ? null : A.pasteBox((link, p) => { plat = p; keepUrl(); draw(); }),
+        nobody ? null : el('a', { class: 'linkbtn nolink', href: 'request.html#describe' }, icon('pic', 16), G.noLink),
+        req && req.link && req.platform === plat ? el('p', { class: 'found' }, el('span', { class: 'plattag' }, G.found(A.platName(plat))), el('span', { class: 'mono faint' }, A.hostOf(req.link))) : null,
+        nobody ? null : el('div', { class: 'chips' }, chips.map(([k, t]) => el('button', { type: 'button', class: 'chip' + (k === plat ? ' on' : ''), onclick: () => { plat = k; keepUrl(); draw(); } }, t))),
         A.rulesNote(list.hidden || 0, true),
-        list.length ? el('div', { class: 'ags' }, list.map(ag => A.agentCard(ag, { tag: 'div', ban: A.bu.banAll(ag), attrs: { role: 'button', tabindex: 0, onkeydown: e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } } } }))) : emptyState(scope ? G.noneScope : plat ? G.noneFor(A.platName(plat)) : G.none));
+        list.length ? el('div', { class: 'ags' }, list.map(ag => A.agentCard(ag, { tag: 'div', to, ban: to && to !== 'CN' ? A.bu.banLink(ag, to) : A.bu.banAll(ag), attrs: { role: 'button', tabindex: 0, onkeydown: e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } } } })))
+          : nobody ? A.pl.wantBox(to) : emptyState(to && to !== 'CN' ? G.noneForDest(plat ? A.platName(plat) : G.anyPlat, A.ccName(to)) : plat ? G.noneFor(A.platName(plat)) : G.none));
     }
     addEventListener('hashchange', () => { const k = location.hash.slice(1); if (ids().includes(k) && k !== plat) { plat = k; draw(); } });
     draw();
   }
-
   /* ---------- 代购页：一位代购的声明，可以直接把链接发给他。这一页的地址就是发给别人的那条 ---------- */
   async function pageAgent() {
     const box = $('#agentpage'), G = S.ag;
@@ -81,7 +91,7 @@
     if (A.locked() && !$('#preview')) {
       const pv = A.previewUrl();
       $('#dg').before(el('div', { class: 'previewnote', id: 'preview' }, el('span', {}, S.preview),
-        pv ? el('a', { class: 'btn sm', id: 'enterpreview', href: pv + (LANG === 'en' ? '/en/' : '/') }, S.enterPreview, icon('right', 14)) : null));
+        pv ? el('a', { class: 'btn sm', id: 'enterpreview', href: pv + (LANG === 'zh' ? '/' : `/${LANG}/`) }, S.enterPreview, icon('right', 14)) : null));
     }
     /* 帮助推广：同一个样子的条带，排在预览版那条下面；预览版那条不在时它就是第一条 */
     if (!$('#promonote')) $('#dg').before(el('div', { class: 'previewnote', id: 'promonote' }, el('span', {}, S.promoNote), el('a', { class: 'btn sm', href: 'promote.html' }, S.fe.refGo, icon('right', 14))));
@@ -145,7 +155,7 @@
     const c = st.c ? catOf(st.c) : null;
     const sync = () => {
       const p = new URLSearchParams(); for (const k of ['c', 's', 'q', 'min', 'max', 'net', 'src']) if (st[k]) p.set(k, st[k]); if (st.sort !== 'local') p.set('sort', st.sort); if (st.ph) p.set('ph', '1');
-      history.replaceState(null, '', '?' + p); const lg = $('.langsw'); if (lg) lg.href = lg.href.split('?')[0] + '?' + p;
+      history.replaceState(null, '', '?' + p);
       document.title = (st.q ? st.q : c ? (st.s ? subName(st.c, st.s) : c[LANG]) : S.all) + ' · ' + BRAND;
     };
     if (st.q) { const r = store.get('qs', []).filter(x => x !== st.q); r.unshift(st.q); store.set('qs', r.slice(0, 8)); }
@@ -278,7 +288,7 @@
     if (!it) { box.replaceChildren(emptyState(S.notFound, null, el('a', { class: 'btn', href: 'index.html' }, S.home))); return; }
     /* 多规格、多档运费的商品：买家选定规格与收货地，得到其中一份；没选全时看到的是最低价 */
     const pickr = A.gd.chooser(it, qs.get('p')); let V = pickr.view();
-    const s = sellerOf(it), sp = shopOf(s), ph0 = Object.assign({}, it.phases[0], { listings: V.listings }), lp = k => (LANG === 'en' && it.l10n && it.l10n.en && it.l10n.en.phases && it.l10n.en.phases[k]) || null;
+    const s = sellerOf(it), sp = shopOf(s), ph0 = Object.assign({}, it.phases[0], { listings: V.listings }), lp = k => (EN && it.l10n && it.l10n.en && it.l10n.en.phases && it.l10n.en.phases[k]) || null;
     const isStaged = staged(it), staticFull = A.soldOut(it); let full = staticFull || V.out, leftN = V.left != null ? V.left : A.stockLeft(it);
     /* 数量：一次买几件就是下几笔独立的订单。分期商品一次一件；上限是剩余件数，至多 10 */
     const maxOf = () => isStaged || full ? 1 : Math.max(1, Math.min(10, leftN == null ? 10 : leftN));
@@ -289,7 +299,7 @@
     const listingFor = id => ph0.listings.find(l => l.chain === id) || ph0.listings[0];
     let Lg = listingFor(prefChain());
     const pp = {};
-    const setPP = () => Object.assign(pp, { physical: A.needsAddr(it), id: it.id, link: Lg.payLink, price: it.parts && it.parts.length ? priceNow() : ph0.price, count: qty, chainId: Lg.chain, chainName: netName(Lg.chain), guild: LANG === 'en' ? CAT.guild.nameEn : CAT.guild.name });
+    const setPP = () => Object.assign(pp, { physical: A.needsAddr(it), id: it.id, link: Lg.payLink, price: it.parts && it.parts.length ? priceNow() : ph0.price, count: qty, chainId: Lg.chain, chainName: netName(Lg.chain), guild: EN ? CAT.guild.nameEn : CAT.guild.name });
     setPP();
     const buyPrompt = () => A.openPrompt('buy', pp, { title: S.payTitle, refund: true });
     const shut = A.locked();

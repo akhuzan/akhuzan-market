@@ -30,7 +30,7 @@ use crate::eth;
 /// Characters of the line an agent writes about its markup.
 pub const RULE_MAX: usize = 60;
 /// Destinations one agent may name, and characters of the forwarder it names.
-pub const DESTINATIONS_MAX: usize = 60;
+pub const DESTINATIONS_MAX: usize = 250;
 pub const FORWARDER_MAX: usize = 40;
 /// Days of free storage an agent may promise.
 pub const STORAGE_MAX: u32 = 365;
@@ -176,6 +176,27 @@ fn row(r: &rusqlite::Row) -> rusqlite::Result<Declaration> {
         home: r.get(7)?,
         cap: Some(r.get::<_, u32>(8)?).filter(|n| *n > 0),
     })
+}
+
+/// Every destination abroad that some agent in the directory serves now: passed review, not
+/// stopped, taking requests.
+pub fn places(c: &Connection) -> Result<BTreeSet<String>> {
+    let all: Vec<Declaration> = c
+        .prepare("SELECT account, platforms, rule, proofs, key, updated_at, ship, home, cap FROM agents")?
+        .query_map([], row)?
+        .collect::<rusqlite::Result<_>>()?;
+    let mut out = BTreeSet::new();
+    for d in all {
+        let Some(ship) = &d.ship else { continue };
+        let mut shut = stopped(c, &d.account)? || crate::desk::load(c, &d.account)?.paused || decision(c, &d.key)?.0 != "pass";
+        for k in crate::accounts::sellers_of(c, &d.account)? {
+            shut |= stopped(c, &k)?;
+        }
+        if !shut {
+            out.extend(ship.to.iter().cloned());
+        }
+    }
+    Ok(out)
 }
 
 /// The decision on a declaration's key: (status, codes, note, when). Pending without one.

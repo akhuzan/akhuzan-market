@@ -441,6 +441,26 @@ pub fn place_ok(s: &str) -> bool {
     }
 }
 
+/// The languages the site is written in. The shop side is in the first two; the pages a buyer
+/// reads are in all of them.
+pub const LANGS: [&str; 5] = ["zh", "en", "es", "ar", "fr"];
+
+/// One of `LANGS`; the first when none is named.
+pub fn lang_of(s: &str) -> Option<&'static str> {
+    LANGS.iter().find(|l| **l == if s.is_empty() { "zh" } else { s }).copied()
+}
+
+/// Where a page of the site is in a language: the Chinese ones at the root. The shop's pages
+/// are read in English by the languages they are not written in.
+pub fn page_in(lang: &str, page: &str) -> String {
+    let shop = page.starts_with("seller") || page.starts_with("sell.");
+    match lang {
+        "zh" => format!("/{page}"),
+        _ if shop => format!("/en/{page}"),
+        l => format!("/{l}/{page}"),
+    }
+}
+
 /// A destination abroad: two upper-case letters of ISO 3166-1, other than CN.
 pub fn country_ok(s: &str) -> bool {
     s.len() == 2 && s.bytes().all(|b| b.is_ascii_uppercase()) && s != "CN"

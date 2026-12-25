@@ -1450,7 +1450,7 @@ async fn series_and_orders() {
         .count();
     assert_eq!(count("order-disputed"), disputes, "{told:?}");
     assert_eq!(told.len(), 9 + 6 + disputes, "{told:?}");
-    assert_eq!(notify_words("order-released", false), ("圣山市场", "买家已确认收货 · 货款已到账"));
+    assert_eq!(notify_words("order-released", "zh"), ("圣山市场", "买家已确认收货 · 货款已到账"));
     // The buyer that named its key: every order opened, delivered, and how each closed.
     let buyer_told = poll("the buyer's notes", || async {
         let c = rusqlite::Connection::open(srv.data().join("akhuzan-market.db")).unwrap();
@@ -3672,11 +3672,52 @@ async fn requests_abroad() {
     let (_, again) = declare(json!({"to": ["DE", "US"], "channels": ["express", "line"], "forwarder": "某某集运", "merge": true, "storage": 30})).await;
     assert_eq!(again["agent"]["key"].as_str(), Some(key.as_str()));
     assert_eq!(again["agent"]["scope"].as_str(), Some("both"));
+    // Someone waits for an agent that sends to the United States, and one that sends to Venezuela.
+    let (_, waiter) = srv.sign_in(75).await;
+    let waiter_at = srv
+        .http
+        .get(format!("{}/api/me", srv.base))
+        .bearer_auth(&waiter)
+        .send()
+        .await
+        .unwrap()
+        .json::<Value>()
+        .await
+        .unwrap()["address"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    {
+        let c = rusqlite::Connection::open(srv.data().join("akhuzan-market.db")).unwrap();
+        c.busy_timeout(Duration::from_secs(10)).unwrap();
+        c.execute(
+            "INSERT INTO telegram_links (account, chat, lang, created_at) VALUES (?, 950, 'es', 1)",
+            [&waiter_at],
+        )
+        .unwrap();
+    }
+    let place = |m: reqwest::Method, cc: &str| call(m, "/api/me/places".into(), waiter.clone(), Some(json!({"country": cc})));
+    for bad in ["CN", "ve", "", "VEN"] {
+        assert_eq!(place(reqwest::Method::PUT, bad).await.0, 400, "{bad}");
+    }
+    place(reqwest::Method::PUT, "US").await;
+    place(reqwest::Method::PUT, "US").await;
+    place(reqwest::Method::PUT, "FR").await;
+    assert_eq!(place(reqwest::Method::PUT, "VE").await.1, json!({"waiting": ["FR", "US", "VE"]}));
+    assert_eq!(place(reqwest::Method::DELETE, "FR").await.1, json!({"waiting": ["US", "VE"]}));
+    let (_, open) = srv.get("/api/places").await;
+    assert_eq!(open["places"], json!([{"country": "US", "waiting": 1}, {"country": "VE", "waiting": 1}]));
+    assert!(notes(&waiter_at).is_empty(), "nobody sends there yet");
+
     assert!(srv.cli(&["agent", "pass", &key]).0);
     let dir = srv.data().join("public").join("agents.json");
     let agents = || serde_json::from_slice::<Value>(&std::fs::read(&dir).unwrap_or_default()).unwrap_or(Value::Null);
     wait("the agent", || async { agents()["agents"].as_array().is_some_and(|v| v.len() == 1) }).await;
     assert_eq!(agents()["agents"][0]["ship"]["to"], json!(["DE", "US"]));
+    wait("the waiting buyer is told", || async { !notes(&waiter_at).is_empty() }).await;
+    assert_eq!(notes(&waiter_at), [("place".to_string(), "agents.html?to=US".to_string())]);
+    let (_, open) = srv.get("/api/places").await;
+    assert_eq!(open["places"], json!([{"country": "VE", "waiting": 1}]), "told once; the other still waits");
     assert_eq!(
         (agents()["agents"][0]["home"].as_bool(), agents()["agents"][0]["scope"].as_str()),
         (Some(true), Some("both"))
@@ -3712,6 +3753,19 @@ async fn requests_abroad() {
         json!({"links": [{"url": jd, "platform": "jd"}, {"url": wd, "platform": "weidian"}], "country": "US", "spec": "各 1 件", "city": "Austin", "note": "", "ref": number}),
         "repeated links once, in order"
     );
+    // Something without a link says what it is.
+    assert_eq!(post(ask(json!([{"qty": 1}]), "US")).await.0, 400);
+    assert_eq!(post(ask(json!([{"url": "", "spec": "  "}]), "US")).await.0, 400);
+    let (st, found) = post(ask(json!([{"spec": "黑色双肩包，40 升", "qty": 2}]), "US")).await;
+    assert_eq!(st, 200, "{found}");
+    let (_, c) = call(
+        reqwest::Method::GET,
+        format!("/api/conversations/{}", found[0]["id"]),
+        agent_token.clone(),
+        None,
+    )
+    .await;
+    assert_eq!(c["messages"][0]["request"]["links"], json!([{"spec": "黑色双肩包，40 升", "qty": 2}]));
     // At home, as before: the country may be left out.
     assert_eq!(post(json!({"agents": [agent], "links": [jd]})).await.0, 200);
 

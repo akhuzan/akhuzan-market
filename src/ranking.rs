@@ -225,8 +225,10 @@ async fn records_of(app: &Arc<App>, who: &Visitor) -> ApiResult<crate::records::
 
 fn lang_of(l: Option<&str>) -> ApiResult<&str> {
     match l.unwrap_or("zh") {
-        l @ ("zh" | "en") => Ok(l),
-        _ => Err(ApiError::form("lang is zh or en")),
+        "zh" => Ok("zh"),
+        // Titles are kept in Chinese and English; the other languages are read in English.
+        l if crate::consts::lang_of(l).is_some() => Ok("en"),
+        _ => Err(ApiError::form(crate::notify::LANG_FORM)),
     }
 }
 

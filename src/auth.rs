@@ -129,7 +129,7 @@ struct EravonLinkReq {
     /// The address this browser last signed in with, for Eravon to preselect.
     #[serde(default)]
     address: Option<String>,
-    /// `en`: Eravon returns to the English page.
+    /// The language of the page Eravon returns to.
     #[serde(default)]
     lang: String,
 }
@@ -141,14 +141,11 @@ async fn eravon_link(State(app): State<Arc<App>>, JsonBody(req): JsonBody<Eravon
         None => None,
         Some(a) => Some(eth::parse_address(a).ok_or_else(|| ApiError::form("address must be 0x and 40 hexadecimal digits"))?),
     };
-    let page = match req.lang.as_str() {
-        "" | "zh" => "signin.html",
-        "en" => "en/signin.html",
-        _ => return Err(ApiError::form("lang is zh or en")),
-    };
+    let lang = crate::consts::lang_of(&req.lang).ok_or_else(|| ApiError::form(crate::notify::LANG_FORM))?;
+    let page = crate::consts::page_in(lang, "signin.html");
     let nonce = hex_encode(&random::<16>()?);
     let expires = db::now() + NONCE_TTL;
-    let back = format!("{}/{page}?n={nonce}", app.cfg.site_origin);
+    let back = format!("{}{page}?n={nonce}", app.cfg.site_origin);
     let (n, sent) = (nonce.clone(), back.clone());
     app.store
         .write(move |c| {

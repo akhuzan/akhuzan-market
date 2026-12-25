@@ -234,6 +234,7 @@ pub fn from_snapshot(app: &App, c: &Connection, snap: &Snapshot, now: i64) -> Re
             }
         }
     }
+    n += of_places(c, now)?;
     let decided: Vec<(String, String, String, i64)> = c
         .prepare("SELECT a.account, r.key, r.status, r.at FROM agents a JOIN agent_reviews r ON r.key = a.key WHERE r.status IN ('pass', 'reject')")?
         .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
@@ -244,6 +245,35 @@ pub fn from_snapshot(app: &App, c: &Connection, snap: &Snapshot, now: i64) -> Re
         }
         let kind = if status == "pass" { "agent-pass" } else { "agent-reject" };
         n += queue(c, &format!("a:{key}:{status}"), &account, kind, "seller-agent.html", now)? as usize;
+    }
+    Ok(n)
+}
+
+/// Buyers waiting for an agent that sends to their country (spec §5.4), once there is one. The
+/// wish goes when its account has been told; one without a channel keeps waiting, and the
+/// agents page shows it the agents all the same.
+fn of_places(c: &Connection, now: i64) -> Result<usize> {
+    let wants: Vec<(String, String, i64)> = c
+        .prepare("SELECT account, country, at FROM place_wants")?
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+        .collect::<rusqlite::Result<_>>()?;
+    if wants.is_empty() {
+        return Ok(0);
+    }
+    let served = crate::agents::places(c)?;
+    let mut n = 0;
+    for (account, country, at) in wants.into_iter().filter(|w| served.contains(&w.1)) {
+        if queue(
+            c,
+            &format!("pl:{account}:{country}:{at}"),
+            &account,
+            "place",
+            &format!("agents.html?to={country}"),
+            now,
+        )? {
+            c.execute("DELETE FROM place_wants WHERE account = ? AND country = ?", params![account, country])?;
+            n += 1;
+        }
     }
     Ok(n)
 }
@@ -335,8 +365,19 @@ fn of_items(app: &App, c: &Connection, snap: &Snapshot, now: i64) -> Result<usiz
 }
 
 /// The words of a reminder: (title, body).
-pub fn words(kind: &str, en: bool) -> (&'static str, &'static str) {
+pub fn words(kind: &str, lang: &str) -> (&'static str, &'static str) {
+    let en = lang != "zh";
+    let title = match lang {
+        "zh" => "圣山市场",
+        "ar" => "سوق أخوزان",
+        _ => "Akhuzan Market",
+    };
+    if let Some(body) = crate::words::buyer(kind, lang) {
+        return (title, body);
+    }
     let body = match (kind, en) {
+        ("place", false) => "有代购可以寄往你所在的地方了",
+        ("place", true) => "An agent now sends to your country",
         ("message", false) => "有新消息",
         ("message", true) => "You have a new message",
         ("request", false) => "收到代购请求",
@@ -418,11 +459,7 @@ pub fn words(kind: &str, en: bool) -> (&'static str, &'static str) {
         (_, false) => "通知已开启",
         (_, true) => "Notifications are on",
     };
-    (if en { "Akhuzan Market" } else { "圣山市场" }, body)
-}
-
-fn path_of(link: &str, en: bool) -> String {
-    format!("/{}{link}", if en { "en/" } else { "" })
+    (title, body)
 }
 
 // ---------------------------------------------------------------- the account's settings
@@ -477,12 +514,15 @@ async fn choose(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody
     status(State(app), auth).await
 }
 
+pub const LANG_FORM: &str = "lang is zh, en, es, ar or fr";
+
 fn lang_of(s: &str) -> ApiResult<&'static str> {
-    match s {
-        "zh" | "" => Ok("zh"),
-        "en" => Ok("en"),
-        _ => Err(ApiError::form("lang is zh or en")),
-    }
+    crate::consts::lang_of(s).ok_or_else(|| ApiError::form(LANG_FORM))
+}
+
+/// The language a row was kept in.
+fn kept_lang(s: &str) -> &'static str {
+    crate::consts::lang_of(s).unwrap_or("en")
 }
 
 #[derive(Deserialize)]
@@ -599,7 +639,7 @@ async fn test(State(app): State<Arc<App>>, auth: Auth) -> ApiResult<Json<Value>>
 
 /// Everything an account left here goes with the account.
 pub fn forget(c: &Connection, account: &str) -> rusqlite::Result<()> {
-    for t in ["push_subs", "telegram_links", "telegram_codes", "notes", "notes_off"] {
+    for t in ["push_subs", "telegram_links", "telegram_codes", "notes", "notes_off", "place_wants"] {
         c.execute(&format!("DELETE FROM {t} WHERE account = ?"), [account])?;
     }
     Ok(())
@@ -610,8 +650,8 @@ pub fn forget(c: &Connection, account: &str) -> rusqlite::Result<()> {
 struct Due {
     kind: String,
     link: String,
-    push: Vec<(String, Keys, bool)>,
-    telegram: Option<(i64, bool)>,
+    push: Vec<(String, Keys, &'static str)>,
+    telegram: Option<(i64, &'static str)>,
     account: String,
 }
 
@@ -628,7 +668,7 @@ fn take(c: &mut Connection, now: i64) -> Result<Vec<Due>> {
         if at <= now - STALE {
             continue;
         }
-        let push: Vec<(String, Keys, bool)> = tx
+        let push: Vec<(String, Keys, &'static str)> = tx
             .prepare("SELECT endpoint, p256dh, auth, lang FROM push_subs WHERE account = ?")?
             .query_map([&account], |r| {
                 Ok((
@@ -637,13 +677,13 @@ fn take(c: &mut Connection, now: i64) -> Result<Vec<Due>> {
                         p256dh: r.get(1)?,
                         auth: r.get(2)?,
                     },
-                    r.get::<_, String>(3)? == "en",
+                    kept_lang(&r.get::<_, String>(3)?),
                 ))
             })?
             .collect::<rusqlite::Result<_>>()?;
-        let telegram: Option<(i64, bool)> = tx
+        let telegram: Option<(i64, &'static str)> = tx
             .query_row("SELECT chat, lang FROM telegram_links WHERE account = ?", [&account], |r| {
-                Ok((r.get(0)?, r.get::<_, String>(1)? == "en"))
+                Ok((r.get(0)?, kept_lang(&r.get::<_, String>(1)?)))
             })
             .optional()?;
         out.push(Due {
@@ -694,9 +734,9 @@ async fn flush(app: &Arc<App>, http: &reqwest::Client, vapid: &Vapid) -> Result<
     let now = db::now();
     let due = app.store.write(move |c| take(c, now)).await?;
     for d in due {
-        for (endpoint, keys, en) in &d.push {
-            let (title, body) = words(&d.kind, *en);
-            let payload = json!({"title": title, "body": body, "url": path_of(&d.link, *en), "tag": d.kind});
+        for (endpoint, keys, lang) in &d.push {
+            let (title, body) = words(&d.kind, lang);
+            let payload = json!({"title": title, "body": body, "url": crate::consts::page_in(lang, &d.link), "tag": d.kind});
             match push_one(app, http, vapid, endpoint, keys, &payload).await {
                 Ok(true) => {}
                 Ok(false) => {
@@ -708,9 +748,9 @@ async fn flush(app: &Arc<App>, http: &reqwest::Client, vapid: &Vapid) -> Result<
                 Err(e) => tracing::warn!("push: {e:#}"),
             }
         }
-        if let (Some((chat, en)), Some(t)) = (d.telegram, app.cfg.notify.telegram.as_ref()) {
-            let (_, body) = words(&d.kind, en);
-            let text = format!("{body}\n{}{}", app.cfg.site_origin, path_of(&d.link, en));
+        if let (Some((chat, lang)), Some(t)) = (d.telegram, app.cfg.notify.telegram.as_ref()) {
+            let (_, body) = words(&d.kind, lang);
+            let text = format!("{body}\n{}{}", app.cfg.site_origin, crate::consts::page_in(lang, &d.link));
             match telegram_call(
                 http,
                 t,
@@ -789,8 +829,11 @@ async fn telegram_call(http: &reqwest::Client, t: &crate::config::Telegram, meth
 }
 
 /// What the bot answers.
-fn reply(kind: &str, en: bool) -> &'static str {
-    match (kind, en) {
+fn reply(kind: &str, lang: &str) -> &'static str {
+    if let Some(t) = crate::words::bot(kind, lang) {
+        return t;
+    }
+    match (kind, lang != "zh") {
         ("linked", false) => "已绑定。圣山市场的通知会发到这里。发送 /stop 解除绑定。",
         ("linked", true) => "Linked. Akhuzan Market notifications will arrive here. Send /stop to unlink.",
         ("stopped", false) => "已解除绑定。",
@@ -801,8 +844,8 @@ fn reply(kind: &str, en: bool) -> &'static str {
 }
 
 /// Act on one update: `/start <code>` links the chat to the account the code was made for,
-/// `/stop` unlinks it. Returns (chat, what to answer, in English).
-fn act(c: &mut Connection, update: &Value, now: i64) -> Result<Option<(i64, &'static str, bool)>> {
+/// `/stop` unlinks it. Returns (chat, what to answer, its language).
+fn act(c: &mut Connection, update: &Value, now: i64) -> Result<Option<(i64, &'static str, &'static str)>> {
     let m = &update["message"];
     let (Some(chat), Some(text)) = (m["chat"]["id"].as_i64(), m["text"].as_str()) else {
         return Ok(None);
@@ -811,7 +854,9 @@ fn act(c: &mut Connection, update: &Value, now: i64) -> Result<Option<(i64, &'st
     if m["chat"]["type"] != "private" {
         return Ok(None);
     }
-    let en = m["from"]["language_code"].as_str().is_some_and(|l| !l.starts_with("zh"));
+    // Telegram's own language of the sender: `es-419`, `zh-hans`; one the site has, else English.
+    let said = m["from"]["language_code"].as_str().unwrap_or("zh");
+    let lang = crate::consts::lang_of(said.split(['-', '_']).next().unwrap_or("en")).unwrap_or("en");
     let mut words = text.split_whitespace();
     match words.next() {
         Some("/start") => {
@@ -824,25 +869,25 @@ fn act(c: &mut Connection, update: &Value, now: i64) -> Result<Option<(i64, &'st
                     |r| Ok((r.get(0)?, r.get(1)?)),
                 )
                 .optional()?;
-            let Some((account, lang)) = found else {
-                return Ok(Some((chat, reply("how", en), en)));
+            let Some((account, page_lang)) = found else {
+                return Ok(Some((chat, reply("how", lang), lang)));
             };
             tx.execute("DELETE FROM telegram_codes WHERE code = ?", [code])?;
             // One chat for an account, one account for a chat.
             tx.execute("DELETE FROM telegram_links WHERE chat = ? OR account = ?", params![chat, account])?;
             tx.execute(
                 "INSERT INTO telegram_links (account, chat, lang, created_at) VALUES (?,?,?,?)",
-                params![account, chat, lang, now],
+                params![account, chat, page_lang, now],
             )?;
             tx.commit()?;
-            let en = lang == "en";
-            Ok(Some((chat, reply("linked", en), en)))
+            let lang = kept_lang(&page_lang);
+            Ok(Some((chat, reply("linked", lang), lang)))
         }
         Some("/stop") => {
             c.execute("DELETE FROM telegram_links WHERE chat = ?", [chat])?;
-            Ok(Some((chat, reply("stopped", en), en)))
+            Ok(Some((chat, reply("stopped", lang), lang)))
         }
-        _ => Ok(Some((chat, reply("how", en), en))),
+        _ => Ok(Some((chat, reply("how", lang), lang))),
     }
 }
 
@@ -943,11 +988,13 @@ mod tests {
         queue(&c, "new", "0xa", "order", "seller-orders.html", 10_000).unwrap();
         let due = take(&mut c, 10_100).unwrap();
         assert_eq!(due.len(), 1);
-        assert_eq!((due[0].telegram, due[0].kind.as_str()), (Some((7, true)), "order"));
+        assert_eq!((due[0].telegram, due[0].kind.as_str()), (Some((7, "en")), "order"));
         assert!(take(&mut c, 10_101).unwrap().is_empty(), "tried once");
-        assert_eq!(words("order", true), ("Akhuzan Market", "You have a new order"));
-        assert_eq!(path_of("messages.html#c=1", true), "/en/messages.html#c=1");
-        assert_eq!(path_of("messages.html#c=1", false), "/messages.html#c=1");
+        assert_eq!(words("order", "en"), ("Akhuzan Market", "You have a new order"));
+        assert_eq!(crate::consts::page_in("en", "messages.html#c=1"), "/en/messages.html#c=1");
+        assert_eq!(crate::consts::page_in("ar", "messages.html#c=1"), "/ar/messages.html#c=1");
+        assert_eq!(crate::consts::page_in("ar", "seller-orders.html"), "/en/seller-orders.html");
+        assert_eq!(crate::consts::page_in("zh", "messages.html#c=1"), "/messages.html#c=1");
     }
 
     #[test]
@@ -961,25 +1008,25 @@ mod tests {
         let msg =
             |text: &str, kind: &str| json!({"update_id": 1, "message": {"chat": {"id": 42, "type": kind}, "from": {"language_code": "en"}, "text": text}});
         assert_eq!(act(&mut c, &msg("/start abc", "group"), 500).unwrap(), None, "not in a group");
-        assert_eq!(act(&mut c, &msg("/start nope", "private"), 500).unwrap().unwrap().1, reply("how", true));
+        assert_eq!(act(&mut c, &msg("/start nope", "private"), 500).unwrap().unwrap().1, reply("how", "en"));
         assert_eq!(
             act(&mut c, &msg("/start abc", "private"), 1001).unwrap().unwrap().1,
-            reply("how", true),
+            reply("how", "en"),
             "expired"
         );
         assert_eq!(
             act(&mut c, &msg("/start abc", "private"), 500).unwrap(),
-            Some((42, reply("linked", false), false))
+            Some((42, reply("linked", "zh"), "zh"))
         );
         assert_eq!(
             act(&mut c, &msg("/start abc", "private"), 501).unwrap().unwrap().1,
-            reply("how", true),
+            reply("how", "en"),
             "used once"
         );
         let chat: i64 = c.query_row("SELECT chat FROM telegram_links WHERE account = '0xa'", [], |r| r.get(0)).unwrap();
         assert_eq!(chat, 42);
-        assert_eq!(act(&mut c, &msg("hello", "private"), 502).unwrap().unwrap().1, reply("how", true));
-        assert_eq!(act(&mut c, &msg("/stop", "private"), 503).unwrap().unwrap().1, reply("stopped", true));
+        assert_eq!(act(&mut c, &msg("hello", "private"), 502).unwrap().unwrap().1, reply("how", "en"));
+        assert_eq!(act(&mut c, &msg("/stop", "private"), 503).unwrap().unwrap().1, reply("stopped", "en"));
         let n: i64 = c.query_row("SELECT COUNT(*) FROM telegram_links", [], |r| r.get(0)).unwrap();
         assert_eq!(n, 0);
         forget(&c, "0xa").unwrap();

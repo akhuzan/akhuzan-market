@@ -5,7 +5,7 @@
   const A = window.AM;
   const { $, $$, el, icon, ICON, S, LANG, EN, PAGE, ZONE, ROOT, num, short, toast, store, sheetOf, emptyState, avatarOf, fmtDate, fmtTime, copyText, isIOS, api, L } = A;
   const G = S.ag;
-  const T = EN ? {
+  const T = A.words({ en: {
     channel: { post: 'Post and EMS', express: 'International express', line: 'Dedicated line' },
     fee: (p, m) => `${p}% markup${m ? `, at least ¥${m} an order` : ''}`, feeMin: m => `¥${m} an order`,
     reply: { '1h': 'Usually replies within 1 hour', '6h': 'Usually replies within 6 hours', '1d': 'Usually replies within a day', slow: 'Usually takes over a day' }, replyK: 'Reply time',
@@ -15,7 +15,7 @@
     item: 'Items', spec: 'Variant', specPh: 'Black 256GB', qty: 'Quantity', price: 'Unit price (CNY, optional)', shot: 'Add screenshots', shotMax: 'Each item takes up to 3 screenshots.', shotBad: 'This picture cannot be read. Please choose another.', shotAlt: 'Screenshot', shotNote: 'Only you and the agents you send to can see screenshots.',
     priceNote: 'Prices are used for the estimate on this page only and are not sent.', weight: 'Estimated weight (kg, optional)', weightNote: 'Used to estimate freight only; not sent.',
     eQty: 'The quantity is invalid. Please enter 1 to 999.', ePrice: 'The price is invalid. Please enter yuan with at most two decimals.', eWeight: 'The weight is invalid. Please enter kilograms.',
-    sum: v => `Items total about ¥${v}`, estGoods: 'Items and markup', estFreight: 'Freight', about: v => `about ¥${v}`, aboutU: v => `about ${v} USDC`, noRate: 'Not listed', over: 'Above this agent’s cap',
+    sum: v => `Items total about ¥${v}`, estGoods: 'Items and markup', estFreight: 'Freight', estTotal: 'Total to your door', estNote: 'Estimated at the current exchange rate; the agent’s quote prevails. Import duty is paid by you unless the quote says it is included.', sortK: 'Order', sortDay: 'Default', sortLow: 'Lowest total', noLink: 'No link', what: 'What to buy', whatPh: 'Black 40 L backpack with a laptop pocket', addDesc: 'Add something without a link', eWhat: 'Not described yet. Please write what to buy or add a picture.', eWhere: 'No destination chosen. Please choose your country.', oneOrder: 'Any quantity of one item is one order; the quantity goes in its note.', weightRef: 'For reference: T-shirt 0.3, phone 0.5, sneakers 1.2, small appliance 3.', orLink: 'Paste a link', orDesc: 'No link', descHint: 'The agent looks for it and sends you a quote with the source link.', estHint: 'Fill in unit prices and the weight to see the total to your door.', findSrc: 'The buyer has no link. Paste the link of the item you found.', about: v => `about ¥${v}`, aboutU: v => `about ${v} USDC`, noRate: 'Not listed', over: 'Above this agent’s cap',
     declined: 'The agent turned this request down', declineBtn: 'Turn down', declineT: 'Turn this request down', declinePh: 'Reason (optional)', declineGo: 'Turn down', declineWhy: ['Not available', 'Not within what I take', 'Cannot be sent to the destination'], declinedTag: 'Turned down', declinedOk: 'Turned down',
     weighed: w => `Weighed in at ${w}`, quotedN: n => n > 1 ? `Quoted · ${n}` : 'Quoted', toQuote: 'To be quoted', andMore: n => ` and ${n - 1} more`,
     step: { packed: 'Packed', quoted: 'Freight quoted', paid: 'Freight paid', ordered: 'Ordered', shipped: 'Shipped', stored: 'Stored', checked: 'Checked', sent: 'Sent', customs: 'Customs', received: 'Delivered', lost: 'Lost', bought: 'Paid', opened: 'Case open', handed: 'Delivered', done: 'Confirmed' }, bySeller: 'Shipping is reported by the seller', proveHint: 'Verify this buyer address to see the waybill number.', proveGo: 'Verify', noStep: 'Waiting for the agent to order', byAgent: 'Progress is reported by the agent',
@@ -35,7 +35,7 @@
     pWeight: 'Actual weight (kg)', pBox: 'Box size (cm, optional)', pBoxPh: ['Length', 'Width', 'Height'], pCharge: (w, p) => `Chargeable weight ${w} · freight by the agreed rate ${p} USDC`, ePw: 'The weight is invalid. Please enter kilograms.', eBox: 'The box size is invalid. Please fill in length, width and height.', eOver: p => `The price is above the agreed rate. Please enter no more than ${p} USDC.`, quotingF: 'Quoting the freight of a parcel', endF: 'Leave', freightName: (c, w) => `International freight · to ${c} · ${w}`, inside: 'In this parcel',
     goodsTerms: d => `The price is released after delivery abroad. Goods in the warehouse have ${d} days of free storage; the buyer asks for them to be packed, and the freight order is priced at the rate in this quote. If the buyer leaves a freight order opened at that rate unpaid past the free storage, arrival in the warehouse counts as delivery.`,
     freightTerms: 'Sent after packing; the tracking number is given in the case messages. Delivery is submitted once the parcel is signed for.',
-  } : {
+  }, zh: {
     channel: { post: '邮政小包与 EMS', express: '国际快递', line: '专线与集运' },
     fee: (p, m) => `标价的 ${p}%${m ? `，每单至少 ${m} 元` : ''}`, feeMin: m => `每单 ${m} 元`,
     reply: { '1h': '通常 1 小时内回复', '6h': '通常 6 小时内回复', '1d': '通常 1 天内回复', slow: '通常超过 1 天回复' }, replyK: '回复时间',
@@ -45,7 +45,7 @@
     item: '商品', spec: '规格', specPh: '黑色 256GB', qty: '数量', price: '单价（元，选填）', shot: '添加截图', shotMax: '每件商品至多 3 张截图。', shotBad: '无法读取该图片。请换一张图片。', shotAlt: '截图', shotNote: '截图仅你与收到请求的代购可见。',
     priceNote: '单价仅用于本页估算，不会发送。', weight: '预计重量（千克，选填）', weightNote: '仅用于估算运费，不会发送。',
     eQty: '数量无效。请填 1 至 999 的整数。', ePrice: '单价无效。请填写以元计、至多两位小数的金额。', eWeight: '重量无效。请填写千克数。',
-    sum: v => `商品合计约 ${v} 元`, estGoods: '商品与加价', estFreight: '国际运费', about: v => `约 ${v} 元`, aboutU: v => `约 ${v} USDC`, noRate: '未列', over: '超出该代购每单上限',
+    sum: v => `商品合计约 ${v} 元`, estGoods: '商品与加价', estFreight: '国际运费', estTotal: '到手总价', estNote: '按当前汇率估算，以代购报价为准。关税由你在收货时支付，报价注明含税的除外。', sortK: '排序', sortDay: '默认', sortLow: '到手价最低', noLink: '无链接', what: '要买什么', whatPh: '黑色双肩包，40 升，能放电脑', addDesc: '添加没有链接的商品', eWhat: '尚未说明要买什么。请写几个字或添加图片。', eWhere: '尚未选择收货地。请选择国家或地区。', oneOrder: '同一件商品不论买几个，都合成一张单，数量写在备注里。', weightRef: '参考：T 恤 0.3，手机 0.5，运动鞋 1.2，小家电 3。', orLink: '粘贴链接', orDesc: '没有链接', descHint: '代购找到商品后，会附上来源链接报价。', estHint: '填写单价与重量后，显示到手总价。', findSrc: '买家没有链接。请粘贴你找到的商品链接。', about: v => `约 ${v} 元`, aboutU: v => `约 ${v} USDC`, noRate: '未列', over: '超出该代购每单上限',
     declined: '代购未接这次请求', declineBtn: '不接', declineT: '不接这次请求', declinePh: '原因（选填）', declineGo: '不接', declineWhy: ['暂时买不到', '不在接单范围', '无法寄往目的地'], declinedTag: '未接', declinedOk: '已告知买家',
     weighed: w => `入库重量 ${w}`, quotedN: n => n > 1 ? `已报价 ${n} 张` : '已报价', toQuote: '待报价', andMore: n => ` 等 ${n} 件`,
     step: { packed: '已合箱', quoted: '已报运费', paid: '已付运费', ordered: '已下单', shipped: '已发货', stored: '已入库', checked: '已验货', sent: '已寄出', customs: '清关中', received: '已签收', lost: '已丢失', bought: '已付款', opened: '已开案', handed: '已交付', done: '已确认' }, bySeller: '发货与签收由卖家填写', proveHint: '验证这个买家地址后可查看运单号。', proveGo: '去验证', noStep: '等待代购下单', byAgent: '进度由代购填写',
@@ -65,7 +65,7 @@
     pWeight: '实际重量（千克）', pBox: '箱子尺寸（厘米，选填）', pBoxPh: ['长', '宽', '高'], pCharge: (w, p) => `计费重量 ${w} · 按约定运价 ${p} USDC`, ePw: '重量无效。请填写千克数。', eBox: '箱子尺寸无效。请填写长、宽、高。', eOver: p => `价格高于约定运价。请填写不超过 ${p} USDC 的价格。`, quotingF: '正在为一个包裹开运费单', endF: '离开', freightName: (c, w) => `国际运费 · 寄往${c} · ${w}`, inside: '箱内商品',
     goodsTerms: d => `货款在海外签收后结清。商品入库后享 ${d} 天免费仓储，买家申请合箱后按本报价所列运价开运费单。代购已按该运价开出运费单，买家逾免费仓储期仍未付款的，按入库视为交付。`,
     freightTerms: '合箱后寄出，运单号在案内消息中提供。包裹签收后提交交付。',
-  };
+  } }, 'buying');
   const kg = g => `${(g / 1000).toLocaleString('en', { maximumFractionDigits: 3 })} kg`;
   const yuan = c => num((c / 100).toFixed(2).replace(/\.00$/, ''));
   const cents = v => Math.round(Number(v) * 100);
@@ -121,8 +121,9 @@
   /* ---------- 请求里的各件商品：会话里的请求卡与报价页共用 ---------- */
   const reqLinks = r => (r && (r.links || (r.link ? [{ url: r.link, platform: r.platform }] : []))) || [];
   const itemWords = l => [l.spec, l.qty ? `× ${l.qty}` : null].filter(Boolean).join(' ');
+  const itemTitle = l => itemWords(l) || (l.platform ? A.platName(l.platform) : T.noLink);
   const reqItems = r => reqLinks(r).map(l => el('div', { class: 'ritem' },
-    el('div', { class: 'rl' }, el('span', { class: 'plattag' }, A.platName(l.platform)), el('a', { class: 'mono', href: l.url, target: '_blank', rel: 'noopener noreferrer nofollow' }, l.url)),
+    l.url ? el('div', { class: 'rl' }, el('span', { class: 'plattag' }, A.platName(l.platform)), el('a', { class: 'mono', href: l.url, target: '_blank', rel: 'noopener noreferrer nofollow' }, l.url)) : el('div', { class: 'rl' }, el('span', { class: 'plattag' }, T.noLink)),
     itemWords(l) ? el('p', {}, itemWords(l)) : null, (l.shots || []).length ? el('div', { class: 'bshots' }, l.shots.map(shotThumb)) : null));
 
   /* ---------- 代购请求页：每件商品一格（链接、规格、数量、单价、截图），收货地，选代购 ---------- */
@@ -142,40 +143,49 @@
     const picked = new Set(req && req.to ? [req.to] : []);
     const city = el('input', { class: 'inp', id: 'rq-city', maxlength: 40, placeholder: G.cityPh, value: (req && req.city) || '', oninput: e => { req.city = e.target.value; save(); } });
     const note = el('textarea', { class: 'ta sm', id: 'rq-note', maxlength: 500, placeholder: G.notePh, oninput: e => { req.note = e.target.value; save(); } }); note.value = (req && req.note) || '';
-    const dest = el('select', { class: 'sel', id: 'rq-dest' }, ['CN', ...A.countries()].map(cc => el('option', { value: cc }, A.ccName(cc))));
-    dest.value = (req && req.country) || 'CN';
+    /* 收货地：这次请求里写的，其次是上次选的 */
+    let to = (req && req.country) || A.pl.place.get() || '';
+    const dest = A.pl.placeBtn({ id: 'rq-dest', value: () => to, home: true, onpick: c => { to = c; A.pl.place.set(c); if (req) { req.country = c; save(); } paintDest(); refresh(); } });
     const weight = el('input', { class: 'inp', id: 'rq-weight', inputmode: 'decimal', placeholder: '1.5', value: (req && req.weight) || '', oninput: e => { req.weight = e.target.value.trim(); save(); drawPick(); } });
-    const weightF = el('div', { class: 'field2' }, el('label', { for: 'rq-weight' }, T.weight), weight, el('p', { class: 'hint' }, T.weightNote));
-    const destHint = el('p', { class: 'hint' }, G.destHint);
-    const abroad = () => dest.value !== 'CN';
-    const paintDest = () => { weightF.hidden = destHint.hidden = !abroad(); };
-    dest.addEventListener('change', () => { req.country = dest.value; save(); paintDest(); refresh(); });
+    const weightF = el('div', { class: 'field2' }, el('label', { for: 'rq-weight' }, T.weight), weight, el('p', { class: 'hint' }, T.weightRef + (EN ? ' ' : '') + T.weightNote));
+    const destHint = el('p', { class: 'hint desthint' }, G.destHint);
+    const abroad = () => !!to && to !== 'CN';
+    const paintDest = () => { weightF.hidden = destHint.hidden = !abroad(); city.placeholder = abroad() ? '' : G.cityPh; };
     const err = el('div', { class: 'err' }), sumEl = el('p', { class: 'reqsum', id: 'rq-sum' }), pickHost = el('div', { class: 'pick' }), sendBtn = el('button', { type: 'button', class: 'btn primary lg' });
     const fail_ = m => { err.textContent = m; err.classList.add('on'); };
-    const plats = () => [...new Set(req.links.map(l => l.platform))];
-    /* 估价：每件都填了单价才有合计；没填全的不估 */
-    const goodsTotal = () => { let t = 0; for (const l of req.links) { if (!l.price || !MONEY.test(l.price) || !(+(l.qty || 1) >= 1)) return null; t += cents(l.price) * Math.floor(+(l.qty || 1)); } return t; };
+    const plats = () => [...new Set(req.links.map(l => l.platform).filter(Boolean))];
+    /* 估价：每件都填了单价才有合计；没填全的不估。一件商品不论几个都是一张单，所以加价与每单至少都按这一件的小计算一次 */
+    const lineOf = l => l.price && MONEY.test(l.price) && +(l.qty || 1) >= 1 ? cents(l.price) * Math.floor(+(l.qty || 1)) : null;
+    const goodsTotal = () => { let t = 0; for (const l of req.links) { const x = lineOf(l); if (x == null) return null; t += x; } return t; };
     const grams = () => { const v = Number(req.weight); return abroad() && req.weight && v > 0 && v < 1000 ? Math.round(v * 1000) : null; };
     function estimate(ag) {
-      const t = goodsTotal(), g = grams(), rows = [];
-      if (t != null && ag.fee) rows.push([T.estGoods, T.about(yuan(t + feeOf(ag.fee, t)))]);
-      if (g) { const best = ratesFor(ag, dest.value).map(r => cost(r.rate, g)).sort((a, b) => a - b)[0]; rows.push([T.estFreight, best == null ? T.noRate : T.aboutU(usdc(best))]); }
-      return { rows, over: t != null && ag.cap && t > ag.cap * 100 };
+      const lines = req.links.map(lineOf), t = goodsTotal(), g = grams(), rows = [], cny = A.pl.cnyUsd;
+      const goods = t != null && ag.fee ? lines.reduce((a, x) => a + x + feeOf(ag.fee, x), 0) : null, goodsU = goods != null && cny ? Math.round(goods * cny) : null;
+      /* 寄往海外的买家按美元算账：读得到汇率时两行都写 USDC */
+      if (goods != null) rows.push([T.estGoods, abroad() && goodsU != null ? T.aboutU(usdc(goodsU)) : T.about(yuan(goods))]);
+      let ship = abroad() ? null : 0;
+      if (g) { const best = ratesFor(ag, to).map(r => cost(r.rate, g)).sort((a, b) => a - b)[0]; ship = best == null ? null : best; rows.push([T.estFreight, best == null ? T.noRate : T.aboutU(usdc(best))]); }
+      const sum = goodsU != null && ship != null ? goodsU + ship : null;
+      return { rows, sum, total: sum == null ? null : [T.estTotal, T.aboutU(usdc(sum))], over: ag.cap && lines.some(x => x != null && x > ag.cap * 100) };
     }
+    let low = false;
     let list = null, seq = 0;
-    async function refresh() { const mine = ++seq, l = await A.rankedAgents(plats(), dest.value); if (mine !== seq) return; const hid = l.hidden || 0; list = l.filter(a => !a.paused); list.hidden = hid; drawPick(); }
+    async function refresh() { const mine = ++seq, l = await A.rankedAgents(plats(), to || null); if (mine !== seq) return; const hid = l.hidden || 0; list = l.filter(a => !a.paused); list.hidden = hid; drawPick(); }
     function drawPick() {
       if (!req || !req.links) return;
-      const c = dest.value, names = plats().map(A.platName).join(S.sep), t = goodsTotal();
+      const c = to, names = plats().map(A.platName).join(S.sep), t = goodsTotal();
       sumEl.textContent = t == null ? '' : T.sum(yuan(t)); sumEl.hidden = t == null;
       if (!list) return; // 名单还没到
       for (const a of [...picked]) if (!list.some(x => x.account === a)) picked.delete(a);
       sendBtn.textContent = G.send(picked.size);
+      const nobody = abroad() && !A.pl.serving().get(c); sendBtn.hidden = nobody;
+      const ests = new Map(list.map(a => [a.account, estimate(a)])), can = [...ests.values()].some(e => e.sum != null);
+      const shown = low && can ? list.slice().sort((a, b) => (ests.get(a.account).sum ?? 1e15) - (ests.get(b.account).sum ?? 1e15)) : list;
       const toggle = a => { err.classList.remove('on'); if (picked.has(a)) picked.delete(a); else if (picked.size >= 5) return fail_(G.pickMax); else picked.add(a); drawPick(); };
-      pickHost.replaceChildren(...[A.rulesNote(list.hidden || 0, true)].filter(Boolean), ...[].concat(list.length ? list.map(ag => {
+      pickHost.replaceChildren(...[can ? el('div', { class: 'sortline' }, A.segOf([['day', T.sortDay], ['low', T.sortLow]], low ? 'low' : 'day', k => { low = k === 'low'; drawPick(); })) : abroad() && list.length ? el('p', { class: 'hint' }, T.estHint) : null, A.rulesNote(list.hidden || 0, true)].filter(Boolean), ...[].concat(nobody ? A.pl.wantBox(c) : list.length ? shown.map(ag => {
         /* 卡片里还有「查看清单」一枚键，所以整张卡用 role=button，键盘的回车与空格同点击 */
-        return A.agentCard(ag, { tag: 'div', on: picked.has(ag.account), est: estimate(ag), ban: banLink(ag, c), attrs: { role: 'button', tabindex: 0, 'aria-pressed': picked.has(ag.account), onkeydown: e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggle(ag.account); } } }, onclick: () => toggle(ag.account) });
-      }) : el('div', { class: 'empty-s' }, c === 'CN' ? G.noneFor(names) : G.noneForDest(names, A.ccName(c)))));
+        return A.agentCard(ag, { tag: 'div', on: picked.has(ag.account), est: ests.get(ag.account), to: c, ban: banLink(ag, c), attrs: { role: 'button', tabindex: 0, 'aria-pressed': picked.has(ag.account), onkeydown: e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggle(ag.account); } } }, onclick: () => toggle(ag.account) });
+      }) : el('div', { class: 'empty-s' }, !c ? G.none : c === 'CN' ? G.noneFor(names || G.anyPlat) : G.noneForDest(names || G.anyPlat, A.ccName(c))), can ? el('p', { class: 'hint' }, T.estNote) : null).filter(Boolean));
     }
     async function addPics(l, files) {
       const have = pics.get(l.k) || [];
@@ -188,7 +198,9 @@
     }
     sendBtn.onclick = () => {
       err.classList.remove('on');
+      if (!to) { fail_(T.eWhere); return dest.click(); }
       for (const l of req.links) {
+        if (!l.link && !(l.spec || '').trim() && !(pics.get(l.k) || []).length) return fail_(T.eWhat);
         if (l.qty !== undefined && l.qty !== '' && !/^[1-9]\d{0,2}$/.test(String(l.qty))) return fail_(T.eQty);
         if (l.price && !MONEY.test(l.price)) return fail_(T.ePrice);
       }
@@ -201,9 +213,9 @@
           for (const l of req.links) {
             const shots = [];
             for (const p of pics.get(l.k) || []) { if (!p.id) p.id = (await api('POST', '/shots', p.u8, 'image/jpeg')).id; shots.push(p.id); }
-            links.push({ url: l.link, spec: (l.spec || '').trim(), qty: l.qty ? +l.qty : 1, shots });
+            links.push(Object.assign(l.link ? { url: l.link } : {}, { spec: (l.spec || '').trim(), qty: l.qty ? +l.qty : 1, shots }));
           }
-          const made = await api('POST', '/requests', { agents: [...picked], links, country: dest.value, city: city.value.trim(), note: note.value.trim() });
+          const made = await api('POST', '/requests', { agents: [...picked], links, country: to, city: city.value.trim(), note: note.value.trim() });
           keep(null);
           location.href = 'messages.html#c=' + made[0].id;
         } catch (e) { sendBtn.disabled = false; fail_(e.code === 'E_RATE' ? S.rate : G.eSend); }
@@ -214,36 +226,42 @@
       const file = el('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true, onchange: e => { addPics(l, [...e.target.files]); e.target.value = ''; } });
       const f = (label, input, cls) => el('div', { class: 'f ' + (cls || '') }, el('label', { for: input.id }, label), input);
       return el('div', { class: 'reqitem', 'data-k': l.k, onpaste: e => { const im = [...((e.clipboardData || {}).files || [])].filter(x => x.type.startsWith('image/')); if (im.length) { e.preventDefault(); addPics(l, im); } } },
-        el('div', { class: 'ih' }, el('span', { class: 'plattag' }, A.platName(l.platform)), el('a', { class: 'mono', href: l.link, target: '_blank', rel: 'noopener noreferrer nofollow' }, l.link),
+        el('div', { class: 'ih' }, l.link ? [el('span', { class: 'plattag' }, A.platName(l.platform)), el('a', { class: 'mono', href: l.link, target: '_blank', rel: 'noopener noreferrer nofollow' }, l.link)] : [el('span', { class: 'plattag' }, T.noLink), el('span', { class: 'faint grow' }, T.descHint)],
           el('button', { type: 'button', class: 'linkbtn', onclick: () => { pics.delete(l.k); req.links = req.links.filter((_, x) => x !== k); save(); draw(); } }, req.links.length > 1 ? G.removeLink : G.change)),
         el('div', { class: 'if' },
-          f(T.spec, el('input', { class: 'inp', id: 'rq-spec-' + k, maxlength: 200, placeholder: T.specPh, value: l.spec || '', oninput: e => { l.spec = e.target.value; save(); } }), 'wide'),
+          f(l.link ? T.spec : T.what, el('input', { class: 'inp', id: 'rq-spec-' + k, maxlength: 200, placeholder: l.link ? T.specPh : T.whatPh, value: l.spec || '', oninput: e => { l.spec = e.target.value; save(); } }), 'wide'),
           f(T.qty, el('input', { class: 'inp', id: 'rq-qty-' + k, inputmode: 'numeric', maxlength: 3, value: l.qty == null ? '1' : l.qty, oninput: e => { l.qty = e.target.value.trim(); save(); drawPick(); } })),
           f(T.price, el('input', { class: 'inp', id: 'rq-price-' + k, inputmode: 'decimal', placeholder: '1899', value: l.price || '', oninput: e => { l.price = e.target.value.trim().replace(/[,，\s]/g, ''); save(); drawPick(); } }))),
         el('div', { class: 'bshots' }, shots.map((p, x) => el('span', { class: 'shotw' }, el('button', { type: 'button', class: 'bshot', 'aria-label': T.shotAlt, onclick: () => look(p.url) }, el('img', { src: p.url, alt: T.shotAlt })), el('button', { type: 'button', class: 'rm', 'aria-label': S.remove, html: ICON.x, onclick: () => { shots.splice(x, 1); draw(); } }))),
           shots.length < 3 ? el('label', { class: 'linkbtn addshot' }, file, icon('plus', 13), T.shot) : null));
     }
+    const addItem = l => { keep(Object.assign({ country: to }, req, { links: ((req && req.links) || []).concat(tag(l)) })); draw(); };
+    const describe = () => { addItem({ spec: '' }); const k = req.links.length - 1; const i = $('#rq-spec-' + k); if (i) i.focus(); };
     function draw() {
       const empty = !req || !req.links || !req.links.length;
-      box.parentElement.classList.toggle('col', empty); // 只有一个粘贴框时整栏居中，选代购时两栏占满
+      box.parentElement.classList.toggle('col', empty); // 还没说要买什么时整栏居中，选代购时两栏占满
+      const where = el('div', { class: 'whereline' }, el('span', { class: 'wl' }, A.pl.T.where), dest); dest.paint();
       if (empty) {
-        return box.replaceChildren(el('div', { class: 'pagehead' }, el('h1', {}, G.reqT)),
-          el('div', {}, A.pasteBox((link, plat) => { keep(Object.assign({}, req, { links: [tag({ link, platform: plat })] })); draw(); })));
+        return box.replaceChildren(el('div', { class: 'pagehead' }, el('h1', {}, G.reqT)), where,
+          el('div', { class: 'askwhat' }, A.pasteBox((link, plat) => addItem({ link, platform: plat })), el('button', { type: 'button', class: 'linkbtn nolink', id: 'rq-desc', onclick: describe }, icon('pic', 16), G.noLink)));
       }
       refresh(); paintDest();
       const add = req.links.length < 10 ? el('details', { class: 'more-opt addlink' }, el('summary', {}, G.addLink),
-        A.pasteBox((link, plat) => { req.links.push(tag({ link, platform: plat })); save(); draw(); }, false, G.addBtn)) : el('p', { class: 'hint' }, G.linkMax);
+        A.pasteBox((link, plat) => addItem({ link, platform: plat }), false, G.addBtn), el('button', { type: 'button', class: 'linkbtn nolink', id: 'rq-desc', onclick: describe }, icon('pic', 16), T.addDesc)) : el('p', { class: 'hint' }, G.linkMax);
       box.replaceChildren(
-        el('div', { class: 'pagehead' }, el('h1', {}, G.reqT)),
+        el('div', { class: 'pagehead' }, el('h1', {}, G.reqT)), where, destHint,
         el('div', { class: 'reqpage' },
           el('div', { class: 'form inline' },
-            el('div', { class: 'lab' }, el('b', {}, T.item), sumEl), el('div', { class: 'links' }, req.links.map(itemBox)), el('p', { class: 'hint' }, T.priceNote + (EN ? ' ' : '') + T.shotNote), add,
-            el('label', { for: 'rq-dest' }, G.destL), dest, destHint, weightF,
-            el('label', { for: 'rq-city' }, G.city), city, el('label', { for: 'rq-note' }, G.note), note,
-            err, el('div', { class: 'acts' }, sendBtn)),
-          el('div', {}, el('div', { class: 'sech first' }, el('h2', {}, G.pick), el('span', { class: 'faint' }, [plats().map(A.platName).join(S.sep), abroad() ? A.ccName(dest.value) : null].filter(Boolean).join(S.sep))), pickHost)));
+            el('div', { class: 'lab' }, el('b', {}, T.item), sumEl), el('div', { class: 'links' }, req.links.map(itemBox)), el('p', { class: 'hint' }, [T.oneOrder, T.priceNote, T.shotNote].join(EN ? ' ' : '')), add,
+            weightF,
+            el('label', { for: 'rq-city' }, G.city), city, el('label', { for: 'rq-note' }, G.note), note),
+          el('div', {}, el('div', { class: 'sech first' }, el('h2', {}, G.pick), el('span', { class: 'faint' }, plats().map(A.platName).join(S.sep))), pickHost,
+            el('div', { class: 'sendline' }, err, el('div', { class: 'acts' }, sendBtn)))));
       drawPick();
     }
+    A.pl.rateP().then(() => { if (req && req.links && list) drawPick(); });
+    /* 从「没有链接」进来的，直接开一格写要买什么 */
+    if (location.hash === '#describe') { history.replaceState(null, '', location.pathname); if (!req || !req.links || !req.links.some(l => !l.link)) { describe(); return; } }
     draw();
   }
   /* 截图缩到至多 1600 像素，再以 JPEG 上传 */
@@ -378,7 +396,7 @@
     /* 一次请求里报了几张单的，只带这一张单的商品 */
     const urls = o.source ? [o.source.url, ...(o.source.more || []).map(m => m.url)] : [];
     const asked = reqLinks(o.request), mine = asked.filter(l => urls.includes(l.url)), r = o.request || {};
-    const links = (mine.length ? mine : urls.map(u => ({ url: u, platform: (A.platformOfUrl(u) || {}).id || 'other' }))).map(l => ({ link: l.url, platform: l.platform, spec: l.spec || '', qty: l.qty || 1 }));
+    const links = (mine.length ? mine : asked.length === 1 && urls.length ? [Object.assign({}, asked[0], { url: urls[0], platform: (A.platformOfUrl(urls[0]) || {}).id || 'other' })] : urls.map(u => ({ url: u, platform: (A.platformOfUrl(u) || {}).id || 'other' }))).map(l => ({ link: l.url, platform: l.platform, spec: l.spec || '', qty: l.qty || 1 }));
     if (!links.length) return;
     A.draft.set('req', { links, country: r.country || (o.ship ? o.ship.to : 'CN'), city: r.city || '', to: o.peer.address });
     location.href = 'request.html';
@@ -537,6 +555,6 @@
     return el('label', { class: 'switch sm' }, inp, el('span', { class: 'knob', 'aria-hidden': 'true' }), on ? T.taking : T.paused);
   }
 
-  A.bu = { T, startQuote, ownTrack, shipsOwn, kg, yuan, cents, usdc, cost, MONEY, feeText, feeOf, markup, ratesFor, rateLine, bansFor, banLink, banAll, prof, serviceView, ethNote, shotThumb, reqLinks, reqItems, itemWords, openDecline, buying, keyOf, freightOf, stepsOf, lastStep, track, openUpdate, buyAgain, tabs, quoteFreight, termsForm, pauseSwitch };
+  A.bu = { T, startQuote, ownTrack, shipsOwn, kg, yuan, cents, usdc, cost, MONEY, feeText, feeOf, markup, ratesFor, rateLine, bansFor, banLink, banAll, prof, serviceView, ethNote, shotThumb, reqLinks, reqItems, itemWords, itemTitle, openDecline, buying, keyOf, freightOf, stepsOf, lastStep, track, openUpdate, buyAgain, tabs, quoteFreight, termsForm, pauseSwitch };
   A.pages = Object.assign(A.pages || {}, { request: pageRequest, parcels: pageParcels });
 })();

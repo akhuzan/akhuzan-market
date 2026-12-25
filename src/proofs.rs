@@ -214,7 +214,7 @@ pub fn forget(c: &Connection, account: &str) -> rusqlite::Result<()> {
 #[serde(deny_unknown_fields)]
 struct LinkReq {
     address: String,
-    /// `en`: the signature comes back to the English page.
+    /// The language of the page the signature comes back to.
     #[serde(default)]
     lang: String,
 }
@@ -222,15 +222,12 @@ struct LinkReq {
 async fn link(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody<LinkReq>) -> ApiResult<Json<Value>> {
     open(&app)?;
     let address = eth::parse_address(&req.address).ok_or_else(|| ApiError::form("address must be 0x and 40 hexadecimal digits"))?;
-    let page = match req.lang.as_str() {
-        "" | "zh" => "proven.html",
-        "en" => "en/proven.html",
-        _ => return Err(ApiError::form("lang is zh or en")),
-    };
+    let lang = crate::consts::lang_of(&req.lang).ok_or_else(|| ApiError::form(crate::notify::LANG_FORM))?;
+    let page = crate::consts::page_in(lang, "proven.html");
     let nonce = hex_encode(&random::<16>()?);
     let expires = db::now() + PROOF_TTL;
     // The account is there for the page to say whom to sign in as; nothing here reads it back.
-    let back = format!("{}/{page}?n={nonce}&u={}", app.cfg.site_origin, auth.address);
+    let back = format!("{}{page}?n={nonce}&u={}", app.cfg.site_origin, auth.address);
     request(&app, auth.address.clone(), address.clone(), nonce.clone(), expires, back.clone()).await?;
     Ok(Json(
         json!({"link": proof_link(&back, &auth.address, &address, &nonce, expires), "address": address, "expiresAt": iso(expires)}),

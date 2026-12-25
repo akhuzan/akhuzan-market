@@ -20,9 +20,19 @@ use crate::consts;
 const DESC_MAX: usize = 140;
 /// Longest title a preview carries, in characters.
 const TITLE_MAX: usize = 80;
-/// The site's own picture for the page `rel`, a path under the web root: each language has one.
+/// The language of a page under the web root, and its name there: `ar/item.html` is `item.html`
+/// in Arabic; a page at the root is in Chinese.
+fn split(rel: &str) -> (&'static str, &str) {
+    match rel.split_once('/') {
+        Some((l, page)) if l != "zh" => consts::LANGS.iter().find(|x| **x == l).map_or(("zh", rel), |x| (x, page)),
+        _ => ("zh", rel),
+    }
+}
+
+/// The site's own picture for the page `rel`, a path under the web root: Chinese has its own, the other
+/// languages share one.
 pub fn site_image(rel: &str) -> &'static str {
-    if rel.starts_with("en/") {
+    if split(rel).0 != "zh" {
         "en/og.png"
     } else {
         "og.png"
@@ -223,10 +233,8 @@ fn param(query: &str, key: &str) -> Option<String> {
 /// nothing the public data holds. `rel` is the page's path under the web root (`item.html`,
 /// `en/shop.html`).
 pub async fn card(public_dir: &Path, rel: &str, query: &str) -> Option<Card> {
-    let (en, page) = match rel.strip_prefix("en/") {
-        Some(p) => (true, p),
-        None => (false, rel),
-    };
+    let (lang, page) = split(rel);
+    let en = lang != "zh";
     if !matches!(page, "item.html" | "shop.html" | "agent.html") {
         return None;
     }
@@ -323,8 +331,11 @@ fn between<'a>(html: &'a str, open: &str, close: &str) -> Option<(usize, usize, 
 /// own picture as an address from the site's root. A page without a `<title>` or a `</head>`
 /// goes out as it is.
 pub fn inject(html: &str, origin: &str, rel: &str, path: &str, image: &str, card: Option<&Card>) -> String {
-    let en = rel.starts_with("en/");
-    let site = if en { "Akhuzan Market" } else { "圣山市场" };
+    let site = match split(rel).0 {
+        "zh" => "圣山市场",
+        "ar" => "سوق أخوزان",
+        _ => "Akhuzan Market",
+    };
     let Some((ta, tb, own_title)) = between(html, "<title>", "</title>") else {
         return html.to_string();
     };

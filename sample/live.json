@@ -87,6 +87,7 @@
       "block": 26673006,
       "blockMs": 12000,
       "chain": 1,
+      "cnyUsd": "0.14954008",
       "ethUsd": "1545.57",
       "gasWei": "72377236",
       "l1": false,

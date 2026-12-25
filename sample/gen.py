@@ -517,7 +517,7 @@ def main():
     agents = [
         capped(agent('xiaolin', ['jd', 'tmall', 'pdd'], '', '', ['waybill', 'invoice', 'serial']), 8000),
         abroad(agent('ali', ['jd', 'tmall', 'taobao', 'xiaohongshu', 'douyin'], '满 2000 元按 7%', '7% above ¥2,000', ['waybill', 'invoice']),
-               ['US', 'CA', 'GB', 'AU', 'DE', 'JP', 'SG'], ['express', 'line'], '杭州自营集运仓', 'Our own consolidation warehouse in Hangzhou', True, 30),
+               ['US', 'CA', 'GB', 'AU', 'DE', 'JP', 'SG', 'VE', 'AR', 'MX'], ['express', 'line'], '杭州自营集运仓', 'Our own consolidation warehouse in Hangzhou', True, 30),
         capped(agent('yiye', ['dangdang', 'kongfz', 'jd'], '旧书每本另加 5 元', 'plus ¥5 a used book', ['waybill', 'record']), 2000),
         solo('jiuwu', ('旧物铺子', '广州', '闲鱼与转转上的二手数码、相机与周边，下单全程留证。'), ('Jiuwu Finds', 'Guangzhou', 'Used electronics, cameras and collectables from Xianyu and Zhuanzhuan, with a record kept of every order.'),
              ['xianyu', 'zhuanzhuan'], '按成交价计', 'on the price paid', ['waybill', 'record'], 37, '2026-10-12T09:00:00Z'),
@@ -527,8 +527,8 @@ def main():
              ['jd', 'tmall', 'taobao'], '国际运费照实', 'freight at cost', ['waybill', 'invoice'], 14, '2026-11-20T09:00:00Z'),
     ]
     # 小众搜罗两样都做；越洋代买只做跨境
-    abroad(agents[-2], ['US', 'GB', 'DE', 'FR', 'AU', 'NZ', 'MY'], ['post', 'line'], '', '', True, 60)
-    abroad(agents[-1], ['US', 'CA', 'GB', 'AU', 'DE', 'FR', 'JP'], ['express', 'line'], '', '', True, 45)
+    abroad(agents[-2], ['US', 'GB', 'DE', 'FR', 'AU', 'NZ', 'MY', 'EG', 'LB', 'NG', 'TR'], ['post', 'line'], '', '', True, 60)
+    abroad(agents[-1], ['US', 'CA', 'GB', 'AU', 'DE', 'FR', 'JP', 'VE', 'NG', 'AE'], ['express', 'line'], '', '', True, 45)
     # 服务数字：加价、运费表、禁寄物品、回复时间
     def rate(to, ch, first, fp, step, sp, vol, days):
         return {'to': sorted(to), 'rate': {'channel': ch, 'first': first, 'firstPrice': fp, 'step': step, 'stepPrice': sp, 'volume': vol}, 'days': days}
@@ -536,10 +536,10 @@ def main():
     for (bps, least), a_ in zip(FEES, agents):
         a_.update({'fee': {'bps': bps, 'min': least}, 'paused': False, 'rates': [], 'banned': [], 'reply': '6h'})
     agents[0]['reply'] = agents[1]['reply'] = '1h'
-    agents[1]['rates'] = [rate(['JP', 'SG'], 'express', 500, '12', 500, '4.5', 6000, [4, 7]), rate(['US', 'CA', 'GB', 'AU', 'DE'], 'express', 500, '17', 500, '6.5', 5000, [6, 10]), rate(['US', 'GB', 'DE'], 'line', 1000, '15', 500, '4', None, [12, 20])]
+    agents[1]['rates'] = [rate(['JP', 'SG'], 'express', 500, '12', 500, '4.5', 6000, [4, 7]), rate(['US', 'CA', 'GB', 'AU', 'DE'], 'express', 500, '17', 500, '6.5', 5000, [6, 10]), rate(['US', 'GB', 'DE'], 'line', 1000, '15', 500, '4', None, [12, 20]), rate(['VE', 'AR', 'MX'], 'line', 500, '16', 500, '7', 6000, [15, 28])]
     agents[1]['banned'] = [{'to': [], 'text': '单独的锂电池与充电宝\n喷雾、香水与其他液体\n仿冒品牌的商品'}, {'to': ['AU'], 'text': '木制品、种子与未加工的食品'}]
-    agents[4]['rates'] = [rate(['US', 'GB', 'DE', 'FR', 'AU', 'NZ', 'MY'], 'post', 500, '9', 500, '4', None, [15, 30])]
-    agents[5]['rates'] = [rate(['US', 'CA', 'GB', 'AU', 'DE', 'FR', 'JP'], 'line', 1000, '14', 500, '4.5', 6000, [10, 18])]
+    agents[4]['rates'] = [rate(['US', 'GB', 'DE', 'FR', 'AU', 'NZ', 'MY'], 'post', 500, '9', 500, '4', None, [15, 30]), rate(['EG', 'LB', 'NG', 'TR'], 'post', 500, '10', 500, '5', None, [20, 40])]
+    agents[5]['rates'] = [rate(['US', 'CA', 'GB', 'AU', 'DE', 'FR', 'JP'], 'line', 1000, '14', 500, '4.5', 6000, [10, 18]), rate(['VE', 'NG'], 'line', 1000, '24', 500, '9', 6000, [18, 35])]
     agents[5]['banned'] = [{'to': [], 'text': '电池、液体与粉末\n肉制品与奶制品'}]
     for n_, a_ in enumerate(agents):
         a_['reviews'] = [{'order': addr(f'order:agent:{n_}'), 'chain': 8453, 'author': addr(f'buyer:agent:{n_}'), 'text': '链接发过去当天就报了价，京东下单的截图和运单号都在案内消息里，五天到。',

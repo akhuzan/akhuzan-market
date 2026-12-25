@@ -161,6 +161,7 @@ pub fn router(app: Arc<App>) -> Router {
         .merge(feedback::routes())
         .merge(crate::proofs::routes())
         .merge(crate::notify::routes())
+        .merge(crate::places::routes())
         .merge(crate::tokens::routes())
         .merge(crate::stock::routes())
         .merge(crate::fees::routes())

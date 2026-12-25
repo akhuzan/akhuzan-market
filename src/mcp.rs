@@ -296,9 +296,9 @@ fn tools() -> Value {
             "description": "Needs --token-file. Send a buying request to one or more agents: the links, where the goods go, the variant and quantity. It goes into the private conversation with each agent (one conversation for each agent, with every request in it); the answer gives the conversation's id and the request's reference to read quotes with. The full delivery address is given in Eravon after paying, never here.",
             "inputSchema": {"type": "object", "additionalProperties": false, "required": ["agents", "links"], "properties": {
                 "agents": {"type": "array", "items": {"type": "string"}, "description": "Account addresses of up to 5 agents (from list_agents)."},
-                "links": {"type": "array", "items": {"anyOf": [{"type": "string"}, {"type": "object", "additionalProperties": false, "required": ["url"], "properties": {
-                    "url": {"type": "string"}, "spec": {"type": "string", "description": "The variant, at most 200 characters."}, "qty": {"type": "integer", "minimum": 1, "maximum": 999}}}]},
-                    "description": "1 to 10 items: a link, or {url, spec, qty}."},
+                "links": {"type": "array", "items": {"anyOf": [{"type": "string"}, {"type": "object", "additionalProperties": false, "properties": {
+                    "url": {"type": "string", "description": "Left out when there is no link: then spec says what to look for."}, "spec": {"type": "string", "description": "The variant, or without a link what the thing is, at most 200 characters."}, "qty": {"type": "integer", "minimum": 1, "maximum": 999}}}]},
+                    "description": "1 to 10 items: a link, or {url, spec, qty}, or {spec, qty} for something without a link that the agent is to find."},
                 "country": {"type": "string", "description": "CN (the default) or the destination abroad, two upper-case letters."},
                 "spec": {"type": "string", "description": "Variant and quantity for the request as a whole, when the links do not say it."},
                 "city": {"type": "string", "description": "Delivery city (for freight); no street address."},
