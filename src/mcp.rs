@@ -201,7 +201,8 @@ fn tools() -> Value {
             "description": "Check an item's listing against the chain from this process, through the public nodes the site lists, as the item page's check does: the board's Posted log in the listing's transaction, the document and terms hashes, the catalog's price, windows, tiers, token, deposit fund and guild against the terms, the title and description re-derived, every picture's SHA-256, that it is not revoked or expired, and the deposit available. Each check answers ok, mismatch or unreadable.",
             "inputSchema": {"type": "object", "additionalProperties": false, "required": ["id"], "properties": {
                 "id": {"type": "string", "description": "The item id."},
-                "chain": {"type": "integer", "description": "Which chain's listing to check (default: the first the item is listed on)."}
+                "chain": {"type": "integer", "description": "Which chain's listing to check (default: the first the item is listed on)."},
+                "part": {"type": "string", "description": "For an item in several variants or freight tiers: which of its parts to check (default: the cheapest)."}
             }}
         },
         {
@@ -1021,6 +1022,23 @@ async fn account_tool(site: &Site, name: &str, args: &Map<String, Value>) -> Res
 const POSTED: &str = "0xca08031897382908b25024f5c37159ed851efd7da524f9c97c2c18aded6a0c50";
 const CHECKS: [&str; 9] = ["posted", "doc", "terms", "fields", "text", "block", "images", "live", "fund"];
 
+/// Whether the block sells the part of the item the catalog says this listing sells, to the
+/// places and at the freight the catalog shows.
+fn sells(it: &Value, part: Option<&str>, listing: &Value, b: &listing::MarketBlock) -> bool {
+    let freight = b.freight.as_ref().map(|f| f.json()).unwrap_or(Value::Null);
+    let Some(p) = &b.part else {
+        return part.is_none() && it["parts"].as_array().is_none_or(Vec::is_empty) && it["freight"] == freight;
+    };
+    let options = json!(p.options.iter().map(|(n, v)| json!({"name": n, "values": v})).collect::<Vec<_>>());
+    it["options"] == options
+        && part.is_none_or(|x| x == p.id)
+        && it["parts"].as_array().is_some_and(|a| {
+            a.iter().any(|x| {
+                x["id"] == p.id.as_str() && x["freight"] == freight && x["listings"].as_array().is_some_and(|l| l.iter().any(|y| y["hash"] == listing["hash"]))
+            })
+        })
+}
+
 /// The title the catalog shows for a goods text: the item's own, when the text is for one of
 /// its combinations.
 fn shown_title(goods: &str, first: &str) -> String {
@@ -1117,8 +1135,9 @@ impl Report {
 }
 
 async fn verify_item(site: &Site, args: &Map<String, Value>) -> Result<Value, Fault> {
-    check_keys(args, &["id", "chain"])?;
+    check_keys(args, &["id", "chain", "part"])?;
     let id = item_id(str_arg(args, "id")?.ok_or_else(|| Fault::Params("id is required".into()))?)?.to_string();
+    let part = str_arg(args, "part")?.map(str::to_string);
     let want_chain = int_arg(args, "chain")?;
     let cat = site.json("/data/catalog.json").await?;
     let it = cat["items"]
@@ -1127,7 +1146,17 @@ async fn verify_item(site: &Site, args: &Map<String, Value>) -> Result<Value, Fa
         .cloned()
         .ok_or_else(|| Fault::Tool(format!("no item {id} in the catalog")))?;
     let ph = &it["phases"][0];
-    let listings = ph["listings"].as_array().cloned().unwrap_or_default();
+    let listings = match &part {
+        None => &ph["listings"],
+        Some(p) => it["parts"]
+            .as_array()
+            .and_then(|a| a.iter().find(|x| x["id"] == p.as_str()))
+            .map(|x| &x["listings"])
+            .ok_or_else(|| Fault::Tool("the item has no such part".into()))?,
+    }
+    .as_array()
+    .cloned()
+    .unwrap_or_default();
     let listing = match want_chain {
         Some(c) => listings.iter().find(|l| l["chain"].as_u64() == Some(c)),
         None => listings.first(),
@@ -1233,7 +1262,9 @@ async fn verify_item(site: &Site, args: &Map<String, Value>) -> Result<Value, Fa
         && !lc(&chain["usdc"]).is_empty()
         && lc(&tv("sellerKey")) == seller
         && lc(&tv("sellerFund")) == fund
-        && tv("amount").as_str().is_some_and(|a| Some(a) == ph["amount"].as_str())
+        && tv("amount")
+            .as_str()
+            .is_some_and(|a| Some(a) == listing["amount"].as_str().or(ph["amount"].as_str()))
         && tv("deliveryWindow").as_u64().is_some()
         && tv("deliveryWindow").as_u64() == ph["deliveryWindow"].as_u64()
         && tv("confirmWindow").as_u64().is_some()
@@ -1260,6 +1291,7 @@ async fn verify_item(site: &Site, args: &Map<String, Value>) -> Result<Value, Fa
             && it["shipFrom"].as_str() == b.ship_from.as_deref()
             && it.get("source").cloned().unwrap_or(Value::Null) == b.source_json()
             && it.get("proofs").cloned().unwrap_or_else(|| json!([])) == json!(b.proofs)
+            && sells(&it, part.as_deref(), &listing, &b)
     });
     rep.put("block", Some(block_ok), None);
 

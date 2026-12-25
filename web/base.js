@@ -55,7 +55,7 @@
       favOn: '已收藏', favOff: '已取消收藏', fav: '收藏', close: '关闭', copied: '已复制', copy: '复制', share: '复制链接', linkCopied: '已复制链接', top: '回到顶部', cancel: '取消', ok: '确定', save: '保存', edit: '编辑', send: '发送', retry: '重试',
       netErr: '无法连接服务器。请稍后重试。', loadErr: '无法读取目录。请刷新页面。',
       promptKey: '提示词', refund: '退款地址', refundPh: '0x…（选填）', addrErr: '地址格式无效。请填写 0x 开头的 40 位十六进制地址。',
-      phases: n => `分 ${n} 期`, left: n => n === 1 ? '仅剩 1 件' : `余 ${n} 件`, soldOut: '无货',
+      phases: n => `分 ${n} 期`, priceFrom: 'USDC 起', left: n => n === 1 ? '仅剩 1 件' : `余 ${n} 件`, soldOut: '无货',
       dur: (n, u) => `${n} ${{ d: '天', h: '小时', m: '分钟' }[u]}`, deliverIn: t => `${t}交付`, firstIn: t => `首期 ${t}交付`, howK: '交付方式', depK: '卖家押金', depEnough: '足够开案', depLack: '不足 · 无法开案', fundNeed: '本单所需押金', fullText: '全文', sep: ' · ', comma: '、', digital: '数字交付', physical: '实物交付', fromCity: c => `${c}发货`, fromNone: '不设置', fromSearch: '搜索省份、国家或地区', fromProv: '国内省份', fromCountry: '国家或地区', fromEmpty: '无匹配项', doneN: n => `成交 ${n} 单`, disputesN: n => `争议 ${n} 次`, noDisputes: '无争议', depOk: '押金足够', depShort: '押金不足',
       rec: '推荐', latest: '最新', priceUp: '价格从低到高', priceDn: '价格从高到低', price: '价格', clearHist: '清除浏览记录', histCleared: '已清除浏览记录', code: '排序代码', all: '全部', allCats: '全部分类',
       noFav: '暂无收藏', noSeen: '暂无浏览记录', noFollow: '暂无关注的店铺', noMatch: '没有符合条件的商品', noResult: q => `未找到与「${q}」相关的商品`, tryCats: '请换个关键词，或按分类浏览。', resetF: '清除筛选', noItems: '暂无商品',
@@ -266,6 +266,8 @@
       defTiers: [[0, '照商品说明交付'], [30, '轻微瑕疵，不影响使用'], [100, '未交付或货不对板']],
       eName: '名称为空。请填写商品名称。', eImg: '尚未添加图片。请至少添加 1 张。', ePrice: '价格无效。请填写大于 0 的价格。', ePricePh: '分期金额无效。请为每期填写大于 0 的金额。', eNet: '尚未选择网络。请至少选择 1 个。',
       eDd: '交付期限无效。请填写至少 1 天。', eCd: '确认期限无效。请填写至少 1 天。', eT2: '退款档位不足。请至少设置 2 档。', eT: '退款档位不完整。请为每档填写 0 至 100 的比例与适用情形。', eTdup: '退款比例重复。请为每档设置不同的比例。', eTends: '退款档位须从 0% 起、到 100% 止。请补上这两档。', ePh: '分期信息不完整。请为每期填写名称、金额与期限。',
+      gsl: { title: { edit: '修改商品', renew: '续期', copy: '复制一件' }, edit: '修改', renew: '续期', copy: '复制一件', gone: '未找到这件商品', expired: '已到期', until: d => `有效至 ${d}`, soon: n => `${n} 天后到期，到期后不再接单`, packs: n => `${n} 个商品包`, posting: (n, t) => `已发布 ${n}/${t} 条`, allMatch: n => `${n} 条均与商品包一致`,
+        keep: '仅改动价格、库存或运费，无需重新审核。', again: '改动了商品内容，发布后需重新审核；审核通过前，本商品暂不展示。', oldLink: '新版发布后，请在 Eravon 中下架旧版。旧的付款链接在下架前仍可付款。', ePhShip: '分期商品只能设一档运费。' },
       itemName: '商品名称', yourShop: '你的店铺', zipDone: n => `已生成 · ${n}`, publishT: '用 AI 代理发布', payTitle: '用 AI 代理付款', orderTitle: a => `用 AI 代理${a}`,
       pkgText: '商品说明（发布时原样填入 Eravon）', pkgCopy: '复制商品说明',
     },
@@ -275,7 +277,7 @@
       favOn: 'Saved', favOff: 'Removed', fav: 'Save', close: 'Close', copied: 'Copied', copy: 'Copy', share: 'Copy link', linkCopied: 'Link copied', top: 'Back to top', cancel: 'Cancel', ok: 'OK', save: 'Save', edit: 'Edit', send: 'Send', retry: 'Retry',
       netErr: 'Unable to reach the server. Please try again later.', loadErr: 'Unable to read the catalog. Please refresh the page.',
       promptKey: 'Prompt', refund: 'Refund address', refundPh: '0x… (optional)', addrErr: 'Invalid address. Please enter 0x followed by 40 hex characters.',
-      phases: n => `${n} phases`, left: n => n === 1 ? 'Only 1 left' : `${n} left`, soldOut: 'Out of stock',
+      phases: n => `${n} phases`, priceFrom: 'USDC and up', left: n => n === 1 ? 'Only 1 left' : `${n} left`, soldOut: 'Out of stock',
       dur: (n, u) => `${n} ${{ d: 'day', h: 'hour', m: 'minute' }[u]}${n === 1 ? '' : 's'}`, deliverIn: t => `${t} delivery`, firstIn: t => `first phase in ${t}`, howK: 'Delivered as', depK: 'Seller deposit', depEnough: 'Enough to open a case', depLack: 'Short · cannot open', fundNeed: 'Deposit this order needs', fullText: 'Full text', sep: ' · ', comma: ', ', digital: 'Digital delivery', physical: 'Shipped goods', fromCity: c => `Ships from ${c}`, fromNone: 'Not set', fromSearch: 'Search provinces, countries or regions', fromProv: 'Provinces of China', fromCountry: 'Countries and regions', fromEmpty: 'No match', doneN: n => `${n} order${n === 1 ? '' : 's'} completed`, disputesN: n => `${n} dispute${n === 1 ? '' : 's'}`, noDisputes: 'no disputes', depOk: 'deposit sufficient', depShort: 'deposit short',
       rec: 'For you', latest: 'Newest', priceUp: 'Price: low to high', priceDn: 'Price: high to low', price: 'Price', clearHist: 'Clear browsing history', histCleared: 'Browsing history cleared', code: 'Ranking code', all: 'All', allCats: 'All categories',
       noFav: 'No saved items', noSeen: 'No recently viewed items', noFollow: 'Not following any shops', noMatch: 'No items match these filters', noResult: q => `No items found for “${q}”`, tryCats: 'Please try another word, or browse by category.', resetF: 'Clear filters', noItems: 'No items yet',
@@ -478,6 +480,8 @@
       defTiers: [[0, 'Delivered as described'], [30, 'Minor flaw, still usable'], [100, 'Not delivered or not as described']],
       eName: 'Name is empty. Please enter an item name.', eImg: 'No images yet. Please add at least 1.', ePrice: 'Invalid price. Please enter a price above 0.', ePricePh: 'Invalid phase amount. Please enter an amount above 0 for each phase.', eNet: 'No network selected. Please choose at least 1.',
       eDd: 'Invalid delivery window. Please enter at least 1 day.', eCd: 'Invalid confirmation window. Please enter at least 1 day.', eT2: 'Too few refund tiers. Please set at least 2.', eT: 'Incomplete refund tier. Please enter a share from 0 to 100 and when it applies.', eTdup: 'Duplicate refund share. Please use a different share for each tier.', eTends: 'Refund tiers must start at 0% and end at 100%. Please add both.', ePh: 'Incomplete phase. Please enter a name, amount and days for each phase.',
+      gsl: { title: { edit: 'Edit item', renew: 'Renew item', copy: 'Copy item' }, edit: 'Edit', renew: 'Renew', copy: 'Copy', gone: 'Item not found', expired: 'Expired', until: d => `valid to ${d}`, soon: n => `Expires in ${n} day${n === 1 ? '' : 's'}; it takes no orders after that`, packs: n => `${n} packages`, posting: (n, t) => `${n} of ${t} posted`, allMatch: n => `All ${n} match the package`,
+        keep: 'Only price, stock or freight changed. No new review is needed.', again: 'The item itself changed. It is reviewed again after publishing and is not shown until it passes.', oldLink: 'After publishing the new version, unlist the old one in Eravon. Old payment links work until then.', ePhShip: 'An item in phases takes one freight tier.' },
       itemName: 'Item name', yourShop: 'Your shop', zipDone: n => `Created · ${n}`, publishT: 'Publish with AI agent', payTitle: 'Pay with AI agent', orderTitle: a => `${a} with AI agent`,
       pkgText: 'Description (enter it in Eravon exactly as shown)', pkgCopy: 'Copy description',
     },
@@ -694,10 +698,17 @@
   /* 库存：卖家在卖家区设的剩余件数（stock.json），此后照这件商品新开的案数递减；没设的看上架时写的限单数；都没有就是不限。
      返回剩余件数，不限时是 null */
   let STOCK = {};
+  /* 卖家设的数比上架时写的限单数新，才用卖家设的；之后又改过商品的，以新的限单数为准 */
+  const leftOfSet = (s, opened, limitLeft, postedAt) => s && !(limitLeft != null && s.at && postedAt && s.at < postedAt) ? Math.max(0, s.left - Math.max(0, opened - s.opened)) : limitLeft;
+  /* 一种规格还剩几件：各档运费共用这一种规格的库存 */
+  const optionLeft = (it, opt) => {
+    const l = (it.parts || []).filter(p => p.option === opt); if (!l.length) return null;
+    const opened = l.reduce((a, p) => a + (p.opened || 0), 0), caps = l.filter(p => p.limit).map(p => Math.max(0, p.limit.max - opened));
+    return leftOfSet(STOCK[it.options && it.options.length ? it.id + '#' + opt : it.id], it.options && it.options.length ? opened : it.opened || 0, caps.length ? Math.min(...caps) : null, l.flatMap(p => p.listings.map(x => x.postedAt)).sort().pop());
+  };
   const stockLeft = it => {
-    const s = STOCK[it.id];
-    if (s) return Math.max(0, s.left - Math.max(0, (it.opened || 0) - s.opened));
-    return it.limit ? it.limit.left : null;
+    if (it.parts && it.parts.length) { const l = [...new Set(it.parts.map(p => p.option))].map(o => optionLeft(it, o)); return l.some(x => x == null) ? null : l.reduce((a, x) => a + x, 0); }
+    return leftOfSet(STOCK[it.id], it.opened || 0, it.limit ? it.limit.left : null, it.postedAt);
   };
   /* 无货：链上已因卖完下架（目录标了 soldOut），或剩余为 0 */
   const soldOut = it => !!it.soldOut || stockLeft(it) === 0;
@@ -1697,7 +1708,7 @@
       el('div', { class: 'ph' }, im ? el('img', { src: im.url || img(im, 480), alt: '', loading: 'lazy', decoding: 'async', width: im.w, height: im.h }) : null, asrBadge(it)),
       el('div', { class: 'body' },
         el('h3', {}, L(it, 'title')),
-        el('div', { class: 'pr' }, el('div', { class: 'price' }, el('b', {}, Number(it.price) ? num(it.price) : '—'), el('small', {}, 'USDC')), fav),
+        el('div', { class: 'pr' }, el('div', { class: 'price' }, el('b', {}, Number(it.price) ? num(it.price) : '—'), el('small', {}, it.priceTo && it.priceTo !== it.price ? S.priceFrom : 'USDC')), fav),
         el('div', { class: 'terms' }, how.join(S.sep)),
         nets || lim ? el('div', { class: 'terms' }, nets, nets && lim ? S.sep : null, lim) : null,
         el('div', { class: 'who' }, el('b', {}, sp.nickname)),
@@ -1763,6 +1774,6 @@
     platOf, platName, platformOfUrl, findLink, hostOf, asrBadge, loadAgents, rankedAgents, ccName, countries, placeName, places, shipText, scopeOf, capText, needsAddr, avatarRow, avatarBlob, chainCards, liveSub, liveOf, feeText, scopeTag, agentCard, agentView, agentHref, agentUrl, copyAgentLink, agentName, agentProfile, agentRecord, openAgent, pasteBox, pastedReq, get AGENTS() { return AGENTS; },
     ZONE, session, api, watch, ApiError, say, me, myProfile, shopProfile, buyerProfile, openLogin, openPassword, openBind, ownAddrs, needLogin, logout, eravonFinish, vaultKey, vaultSave, wordsView, openReport, openPrompt, promptKey, paintAccount, paintUnread,
     logEvent, ranked, order, similarTo, sandboxReady, runCustom, card, toggleFav, toggleFollow, syncRecords, dropRecords, rankLocal, setRankLocal, clearHistory, setTz, get REC() { return REC; },
-    RULES_FORMAT, ASSURANCES, cleanRules, rulesOf, rulesOn, rulesPaused, setRules, screen, sellerShort, agentShort, rulesNote, verdictTag, toggleBlock, rulesToLink, rulesFromLink, rulesSummary, itemHidden, feedInto, skeleton, payHref, payToken, stockLeft, soldOut, get STOCK() { return STOCK; }, set STOCK(v) { STOCK = v; } };
+    RULES_FORMAT, ASSURANCES, cleanRules, rulesOf, rulesOn, rulesPaused, setRules, screen, sellerShort, agentShort, rulesNote, verdictTag, toggleBlock, rulesToLink, rulesFromLink, rulesSummary, itemHidden, feedInto, skeleton, payHref, payToken, stockLeft, optionLeft, soldOut, get STOCK() { return STOCK; }, set STOCK(v) { STOCK = v; } };
   chrome(); searchBox();
 })();

@@ -8,48 +8,15 @@
 // 代购：一件一张货款单，运价从运费表带出 → 买家付款开案 → 更新进度到入库
 // 买家：我的包裹里勾两件申请合箱 → 代购开运费单（按约定运价算好）→ 付款 → 寄出、查物流、签收
 // 另有：不接这次请求、运费高于约定的拦下与标出、付过的不能再付、再买一次、停用、手机宽度与英文
-import { spawn } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
-import { inflateRawSync } from 'node:zlib';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { start, REPO, SELLER } from './buying-env.mjs';
+import { browser, step, ok } from './ui-tab.mjs';
 
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const SHOTS = arg('--shots'), J = JSON.stringify, sleep = ms => new Promise(r => setTimeout(r, ms));
-const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const step = m => console.log('·', m), ok = (c, m) => { if (!c) { console.error('FAILED:', m); throw new Error(m); } console.log('  ✓', m); };
 const env = await start({ port: 20000 + process.pid % 20000, bin: arg('--bin', join(REPO, 'target/debug/akhuzan-market')) }), SITE = env.site;
-const cp = 9000 + process.pid % 900, chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${cp}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), 'bk-'))}`, '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', 'about:blank'], { stdio: 'ignore' });
+const { tab, kill } = browser(SITE, SHOTS);
 let code = 1;
-async function tab() {
-  let t; for (let i = 0; i < 60 && !t; i++) { try { t = await (await fetch(`http://127.0.0.1:${cp}/json/version`)).json(); } catch (e) { await sleep(150); } }
-  const ws = new WebSocket(t.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r);
-  let id = 0, sid; const waiting = new Map(), errs = [];
-  ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id) { waiting.get(d.id)?.(d); waiting.delete(d.id); } else if (d.method === 'Runtime.exceptionThrown') errs.push(d.params.exceptionDetails.exception?.description?.slice(0, 300)); };
-  const raw = (method, params = {}, s) => new Promise(r => { const i = ++id; waiting.set(i, r); ws.send(J({ id: i, method, params, ...(s ? { sessionId: s } : {}) })); });
-  const ctx = (await raw('Target.createBrowserContext')).result.browserContextId, target = (await raw('Target.createTarget', { url: 'about:blank', browserContextId: ctx })).result.targetId;
-  sid = (await raw('Target.attachToTarget', { targetId: target, flatten: true })).result.sessionId;
-  const cdp = (m, p) => raw(m, p, sid), ev = async x => { const r = await cdp('Runtime.evaluate', { expression: x, awaitPromise: true, returnByValue: true }); if (r.result.exceptionDetails) throw new Error(x.slice(0, 120) + ' → ' + J(r.result.exceptionDetails.exception?.description || r.result.exceptionDetails).slice(0, 400)); return r.result.result.value; };
-  for (const d of ['Page', 'Runtime']) await cdp(d + '.enable'); await cdp('Emulation.setFocusEmulationEnabled', { enabled: true });
-  await cdp('Browser.setDownloadBehavior', { behavior: 'deny' });
-  await cdp('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
-  const until = async (what, x, secs = 15) => { const at = Date.now(); for (;;) { const v = await ev(x).catch(() => null); if (v) return v; if (Date.now() - at > secs * 1000) { console.error(await ev(`(document.querySelector('.sheet') || document.querySelector('main')).innerText.slice(0, 1500)`).catch(() => ''), errs); throw new Error('等不到：' + what); } await sleep(80); } };
-  const text = q => ev(`(document.querySelector(${J(q)}) || {}).innerText || ''`), has = (q, s, secs) => until(`${q} 里的「${s}」`, `((document.querySelector(${J(q)}) || {}).innerText || '').replace(/\\s+/g, ' ').includes(${J(s)})`, secs);
-  const click = q => ev(`(() => { const b = document.querySelector(${J(q)}); if (!b || b.disabled) throw new Error('没有这枚键 ' + ${J(q)}); b.click(); })()`);
-  const press = (q, t) => ev(`(() => { const b = [...document.querySelectorAll(${J(q)})].find(x => x.textContent.trim() === ${J(t)}); if (!b || b.disabled) throw new Error('没有这枚键 ' + ${J(t)}); b.click(); })()`);
-  const set = o => ev(`(() => { for (const [q, v] of Object.entries(${J(o)})) { const e = document.querySelector(q); if (!e) throw new Error('没有 ' + q); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); } })()`);
-  const go = async (path, ready) => { await cdp('Page.navigate', { url: 'about:blank' }); await cdp('Page.navigate', { url: SITE + path }); await until(path, `location.origin === ${J(SITE)} && document.readyState === 'complete' && !!window.AM && !!document.body.innerText.trim() && document.fonts.status === 'loaded'${ready ? ` && (${ready})` : ''}`); };
-  const shot = async (name, w = 1280, h = 900) => { if (!SHOTS) return; mkdirSync(SHOTS, { recursive: true }); await cdp('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: w < 500 ? 2 : 1, mobile: w < 500 }); await sleep(350); ok(await ev(`document.documentElement.scrollWidth <= innerWidth + 1`), `${name} 宽 ${w} 不横向溢出`);
-    const lm = (await cdp('Page.getLayoutMetrics')).result.cssContentSize, r = await cdp('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip: { x: 0, y: 0, width: w, height: Math.min(lm.height, 2600), scale: 1 } }); writeFileSync(join(SHOTS, `${name}-${w}.png`), Buffer.from(r.result.data, 'base64')); await cdp('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false }); };
-  const api = (m, p, b) => ev(`fetch('/api${p}', { method: '${m}', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + JSON.parse(localStorage.getItem('am.session')) }, body: ${b ? J(J(b)) : 'undefined'} }).then(async r => ({ status: r.status, body: await r.json().catch(() => null) }))`);
-  const signUp = async name => { await go('/'); const a = await ev(`(async () => { const k = await AMKeys.generate(), j = (p, b) => fetch('/api' + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }).then(r => r.json()), ch = await j('/auth/challenge', { address: k.address }), r = await j('/auth/login', { address: k.address, nonce: ch.nonce, signature: await AMKeys.signPersonal(k.priv, ch.message) }); localStorage.setItem('am.session', JSON.stringify(r.token)); return r.account.address; })()`); await api('PUT', '/me', name); return a; };
-  /* 点「下载商品包」，从页面里取出包的 product.json */
-  const pack = async () => { await ev(`(() => { window.__zip = null; const make = URL.createObjectURL.bind(URL); URL.createObjectURL = b => { if (b && b.type === 'application/zip') window.__zip = b; return make(b); }; document.getElementById('dl').click(); })()`);
-    const b64 = await until('商品包', `window.__zip && window.__zip.arrayBuffer().then(b => btoa(String.fromCharCode(...new Uint8Array(b))))`, 6).catch(async e => { console.error('表单没过：', await ev(`[...document.querySelectorAll('.err.on')].map(e => e.textContent).join(' | ')`)); throw e; });
-    const z = Buffer.from(b64, 'base64'); if (z.readUInt32LE(0) !== 0x04034b50) throw new Error('不是 zip'); const m = z.readUInt16LE(8), n = z.readUInt32LE(18), at = 30 + z.readUInt16LE(26) + z.readUInt16LE(28), raw_ = z.subarray(at, at + n); return JSON.parse((m ? inflateRawSync(raw_) : raw_).toString()); };
-  return { cdp, ev, until, text, has, click, press, set, go, shot, api, signUp, pack, errs };
-}
 try {
   const A = await tab(), B = await tab();
   const agent = await A.signUp({ nickname: '木棉代购' }), buyer = await B.signUp({ buyerNickname: '旅人' });
@@ -182,4 +149,4 @@ try {
   env.cli('stop', 'add', SELLER, '--note', '验收'); await B.go('/messages.html#c=' + conv); await B.has('.log', '该代购已停用 · 不能付款', 30); await B.go('/agents.html', `!!document.querySelector('#agentspage .empty')`); ok(true, '停用生效');
   ok(!A.errs.length && !B.errs.length, '页面没有报错 ' + J([A.errs, B.errs]));
   console.log('\n代购链路全检通过'); code = 0;
-} catch (e) { console.error(String(e && e.stack || e)); } finally { chrome.kill(); env.stop(); process.exit(code); }
+} catch (e) { console.error(String(e && e.stack || e)); } finally { kill(); env.stop(); process.exit(code); }

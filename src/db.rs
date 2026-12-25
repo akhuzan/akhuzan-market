@@ -571,6 +571,27 @@ CREATE TABLE parcel_orders (
 ) WITHOUT ROWID;
 CREATE INDEX parcel_orders_parcel ON parcel_orders (parcel);
 "#,
+    // 25: the terms a shop writes once for all its goods (spec §5.9).
+    r#"
+CREATE TABLE shop_terms (
+  account    TEXT    PRIMARY KEY,
+  body       TEXT    NOT NULL,
+  updated_at INTEGER NOT NULL
+) WITHOUT ROWID;
+-- What the catalog last said of an item, for telling a lower price or goods back in stock
+-- from what was there before (spec §5.6).
+CREATE TABLE item_watch (
+  item  TEXT    PRIMARY KEY,
+  price TEXT    NOT NULL,
+  out   INTEGER NOT NULL
+) WITHOUT ROWID;
+-- The kinds of reminder an account turned off.
+CREATE TABLE notes_off (
+  account TEXT NOT NULL,
+  kind    TEXT NOT NULL,
+  PRIMARY KEY (account, kind)
+) WITHOUT ROWID;
+"#,
 ];
 
 pub fn now() -> i64 {

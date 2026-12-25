@@ -298,6 +298,8 @@ pub struct PostingView {
     /// The last moment it takes orders.
     pub expiry: i64,
     pub amount: String,
+    /// Delivered in messages, not sent as a parcel.
+    pub digital: bool,
     /// The combination it sells, and the item's own title, for an item in several.
     pub part: Option<String>,
     pub item_title: String,
@@ -434,6 +436,15 @@ fn newest(recs: &[Rec], idx: impl Iterator<Item = usize>) -> Option<usize> {
 /// The combination a record sells; None for an item sold in one form.
 fn part_id(r: &Rec) -> Option<&str> {
     r.block.as_ref().and_then(|b| b.part.as_ref()).map(|p| p.id.as_str())
+}
+
+/// Whether a record sells the item in the shape given: its own title and options.
+fn offers(r: &Rec, shape: Option<&listing::Part>) -> bool {
+    match (r.block.as_ref().and_then(|b| b.part.as_ref()), shape) {
+        (Some(p), Some(s)) => p.same_item(s),
+        (None, None) => true,
+        _ => false,
+    }
 }
 
 /// Whether the item as `o` states it still offers what `r` sells.
@@ -598,7 +609,7 @@ fn parts_of(cfg: &Config, recs: &[Rec], idxs: &[usize], shape: &listing::Part, o
         let mine: Vec<usize> = idxs
             .iter()
             .copied()
-            .filter(|&i| recs[i].kept && part_id(&recs[i]) == Some(id.as_str()))
+            .filter(|&i| recs[i].kept && part_id(&recs[i]) == Some(id.as_str()) && offers(&recs[i], Some(shape)))
             .collect();
         let count: u64 = mine.iter().map(|i| opened.get(i).copied().unwrap_or(0)).sum();
         let Some(newest_i) = newest(recs, mine.iter().copied()) else { continue };
@@ -742,6 +753,7 @@ pub fn derive(cfg: &Config, inp: &Inputs) -> Snapshot {
                     ship: l.market.as_ref().ok().map(|b| b.ship_json()).unwrap_or(Value::Null),
                     expiry: l.expiry as i64,
                     amount: l.amount.clone(),
+                    digital: l.market.as_ref().is_ok_and(|b| b.digital),
                     part: None,
                     item_title: l.title.clone(),
                     image: None,
@@ -910,7 +922,11 @@ pub fn derive(cfg: &Config, inp: &Inputs) -> Snapshot {
             .map(|p| p.id.clone());
         let shown_on = |stage: u64, chain: u64| {
             idxs.iter().copied().find(|&i| {
-                (recs[i].shown || (sold_out && recs[i].taken)) && recs[i].l.stage() == stage && recs[i].l.chain == chain && part_id(&recs[i]) == lead.as_deref()
+                (recs[i].shown || (sold_out && recs[i].taken))
+                    && recs[i].l.stage() == stage
+                    && recs[i].l.chain == chain
+                    && part_id(&recs[i]) == lead.as_deref()
+                    && offers(&recs[i], shape.as_ref())
             })
         };
         let chains: Vec<u64> = if stages > idxs.len() as u64 {
@@ -1108,6 +1124,7 @@ pub fn derive(cfg: &Config, inp: &Inputs) -> Snapshot {
             stopped: inp.stops.contains(&r.l.seller) || r.block.as_ref().and_then(|b| b.account.as_ref()).is_some_and(|a| inp.stops.contains(a)),
             expiry: r.l.expiry as i64,
             amount: r.l.amount.clone(),
+            digital: r.block.as_ref().is_some_and(|b| b.digital),
             part: part_id(r).map(str::to_string),
             item_title: r
                 .block

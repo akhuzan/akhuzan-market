@@ -60,6 +60,8 @@ pub struct Account {
     pub made: bool,
     /// Whether the page should still offer to set a user name and password.
     pub ask_password: bool,
+    /// The terms its shop puts into what it publishes, or null (spec §5.9).
+    pub terms: Value,
 }
 
 impl Account {
@@ -72,7 +74,7 @@ impl Account {
             "address": self.address, "nickname": self.nickname, "bio": self.bio, "city": self.city,
             "avatar": self.avatar_url(), "createdAt": iso(self.created_at), "sellers": self.sellers, "buyers": self.buyers, "proven": self.proven,
             "buyerNickname": self.buyer_nickname, "buyerAvatar": self.buyer_avatar.as_deref().map(App::img_url),
-            "agent": self.agent, "username": self.username, "words": self.words, "made": self.made, "askPassword": self.ask_password,
+            "agent": self.agent, "username": self.username, "words": self.words, "made": self.made, "askPassword": self.ask_password, "terms": self.terms,
         })
     }
     /// What anyone sees.
@@ -86,6 +88,7 @@ pub fn load(c: &Connection, address: &str) -> rusqlite::Result<Option<Account>> 
     let buyers = buyers_of(c, address)?;
     let proven = crate::proofs::proven_of(c, address)?;
     let agent = crate::agents::private_json(c, address)?;
+    let terms = crate::shop::terms_json(c, address)?;
     let vault: Option<(String, bool)> = c
         .query_row(
             "SELECT username, account = '' FROM vaults WHERE address = ?1 AND account = '' OR account = ?1",
@@ -115,6 +118,7 @@ pub fn load(c: &Connection, address: &str) -> rusqlite::Result<Option<Account>> 
                 words: vault.as_ref().is_some_and(|v| v.1),
                 made,
                 ask_password: vault.is_none() && !made && !passed,
+                terms: terms.clone(),
             })
         },
     )
@@ -377,6 +381,7 @@ async fn delete_me(State(app): State<Arc<App>>, auth: Auth) -> ApiResult<Json<Va
             tx.execute("DELETE FROM account_buyers WHERE account = ?", [&address])?;
             tx.execute("DELETE FROM agents WHERE account = ?", [&address])?;
             tx.execute("DELETE FROM agent_terms WHERE account = ?", [&address])?;
+            tx.execute("DELETE FROM shop_terms WHERE account = ?", [&address])?;
             crate::shots::forget(&tx, &address)?;
             tx.execute("DELETE FROM vaults WHERE address = ?1 OR account = ?1", [&address])?;
             crate::notify::forget(&tx, &address)?;

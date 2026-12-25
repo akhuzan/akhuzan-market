@@ -1,0 +1,314 @@
+/* 圣山市场 · 卖家自己的商品：规格、运费、店铺条款与交给 Eravon 的商品包；买家在商品页选规格与收货地。
+   在 buying.js 之后、pages2.js 之前载入；别的页从 AM.gd 里取部件。 */
+(function () {
+  'use strict';
+  const A = window.AM;
+  const { $, $$, el, icon, ICON, S, LANG, EN, num, store, sheetOf } = A;
+  const T = EN ? {
+    optT: 'Variants', addOpt: 'Add a variant', optName: 'Variant name', optNamePh: ['Color', 'Size'], optVal: 'Add an option', optValPh: ['Black', '41'], rmOpt: 'Remove variant', rmVal: v => `Remove ${v}`,
+    combo: 'Combination', cPrice: 'Price', cStock: 'Stock', cPic: 'Picture', cOn: 'For sale', stockPh: 'No limit', fill: 'Fill all', fillP: 'Price', fillS: 'Stock', picT: 'Choose a picture', picNone: 'First picture',
+    eOpt: 'Name each variant and give it at least one option.', eRow: 'Give each combination for sale a price above 0.', eNoRow: 'Put at least one combination on sale.', eStock: 'Stock is a whole number from 1.', eMany: n => `${n} combinations with freight tiers; at most 64.`, eName: 'Names and options cannot contain | or =.',
+    frT: 'Shipping', to: 'Ships to', postage: 'Freight', postagePh: '0 for free', addTier: 'Add a freight tier', other: 'Other places', otherNo: 'Not shipped', otherAsk: 'Ask first', mainland: 'Mainland China', every: 'Everywhere else', addPlace: 'Add places', find: 'Search', noPlace: 'No results', placeN: (l, n) => `${l} and ${n} more`,
+    eServe: 'Choose at least one place for each tier.', eTwice: p => `${p} is in two tiers.`, ePost: 'Enter the freight of each tier with at most two decimals; 0 for free.',
+    free: 'Free shipping', incl: v => `Includes ${v} USDC freight`, ships: 'Ships to', pickPlace: 'Choose where to ship', pickOpt: 'Choose a variant', notThere: 'Not shipped there', askThere: 'Ask about shipping there', from: 'from', choose: 'Choose variant',
+    tHead: '[Shop terms]', t: 'Shop terms', tSet: 'Set shop terms', tEdit: 'Edit', tNone: 'No shop terms yet.', tHint: 'Added to the terms of every item you publish. A change applies to items published afterwards.', tInto: 'Added to this item’s terms',
+    days: 'Returns without a reason', daysU: 'days', days0: '0 for none', wFreight: 'Return freight, no reason', wFault: 'Return freight, not as described', who: { buyer: 'Buyer pays', seller: 'Seller pays' }, keep: 'No need to send back below', keepPh: 'Optional', words: 'Other terms', wordsPh: 'Warranty, invoices, what cannot be returned', tClear: 'Remove shop terms',
+    eDays: 'Days are 0 to 90.', eKeep: 'Enter an amount in USDC with at most two decimals.',
+    lDays: (d, w) => d ? `Returns: accepted without a reason within ${d} days of delivery. ${w === 'buyer' ? 'The buyer' : 'The seller'} pays the return freight.` : 'Returns: not accepted without a reason.', lFault: w => `Goods not as described: refunded after the buyer sends them back. ${w === 'buyer' ? 'The buyer' : 'The seller'} pays the return freight.`, lKeep: k => `Goods priced below ${k} USDC need not be sent back.`, lAddr: 'The return address is given in case messages.',
+    dT: 'What the buyer receives', dWhat: 'Contents', dWhatPh: '120-page e-book, 3 brush packs', dForm: 'Format', dFormPh: 'PDF, ZIP', dLic: 'Licence', dLicPh: 'Personal use. No resale.', dK: ['Contents: ', 'Format: ', 'Licence: '], eWhat: 'Describe what the buyer receives.', hour: 'hours', dayU: 'days',
+    kindT: 'Type', phys: 'Physical goods', dig: 'Digital goods', physS: 'Shipped to the buyer', digS: 'Sent in Eravon messages',
+  } : {
+    optT: '规格', addOpt: '添加规格', optName: '规格名', optNamePh: ['颜色', '尺码'], optVal: '添加选项', optValPh: ['黑色', '41'], rmOpt: '删除规格', rmVal: v => `删除${v}`,
+    combo: '组合', cPrice: '价格', cStock: '库存', cPic: '图片', cOn: '出售', stockPh: '不限', fill: '统一填写', fillP: '价格', fillS: '库存', picT: '选择图片', picNone: '第一张图',
+    eOpt: '请填写规格名，并至少添加一个选项。', eRow: '请为出售的每个组合填写大于 0 的价格。', eNoRow: '请至少出售一个组合。', eStock: '库存须为不小于 1 的整数。', eMany: n => `规格与运费共 ${n} 个组合，最多 64 个。`, eName: '规格名与选项不能含有 | 或 =。',
+    frT: '寄送', to: '寄往', postage: '运费', postagePh: '0 为包邮', addTier: '添加一档运费', other: '其他地区', otherNo: '不寄', otherAsk: '先询价', mainland: '中国大陆', every: '其余所有地区', addPlace: '添加地区', find: '搜索', noPlace: '没有结果', placeN: (l, n) => `${l}等 ${n} 处`,
+    eServe: '请为每一档选择寄往的地区。', eTwice: p => `${p}出现在两档里。`, ePost: '请填写每一档的运费，最多两位小数；包邮填 0。',
+    free: '包邮', incl: v => `含运费 ${v} USDC`, ships: '寄往', pickPlace: '选择收货地', pickOpt: '选择规格', notThere: '暂不寄往该地', askThere: '询问能否寄送', from: '起', choose: '选择规格',
+    tHead: '【店铺条款】', t: '店铺条款', tSet: '填写店铺条款', tEdit: '修改', tNone: '尚未填写店铺条款。', tHint: '写入此后发布的每件商品的条款；修改后，只对之后发布的商品生效。', tInto: '写入本商品的条款',
+    days: '无理由退货', daysU: '天', days0: '0 为不接受', wFreight: '无理由退货的寄回运费', wFault: '货不对板的寄回运费', who: { buyer: '买家承担', seller: '卖家承担' }, keep: '低于此价格不用寄回', keepPh: '选填', words: '其他条款', wordsPh: '保修、发票、不能退的情况', tClear: '删除店铺条款',
+    eDays: '天数为 0 至 90。', eKeep: '请填写 USDC 金额，最多两位小数。',
+    lDays: (d, w) => d ? `退货：签收后 ${d} 天内可无理由退货，寄回运费由${w === 'buyer' ? '买家' : '卖家'}承担。` : '退货：不接受无理由退货。', lFault: w => `货不对板：买家寄回后退款，寄回运费由${w === 'buyer' ? '买家' : '卖家'}承担。`, lKeep: k => `价格低于 ${k} USDC 的商品不用寄回。`, lAddr: '退货地址在案内消息中提供。',
+    dT: '交付内容', dWhat: '内容', dWhatPh: '120 页电子书，附 3 组笔刷', dForm: '格式', dFormPh: 'PDF、ZIP', dLic: '授权范围', dLicPh: '个人使用，不得转售', dK: ['内容：', '格式：', '授权范围：'], eWhat: '请写明买家会收到什么。', hour: '小时', dayU: '天',
+    kindT: '类型', phys: '实物', dig: '数字商品', physS: '寄送给买家', digS: '在 Eravon 消息中交付',
+  };
+  const MONEY = /^(0|[1-9]\d{0,8})(\.\d{1,2})?$/;
+
+  /* ---------- 金额：USDC 的字符串按 6 位小数的整数算，不经浮点 ---------- */
+  const units = v => { const [a, b = ''] = String(v == null ? '' : v).trim().split('.'); return /^\d+$/.test(a || '0') && /^\d{0,6}$/.test(b) && (a || b) ? BigInt((a || '0') + b.padEnd(6, '0')) : null; };
+  const usdc = u => { const s = String(u).padStart(7, '0'), f = s.slice(-6).replace(/0+$/, ''); return s.slice(0, -6) + (f ? '.' + f : ''); };
+  const plus = (a, b) => usdc((units(a) || 0n) + (units(b) || 0n));
+
+  /* ---------- 地区 ---------- */
+  const EVERY = '*';
+  const placeWord = c => c === EVERY ? T.every : c === 'CN' ? T.mainland : A.placeName(c);
+  const placesWord = (l, max = 3) => l.length > max ? T.placeN(l.slice(0, max).map(placeWord).join(S.comma || '、'), EN ? l.length - max : l.length) : l.map(placeWord).join(S.comma || '、');
+  /* 一档运费对某个收货地：写了这个地方的最贴切，其次写了中国大陆的，再次其余所有地区；0 是不寄 */
+  const fit = (serves, code) => serves.includes(code) ? 3 : code.startsWith('CN-') && serves.includes('CN') ? 2 : serves.includes(EVERY) ? 1 : 0;
+
+  /* 可搜的地点列表。multi 为真时点一下选上、再点一下去掉，列表不收起 */
+  function placeList({ id, value, none, specials, multi, onpick, btn }) {
+    const q = el('input', { class: 'inp', id: id + '-q', placeholder: T.find, 'aria-label': T.find, autocomplete: 'off', spellcheck: 'false' });
+    const list = el('div', { class: 'picklist', role: 'listbox', 'aria-multiselectable': multi ? 'true' : null });
+    const pop = el('div', { class: 'pickpop', hidden: true }, q, list), wrap = el('div', { class: 'picker' }, btn, pop), all = A.places();
+    const has = v => multi ? value().includes(v) : value() === v;
+    const close = () => { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
+    const row = o => el('button', { type: 'button', class: 'pickrow' + (has(o.v) ? ' on' : ''), role: 'option', 'aria-selected': has(o.v), 'data-v': o.v, onclick: () => { onpick(o.v); if (multi) { const y = list.scrollTop; draw(); list.scrollTop = y; } else { close(); btn.focus(); } } }, o.t);
+    function draw() {
+      const k = q.value.trim().toLowerCase(), f = l => k ? l.filter(o => o.k.includes(k)) : l;
+      const sp = f((specials || []).map(c => ({ v: c, t: placeWord(c), k: (placeWord(c) + ' cn mainland 中国大陆').toLowerCase() }))), pr = f(all.provinces), cs = f(all.countries.filter(o => o.v !== 'CN'));
+      list.replaceChildren(...[!k && none ? row({ v: '', t: none }) : null, ...sp.map(row), pr.length ? el('div', { class: 'pickh' }, S.fromProv) : null, ...pr.map(row),
+        cs.length ? el('div', { class: 'pickh' }, S.fromCountry) : null, ...cs.map(row), sp.length || pr.length || cs.length ? null : el('div', { class: 'empty-s' }, T.noPlace)].filter(Boolean));
+    }
+    btn.setAttribute('aria-haspopup', 'listbox'); btn.setAttribute('aria-expanded', 'false');
+    btn.addEventListener('click', () => { if (!pop.hidden) return close(); pop.hidden = false; btn.setAttribute('aria-expanded', 'true'); q.value = ''; draw(); q.focus({ preventScroll: true }); });
+    q.addEventListener('input', e => { e.stopPropagation(); draw(); });
+    q.addEventListener('keydown', e => { if (e.key === 'Escape') { close(); btn.focus(); } if (e.key === 'Enter') { e.preventDefault(); const first = $('.pickrow', list); if (first && q.value.trim()) first.click(); } });
+    const out = e => { if (!wrap.isConnected) return document.removeEventListener('click', out); if (!e.composedPath().includes(wrap)) close(); };
+    document.addEventListener('click', out);
+    return Object.assign(wrap, { shut: close });
+  }
+
+  /* ---------- 上架：寄往哪里、运费多少 ---------- */
+  function freightEditor(onchange) {
+    let tiers = [{ serves: ['CN'], postage: '0' }], ask = false;
+    const host = el('div', { class: 'gfreight', id: 'fw-freight' });
+    const set = () => { draw(); onchange(); };
+    function draw() {
+      const others = i => tiers.flatMap((t, k) => k === i ? [] : t.serves);
+      const other = el('select', { class: 'sel', id: 'f-elsewhere', onchange: e => { ask = e.target.value === 'ask'; onchange(); } }, el('option', { value: 'no' }, T.otherNo), el('option', { value: 'ask' }, T.otherAsk));
+      other.value = ask ? 'ask' : 'no';
+      host.replaceChildren(el('div', { class: 'lab' }, el('span', {}, T.frT)),
+        ...tiers.map((t, i) => {
+          const add = el('button', { type: 'button', class: 'gadd', id: 'f-serve' + i }, icon('plus', 13), T.addPlace);
+          const pay = el('input', { class: 'inp', id: 'f-post' + i, inputmode: 'decimal', value: t.postage, placeholder: T.postagePh, 'aria-label': T.postage, oninput: e => { t.postage = e.target.value.trim(); } });
+          return el('div', { class: 'gtier', 'data-tier': i },
+            el('div', { class: 'gplaces' }, t.serves.map(c => el('span', { class: 'gchip' }, placeWord(c), el('button', { type: 'button', 'aria-label': T.rmVal(placeWord(c)), html: ICON.x, onclick: () => { t.serves = t.serves.filter(x => x !== c); set(); } }))),
+              placeList({ id: 'f-serve' + i, value: () => t.serves, specials: ['CN', EVERY], multi: true, btn: add, onpick: v => {
+                t.serves = t.serves.includes(v) ? t.serves.filter(x => x !== v) : [...t.serves, v];
+                /* 一个地方只在一档里：在这一档选上，就从别的档里拿掉 */
+                tiers.forEach((x, k) => { if (k !== i) x.serves = x.serves.filter(c => c !== v); });
+                paintChips(i); onchange();
+              } })),
+            el('div', { class: 'gpost' }, el('span', {}, T.postage), el('div', { class: 'unit' }, pay, el('em', {}, 'USDC'))),
+            tiers.length > 1 ? el('button', { type: 'button', class: 'grm', 'aria-label': S.remove, html: ICON.x, onclick: () => { tiers.splice(i, 1); set(); } }) : null);
+        }),
+        el('div', { class: 'gfoot' }, tiers.length < 3 ? el('button', { type: 'button', class: 'linkbtn', id: 'f-addserve', onclick: () => { tiers.push({ serves: others(-1).includes(EVERY) ? [] : [EVERY], postage: '' }); set(); } }, '＋ ' + T.addTier) : el('span', {}),
+          el('label', { class: 'gother' }, el('span', {}, T.other), other)),
+        el('div', { class: 'err', 'data-for': 'freight2' }));
+    }
+    /* 列表开着时只重画各档的地区，不动列表 */
+    function paintChips() {
+      $$('.gtier', host).forEach((row, k) => { const box = $('.gplaces', row), pick = $('.picker', box); $$('.gchip', box).forEach(n => n.remove());
+        tiers[k].serves.forEach(c => pick.before(el('span', { class: 'gchip' }, placeWord(c), el('button', { type: 'button', 'aria-label': T.rmVal(placeWord(c)), html: ICON.x, onclick: () => { tiers[k].serves = tiers[k].serves.filter(x => x !== c); set(); } })))); });
+    }
+    draw();
+    return { el: host, get value() { return { tiers: tiers.map(t => ({ serves: t.serves.slice(), postage: t.postage })), ask }; },
+      set value(v) { tiers = v.tiers.length ? v.tiers.map(t => ({ serves: t.serves.slice(), postage: t.postage })) : [{ serves: ['CN'], postage: '0' }]; ask = !!v.ask; draw(); },
+      check() { const v = this.value, seen = new Set(); for (const t of v.tiers) { if (!t.serves.length) return T.eServe; if (!MONEY.test(t.postage)) return T.ePost; for (const c of t.serves) { if (seen.has(c)) return T.eTwice(placeWord(c)); seen.add(c); } } return null; } };
+  }
+
+  /* ---------- 上架：规格 ---------- */
+  function variantEditor(imgs, onchange) {
+    let opts = [], cells = {}, fresh = true;
+    const host = el('div', { class: 'gvar', id: 'fw-variants' }), grid = el('div', { class: 'ggrid' });
+    const key = vals => vals.join('\u0001');
+    const combos = () => { const ok = opts.filter(o => o.values.length); if (!ok.length) return []; let l = [[]]; ok.forEach(o => { l = l.flatMap(a => o.values.map(v => [...a, v])); }); return l; };
+    const cell = vals => cells[key(vals)] || (cells[key(vals)] = { price: '', stock: '', pic: null, on: true, at: null });
+    const set = () => { draw(); onchange(); };
+    function drawGrid() {
+      const l = combos();
+      if (!l.length) return grid.replaceChildren();
+      const inp = (c, k, ph, unit) => { const i = el('input', { class: 'inp', inputmode: k === 'price' ? 'decimal' : 'numeric', value: c[k], placeholder: ph, disabled: !c.on, 'aria-label': k === 'price' ? T.cPrice : T.cStock, 'data-k': k, oninput: e => { c[k] = e.target.value.trim(); } }); return unit ? el('div', { class: 'unit' }, i, el('em', {}, unit)) : i; };
+      const allIn = (k, ph) => { const i = el('input', { class: 'inp', inputmode: 'decimal', placeholder: ph, 'aria-label': `${T.fill} ${ph}`, 'data-fill': k }); i.addEventListener('input', e => { e.stopPropagation(); l.forEach(v => { if (cell(v).on) cell(v)[k] = i.value.trim(); }); $$(`[data-k="${k}"]`, grid).forEach(x => { if (!x.disabled) x.value = i.value.trim(); }); onchange(); }); return i; };
+      grid.replaceChildren(
+        el('div', { class: 'grow ghead' }, el('span', {}, T.cPic), el('span', {}, T.combo), el('span', {}, T.cPrice), el('span', {}, T.cStock), el('span', {}, T.cOn)),
+        l.length > 1 ? el('div', { class: 'grow gfill' }, el('span', {}), el('span', { class: 'faint' }, T.fill), allIn('price', T.fillP), allIn('stock', T.fillS), el('span', {})) : null,
+        ...l.map(v => { const c = cell(v), im = imgs[c.pic != null && c.pic < imgs.length ? c.pic : 0];
+          return el('div', { class: 'grow' + (c.on ? '' : ' off'), 'data-combo': v.join(' / ') },
+            el('button', { type: 'button', class: 'gpic', 'aria-label': `${T.picT} ${v.join(' / ')}`, disabled: !imgs.length, onclick: () => pickPic(c) }, im ? el('img', { src: im.url, alt: '' }) : icon('plus', 14)),
+            el('b', {}, v.join(' / ')), inp(c, 'price', '0', 'USDC'), inp(c, 'stock', T.stockPh),
+            el('label', { class: 'switch solo' }, el('input', { type: 'checkbox', role: 'switch', checked: c.on, 'aria-label': `${T.cOn} ${v.join(' / ')}`, onchange: e => { c.on = e.target.checked; drawGrid(); onchange(); } }), el('span', { class: 'knob', 'aria-hidden': 'true' }))); }));
+    }
+    function pickPic(c) {
+      const sh = sheetOf(T.picT, el('div', { class: 'gpics' }, imgs.map((im, i) => el('button', { type: 'button', class: (c.pic || 0) === i ? 'on' : '', onclick: () => { c.pic = i; sh.close(); drawGrid(); onchange(); } }, el('img', { src: im.url, alt: String(i + 1) })))));
+    }
+    function draw() {
+      host.replaceChildren(
+        ...opts.map((o, i) => {
+          const name = el('input', { class: 'inp gname', id: 'f-opt' + i, maxlength: 12, value: o.name, placeholder: T.optNamePh[i], 'aria-label': T.optName, oninput: e => { o.name = e.target.value.trim(); } });
+          const add = el('input', { class: 'inp gval', id: 'f-val' + i, maxlength: 24, placeholder: o.values.length ? T.optVal : T.optValPh[i], 'aria-label': T.optVal });
+          const put = again => { const vs = add.value.split(/[,，、|=]/).map(x => x.trim().slice(0, 24)).filter(Boolean).filter(v => !o.values.includes(v)).slice(0, 20 - o.values.length); add.value = ''; if (!vs.length) return; o.values.push(...new Set(vs)); set(); if (again) { const n = $('#f-val' + i, host); if (n) n.focus(); } };
+          add.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); put(true); } });
+          add.addEventListener('input', e => { e.stopPropagation(); if (/[,，、]/.test(add.value) && !e.isComposing) put(true); });
+          add.addEventListener('blur', () => put(false));
+          return el('div', { class: 'gopt' }, name, el('div', { class: 'gvals' }, o.values.map(v => el('span', { class: 'gchip' }, v, el('button', { type: 'button', 'aria-label': T.rmVal(v), html: ICON.x, onclick: () => { o.values = o.values.filter(x => x !== v); set(); } }))), o.values.length < 20 ? add : null),
+            el('button', { type: 'button', class: 'grm', 'aria-label': T.rmOpt, title: T.rmOpt, html: ICON.x, onclick: () => { opts.splice(i, 1); set(); } }));
+        }),
+        opts.length < 2 ? el('button', { type: 'button', class: 'linkbtn', id: 'f-addopt', onclick: () => { opts.push({ name: '', values: [] }); set(); $('#f-opt' + (opts.length - 1), host).focus(); } }, '＋ ' + T.addOpt) : null,
+        grid, el('div', { class: 'err', 'data-for': 'variants' }));
+      drawGrid();
+    }
+    draw();
+    return {
+      el: host, redraw: drawGrid, T,
+      get on() { return opts.length > 0; },
+      get value() { const rows = combos().map(v => Object.assign({ values: v, picks: v.map((x, i) => opts.filter(o => o.values.length)[i].values.indexOf(x) + 1) }, cell(v))); return { options: opts.filter(o => o.values.length).map(o => ({ name: o.name, values: o.values.slice() })), rows }; },
+      set value(v) { opts = v.options.map(o => ({ name: o.name, values: o.values.slice() })); cells = {}; v.rows.forEach(r => { cells[key(r.values)] = { price: r.price, stock: r.stock, pic: r.pic, on: r.on }; }); draw(); },
+      check(tiers) {
+        if (opts.some(o => !o.name || !o.values.length)) return T.eOpt;
+        if (opts.length === 2 && opts[0].name === opts[1].name) return T.eOpt;
+        if (opts.some(o => /[|=]/.test(o.name + o.values.join('')))) return T.eName;
+        const on = this.value.rows.filter(r => r.on);
+        if (!on.length) return T.eNoRow;
+        if (on.some(r => !(units(r.price) > 0n))) return T.eRow;
+        if (on.some(r => r.stock !== '' && !(/^[1-9]\d{0,5}$/.test(r.stock)))) return T.eStock;
+        if (on.length * tiers > 64) return T.eMany(on.length * tiers);
+        return null;
+      },
+    };
+  }
+
+  /* ---------- 数字商品：买家收到什么，写成交付说明里的几行 ---------- */
+  function digitalFields() {
+    const mk = (id, ph, area) => el(area ? 'textarea' : 'input', { class: area ? 'ta sm' : 'inp', id, placeholder: ph, maxlength: area ? 1500 : 200 });
+    const what = mk('f-what', T.dWhatPh, true), form = mk('f-form', T.dFormPh), lic = mk('f-lic', T.dLicPh);
+    const f = (l, x, k) => el('div', { class: 'field' }, el('label', { for: x.id }, l), x, k ? el('div', { class: 'err', 'data-for': k }) : null);
+    const host = el('div', { id: 'fw-digital', class: 'gdig' }, f(T.dT, what, 'what'), el('div', { class: 'grid2' }, f(T.dForm, form), f(T.dLic, lic)));
+    return { el: host, what, get text() { return [what, form, lic].map((x, i) => x.value.trim() ? T.dK[i] + x.value.trim() : null).filter(Boolean).join('\n'); },
+      /* 从交付说明读回：认得中英两种写法；认不出的整段放进「内容」 */
+      set text(t) {
+        const keys = [['内容：', 'Contents: '], ['格式：', 'Format: '], ['授权范围：', 'Licence: ']], got = ['', '', '']; let at = 0;
+        (t || '').split('\n').forEach(l => { const i = keys.findIndex(k => k.some(p => l.startsWith(p))); if (i >= 0) { at = i; got[i] = l.slice(keys[i].find(p => l.startsWith(p)).length); } else got[at] += (got[at] ? '\n' : '') + l; });
+        [what, form, lic].forEach((x, i) => { x.value = got[i].trim(); });
+      } };
+  }
+
+  /* ---------- 店铺条款 ---------- */
+  const termsText = (t, digital) => !t ? '' : [T.tHead, ...(digital ? [] : [T.lDays(t.days, t.freight), T.lFault(t.fault), t.keep ? T.lKeep(t.keep) : null, T.lAddr]), t.words || null].filter(Boolean).join('\n');
+  const HEADS = ['【店铺条款】', '[Shop terms]'];
+  /* 链上交付说明里卖家自己写的那一段：去掉 Eravon 写在开头的期限，去掉结尾的店铺条款 */
+  function ownNote(text) {
+    let s = (text || '').replace(/^[^\n]*内交付 · 交付后 [^\n]*内确认(\n\n|$)/, '');
+    for (const h of HEADS) { const i = s.lastIndexOf(h); if (i === 0 || (i > 0 && s[i - 1] === '\n')) s = s.slice(0, i); }
+    return s.trim();
+  }
+  function termsSheet(cur, done) {
+    const t = cur || { days: 7, freight: 'buyer', fault: 'seller', keep: null, words: '' };
+    const whoSel = (id, v) => { const s = el('select', { class: 'sel', id }, ['buyer', 'seller'].map(k => el('option', { value: k }, T.who[k]))); s.value = v; return s; };
+    const days = el('input', { class: 'inp', id: 't-days', inputmode: 'numeric', value: t.days }), fr = whoSel('t-freight', t.freight), fa = whoSel('t-fault', t.fault);
+    const keep = el('input', { class: 'inp', id: 't-keep', inputmode: 'decimal', value: t.keep || '', placeholder: T.keepPh }), words = el('textarea', { class: 'ta sm', id: 't-words', maxlength: 800, placeholder: T.wordsPh }); words.value = t.words || '';
+    const err = el('div', { class: 'err' }), view = el('pre', { class: 'gterms' });
+    const read = () => ({ days: +days.value.trim(), freight: fr.value, fault: fa.value, keep: keep.value.trim() || null, words: words.value.trim() });
+    const paint = () => { const v = read(); view.textContent = termsText(v, false); fr.closest('.f').hidden = !(v.days > 0); };
+    const put = async v => { go.disabled = true; try { A.session.account = await A.api('PUT', '/me/terms', { terms: v }); sh.close(); A.toast(S.saved); done(A.session.account.terms); } catch (e) { go.disabled = false; err.textContent = e.code === 'E_RATE' ? S.rate : S.netErr; err.classList.add('on'); } };
+    const go = el('button', { type: 'button', class: 'btn primary', id: 't-save', onclick: () => {
+      const v = read(), bad = !/^\d{1,2}$/.test(days.value.trim()) || v.days > 90 ? T.eDays : v.keep && (!MONEY.test(v.keep) || v.keep === '0') ? T.eKeep : null;
+      err.textContent = bad || ''; err.classList.toggle('on', !!bad); if (!bad) put(v);
+    } }, S.save);
+    const f = (l, x, unit) => el('div', { class: 'f' }, el('label', { for: x.id }, l), unit ? el('div', { class: 'unit' }, x, el('em', {}, unit)) : x);
+    const body = el('div', { class: 'form gtform' }, el('div', { class: 'grid2' }, f(T.days, days, T.daysU), f(T.wFreight, fr), f(T.wFault, fa), f(T.keep, keep, 'USDC')), f(T.words, words), view, err,
+      cur ? el('button', { type: 'button', class: 'linkbtn', id: 't-clear', onclick: () => put(null) }, T.tClear) : null);
+    body.addEventListener('input', paint); body.addEventListener('change', paint);
+    const sh = sheetOf(T.t, body, go); paint();
+    return sh;
+  }
+  /* 一块：现在的条款与「修改」；上架页与店铺设置共用 */
+  function termsBox(get, digital, onchange, into) {
+    const host = el('div', { class: 'gtbox', id: 'shopterms' });
+    const draw = () => { const t = get(); host.replaceChildren(el('div', { class: 'lab' }, el('span', {}, T.t), el('button', { type: 'button', class: 'linkbtn', id: 'editterms', onclick: () => A.needLogin(() => termsSheet(get(), () => { draw(); onchange && onchange(); })) }, t ? T.tEdit : T.tSet)),
+      t ? el('pre', { class: 'gterms' }, termsText(t, digital()).split('\n').slice(1).join('\n') || T.tNone) : el('p', { class: 'hint' }, T.tNone), into ? null : el('p', { class: 'hint' }, T.tHint)); };
+    draw(); return { el: host, draw };
+  }
+
+  /* ---------- 买家：选规格与收货地 ---------- */
+  const optOf = p => p.id.split('-')[0];
+  /* 目录里的一件商品拆成可买的几份；只有一种卖法的也按同一形状给出 */
+  const partsOf = it => it.parts && it.parts.length ? it.parts : null;
+  const needsPlace = it => { const l = (partsOf(it) || [it]).map(p => p.freight).filter(Boolean); if (!l.length) return false; const seen = new Set(l.map(f => f.serves.join(' ') + '|' + f.postage)); return seen.size > 1 || !l[0].serves.includes(EVERY); };
+  function chooser(it, start) {
+    const parts = partsOf(it), options = it.options || [], place = needsPlace(it);
+    const st = { picks: options.map(o => o.values.length === 1 ? 1 : 0), place: store.get('place', '') || '' };
+    if (start && parts) { const p = parts.find(x => x.id === start); if (p) st.picks = p.picks.slice(); }
+    const outOf = p => p.soldOut || A.optionLeft(it, optOf(p)) === 0;
+    /* 不看某一项时，其余各项选定下还有哪几份 */
+    const among = (skip, pick) => parts.filter(p => p.picks.every((v, i) => i === skip ? (pick ? v === pick : true) : !st.picks[i] || v === st.picks[i]));
+    function view() {
+      const need = st.picks.some(x => !x) ? 'option' : place && !st.place ? 'place' : null;
+      const pool = parts ? parts.filter(p => p.picks.every((v, i) => !st.picks[i] || v === st.picks[i])) : [Object.assign({ id: null, picks: [], listings: it.phases[0].listings, price: it.phases[0].price }, { freight: it.freight })];
+      let l = pool, refused = false;
+      if (place && st.place) { const best = Math.max(0, ...pool.map(p => p.freight ? fit(p.freight.serves, st.place) : 1)); l = best ? pool.filter(p => (p.freight ? fit(p.freight.serves, st.place) : 1) === best) : []; refused = !l.length && pool.length > 0; }
+      const from = l.length ? l : pool;
+      const p = from.slice().sort((a, b) => Number(a.price) - Number(b.price))[0] || null;
+      const left = !parts ? A.stockLeft(it) : p && !st.picks.some(x => !x) ? A.optionLeft(it, optOf(p)) : null;
+      return { part: p, id: p && p.id, need, refused, ask: it.elsewhere === 'ask', from: new Set(from.map(x => x.price)).size > 1, price: p ? p.price : it.price, freight: p && p.freight, listings: p ? p.listings : it.phases[0].listings, out: parts ? !!p && !st.picks.some(x => !x) && outOf(p) : A.soldOut(it), left, pic: p && p.pic, title: p && p.title };
+    }
+    const host = el('div', { class: 'gchoose', id: 'choose' }); let tell = () => { };
+    const placeBtn = el('button', { type: 'button', class: 'inp sel pick', id: 'c-place' });
+    const picker = place ? placeList({ id: 'c-place', value: () => st.place, btn: placeBtn, onpick: v => { st.place = v; store.set('place', v); go(); } }) : null;
+    const note = el('span', { class: 'gfnote' });
+    const rows = options.map((o, i) => el('div', { class: 'gline' }, el('span', { class: 'lb' }, o.name), el('div', { class: 'gopts', role: 'group', 'aria-label': o.name })));
+    if (options.length) host.append(...rows);
+    if (place) host.append(el('div', { class: 'gline' }, el('span', { class: 'lb' }, T.ships), el('div', { class: 'gplace' }, picker, note)));
+    function draw() {
+      const v = view();
+      options.forEach((o, i) => $('.gopts', rows[i]).replaceChildren(...o.values.map((x, k) => {
+        const l = among(i, k + 1), off = !l.length, out = !off && l.every(outOf);
+        return el('button', { type: 'button', class: 'gsel' + (st.picks[i] === k + 1 ? ' on' : '') + (off || out ? ' out' : ''), 'aria-pressed': st.picks[i] === k + 1, disabled: off || out, title: out ? S.soldOut : null, onclick: () => { st.picks[i] = st.picks[i] === k + 1 && o.values.length > 1 ? 0 : k + 1; go(); } }, x);
+      })));
+      if (place) {
+        placeBtn.textContent = st.place ? A.placeName(st.place) : T.pickPlace; placeBtn.classList.toggle('unset', !st.place);
+        note.textContent = !st.place ? '' : v.refused ? T.notThere : v.freight ? (v.freight.postage === '0' ? T.free : T.incl(num(v.freight.postage))) : ''; note.classList.toggle('no', v.refused);
+      }
+    }
+    function go() { draw(); tell(view()); }
+    draw();
+    return { el: host, any: options.length > 0 || place, view, place, on(f) { tell = f; }, focus() { const v = view(); const t = v.need === 'place' ? placeBtn : $('.gopts button:not(:disabled)', rows[st.picks.findIndex(x => !x)] || host); if (t) { t.scrollIntoView({ behavior: 'smooth', block: 'center' }); t.focus({ preventScroll: true }); host.classList.remove('call'); void host.offsetWidth; host.classList.add('call'); } } };
+  }
+  /* 寄往哪里、运费多少：商品页「交付」一节的几行 */
+  function freightRows(it) {
+    const seen = new Map(); (partsOf(it) || [it]).forEach(p => { if (p.freight) seen.set(p.freight.postage + '|' + p.freight.serves.join(' '), p.freight); });
+    return { list: [...seen.values()].map(f => [placesWord(f.serves, 6), f.postage === '0' ? T.free : `${num(f.postage)} USDC`]), other: seen.size && it.elsewhere ? (it.elsewhere === 'ask' ? T.otherAsk : T.otherNo) : null };
+  }
+
+  /* ---------- 商品包：Eravon 能直接导入的 eravon.goods.bundle/1 ---------- */
+  const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  /* 只存不压；文件名只用 ASCII，不带说明位 */
+  function zip(files) {
+    const enc = new TextEncoder(), parts = [], cent = []; let off = 0;
+    for (const f of files) {
+      const name = enc.encode(f.name), data = f.data, crc = crc32(data);
+      const lh = new DataView(new ArrayBuffer(30));
+      lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint32(14, crc, true); lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true); lh.setUint16(26, name.length, true);
+      parts.push(new Uint8Array(lh.buffer), name, data);
+      const ch = new DataView(new ArrayBuffer(46));
+      ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true);
+      ch.setUint32(16, crc, true); ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true); ch.setUint16(28, name.length, true); ch.setUint32(42, off, true);
+      cent.push(new Uint8Array(ch.buffer), name);
+      off += 30 + name.length + data.length;
+    }
+    const csize = cent.reduce((a, b) => a + b.length, 0), end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, csize, true); end.setUint32(16, off, true);
+    return new Blob([...parts, ...cent, new Uint8Array(end.buffer)], { type: 'application/zip' });
+  }
+  /* 规范写法：成员按字节序、无空格、整数 */
+  const canon = o => JSON.stringify(o, (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a < b ? -1 : 1)) : v);
+  const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+  const PACK = 16;
+  /* 几份草稿装成几个包：一个包至多 16 份 */
+  async function bundles({ drafts, files, chains }) {
+    const CAT = A.CAT, origin = A.CONF.siteOrigin || location.origin, url = /^https:\/\//.test(origin) ? origin : 'https://akhuzanmarket.xyz', out = [];
+    for (let i = 0; i < drafts.length; i += PACK) {
+      const doc = { v: 'eravon.goods.bundle/1', from: { name: EN ? 'Akhuzan Market' : '圣山市场', url }, chains: chains.slice().sort((a, b) => a - b), token: 'USDC',
+        candidates: [{ kind: 'guild', address: CAT.guild.address.toLowerCase(), label: (EN ? CAT.guild.nameEn : CAT.guild.name).slice(0, 40) }],
+        drafts: drafts.slice(i, i + PACK), files: files.map(f => ({ path: 'images/' + f.name, sha256: f.sha, bytes: f.data.length })) };
+      const json = new TextEncoder().encode(canon(doc)), print = hex(await crypto.subtle.digest('SHA-256', json));
+      out.push({ name: `akhuzan-${print.slice(0, 8)}.zip`, print, blob: zip([{ name: 'bundle.json', data: json }, ...files.map(f => ({ name: 'images/' + f.name, data: f.data }))]) });
+    }
+    return out;
+  }
+  /* 一份草稿的第一行：名称、规格、含运费 */
+  const partTitle = (title, values, postage) => title + (values.length ? ' · ' + values.join(' / ') : '') + (postage !== '0' ? (EN ? ` · incl. freight ${postage} USDC` : ` · 含运费 ${postage} USDC`) : '');
+
+  A.gd = { T, MONEY, units, usdc, plus, EVERY, placeWord, placesWord, fit, placeList, freightEditor, variantEditor, digitalFields, termsText, termsSheet, termsBox, ownNote, partsOf, optOf, chooser, freightRows, needsPlace, bundles, partTitle, PACK };
+})();

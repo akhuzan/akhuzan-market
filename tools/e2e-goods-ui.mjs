@@ -1,0 +1,117 @@
+#!/usr/bin/env node
+// 验收：卖家自己的商品，从界面走到底。环境由 tools/buying-env.mjs 起（本机模拟链加一台临时服务器），不联网。
+//
+//   node tools/e2e-goods-ui.mjs [--bin <akhuzan-market>] [--shots <存截图的目录>] [--zips <存商品包的目录>]
+//
+// 卖家：店铺条款 → 上架（两组规格、两档运费）→ 商品包 → 发布、核对、审核
+// 买家：选规格与收货地，价格、库存与付款链接随之变化；不寄的地方可先询价；浏览器直接读链核对
+// 卖家：改价不重新审核；改说明要；复制一件；续期；按规格改库存
+// 数字商品：交付内容、按小时的期限，付款后引导去消息
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { start, REPO, SELLER } from './buying-env.mjs';
+import { browser, step, ok } from './ui-tab.mjs';
+
+const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
+const J = JSON.stringify, sleep = ms => new Promise(r => setTimeout(r, ms)), ZIPS = arg('--zips');
+const env = await start({ port: 20000 + process.pid % 20000, bin: arg('--bin', join(REPO, 'target/debug/akhuzan-market')) }), SITE = env.site, { chain } = env;
+const { tab, kill } = browser(SITE, arg('--shots'));
+const keep = (l, name) => { if (ZIPS) { mkdirSync(ZIPS, { recursive: true }); l.forEach((p, i) => writeFileSync(join(ZIPS, `${name}-${i + 1}.zip`), p.zip)); } return l.flatMap(p => p.doc.drafts); };
+let code = 1;
+try {
+  const A = await tab(), B = await tab();
+  await A.signUp({ nickname: '南山杂货' }); await B.signUp({ buyerNickname: '旅人' });
+  await A.api('PUT', '/me/sellers/' + SELLER);
+  const pending = () => env.cli('review', 'list', '--status', 'pending', '--json').split('\n').filter(Boolean).map(l => JSON.parse(l));
+  const pass = async id => { for (let i = 0; i < 80; i++) { const p = pending().find(x => x.item === id); if (p) return env.cli('review', 'pass', p.key); await sleep(150); } throw new Error('没有待审 ' + id); };
+  const catalog = (what, f) => A.until(what, `fetch('/data/catalog.json', { cache: 'no-store' }).then(r => r.json()).then(c => { const it = c.items; return ${f}; })`, 25);
+
+  const priced = async (want, m) => { const got = (await B.text('#ipr')).replace(/\s+/g, ' ').replace(' USDC', 'USDC').trim(); ok(got === want, `${m}（${got}）`); };
+
+  step('店铺条款：填一次，写进之后发布的每件商品');
+  await A.go('/seller-shop.html', `!!document.querySelector('#shopterms')`); await A.has('#shopterms', '尚未填写店铺条款');
+  await A.click('#editterms'); await A.set({ '#t-days': '99' }); await A.click('#t-save'); await A.has('.sheet .err.on', '天数为 0 至 90');
+  await A.set({ '#t-days': '7', '#t-freight': 'buyer', '#t-fault': 'seller', '#t-keep': '20', '#t-words': '保修一年，凭订单号联系。' }); await A.has('.sheet .gterms', '签收后 7 天内可无理由退货');
+  await A.shot('s1-terms'); await A.shot('s1-terms', 375, 760); await A.click('#t-save'); await A.has('#shopterms', '低于 20 USDC 的商品不用寄回');
+
+  step('上架：两组规格、两档运费，填错的各说各的');
+  await A.go('/sell.html', `!!document.querySelector('#fw-variants') && !!document.querySelector('#shopterms')`);
+  await A.addImages(['#2b2f33', '#e9e4da']);
+  await A.set({ '#f-name': '帆布鞋', '#f-cat': 'apparel/shoes', '#f-desc': '鞋面为 12 安帆布，尺码偏大半码。', '#f-del': '顺丰发货，交付时提供运单号。' });
+  await A.click('#f-from'); await A.ev(`document.querySelector('.pickrow[data-v=CN-GD]').click()`);
+  await A.click('#f-addopt'); await A.click('#dl'); await A.has('[data-for=variants]', '请填写规格名');
+  const vals = async (i, name, l) => { await A.set({ ['#f-opt' + i]: name }); for (const v of l) await A.ev(`(() => { const x = document.getElementById('f-val${i}'); x.value = ${J(v)}; x.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); })()`); };
+  await vals(0, '颜色', ['黑色', '米白']); await A.click('#f-addopt'); await vals(1, '尺码', ['41', '42']);
+  ok(await A.ev(`document.querySelectorAll('[data-combo]').length`) === 4, '四个组合'); ok(await A.ev(`document.querySelector('#f-price').closest('.field').hidden`), '有规格时不再另填价格');
+  await A.click('#dl'); await A.has('[data-for=variants]', '大于 0 的价格');
+  await A.set({ '[data-fill=price]': '30', '[data-fill=stock]': '5' }); await A.set({ '[data-combo="米白 / 41"] [data-k=price]': '28.5' });
+  await A.ev(`document.querySelector('[data-combo="米白 / 42"] input[role=switch]').click()`);
+  await A.ev(`document.querySelector('[data-combo="米白 / 41"] .gpic').click()`); await A.ev(`document.querySelectorAll('.gpics button')[1].click()`);
+  await A.click('#f-addserve'); ok((await A.text('[data-tier="1"] .gplaces')).includes('其余所有地区'), '第二档默认其余所有地区'); await A.click('#dl'); await A.has('[data-for=freight2]', '请填写每一档的运费');
+  await A.ev(`document.querySelector('[data-tier="1"] .gchip button').click()`); await A.click('#dl'); await A.has('[data-for=freight2]', '请为每一档选择寄往的地区');
+  await A.click('#f-serve1'); for (const c of ['HK', 'JP', 'KR']) await A.ev(`document.querySelector('.pickpop:not([hidden]) .pickrow[data-v=${c}]').click()`);
+  await A.ev(`document.body.click()`); await A.set({ '#f-post1': '6', '#f-elsewhere': 'ask' });
+  await A.shot('s2-sell'); await A.shot('s2-sell', 375, 760);
+  const l1 = keep(await A.packs(), 'variants');
+  ok(l1.length === 6 && l1[0].name === '帆布鞋 · 黑色 / 41' && l1[5].name === '帆布鞋 · 米白 / 41 · 含运费 6 USDC' && l1[5].price === '34.5', '三个组合乘两档运费，六份草稿，运费已算进价格');
+  ok(l1.every(d => d.deliveryNote.includes('【店铺条款】') && d.deliveryNote.startsWith('顺丰发货') && d.maxOrders === 5 && d.buyerMayOpen === false), '条款写进每一份，库存写成限单');
+  ok(/title 帆布鞋\noption 颜色=黑色\|米白\noption 尺码=41\|42\npart 2.1-2\nparts 1.1-1 1.2-1 2.1-1 1.1-2 1.2-2 2.1-2\npic 2\nserves HK JP KR\npostage 6\nelsewhere ask\nlimit 5\n/.test(l1[5].description), '标记块写明是哪一份');
+  const p1 = l1.map(d => chain.publish(d)); await A.has('.pubwatch', '6/6', 25); await A.has('.pubwatch', '6 条均与商品包一致', 25); await A.shot('s3-watch');
+  const id = await A.until('商品号', `fetch('/api/seller/${SELLER}/listings').then(r => r.json()).then(l => l[0] && l[0].item)`);
+  await pass(id); await catalog('进目录', `it.some(i => i.id === ${J(id)} && i.parts.length === 6)`); ok(!pending().length, '六条只审一次'); await A.has('.pubwatch', '已上架', 25);
+
+  step('买家：选规格与收货地，价格与付款键随之变化');
+  await B.go('/item.html?id=' + id, `!!document.querySelector('#choose')`);
+  await priced('28.5USDC 起', '没选全时写最低价起'); await B.has('.payslot', '选择规格'); await B.shot('b1-item');
+  const pick = t => B.ev(`[...document.querySelectorAll('.gsel')].find(b => b.textContent === ${J(t)}).click()`);
+  await pick('米白'); ok(await B.ev(`[...document.querySelectorAll('.gsel')].find(b => b.textContent === '42').disabled`), '没有出售的组合选不了');
+  await pick('41'); await B.has('.payslot', '选择收货地'); await B.click('#c-place'); await B.ev(`document.querySelector('.pickpop:not([hidden]) .pickrow[data-v="CN-ZJ"]').click()`);
+  await priced('28.5USDC', '寄往浙江：包邮'); await B.has('.gfnote', '包邮');
+  const href = () => B.ev(`(document.querySelector('.payslot a') || {}).href || ''`), h1 = await href(); ok(h1.startsWith('eravon://'), '付款键是这一份的链接');
+  await B.click('#c-place'); await B.ev(`document.querySelector('.pickpop:not([hidden]) .pickrow[data-v=JP]').click()`);
+  await priced('34.5USDC', '寄往日本：含运费'); ok((await href()) !== h1, '换成另一条链接'); await B.has('.gfnote', '含运费 6 USDC');
+  await B.has('.payslot', '付款'); await B.shot('b2-chosen'); await B.shot('b2-chosen', 375, 760);
+  await B.ev(`[...document.querySelectorAll('#chain h2 button')][0].click()`); await B.until('核对', `document.querySelectorAll('.vrow.ok').length === 9 && !document.querySelector('.vrow.bad')`, 15).catch(async e => { console.error(await B.text('.vout')); throw e; }); ok(true, '浏览器直接读链，九项都相符');
+  await B.click('#c-place'); await B.ev(`document.querySelector('.pickpop:not([hidden]) .pickrow[data-v=BR]').click()`); await B.has('.payslot', '询问能否寄送'); ok(!(await href()), '不寄的地方没有付款键');
+
+  step('卖出一件：只扣这一种规格的库存');
+  const o = chain.open(p1[5]); await catalog('订单计入', `it.find(i => i.id === ${J(id)}).opened === 1`);
+  await B.go('/item.html?id=' + id, `!!document.querySelector('#choose')`); await pick('米白'); await pick('41'); await B.has('#leftrow', '4'); await pick('黑色'); await B.has('#leftrow', '5'); ok(true, '米白 41 剩 4 件，黑色 41 仍是 5 件');
+
+  step('改价：带出原内容，不用重新审核；改说明要');
+  await A.go('/seller.html', `!!document.querySelector('.goodsr')`); await A.shot('s4-goods'); await A.shot('s4-goods', 375, 760);
+  await A.go('/sell.html?edit=' + id, `document.querySelectorAll('#drop .thumb').length === 2`); ok((await A.text('.pagehead h1')) === '修改商品', '修改');
+  ok(await A.ev(`document.querySelector('[data-combo="米白 / 41"] [data-k=price]').value + '|' + document.querySelector('[data-combo="米白 / 41"] [data-k=stock]').value + '|' + document.querySelector('#f-del').value + '|' + document.querySelector('#f-post1').value + '|' + document.querySelector('[data-combo="米白 / 42"] input[role=switch]').checked`) === '28.5|4|顺丰发货，交付时提供运单号。|6|false', '价格、余量、说明、运费都带出来');
+  await A.has('#f-again', '无需重新审核'); await A.set({ '[data-combo="米白 / 41"] [data-k=price]': '25' }); await A.has('#f-again', '无需重新审核');
+  await A.set({ '#f-desc': '鞋面为 12 安帆布，尺码偏大一码。' }); await A.has('#f-again', '需重新审核'); await A.set({ '#f-desc': '鞋面为 12 安帆布，尺码偏大半码。' });
+  await A.shot('s5-edit'); const l2 = keep(await A.packs(), 'edited'); ok(/item [a-z0-9]{10}\n/.exec(l2[0].description)[0] === /item [a-z0-9]{10}\n/.exec(l1[0].description)[0] && l2[2].price === '25' && /limit 5\n/.test(l2[2].description) && l2[2].maxOrders === 4, '商品号不变；限单数是已卖一件加还能卖四件');
+  l2.forEach(d => chain.publish(d)); await catalog('新价', `it.find(i => i.id === ${J(id)}).price === '25'`); ok(!pending().length, '没有新的待审'); await A.has('.pubwatch', '已上架', 25);
+
+  step('按规格改库存');
+  await A.go('/seller.html', `!!document.querySelector('.goodsr')`); await A.click('[data-stock]'); ok(await A.ev(`document.querySelectorAll('.stkrows label').length`) === 3, '三种规格各一格'); await A.shot('s6-stock');
+  await A.set({ '#st-left-1\\.1': '0' }); await A.click('#st-ok'); await A.click('#st-save'); await A.until('存好', `!document.querySelector('.sheet')`); await A.until('stock.json', `fetch('/data/stock.json', { cache: 'no-store' }).then(r => r.json()).then(s => s.stock[${J(id + '#1.1')}] && s.stock[${J(id + '#1.1')}].left === 0)`);
+  await B.go('/item.html?id=' + id, `!!document.querySelector('#choose')`); await pick('41'); ok(await B.ev(`[...document.querySelectorAll('.gsel')].find(b => b.textContent === '黑色').disabled`), '黑色 41 无货，选不了');
+
+  step('复制一件：另取商品号；只有一种卖法的商品');
+  await A.go('/sell.html?copy=' + id, `document.querySelectorAll('#drop .thumb').length === 2`); await A.ev(`document.querySelectorAll('.gopt .grm')[1].click()`); await A.ev(`document.querySelectorAll('.gopt .grm')[0].click()`); await A.ev(`document.querySelectorAll('.gtier .grm')[1].click()`);
+  await A.set({ '#f-name': '帆布包', '#f-price': '12', '#f-limit': '3' }); const l3 = keep(await A.packs(), 'plain'); ok(l3.length === 1 && l3[0].name === '帆布包' && !/\npart /.test(l3[0].description) && /serves CN\n/.test(l3[0].description), '一份草稿，不写规格');
+  chain.publish(l3[0], { days: 5 }); await A.has('.pubwatch', '核对无误', 25);
+  const id2 = await A.until('第二件', `fetch('/api/seller/${SELLER}/listings').then(r => r.json()).then(l => (l.find(x => x.title === '帆布包') || {}).item)`); await pass(id2); await catalog('第二件进目录', `it.some(i => i.id === ${J(id2)})`);
+
+  step('快到期的：提示续期，带出原内容，不用重新审核');
+  await A.go('/seller.html', `!!document.querySelector('[data-goods=${J(id2)}]')`); await A.has(`[data-goods=${J(id2)}]`, '天后到期'); await A.has(`[data-goods=${J(id2)}]`, '续期');
+  await A.go('/sell.html?renew=' + id2, `document.querySelectorAll('#drop .thumb').length === 2`); await A.has('#f-again', '无需重新审核'); const l4 = await A.packs(); chain.publish(l4[0].doc.drafts[0]); await catalog('续上', `Date.parse(it.find(i => i.id === ${J(id2)}).phases[0].listings[0].expiry) > Date.now() + 60 * 864e5`); ok(!pending().length, '续期没有新的待审');
+
+  step('数字商品：写明收到什么，按小时交付，没有收货地');
+  await A.go('/sell.html', `!!document.querySelector('#fw-variants')`); await A.ev(`document.querySelector('input[name=how][value=digital]').click()`); ok(await A.ev(`document.querySelector('#f-freightslot').hidden && document.querySelector('#fw-from').hidden && !document.querySelector('#fw-digital').hidden`), '不问发货地与运费');
+  await A.addImages(['#345678']); await A.set({ '#f-name': '水彩笔刷', '#f-cat': 'digital/design', '#f-desc': '三组水彩笔刷。', '#f-price': '9', '#f-dd': '6' }); await A.click('#dl'); await A.has('[data-for=what]', '请写明买家会收到什么');
+  await A.set({ '#f-what': '3 组笔刷，共 48 支', '#f-form': 'ABR、ZIP', '#f-lic': '可商用，不得转售' }); await A.shot('s7-digital'); await A.shot('s7-digital', 375, 760);
+  const [d5] = keep(await A.packs(), 'digital'); ok(d5.t1h === '6' && d5.t1 === '0' && d5.deliveryNote.startsWith('内容：3 组笔刷') && !d5.deliveryNote.includes('退货') && d5.deliveryNote.includes('保修一年') && /delivery digital\n/.test(d5.description), '六小时内交付；只带条款里自己写的那段');
+  chain.publish(d5); await A.has('.pubwatch', '核对无误', 25); const id3 = await A.until('第三件', `fetch('/api/seller/${SELLER}/listings').then(r => r.json()).then(l => (l.find(x => x.title === '水彩笔刷') || {}).item)`); await pass(id3); await catalog('第三件进目录', `it.some(i => i.id === ${J(id3)})`);
+  await B.go('/item.html?id=' + id3, `!!document.querySelector('.payslot a')`); ok(!(await B.text('.info')).includes('寄往') && (await B.text('.info')).includes('6 小时'), '商品页写 6 小时交付，不问收货地'); await B.shot('b3-digital');
+
+  step('英文与窄屏');
+  await B.go('/en/item.html?id=' + id, `!!document.querySelector('#choose')`); await B.has('.payslot', 'Choose a variant'); await A.go('/en/sell.html?edit=' + id, `document.querySelectorAll('#drop .thumb').length === 2`); await A.has('#f-again', 'No new review'); await A.shot('e1-sell-en', 375, 760);
+  for (const w of [375, 1280]) { await A.cdp('Emulation.setDeviceMetricsOverride', { width: w, height: 900, deviceScaleFactor: 1, mobile: w < 500 }); ok(await A.ev(`document.documentElement.scrollWidth <= innerWidth`), `${w} 宽不出横滚`); }
+  ok(!A.errs.length && !B.errs.length, '页面没有报错 ' + [...A.errs, ...B.errs].join('\n')); code = 0; console.log('全检通过');
+} catch (e) { console.error(String(e && e.stack || e)); } finally { kill(); env.stop(); process.exit(code); }

@@ -204,7 +204,8 @@ pub fn reply(c: &Connection, account: &str, quoted: &HashMap<&str, i64>, now: i6
     let mut st = c.prepare_cached(
         "SELECT r.number, r.created_at, (SELECT MIN(m.created_at) FROM messages m
                                           WHERE m.conversation = r.conversation AND m.id > r.message AND m.sender = r.agent)
-         FROM requests r WHERE r.agent = ? AND r.created_at > ?",
+         FROM requests r WHERE r.agent = ? AND r.created_at > ?
+           AND NOT EXISTS (SELECT 1 FROM messages o WHERE o.id = r.message AND o.sender = r.agent)",
     )?;
     let rows: Vec<(String, i64, Option<i64>)> = st
         .query_map(params![account, now - REPLY_WINDOW], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?

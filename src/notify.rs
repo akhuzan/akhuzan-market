@@ -41,9 +41,16 @@ const CONFIRM_DUE: i64 = 86_400;
 /// One reminder per conversation in this many seconds.
 const MESSAGE_GAP: i64 = 60;
 
+/// The kinds an account can turn off one by one; the rest are about its own orders and
+/// messages. A shop it follows has something new; something it saved is cheaper or back in
+/// stock; its own item is about to expire.
+pub const KINDS: [&str; 4] = ["shop-new", "price-drop", "restock", "expiring"];
+/// A shop hears of an item running out this many seconds before, and once more a day before.
+const EXPIRY_DUE: [i64; 2] = [86_400, 7 * 86_400];
+
 pub fn routes() -> Router<Arc<App>> {
     Router::new()
-        .route("/me/notify", get(status))
+        .route("/me/notify", get(status).put(choose))
         .route("/me/notify/test", post(test))
         .route("/me/push", post(subscribe).delete(unsubscribe))
         .route("/me/telegram", post(link).delete(unlink))
@@ -67,6 +74,14 @@ fn has_channel(c: &Connection, account: &str) -> rusqlite::Result<bool> {
 pub fn queue(c: &Connection, key: &str, account: &str, kind: &str, link: &str, now: i64) -> rusqlite::Result<bool> {
     if !has_channel(c, account)? {
         return Ok(false);
+    }
+    if KINDS.contains(&kind) {
+        let off: bool = c.query_row("SELECT EXISTS (SELECT 1 FROM notes_off WHERE account = ? AND kind = ?)", [account, kind], |r| {
+            r.get(0)
+        })?;
+        if off {
+            return Ok(false);
+        }
     }
     Ok(c.execute(
         "INSERT OR IGNORE INTO notes (key, account, kind, link, at) VALUES (?,?,?,?,?)",
@@ -100,8 +115,8 @@ fn since(c: &Connection, account: &str) -> rusqlite::Result<Option<i64>> {
 /// What the market's pass over the chains has to tell: quotes that reached the chain, orders
 /// that opened, reviews decided. Each once, and only what happened after the account turned
 /// reminders on.
-pub fn from_snapshot(c: &Connection, snap: &Snapshot, now: i64) -> Result<usize> {
-    let mut n = 0;
+pub fn from_snapshot(app: &App, c: &Connection, snap: &Snapshot, now: i64) -> Result<usize> {
+    let mut n = of_items(app, c, snap, now)?;
     let mut cache: std::collections::HashMap<String, Option<i64>> = std::collections::HashMap::new();
     let mut news = |account: &str, at: i64| -> rusqlite::Result<bool> {
         if !cache.contains_key(account) {
@@ -230,6 +245,91 @@ pub fn from_snapshot(c: &Connection, snap: &Snapshot, now: i64) -> Result<usize>
     Ok(n)
 }
 
+/// What the catalog has to tell: to buyers, a followed shop's new item and a saved one that got
+/// cheaper or came back in stock, each kind at most once a day from one shop; to shops, their
+/// items about to expire.
+fn of_items(app: &App, c: &Connection, snap: &Snapshot, now: i64) -> Result<usize> {
+    let mut n = 0;
+    let stock = crate::stock::stock_json(c)?;
+    let known: std::collections::HashMap<String, (String, bool)> = c
+        .prepare("SELECT item, price, out FROM item_watch")?
+        .query_map([], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?))))?
+        .collect::<rusqlite::Result<_>>()?;
+    // (kind, item, seller)
+    let mut events: Vec<(&str, String, String)> = Vec::new();
+    for it in snap.catalog["items"].as_array().map(Vec::as_slice).unwrap_or(&[]) {
+        let (Some(id), Some(seller), Some(price)) = (it["id"].as_str(), it["seller"].as_str(), it["price"].as_str()) else {
+            continue;
+        };
+        let out = crate::stock::sold_out(it, &stock);
+        match known.get(id) {
+            None => events.push(("shop-new", id.into(), seller.into())),
+            Some((was, was_out)) => {
+                if price.parse::<f64>().unwrap_or(0.0) < was.parse::<f64>().unwrap_or(0.0) {
+                    events.push(("price-drop", id.into(), seller.into()));
+                }
+                if *was_out && !out {
+                    events.push(("restock", id.into(), seller.into()));
+                }
+                if was == price && *was_out == out {
+                    continue;
+                }
+            }
+        }
+        c.execute(
+            "INSERT INTO item_watch (item, price, out) VALUES (?1, ?2, ?3) ON CONFLICT(item) DO UPDATE SET price = excluded.price, out = excluded.out",
+            params![id, price, out],
+        )?;
+    }
+    // The first look at a catalog has nothing to compare with: none of it is news.
+    if known.is_empty() {
+        events.clear();
+    }
+    if !events.is_empty() {
+        let accounts: Vec<String> = c
+            .prepare("SELECT account FROM push_subs UNION SELECT account FROM telegram_links")?
+            .query_map([], |r| r.get(0))?
+            .collect::<rusqlite::Result<_>>()?;
+        for a in accounts {
+            let Ok((fav, follow)) = crate::records::wanted(app, c, &a) else { continue };
+            for (kind, id, seller) in &events {
+                let wants = match *kind {
+                    "shop-new" => follow.contains(seller),
+                    _ => fav.contains(id),
+                };
+                if wants && !crate::accounts::bound(c, &a, seller)? {
+                    let key = format!("w:{kind}:{a}:{seller}:{}", now / 86_400);
+                    n += queue(c, &key, &a, kind, &format!("item.html?id={id}"), now)? as usize;
+                }
+            }
+        }
+    }
+    // Postings on sale that stop taking orders soon; an item is told once at each mark, by the
+    // first of its postings to run out.
+    let mut ends: std::collections::BTreeMap<(&str, &str), i64> = std::collections::BTreeMap::new();
+    for v in snap
+        .postings
+        .iter()
+        .filter(|v| v.on_sale && !v.stopped && v.quote.is_none() && v.result == "pass")
+    {
+        if let (Some(a), Some(id)) = (v.account.as_deref(), v.item.as_deref()) {
+            let e = ends.entry((a, id)).or_insert(v.expiry);
+            *e = (*e).min(v.expiry);
+        }
+    }
+    for ((a, id), end) in ends {
+        let left = end - now;
+        let Some(mark) = EXPIRY_DUE.iter().find(|d| (1..=**d).contains(&left)) else {
+            continue;
+        };
+        let seller = snap.records.iter().find(|r| r.id == id).map(|r| r.l.seller.as_str()).unwrap_or_default();
+        if crate::accounts::bound(c, a, seller)? {
+            n += queue(c, &format!("x:{id}:{end}:{mark}"), a, "expiring", "seller.html", now)? as usize;
+        }
+    }
+    Ok(n)
+}
+
 /// The words of a reminder: (title, body).
 pub fn words(kind: &str, en: bool) -> (&'static str, &'static str) {
     let body = match (kind, en) {
@@ -291,6 +391,14 @@ pub fn words(kind: &str, en: bool) -> (&'static str, &'static str) {
         ("buy-lapsed", true) => "The judge did not rule in time · the order is closed",
         ("order-lapsed", false) => "判官逾期未裁决 · 订单结案",
         ("order-lapsed", true) => "The judge did not rule in time · the order is closed",
+        ("shop-new", false) => "关注的店铺上新",
+        ("shop-new", true) => "A shop you follow has a new item",
+        ("price-drop", false) => "收藏的商品降价了",
+        ("price-drop", true) => "An item you saved costs less now",
+        ("restock", false) => "收藏的商品已补货",
+        ("restock", true) => "An item you saved is back in stock",
+        ("expiring", false) => "有商品即将到期，请续期",
+        ("expiring", true) => "An item of yours is about to expire: renew it",
         ("listed", false) => "商品已通过审核",
         ("listed", true) => "Your item passed review",
         ("rejected", false) => "商品未通过审核",
@@ -313,7 +421,7 @@ fn path_of(link: &str, en: bool) -> String {
 
 async fn status(State(app): State<Arc<App>>, auth: Auth) -> ApiResult<Json<Value>> {
     let account = auth.address.clone();
-    let (devices, linked) = app
+    let (devices, linked, off) = app
         .store
         .read(move |c| {
             let devices: i64 = c.query_row("SELECT COUNT(*) FROM push_subs WHERE account = ?", [&account], |r| r.get(0))?;
@@ -321,13 +429,44 @@ async fn status(State(app): State<Arc<App>>, auth: Auth) -> ApiResult<Json<Value
                 .query_row("SELECT 1 FROM telegram_links WHERE account = ?", [&account], |_| Ok(()))
                 .optional()?
                 .is_some();
-            Ok::<_, ApiError>((devices, linked))
+            let off: Vec<String> = c
+                .prepare("SELECT kind FROM notes_off WHERE account = ? ORDER BY kind")?
+                .query_map([&account], |r| r.get(0))?
+                .collect::<rusqlite::Result<_>>()?;
+            Ok::<_, ApiError>((devices, linked, off))
         })
         .await?;
     Ok(Json(json!({
+        "kinds": KINDS, "off": off,
         "push": {"key": vapid(&app).public, "devices": devices},
         "telegram": app.cfg.notify.telegram.as_ref().map(|t| json!({"bot": t.bot, "linked": linked})),
     })))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ChooseReq {
+    /// The kinds the account does not want, all of them.
+    off: Vec<String>,
+}
+
+async fn choose(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody<ChooseReq>) -> ApiResult<Json<Value>> {
+    if req.off.iter().any(|k| !KINDS.contains(&k.as_str())) {
+        return Err(ApiError::form(format!("off lists kinds of {}", KINDS.join(", "))));
+    }
+    let account = auth.address.clone();
+    app.store
+        .write(move |c| {
+            let tx = c.transaction()?;
+            tx.execute("DELETE FROM notes_off WHERE account = ?", [&account])?;
+            for k in &req.off {
+                tx.execute("INSERT OR IGNORE INTO notes_off (account, kind) VALUES (?,?)", params![account, k])?;
+            }
+            tx.commit()?;
+            Ok::<_, ApiError>(())
+        })
+        .await?;
+    status(State(app), auth).await
 }
 
 fn lang_of(s: &str) -> ApiResult<&'static str> {
@@ -452,7 +591,7 @@ async fn test(State(app): State<Arc<App>>, auth: Auth) -> ApiResult<Json<Value>>
 
 /// Everything an account left here goes with the account.
 pub fn forget(c: &Connection, account: &str) -> rusqlite::Result<()> {
-    for t in ["push_subs", "telegram_links", "telegram_codes", "notes"] {
+    for t in ["push_subs", "telegram_links", "telegram_codes", "notes", "notes_off"] {
         c.execute(&format!("DELETE FROM {t} WHERE account = ?"), [account])?;
     }
     Ok(())

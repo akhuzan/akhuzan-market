@@ -92,6 +92,12 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/me/follow/{address}", put(add_follow).delete(remove_follow))
 }
 
+/// What an account saved and which shops it follows, for its reminders (spec §5.6).
+pub fn wanted(app: &App, c: &Connection, account: &str) -> ApiResult<(Vec<String>, Vec<String>)> {
+    let r = load_row(app, c, account)?;
+    Ok((r.fav, r.follow))
+}
+
 fn load_row(app: &App, c: &Connection, account: &str) -> ApiResult<Records> {
     let row: Option<(Vec<u8>, Vec<u8>)> = c
         .query_row("SELECT nonce, body FROM records WHERE account = ?", [account], |r| Ok((r.get(0)?, r.get(1)?)))

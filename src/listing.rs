@@ -1055,7 +1055,7 @@ fn part_of<'a>(get: &impl Fn(&str) -> Option<&'a str>, options: &[&str], first: 
         };
     };
     let words = |v: &str, max: usize| !v.is_empty() && v == v.trim() && v.chars().count() <= max && !v.contains(['|', '=']);
-    let title = get("title").filter(|t| words(t, 60)).ok_or(BlockFault::Invalid)?;
+    let title = get("title").filter(|t| *t == t.trim() && t.chars().count() <= 60).ok_or(BlockFault::Invalid)?;
     let mut opts: Vec<(String, Vec<String>)> = Vec::new();
     for o in options {
         let (name, values) = o.split_once('=').ok_or(BlockFault::Invalid)?;

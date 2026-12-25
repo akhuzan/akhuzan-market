@@ -595,6 +595,10 @@ impl Srv {
             .unwrap();
         (address, v["token"].as_str().unwrap().to_string())
     }
+    async fn get_as(&self, path: &str, token: &str) -> (u16, Value) {
+        let res = self.http.get(format!("{}{path}", self.base)).bearer_auth(token).send().await.unwrap();
+        (res.status().as_u16(), res.json().await.unwrap_or(Value::Null))
+    }
     async fn admin_get(&self, path: &str) -> Value {
         let res = self.http.get(format!("{}{path}", self.admin)).bearer_auth(ADMIN_TOKEN).send().await.unwrap();
         assert_eq!(res.status().as_u16(), 200);
@@ -4418,6 +4422,43 @@ async fn variants_and_freight() {
     let (st, v) = put(json!({"item": id, "option": "2", "left": 5})).await;
     assert_eq!((st, v["opened"].as_u64()), (200, Some(1)), "both freight tiers of the blue one: {v}");
 
+    // The seller gets the whole of it back to edit or copy; nobody else does.
+    let (st, c) = srv.get_as(&format!("/api/me/items/{id}"), &token).await;
+    assert_eq!(st, 200, "{c}");
+    let parts: Vec<(String, String, u64)> = c["parts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| {
+            (
+                p["id"].as_str().unwrap().into(),
+                p["price"].as_str().unwrap().into(),
+                p["opened"].as_u64().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        parts,
+        [
+            ("1-1".into(), "30".into(), 0),
+            ("1-2".into(), "36".into(), 0),
+            ("2-1".into(), "25".into(), 0),
+            ("2-2".to_string(), "34".to_string(), 1)
+        ]
+    );
+    assert_eq!(
+        (
+            c["title"].as_str(),
+            c["how"].as_str(),
+            c["images"].as_array().unwrap().len(),
+            c["chains"].clone()
+        ),
+        (Some("帆布鞋"), Some("physical"), 2, json!([ALPHA, BETA])),
+        "{c}"
+    );
+    let (_, stranger) = srv.sign_in(94).await;
+    assert_eq!(srv.get_as(&format!("/api/me/items/{id}"), &stranger).await.0, 404);
+
     // The newest posting on the chain says what is offered: red alone, without tiers.
     post_listing(&a, &one(ALPHA, "帆布鞋 · 红", "1-1", "1-1", "pic 1\nserves CN", 31), 112);
     set_latest(&a, 115);
@@ -4434,6 +4475,157 @@ async fn variants_and_freight() {
     let (_, l) = srv.get(&format!("/api/seller/{seller}/listings")).await;
     assert_eq!(l.as_array().unwrap().iter().filter(|x| x["onSale"] == true).count(), 2, "one on each chain");
     assert!(l[0]["expiry"].is_string() && l[0]["itemTitle"] == "帆布鞋");
+}
+
+/// A shop's own goods after the sale and before the next (spec §5.5, §5.6, §5.13): the shop
+/// reports an ordinary order's progress, whoever proved the buyer address reads all of it and
+/// anyone else only how far it is; an offer in an enquiry is quoted and found by its number;
+/// buyers hear of new, cheaper and restocked goods, the shop of what is about to expire.
+#[tokio::test]
+async fn own_orders_offers_and_reminders() {
+    let (a, a_url) = start_mock(ALPHA, true).await;
+    let (_b, b_url) = start_mock(BETA, true).await;
+    let srv = start(&a_url, &b_url).await;
+    let (shop, shop_token) = srv.sign_in(95).await;
+    let (buyer, buyer_token) = srv.sign_in(96).await;
+    let (_, other) = srv.sign_in(97).await;
+    let seller = format!("0x{}", "9c".repeat(20));
+    let pic = srv.upload(&shop_token, 61).await["sha256"].as_str().unwrap().to_string();
+    let linked = srv
+        .http
+        .put(format!("{}/api/me/sellers/{seller}", srv.base))
+        .bearer_auth(&shop_token)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(linked.status(), 200);
+    let block = |item: &str, more: &str| format!("item {item}\ncategory home/tableware\nship-from CN-GD\naccount {shop}\n{more}serves CN");
+    let mut nonce = 0;
+    let mut one = |item: &str, title: &str, more: &str, usdc: u128| {
+        nonce += 1;
+        Spec {
+            nonce,
+            amount: usdc * 1_000_000,
+            ..spec(ALPHA, &seller, &goods(title, "白瓷。", &block(item, more), &[(&pic, "图.jpg")]))
+        }
+    };
+    let cup = post_listing(&a, &one("cup00001", "茶杯", "limit 1\n", 25), 101);
+    set_latest(&a, 103);
+    srv.indexed(103, 100).await;
+    let cup_id = id_of(&seller, "cup00001");
+    let key = srv.pending_key(&cup_id).await;
+    assert!(srv.cli(&["review", "pass", &key]).0);
+    wait("the cup", || async { srv.item(&cup_id).is_some() }).await;
+
+    // The buyer saves the cup, follows the shop, and has a browser to be told in.
+    let put = |path: String, token: String, body: Value| {
+        let (http, url) = (srv.http.clone(), format!("{}{path}", srv.base));
+        async move {
+            let r = http.put(url).bearer_auth(token).json(&body).send().await.unwrap();
+            (r.status().as_u16(), r.json::<Value>().await.unwrap_or(Value::Null))
+        }
+    };
+    assert_eq!(put(format!("/api/me/fav/{cup_id}"), buyer_token.clone(), Value::Null).await.0, 200);
+    assert_eq!(put(format!("/api/me/follow/{seller}"), buyer_token.clone(), Value::Null).await.0, 200);
+    {
+        let c = rusqlite::Connection::open(srv.data().join("akhuzan-market.db")).unwrap();
+        c.busy_timeout(Duration::from_secs(5)).unwrap();
+        for (who, chat) in [(&buyer, 961), (&shop, 962)] {
+            c.execute(
+                "INSERT INTO telegram_links (account, chat, lang, created_at) VALUES (?, ?, 'zh', 1)",
+                rusqlite::params![who, chat],
+            )
+            .unwrap();
+        }
+        c.execute("INSERT INTO account_buyers (account, buyer, created_at) VALUES (?, ?, 1)", [&buyer, BUYER])
+            .unwrap();
+        c.execute("INSERT INTO proven_addresses (address, account, at) VALUES (?, ?, 1)", [BUYER, &buyer])
+            .unwrap();
+    }
+    let notes = |who: String| {
+        let c = rusqlite::Connection::open(srv.data().join("akhuzan-market.db")).unwrap();
+        let mut st = c.prepare("SELECT kind FROM notes WHERE account = ? ORDER BY kind").unwrap();
+        st.query_map([who], |r| r.get::<_, String>(0)).unwrap().map(|r| r.unwrap()).collect::<Vec<_>>()
+    };
+
+    // Its one piece is sold: the shop reports the sending.
+    let inst = format!("0x{}", "d5".repeat(20));
+    open_order(&a, &inst, &seller, &cup.terms_hash, 25_000_000, 104, true);
+    set_latest(&a, 107);
+    wait("the order", || async { srv.item(&cup_id).is_some_and(|i| i["opened"] == 1) }).await;
+    let step = |s: &str| json!({"chain": ALPHA, "order": inst, "step": s, "number": "SF1234567890", "link": "https://www.sf-express.com/x", "note": "顺丰"});
+    assert_eq!(put("/api/progress".into(), other.clone(), step("shipped")).await.0, 403);
+    assert_eq!(
+        put("/api/progress".into(), shop_token.clone(), step("ordered")).await.0,
+        400,
+        "a shop's own goods are not bought first"
+    );
+    let (st, v) = put("/api/progress".into(), shop_token.clone(), step("shipped")).await;
+    assert_eq!(st, 200, "{v}");
+    let (_, o) = srv.get(&format!("/api/orders?order={inst}")).await;
+    let steps = o["orders"][0]["steps"].as_array().unwrap().clone();
+    assert_eq!(
+        (steps.len(), steps[0]["step"].as_str(), steps[0].get("number")),
+        (1, Some("shipped"), None),
+        "how far it is, and no more: {o}"
+    );
+    let mine = srv.get_as("/api/buying", &buyer_token).await.1["orders"][0].clone();
+    assert_eq!(
+        (mine["kind"].as_str(), mine["role"].as_str(), mine["steps"][0]["number"].as_str()),
+        (Some("own"), Some("buyer"), Some("SF1234567890")),
+        "{mine}"
+    );
+    assert_eq!(srv.get_as("/api/buying", &shop_token).await.1["orders"][0]["role"], "seller");
+    assert_eq!(srv.get_as("/api/buying", &other).await.1["orders"], json!([]));
+    assert!(notes(buyer.clone()).contains(&"step-shipped".to_string()), "{:?}", notes(buyer.clone()));
+
+    // Cheaper, back in stock (two may be sold, one was), and something new; then all three muted.
+    wait("sold out", || async { srv.item(&cup_id).is_some_and(|i| i["limit"]["left"] == 0) }).await;
+    post_listing(&a, &one("cup00001", "茶杯", "limit 3\n", 20), 108);
+    set_latest(&a, 111);
+    wait("told", || async {
+        ["price-drop", "restock"].iter().all(|k| notes(buyer.clone()).iter().any(|x| x == k))
+    })
+    .await;
+    post_listing(&a, &one("pot00001", "茶壶", "", 40), 112);
+    set_latest(&a, 115);
+    let pot_id = id_of(&seller, "pot00001");
+    let key = srv.pending_key(&pot_id).await;
+    assert!(srv.cli(&["review", "pass", &key]).0);
+    wait("the new one told", || async { notes(buyer.clone()).iter().any(|x| x == "shop-new") }).await;
+    let (st, v) = put("/api/me/notify".into(), buyer_token.clone(), json!({"off": ["shop-new", "price-drop"]})).await;
+    assert_eq!((st, v["off"].clone()), (200, json!(["price-drop", "shop-new"])), "{v}");
+    assert_eq!(
+        put("/api/me/notify".into(), buyer_token.clone(), json!({"off": ["message"]})).await.0,
+        400,
+        "messages cannot be turned off one by one"
+    );
+
+    // An enquiry about the cup, answered with an offer the shop then posts.
+    let (st, conv) = srv.post_json("/api/conversations", &buyer_token, json!({"item": cup_id})).await;
+    assert_eq!(st, 200, "{conv}");
+    let path = format!("/api/conversations/{}/offer", conv["id"]);
+    let ask = json!({"qty": 2, "price": "38", "place": "CN-ZJ", "note": "两只一起寄"});
+    assert_eq!(srv.post_json(&path, &buyer_token, ask.clone()).await.0, 403, "only the shop offers");
+    assert_eq!(srv.post_json(&path, &shop_token, json!({"qty": 2, "price": "0"})).await.0, 400);
+    let (st, v) = srv.post_json(&path, &shop_token, ask).await;
+    assert_eq!(st, 200, "{v}");
+    let number = v["ref"].as_str().unwrap().to_string();
+    let (_, read) = srv.get_as(&format!("/api/conversations/{}", conv["id"]), &buyer_token).await;
+    let card = &read["messages"][0]["request"];
+    assert_eq!(
+        (card["kind"].as_str(), card["qty"].as_u64(), card["country"].as_str()),
+        (Some("offer"), Some(2), Some("CN-ZJ")),
+        "{read}"
+    );
+    assert_eq!(srv.get_as("/api/requests", &shop_token).await.1, json!([]), "an offer is no request to answer");
+    let q = post_listing(&a, &one("offer001", "茶杯 × 2", &format!("limit 1\nquote {number}\n"), 38), 116);
+    set_latest(&a, 119);
+    wait("the offer on chain", || async {
+        srv.get(&format!("/api/quotes?ref={number}")).await.1["quotes"][0]["termsHash"] == q.terms_hash.as_str()
+    })
+    .await;
+    assert!(srv.item(&id_of(&seller, "offer001")).is_none(), "never in the catalog");
 }
 
 /// A node behind the log index (spec §4.1): an order's code is read at the block being settled,

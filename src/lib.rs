@@ -44,6 +44,7 @@ pub mod reports;
 pub mod review;
 pub mod rpc;
 pub mod rules;
+pub mod shop;
 pub mod shots;
 pub mod statics;
 pub mod stock;

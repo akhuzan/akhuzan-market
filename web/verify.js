@@ -66,7 +66,7 @@
 
   /* 交回 { checks: [{ k, ok: true|false|null, value? }], nodes }；ok 为 null 是读不到 */
   /* need：开一个案所需的押金(最小单位的 BigInt)；给了就按它判押金够不够，没给只看有没有 */
-  async function item(cat, conf, it, listing, root, need) {
+  async function item(cat, conf, it, listing, root, need, part) {
     const chain = cat.chains.find(c => c.id === listing.chain), urls = ((conf.rpc || {})[listing.chain] || []).slice(0, 2);
     const ph = it.phases[0], C = cat.contracts;
     const out = [], put = (k, ok, value) => out.push({ k, ok, value });
@@ -94,11 +94,13 @@
 
     const ladder = (T.ladder || []).map(r => r.buyerBps), tiers = ph.tiers.map(t => t.buyerBps);
     put('fields', L.v === 'eravon.listing/1' && L.chainId === listing.chain && T.chainId === listing.chain && lc(L.logic) === C.logic && lc(L.proxyCodeHash) === C.proxyCodeHash
-      && lc(T.token) === chain.usdc && lc(T.sellerKey) === it.seller && lc(T.sellerFund) === lc(listing.fund) && String(T.amount) === ph.amount
+      && lc(T.token) === chain.usdc && lc(T.sellerKey) === it.seller && lc(T.sellerFund) === lc(listing.fund) && String(T.amount) === (listing.amount || ph.amount)
       && T.deliveryWindow === ph.deliveryWindow && T.confirmWindow === ph.confirmWindow && JSON.stringify(ladder) === JSON.stringify(tiers)
       && (T.guilds || []).some(g => g.pointer === `galeed:guild:${listing.chain}:${cat.guild.address}`));
     const G = typeof T.goods_md === 'string' ? splitGoods(T.goods_md) : null;
-    put('text', !!G && G.title === it.title && G.description === it.description);
+    /* 多规格的商品：条款第一行是名称加上这一份的规格与运费，名称另写在标记块里 */
+    const sold = part && part.id ? part : null;
+    put('text', !!G && G.title === (sold ? sold.title : it.title) && (!sold || (G.block || {}).title === it.title) && G.description === it.description);
     /* 分类、交付方式、发货地、来源与承诺的凭证：标记块写了 delivery digital 的是数字交付，其余是实物交付；ship-from 是发货地，可以不写；
        source 一行是「平台 链接」，source-price 是平台标价，proof 是凭证（目录里按 waybill、invoice、serial、record 的次序列） */
     const B = G && G.block;
@@ -106,7 +108,8 @@
     const srcOk = B && (bs ? !!src && bs.length === 2 && src.platform === bs[0] && src.url === bs[1] && (src.price || null) === (B['source-price'] || null) : !src);
     const want = B && B.proof ? B.proof.split(' ') : [];
     const proofOk = ['waybill', 'invoice', 'serial', 'record'].filter(k => want.includes(k)).join(' ') === (it.proofs || []).join(' ');
-    put('block', !!B && B.category === `${it.category}/${it.sub}` && it.delivery === (B.delivery === 'digital' ? 'digital' : 'physical') && (it.shipFrom || null) === (B['ship-from'] || null) && !!srcOk && proofOk);
+    const fr = sold ? sold.freight : it.freight, shipOk = !!B && (fr ? B.serves === fr.serves.join(' ') && (B.postage || '0') === fr.postage : !B.serves);
+    put('block', !!B && B.category === `${it.category}/${it.sub}` && it.delivery === (B.delivery === 'digital' ? 'digital' : 'physical') && (it.shipFrom || null) === (B['ship-from'] || null) && !!srcOk && proofOk && shipOk && (B.part || null) === (sold ? sold.id : null));
 
     /* 图片：目录里列的每一张都须在卖家的图片引用里，且从本站下载的字节算出同一个哈希 */
     let imgOk = !!G && it.images.every(im => G.images.includes(im.sha256));

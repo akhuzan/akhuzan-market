@@ -46,6 +46,9 @@ const AGENT_ITEM: &str = "agent:";
 /// Requests one account may send in 24 hours, one to each agent counted.
 pub const DAILY_REQUESTS: i64 = 30;
 
+/// Offers one shop may make in 24 hours.
+const DAILY_OFFERS: i64 = 200;
+
 /// The request a stored message text carries, if it is one.
 fn request_of(text: &str) -> Option<Value> {
     serde_json::from_str(text.strip_prefix(REQUEST_MARK)?).ok()
@@ -87,6 +90,7 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/conversations/{id}", get(read))
         .route("/conversations/{id}/transcript", get(crate::transcript::export))
         .route("/conversations/{id}/messages", post(send))
+        .route("/conversations/{id}/offer", post(offer))
         .route("/unread", get(unread))
 }
 
@@ -422,6 +426,86 @@ async fn request(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req):
     Ok(Json(Value::Array(out)))
 }
 
+/// A shop's offer to one buyer who wrote to it about an item (spec §5.5): which variant, how
+/// many, where to and at what price for all of it. It takes a request number as a buyer's
+/// request does, so the quote the shop then posts is found and paid in the same way.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct OfferReq {
+    /// The variant's values, in the order of the item's options; empty for an item without.
+    #[serde(default)]
+    values: Vec<String>,
+    qty: u32,
+    /// The whole price in USDC, freight included.
+    price: String,
+    /// Where the goods go; empty for what is not sent anywhere.
+    #[serde(default)]
+    place: String,
+    #[serde(default)]
+    note: String,
+}
+
+async fn offer(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): Path<String>, JsonBody(req): JsonBody<OfferReq>) -> ApiResult<Json<Value>> {
+    let id = parse_id(&id)?;
+    let values: Vec<String> = req.values.iter().map(|v| clean_text(v)).collect();
+    if values.len() > 2 || values.iter().any(|v| v.is_empty() || v.chars().count() > crate::listing::OPTION_VALUE_MAX) {
+        return Err(ApiError::form("values are the variant's, one for each option"));
+    }
+    if !(1..=QTY_MAX).contains(&req.qty) {
+        return Err(ApiError::form(format!("qty is 1 to {QTY_MAX}")));
+    }
+    if req.price == "0" || !crate::listing::money_ok(&req.price) {
+        return Err(ApiError::form("price is an amount in USDC with at most two decimals"));
+    }
+    if !req.place.is_empty() && !crate::consts::place_ok(&req.place) {
+        return Err(ApiError::form("place is an ISO 3166 code of a country or a province of China"));
+    }
+    let note = clean_text(&req.note);
+    if note.chars().count() > 200 {
+        return Err(ApiError::form("note is at most 200 characters"));
+    }
+    let sender = auth.address_bytes()?;
+    let me = auth.address;
+    let a = app.clone();
+    let number = crate::crypto::hex_encode(&crate::crypto::random::<10>()?);
+    let out = json!({"ref": number});
+    app.store
+        .write(move |c| {
+            let conv = load_for(c, id, &me)?;
+            if conv.role(&me) != "seller" || conv.agent().is_some() {
+                return Err(ApiError::forbidden("only the shop makes an offer in a conversation about its item"));
+            }
+            let now = db::now();
+            let made: i64 = c.query_row(
+                "SELECT COUNT(*) FROM requests WHERE agent = ? AND created_at > ?",
+                params![me, now - 86_400],
+                |r| r.get(0),
+            )?;
+            if made >= DAILY_OFFERS {
+                return Err(ApiError::rate(format!("at most {DAILY_OFFERS} offers a day")));
+            }
+            let body = json!({
+                "kind": "offer", "ref": number, "item": conv.item, "values": values, "qty": req.qty, "price": req.price,
+                "country": req.place, "note": note, "links": [],
+            });
+            let sealed = a.cipher.seal(id, &sender, now, &format!("{REQUEST_MARK}{body}"))?;
+            let tx = c.transaction()?;
+            tx.execute(
+                "INSERT INTO messages (conversation, sender, created_at, nonce, body) VALUES (?,?,?,?,?)",
+                params![id, me, now, &sealed.nonce[..], sealed.body],
+            )?;
+            tx.execute(
+                "INSERT INTO requests (number, conversation, message, buyer, agent, created_at) VALUES (?,?,?,?,?,?)",
+                params![number, id, tx.last_insert_rowid(), conv.peer(&me), me, now],
+            )?;
+            tx.execute("UPDATE conversations SET last_at = ? WHERE id = ?", params![now, id])?;
+            tx.commit()?;
+            Ok::<_, ApiError>(())
+        })
+        .await?;
+    Ok(Json(out))
+}
+
 /// Requests listed at most, the newest.
 const REQUESTS_MAX: i64 = 200;
 
@@ -454,10 +538,15 @@ async fn requests(State(app): State<Arc<App>>, Actor(auth): Actor) -> ApiResult<
             let mut out = Vec::new();
             for (number, conv, buyer, agent, at, declined) in rows {
                 let mine = buyer == me;
+                // A shop's own offer asks nobody for anything.
+                let asked = request_by(&a, c, &number)?;
+                if asked.as_ref().is_some_and(|r| r["kind"] == "offer") {
+                    continue;
+                }
                 out.push(json!({
                     "ref": number, "conversation": conv, "role": if mine { "buyer" } else { "seller" },
                     "peer": peer_json(c, if mine { &agent } else { &buyer }, !mine)?,
-                    "at": iso(at), "declined": declined.is_some(), "request": request_by(&a, c, &number)?,
+                    "at": iso(at), "declined": declined.is_some(), "request": asked,
                     "quotes": quoted.get(&(number, agent)).copied().unwrap_or(0),
                 }));
             }

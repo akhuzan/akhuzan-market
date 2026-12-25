@@ -886,7 +886,9 @@
   async function pubDiff(rec, p) {
     const d = p.detail, P = rec.product, st = d.series ? d.series.stage : 1, ph = P.phases ? P.phases[st - 1] : null, b = d.block || {};
     const rows = [], add = (label, ok, want, got) => rows.push({ label, ok, want, got });
-    const name = ph ? ph.name : P.name;
+    /* 多规格、多档运费的商品：这一条是其中哪一份 */
+    const part = !ph && P.parts ? P.parts.find(x => x.id === (b.part ? b.part.id : P.parts[0].id)) || P.parts[0] : null;
+    const name = ph ? ph.name : part ? part.title : P.name;
     add(W.name, d.title === name, name, d.title);
     const desc = normText(ph && st > 1 ? '' : P.description);
     add(W.desc, d.goodsOnBoard && normText(d.description) === desc, desc, d.description);
@@ -896,10 +898,10 @@
       add(W.del, d.deliveryOnBoard ? (t === notes || t.endsWith('\n' + notes)) : (await shaText(notes)) === d.deliverySha256, notes, d.deliveryOnBoard ? d.delivery : d.deliverySha256);
     }
     if (st === 1) add(W.imgs, JSON.stringify(d.images) === JSON.stringify(P.images), W.count(P.images.length), W.count(d.images.length));
-    const price = ph ? ph.price : P.price;
+    const price = ph ? ph.price : part ? part.price : P.price;
     add(W.price, d.amount === usdcUnits(price), `${price} USDC`, `${num(Number(d.amount) / 1e6)} USDC`);
-    const days = ph ? ph.days : P.deliveryDays;
-    add(W.deliver, d.deliveryWindow === days * 86400, dur(days * 86400), dur(d.deliveryWindow));
+    const secs = ph ? ph.days * 86400 : P.deliverySeconds || P.deliveryDays * 86400;
+    add(W.deliver, d.deliveryWindow === secs, dur(secs), dur(d.deliveryWindow));
     add(W.confirm, d.confirmWindow === P.confirmDays * 86400, dur(P.confirmDays * 86400), dur(d.confirmWindow));
     if (P.openWindowSeconds) add(S.openK, d.openWindow === P.openWindowSeconds && d.buyerMayOpen === !!P.buyerMayOpen, dur(P.openWindowSeconds), dur(d.openWindow) + (d.buyerMayOpen ? S.sep + S.buyerOpen : ''));
     const want = P.tiers.map(t => [Math.round(t.pct * 100), normText(t.when)]), got = d.tiers.map(t => [t.bps, normText(t.note)]).sort((x, y) => x[0] - y[0]);
@@ -909,7 +911,11 @@
     if (P.shipFrom || b.shipFrom) add(W.from, (b.shipFrom || '') === (P.shipFrom || ''), A.placeName(P.shipFrom), A.placeName(b.shipFrom));
     if (P.deliveryKind || b.delivery) add(S.howK, (b.delivery || 'physical') === (P.deliveryKind || 'physical'), S[P.deliveryKind === 'digital' ? 'digital' : 'physical'], S[b.delivery === 'digital' ? 'digital' : 'physical']);
     if (P.referrer || b.referrer) add(W.ref, (b.referrer || '') === (P.referrer || '').toLowerCase(), P.referrer && short(P.referrer), b.referrer && short(b.referrer));
-    if (P.limit || b.limit) add(W.limit, (b.limit || null) === (P.limit || null), P.limit, b.limit);
+    const lim = part ? part.limit : P.limit;
+    if (lim || b.limit) add(W.limit, (b.limit || null) === (lim || null), lim, b.limit);
+    if (P.options || b.part) add(A.gd.T.optT, !!b.part && JSON.stringify(P.options || []) === JSON.stringify(b.part.options) && JSON.stringify(P.parts.map(x => x.id)) === JSON.stringify(b.part.all), (P.options || []).map(o => o.name).join(S.sep), b.part ? b.part.options.map(o => o.name).join(S.sep) : '');
+    const fw = part && part.serves ? { serves: part.serves, postage: part.postage } : null, fs = f => f ? `${A.gd.placesWord(f.serves)}${S.sep}${f.postage} USDC` : '';
+    if (fw || b.freight) add(A.gd.T.frT, (fw ? fw.serves.join(' ') + '|' + fw.postage : '') === (b.freight ? b.freight.serves.join(' ') + '|' + b.freight.postage : ''), fs(fw), fs(b.freight));
     const ps = P.source || null, bs = b.source || null;
     if (ps || bs || (P.proofs || []).length || (b.proofs || []).length) {
       if (ps || bs) add(S.src.link, !!ps && !!bs && ps.url === bs.url && ps.platform === bs.platform, ps && ps.url, bs && bs.url);
@@ -943,8 +949,10 @@
       try { const r = await fetch(ROOT + 'data/items/' + p.item + '.json', { method: 'HEAD', cache: 'no-store' }); if (r.ok) listed.add(key(p)); } catch (e) { }
     }
     function slot(c, s) {
-      const head = el('h4', {}, netName(c), stages > 1 ? el('small', {}, S.phaseN(s)) : null);
-      const p = (posts || []).filter(x => x.chain === c && (x.detail.series ? x.detail.series.stage : 1) === s).sort((x, y) => y.block - x.block)[0];
+      const total = !P.phases && P.parts ? P.parts.length : 1;
+      const mine = (posts || []).filter(x => x.chain === c && (x.detail.series ? x.detail.series.stage : 1) === s).sort((x, y) => y.block - x.block);
+      if (total > 1) return manySlot(c, mine, total);
+      const head = el('h4', {}, netName(c), stages > 1 ? el('small', {}, S.phaseN(s)) : null), p = mine[0];
       if (!p) return el('div', { class: 'pwslot' }, head, el('ul', {}, line('run', W.waitPost), line('wait', W.check), line('wait', W.review), line('wait', W.list)));
       const rows = diffs.get(key(p)) || [], bad = rows.filter(r => r.ok === false), invalid = p.review.result === 'invalid', res = p.review.result;
       const tx = el('a', { class: 'mini', href: scan('tx', p.tx, c), target: '_blank', rel: 'noopener', title: S.open, 'aria-label': S.open, html: ICON.ext });
@@ -961,6 +969,18 @@
         : line('wait', W.list);
       return el('div', { class: 'pwslot' }, head, el('ul', {}, line('ok', p.settling ? W.postedSettling : W.posted, tx), checked, review, list));
     }
+    /* 一件商品要发几条的：一条链一栏，数到了几条，有一条不对就写出是哪一条 */
+    function manySlot(c, mine, total) {
+      const by = new Map(); mine.forEach(x => { const id = x.detail.block && x.detail.block.part && x.detail.block.part.id; if (id && !by.has(id)) by.set(id, x); });
+      const l = P.parts.map(x => by.get(x.id)).filter(Boolean), n = l.length, head = el('h4', {}, netName(c), el('small', {}, `${n}/${total}`));
+      const bads = l.flatMap(x => x.review.result === 'invalid' ? [{ label: x.title, want: '', got: `${S.rv.invalid}${S.sep}${reason(x.review)}` }] : (diffs.get(key(x)) || []).filter(r => r.ok === false).map(r => ({ label: `${x.title} · ${r.label}`, want: r.want, got: r.got })));
+      const res = k => l.filter(x => x.review.result === k).length, off = l.find(x => x.review.result === 'reject'), full = n === total;
+      return el('div', { class: 'pwslot' }, head, el('ul', {},
+        line(full ? 'ok' : 'run', full ? W.posted : S.gsl.posting(n, total)),
+        !n ? line('wait', W.check) : bads.length ? line('bad', W.bad(bads.length), el('ul', { class: 'pwdiff' }, bads.slice(0, 8).map(r => el('li', {}, el('b', {}, r.label), r.want ? el('span', {}, `${W.want} ${clip(r.want)}`) : null, el('span', {}, `${W.got} ${clip(r.got)}`))))) : line('ok', S.gsl.allMatch(n)),
+        !n ? line('wait', W.review) : off ? line('bad', `${S.rv.reject}${reason(off.review) ? S.sep + reason(off.review) : ''}`) : res('pass') === n ? line('ok', S.rv.pass) : line('run', S.rv.pending),
+        n && l.every(x => x.review.result === 'pass' && x.onSale && listed.has(key(x))) ? line(full ? 'ok' : 'run', full ? W.listed : W.listing, el('a', { class: 'linkbtn', href: 'item.html?id=' + l[0].item }, W.view)) : n && res('pass') === n ? line('run', W.listing) : line('wait', W.list)));
+    }
     function draw() {
       const slots = P.chains.flatMap(c => Array.from({ length: stages }, (_, k) => [c, k + 1]));
       host.replaceChildren(...[
@@ -970,7 +990,7 @@
         el('div', { class: 'pwslots' }, slots.map(([c, s]) => slot(c, s)))].filter(Boolean));
     }
     const w = A.watch(() => `/postings?account=${rec.account}&item=${rec.item}`, async j => {
-      posts = j.postings || [];
+      posts = (j.postings || []).filter(p => !(rec.old || []).includes(key(p)));
       for (const p of posts) {
         if (!diffs.has(key(p))) diffs.set(key(p), await pubDiff(rec, p));
         if (p.review.result === 'pass' && p.onSale && !p.settling && !listed.has(key(p))) await seeListed(p);
@@ -1021,31 +1041,33 @@
   }
   /* 改库存：本站与 Eravon 各记各的数，所以这一步要卖家在 Eravon 里也改成同一个数、勾了确认才提交 */
   function stockSheet(it, done) {
-    const K = S.stk, cur = A.stockLeft(it);
-    const inp = el('input', { class: 'inp', id: 'st-left', type: 'number', min: 0, max: 100000, step: 1, placeholder: K.leftPh, value: cur == null ? '' : cur });
+    const K = S.stk, opts = it.options && it.options.length ? [...new Map(it.parts.map(p => [p.option, p])).values()] : null;
+    const rows = (opts || [null]).map(p => { const cur = p ? A.optionLeft(it, p.option) : A.stockLeft(it), key = p ? it.id + '#' + p.option : it.id; return { p, key, cur, name: p ? p.picks.map((n, i) => it.options[i].values[n - 1]).join(' / ') : null, inp: el('input', { class: 'inp', id: 'st-left' + (p ? '-' + p.option : ''), type: 'number', min: 0, max: 100000, step: 1, placeholder: K.leftPh, 'aria-label': p ? K.leftL : null, value: cur == null ? '' : cur }) }; });
     const okBox = el('input', { type: 'checkbox', id: 'st-ok' });
     const err = errBox(), fail_ = m => { err.textContent = m; err.classList.add('on'); };
-    const send = async left => {
+    const send = async list => {
       go.disabled = true; err.classList.remove('on');
       try {
-        const r = await A.api('PUT', '/me/stock', { item: it.id, left });
-        const st = Object.assign({}, A.STOCK); if (left == null) delete st[it.id]; else st[it.id] = { left: r.left, opened: r.opened, at: r.at };
+        const st = Object.assign({}, A.STOCK);
+        for (const [r, left] of list) { const x = await A.api('PUT', '/me/stock', Object.assign({ item: it.id, left }, r.p ? { option: r.p.option } : {})); if (left == null) delete st[r.key]; else st[r.key] = { left: x.left, opened: x.opened, at: x.at }; }
         A.STOCK = st; sh.close(); toast(K.saved); done();
       } catch (e) { go.disabled = false; fail_(e.code === 'E_FORBIDDEN' ? K.eDeny : e.code === 'E_RATE' ? S.rate : S.netErr); }
     };
     const go = el('button', { type: 'button', class: 'btn primary', id: 'st-save', onclick: () => {
-      const v = inp.value.trim(), n = +v;
-      if (v === '' || !Number.isInteger(n) || n < 0 || n > 100000) return fail_(K.eNum);
+      const list = rows.map(r => [r, r.inp.value.trim()]).filter(([r, v]) => !(r.p && v === (r.cur == null ? '' : String(r.cur))));
+      if (list.some(([, v]) => v === '' || !Number.isInteger(+v) || +v < 0 || +v > 100000)) return fail_(K.eNum);
       if (!okBox.checked) return fail_(K.eOk);
-      send(n);
+      if (!list.length) return sh.close();
+      send(list.map(([r, v]) => [r, +v]));
     } }, K.save);
+    const had = rows.filter(r => A.STOCK[r.key]);
     const sh = sheetOf(K.edit, el('div', { class: 'form' },
       el('b', {}, L(it, 'title')),
-      el('label', { for: 'st-left' }, K.leftL), inp,
+      ...(opts ? [el('div', { class: 'stkrows' }, rows.map(r => el('label', {}, el('span', {}, r.name), r.inp)))] : [el('label', { for: 'st-left' }, K.leftL), rows[0].inp]),
       el('div', { class: 'stkstep' }, el('p', {}, K.step1), isIOS ? null : el('a', { class: 'btn sm', href: 'eravon://' }, K.openE)),
       el('label', { class: 'netck' }, okBox, K.ok),
       el('p', { class: 'hint' }, K.hint), err,
-      A.STOCK[it.id] ? el('button', { type: 'button', class: 'linkbtn', id: 'st-clear', onclick: () => send(null) }, K.clear) : null), go);
+      had.length ? el('button', { type: 'button', class: 'linkbtn', id: 'st-clear', onclick: () => send(had.map(r => [r, null])) }, K.clear) : null), go);
   }
   async function pageSeller() {
     const box = $('#seller'), view = PAGE === 'sorders' ? 'orders' : 'items', title = view === 'orders' ? S.sOrdersT : S.zItems;
@@ -1079,6 +1101,27 @@
       return el('div', { class: 'bindrow' }, el('div', {}, el('span', { class: 'tag ' + st.cls }, st.text), st.hint ? el('small', {}, st.hint) : null),
         el('button', { type: 'button', class: 'linkbtn', onclick: unbind }, S.unbind));
     }
+    /* 一件商品一行：在售的读目录，其余的读上架记录。哪一步卡住就写哪一步，下面是能做的事 */
+    function goodsList() {
+      const K = S.stk, G = S.gsl, DAY = 86400e3, now = Date.now(), by = new Map();
+      listings.filter(l => !l.quote).forEach(l => { const k = l.item || l.termsHash; if (!by.has(k)) by.set(k, []); by.get(k).push(l); });
+      const rows = [...by.entries()].map(([id, ls]) => {
+        const it = A.CAT.items.find(i => i.id === id), live = ls.filter(l => l.onSale), newest = ls[0], ends = live.map(l => Date.parse(l.expiry)).filter(Boolean), end = ends.length ? Math.min(...ends) : null;
+        const res = newest.review.result, out = it && A.soldOut(it);
+        const state = res === 'invalid' || res === 'reject' ? { cls: 'warm', t: S.rv[res], why: reason(newest.review) } : it && it.soldOut ? { cls: 'warm', t: K.out, why: K.taken } : !live.length ? { cls: '', t: Date.parse(newest.expiry) < now ? G.expired : S.offSale } : res === 'pending' ? { cls: '', t: S.rv.pending } : out ? { cls: 'warm', t: K.out } : { cls: 'ok', t: S.onSale };
+        return { id, it, ls, newest, end, state, soon: end && end - now < 7 * DAY, dead: !live.length && Date.parse(newest.expiry) < now, chains: [...new Set((live.length ? live : [newest]).map(l => l.chain))] };
+      }).sort((a, b) => b.newest.postedAt.localeCompare(a.newest.postedAt));
+      return el('section', { class: 'sec', id: 'stock' }, el('h2', {}, K.t), rows.length ? el('div', { class: 'goodsl' }, rows.map(r => {
+        const left = r.it ? A.stockLeft(r.it) : null, img = r.it && r.it.images[0] ? r.it.images[0].sha256 : r.newest.image, own = /^[0-9a-f]{16}-/.test(r.id) && r.newest.review.result !== 'invalid';
+        return el('article', { class: 'goodsr', 'data-goods': r.id },
+          el('span', { class: 'gimg' }, img ? el('img', { src: imgSha(img, 480), alt: '', loading: 'lazy' }) : icon('box', 22)),
+          el('div', { class: 'gmain' }, el('div', { class: 'gtop' }, r.it ? el('a', { href: 'item.html?id=' + r.id }, el('b', {}, L(r.it, 'title'))) : el('b', {}, r.newest.itemTitle || r.newest.title || short(r.newest.termsHash)), el('span', { class: 'tag ' + r.state.cls }, r.newest.settling ? S.settling : r.state.t)),
+            el('div', { class: 'gmeta' }, [r.it ? `${num(r.it.price)}${r.it.priceTo && r.it.priceTo !== r.it.price ? '–' + num(r.it.priceTo) : ''} USDC` : r.newest.price ? `${num(r.newest.price)} USDC` : null, r.it && !r.it.soldOut ? (left == null ? K.unl : K.left(left)) : null, r.chains.map(netName).join(S.comma), r.end ? G.until(A.fmtDate(new Date(r.end).toISOString())) : null].filter(Boolean).join(S.sep)),
+            r.state.why ? el('p', { class: 'gwhy' }, r.state.why) : null, r.soon ? el('p', { class: 'gwhy' }, G.soon(Math.max(1, Math.ceil((r.end - now) / DAY)))) : null,
+            own ? el('div', { class: 'gacts' }, el('a', { class: 'btn sm' + (r.soon || r.dead ? ' primary' : ''), href: 'sell.html?' + (r.soon || r.dead ? 'renew=' : 'edit=') + r.id }, r.soon || r.dead ? G.renew : G.edit), el('a', { class: 'btn sm', href: 'sell.html?copy=' + r.id }, G.copy),
+              r.it ? el('button', { type: 'button', class: 'btn sm', 'data-stock': r.id, onclick: () => stockSheet(r.it, draw) }, K.edit) : null) : null)); }))
+        : el('div', { class: 'empty-s' }, S.noListings));
+    }
     function draw() {
       const keys = mine();
       if (!keys.length) {
@@ -1095,20 +1138,7 @@
           err ? emptyState(S.netErr, null, el('button', { type: 'button', class: 'btn', onclick: load }, S.retry)) : null,
           stateRow(),
           pubs(),
-          view === 'items' && listings ? (() => {
-            const K = S.stk, items = A.CAT.items.filter(i => i.seller === addr);
-            return el('section', { class: 'sec', id: 'stock' }, el('h2', {}, K.t),
-              items.length ? el('div', { class: 'box' }, items.map(it => { const left = A.stockLeft(it), out = A.soldOut(it); return el('div', { class: 'lrow' },
-                el('div', { class: 'lt' }, el('a', { href: 'item.html?id=' + it.id }, el('b', {}, L(it, 'title'))), it.soldOut ? el('span', { class: 'faint' }, K.taken) : null),
-                el('div', { class: 'lr flat' }, el('span', { class: 'tag ' + (out ? 'warm' : left == null ? '' : 'ok') }, out ? K.out : left == null ? K.unl : K.left(left)),
-                  el('button', { type: 'button', class: 'btn sm', 'data-stock': it.id, onclick: () => stockSheet(it, draw) }, K.edit))); }))
-                : el('div', { class: 'empty-s' }, K.none));
-          })() : null,
-          view === 'items' && listings ? el('section', { class: 'sec', id: 'listings' }, el('h2', {}, S.listingsT),
-            listings.length ? el('div', { class: 'box' }, listings.map(l => el('div', { class: 'lrow' },
-              el('div', { class: 'lt' }, el('b', {}, l.title || short(l.termsHash)), el('span', { class: 'faint' }, [netName(l.chain), fmtTime(l.postedAt), l.onSale ? S.onSale : S.offSale].join(' · '))),
-              el('div', { class: 'lr' }, l.settling ? el('span', { class: 'tag settling' }, S.settling) : null, el('span', { class: 'tag ' + ({ pass: 'ok', reject: 'warm', invalid: 'warm', pending: '' }[l.review.result] || '') }, S.rv[l.review.result] || l.review.result),
-                reason(l.review) ? el('small', {}, reason(l.review)) : null)))) : el('div', { class: 'empty-s' }, S.noListings)) : null,
+          view === 'items' && listings ? goodsList() : null,
           view === 'orders' && orders ? (orders.orders.length ? el('div', { class: 'box sorders' }, orders.orders.map(o => ({ o, b: bd && bd.orders.find(x => x.chain === o.chain && x.order === o.order) })).map(({ o, b }) => el('div', { class: 'lrow' + (b ? ' withtrack' : '') },
               el('div', { class: 'lt' }, el('b', {}, L(o, 'title') || short(o.order)), el('span', { class: 'faint' }, [netName(o.chain), `${num(o.price)} USDC`, o.status === 'closed' ? null : (o.deliverBy ? `${S.dl.deliverBy} · ${leftOf(o.deliverBy, now)}` : o.confirmBy ? `${S.dl.confirmBy} · ${leftOf(o.confirmBy, now)}` : null)].filter(Boolean).join(' · '))),
               el('div', { class: 'lr' }, o.settling ? el('span', { class: 'tag settling' }, S.settling) : null, el('span', { class: 'ost st-' + o.status }, statusLine(o)),
@@ -1268,6 +1298,7 @@
               el('div', { class: 'avrow' }, el('span', { class: 'avslot' }, avatarOf(A.shopProfile(acct), 'xl')), el('label', { class: 'btn sm' }, pick, S.changeAvatar)),
               el('label', { for: 'p-nick' }, S.shopName), nick, el('label', { for: 'p-city' }, S.city), city, el('label', { for: 'p-bio' }, S.bio), bio,
               el('p', { class: 'hint' }, S.shopHint), err, el('div', { class: 'acts' }, save))),
+          el('section', { class: 'sec', id: 'terms' }, el('h2', {}, A.gd.T.t), A.gd.termsBox(() => A.session.account.terms || null, () => false, () => { acct = A.session.account; }).el),
           el('section', { class: 'sec' }, el('h2', {}, S.myKeysT),
             keys.length ? el('div', { class: 'cbox' }, keys.map(k => {
               const s_ = A.CAT._sellers.get(k), st = bindState(s_ && s_.account ? [s_.account] : [], acct.address);
@@ -1657,25 +1688,6 @@
   }
 
   /* ---------- 上架页 ---------- */
-  function crc32(buf) { let c, t = crc32.t; if (!t) { t = crc32.t = new Uint32Array(256); for (let n = 0; n < 256; n++) { c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } } c = 0xFFFFFFFF; for (let i = 0; i < buf.length; i++) c = t[(c ^ buf[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
-  function zip(files) { /* 只存不压，文件名用 UTF-8 */
-    const enc = new TextEncoder(), parts = [], cent = []; let off = 0;
-    for (const f of files) {
-      const name = enc.encode(f.name), data = f.data, crc = crc32(data);
-      const lh = new DataView(new ArrayBuffer(30));
-      lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true);
-      lh.setUint32(14, crc, true); lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true); lh.setUint16(26, name.length, true);
-      parts.push(new Uint8Array(lh.buffer), name, data);
-      const ch = new DataView(new ArrayBuffer(46));
-      ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true);
-      ch.setUint32(16, crc, true); ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true); ch.setUint16(28, name.length, true); ch.setUint32(42, off, true);
-      cent.push(new Uint8Array(ch.buffer), name);
-      off += 30 + name.length + data.length;
-    }
-    const csize = cent.reduce((a, b) => a + b.length, 0), end = new DataView(new ArrayBuffer(22));
-    end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, csize, true); end.setUint32(16, off, true);
-    return new Blob([...parts, ...cent, new Uint8Array(end.buffer)], { type: 'application/zip' });
-  }
   const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
   const sha256 = async u8 => hex(await crypto.subtle.digest('SHA-256', u8));
   /* 长边缩到 1600 像素，重新编码成 JPEG(质量 0.82)；重新编码即去掉照片里的拍摄信息(含定位) */
@@ -1692,24 +1704,9 @@
   /* 发货地的选择器：一个可搜的列表，「不设置」之下是国内省份与全部国家或地区。值是地点码，空串是不设置 */
   function placePicker(id) {
     let v = '';
-    const btn = el('button', { type: 'button', class: 'inp sel pick', id, 'aria-haspopup': 'listbox', 'aria-expanded': 'false' });
-    const q = el('input', { class: 'inp', id: id + '-q', placeholder: S.fromSearch, 'aria-label': S.fromSearch, autocomplete: 'off', spellcheck: 'false' });
-    const list = el('div', { class: 'picklist', role: 'listbox' });
-    const pop = el('div', { class: 'pickpop', hidden: true }, q, list), wrap = el('div', { class: 'picker' }, btn, pop);
-    const all = A.places();
+    const btn = el('button', { type: 'button', class: 'inp sel pick', id });
     const paint = () => { btn.textContent = v ? A.placeName(v) : S.fromNone; btn.classList.toggle('unset', !v); btn.dataset.v = v; };
-    const close = () => { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
-    const pick = x => { v = x; paint(); close(); btn.focus(); wrap.dispatchEvent(new Event('change', { bubbles: true })); };
-    const row = o => el('button', { type: 'button', class: 'pickrow' + (o.v === v ? ' on' : ''), role: 'option', 'aria-selected': o.v === v, 'data-v': o.v, onclick: () => pick(o.v) }, o.t);
-    function draw() {
-      const k = q.value.trim().toLowerCase(), f = l => k ? l.filter(o => o.k.includes(k)) : l, pr = f(all.provinces), cs = f(all.countries);
-      list.replaceChildren(...[k ? null : row({ v: '', t: S.fromNone }), pr.length ? el('div', { class: 'pickh' }, S.fromProv) : null, ...pr.map(row),
-        cs.length ? el('div', { class: 'pickh' }, S.fromCountry) : null, ...cs.map(row), pr.length || cs.length ? null : el('div', { class: 'empty-s' }, S.fromEmpty)].filter(Boolean));
-    }
-    btn.onclick = () => { if (!pop.hidden) return close(); pop.hidden = false; btn.setAttribute('aria-expanded', 'true'); q.value = ''; draw(); q.focus(); };
-    q.addEventListener('input', draw);
-    q.addEventListener('keydown', e => { if (e.key === 'Escape') { close(); btn.focus(); } if (e.key === 'Enter') { e.preventDefault(); const first = $('.pickrow', list); if (first && q.value.trim()) first.click(); } });
-    document.addEventListener('click', e => { if (!wrap.contains(e.target)) close(); });
+    const wrap = A.gd.placeList({ id, value: () => v, none: S.fromNone, specials: ['CN'], btn, onpick: x => { v = x; paint(); wrap.dispatchEvent(new Event('change', { bubbles: true })); } });
     paint();
     return { el: wrap, get value() { return v; }, set value(x) { v = x || ''; paint(); } };
   }
@@ -1717,7 +1714,12 @@
     const f = $('#sellform');
     try { await A.loadCatalog(); } catch (e) { return fail($('.sell')); }
     await A.me();
-    const CAT = A.CAT, itemId = newItemId();
+    const CAT = A.CAT, GD = A.gd, GT = GD.T;
+    /* 修改与续期沿用原商品号，「复制一件」另取一个号；三样都带出原内容。原内容向服务器要：不在售、没通过审核的也有 */
+    const mode = ['edit', 'renew', 'copy'].find(k => qs.get(k)) || null; let was = null;
+    if (mode) { if (!A.session.account) return sellerLogin($('.sell').parentElement, S.gsl.title[mode]); try { was = await A.api('GET', '/me/items/' + encodeURIComponent(qs.get(mode))); } catch (e) { return $('.sell').replaceWith(emptyState(e.code === 'E_NOT_FOUND' ? S.gsl.gone : S.netErr, null, el('a', { class: 'btn', href: 'seller.html' }, S.zItems))); } }
+    const itemId = was && mode !== 'copy' ? was.item : newItemId();
+    const how = { get value() { return $('input[name=how]:checked', f).value; }, set value(v) { $$('input[name=how]', f).forEach(i => { i.checked = i.value === v; }); } };
     const imgs = [], sel = $('#f-ref');
     const fromPick = placePicker('f-from'); $('#f-fromslot').replaceWith(fromPick.el);
     sel.append(...CAT.referrers.map(r => el('option', { value: r.address }, `${L(r, 'name') || short(r.address)} · ${short(r.address)}`)));
@@ -1827,15 +1829,32 @@
        自有货源照旧：数字交付没有发货地，这一栏收起，标记块里也不写 ship-from */
     const buyKind = el('input', { class: 'inp', id: 'f-buykind', readonly: true, tabindex: -1 });
     const buyKindF = el('div', { class: 'field', id: 'fw-buykind', hidden: true }, el('label', { for: 'f-buykind' }, AG.buyKindL), buyKind);
-    const howF = $('#f-how').closest('.field'); howF.after(buyKindF);
+    const howF = $('#fw-how'); howF.after(buyKindF);
+    /* 数字商品的交付内容、规格、寄往与运费、店铺条款 */
+    const digital = GD.digitalFields(), variants = GD.variantEditor(imgs, () => { syncVar(); upd(); }), freight = GD.freightEditor(() => upd());
+    const terms = GD.termsBox(() => (A.session.account && A.session.account.terms) || null, () => how.value === 'digital', () => upd(), true);
+    $('#f-digslot').replaceWith(digital.el); $('#f-varslot').append(el('div', { class: 'lab' }, el('span', {}, GT.optT)), variants.el); $('#f-freightslot').append(freight.el); $('#f-termslot').append(terms.el);
+    if (quoting) { $('#f-varslot').hidden = true; $('#f-termslot').hidden = true; }
+    /* 有规格时，价格与限单在规格表里填；分期商品不分规格 */
+    function syncVar() {
+      const on = variants.on, ph = $('#f-phased').checked;
+      $('#f-varslot').hidden = !!quoting || ph; $('#f-phased').closest('.field').hidden = !!quoting || on;
+      $('#f-price').closest('.field').hidden = on && !ph; $('#f-limit').closest('.field').hidden = !!quoting || (on && !ph);
+    }
     const bought = () => kindSel.value === 'buy' || !!abroad;
     function syncFrom() {
       const b = bought();
-      howF.hidden = b; buyKindF.hidden = !b || !!quoting; if (b) $('#f-how').value = 'physical';
+      howF.hidden = b; buyKindF.hidden = !b || !!quoting; if (b) how.value = 'physical';
       buyKind.value = abroad ? AG.sc.abroad + S.sep + AG.abroadT(A.ccName(abroad)) : AG.sc.home;
-      $('#fw-from').hidden = b || $('#f-how').value === 'digital';
+      const dig = how.value === 'digital';
+      $('#fw-from').hidden = b || dig; $('#f-source').hidden = dig; digital.el.hidden = !dig; $('#fw-del').hidden = dig;
+      freight.el.closest('.field').hidden = dig || !!quoting;
+      if (dig) kindSel.value = 'own'; if (dig) srcMore.hidden = true;
+      /* 数字商品按小时算交付期限，实物按天 */
+      const u = $('#f-ddu'), hrs = dig && !$('#f-phased').checked; if ((u.dataset.u === 'h') !== hrs) { u.dataset.u = hrs ? 'h' : 'd'; u.textContent = hrs ? GT.hour : GT.dayU; $('#f-dd').value = hrs ? 24 : 7; }
+      terms.draw();
     }
-    $('#f-how').addEventListener('change', syncFrom);
+    $$('input[name=how]', f).forEach(i => i.addEventListener('change', () => syncFrom()));
     let lastPlat = null;
     /* 粘贴的可以是一段分享文字：取出其中的链接，按主机名认平台；换了平台就按它的习惯重设凭证 */
     function readSource() {
@@ -1879,7 +1898,7 @@
       $('.pagehead h1').textContent = parcel ? AG.stageShort.freight : S.ag.quote; $('.pagehead .steps').hidden = true;
       const imgF = $('#f-img').closest('.field'); $('label', imgF).textContent += LANG === 'en' ? ' (optional)' : '（选填）';
       if (parcel) { imgF.hidden = true; srcMore.before($('#fw-abroad')); } imgF.before($('#f-source'));
-      $('#f-phased').closest('.field').hidden = true; $('#f-limit').closest('.field').hidden = true;
+      syncVar();
       $('#f-limit').value = 1; $('#f-limit').disabled = true;
       $('#sellform').prepend(el('div', { class: 'bindrow quoting' }, el('div', {}, el('span', { class: 'tag ok' }, parcel ? U.quotingF : S.ag.quoting), el('small', {}, [abroad ? S.ag.abroadT(A.ccName(abroad)) : null, quoting.spec, quoting.city, quoting.note].filter(Boolean).join(S.sep))),
         el('button', { type: 'button', class: 'linkbtn', onclick: endQuote }, U.endF)));
@@ -1908,15 +1927,15 @@
     $('#addtier').onclick = () => { addTier('', ''); upd(); };
     const phHost = $('#phases');
     const addPhase = () => { phHost.append(el('div', { class: 'phaserow' }, el('input', { class: 'inp', placeholder: S.phaseWhat, 'aria-label': S.phaseWhat }), el('div', { class: 'unit' }, el('input', { class: 'inp', type: 'number', min: 0, step: 'any', placeholder: S.phaseAmt, 'aria-label': S.phaseAmt }), el('em', {}, 'USDC')), el('div', { class: 'unit' }, el('input', { class: 'inp', type: 'number', min: 1, step: 1, placeholder: S.phaseDays, 'aria-label': S.phaseDays }), el('em', {}, S.dayU)), el('input', { class: 'inp note', placeholder: S.phaseNote, 'aria-label': S.phaseNote }))); };
-    $('#f-phased').onchange = e => { $('#phasebox').hidden = !e.target.checked; if (e.target.checked && !phHost.children.length) { addPhase(); addPhase(); } $('#f-price').readOnly = e.target.checked; $('#f-dd').closest('.field').hidden = e.target.checked; upd(); };
+    $('#f-phased').onchange = e => { $('#phasebox').hidden = !e.target.checked; if (e.target.checked && !phHost.children.length) { addPhase(); addPhase(); } $('#f-price').readOnly = e.target.checked; $('#f-dd').closest('.field').hidden = e.target.checked; syncVar(); syncFrom(); upd(); };
     $('#addphase').onclick = () => { addPhase(); upd(); };
     const drop = $('#drop'), picker = $('#f-img'), cnt = $('#imgcount');
-    const drawThumbs = () => { $$('.thumb', drop).forEach(n => n.remove()); imgs.forEach((im, i) => drop.insertBefore(el('div', { class: 'thumb' }, el('img', { src: im.url, alt: '' }), el('button', { class: 'x', type: 'button', 'aria-label': S.remove, html: ICON.x, onclick: () => { imgs.splice(i, 1); drawThumbs(); upd(); } }), i === 0 ? el('span', { class: 'cover' }, S.cover) : null), $('.addimg', drop))); $('.addimg', drop).hidden = imgs.length >= 9; cnt.textContent = `${imgs.length}/9`; };
+    const drawThumbs = () => { $$('.thumb', drop).forEach(n => n.remove()); imgs.forEach((im, i) => drop.insertBefore(el('div', { class: 'thumb' }, el('img', { src: im.url, alt: '' }), el('button', { class: 'x', type: 'button', 'aria-label': S.remove, html: ICON.x, onclick: () => { imgs.splice(i, 1); drawThumbs(); upd(); } }), i === 0 ? el('span', { class: 'cover' }, S.cover) : null), $('.addimg', drop))); $('.addimg', drop).hidden = imgs.length >= 9; cnt.textContent = `${imgs.length}/9`; variants.redraw(); };
     const take = async files => { for (const file of files) { if (!file.type.startsWith('image/') || imgs.length >= 9) continue; try { const im = await shrink(file); if (!imgs.some(x => x.sha === im.sha)) imgs.push(im); } catch (e) { toast(S.badImg); } } drawThumbs(); upd(); };
-    picker.onchange = () => { take(picker.files); picker.value = ''; };
+    picker.onchange = () => { take([...picker.files]); picker.value = ''; };
     drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
     drop.addEventListener('dragleave', () => drop.classList.remove('over'));
-    drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); take(e.dataTransfer.files); });
+    drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); take([...e.dataTransfer.files]); });
 
     function read() {
       const phased = $('#f-phased').checked;
@@ -1926,8 +1945,8 @@
       const [category, sub] = $('#f-cat').value.split('/');
       const lim = $('#f-limit').value.trim();
       return {
-        name: $('#f-name').value.trim(), category, sub, description: $('#f-desc').value.trim(), delivery: $('#f-del').value.trim(), price,
-        deliveryDays: +$('#f-dd').value, confirmDays: +$('#f-cd').value, openHours: $('#f-open').value.trim() === '' ? 24 : +$('#f-open').value, how: bought() ? 'physical' : $('#f-how').value, shipFrom: bought() || $('#f-how').value === 'digital' ? '' : fromPick.value, limit: lim ? Math.floor(+lim) : null,
+        name: $('#f-name').value.trim(), category, sub, hours: $('#f-ddu').dataset.u === 'h', variants: !phased && !quoting && variants.on ? variants.value : null, ship2: how.value === 'digital' || bought() && !!abroad || quoting ? null : freight.value, terms: quoting ? null : (A.session.account && A.session.account.terms) || null, description: $('#f-desc').value.trim(), delivery: how.value === 'digital' ? digital.text : $('#f-del').value.trim(), price,
+        deliveryDays: +$('#f-dd').value, confirmDays: +$('#f-cd').value, openHours: $('#f-open').value.trim() === '' ? 24 : +$('#f-open').value, how: bought() ? 'physical' : how.value, shipFrom: bought() || how.value === 'digital' ? '' : fromPick.value, limit: lim ? Math.floor(+lim) : null,
         tiers: $$('.tierrow', tiersHost).map(r => ({ pct: +$$('input', r)[0].value, when: $$('input', r)[1].value.trim(), raw: $$('input', r)[0].value })),
         phases, referrer: sel.value, chains: $$('#f-nets input:checked').map(i => +i.value),
         buy: kindSel.value === 'buy', srcLink: A.findLink(srcIn.value), srcPlat: (A.platformOfUrl(A.findLink(srcIn.value) || '') || {}).id || null, srcPrice: srcPrice.value.trim(), proofs: $$('input:checked', proofBox).map(i => i.value),
@@ -1958,9 +1977,13 @@
         if (d.stage === 'all' && d.weightKg && !(/^\d{1,4}(\.\d{1,3})?$/.test(d.weightKg) && +d.weightKg > 0)) errs.weight = S.ag.eWeight;
       }
       if (quoting && !parcel && !chosen.size) { errs.cover = U.ePick; delete errs.src; }
+      if (d.how === 'digital' && !digital.what.value.trim()) errs.what = GT.eWhat;
+      const nT = d.ship2 ? d.ship2.tiers.length : 1;
+      if (d.ship2) { const m = freight.check() || (d.phases && nT > 1 ? S.gsl.ePhShip : null); if (m) errs.freight2 = m; }
+      if (d.variants) { const m = variants.check(nT); if (m) errs.variants = m; }
       if (!imgs.length && !quoting) errs.img = S.eImg;
       if (!d.chains.length) errs.nets = S.eNet;
-      if (!(d.price > 0)) errs.price = d.phases ? S.ePricePh : S.ePrice;
+      if (!d.variants && !(d.price > 0)) errs.price = d.phases ? S.ePricePh : S.ePrice;
       if (!d.phases && !(d.deliveryDays >= 1)) errs.dd = S.eDd;
       if (!Number.isInteger(d.openHours) || d.openHours < 1 || d.openHours > 72) errs.open = S.eOpen;
       if (!(d.confirmDays >= 1)) errs.cd = S.eCd;
@@ -1978,13 +2001,14 @@
       const me_ = A.session.account;
       const blank = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3 4"><rect width="3" height="4" fill="#ededea"/></svg>');
       const fake = { address: '0x0000000000000000000000000000000000000000', account: null };
-      const prev = { id: 'preview', seller: fake.address, category: d.category, sub: d.sub, price: String(d.price || 0), title: d.name || S.itemName, delivery: d.how, shipFrom: d.shipFrom, chains: d.chains, limit: null, source: d.buy && d.srcPlat ? { platform: d.srcPlat } : null, ship: abroad ? { to: abroad } : null, assurance: !d.buy || !d.srcPlat ? 'own' : d.proofs.includes('invoice') || d.proofs.includes('serial') ? 'verifiable' : d.proofs.includes('record') ? 'recorded' : 'sourced',
-        images: [{ url: imgs[0] ? imgs[0].url : blank, w: 3, h: 4 }], phases: d.phases && d.phases.length > 1 ? d.phases.map(p => ({ deliveryWindow: (p.days || 0) * 86400 })) : [{ deliveryWindow: (d.deliveryDays || 0) * 86400 }] };
+      const prev = { id: 'preview', seller: fake.address, category: d.category, sub: d.sub, price: d.variants ? String(Math.min(...d.variants.rows.filter(r => r.on).map(r => +r.price || 0), Infinity) === Infinity ? 0 : Math.min(...d.variants.rows.filter(r => r.on).map(r => +r.price || 0))) : String(d.price || 0), priceTo: d.variants && new Set(d.variants.rows.filter(r => r.on && r.price).map(r => +r.price)).size > 1 ? 'x' : null, title: d.name || S.itemName, delivery: d.how, shipFrom: d.shipFrom, chains: d.chains, limit: null, source: d.buy && d.srcPlat ? { platform: d.srcPlat } : null, ship: abroad ? { to: abroad } : null, assurance: !d.buy || !d.srcPlat ? 'own' : d.proofs.includes('invoice') || d.proofs.includes('serial') ? 'verifiable' : d.proofs.includes('record') ? 'recorded' : 'sourced',
+        images: [{ url: imgs[0] ? imgs[0].url : blank, w: 3, h: 4 }], phases: d.phases && d.phases.length > 1 ? d.phases.map(p => ({ deliveryWindow: (p.days || 0) * 86400 })) : [{ deliveryWindow: (d.deliveryDays || 0) * (d.hours ? 3600 : 86400) }] };
       CAT._sellers.set(fake.address, fake); A.PROF[''] = {};
       const c = card(prev); /* 与目录里的卡片同一个函数 */
       c.removeAttribute('href'); c.classList.remove('rise'); $('.fav', c).remove();
       $('.who b', c).textContent = me_ ? (me_.nickname || short(me_.address)) : S.yourShop;
       $('#preview').replaceChildren(c);
+      paintAgain(d);
     }
     f.addEventListener('submit', e => e.preventDefault());
     f.addEventListener('input', upd);
@@ -2000,28 +2024,43 @@
       const goodsOnly = d.stage === 'goods';
       const ship = d.abroad ? { to: d.abroad, stage: d.stage, freight: d.stage === 'all' ? d.freight : null, weight: d.stage === 'freight' ? d.grams : goodsOnly || !d.weightKg ? null : Math.round(+d.weightKg * 1000), dutyPaid: !goodsOnly && d.duty,
         rate: goodsOnly ? Object.assign({}, d.rate, { until: d.until }) : null, storage: goodsOnly ? d.store : null, parcel: parcel ? parcel.number : null } : null;
-      const block = ['```akhuzan.market/1', 'item ' + itemId, 'category ' + d.category + '/' + d.sub, d.shipFrom ? 'ship-from ' + d.shipFrom : null, d.how === 'digital' ? 'delivery digital' : null, 'account ' + acct.address,
-        ref ? 'referrer ' + ref.address : null, d.limit > 0 ? 'limit ' + d.limit : null,
+      const files = imgs.map((im, i) => ({ name: `img-${i + 1}.jpg`, sha: im.sha, data: im.u8 }));
+      const goodsRefs = files.length ? '\n\n```eravon.goods-refs/1\n' + files.map(x => `image ${x.sha} ${x.name}`).join('\n') + '\n```' : '';
+      const opts = d.variants ? d.variants.options : [], tiers2 = d.ship2 ? d.ship2.tiers : [null], many = opts.length > 0 || tiers2.length > 1;
+      const rows = d.variants ? d.variants.rows.filter(r => r.on) : [{ values: [], picks: [], price: String(d.price), stock: d.limit > 0 ? String(d.limit) : '', pic: null }];
+      const idOf = (r, i) => (r.picks.join('.') || '0') + '-' + (i + 1);
+      const all = tiers2.flatMap((t, i) => rows.map(r => idOf(r, i)));
+      /* 已开出的案数：改商品时，限单数是「已开的加上还能卖的」 */
+      const openedOf = r => { if (!was || mode === 'copy') return 0; if (!opts.length) return was.opened; const same = JSON.stringify(was.options) === JSON.stringify(opts); return same ? was.parts.filter(p => p.option === r.picks.join('.')).reduce((a, p) => a + p.opened, 0) : 0; };
+      const blockOf = (r, t, i) => ['```akhuzan.market/1', 'item ' + itemId, 'category ' + d.category + '/' + d.sub, d.shipFrom ? 'ship-from ' + d.shipFrom : null, d.how === 'digital' ? 'delivery digital' : null, 'account ' + acct.address,
+        ref ? 'referrer ' + ref.address : null,
+        ...(many ? ['title ' + d.name, ...opts.map(o => `option ${o.name}=${o.values.join('|')}`), 'part ' + idOf(r, i), 'parts ' + all.join(' '), r.pic ? 'pic ' + (r.pic + 1) : null] : []),
+        ...(t ? ['serves ' + t.serves.join(' '), t.postage !== '0' ? 'postage ' + t.postage : null, d.ship2.ask ? 'elsewhere ask' : null] : []),
+        r.stock !== '' ? 'limit ' + (+r.stock + openedOf(r)) : null,
         ...(src ? ['source ' + src.platform + ' ' + src.url, ...more.map(m => 'source ' + m.platform + ' ' + m.url), src.price ? 'source-price ' + src.price : null] : []),
         proofs.length ? 'proof ' + proofs.join(' ') : null, quoting ? 'quote ' + quoting.ref : null,
         ...(ship ? ['ship-to ' + ship.to, 'stage ' + ship.stage, ship.freight ? 'freight ' + ship.freight : null, ship.weight ? 'weight ' + ship.weight : null, ship.dutyPaid ? 'duty paid' : null,
           ...(ship.rate ? [`rate ${ship.rate.channel} ${ship.rate.first} ${ship.rate.firstPrice} ${ship.rate.step} ${ship.rate.stepPrice}`, 'rate-until ' + ship.rate.until, ship.rate.volume ? 'volume ' + ship.rate.volume : null, 'storage ' + ship.storage] : []), ship.parcel ? 'parcel ' + ship.parcel : null] : []),
         '```'].filter(Boolean).join('\n');
-      const files = imgs.map((im, i) => ({ name: `img-${i + 1}.jpg`, sha: im.sha, data: im.u8 }));
-      const goodsRefs = '```eravon.goods-refs/1\n' + files.map(x => `image ${x.sha} ${x.name}`).join('\n') + '\n```';
-      const description = (d.description ? d.description + '\n\n' : '') + block;
-      const sorted = d.tiers.slice().sort((a, b) => a.pct - b.pct);
-      const stages = d.phases ? d.phases.map((p, k) => ({ stage: k + 1, name: p.name, price: p.price, deliveryDays: p.days, deliveryNotes: p.notes, description: k === 0 ? description : block })) : null;
-      const product = { format: 'akhuzan.market.package/1', lang: LANG, currency: 'USDC', item: itemId, name: d.name, category: d.category, sub: d.sub, price: d.price,
-        deliveryDays: d.phases ? null : d.deliveryDays, confirmDays: d.confirmDays, openWindowSeconds: d.openHours * 3600, buyerMayOpen: false, deliveryKind: d.how, shipFrom: d.shipFrom || null, limit: d.limit > 0 ? d.limit : null,
-        tiers: sorted.map(t => ({ pct: t.pct, when: t.when })), phases: stages, referrer: ref ? ref.address : null, account: acct.address, source: src, proofs, ship,
-        chains: d.chains, judge: { name: CAT.guild.name, pointers: d.chains.map(id => `galeed:guild:${id}:${CAT.guild.address}`) },
-        description, deliveryNotes: d.phases ? null : d.delivery, goodsRefs, images: files.map(x => ({ file: x.name, sha256: x.sha })) };
+      const sorted = d.tiers.slice().sort((a, b) => a.pct - b.pct), lap = d.hours ? { t1: '0', t1h: String(d.deliveryDays) } : { t1: String(d.deliveryDays) };
+      const termsWords = GD.termsText(d.terms, d.how === 'digital'), withTerms = t => [t, termsWords].filter(Boolean).join('\n\n');
+      const base = { ladder: sorted.map(t => ({ name: t.when, pct: String(t.pct) })), t2: String(d.confirmDays), openWindow: d.openHours * 3600 };
+      const words = (d.description ? d.description + '\n\n' : '');
+      let drafts, parts = null;
+      if (d.phases) {
+        const sid = '0x' + hex(crypto.getRandomValues(new Uint8Array(32))), t = d.ship2 ? d.ship2.tiers[0] : null, blk = blockOf(Object.assign({}, rows[0], { stock: d.limit > 0 ? String(d.limit) : '' }), t, 0);
+        drafts = d.phases.map((p, k) => Object.assign({}, base, { name: p.name, description: (k === 0 ? words : '') + blk + (k === 0 ? goodsRefs : ''), price: String(p.price), t1: String(p.days), deliveryNote: withTerms(p.notes), seriesId: sid, stage: String(k + 1), stages: String(d.phases.length) }, k === 0 ? { buyerMayOpen: false } : {}, d.limit > 0 ? { limitOrders: true, maxOrders: d.limit } : {}));
+      } else {
+        parts = tiers2.flatMap((t, i) => rows.map(r => ({ id: idOf(r, i), title: many ? GD.partTitle(d.name, r.values, t ? t.postage : '0') : d.name, price: t ? GD.plus(r.price, t.postage) : String(r.price), serves: t ? t.serves : null, postage: t ? t.postage : null, limit: r.stock !== '' ? +r.stock + openedOf(r) : null, left: r.stock !== '' ? +r.stock : null, block: blockOf(r, t, i) })));
+        drafts = parts.map(p => Object.assign({}, base, lap, { name: p.title, description: words + p.block + goodsRefs, price: p.price, deliveryNote: withTerms(d.delivery), buyerMayOpen: false }, p.left != null ? { limitOrders: true, maxOrders: p.left } : {}));
+      }
+      const description = drafts[0].description;
       /* 等待面板拿来与链上逐项对照的那几项 */
-      const watch = { name: d.name, description: d.description, deliveryNotes: d.phases ? null : d.delivery, images: files.map(x => x.sha), price: d.price, deliveryDays: d.deliveryDays, confirmDays: d.confirmDays,
-        tiers: sorted.map(t => ({ pct: t.pct, when: t.when })), phases: d.phases ? d.phases.map(p => ({ name: p.name, price: p.price, days: p.days, notes: p.notes })) : null,
-        category: d.category, sub: d.sub, openWindowSeconds: d.openHours * 3600, buyerMayOpen: false, shipFrom: d.shipFrom || '', referrer: ref ? ref.address : '', limit: d.limit > 0 ? d.limit : null, chains: d.chains, source: src, proofs, quote: quoting ? quoting.ref : null, ship };
-      return { d, files, description, acct, watch, pj: new TextEncoder().encode(JSON.stringify(product, null, 2)) };
+      const watch = { name: d.name, description: d.description, deliveryNotes: d.phases ? null : withTerms(d.delivery), images: files.map(x => x.sha), price: d.phases ? d.price : parts[0].price, deliverySeconds: d.deliveryDays * (d.hours ? 3600 : 86400), confirmDays: d.confirmDays,
+        tiers: sorted.map(t => ({ pct: t.pct, when: t.when })), phases: d.phases ? d.phases.map(p => ({ name: p.name, price: p.price, days: p.days, notes: withTerms(p.notes) })) : null,
+        parts: parts && parts.map(({ block, left, ...p }) => p), options: many ? opts : null,
+        category: d.category, sub: d.sub, openWindowSeconds: d.openHours * 3600, buyerMayOpen: false, shipFrom: d.shipFrom || '', deliveryKind: d.how, referrer: ref ? ref.address : '', limit: d.phases && d.limit > 0 ? d.limit : null, chains: d.chains, source: src, proofs, quote: quoting ? quoting.ref : null, ship };
+      return { d, files, description, acct, watch, drafts };
     }
     const out = $('#pkgout'), status = $('#zipname');
     function build(then) {
@@ -2040,15 +2079,14 @@
       });
     }
     $('#dl').onclick = () => build(async b => {
-      const pjSha = await sha256(b.pj);
-      const manifest = { format: 'akhuzan.market.manifest/1', files: [{ file: 'product.json', sha256: pjSha, bytes: b.pj.length }, ...b.files.map(x => ({ file: x.name, sha256: x.sha, bytes: x.data.length }))] };
-      const blob = zip([{ name: 'product.json', data: b.pj }, { name: 'manifest.json', data: new TextEncoder().encode(JSON.stringify(manifest, null, 2)) }, ...b.files]);
-      const name = 'akhuzan-' + pjSha.slice(0, 8) + '.zip';
-      const a = el('a', { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); a.remove();
-      store.set('lastzip', name);
-      status.textContent = S.zipDone(name);
+      const packs = await GD.bundles({ drafts: b.drafts, files: b.files, chains: b.d.chains });
+      for (const p of packs) { const a = el('a', { href: URL.createObjectURL(p.blob), download: p.name }); document.body.append(a); a.click(); a.remove(); if (packs.length > 1) await new Promise(r => setTimeout(r, 400)); }
+      const names = packs.map(p => p.name); store.set('lastzip', names.join(' '));
+      status.textContent = S.zipDone(names.length > 1 ? S.gsl.packs(names.length) : names[0]);
+      /* 改商品时链上已有旧版：记下它们，等待面板只看这次之后的 */
+      let old = []; if (mode && mode !== 'copy') { try { old = (await A.api('GET', `/postings?account=${b.acct.address}&item=${itemId}`)).postings.map(p => p.chain + ':' + p.termsHash); } catch (e) { } }
       /* 包已交到卖家手里：记下它，进入等待面板，每秒读一次链上的发布 */
-      const rec = { item: itemId, account: b.acct.address, at: Date.now(), zip: name, product: b.watch, conv: quoting ? quoting.conv : null };
+      const rec = { item: itemId, account: b.acct.address, at: Date.now(), zip: names.join(' '), product: b.watch, conv: quoting ? quoting.conv : null, old, id: was && mode !== 'copy' ? was.id : null };
       pubAdd(rec);
       const panel = pubWatch(rec);
       const rest = asked.length - new Set([...asked.map((l, i) => i).filter(i => chosen.has(i) || quotedUrls.has(asked[i].url))]).size;
@@ -2056,7 +2094,47 @@
       panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     });
     $('#pk').replaceWith(A.promptKey(() => build(b => A.openPrompt('publish', { zip: store.get('lastzip', 'akhuzan-xxxxxxxx.zip'), guild: LANG === 'en' ? CAT.guild.nameEn : CAT.guild.name, chains: b.d.chains.map(id => ({ id, name: netName(id), pointer: `galeed:guild:${id}:${CAT.guild.address}` })), phases: b.d.phases ? b.d.phases.length : 0 }, { title: S.publishT })), true));
-    document.addEventListener('am:account', upd);
+    document.addEventListener('am:account', () => { terms.draw(); upd(); });
+    /* 改的只是价格、库存与运费，就不用重新审核；别的一动就要。先说清楚，免得改完才发现商品暂时不展示 */
+    function paintAgain(d) {
+      const n = $('#f-again'); if (!was || mode === 'copy' || !A.session.account) { n.hidden = true; return; }
+      const w = compose(d, A.session.account).watch, same = (a, b) => JSON.stringify(a) === JSON.stringify(b), t = x => normText(x || '');
+      const note = t((was.delivery || '').replace(/^[^\n]*内交付 · 交付后 [^\n]*内确认(\n\n|$)/, ''));
+      const keep = !d.phases && !was.phases.length && w.name === was.title && t(w.description) === t(was.description) && t(w.deliveryNotes) === note && w.category === was.category && w.sub === was.sub && w.deliveryKind === was.how && (w.shipFrom || null) === was.shipFrom
+        && same(w.images, was.images.map(i => i.sha256)) && same(d.variants ? d.variants.options : [], was.options) && w.deliverySeconds === was.deliveryWindow && w.confirmDays * 86400 === was.confirmWindow && w.openWindowSeconds === was.openWindow
+        && same(w.tiers.map(x => [Math.round(x.pct * 100), t(x.when)]), was.tiers.map(x => [x.bps, t(x.note)]).sort((a, b) => a[0] - b[0])) && (w.source && w.source.url || null) === (was.source && was.source.url || null) && same(w.proofs, was.proofs) && (w.referrer || null) === was.referrer;
+      n.hidden = false; n.classList.toggle('ok', keep); n.textContent = keep ? S.gsl.keep : S.gsl.again;
+    }
+    /* 带出原内容 */
+    async function fill() {
+      const w = was, big = u => Math.round(u / 86400);
+      $('.pagehead h1').textContent = S.gsl.title[mode]; document.title = S.gsl.title[mode] + ' · ' + BRAND;
+      how.value = w.how; $('#f-name').value = w.title; $('#f-cat').value = w.category + '/' + w.sub; $('#f-desc').value = w.description; fromPick.value = w.shipFrom || '';
+      const note = GD.ownNote(w.delivery); if (w.how === 'digital') digital.text = note; else $('#f-del').value = note;
+      if (w.source) { kindSel.value = 'buy'; srcMore.hidden = false; srcIn.value = w.source.url; readSource(); srcPrice.value = w.source.price || ''; $$('input', proofBox).forEach(i => { i.checked = w.proofs.includes(i.value); }); }
+      if (w.referrer && !sel.disabled && [...sel.options].some(o => o.value === w.referrer)) sel.value = w.referrer;
+      if (w.chains.length) $$('#f-nets input').forEach(i => { i.checked = w.chains.includes(+i.value); });
+      $('#f-cd').value = big(w.confirmWindow); $('#f-open').value = w.openWindow === 86400 ? '' : Math.round(w.openWindow / 3600);
+      tiersHost.replaceChildren(); w.tiers.forEach(t => addTier(t.bps / 100, t.note));
+      syncFrom(); $('#f-dd').value = w.how === 'digital' ? Math.max(1, Math.round(w.deliveryWindow / 3600)) : Math.max(1, big(w.deliveryWindow));
+      const left = x => x.limit == null ? '' : String(Math.max(0, x.limit - x.opened) || '');
+      if (w.phases.length) {
+        $('#f-phased').checked = true; $('#f-phased').onchange({ target: $('#f-phased') }); phHost.replaceChildren(); w.phases.forEach(() => addPhase());
+        $$('.phaserow', phHost).forEach((r, i) => { const p = w.phases[i], v = $$('input', r); v[0].value = i === 0 ? w.title : p.title; v[1].value = p.price; v[2].value = big(p.deliveryWindow); v[3].value = GD.ownNote(p.delivery); }); $('#f-limit').value = left(w); if (w.freight) freight.value = { tiers: [w.freight], ask: w.elsewhere === 'ask' };
+      } else if (w.parts.length) {
+        const base = p => p.freight ? GD.usdc(GD.units(p.price) - GD.units(p.freight.postage)) : p.price, tiers = new Map(); w.parts.forEach(p => { if (p.freight) tiers.set(p.tier, p.freight); });
+        if (tiers.size) freight.value = { tiers: [...tiers.entries()].sort((a, b) => a[0] - b[0]).map(e => e[1]), ask: w.elsewhere === 'ask' };
+        if (w.options.length) {
+          const by = new Map(w.parts.map(p => [p.option, p])), combos = w.options.reduce((l, o) => l.flatMap(a => o.values.map((v, i) => [...a, i + 1])), [[]]);
+          variants.value = { options: w.options, rows: combos.map(pk => { const p = by.get(pk.join('.')), sold = p ? w.parts.filter(x => x.option === p.option).reduce((a, x) => a + x.opened, 0) : 0; return { values: pk.map((n, i) => w.options[i].values[n - 1]), price: p ? base(p) : '', stock: p && p.limit != null ? String(Math.max(0, p.limit - sold) || '') : '', pic: p && p.pic ? p.pic - 1 : null, on: !!p }; }) };
+        } else { $('#f-price').value = base(w.parts[0]); $('#f-limit').value = left(w.parts[0]); }
+      } else { $('#f-price').value = w.freight ? GD.usdc(GD.units(w.price) - GD.units(w.freight.postage)) : w.price; $('#f-limit').value = left(w); if (w.freight) freight.value = { tiers: [w.freight], ask: w.elsewhere === 'ask' }; }
+      /* 图片本站都存着：取回原字节，哈希不变 */
+      for (const im of w.images) { try { const r = await fetch(imgSha(im.sha256)); if (!r.ok) continue; const u8 = new Uint8Array(await r.arrayBuffer()); if (await sha256(u8) !== im.sha256) continue; imgs.push({ u8, sha: im.sha256, url: URL.createObjectURL(new Blob([u8], { type: 'image/jpeg' })), up: true }); } catch (e) { } }
+      syncVar(); drawThumbs();
+      if (mode === 'edit') $('#sellform').prepend(el('div', { class: 'bindrow' }, el('div', {}, el('small', {}, S.gsl.oldLink))));
+    }
+    syncVar(); if (was) await fill();
     upd();
   }
 

@@ -1,7 +1,7 @@
-//! What happens to a quote's goods between the case opening and the delivery (spec §5.13): the
-//! steps the buying agent reports, and the parcels goods orders are packed into.
+//! What happens to the goods between the case opening and the delivery (spec §5.13): the steps
+//! the buying agent or the shop reports, and the parcels goods orders are packed into.
 //!
-//! A step is what the agent says, shown to the buyer as such: it moves no money, and in a
+//! A step is what the agent or the shop says, shown to the buyer as such: it moves no money, and in a
 //! dispute the case messages in Eravon are what counts. A parcel names goods orders of one
 //! buyer in one agent's warehouse; the freight quote on chain names the parcel, so the
 //! freight order, its goods orders and their steps are found from each other.
@@ -45,9 +45,11 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/parcels/{number}", delete(unpack))
 }
 
-/// The steps an order has, by what its quote covers: `home`, `all`, `goods` or `freight`.
+/// The steps an order has: `own` for a shop's own goods, else by what its quote covers,
+/// `home`, `all`, `goods` or `freight`. A digital delivery has none.
 pub fn steps_of(kind: &str) -> &'static [&'static str] {
     match kind {
+        "own" => &["shipped", "received"],
         "home" => &["ordered", "shipped", "received"],
         "all" => &["ordered", "stored", "checked", "sent", "customs", "received"],
         "goods" => &["ordered", "stored", "checked"],
@@ -56,9 +58,11 @@ pub fn steps_of(kind: &str) -> &'static [&'static str] {
     }
 }
 
-fn kind_of(ship: &Value) -> &str {
-    match ship["stage"].as_str() {
+fn kind_of(v: &PostingView) -> &str {
+    match v.ship["stage"].as_str() {
         Some(s) => s,
+        None if v.digital => "digital",
+        None if v.source.is_null() => "own",
         None => "home",
     }
 }
@@ -87,19 +91,20 @@ fn on_chain<T>(app: &App, f: impl FnOnce(&Snapshot, Option<&crate::market::Live>
     f(s, live.as_deref())
 }
 
-/// The quote an order was opened under.
-fn quote_of<'a>(s: &'a Snapshot, o: &Order) -> Option<&'a PostingView> {
-    s.postings
-        .iter()
-        .find(|v| v.quote.is_some() && v.chain == o.chain && v.terms_hash == o.terms_hash)
+/// The posting an order was opened under.
+fn posting_of<'a>(s: &'a Snapshot, o: &Order) -> Option<&'a PostingView> {
+    s.postings.iter().find(|v| v.chain == o.chain && v.terms_hash == o.terms_hash)
 }
 
-/// What one order's quote says about it, taken out of the snapshot for the database's thread.
+/// What one order's posting says about it, taken out of the snapshot for the database's thread.
 struct Named {
     chain: u64,
     address: String,
-    number: String,
+    /// The request its quote answers; None for goods bought from the catalog.
+    number: Option<String>,
     account: String,
+    seller: String,
+    buyer: String,
     kind: String,
     to: String,
     closed: bool,
@@ -108,15 +113,17 @@ struct Named {
 fn name_order(app: &App, chain: u64, address: &str) -> ApiResult<Named> {
     let address = eth::parse_address(address).ok_or_else(|| ApiError::form("order is the order's address"))?;
     on_chain(app, |s, _| {
-        let none = || ApiError::not_found("no order under a quote at this address");
+        let none = || ApiError::not_found("no order of a shop on this market at this address");
         let o = s.orders.iter().find(|o| o.chain == chain && o.instance == address).ok_or_else(none)?;
-        let v = quote_of(s, o).ok_or_else(none)?;
+        let v = posting_of(s, o).ok_or_else(none)?;
         Ok(Named {
             chain,
             address: address.clone(),
-            number: v.quote.clone().ok_or_else(none)?,
+            number: v.quote.clone(),
             account: v.account.clone().ok_or_else(none)?,
-            kind: kind_of(&v.ship).to_string(),
+            seller: o.seller.clone(),
+            buyer: o.buyer.clone(),
+            kind: kind_of(v).to_string(),
             to: v.ship["to"].as_str().unwrap_or("CN").to_string(),
             closed: o.status == "closed",
         })
@@ -164,7 +171,7 @@ struct ReportReq {
 async fn report(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): JsonBody<ReportReq>) -> ApiResult<Json<Value>> {
     let n = name_order(&app, req.chain, &req.order)?;
     if n.account != auth.address {
-        return Err(ApiError::forbidden("only the buying agent of this order reports its progress"));
+        return Err(ApiError::forbidden("only this order's seller reports its progress"));
     }
     if n.closed {
         return Err(ApiError::form("the order is closed"));
@@ -198,9 +205,16 @@ async fn report(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): 
     let a = app.clone();
     app.store
         .write(move |c| {
-            let conv = asked(c, &n.number, &n.account)?;
+            // An order under a quote belongs to the request's conversation; one from the
+            // catalog to none, and its shop is the account the seller key and it name each other.
+            let conv = match &n.number {
+                Some(number) => Some(asked(c, number, &n.account)?),
+                None if crate::accounts::bound(c, &n.account, &n.seller)? => None,
+                None => return Err(ApiError::forbidden("only this order's seller reports its progress")),
+            };
+            let room = conv.as_ref().map(|v| v.id).unwrap_or(0);
             let now = db::now();
-            let sealed = a.cipher.seal(conv.id, &sender, now, &body)?;
+            let sealed = a.cipher.seal(room, &sender, now, &body)?;
             let tx = c.transaction()?;
             // Said again, a step keeps the time it was first reported: what is corrected is its
             // link or its weight, and the free storage counts from the day the goods came in.
@@ -212,7 +226,7 @@ async fn report(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): 
                     n.chain as i64,
                     n.address,
                     step,
-                    conv.id,
+                    room,
                     n.account,
                     now,
                     req.weight,
@@ -220,14 +234,23 @@ async fn report(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): 
                     sealed.body
                 ],
             )?;
-            crate::notify::queue(
-                &tx,
-                &format!("s:{}:{}:{step}", n.chain, n.address),
-                &conv.buyer,
-                &format!("step-{step}"),
-                "parcels.html",
-                now,
-            )?;
+            let kind = format!("step-{step}");
+            match &conv {
+                Some(v) => {
+                    let page = if n.kind == "own" { "orders.html" } else { "parcels.html" };
+                    crate::notify::queue(&tx, &format!("s:{}:{}:{step}", n.chain, n.address), &v.buyer, &kind, page, now)?;
+                }
+                // The accounts that asked to hear of this buyer key's orders.
+                None => {
+                    let named: Vec<String> = tx
+                        .prepare("SELECT account FROM account_buyers WHERE buyer = ?")?
+                        .query_map([&n.buyer], |r| r.get(0))?
+                        .collect::<rusqlite::Result<_>>()?;
+                    for who in named {
+                        crate::notify::queue(&tx, &format!("s:{}:{}:{step}:{who}", n.chain, n.address), &who, &kind, "orders.html", now)?;
+                    }
+                }
+            }
             tx.commit()?;
             Ok::<_, ApiError>(())
         })
@@ -247,7 +270,7 @@ struct RetractReq {
 async fn retract(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): JsonBody<RetractReq>) -> ApiResult<Json<Value>> {
     let n = name_order(&app, req.chain, &req.order)?;
     if n.account != auth.address {
-        return Err(ApiError::forbidden("only the buying agent of this order reports its progress"));
+        return Err(ApiError::forbidden("only this order's seller reports its progress"));
     }
     if n.closed {
         return Err(ApiError::form("the order is closed"));
@@ -315,7 +338,7 @@ async fn pack(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): Js
         .write(move |c| {
             let mut convs = Vec::new();
             for n in &named {
-                let a = asked(c, &n.number, &n.account)?;
+                let a = asked(c, n.number.as_deref().unwrap_or_default(), &n.account)?;
                 if a.buyer != me && a.agent != me {
                     return Err(ApiError::not_found("no order under a quote at this address"));
                 }
@@ -422,15 +445,19 @@ pub fn orders_in(c: &Connection, number: &str, agent: &str) -> rusqlite::Result<
 
 // ---------------------------------------------------------------- what one account has under way
 
-/// `GET /api/buying`: every order under a quote of the account's requests, on both sides, with
-/// its steps, and the parcels they are packed into.
+/// Orders from the catalog looked at for one account, the newest.
+const OWN_MAX: usize = 300;
+
+/// `GET /api/buying`: every order the account is a side of, with its steps, and the parcels
+/// they are packed into: those under a quote of its requests; those from the catalog whose
+/// buyer address it proved its own, and those of its own shop.
 async fn buying(State(app): State<Arc<App>>, Actor(auth): Actor, headers: HeaderMap) -> ApiResult<Response> {
     let me = auth.address;
     if app.cfg.sample {
         return Ok(answer(&headers, Vec::new(), Vec::new()));
     }
     let who = me.clone();
-    let convs: HashMap<String, Asked> = app
+    let (convs, held, shops): (HashMap<String, Asked>, HashSet<String>, HashSet<String>) = app
         .store
         .read(move |c| {
             let mut st = c.prepare_cached(
@@ -449,12 +476,17 @@ async fn buying(State(app): State<Arc<App>>, Actor(auth): Actor, headers: Header
                     },
                 ))
             })?;
-            Ok::<_, ApiError>(rows.collect::<rusqlite::Result<_>>()?)
+            let convs = rows.collect::<rusqlite::Result<_>>()?;
+            let mut held: HashSet<String> = crate::proofs::proven_of(c, &who)?.into_iter().collect();
+            if crate::proofs::holds(c, &who, &who)? {
+                held.insert(who.clone());
+            }
+            Ok::<_, ApiError>((convs, held, crate::accounts::sellers_of(c, &who)?.into_iter().collect()))
         })
         .await?;
     // Everything read from the chains' state, before the database is asked again.
     type Freight = BTreeMap<String, Vec<Value>>;
-    type Under = (Asked, u64, String, Map<String, Value>);
+    type Under = (Option<Asked>, bool, u64, String, Map<String, Value>);
     let (mut orders, freight): (Vec<Under>, Freight) = on_chain(&app, |s, live| {
         let mut by: HashMap<(u64, &str), (&PostingView, &Asked)> = HashMap::new();
         for v in &s.postings {
@@ -475,24 +507,44 @@ async fn buying(State(app): State<Arc<App>>, Actor(auth): Actor, headers: Header
         for l in freight.values_mut() {
             l.sort_by(|a, b| b["postedAt"].as_str().cmp(&a["postedAt"].as_str()));
         }
+        let catalog: HashMap<(u64, &str), &PostingView> = s
+            .postings
+            .iter()
+            .filter(|v| v.quote.is_none() && v.result != "invalid")
+            .map(|v| ((v.chain, v.terms_hash.as_str()), v))
+            .collect();
         let mut out = Vec::new();
-        for o in &s.orders {
-            let Some((v, a)) = by.get(&(o.chain, o.terms_hash.as_str())) else { continue };
+        let mut own = 0;
+        for o in s.orders.iter().rev() {
+            let key = (o.chain, o.terms_hash.as_str());
+            let (v, a, mine) = match (by.get(&key), catalog.get(&key)) {
+                (Some((v, a)), _) => (*v, Some((*a).clone()), a.buyer == me),
+                (None, Some(v)) => {
+                    let mine = held.contains(&o.buyer);
+                    let shop = v.account.as_deref() == Some(me.as_str()) && shops.contains(&o.seller);
+                    if own >= OWN_MAX || !(mine || shop) {
+                        continue;
+                    }
+                    own += 1;
+                    (*v, None, mine)
+                }
+                _ => continue,
+            };
             let Value::Object(mut m) = o.to_json(None, None, false) else { continue };
             for k in ["reviewed", "events", "ruling", "nextStage", "stage", "stages", "caseId"] {
                 m.remove(k);
             }
             m.insert("openedAt".into(), json!(o.events.first().map(|e| iso(e.time))));
-            m.insert("kind".into(), json!(kind_of(&v.ship)));
+            m.insert("kind".into(), json!(kind_of(v)));
             m.insert(
                 "settling".into(),
                 json!(live.is_some_and(|l| l.settling.contains(&(o.chain, o.instance.clone())))),
             );
-            out.push(((*a).clone(), o.chain, o.instance.clone(), m));
+            out.push((a, mine, o.chain, o.instance.clone(), m));
         }
         Ok((out, freight))
     })?;
-    orders.sort_by(|a, b| (b.3["openedAt"].as_str(), &b.2).cmp(&(a.3["openedAt"].as_str(), &a.2)));
+    orders.sort_by(|a, b| (b.4["openedAt"].as_str(), &b.3).cmp(&(a.4["openedAt"].as_str(), &a.3)));
     let a = app.clone();
     let (orders, parcels) = app
         .store
@@ -509,8 +561,7 @@ async fn buying(State(app): State<Arc<App>>, Actor(auth): Actor, headers: Header
                 peers.insert(key, v.clone());
                 Ok(v)
             };
-            for (conv, chain, address, mut m) in orders {
-                let mine = conv.buyer == me;
+            for (conv, mine, chain, address, mut m) in orders {
                 let (d, k): (Option<i64>, Option<i64>) = c
                     .prepare_cached("SELECT deliver_by, confirm_by FROM order_views WHERE chain = ? AND address = ?")?
                     .query_row(params![chain as i64, address], |r| Ok((r.get(0)?, r.get(1)?)))
@@ -533,6 +584,10 @@ async fn buying(State(app): State<Arc<App>>, Actor(auth): Actor, headers: Header
                     .optional()?;
                 m.insert("parcel".into(), json!(parcel));
                 m.insert("role".into(), json!(if mine { "buyer" } else { "seller" }));
+                let Some(conv) = conv else {
+                    out.push(Value::Object(m));
+                    continue;
+                };
                 m.insert("conversation".into(), json!(conv.id));
                 m.insert("ref".into(), json!(conv.number));
                 m.insert("peer".into(), peer(c, if mine { &conv.agent } else { &conv.buyer }, !mine)?);
@@ -570,6 +625,26 @@ async fn buying(State(app): State<Arc<App>>, Actor(auth): Actor, headers: Header
 
 fn answer(headers: &HeaderMap, orders: Vec<Value>, parcels: Vec<Value>) -> Response {
     crate::market::tagged_with(headers, vec![("orders", Value::Array(orders)), ("parcels", Value::Array(parcels))])
+}
+
+/// The steps reported of these orders with the time of each and nothing else: what anyone who
+/// has an order's address may see.
+pub fn dates(c: &Connection, keys: &[(u64, String)]) -> rusqlite::Result<HashMap<(u64, String), Vec<Value>>> {
+    let mut st = c.prepare_cached("SELECT step, at FROM order_steps WHERE chain = ? AND address = ?")?;
+    let mut out = HashMap::new();
+    for (chain, address) in keys {
+        let mut l: Vec<(String, i64)> = st
+            .query_map(params![*chain as i64, address], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<rusqlite::Result<_>>()?;
+        if !l.is_empty() {
+            l.sort_by_key(|(s, _)| STEPS.iter().position(|x| x == s));
+            out.insert(
+                (*chain, address.clone()),
+                l.into_iter().map(|(s, at)| json!({"step": s, "at": iso(at)})).collect(),
+            );
+        }
+    }
+    Ok(out)
 }
 
 fn steps_json(app: &App, c: &Connection, chain: u64, address: &str) -> ApiResult<Vec<Value>> {

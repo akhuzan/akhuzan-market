@@ -461,7 +461,7 @@ pub async fn pass(app: &Arc<App>, disk: &mut Disk, state: &mut Readings) -> Resu
                 }
                 sync_items(&tx, &s)?;
             }
-            let told = crate::notify::from_snapshot(&tx, &s, db::now())?;
+            let told = crate::notify::from_snapshot(&a, &tx, &s, db::now())?;
             if told > 0 {
                 tracing::info!(notes = told, "reminders queued");
             }
@@ -879,9 +879,10 @@ async fn orders(State(app): State<Arc<App>>, headers: HeaderMap, RawQuery(q): Ra
         .collect();
     mine.sort_by(|a, b| (b.events[0].time, b.chain, &b.instance).cmp(&(a.events[0].time, a.chain, &a.instance)));
     let keys: Vec<(u64, String)> = mine.iter().map(|o| (o.chain, o.instance.clone())).collect();
-    let (views, reviewed) = app
+    let (views, reviewed, steps) = app
         .store
         .read(move |c| {
+            let steps = crate::parcels::dates(c, &keys)?;
             let mut st = c.prepare("SELECT deliver_by, confirm_by FROM order_views WHERE chain = ? AND address = ?")?;
             let mut views = HashMap::new();
             for (chain, a) in keys {
@@ -892,7 +893,7 @@ async fn orders(State(app): State<Arc<App>>, headers: HeaderMap, RawQuery(q): Ra
                     views.insert((chain, a), v);
                 }
             }
-            Ok::<_, ApiError>((views, derive::reviewed_orders(c)?))
+            Ok::<_, ApiError>((views, derive::reviewed_orders(c)?, steps))
         })
         .await?;
     let out: Vec<Value> = mine
@@ -908,6 +909,7 @@ async fn orders(State(app): State<Arc<App>>, headers: HeaderMap, RawQuery(q): Ra
             let mut v = o.to_json(d, c, reviewed.contains(&key));
             // Its newest event is above the settled blocks: shown now, final once they settle.
             v["settling"] = json!(live.as_ref().is_some_and(|l| l.settling.contains(&key)));
+            v["steps"] = json!(steps.get(&key).cloned().unwrap_or_default());
             v
         })
         .collect();

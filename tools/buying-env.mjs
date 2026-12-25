@@ -26,9 +26,9 @@ const canon = o => JSON.stringify(o, (k, v) => v && typeof v === 'object' && !Ar
 
 /* 模拟链：两秒一块，第 1000 块是此刻 */
 function chain() {
-  const T = { posted: keccak('Posted(address,bytes32,bytes32,bytes)'), opened: keccak('Opened(bytes32,address,address,address,uint256,bytes32)'), claimed: null, closed: keccak('Closed(uint8,uint256,uint256,uint256,uint256)') };
+  const T = { posted: keccak('Posted(address,bytes32,bytes32,bytes)'), opened: keccak('Opened(bytes32,address,address,address,uint256,bytes32)'), claimed: null, revoked: keccak('Revoked(address,bytes32)'), closed: keccak('Closed(uint8,uint256,uint256,uint256,uint256)') };
   const t0 = Math.floor(Date.now() / 1000) - 2000, latest = () => Math.floor((Date.now() / 1000 - t0) / 2), timeOf = b => t0 + 2 * b;
-  const logs = [], orders = new Map(); let seq = 0;
+  const logs = [], orders = new Map(), gone = new Set(); let seq = 0;
   const status = keccak('status()').slice(0, 10), seatOf = keccak('seatOf(bytes32,uint64)').slice(0, 10), bal = '0x70a08231', alw = '0xdd62ed3e';
   const push = (address, topics, data) => { const block = latest() + 1, tx = '0x' + pad((++seq).toString(16)); logs.push({ address, topics, data, block, i: logs.filter(l => l.block === block).length, tx }); return tx; };
   const q = n => '0x' + n.toString(16), many = v => v == null ? null : [].concat(v).map(x => x.toLowerCase());
@@ -36,6 +36,7 @@ function chain() {
     const o = orders.get(to);
     if (o && data.startsWith(status)) return '0x' + [1, 1, 0, 0, 0, 0, o.claimed || 0, ...Array(9).fill(0)].map(word).join('');
     if (o && data.startsWith(seatOf)) return '0x' + [word(32), ...Array.from({ length: 16 }, (_, i) => word(i === 6 ? o.at : i === 15 ? 512 : 0)), word(5), ...[BUYER, SELLER, SELLER, BUYER, SELLER].map(pad)].join('');
+    if (to === LOGIC && data.startsWith('0xe46e3846')) return '0x' + word(gone.has('0x' + data.slice(-64)) ? 1 : 0);
     if (data.startsWith(bal) || data.startsWith(alw)) return '0x' + word(500_000_000);
     return null;
   };
@@ -56,14 +57,15 @@ function chain() {
   };
   return {
     T, rpc, latest,
-    /* 商品包 product.json → 条款与上架文档 → 公告板的一条 Posted，与 Eravon 卖家席同形 */
-    publish(p) {
-      const goods = p.name + '\n\n' + p.description + '\n\n' + p.goodsRefs, amount = String(Math.round(p.price * 1e6)), now = Math.floor(Date.now() / 1000), nonce = Date.now() * 1000 + (++seq);
+    /* 商品包里的一份草稿 → 条款与上架文档 → 公告板的一条 Posted，与 Eravon 卖家席同形 */
+    publish(p, { days = 90 } = {}) {
+      if (p.ladder) p = { ...p, deliveryDays: +p.t1 + (+(p.t1h || 0)) / 24, confirmDays: +p.t2, openWindowSeconds: p.openWindow, deliveryNotes: p.deliveryNote, tiers: p.ladder.map(t => ({ pct: +t.pct, when: t.name })), series: p.seriesId ? { id: p.seriesId, stage: +p.stage, stages: +p.stages } : null };
+      const goods = [p.name, p.description, p.goodsRefs].filter(Boolean).join('\n\n'), amount = String(Math.round(p.price * 1e6)), now = Math.floor(Date.now() / 1000), nonce = Date.now() * 1000 + (++seq);
       const ladder = p.tiers.map(t => ({ buyerBps: Math.round(t.pct * 100), feeBearer: t.pct === 0 ? 0 : 1, note_md: t.when, sellerBps: 10000 - Math.round(t.pct * 100) }));
       const guilds = [{ amanahHash: sha('amanah'), pointer: `galeed:guild:${CHAIN}:${GUILD}`, quoteHash: sha('quote') }];
-      const order = { amount, buyerMayOpen: false, confirmWindow: p.confirmDays * 86400, deliveryWindow: p.deliveryDays * 86400, expiry: now + 90 * 86400, ladder: ladder.map(({ note_md, ...r }) => r), nonce, openWindow: p.openWindowSeconds, sellerFund: SELLER, sellerKey: SELLER, sellerPayout: SELLER };
+      const order = { amount, buyerMayOpen: false, confirmWindow: p.confirmDays * 86400, deliveryWindow: Math.round(p.deliveryDays * 86400), expiry: now + days * 86400, ladder: ladder.map(({ note_md, ...r }) => r), nonce, openWindow: p.openWindowSeconds, sellerFund: SELLER, sellerKey: SELLER, sellerPayout: SELLER };
       const { ladder: _, ...plain } = order;
-      const terms = { v: 'eravon.terms/1', chainId: CHAIN, logic: LOGIC, token: USDC, ...plain, goods_md: goods, delivery_md: `${p.deliveryDays} 天内交付 · 交付后 ${p.confirmDays} 天内确认` + (p.deliveryNotes ? '\n\n' + p.deliveryNotes : ''), ladder, judges: [], guilds };
+      const terms = { v: 'eravon.terms/1', chainId: CHAIN, logic: LOGIC, token: USDC, ...plain, goods_md: goods, delivery_md: `${p.deliveryDays < 1 ? Math.round(p.deliveryDays * 24) + ' 小时' : p.deliveryDays + ' 天'}内交付 · 交付后 ${p.confirmDays} 天内确认` + (p.deliveryNotes ? '\n\n' + p.deliveryNotes : ''), ladder, judges: [], guilds, ...(p.series ? { series: p.series } : {}) };
       const md = '```eravon.terms/1\n' + canon(terms) + '\n```\n', hash = sha(md);
       const doc = Buffer.from(canon({ v: 'eravon.listing/1', chainId: CHAIN, token: USDC, logic: LOGIC, proxyCodeHash: PCH, terms: { hash, inline_md: md }, order, judges: [], guilds: guilds.map(g => ({ ...g, seq: 1, panelHash: sha('panel'), sig: '0x' })) }));
       const body = Buffer.alloc(Math.ceil(doc.length / 32) * 32); doc.copy(body);
@@ -77,6 +79,7 @@ function chain() {
       push(a, [T.opened, '0x' + randomBytes(32).toString('hex'), '0x' + pad(SELLER), '0x' + pad(BUYER)], '0x' + pad('0') + word(amount) + termsHash.slice(2));
       return a;
     },
+    revoke(termsHash) { gone.add(termsHash); push(LOGIC, [T.revoked, '0x' + pad(SELLER), termsHash], '0x'); },
     close(a, amount) { push(a, [T.closed], '0x' + [1, 0, amount, 0, 0].map(word).join('')); },
   };
 }

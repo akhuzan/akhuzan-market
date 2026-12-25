@@ -24,7 +24,7 @@ L = {
                   (None, '公开数据', [('data.html#stops', '停用名单'), ('data.html#rank', '排序代码'), ('data.html#files', '原始文件'), ('{repo}', '源代码')]),
                   (None, 'Galeed 开源生态', [('https://galeed.xyz/', '系统介绍'), ('https://github.com/kaptonia', '源码仓库'), ('https://kaptonia.github.io/', '去中心化法权'), ('https://kaptonia.github.io/docs/wiki/index.html', 'Wiki'), ('https://kaptonia.github.io/docs/dev/index.html', '开发者说明')])],
         'covenant': 'https://akhuzan.xyz/covenant.html', 'guild': 'https://akhuzan.xyz/',
-        't_item': '商品', 't_shop': '店铺', 't_paid': '付款结果', 't_proven': '验证 Eravon 地址', 't_signin': '登录', 't_sell': '上架商品', 't_start': '上手', 't_cat': '分类', 't_list': '商品', 't_orders': '我的订单', 't_parcels': '我的包裹', 't_sparcels': '包裹', 't_me': '我的账户', 't_msgs': '消息', 't_seller': '卖家区', 't_rulings': '判决记录', 't_data': '公开数据', 't_fees': '费用', 't_promote': '帮助推广', 'how': '交付方式', 'howPhys': '实物交付', 'howDig': '数字交付', 't_legal': '条款与隐私', 'limit': '限单（选填）', 'limitP': '不限',
+        't_item': '商品', 't_shop': '店铺', 't_paid': '付款结果', 't_proven': '验证 Eravon 地址', 't_signin': '登录', 't_sell': '上架商品', 't_start': '上手', 't_cat': '分类', 't_list': '商品', 't_orders': '我的订单', 't_parcels': '我的包裹', 't_sparcels': '包裹', 't_me': '我的账户', 't_msgs': '消息', 't_seller': '卖家区', 't_rulings': '判决记录', 't_data': '公开数据', 't_fees': '费用', 't_promote': '帮助推广', 'how': '商品类型', 'howPhys': '实物', 'howDig': '数字商品', 'howPhysS': '寄送给买家', 'howDigS': '在 Eravon 消息中交付', 't_legal': '条款与隐私', 'limit': '限单（选填）', 'limitP': '不限',
         'sellH': '上架商品', 'steps': ('填写商品', '在 Eravon 中发布', '审核', '上架'),
         'img': '图片', 'name': '商品名称', 'nameP': '降噪耳机 国行全新', 'cat': '分类', 'from': '发货地（选填）', 'openL': '开案期限（选填）', 'hourU': '小时', 'openHint': '不填为 24 小时，至多 72 小时。逾期未开案，买家可全额取回；开案前买家可随时撤单。请在 Eravon 中保持「见款自动开案」开启；本站商品不允许买家自行开案。', 'descL': '商品说明', 'descP': '成色、规格与包装', 'delL': '交付说明', 'delP': '发货方式、交付凭证与验收标准',
         'nets': '发布网络', 'netsHint': '手续费按当前链上价格估算，由所在链收取。发布、开案与提交交付由卖家支付，付款与确认收货由买家支付。', 'price': '价格', 'dd': '交付期限', 'cd': '确认期限', 'day': '天', 'phased': '分期交付', 'addPhase': '添加一期', 'tiers': '退款档位', 'addTier': '添加一档', 'ref': '中间人', 'refNone': '不登记',
@@ -103,7 +103,7 @@ L = {
                   (None, 'Open data', [('data.html#stops', 'Stop list'), ('data.html#rank', 'Ranking code'), ('data.html#files', 'Raw files'), ('{repo}', 'Source code')]),
                   (None, 'Galeed open ecosystem', [('https://galeed.xyz/', 'Overview'), ('https://github.com/kaptonia', 'Source repositories'), ('https://kaptonia.github.io/en/', 'Decentralized right'), ('https://kaptonia.github.io/en/docs/wiki/index.html', 'Wiki'), ('https://kaptonia.github.io/en/docs/dev/index.html', 'Developer guide')])],
         'covenant': 'https://akhuzan.xyz/en/covenant.html', 'guild': 'https://akhuzan.xyz/en/',
-        't_item': 'Item', 't_shop': 'Shop', 't_paid': 'Payment result', 't_proven': 'Verify an Eravon address', 't_signin': 'Sign in', 't_sell': 'Sell an item', 't_start': 'Guide', 't_cat': 'Categories', 't_list': 'Items', 't_orders': 'My orders', 't_parcels': 'My parcels', 't_sparcels': 'Parcels', 't_me': 'My account', 't_msgs': 'Messages', 't_seller': 'Seller side', 't_rulings': 'Rulings', 't_data': 'Open data', 't_fees': 'Fees', 't_promote': 'Help promote', 'how': 'Delivery', 'howPhys': 'Shipped goods', 'howDig': 'Digital delivery', 't_legal': 'Terms and privacy', 'limit': 'Order limit (optional)', 'limitP': 'No limit',
+        't_item': 'Item', 't_shop': 'Shop', 't_paid': 'Payment result', 't_proven': 'Verify an Eravon address', 't_signin': 'Sign in', 't_sell': 'Sell an item', 't_start': 'Guide', 't_cat': 'Categories', 't_list': 'Items', 't_orders': 'My orders', 't_parcels': 'My parcels', 't_sparcels': 'Parcels', 't_me': 'My account', 't_msgs': 'Messages', 't_seller': 'Seller side', 't_rulings': 'Rulings', 't_data': 'Open data', 't_fees': 'Fees', 't_promote': 'Help promote', 'how': 'Type', 'howPhys': 'Physical goods', 'howDig': 'Digital goods', 'howPhysS': 'Shipped to the buyer', 'howDigS': 'Sent in Eravon messages', 't_legal': 'Terms and privacy', 'limit': 'Order limit (optional)', 'limitP': 'No limit',
         'sellH': 'Sell an item', 'steps': ('Fill in', 'Publish in Eravon', 'Review', 'Listed'),
         'img': 'Images', 'name': 'Item name', 'nameP': 'Noise-cancelling headphones, new', 'cat': 'Category', 'from': 'Ships from (optional)', 'openL': 'Opening window (optional)', 'hourU': 'hours', 'openHint': 'Set per item; left empty it is 24 hours, at most 72. If the case has not opened by then, the buyer can take the money back in full; before it opens, the buyer can cancel at any time. Keep “open on payment” on in Eravon; items here do not let the buyer open the case.', 'descL': 'Description', 'descP': 'Condition, specs and packaging', 'delL': 'Delivery notes', 'delP': 'How it ships, proof of delivery and acceptance criteria',
         'nets': 'Networks', 'netsHint': 'Fees are estimated at the chain’s price right now and go to the chain, not to this site. The seller pays to publish, open a case and submit delivery; the buyer pays to pay and to confirm receipt.', 'price': 'Price', 'dd': 'Delivery', 'cd': 'Confirmation', 'day': 'days', 'phased': 'Deliver in phases', 'addPhase': 'Add phase', 'tiers': 'Refund tiers', 'addTier': 'Add tier', 'ref': 'Referrer', 'refNone': 'None',
@@ -235,7 +235,7 @@ def build(lang):
 {body}
 </main>
 {foot_of(zone)}
-<script src="{root}prompts.js"></script><script src="{root}keys.js"></script><script src="{root}verify.js"></script><script src="{root}vendor/qrcode.js"></script><script src="{root}qr.js"></script><script src="{root}base.js"></script><script src="{root}pages.js"></script><script src="{root}buying.js"></script><script src="{root}pages2.js"></script>
+<script src="{root}prompts.js"></script><script src="{root}keys.js"></script><script src="{root}verify.js"></script><script src="{root}vendor/qrcode.js"></script><script src="{root}qr.js"></script><script src="{root}base.js"></script><script src="{root}pages.js"></script><script src="{root}buying.js"></script><script src="{root}goods.js"></script><script src="{root}pages2.js"></script>
 </body></html>
 '''
         open(os.path.join(out_dir, fn), 'w', encoding='utf-8').write(html)
@@ -278,32 +278,35 @@ def build(lang):
     page('sell.html', 'sell', t['t_sell'] + ' · ' + B, 'sell', f'''<div class="pagehead"><h1>{t["sellH"]}</h1><ol class="steps">{steps}</ol></div>
 <div class="sell">
 <form id="sellform" novalidate>
+  <div class="field" id="fw-how"><div class="lab"><span>{t["how"]}</span></div><div class="gkinds" role="radiogroup" aria-label="{t["how"]}"><label class="gkind"><input type="radio" name="how" value="physical" checked><b>{t["howPhys"]}</b><small>{t["howPhysS"]}</small></label><label class="gkind"><input type="radio" name="how" value="digital"><b>{t["howDig"]}</b><small>{t["howDigS"]}</small></label></div></div>
   <div class="field"><div class="lab"><label for="f-img">{t["img"]}</label><span class="faint" id="imgcount">0/9</span></div>
     <div class="drop" id="drop"><label class="addimg"><input type="file" id="f-img" accept="image/*" multiple hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>{t["addImg"]}</label></div>
     <div class="err" data-for="img"></div></div>
   <div class="field"><label for="f-name">{t["name"]}</label><input class="inp" id="f-name" maxlength="60" placeholder="{t["nameP"]}"><div class="err" data-for="name"></div></div>
-  <div class="grid2">
-    <div class="field"><label for="f-cat">{t["cat"]}</label><select class="sel" id="f-cat"></select></div>
-    <div class="field"><label for="f-how">{t["how"]}</label><select class="sel" id="f-how"><option value="physical">{t["howPhys"]}</option><option value="digital">{t["howDig"]}</option></select></div>
-  </div>
-  <div class="field" id="fw-from"><label for="f-from">{t["from"]}</label><div id="f-fromslot"></div></div>
+  <div class="field"><label for="f-cat">{t["cat"]}</label><select class="sel" id="f-cat"></select></div>
   <div class="field" id="f-source"></div>
   <div class="field"><label for="f-desc">{t["descL"]}</label><textarea class="ta" id="f-desc" placeholder="{t["descP"]}"></textarea></div>
-  <div class="field"><label for="f-del">{t["delL"]}</label><textarea class="ta sm" id="f-del" placeholder="{t["delP"]}"></textarea></div>
+  <div id="f-digslot"></div>
+  <div class="field" id="fw-del"><label for="f-del">{t["delL"]}</label><textarea class="ta sm" id="f-del" placeholder="{t["delP"]}"></textarea></div>
+  <div class="field" id="f-varslot"></div>
   <div class="field"><div class="lab"><span>{t["nets"]}</span></div><div class="nets" id="f-nets"></div><p class="hint">{t["netsHint"]}</p><div class="err" data-for="nets"></div></div>
   <div class="grid3">
     <div class="field"><label for="f-price">{t["price"]}</label><div class="unit"><input class="inp" id="f-price" type="number" min="0" step="any" placeholder="268"><em>USDC</em></div><div class="err" data-for="price"></div></div>
-    <div class="field"><label for="f-dd">{t["dd"]}</label><div class="unit"><input class="inp" id="f-dd" type="number" min="1" step="1" value="7"><em>{t["day"]}</em></div><div class="err" data-for="dd"></div></div>
+    <div class="field"><label for="f-dd">{t["dd"]}</label><div class="unit"><input class="inp" id="f-dd" type="number" min="1" step="1" value="7"><em id="f-ddu">{t["day"]}</em></div><div class="err" data-for="dd"></div></div>
     <div class="field"><label for="f-cd">{t["cd"]}</label><div class="unit"><input class="inp" id="f-cd" type="number" min="1" step="1" value="7"><em>{t["day"]}</em></div><div class="err" data-for="cd"></div></div>
   </div>
+  <div class="field" id="fw-from"><label for="f-from">{t["from"]}</label><div id="f-fromslot"></div></div>
+  <div class="field" id="f-freightslot"></div>
   <div class="field"><label for="f-open">{t["openL"]}</label><div class="unit"><input class="inp" id="f-open" type="number" min="1" max="72" step="1" placeholder="24"><em>{t["hourU"]}</em></div><p class="hint">{t["openHint"]}</p><div class="err" data-for="open"></div></div>
   <div class="field"><label class="switch"><input type="checkbox" id="f-phased" role="switch"><span class="knob" aria-hidden="true"></span>{t["phased"]}</label>
     <div id="phasebox" hidden><div id="phases"></div><button type="button" class="linkbtn" id="addphase">＋ {t["addPhase"]}</button><div class="err" data-for="phases"></div></div></div>
   <div class="field"><div class="lab"><span>{t["tiers"]}</span></div><div id="tiers"></div><button type="button" class="linkbtn" id="addtier">＋ {t["addTier"]}</button><div class="err" data-for="tiers"></div></div>
+  <div class="field" id="f-termslot"></div>
   <div class="grid2">
     <div class="field"><label for="f-ref">{t["ref"]}</label><select class="sel" id="f-ref"><option value="">{t["refNone"]}</option></select></div>
     <div class="field"><label for="f-limit">{t["limit"]}</label><input class="inp" id="f-limit" type="number" min="1" step="1" placeholder="{t["limitP"]}"></div>
   </div>
+  <p class="gnotice" id="f-again" hidden></p>
   <div class="out"><button type="button" class="btn primary lg" id="dl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>{t["dl"]}</button><span id="pk"></span><span class="zipname faint" id="zipname" role="status"></span></div>
   <div class="pkgout" id="pkgout" hidden></div>
   <div id="pubwatch"></div>

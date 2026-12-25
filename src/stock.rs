@@ -60,6 +60,41 @@ pub fn left_now(pieces: u64, opened_then: u64, opened_now: u64) -> u64 {
     pieces.saturating_sub(opened_now.saturating_sub(opened_then))
 }
 
+/// Whether nothing of a catalog item is left: taken down sold out, or no pieces by the seller's
+/// number or by the order limit, for every variant (spec §5.8).
+pub fn sold_out(it: &Value, stock: &Value) -> bool {
+    if it["soldOut"] == true {
+        return true;
+    }
+    let id = it["id"].as_str().unwrap_or_default();
+    // The seller's number counts until the item is posted again with a limit of its own.
+    let set = |key: &str, opened: u64, limit: Option<u64>, posted: Option<&str>| {
+        let s = &stock["stock"][key];
+        let stale = limit.is_some() && s["at"].as_str().zip(posted).is_some_and(|(a, b)| a < b);
+        s["left"]
+            .as_u64()
+            .filter(|_| !stale)
+            .map(|n| left_now(n, s["opened"].as_u64().unwrap_or(0), opened))
+            .or(limit)
+    };
+    let parts = it["parts"].as_array().map(Vec::as_slice).unwrap_or(&[]);
+    if parts.is_empty() || it["options"].as_array().is_some_and(Vec::is_empty) {
+        return set(id, it["opened"].as_u64().unwrap_or(0), it["limit"]["left"].as_u64(), it["postedAt"].as_str()) == Some(0);
+    }
+    let options: std::collections::BTreeSet<&str> = parts.iter().filter_map(|p| p["option"].as_str()).collect();
+    options.iter().all(|o| {
+        let of: Vec<&Value> = parts.iter().filter(|p| p["option"] == *o).collect();
+        let opened = of.iter().filter_map(|p| p["opened"].as_u64()).sum();
+        let limit = of.iter().filter_map(|p| p["limit"]["left"].as_u64()).min();
+        let posted = of
+            .iter()
+            .flat_map(|p| p["listings"].as_array().into_iter().flatten())
+            .filter_map(|l| l["postedAt"].as_str())
+            .max();
+        set(&format!("{id}#{o}"), opened, limit, posted) == Some(0)
+    })
+}
+
 async fn set(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): JsonBody<SetReq>) -> ApiResult<Json<Value>> {
     if app.cfg.sample {
         return Err(ApiError::forbidden("the sample site keeps no stock"));
@@ -119,6 +154,20 @@ async fn set(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): Jso
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sold_out_by_variant() {
+        let part =
+            |o: &str, opened: u64, left: Value| json!({"option": o, "opened": opened, "limit": left, "listings": [{"postedAt": "2026-01-02T00:00:00Z"}]});
+        let it = json!({"id": "a", "soldOut": false, "options": [{"name": "色"}], "parts": [part("1", 2, json!({"left": 0})), part("2", 1, Value::Null), part("2", 3, Value::Null)]});
+        assert!(!sold_out(&it, &json!({})), "the second variant has no limit");
+        let set = |at: &str| json!({"stock": {"a#2": {"left": 3, "opened": 1, "at": at}}});
+        assert!(sold_out(&it, &set("2026-01-03T00:00:00Z")), "three opened since the seller said three");
+        let limited = json!({"id": "a", "opened": 0, "limit": {"left": 5}, "postedAt": "2026-01-02T00:00:00Z", "options": [], "parts": []});
+        let zero = |at: &str| json!({"stock": {"a": {"left": 0, "opened": 0, "at": at}}});
+        assert!(sold_out(&limited, &zero("2026-01-03T00:00:00Z")));
+        assert!(!sold_out(&limited, &zero("2026-01-01T00:00:00Z")), "posted again since, with five to sell");
+    }
 
     #[test]
     fn what_is_left_counts_down_by_the_orders_opened_since() {
