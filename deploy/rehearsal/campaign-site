@@ -1,5 +1,6 @@
 #!/bin/sh
-# The rehearsal site's one command (spec §十五). Run as root on the server.
+# The rehearsal site's one command (spec §十五). Run as root on the server. The second and
+# third sites have the same command under their own names, campaign-site2 and campaign-site3.
 #
 #   campaign-site state [order=0x… | item=<id>]   everything it holds, as JSON
 #   campaign-site reset                           empty it: accounts, items, orders, messages;
@@ -11,11 +12,12 @@
 #   campaign-site log [lines]                     the service's own log
 set -eu
 [ "$(id -u)" -eq 0 ] || { echo "run as root" >&2; exit 1; }
-NAME=akhuzan-market-campaign
+case "${0##*/}" in campaign-site) N= ;; campaign-site2) N=2 ;; campaign-site3) N=3 ;; *) echo "run it as campaign-site, campaign-site2 or campaign-site3" >&2; exit 1 ;; esac
+NAME=akhuzan-market-campaign$N
 CONF=/etc/$NAME/config.toml
 DATA=/var/lib/$NAME
 BIN=/usr/local/share/$NAME/akhuzan-market
-SITE=http://127.0.0.1:8770
+SITE=http://$(sed -n 's/^listen = "\(.*\)"$/\1/p' "$CONF")
 set -a
 . /etc/$NAME/$NAME.env
 set +a
@@ -73,7 +75,7 @@ for i, c in enumerate(parts):
 open(p, 'w').write(''.join(parts))
 P
     # Only this site's own folder, by its full name.
-    find /var/lib/akhuzan-market-campaign -mindepth 1 -delete
+    find "/var/lib/akhuzan-market-campaign$N" -mindepth 1 -delete
     systemctl start $NAME
     ready
     ;;
@@ -85,7 +87,7 @@ P
     journalctl -u $NAME -n "${2:-60}" --no-pager
     ;;
   *)
-    sed -n '4,14p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '5,12p' "$0" | sed 's/^# \{0,1\}//'
     exit 1
     ;;
 esac

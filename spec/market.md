@@ -763,3 +763,5 @@ JSON 进出。出错：HTTP 状态码加 `{"error":{"code":"E_…","message":"�
 - 页面顶上写明是演练站，不给搜索引擎收录；每一处拉起 Eravon 的链接旁有「复制链接」。
 
 服务器上的 `campaign-site` 一条命令管它：`state`、`reset`（清空数据，各链从此刻的块读起）、`guild <地址> [名称]`（换行会，随即重启）、`auto on|off`、`admin <运营命令>`、`log`。
+
+几条演练线要同时跑时，至多并排起三份，互不相干：`install.sh <程序> [2|3]`，端口 8770、8771、8772，域名 `campaign`、`campaign2`、`campaign3`，各有自己的行会、数据、密钥与命令（`campaign-site`、`campaign-site2`、`campaign-site3`）。

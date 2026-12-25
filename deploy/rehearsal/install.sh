@@ -1,14 +1,20 @@
 #!/bin/sh
 # Install or upgrade the rehearsal site beside the live one: its own user, program, front
-# end, secrets, data and port (8770). It touches nothing of the live site.
+# end, secrets, data and port. It touches nothing of the live site.
 #
-#   sudo sh deploy/rehearsal/install.sh path/to/akhuzan-market
+#   sudo sh deploy/rehearsal/install.sh path/to/akhuzan-market [2|3]
+#
+# Up to three stand side by side, each a site of its own for a line of rehearsal that runs at
+# the same time as the others: campaign (8770), campaign2 (8771) and campaign3 (8772).
 set -eu
-BIN=${1:-}
-[ -n "$BIN" ] && [ -f "$BIN" ] || { echo "usage: sudo sh deploy/rehearsal/install.sh path/to/akhuzan-market" >&2; exit 1; }
+BIN=${1:-} N=${2:-}
+[ -n "$BIN" ] && [ -f "$BIN" ] || { echo "usage: sudo sh deploy/rehearsal/install.sh path/to/akhuzan-market [2|3]" >&2; exit 1; }
+case "$N" in '') PORT=8770 ;; 2) PORT=8771 ;; 3) PORT=8772 ;; *) echo "which one: nothing, 2 or 3" >&2; exit 1 ;; esac
 [ "$(id -u)" -eq 0 ] || { echo "run as root (sudo)" >&2; exit 1; }
 HERE=$(cd "$(dirname "$0")" && pwd)
-NAME=akhuzan-market-campaign
+NAME=akhuzan-market-campaign$N
+# The files are written for the first; the others are the same with their own names.
+own() { sed -e "s/akhuzan-market-campaign/$NAME/g" -e "s/127\.0\.0\.1:8770/127.0.0.1:$PORT/" -e "s#//campaign\.#//campaign$N.#" "$1"; }
 id $NAME >/dev/null 2>&1 || useradd --system --home-dir /var/lib/$NAME --shell /usr/sbin/nologin $NAME
 install -d -m 0750 -o root -g $NAME /etc/$NAME
 install -d -m 0700 -o $NAME -g $NAME /var/lib/$NAME
@@ -26,9 +32,15 @@ if [ ! -f /etc/$NAME/$NAME.env ]; then
   umask 077
   { echo "AKHUZAN_CAMPAIGN_SECRET=$(random_hex)"; echo "AKHUZAN_CAMPAIGN_TOKEN=$(random_hex)"; } > /etc/$NAME/$NAME.env
 fi
-[ -f /etc/$NAME/config.toml ] || install -m 0640 -o root -g $NAME "$HERE/config.toml" /etc/$NAME/config.toml
-install -m 0755 "$HERE/campaign-site" /usr/local/bin/campaign-site
-install -m 0644 "$HERE/$NAME.service" /etc/systemd/system/$NAME.service
+if [ ! -f /etc/$NAME/config.toml ]; then
+  own "$HERE/config.toml" > /etc/$NAME/config.toml.new
+  chown root:$NAME /etc/$NAME/config.toml.new
+  chmod 0640 /etc/$NAME/config.toml.new
+  mv /etc/$NAME/config.toml.new /etc/$NAME/config.toml
+fi
+install -m 0755 "$HERE/campaign-site" /usr/local/bin/campaign-site$N
+own "$HERE/akhuzan-market-campaign.service" > /etc/systemd/system/$NAME.service
+chmod 0644 /etc/systemd/system/$NAME.service
 systemctl daemon-reload
 systemctl enable $NAME >/dev/null 2>&1
 systemctl restart $NAME
