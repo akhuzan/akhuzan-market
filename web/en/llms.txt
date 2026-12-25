@@ -28,6 +28,6 @@ The storefront of The Akhuzan Covenant Guild. Buy and sell in USDC on Ethereum (
 
 ## MCP
 - akhuzan-market mcp --site <this site> [--token-file <file>]: the site's MCP server. Read-only tools: search_items, get_item, verify_item, list_orders, market_info, list_agents, get_agent, get_shop, get_quotes, list_rulings, make_listing_block.
-- With an agent token (the user makes one under Me › Security) also: my_account, send_request, ask_about_item, list_conversations, read_conversation, send_message, decline_request, read_screenshot, list_buying, report_progress, pack_parcel, unpack_parcel, set_agent_terms, declare_agent, withdraw_agent, set_stock, write_review.
+- With an agent token (the user makes one under Me › Security) also: my_account, send_request, ask_about_item, list_conversations, read_conversation, send_message, list_requests, decline_request, read_screenshot, list_buying, report_progress, pack_parcel, unpack_parcel, set_agent_terms, declare_agent, withdraw_agent, set_stock, write_review.
 - A token cannot touch money; paying and publishing happen in Eravon: show the user first and wait for their approval.
 - The server ranks with public code (source at /api/rank/source, explained in spec/rank.md), from the public catalog and the account’s own records; sales counts, clicks, reviews, deposits and prices are never used.

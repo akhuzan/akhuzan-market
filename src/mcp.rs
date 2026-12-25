@@ -288,7 +288,7 @@ fn tools() -> Value {
         },
         {
             "name": "send_request",
-            "description": "Needs --token-file. Send a buying request to one or more agents: the links, where the goods go, the variant and quantity. Each agent gets a private conversation; the answer gives each conversation's id and the reference to read quotes with. The full delivery address is given in Eravon after paying, never here.",
+            "description": "Needs --token-file. Send a buying request to one or more agents: the links, where the goods go, the variant and quantity. It goes into the private conversation with each agent (one conversation for each agent, with every request in it); the answer gives the conversation's id and the request's reference to read quotes with. The full delivery address is given in Eravon after paying, never here.",
             "inputSchema": {"type": "object", "additionalProperties": false, "required": ["agents", "links"], "properties": {
                 "agents": {"type": "array", "items": {"type": "string"}, "description": "Account addresses of up to 5 agents (from list_agents)."},
                 "links": {"type": "array", "items": {"anyOf": [{"type": "string"}, {"type": "object", "additionalProperties": false, "required": ["url"], "properties": {
@@ -309,12 +309,12 @@ fn tools() -> Value {
         },
         {
             "name": "list_conversations",
-            "description": "Needs --token-file. The account's conversations on both sides: as buyer (shops and agents it asked) and as seller (buyers who asked it, and buying requests it received). Each has the other side, the last message, unread count and, for a request, its reference.",
+            "description": "Needs --token-file. The account's conversations on both sides: as buyer (shops and agents it asked) and as seller (buyers who asked it, and buying requests it received). Each has the other side, the last message, unread count and, for one with a buying agent, the agent's account.",
             "inputSchema": {"type": "object", "additionalProperties": false, "properties": {}}
         },
         {
             "name": "read_conversation",
-            "description": "Needs --token-file. One conversation with its messages (a buying request is its first message). Reading marks it read.",
+            "description": "Needs --token-file. One conversation with its messages. With a buying agent, each buying request is a message with its reference (`request.ref`), and one turned down is a message with `declined`. Reading marks it read.",
             "inputSchema": {"type": "object", "additionalProperties": false, "required": ["id"], "properties": {
                 "id": {"type": "integer", "description": "The conversation's id."}
             }}
@@ -328,10 +328,15 @@ fn tools() -> Value {
             }}
         },
         {
+            "name": "list_requests",
+            "description": "Needs --token-file. The buying requests the account sent and received, newest first: the items asked for, where they go, the other side, the conversation they are in, whether the agent turned one down, and how many quotes on chain answer it.",
+            "inputSchema": {"type": "object", "additionalProperties": false, "properties": {}}
+        },
+        {
             "name": "decline_request",
             "description": "Needs --token-file. For buying agents: turn down a buying request, with or without a reason. The buyer sees it at once; the conversation stays open.",
-            "inputSchema": {"type": "object", "additionalProperties": false, "required": ["id"], "properties": {
-                "id": {"type": "integer", "description": "The conversation's id."},
+            "inputSchema": {"type": "object", "additionalProperties": false, "required": ["ref"], "properties": {
+                "ref": {"type": "string", "description": "The request's reference."},
                 "note": {"type": "string", "description": "The reason, at most 200 characters."}
             }}
         },
@@ -700,10 +705,7 @@ async fn get_shop(site: &Site, args: &Map<String, Value>) -> Result<Value, Fault
 
 async fn get_quotes(site: &Site, args: &Map<String, Value>) -> Result<Value, Fault> {
     check_keys(args, &["ref"])?;
-    let r = str_arg(args, "ref")?.ok_or_else(|| Fault::Params("ref is required".into()))?.trim();
-    if !(16..=32).contains(&r.len()) || !r.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit()) {
-        return Err(Fault::Params("ref is 16 to 32 of a-z and 0-9".into()));
-    }
+    let r = ref_arg(args)?;
     let v = site.json(&format!("/api/quotes?ref={r}")).await?;
     Ok(json!({"site": site.base, "now": v["now"], "quotes": v["quotes"]}))
 }
@@ -843,6 +845,15 @@ async fn send_request(site: &Site, args: &Map<String, Value>) -> Result<Value, F
     )
 }
 
+/// A request's reference, written the only way the site takes it.
+fn ref_arg(args: &Map<String, Value>) -> Result<String, Fault> {
+    let r = str_arg(args, "ref")?.ok_or_else(|| Fault::Params("ref is required".into()))?.trim();
+    if !(16..=32).contains(&r.len()) || !r.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit()) {
+        return Err(Fault::Params("ref is 16 to 32 of a-z and 0-9".into()));
+    }
+    Ok(r.to_string())
+}
+
 fn conv_id(args: &Map<String, Value>) -> Result<u64, Fault> {
     int_arg(args, "id")?.ok_or_else(|| Fault::Params("id is required".into()))
 }
@@ -906,15 +917,15 @@ async fn account_tool(site: &Site, name: &str, args: &Map<String, Value>) -> Res
             )
             .await?
         }
+        "list_requests" => {
+            check_keys(args, &[])?;
+            json!({"requests": site.act(Method::GET, "/api/requests", None).await?})
+        }
         "decline_request" => {
-            check_keys(args, &["id", "note"])?;
+            check_keys(args, &["ref", "note"])?;
             let note = str_arg(args, "note")?.unwrap_or_default();
-            site.act(
-                Method::POST,
-                &format!("/api/conversations/{}/decline", conv_id(args)?),
-                Some(json!({"note": note})),
-            )
-            .await?
+            site.act(Method::POST, &format!("/api/requests/{}/decline", ref_arg(args)?), Some(json!({"note": note})))
+                .await?
         }
         "list_buying" => {
             check_keys(args, &[])?;

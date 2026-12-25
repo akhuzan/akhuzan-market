@@ -178,6 +178,8 @@ main.wrap{min-height:60vh}
 .tabbar{display:none}
 @media (max-width:760px){
   body{padding-bottom:calc(60px + env(safe-area-inset-bottom,0px))}
+  /* 上下两栏像挂在屏幕上：页面拉到头时不回弹，两栏就不会被带着动 */
+  html,body{overscroll-behavior-y:none}
   .tabbar{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;z-index:40;height:calc(58px + env(safe-area-inset-bottom,0px));padding-bottom:env(safe-area-inset-bottom,0px);background:var(--glass);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);border-top:1px solid var(--line)}
   .tabbar a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:10.5px;color:var(--ink3)}
   .tabbar a svg{width:23px;height:23px}
@@ -1477,9 +1479,6 @@ img.av{object-fit:cover;background:var(--bg2)}
 ol.plain{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:10px;font-size:14.5px;color:var(--ink2)}
 .sbody>.btn{align-self:flex-start}
 .ethnote .linkbtn{font-size:inherit}
-.bantag{flex:none;height:21px;padding:0 9px;border:0;border-radius:var(--r-pill);background:var(--warn-soft);color:var(--warn);font-size:12px;font-weight:600;line-height:21px}
-.bantag:hover{filter:brightness(.97)}
-.quote .q .bantag,.pdest .bantag{margin-left:8px}
 .bans{display:flex;flex-direction:column;gap:14px}
 .ban b{font-size:14px;font-weight:600}
 .ban p{margin:4px 0 0;font-size:14px;line-height:1.65;color:var(--ink2);white-space:pre-line;overflow-wrap:anywhere}
@@ -1515,7 +1514,7 @@ ol.plain{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:10px;
 .bigshot{max-width:100%;max-height:70vh;margin:0 auto;border-radius:var(--r-s)}
 div.ag[role=button]{cursor:pointer}
 div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
-.agr .bantag{margin-left:8px}
+.banlink{height:auto;min-height:0;padding:0;font-size:13px;line-height:1.5}
 .agest{display:flex;flex-direction:column;gap:4px;padding:9px 11px;border-radius:var(--r-s);background:var(--bg2)}
 .ag.on .agest{background:var(--bg)}
 /* 会话里的请求卡：各件商品 */
@@ -1526,23 +1525,33 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 .ritem p{margin:0;font-size:13.5px}
 .reqcard.declined p{margin:0;font-size:13.5px;color:var(--ink2)}
 .quote .q em{font-style:normal}.quote .q em.good{color:var(--accent-ink)}.quote .q em.bad{color:var(--red);font-weight:600}
-/* 进度条 */
+/* 进度：图标串成一线 */
 .btrack{min-width:0}
 .btrack ol{display:flex;margin:0;padding:0;list-style:none}
-.btrack li{position:relative;flex:1;min-width:0;padding-top:16px;font-size:12px;line-height:1.35;color:var(--ink3);text-align:center}
-.btrack li i{position:absolute;left:50%;top:3px;width:8px;height:8px;margin-left:-4px;border-radius:50%;background:var(--line2);z-index:1}
-.btrack li+li::before{content:"";position:absolute;right:50%;top:6px;width:100%;height:2px;background:var(--line2)}
+.btrack li{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;color:var(--ink3)}
+.btrack li i{position:relative;z-index:1;display:grid;place-items:center;width:34px;height:34px;margin-bottom:7px;border:1.5px solid var(--line2);border-radius:50%;background:var(--card);color:var(--ink3);--node:var(--card)}
+.btrack li i svg{width:17px;height:17px}
+.btrack li+li::before{content:"";position:absolute;top:16px;right:calc(50% + 21px);width:calc(100% - 42px);height:2px;border-radius:2px;background:var(--line2)}
+.btrack li b{font-size:12.5px;font-weight:500;line-height:1.35}
+.btrack li small{min-height:16px;font-size:11.5px;line-height:16px;font-variant-numeric:tabular-nums}
 .btrack li.on{color:var(--ink2)}
-.btrack li.on i{background:var(--accent-line)}
-.btrack li.on+li.on::before{background:var(--accent-line)}
-.btrack li.cur{color:var(--accent-ink);font-weight:600}
-.btrack li.cur i{box-shadow:0 0 0 4px var(--accent-soft)}
-.btrack .tl{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 14px;margin-top:9px;font-size:12.5px;color:var(--ink3)}
-.btrack .tl>span:first-child{overflow-wrap:anywhere}
-.btrack .ship{display:flex;gap:12px;align-items:center}
-.otrack{margin:2px 16px 14px;padding:12px 12px 10px;border-radius:var(--r-s);background:var(--bg2)}
+.btrack li.on i{border-color:transparent;background:var(--accent);color:var(--on-accent);--node:var(--accent)}
+.btrack li.on::before{background:var(--accent-line)}
+.btrack li.on b{color:var(--ink)}
+.btrack li.cur i{background:var(--accent-line);color:#fff;--node:var(--accent-line);box-shadow:0 0 0 5px var(--accent-soft)}
+.btrack li.cur b{color:var(--accent-ink);font-weight:600}
+.btrack li.cur+li::before{background:linear-gradient(90deg,var(--accent-line),var(--line2) 70%)}
+.btrack .tnow{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 16px;margin-top:16px;padding-top:14px;border-top:1px dashed var(--line2);font-size:13.5px;color:var(--ink2)}
+.btrack .said{min-width:0;overflow-wrap:anywhere}
+.btrack .ship{display:flex;align-items:center;gap:8px;margin-left:auto}
+.waybill{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 12px;border:0;border-radius:var(--r-pill);background:var(--bg2);color:var(--ink2);font-size:12.5px}
+.waybill:hover{background:var(--bg3);color:var(--ink)}
+.btrack .btn.sm{gap:5px}
+@media (max-width:560px){.btrack li i{width:30px;height:30px}.btrack li i svg{width:15px;height:15px}.btrack li+li::before{top:14px;right:calc(50% + 18px);width:calc(100% - 36px)}.btrack li b{font-size:11.5px}.btrack li small{font-size:10.5px}.btrack .ship{margin-left:0;flex-wrap:wrap}}
+.otrack{margin:6px 20px 0;padding:18px 0 16px;border-top:1px solid var(--line)}
 .sorders .lrow.withtrack{flex-wrap:wrap}
-.sorders .lrow.withtrack .btrack{flex:1 0 100%;padding:10px 12px;border-radius:var(--r-s);background:var(--bg2)}
+.sorders .lrow.withtrack{padding:18px 20px}
+.sorders .lrow.withtrack .btrack{flex:1 0 100%;margin-top:4px;padding-top:18px;border-top:1px solid var(--line)}
 .steps1 .netck.did{border-color:var(--accent-line)}
 .steps1 .netck.did .ic{color:var(--accent-ink)}
 .steps1 .netck input{position:absolute;opacity:0;width:1px;height:1px}
@@ -1556,13 +1565,13 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 .parcels .sec>.hint{margin-top:-6px}
 .parcels .past summary{cursor:pointer;color:var(--ink2);font-size:14px}
 .bparcel{border:1px solid var(--line);border-radius:var(--r-card);background:var(--card);overflow:hidden}
-.bparcel header{display:flex;align-items:center;gap:10px;padding:14px 16px 12px;min-width:0;flex-wrap:wrap}
+.bparcel header{display:flex;align-items:center;gap:10px;padding:18px 20px 16px;min-width:0;flex-wrap:wrap}
 .bparcel header b{font-size:15px;font-weight:600}
 .pdest{display:inline-flex;align-items:center;font-size:13px;color:var(--ink2)}
 .bparcel header .ost{margin-left:auto}
-.bparcel .pad{padding:4px 16px 14px;margin:0}
+.bparcel .pad{padding:6px 20px 20px;margin:0}
 .blist{border-top:1px solid var(--line)}
-.bitem{display:grid;grid-template-columns:18px minmax(0,1fr) auto;align-items:center;gap:12px;padding:12px 16px;cursor:pointer}
+.bitem{display:grid;grid-template-columns:18px minmax(0,1fr) auto;align-items:center;gap:14px;padding:16px 20px;cursor:pointer}
 .bitem+.bitem{border-top:1px solid var(--line)}
 .bitem.plain{grid-template-columns:minmax(0,1fr) auto;cursor:default}
 .bitem input{width:17px;height:17px;margin:0;accent-color:var(--accent-line)}
@@ -1571,9 +1580,9 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 .bgoods b{font-size:14.5px;font-weight:500;overflow-wrap:anywhere}
 .bgoods span{font-size:12.5px}
 .bright{display:flex;align-items:center;gap:12px}
-.blist+.pad{border-top:1px solid var(--line);padding-top:14px}
+.blist+.pad{border-top:1px solid var(--line);padding-top:20px}
 .blist+.hint.pad{border-top:0;padding-top:4px}
-.bfoot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-top:1px solid var(--line);font-size:13.5px;color:var(--ink2)}
+.bfoot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;border-top:1px solid var(--line);font-size:13.5px;color:var(--ink2)}
 @media (max-width:560px){.bitem{gap:10px}.bright{flex-direction:column;align-items:flex-end;gap:6px}.btrack li{font-size:11px}.bfoot{flex-wrap:wrap}}
 /* 代购：运费表与禁寄 */
 .sech2{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
@@ -1604,5 +1613,20 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 .agpage .bindrow+.sec.first{margin-top:26px}
 .sell .srcmore .field>label{font-size:14px}
 .ocard .oacts{flex-wrap:wrap}
-.btrack .ship .linkbtn{display:inline-flex;align-items:center;gap:4px}
 @media (max-width:560px){.ocard .oacts{justify-content:flex-start}}
+/* 代购订单的卡片：上下留宽 */
+.ocard.buying header{padding:18px 20px 2px}
+.ocard.buying .oitem{padding:16px 20px}
+.ocard.buying .oaddr{padding:14px 20px 4px}
+.ocard.buying footer{padding:6px 20px 18px}
+.ocard.buying .otl{padding:18px 20px}
+.noimg{display:grid;place-items:center;color:var(--ink3)}
+.olist:has(.buying){gap:18px}
+/* 会话里的请求卡脚与报价 */
+.rfoot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:2px;padding-top:11px;border-top:1px solid var(--line);font-size:13px;color:var(--ink3)}
+.rfoot .ok{color:var(--accent-ink);font-weight:500}
+.rfoot .rb{display:flex;gap:8px;margin-left:auto}
+.msg.qm{max-width:440px;width:100%}
+.msg.qm .quote{width:100%}
+.reqcard.declined .faint{font-size:13px}
+.lt .clamp{font-size:13.5px;color:var(--ink2)}

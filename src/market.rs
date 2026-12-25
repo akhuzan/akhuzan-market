@@ -1012,24 +1012,49 @@ async fn postings(State(app): State<Arc<App>>, headers: HeaderMap, RawQuery(q): 
     Ok(tagged(&headers, "postings", out))
 }
 
-/// `ref=<request number>`: the quotes that answer one buying request, as of the newest
+/// Requests one call for quotes may name.
+const QUOTES_REFS_MAX: usize = 40;
+
+/// `ref=<request number>,…`: the quotes that answer these buying requests, as of the newest
 /// blocks, each ready to pay (spec §5.5). The number is known to the buyer and the agent it
 /// went to; only postings whose block names that agent's account count, so nobody else can
 /// put a quote into their conversation.
 async fn quotes(State(app): State<Arc<App>>, headers: HeaderMap, RawQuery(q): RawQuery) -> ApiResult<Response> {
-    let number = q
+    let numbers: Vec<String> = q
         .as_deref()
         .and_then(|q| q.strip_prefix("ref="))
-        .filter(|v| (16..=32).contains(&v.len()) && v.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit()))
-        .ok_or_else(|| ApiError::form("ask with ref=<request number>"))?
-        .to_string();
+        .map(|q| q.replace("%2C", ",").replace("%2c", ","))
+        .map(|q| q.split(',').map(str::to_string).collect::<Vec<_>>())
+        .filter(|l| l.len() <= QUOTES_REFS_MAX)
+        .filter(|l| {
+            l.iter()
+                .all(|v| (16..=32).contains(&v.len()) && v.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit()))
+        })
+        .ok_or_else(|| ApiError::form(format!("ask with ref=<request number>, up to {QUOTES_REFS_MAX} separated by commas")))?;
     if app.market.sample.is_some() {
         return Ok(tagged(&headers, "quotes", Vec::new()));
     }
-    let n = number.clone();
-    let agent = app.store.read(move |c| Ok::<_, ApiError>(crate::messages::request_agent(c, &n)?)).await?;
-    let Some(agent) = agent else {
+    // Each request's agent: only that account's postings answer it.
+    let agents: HashMap<String, String> = app
+        .store
+        .read(move |c| {
+            let mut out = HashMap::new();
+            for n in numbers {
+                if let Some(a) = crate::messages::request_agent(c, &n)? {
+                    out.insert(n, a);
+                }
+            }
+            Ok::<_, ApiError>(out)
+        })
+        .await?;
+    if agents.is_empty() {
         return Err(ApiError::not_found("no such request"));
+    }
+    let answers = |v: &derive::PostingView| {
+        v.quote
+            .as_ref()
+            .and_then(|n| agents.get(n))
+            .is_some_and(|a| v.account.as_deref() == Some(a.as_str()))
     };
     let snap = app.market.snapshot().ok_or_else(|| ApiError::from(anyhow!("no snapshot yet")))?;
     let settled = app.market.settled();
@@ -1040,30 +1065,26 @@ async fn quotes(State(app): State<Arc<App>>, headers: HeaderMap, RawQuery(q): Ra
     };
     let tip: &[Posting] = live.as_ref().map(|l| l.tip_postings.as_slice()).unwrap_or(&[]);
     // The goods orders of the parcels these quotes send, for the rate they were promised.
-    let numbers: Vec<String> = views
+    let parcels: Vec<(String, String)> = views
         .iter()
-        .filter(|v| v.quote.as_deref() == Some(number.as_str()))
-        .filter_map(|v| v.ship["parcel"].as_str().map(str::to_string))
+        .filter(|v| answers(v))
+        .filter_map(|v| Some((v.ship["parcel"].as_str()?.to_string(), v.account.clone()?)))
         .collect();
-    let packer = agent.clone();
-    let inside: HashMap<String, Vec<(u64, String)>> = if numbers.is_empty() {
+    let inside: HashMap<String, Vec<(u64, String)>> = if parcels.is_empty() {
         HashMap::new()
     } else {
         app.store
             .read(move |c| {
-                numbers
+                parcels
                     .into_iter()
-                    .map(|n| Ok((n.clone(), crate::parcels::orders_in(c, &n, &packer)?)))
+                    .map(|(n, agent)| Ok((n.clone(), crate::parcels::orders_in(c, &n, &agent)?)))
                     .collect::<Result<_, ApiError>>()
             })
             .await?
     };
     let state = live.as_ref().map(|l| &l.snap).unwrap_or(&snap);
     let mut out = Vec::new();
-    for v in views
-        .iter()
-        .filter(|v| v.quote.as_deref() == Some(number.as_str()) && v.account.as_deref() == Some(agent.as_str()))
-    {
+    for v in views.iter().filter(|v| answers(v)) {
         let p = settled
             .iter()
             .flat_map(|i| i.postings.iter())

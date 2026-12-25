@@ -34,8 +34,8 @@ pub const PARCEL_MAX: usize = 20;
 const NOTE_MAX: usize = 200;
 const NUMBER_MAX: usize = 40;
 const LINK_MAX: usize = 300;
-/// Conversations looked at for one account, the newest.
-const CONVERSATIONS_MAX: i64 = 500;
+/// Requests looked at for one account, the newest.
+const REQUESTS_MAX: i64 = 500;
 
 pub fn routes() -> Router<Arc<App>> {
     Router::new()
@@ -63,10 +63,11 @@ fn kind_of(ship: &Value) -> &str {
     }
 }
 
-/// One conversation about a request.
+/// One buying request: its number, the two sides, the conversation and the message it is in.
 #[derive(Clone, Debug)]
 struct Asked {
     id: i64,
+    message: i64,
     number: String,
     buyer: String,
     agent: String,
@@ -125,14 +126,15 @@ fn name_order(app: &App, chain: u64, address: &str) -> ApiResult<Named> {
 /// The request's conversation, when the quote is by the agent it went to.
 fn asked(c: &Connection, number: &str, account: &str) -> ApiResult<Asked> {
     c.query_row(
-        "SELECT id, buyer, seller FROM conversations WHERE item = ? AND seller = ?",
-        params![format!("req:{number}"), account],
+        "SELECT conversation, buyer, agent, message FROM requests WHERE number = ? AND agent = ?",
+        params![number, account],
         |r| {
             Ok(Asked {
                 id: r.get(0)?,
                 number: number.to_string(),
                 buyer: r.get(1)?,
                 agent: r.get(2)?,
+                message: r.get(3)?,
             })
         },
     )
@@ -333,13 +335,13 @@ async fn pack(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): Js
             if convs.iter().any(|a| a.buyer != first.buyer || a.agent != first.agent) || named.iter().any(|n| n.to != named[0].to) {
                 return Err(ApiError::form("a parcel holds one buyer's orders with one agent, all to one destination"));
             }
-            // The freight is quoted where the two spoke last.
-            let conv = convs.iter().max_by_key(|a| a.id).unwrap_or(first).clone();
+            // The freight answers the newest of the requests the goods came from.
+            let conv = convs.iter().max_by_key(|a| a.message).unwrap_or(first).clone();
             let now = db::now();
             let tx = c.transaction()?;
             tx.execute(
-                "INSERT INTO parcels (number, conversation, buyer, agent, country, by_buyer, created_at) VALUES (?,?,?,?,?,?,?)",
-                params![number, conv.id, conv.buyer, conv.agent, named[0].to, me == conv.buyer, now],
+                "INSERT INTO parcels (number, request, buyer, agent, country, by_buyer, created_at) VALUES (?,?,?,?,?,?,?)",
+                params![number, conv.number, conv.buyer, conv.agent, named[0].to, me == conv.buyer, now],
             )?;
             for n in &named {
                 tx.execute(
@@ -432,10 +434,10 @@ async fn buying(State(app): State<Arc<App>>, Actor(auth): Actor, headers: Header
         .store
         .read(move |c| {
             let mut st = c.prepare_cached(
-                "SELECT id, item, buyer, seller FROM conversations WHERE (buyer = ?1 OR seller = ?1) AND item LIKE 'req:%' ORDER BY last_at DESC LIMIT ?2",
+                "SELECT conversation, number, buyer, agent, message FROM requests WHERE buyer = ?1 OR agent = ?1 ORDER BY message DESC LIMIT ?2",
             )?;
-            let rows = st.query_map(params![who, CONVERSATIONS_MAX], |r| {
-                let number = r.get::<_, String>(1)?.trim_start_matches("req:").to_string();
+            let rows = st.query_map(params![who, REQUESTS_MAX], |r| {
+                let number: String = r.get(1)?;
                 Ok((
                     number.clone(),
                     Asked {
@@ -443,6 +445,7 @@ async fn buying(State(app): State<Arc<App>>, Actor(auth): Actor, headers: Header
                         number,
                         buyer: r.get(2)?,
                         agent: r.get(3)?,
+                        message: r.get(4)?,
                     },
                 ))
             })?;
@@ -495,7 +498,7 @@ async fn buying(State(app): State<Arc<App>>, Actor(auth): Actor, headers: Header
         .store
         .read(move |c| {
             let mut out = Vec::new();
-            let mut requests: HashMap<i64, Value> = HashMap::new();
+            let mut requests: HashMap<String, Value> = HashMap::new();
             let mut peers: HashMap<(String, bool), Value> = HashMap::new();
             let mut peer = |c: &Connection, address: &str, buyer: bool| -> ApiResult<Value> {
                 let key = (address.to_string(), buyer);
@@ -533,25 +536,26 @@ async fn buying(State(app): State<Arc<App>>, Actor(auth): Actor, headers: Header
                 m.insert("conversation".into(), json!(conv.id));
                 m.insert("ref".into(), json!(conv.number));
                 m.insert("peer".into(), peer(c, if mine { &conv.agent } else { &conv.buyer }, !mine)?);
-                if let std::collections::hash_map::Entry::Vacant(e) = requests.entry(conv.id) {
-                    e.insert(crate::messages::first_request(&a, c, conv.id)?.unwrap_or(Value::Null));
+                if let std::collections::hash_map::Entry::Vacant(e) = requests.entry(conv.number.clone()) {
+                    e.insert(crate::messages::request_by(&a, c, &conv.number)?.unwrap_or(Value::Null));
                 }
-                m.insert("request".into(), requests[&conv.id].clone());
+                m.insert("request".into(), requests[&conv.number].clone());
                 out.push(Value::Object(m));
             }
             let mut st = c.prepare_cached(
-                "SELECT number, conversation, buyer, agent, country, by_buyer, created_at FROM parcels WHERE buyer = ?1 OR agent = ?1 ORDER BY created_at DESC, number",
+                "SELECT p.number, r.conversation, p.buyer, p.agent, p.country, p.by_buyer, p.created_at, p.request FROM parcels p JOIN requests r ON r.number = p.request
+                 WHERE p.buyer = ?1 OR p.agent = ?1 ORDER BY p.created_at DESC, p.number",
             )?;
-            type Row = (String, i64, String, String, String, bool, i64);
+            type Row = (String, i64, String, String, String, bool, i64, String);
             let rows: Vec<Row> = st
-                .query_map([&me], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?)))?
+                .query_map([&me], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?)))?
                 .collect::<rusqlite::Result<_>>()?;
             let mut parcels = Vec::new();
-            for (number, conv, buyer, agent, country, by_buyer, at) in rows {
+            for (number, conv, buyer, agent, country, by_buyer, at, request) in rows {
                 let mine = buyer == me;
                 let inside = orders_in(c, &number, &agent)?;
                 parcels.push(json!({
-                    "number": number, "conversation": conv, "role": if mine { "buyer" } else { "seller" },
+                    "number": number, "ref": request, "conversation": conv, "role": if mine { "buyer" } else { "seller" },
                     "peer": peer(c, if mine { &agent } else { &buyer }, !mine)?,
                     "country": country, "byBuyer": by_buyer, "at": iso(at),
                     "orders": inside.iter().map(|(ch, o)| json!({"chain": ch, "order": o})).collect::<Vec<_>>(),

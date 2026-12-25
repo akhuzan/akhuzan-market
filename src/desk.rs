@@ -197,21 +197,22 @@ async fn save(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): Js
 }
 
 /// How soon an agent usually answers a request: the middle one of the last 30 days, as
-/// `1h`, `6h`, `1d` or `slow`. An answer is a message in the conversation, a request turned
-/// down, or a quote on chain, whichever came first; a request left alone for a day counts as slow.
+/// `1h`, `6h`, `1d` or `slow`. An answer is the agent's next message in the conversation, a
+/// request turned down included, or a quote on chain, whichever came first; a request left alone for a day counts as slow.
 /// None below three requests.
 pub fn reply(c: &Connection, account: &str, quoted: &HashMap<&str, i64>, now: i64) -> rusqlite::Result<Option<&'static str>> {
     let mut st = c.prepare_cached(
-        "SELECT c.item, c.created_at, (SELECT MIN(m.created_at) FROM messages m WHERE m.conversation = c.id AND m.sender = c.seller)
-         FROM conversations c WHERE c.seller = ? AND c.created_at > ? AND c.item LIKE 'req:%'",
+        "SELECT r.number, r.created_at, (SELECT MIN(m.created_at) FROM messages m
+                                          WHERE m.conversation = r.conversation AND m.id > r.message AND m.sender = r.agent)
+         FROM requests r WHERE r.agent = ? AND r.created_at > ?",
     )?;
     let rows: Vec<(String, i64, Option<i64>)> = st
         .query_map(params![account, now - REPLY_WINDOW], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
         .collect::<rusqlite::Result<_>>()?;
     let mut took: Vec<i64> = rows
         .iter()
-        .filter_map(|(item, at, said)| {
-            let quote = quoted.get(item.trim_start_matches("req:")).copied();
+        .filter_map(|(number, at, said)| {
+            let quote = quoted.get(number.as_str()).copied();
             match said.iter().chain(quote.as_ref()).min() {
                 Some(t) => Some((t - at).max(0)),
                 None => (now - at >= 86_400).then_some(i64::MAX),
@@ -273,10 +274,16 @@ mod tests {
     fn how_soon_an_agent_answers() {
         let mut c = Connection::open_in_memory().unwrap();
         db::migrate(&mut c).unwrap();
+        c.pragma_update(None, "foreign_keys", false).unwrap();
         let now = 1_000_000_000;
         let ask = |n: i64, ago: i64, said: Option<i64>| {
             c.execute(
-                "INSERT INTO conversations (id, item, buyer, seller, created_at, last_at) VALUES (?1, 'req:r' || ?1, 'b' || ?1, 'a', ?2, ?2)",
+                "INSERT INTO messages (conversation, sender, created_at, nonce, body) VALUES (?, 'b', ?, x'', x'')",
+                params![n, now - ago],
+            )
+            .unwrap();
+            c.execute(
+                "INSERT INTO requests (number, conversation, message, buyer, agent, created_at) VALUES ('r' || ?1, ?1, last_insert_rowid(), 'b' || ?1, 'a', ?2)",
                 params![n, now - ago],
             )
             .unwrap();

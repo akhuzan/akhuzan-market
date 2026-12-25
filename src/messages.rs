@@ -40,27 +40,33 @@ const REQUEST_MARK: &str = "\u{1}request\n";
 const DECLINE_MARK: &str = "\u{1}decline\n";
 /// Longest reason an agent gives for turning a request down.
 const DECLINE_MAX: usize = 200;
-/// A conversation's `item` when it is about a buying request and no catalog item.
-const REQUEST_ITEM: &str = "req:";
+/// Opens a conversation's `item` when it is with a buying agent and about no catalog item: the
+/// agent's account follows. A buyer and an agent have one, with all their requests in it.
+const AGENT_ITEM: &str = "agent:";
+/// Requests one account may send in 24 hours, one to each agent counted.
+pub const DAILY_REQUESTS: i64 = 30;
 
 /// The request a stored message text carries, if it is one.
 fn request_of(text: &str) -> Option<Value> {
     serde_json::from_str(text.strip_prefix(REQUEST_MARK)?).ok()
 }
 
-/// The reason stored with a request turned down; empty when none was given.
-pub(crate) fn decline_of(text: &str) -> Option<&str> {
-    text.strip_prefix(DECLINE_MARK)
+/// What is stored with a request turned down: its number and the reason, which may be empty.
+pub(crate) fn decline_of(text: &str) -> Option<Value> {
+    serde_json::from_str(text.strip_prefix(DECLINE_MARK)?).ok()
 }
 
-/// The request a conversation was opened with.
-pub(crate) fn first_request(app: &App, c: &Connection, id: i64) -> ApiResult<Option<Value>> {
-    let row: Option<(String, i64, Vec<u8>, Vec<u8>)> = c
-        .prepare_cached("SELECT sender, created_at, nonce, body FROM messages WHERE conversation = ? ORDER BY id LIMIT 1")?
-        .query_row([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
+/// A request as it was sent, by its number.
+pub(crate) fn request_by(app: &App, c: &Connection, number: &str) -> ApiResult<Option<Value>> {
+    type Row = (i64, String, i64, Vec<u8>, Vec<u8>);
+    let row: Option<Row> = c
+        .prepare_cached(
+            "SELECT m.conversation, m.sender, m.created_at, m.nonce, m.body FROM requests r JOIN messages m ON m.id = r.message WHERE r.number = ?",
+        )?
+        .query_row([number], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))
         .optional()?;
-    let Some((sender, at, nonce, body)) = row else { return Ok(None) };
-    Ok(request_of(&app.cipher.open(id, &sender_bytes(&sender)?, at, &nonce, &body)?))
+    let Some((conv, sender, at, nonce, body)) = row else { return Ok(None) };
+    Ok(request_of(&app.cipher.open(conv, &sender_bytes(&sender)?, at, &nonce, &body)?))
 }
 
 /// The same, as the JSON text it was stored as.
@@ -69,21 +75,18 @@ pub(crate) fn request_text(text: &str) -> Option<&str> {
 }
 
 /// The buying agent's account a request with this number went to.
-pub fn request_agent(c: &Connection, r#ref: &str) -> rusqlite::Result<Option<String>> {
-    c.query_row("SELECT seller FROM conversations WHERE item = ?", [format!("{REQUEST_ITEM}{}", r#ref)], |r| {
-        r.get(0)
-    })
-    .optional()
+pub fn request_agent(c: &Connection, number: &str) -> rusqlite::Result<Option<String>> {
+    c.query_row("SELECT agent FROM requests WHERE number = ?", [number], |r| r.get(0)).optional()
 }
 
 pub fn routes() -> Router<Arc<App>> {
     Router::new()
         .route("/conversations", get(list).post(open))
-        .route("/requests", post(request))
+        .route("/requests", get(requests).post(request))
+        .route("/requests/{number}/decline", post(decline))
         .route("/conversations/{id}", get(read))
         .route("/conversations/{id}/transcript", get(crate::transcript::export))
         .route("/conversations/{id}/messages", post(send))
-        .route("/conversations/{id}/decline", post(decline))
         .route("/unread", get(unread))
 }
 
@@ -95,9 +98,9 @@ pub(crate) struct Conversation {
 }
 
 impl Conversation {
-    /// The number of the buying request it is about, if it is about one.
-    pub(crate) fn request(&self) -> Option<&str> {
-        self.item.strip_prefix(REQUEST_ITEM)
+    /// The buying agent it is with, when it is about buying requests.
+    pub(crate) fn agent(&self) -> Option<&str> {
+        self.item.strip_prefix(AGENT_ITEM)
     }
     fn role(&self, me: &str) -> &'static str {
         if self.buyer == me {
@@ -268,8 +271,8 @@ struct ItemReq {
 /// How many of one thing a request may ask for.
 const QTY_MAX: u32 = 999;
 
-/// A buyer sends a link to one or more buying agents (spec §5.5): one conversation each,
-/// opened by the request itself, with its own number for the quote to answer to.
+/// A buyer sends a link to one or more buying agents (spec §5.5): a message in the conversation
+/// with each, opened by the first, with a number of its own for the quote to answer to.
 async fn request(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): JsonBody<RequestReq>) -> ApiResult<Json<Value>> {
     let mut links: Vec<Value> = Vec::new();
     let mut platforms: Vec<&'static str> = Vec::new();
@@ -344,11 +347,7 @@ async fn request(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req):
     let sender = auth.address_bytes()?;
     let me = auth.address;
     let a = app.clone();
-    let body = format!(
-        "{REQUEST_MARK}{}",
-        json!({"links": links,
-               "country": country, "spec": spec, "city": city, "note": note})
-    );
+    let body = json!({"links": links, "country": country, "spec": spec, "city": city, "note": note});
     let out = app
         .store
         .write(move |c| {
@@ -379,33 +378,89 @@ async fn request(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req):
                     )));
                 }
             }
-            let opened: i64 = c.query_row(
-                "SELECT COUNT(*) FROM conversations WHERE buyer = ? AND created_at > ?",
+            let sent: i64 = c.query_row(
+                "SELECT COUNT(*) FROM requests WHERE buyer = ? AND created_at > ?",
                 params![me, now - 86_400],
                 |r| r.get(0),
             )?;
-            if opened + agents.len() as i64 > DAILY_CONVERSATIONS {
-                return Err(ApiError::rate(format!("at most {DAILY_CONVERSATIONS} new conversations a day")));
+            if sent + agents.len() as i64 > DAILY_REQUESTS {
+                return Err(ApiError::rate(format!("at most {DAILY_REQUESTS} requests a day")));
             }
             let tx = c.transaction()?;
             let mut out = Vec::new();
             for agent in &agents {
                 let number = crate::crypto::hex_encode(&crate::crypto::random::<10>()?);
                 tx.execute(
-                    "INSERT INTO conversations (item, buyer, seller, created_at, last_at) VALUES (?,?,?,?,?)",
-                    params![format!("{REQUEST_ITEM}{number}"), me, agent, now, now],
+                    "INSERT INTO conversations (item, buyer, seller, created_at, last_at) VALUES (?1,?2,?3,?4,?4)
+                     ON CONFLICT(item, buyer) DO UPDATE SET last_at = excluded.last_at",
+                    params![format!("{AGENT_ITEM}{agent}"), me, agent, now],
                 )?;
-                let id = tx.last_insert_rowid();
-                let sealed = a.cipher.seal(id, &sender, now, &body)?;
+                let id: i64 = tx.query_row(
+                    "SELECT id FROM conversations WHERE item = ? AND buyer = ?",
+                    params![format!("{AGENT_ITEM}{agent}"), me],
+                    |r| r.get(0),
+                )?;
+                let mut body = body.clone();
+                body["ref"] = json!(number);
+                let sealed = a.cipher.seal(id, &sender, now, &format!("{REQUEST_MARK}{body}"))?;
                 tx.execute(
                     "INSERT INTO messages (conversation, sender, created_at, nonce, body) VALUES (?,?,?,?,?)",
                     params![id, me, now, &sealed.nonce[..], sealed.body],
                 )?;
+                tx.execute(
+                    "INSERT INTO requests (number, conversation, message, buyer, agent, created_at) VALUES (?,?,?,?,?,?)",
+                    params![number, id, tx.last_insert_rowid(), me, agent, now],
+                )?;
                 crate::shots::attach(&tx, &me, id, &shots)?;
-                crate::notify::message(&tx, id, agent, true, true, now)?;
+                crate::notify::queue(&tx, &format!("rq:{number}"), agent, "request", &format!("seller-messages.html#c={id}"), now)?;
                 out.push(json!({"id": id, "ref": number, "agent": agent}));
             }
             tx.commit()?;
+            Ok::<_, ApiError>(out)
+        })
+        .await?;
+    Ok(Json(Value::Array(out)))
+}
+
+/// Requests listed at most, the newest.
+const REQUESTS_MAX: i64 = 200;
+
+/// `GET /api/requests`: the requests the account sent as a buyer and received as an agent, the
+/// newest first, each with what it asks and how it stands: `declined`, or `quotes`, how many
+/// quotes on chain answer it.
+async fn requests(State(app): State<Arc<App>>, Actor(auth): Actor) -> ApiResult<Json<Value>> {
+    let me = auth.address;
+    let mut quoted: std::collections::HashMap<(String, String), usize> = std::collections::HashMap::new();
+    let (live, snap) = (app.market.live(), app.market.snapshot());
+    for v in live.as_ref().map(|l| &l.snap).or(snap.as_deref()).map(|s| s.postings.as_slice()).unwrap_or(&[]) {
+        if let (Some(n), Some(a)) = (&v.quote, &v.account) {
+            *quoted.entry((n.clone(), a.clone())).or_default() += 1;
+        }
+    }
+    let a = app.clone();
+    let out = app
+        .store
+        .read(move |c| {
+            type Row = (String, i64, String, String, i64, Option<i64>);
+            let rows: Vec<Row> = c
+                .prepare(
+                    "SELECT number, conversation, buyer, agent, created_at, declined_at FROM requests
+                     WHERE buyer = ?1 OR agent = ?1 ORDER BY created_at DESC, message DESC LIMIT ?2",
+                )?
+                .query_map(params![me, REQUESTS_MAX], |r| {
+                    Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?))
+                })?
+                .collect::<rusqlite::Result<_>>()?;
+            let mut out = Vec::new();
+            for (number, conv, buyer, agent, at, declined) in rows {
+                let mine = buyer == me;
+                out.push(json!({
+                    "ref": number, "conversation": conv, "role": if mine { "buyer" } else { "seller" },
+                    "peer": peer_json(c, if mine { &agent } else { &buyer }, !mine)?,
+                    "at": iso(at), "declined": declined.is_some(), "request": request_by(&a, c, &number)?,
+                    "quotes": quoted.get(&(number, agent)).copied().unwrap_or(0),
+                }));
+            }
             Ok::<_, ApiError>(out)
         })
         .await?;
@@ -467,7 +522,7 @@ async fn list(State(app): State<Arc<App>>, Actor(auth): Actor) -> ApiResult<Json
                 out.push(json!({
                     "id": conv.id,
                     "item": conv.item,
-                    "request": conv.item.strip_prefix(REQUEST_ITEM),
+                    "agent": conv.agent(),
                     "declined": declined,
                     "itemTitle": title,
                     "itemImage": image.map(|s| App::img_url(&format!("{s}-480.webp"))),
@@ -530,7 +585,7 @@ async fn read(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): Path<St
                 unread |= sender != m && read_at.is_none();
                 messages.push(match (request_of(&text), decline_of(&text)) {
                     (Some(r), _) => json!({"id": mid, "from": sender, "text": "", "request": r, "at": iso(at)}),
-                    (None, Some(why)) => json!({"id": mid, "from": sender, "text": "", "declined": {"note": why}, "at": iso(at)}),
+                    (None, Some(d)) => json!({"id": mid, "from": sender, "text": "", "declined": d, "at": iso(at)}),
                     (None, None) => json!({"id": mid, "from": sender, "text": text, "at": iso(at)}),
                 });
                 through = through.max(mid);
@@ -539,7 +594,7 @@ async fn read(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): Path<St
             let out = json!({
                 "id": conv.id,
                 "item": conv.item,
-                "request": conv.item.strip_prefix(REQUEST_ITEM),
+                "agent": conv.agent(),
                 "peer": peer_json(c, conv.peer(&m), conv.role(&m) == "seller")?,
                 "role": conv.role(&m),
                 "messages": messages,
@@ -577,7 +632,7 @@ async fn send(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): Path<St
     if text.chars().count() > TEXT_MAX {
         return Err(ApiError::form(format!("a message is at most {TEXT_MAX} characters")));
     }
-    say(app, auth, id, text, false).await
+    say(app, auth, id, text, None).await
 }
 
 #[derive(Deserialize)]
@@ -587,18 +642,43 @@ struct DeclineReq {
     note: String,
 }
 
-/// A buying agent turns a request down, with or without a reason. The conversation stays open.
-async fn decline(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): Path<String>, JsonBody(req): JsonBody<DeclineReq>) -> ApiResult<Json<Value>> {
-    let id = parse_id(&id)?;
+/// A buying agent turns a request down, with or without a reason. The conversation stays open,
+/// and the request can still be quoted.
+async fn decline(State(app): State<Arc<App>>, Actor(auth): Actor, Path(number): Path<String>, JsonBody(req): JsonBody<DeclineReq>) -> ApiResult<Json<Value>> {
     let note = clean_text(&req.note);
     if note.chars().count() > DECLINE_MAX {
         return Err(ApiError::form(format!("the reason is at most {DECLINE_MAX} characters")));
     }
-    say(app, auth, id, format!("{DECLINE_MARK}{note}"), true).await
+    let (me, n) = (auth.address.clone(), number.clone());
+    let row: Option<(i64, String, bool)> = app
+        .store
+        .read(move |c| {
+            Ok::<_, ApiError>(
+                c.query_row(
+                    "SELECT conversation, agent, declined_at IS NOT NULL FROM requests WHERE number = ?1 AND (agent = ?2 OR buyer = ?2)",
+                    params![n, me],
+                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+                )
+                .optional()?,
+            )
+        })
+        .await?;
+    let Some((id, agent, declined)) = row else {
+        return Err(ApiError::not_found("no such request"));
+    };
+    if agent != auth.address {
+        return Err(ApiError::forbidden("only the agent a request went to can turn it down"));
+    }
+    if declined {
+        return Err(ApiError::form("the request is turned down already"));
+    }
+    let text = format!("{DECLINE_MARK}{}", json!({"ref": number, "note": note}));
+    say(app, auth, id, text, Some(number)).await
 }
 
-/// Seal a text into the conversation and tell the other side.
-async fn say(app: Arc<App>, auth: crate::auth::Auth, id: i64, text: String, declines: bool) -> ApiResult<Json<Value>> {
+/// Seal a text into the conversation and tell the other side. `declines` is the request it
+/// turns down.
+async fn say(app: Arc<App>, auth: crate::auth::Auth, id: i64, text: String, declines: Option<String>) -> ApiResult<Json<Value>> {
     let sender = auth.address_bytes()?;
     let me = auth.address;
     let a = app.clone();
@@ -606,9 +686,6 @@ async fn say(app: Arc<App>, auth: crate::auth::Auth, id: i64, text: String, decl
         .store
         .write(move |c| {
             let conv = load_for(c, id, &me)?;
-            if declines && (conv.request().is_none() || conv.role(&me) != "seller") {
-                return Err(ApiError::forbidden("only the agent a request went to can turn it down"));
-            }
             let (to, to_is_seller) = (conv.peer(&me).to_string(), conv.role(&me) == "buyer");
             let now = db::now();
             let recent: i64 = c.query_row(
@@ -627,10 +704,14 @@ async fn say(app: Arc<App>, auth: crate::auth::Auth, id: i64, text: String, decl
             )?;
             let mid = tx.last_insert_rowid();
             tx.execute("UPDATE conversations SET last_at = ? WHERE id = ?", params![now, id])?;
-            if declines {
-                crate::notify::queue(&tx, &format!("d:{id}"), &to, "declined", &format!("messages.html#c={id}"), now)?;
-            } else {
-                crate::notify::message(&tx, id, &to, to_is_seller, false, now)?;
+            match &declines {
+                Some(n) => {
+                    tx.execute("UPDATE requests SET declined_at = ? WHERE number = ?", params![now, n])?;
+                    crate::notify::queue(&tx, &format!("d:{n}"), &to, "declined", &format!("messages.html#c={id}"), now)?;
+                }
+                None => {
+                    crate::notify::message(&tx, id, &to, to_is_seller, now)?;
+                }
             }
             tx.commit()?;
             Ok::<_, ApiError>((mid, now))

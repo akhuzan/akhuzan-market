@@ -1676,6 +1676,7 @@ async fn sample_mode() {
             "list_conversations",
             "read_conversation",
             "send_message",
+            "list_requests",
             "decline_request",
             "read_screenshot",
             "list_buying",
@@ -2736,12 +2737,7 @@ async fn transcripts() {
     assert_eq!(st, 200, "{t}");
     assert_eq!(
         (t["type"].as_str(), t["signer"].as_str(), t["about"]["kind"].as_str(), t["about"]["id"].as_str()),
-        (
-            Some("akhuzan-market/transcript/1"),
-            Some(signer.as_str()),
-            Some("request"),
-            Some(number.as_str())
-        ),
+        (Some("akhuzan-market/transcript/1"), Some(signer.as_str()), Some("agent"), Some(agent.as_str())),
         "{t}"
     );
     assert_eq!((t["buyer"].as_str(), t["seller"].as_str()), (Some(buyer.as_str()), Some(agent.as_str())));
@@ -3412,11 +3408,11 @@ async fn requests_and_quotes() {
         (
             convs[0]["id"].as_i64(),
             convs[0]["role"].as_str(),
-            convs[0]["request"].as_str(),
+            convs[0]["agent"].as_str(),
             convs[0]["lastText"].as_str(),
             convs[0]["unread"].as_i64()
         ),
-        (Some(id), Some("seller"), Some(number.as_str()), Some(""), Some(1)),
+        (Some(id), Some("seller"), Some(agent.as_str()), Some(""), Some(1)),
         "{convs}"
     );
     let (_, conv) = authed(get.clone(), format!("/api/conversations/{id}"), agent_token.clone(), None).await;
@@ -3660,7 +3656,7 @@ async fn requests_abroad() {
     let (_, conv) = call(reqwest::Method::GET, format!("/api/conversations/{id}"), agent_token.clone(), None).await;
     assert_eq!(
         conv["messages"][0]["request"],
-        json!({"links": [{"url": jd, "platform": "jd"}, {"url": wd, "platform": "weidian"}], "country": "US", "spec": "各 1 件", "city": "Austin", "note": ""}),
+        json!({"links": [{"url": jd, "platform": "jd"}, {"url": wd, "platform": "weidian"}], "country": "US", "spec": "各 1 件", "city": "Austin", "note": "", "ref": number}),
         "repeated links once, in order"
     );
     // At home, as before: the country may be left out.
@@ -3814,7 +3810,7 @@ async fn requests_abroad() {
     assert_eq!(sent["requests"][0]["ref"].as_str().unwrap().len(), 20);
     assert_eq!(got[3]["result"]["isError"], true, "the agent does not send to France");
     assert!(got[3]["result"]["content"][0]["text"].as_str().unwrap().contains("the site refused (HTTP 400"));
-    assert!(tool_json(&got[4])["conversations"].as_array().unwrap().len() >= 2);
+    assert_eq!(tool_json(&got[4])["conversations"].as_array().unwrap().len(), 1, "one with the agent");
     let conv = tool_json(&got[5]);
     assert_eq!(conv["messages"][0]["request"]["country"], "US");
     assert!(tool_json(&got[6])["id"].is_number());
@@ -4001,24 +3997,50 @@ async fn parcels_and_progress() {
 
     // ------------------------------------------------ turned down, and paused
     let (_, second) = by_buyer("POST", "/api/requests", ask(json!([jd(9)]))).await;
-    let id2 = second[0]["id"].as_i64().unwrap();
+    let no = second[0]["ref"].as_str().unwrap().to_string();
+    assert_eq!(second[0]["id"].as_i64(), Some(id), "one conversation for the buyer and the agent");
     assert_eq!(
-        by_buyer("POST", &format!("/api/conversations/{id2}/decline"), json!({})).await.0,
+        by_buyer("POST", &format!("/api/requests/{no}/decline"), json!({})).await.0,
         403,
         "the buyer cannot"
     );
     assert_eq!(
-        by_agent("POST", &format!("/api/conversations/{id2}/decline"), json!({"note": "这款暂时买不到"}))
+        by_agent("POST", &format!("/api/requests/{no}/decline"), json!({"note": "这款暂时买不到"}))
             .await
             .0,
         200
     );
-    let (_, conv) = by_buyer("GET", &format!("/api/conversations/{id2}"), Value::Null).await;
-    assert_eq!(conv["messages"][1]["declined"], json!({"note": "这款暂时买不到"}));
-    let (_, list) = by_buyer("GET", "/api/conversations", Value::Null).await;
+    assert_eq!(by_agent("POST", &format!("/api/requests/{no}/decline"), json!({})).await.0, 400, "once");
+    assert_eq!(call("POST", format!("/api/requests/{no}/decline"), other_token.clone(), json!({})).await.0, 404);
+    let (_, conv) = by_buyer("GET", &format!("/api/conversations/{id}"), Value::Null).await;
+    let line = conv["messages"].as_array().unwrap();
     assert_eq!(
-        (list[0]["id"].as_i64(), list[0]["declined"].as_bool(), list[1]["declined"].as_bool()),
-        (Some(id2), Some(true), Some(false))
+        (
+            line.len(),
+            line[0]["request"]["ref"].as_str(),
+            line[1]["request"]["ref"].as_str(),
+            line[2]["declined"].clone()
+        ),
+        (3, Some(number.as_str()), Some(no.as_str()), json!({"ref": no, "note": "这款暂时买不到"})),
+        "{conv}"
+    );
+    let (_, list) = by_buyer("GET", "/api/conversations", Value::Null).await;
+    assert_eq!((list.as_array().unwrap().len(), list[0]["declined"].as_bool()), (1, Some(true)));
+    let (_, asked) = by_agent("GET", "/api/requests", Value::Null).await;
+    assert_eq!(
+        (
+            asked[0]["ref"].as_str(),
+            asked[0]["declined"].as_bool(),
+            asked[1]["ref"].as_str(),
+            asked[1]["declined"].as_bool(),
+            asked[1]["quotes"].as_u64()
+        ),
+        (Some(no.as_str()), Some(true), Some(number.as_str()), Some(false), Some(0)),
+        "{asked}"
+    );
+    assert_eq!(
+        (asked[1]["role"].as_str(), asked[1]["request"]["links"][0]["qty"].as_u64()),
+        (Some("seller"), Some(2))
     );
     assert!(notes(&buyer).contains(&"declined".to_string()));
     assert_eq!(by_agent("PUT", "/api/me/agent/terms", json!({"paused": true})).await.0, 200);
@@ -4199,6 +4221,8 @@ async fn parcels_and_progress() {
     .await;
     let q = quote_of(fair.terms_hash.clone()).await.unwrap();
     assert_eq!((q["order"].as_str(), q["payLink"].is_null()), (Some(at(7).as_str()), true), "paid once");
+    let (st, both) = srv.get(&format!("/api/quotes?ref={no},{number}")).await;
+    assert_eq!((st, both["quotes"].as_array().unwrap().len()), (200, 5), "several requests in one call");
     let sent = step(
         7,
         "sent",
@@ -4245,7 +4269,7 @@ async fn parcels_and_progress() {
             ),
             call_tool(4, "read_screenshot", json!({"id": shot})),
             call_tool(5, "set_agent_terms", json!({"paused": true})),
-            call_tool(6, "decline_request", json!({"id": id2})),
+            call_tool(6, "list_requests", json!({})),
             call_tool(7, "pack_parcel", json!({"orders": [{"chain": ALPHA, "order": at(1)}]})),
         ],
     )

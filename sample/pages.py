@@ -63,7 +63,7 @@ L = {
                  ('寄往海外途中丢失或被海关扣留怎么办？', '货款与运费都在签收后才放款。丢件、被海关扣留或退运、属目的国禁寄的，在确认期限内对货款单与运费单分别申请退款，均适用全额退款档位；代购逾交付期限仍未交付的，可全额取回货款。'),
                  ('怎么知道代购办到哪一步？', '登录后在「我的订单」与「我的包裹」中查看。代购每更新一步，例如已下单、已入库、已寄出，你会收到通知，并可打开物流查询链接。进度由代购填写；发生争议时，以 Eravon 案内消息中的凭证为准。'),
                  ('入库后一直不付运费会怎样？', '货款单写明免费仓储天数。代购已按约定运价开出运费单，你逾期仍未付款的，按入库视为交付，代购可以收取货款。'),
-                 ('哪些东西不能寄？', '由代购与转运公司核对后填写。在收货地旁点「禁寄」即可查看；付款前请先确认。'),
+                 ('哪些东西不能寄？', '由代购与转运公司核对后填写。代购卡片与报价卡上的「禁寄物品」一行可以打开清单；付款前请先确认。'),
                  ('代购交付什么凭证？', '报价中写明：运单号、发票、序列号或留证记录。收货后可在官方渠道核对；校验未通过的，请在确认期限内申请退款。'),
                  ('货物因为代购的购货资金来路不法被追缴怎么办？', '在确认期限内申请退款，把收到的通知等证据交给判官裁决。经判官认定的代购，本站不再展示，也不再转交请求。'),
                  ('下单要付哪些费用？', '商品价格与链上手续费。判官费与诉讼费从卖家的押金中支付。'),
@@ -142,7 +142,7 @@ L = {
                  ('What if the parcel is lost or held by customs on the way?', 'Neither goods nor freight is released before delivery. If the parcel is lost, held or returned by customs, or barred at the destination, request a refund within the confirmation window on the goods orders and the freight order alike; the full-refund tier applies to both. If the agent has not delivered by the deadline, the money can be taken back in full.'),
                  ('How do I follow what the agent is doing?', 'Sign in and open “My orders” or “My parcels”. Each step the agent reports, such as ordered, in warehouse or sent, reaches you as a notification with a tracking link where there is one. Progress is written by the agent; in a dispute, the proofs in Eravon’s case messages count.'),
                  ('What if I leave the freight unpaid after the goods arrive in the warehouse?', 'The goods quote states the days of free storage. If the agent has quoted the freight at the agreed rate and it stays unpaid past that time, arrival in the warehouse counts as delivery and the agent may collect the price.'),
-                 ('What cannot be sent?', 'The agent fills this in after checking with its forwarder. Open “Restricted” beside the destination, and check it before you pay.'),
+                 ('What cannot be sent?', 'The agent fills this in after checking with its forwarder. Open the list on the “Restricted items” line of the agent’s card or the quote, and check it before you pay.'),
                  ('What proofs does an agent hand over?', 'The quote says: a tracking number, an invoice, a serial number or a kept record. Check each with its issuer when the goods arrive; if one does not check out, request a refund within the confirmation window.'),
                  ('What if the goods are seized because of the money the agent bought them with?', 'Request a refund within the confirmation window and give the judge the notice you received and any other evidence. An agent the judge finds against is no longer shown here or sent requests.'),
                  ('What do I pay when I order?', 'The item price and the network fee. The judge’s fee and the litigation fee come out of the seller’s deposit.'),
@@ -215,7 +215,7 @@ def build(lang):
 <nav class="tabbar" aria-label="{t["brand"]}"></nav>'''
 
     # 版心：没有侧栏的页整栏居中（col 读与填的，col list 一条条列的），表单带小侧栏的整组居中（col pair），其余占满
-    COL = {'agent': ' col', 'sshop': ' col', 'start': ' col', 'legal': ' col', 'rulings': ' col list', 'fees': ' col list', 'seller': ' col list', 'sorders': ' col list', 'parcels': ' col list',
+    COL = {'agent': ' col', 'sshop': ' col', 'start': ' col', 'legal': ' col', 'rulings': ' col list', 'fees': ' col list', 'seller': ' col list', 'sorders': ' col list',
            'sagent': ' col pair', 'sell': ' col pair', 'promote': ' col pair'}
 
     def page(fn, pid, title, on, body, zone='buyer'):
@@ -231,7 +231,7 @@ def build(lang):
 </head><body data-page="{pid}" data-zone="{zone}" data-root="{root}" data-t-feed="{tabs[0]}" data-t-cat="{tabs[1]}" data-t-msgs="{tabs[2]}" data-t-orders="{tabs[3]}" data-t-me="{tabs[4]}">
 <div class="sample" hidden></div>
 {top(fn, on, zone)}
-<main class="wrap{COL.get(pid, "")}">
+<main class="wrap{COL.get(pid, " col list" if pid == "parcels" and zone == "seller" else "")}">
 {body}
 </main>
 {foot_of(zone)}
@@ -449,7 +449,7 @@ LLMS = {
 
 ## MCP
 - akhuzan-market mcp --site <本站地址> [--token-file <文件>]：本站的 MCP 服务器。只读工具：search_items、get_item、verify_item、list_orders、market_info、list_agents、get_agent、get_shop、get_quotes、list_rulings、make_listing_block。
-- 带代理令牌（用户在「我的 › 安全」里新建）时另有：my_account、send_request、ask_about_item、list_conversations、read_conversation、send_message、decline_request、read_screenshot、list_buying、report_progress、pack_parcel、unpack_parcel、set_agent_terms、declare_agent、withdraw_agent、set_stock、write_review。
+- 带代理令牌（用户在「我的 › 安全」里新建）时另有：my_account、send_request、ask_about_item、list_conversations、read_conversation、send_message、list_requests、decline_request、read_screenshot、list_buying、report_progress、pack_parcel、unpack_parcel、set_agent_terms、declare_agent、withdraw_agent、set_stock、write_review。
 - 令牌无法动用资金；付款与发布在 Eravon 中进行，须先向用户展示并等待确认。
 - 排序由服务器照公开的代码计算（源码在 /api/rank/source，说明见 spec/rank.md），输入是公开目录与账号自己的记录；成交数、点击量、评价、押金与价格均不参与。
 """,
@@ -483,7 +483,7 @@ The storefront of The Akhuzan Covenant Guild. Buy and sell in USDC on Ethereum (
 
 ## MCP
 - akhuzan-market mcp --site <this site> [--token-file <file>]: the site's MCP server. Read-only tools: search_items, get_item, verify_item, list_orders, market_info, list_agents, get_agent, get_shop, get_quotes, list_rulings, make_listing_block.
-- With an agent token (the user makes one under Me › Security) also: my_account, send_request, ask_about_item, list_conversations, read_conversation, send_message, decline_request, read_screenshot, list_buying, report_progress, pack_parcel, unpack_parcel, set_agent_terms, declare_agent, withdraw_agent, set_stock, write_review.
+- With an agent token (the user makes one under Me › Security) also: my_account, send_request, ask_about_item, list_conversations, read_conversation, send_message, list_requests, decline_request, read_screenshot, list_buying, report_progress, pack_parcel, unpack_parcel, set_agent_terms, declare_agent, withdraw_agent, set_stock, write_review.
 - A token cannot touch money; paying and publishing happen in Eravon: show the user first and wait for their approval.
 - The server ranks with public code (source at /api/rank/source, explained in spec/rank.md), from the public catalog and the account’s own records; sales counts, clicks, reviews, deposits and prices are never used.
 """,

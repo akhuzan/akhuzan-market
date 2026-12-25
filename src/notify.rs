@@ -75,13 +75,13 @@ pub fn queue(c: &Connection, key: &str, account: &str, kind: &str, link: &str, n
 }
 
 /// A message arrived for `to`: at most one reminder a conversation a minute.
-pub fn message(c: &Connection, conversation: i64, to: &str, to_is_seller: bool, request: bool, now: i64) -> rusqlite::Result<bool> {
+pub fn message(c: &Connection, conversation: i64, to: &str, to_is_seller: bool, now: i64) -> rusqlite::Result<bool> {
     let page = if to_is_seller { "seller-messages.html" } else { "messages.html" };
     queue(
         c,
         &format!("m:{conversation}:{to}:{}", now / MESSAGE_GAP),
         to,
-        if request { "request" } else { "message" },
+        "message",
         &format!("{page}#c={conversation}"),
         now,
     )
@@ -115,7 +115,7 @@ pub fn from_snapshot(c: &Connection, snap: &Snapshot, now: i64) -> Result<usize>
             // A quote: tell the buyer who asked, when it comes from the agent they asked.
             Some(number) => {
                 let conv: Option<(i64, String, String)> = c
-                    .query_row("SELECT id, buyer, seller FROM conversations WHERE item = ?", [format!("req:{number}")], |r| {
+                    .query_row("SELECT conversation, buyer, agent FROM requests WHERE number = ?", [number], |r| {
                         Ok((r.get(0)?, r.get(1)?, r.get(2)?))
                     })
                     .optional()?;
@@ -770,10 +770,10 @@ mod tests {
         assert!(queue(&c, "k1", "0xa", "message", "messages.html#c=1", 100).unwrap());
         assert!(!queue(&c, "k1", "0xa", "message", "messages.html#c=1", 101).unwrap(), "the same event again");
         // One reminder a conversation a minute, however many messages.
-        assert!(message(&c, 3, "0xa", true, false, 600).unwrap());
-        assert!(!message(&c, 3, "0xa", true, false, 630).unwrap());
-        assert!(message(&c, 3, "0xa", true, false, 661).unwrap());
-        assert!(message(&c, 4, "0xa", false, true, 661).unwrap());
+        assert!(message(&c, 3, "0xa", true, 600).unwrap());
+        assert!(!message(&c, 3, "0xa", true, 630).unwrap());
+        assert!(message(&c, 3, "0xa", true, 661).unwrap());
+        assert!(message(&c, 4, "0xa", false, 661).unwrap());
         let rows: Vec<(String, String)> = c
             .prepare("SELECT kind, link FROM notes ORDER BY key")
             .unwrap()
@@ -781,7 +781,7 @@ mod tests {
             .unwrap()
             .collect::<rusqlite::Result<_>>()
             .unwrap();
-        assert!(rows.contains(&("request".into(), "messages.html#c=4".into())));
+        assert!(rows.contains(&("message".into(), "messages.html#c=4".into())));
         assert!(rows.contains(&("message".into(), "seller-messages.html#c=3".into())));
     }
 

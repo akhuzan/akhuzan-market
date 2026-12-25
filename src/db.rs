@@ -501,8 +501,22 @@ UPDATE accounts SET made = 1 WHERE address IN (SELECT address FROM vaults);
 "#,
     // 24: buying agents' service figures, private screenshots, the progress of quote orders and
     // the parcels they are packed into (spec §5.4, §5.5, §5.13). A step's link, number and note
-    // are sealed like messages; a screenshot's bytes under its own id.
+    // are sealed like messages; a screenshot's bytes under its own id. A buyer and an agent have
+    // one conversation, with every request between them in it; `requests` names each by its number
+    // and the message that carries it.
     r#"
+CREATE TABLE requests (
+  number       TEXT    PRIMARY KEY,
+  conversation INTEGER NOT NULL,
+  message      INTEGER NOT NULL,
+  buyer        TEXT    NOT NULL,
+  agent        TEXT    NOT NULL,
+  created_at   INTEGER NOT NULL,
+  declined_at  INTEGER
+) WITHOUT ROWID;
+CREATE INDEX requests_conversation ON requests (conversation, message);
+CREATE INDEX requests_buyer ON requests (buyer, created_at);
+CREATE INDEX requests_agent ON requests (agent, created_at);
 CREATE TABLE agent_terms (
   account    TEXT    PRIMARY KEY,
   body       TEXT    NOT NULL,
@@ -540,7 +554,7 @@ CREATE TABLE order_steps (
 ) WITHOUT ROWID;
 CREATE TABLE parcels (
   number       TEXT    PRIMARY KEY,
-  conversation INTEGER NOT NULL,
+  request      TEXT    NOT NULL,
   buyer        TEXT    NOT NULL,
   agent        TEXT    NOT NULL,
   country      TEXT    NOT NULL,

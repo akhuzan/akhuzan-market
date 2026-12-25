@@ -39,7 +39,7 @@ async function tab() {
   const click = q => ev(`(() => { const b = document.querySelector(${J(q)}); if (!b || b.disabled) throw new Error('没有这枚键 ' + ${J(q)}); b.click(); })()`);
   const press = (q, t) => ev(`(() => { const b = [...document.querySelectorAll(${J(q)})].find(x => x.textContent.trim() === ${J(t)}); if (!b || b.disabled) throw new Error('没有这枚键 ' + ${J(t)}); b.click(); })()`);
   const set = o => ev(`(() => { for (const [q, v] of Object.entries(${J(o)})) { const e = document.querySelector(q); if (!e) throw new Error('没有 ' + q); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); } })()`);
-  const go = async (path, ready) => { await cdp('Page.navigate', { url: 'about:blank' }); await cdp('Page.navigate', { url: SITE + path }); await until(path, `location.origin === ${J(SITE)} && document.readyState === 'complete' && !!window.AM${ready ? ` && (${ready})` : ''}`); };
+  const go = async (path, ready) => { await cdp('Page.navigate', { url: 'about:blank' }); await cdp('Page.navigate', { url: SITE + path }); await until(path, `location.origin === ${J(SITE)} && document.readyState === 'complete' && !!window.AM && !!document.body.innerText.trim() && document.fonts.status === 'loaded'${ready ? ` && (${ready})` : ''}`); };
   const shot = async (name, w = 1280, h = 900) => { if (!SHOTS) return; mkdirSync(SHOTS, { recursive: true }); await cdp('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: w < 500 ? 2 : 1, mobile: w < 500 }); await sleep(350); ok(await ev(`document.documentElement.scrollWidth <= innerWidth + 1`), `${name} 宽 ${w} 不横向溢出`);
     const lm = (await cdp('Page.getLayoutMetrics')).result.cssContentSize, r = await cdp('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip: { x: 0, y: 0, width: w, height: Math.min(lm.height, 2600), scale: 1 } }); writeFileSync(join(SHOTS, `${name}-${w}.png`), Buffer.from(r.result.data, 'base64')); await cdp('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false }); };
   const api = (m, p, b) => ev(`fetch('/api${p}', { method: '${m}', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + JSON.parse(localStorage.getItem('am.session')) }, body: ${b ? J(J(b)) : 'undefined'} }).then(async r => ({ status: r.status, body: await r.json().catch(() => null) }))`);
@@ -91,8 +91,8 @@ try {
   await B.set({ '#rq-price-0': '2900' }); await B.has('#request .ag', '超出该代购每单上限'); await B.set({ '#rq-price-0': '1000' });
   await B.ev(`(async () => { const cv = document.createElement('canvas'); cv.width = 900; cv.height = 1400; const x = cv.getContext('2d'); x.fillStyle = '#e9f0ec'; x.fillRect(0, 0, 900, 1400); x.fillStyle = '#2c6a53'; x.font = '90px sans-serif'; x.fillText('SKU 256GB', 180, 700); const b = await new Promise(r => cv.toBlob(r, 'image/png')), dt = new DataTransfer(); dt.items.add(new File([b], 's.png', { type: 'image/png' })); const f = document.querySelector('.reqitem .addshot input'); f.files = dt.files; f.dispatchEvent(new Event('change')); })()`);
   await B.until('截图缩略图', `document.querySelectorAll('.reqitem .bshot img').length === 1`);
-  await B.click('#request .ag .bantag'); await B.has('.sheet', '禁寄物品 · 日本'); await B.has('.sheet', '单独的锂电池'); await B.shot('b1-ban'); await B.click('.sheet .x'); await B.until('弹层收起', `!document.querySelector('.mask')`);
-  ok(!(await B.ev(`!!document.querySelector('#request .ag.on')`)), '点「禁寄」不会选中代购'); await B.click('#request .ag');
+  await B.click('#request .ag .banlink'); await B.has('.sheet', '禁寄物品 · 日本'); await B.has('.sheet', '单独的锂电池'); await B.shot('b1-ban'); await B.click('.sheet .x'); await B.until('弹层收起', `!document.querySelector('.mask')`);
+  ok(!(await B.ev(`!!document.querySelector('#request .ag.on')`)), '点「查看清单」不会选中代购'); await B.click('#request .ag');
   await B.shot('b2-request'); await B.shot('b2-request', 375, 760);
   await B.set({ '#rq-qty-1': '0' }); await B.click('#request .btn.lg'); await B.has('#request .err.on', '数量无效'); await B.set({ '#rq-qty-1': '2' }); await B.click('#request .btn.lg');
   await B.until('进入会话', `/messages\\.html#c=\\d+/.test(location.href)`); await B.has('#messages', '樱花款，大号 × 2'); await B.until('截图读得到', `!!document.querySelector('.reqcard .bshot img[src^="blob:"]')`);
@@ -100,10 +100,10 @@ try {
   await B.shot('b3-conversation');
 
   step('另一次请求：代购不接，写明原因');
-  const other = (await B.api('POST', '/requests', { agents: [agent], links: ['https://item.jd.com/2.html'], country: 'JP' })).body[0].id;
+  const other = (await B.api('POST', '/requests', { agents: [agent], links: ['https://item.jd.com/2.html'], country: 'JP' })).body[0]; ok(other.id === conv, '同一位代购，仍是同一个会话');
   await A.go('/seller-agent.html', `document.querySelectorAll('[data-decline]').length === 2`); await A.shot('a3-requests');
-  await A.click(`[data-decline="${other}"]`); await A.press('.sheet .chip', '暂时买不到'); await A.shot('a4-decline'); await A.press('.sheet .btn', '不接'); await A.until('只剩一条', `document.querySelectorAll('[data-decline]').length === 1`);
-  await B.go('/messages.html#c=' + other); await B.has('#messages .log', '代购未接这次请求'); await B.has('#messages .log', '暂时买不到');
+  await A.click(`[data-decline="${other.ref}"]`); await A.press('.sheet .chip', '暂时买不到'); await A.shot('a4-decline'); await A.press('.sheet .btn', '不接'); await A.until('只剩一条', `document.querySelectorAll('[data-decline]').length === 1`);
+  await B.go('/messages.html#c=' + conv); ok((await B.ev(`document.querySelectorAll('.crow2').length + '|' + document.querySelectorAll('.reqcard[data-ref]').length`)) === '1|2', '会话列表里一条，里面两次请求'); await B.has('#messages .log', '代购未接这次请求'); await B.has(`.reqcard[data-ref="${other.ref}"] .rfoot`, '未接'); await B.shot('b3-two-requests'); await B.has('#messages .log', '暂时买不到');
 
   step('代购报价：默认一件一张货款单，运价从运费表带出');
   const orders = [];
@@ -124,7 +124,7 @@ try {
 
   step('买家：两张货款单，写明签收后放款、运价与仓储；付款开案');
   await B.go('/messages.html#c=' + conv); await B.until('两张报价卡', `document.querySelectorAll('.quote').length === 2`, 20);
-  const card = (await B.text('.quote')).replace(/\s+/g, ' '); ok(['货款单', '海外签收后', '首重 0.5 kg 12 USDC', '自入库起 30 天', '禁寄', '链上手续费以 ETH 支付'].every(x => card.includes(x)), '报价卡各项'); await B.shot('b4-quotes'); await B.shot('b4-quotes', 375, 760);
+  const card = (await B.text('.quote')).replace(/\s+/g, ' '); const lacks = ['货款单', '海外签收后', '首重 0.5 kg 12 USDC', '自入库起 30 天', '禁寄物品 查看清单', '链上手续费以 ETH 支付'].filter(x => !card.includes(x)); ok(!lacks.length, '报价卡各项 ' + lacks.join()); await B.shot('b4-quotes'); await B.shot('b4-quotes', 375, 760);
   await B.press('.quote .ethnote .linkbtn', '如何准备'); await B.has('.sheet', '免 Gas'); await B.click('.sheet .x');
   for (const o of orders) o.order = env.chain.open(o);
   const mine = f => B.until('代购订单', `fetch('/api/buying', { headers: { authorization: 'Bearer ' + JSON.parse(localStorage.getItem('am.session')) } }).then(r => r.json()).then(d => (${f}))`, 25);
@@ -137,10 +137,11 @@ try {
   await upd(orders[1].order, {}); await upd(orders[1].order, { '#pg-w': '0.6' }); await upd(orders[1].order, { '#pg-note': '两只都完好' });
   await A.click(`[data-upd="${orders[1].order}"]`); await A.until('最后一步可撤回', `!document.querySelector('#pg-back').hidden`); await A.click('#pg-back'); await A.until('撤回', `!document.querySelector('.mask')`); await A.shot('a7-orders');
 
-  step('买家：我的包裹里两件一起申请合箱');
+  step('买家：我的包裹里两件一起申请合箱；与订单页左右对齐');
   await B.ev(`localStorage.setItem('am.buyers', JSON.stringify(['0x${'b2'.repeat(20)}']))`);
   await B.go('/orders.html', `document.querySelectorAll('.otrack').length === 2`); await B.has('#orders', '去合箱'); await B.shot('b5-orders'); await B.shot('b5-orders', 375, 760);
   await B.go('/parcels.html', `document.querySelectorAll('[data-pick]').length === 2`); await B.has('#p-ready', '免费仓储剩 30 天');
+  const edge = `(async () => { await new Promise(r => setTimeout(r, 500)); const r = document.querySelector('.optabs').getBoundingClientRect(), h = document.querySelector('.pagehead h1').getBoundingClientRect(), a = document.querySelector('.oside').getBoundingClientRect(); return [r.x, r.y, r.width, h.x, a.x].map(Math.round).join() + '|' + Math.round(document.querySelector('.opage').children[0].getBoundingClientRect().width); })()`, pe = await B.ev(edge); await B.go('/orders.html', `!!document.querySelector('.oside')`); const oe = await B.ev(edge); ok(pe === oe, `两页的标题、页签、正文与侧栏同一位置 ${pe} / ${oe}`); await B.go('/parcels.html', `document.querySelectorAll('[data-pick]').length === 2`);
   await B.ev(`document.querySelectorAll('[data-pick]').forEach(x => x.click())`); await B.has('#p-ready .bfoot', '已选 2 件 · 1.42 kg'); await B.has('#p-ready .bfoot', '约 21 USDC'); await B.shot('b6-ready'); await B.shot('b6-ready', 375, 760);
   await B.press('#p-ready .btn', '申请合箱寄出'); await B.has('#p-parcels', '等待代购报运费');
 
@@ -158,22 +159,27 @@ try {
   const fo = env.chain.open(f); await A.go('/seller-parcels.html', `!!document.querySelector('[data-upd="${fo}"]')`);
   await upd(fo, { '#pg-link': 'https://t.17track.net/zh-cn#nums=EA123456789CN', '#pg-num': 'EA123456789CN' }); await A.has('#p-parcels', 'EA123456789CN');
   await B.go('/parcels.html', `!!document.querySelector('#p-parcels .btrack .ship a')`); ok((await B.ev(`document.querySelector('#p-parcels .btrack .ship a').href`)).startsWith('https://t.17track.net/'), '查物流的链接'); await B.shot('b8-sent'); await B.shot('b8-sent', 375, 760);
-  await B.go('/orders.html', `document.querySelectorAll('.otrack').length === 3`); ok((await B.ev(`[...document.querySelectorAll('.otrack .cur')].map(x => x.innerText.trim()).join()`)) === '已寄出,已寄出,已寄出', '两张货款单与运费单都是「已寄出」');
+  await B.go('/orders.html', `document.querySelectorAll('.otrack').length === 3`); ok((await B.ev(`[...document.querySelectorAll('.otrack .cur b')].map(x => x.innerText.trim()).join()`)) === '已寄出,已寄出,已寄出', '两张货款单与运费单都是「已寄出」');
   await upd(fo, {}); await upd(fo, {}); await B.go('/parcels.html', `/已签收/.test((document.querySelector('#p-parcels .cur') || {}).innerText || '')`);
   for (const o of [...orders, f]) env.chain.close(o === f ? fo : o.order, o.amount); await B.has('#parcels .past summary', '已结案 1', 25);
 
   step('付过的报价不能再付');
-  await B.go('/messages.html#c=' + conv); await B.until('付过的写明已开案', `[...document.querySelectorAll('.quote')].filter(q => q.innerText.includes('已付款 · 已开案')).length === 3`, 20); ok(await B.ev(`!document.querySelector('.quote a.btn.primary') && [...document.querySelectorAll('.quote')].at(-1).innerText.includes('已付款')`), '没有付款键了：付过的写明，被新版替下的运费单已失效；最新的排在最下面');
+  await B.go('/messages.html#c=' + conv); await B.until('付过的写明已开案', `[...document.querySelectorAll('.quote')].filter(q => q.innerText.includes('已付款 · 已开案')).length === 3`, 20); ok(await B.ev(`!document.querySelector('.quote a.btn.primary') && [...document.querySelectorAll('.log>.msg')].at(-1).innerText.includes('国际运费')`), '没有付款键了：付过的写明，被新版替下的运费单已失效；最新的排在最下面');
   ok(!env.cli('review', 'list', '--status', 'pending').includes('京东'), '报价不进待审清单');
   step('再买一次：带着原来的商品、规格、数量、收货地与代购');
   await B.go('/orders.html', `!!document.querySelector('[data-again="${orders[1].order}"]')`); await B.click(`[data-again="${orders[1].order}"]`); await B.until('请求页', `!!document.querySelector('#rq-spec-0') && !!document.querySelector('#request .ag.on')`);
   ok((await B.ev(`[document.querySelectorAll('.reqitem').length, document.getElementById('rq-spec-0').value, document.getElementById('rq-qty-0').value, document.getElementById('rq-dest').value].join('|')`)) === '1|樱花款，大号|2|JP', '只带这一张单的商品');
 
+  step('手机上滚动：底栏贴着屏幕底，顶栏贴着屏幕顶');
+  await B.cdp('Emulation.setDeviceMetricsOverride', { width: 375, height: 700, deviceScaleFactor: 2, mobile: true }); await B.cdp('Emulation.setTouchEmulationEnabled', { enabled: true }); await B.go('/orders.html', `document.querySelectorAll('.otrack').length === 3`);
+  const bars = () => B.ev(`(() => { const t = document.querySelector('.tabbar').getBoundingClientRect(), h = document.querySelector('.top').getBoundingClientRect(); return [Math.round(scrollY), Math.round(h.top), Math.round(innerHeight - t.bottom)].join(); })()`), seen = [await bars()];
+  for (const y of [-500, -900, -4000, 5000]) { await B.cdp('Input.synthesizeScrollGesture', { x: 180, y: 350, yDistance: y, speed: 6000, gestureSourceType: 'touch' }); seen.push(await bars()); }
+  ok(seen.every(v => v.split(',').slice(1).join() === '0,0') && new Set(seen.map(v => v.split(',')[0])).size > 2, '拉到哪里两栏都不动：' + seen.join(' | ')); await B.cdp('Emulation.setTouchEmulationEnabled', { enabled: false }); await B.cdp('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
   step('英文与代购页');
   await B.go('/en/parcels.html', `!!document.querySelector('.optabs')`); await B.has('#parcels', 'Closed 1'); await B.go('/en/agent.html?a=' + agent, `!!document.querySelector('.svc')`); await B.has('#agentpage', '8% markup, at least ¥20 an order'); await B.has('#agentpage', 'first 0.5 kg 12 USDC'); await B.shot('b9-agent-en'); await B.go('/agent.html?a=' + agent, `!!document.querySelector('.svc')`); await B.shot('b9-agent', 375, 760);
   await B.go('/start.html', `!!document.querySelector('.guide')`); await B.has('main', '准备 USDC 与少量 ETH');
   step('停掉卖家地址：报价不能再付，名单里没有了');
-  env.cli('stop', 'add', SELLER, '--note', '验收'); await B.go('/messages.html#c=' + conv); await B.has('.quotes', '该代购已停用 · 不能付款', 30); await B.go('/agents.html', `!!document.querySelector('#agentspage .empty')`); ok(true, '停用生效');
+  env.cli('stop', 'add', SELLER, '--note', '验收'); await B.go('/messages.html#c=' + conv); await B.has('.log', '该代购已停用 · 不能付款', 30); await B.go('/agents.html', `!!document.querySelector('#agentspage .empty')`); ok(true, '停用生效');
   ok(!A.errs.length && !B.errs.length, '页面没有报错 ' + J([A.errs, B.errs]));
   console.log('\n代购链路全检通过'); code = 0;
 } catch (e) { console.error(String(e && e.stack || e)); } finally { chrome.kill(); env.stop(); process.exit(code); }

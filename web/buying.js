@@ -11,24 +11,25 @@
     reply: { '1h': 'Usually replies within 1 hour', '6h': 'Usually replies within 6 hours', '1d': 'Usually replies within a day', slow: 'Usually takes over a day' }, replyK: 'Reply time',
     paused: 'Not taking requests', pausedHint: 'This agent is not taking requests for now.', replyShort: { '1h': 'Replies in 1 h', '6h': 'Replies in 6 h', '1d': 'Replies in a day', slow: 'Replies slowly' },
     ratesK: 'Freight rates', rate: r => `first ${kg(r.first)} ${r.firstPrice} USDC, then ${r.stepPrice} USDC per ${kg(r.step)}`, vol: v => `volumetric ÷ ${num(String(v))}`, days: ([a, b]) => a === b ? `${a} days` : `${a}–${b} days`,
-    ban: 'Restricted', banT: c => `Restricted items · ${c}`, banAll: 'All destinations', banNote: 'Written by the agent. The destination’s customs rules prevail.', bansK: 'Restricted items', banNone: 'Not stated',
+    banSee: 'View list', banT: c => `Restricted items · ${c}`, banAll: 'All destinations', banNote: 'Written by the agent. The destination’s customs rules prevail.', bansK: 'Restricted items', banNone: 'Not stated',
     item: 'Items', spec: 'Variant', specPh: 'Black 256GB', qty: 'Quantity', price: 'Unit price (CNY, optional)', shot: 'Add screenshots', shotMax: 'Each item takes up to 3 screenshots.', shotBad: 'This picture cannot be read. Please choose another.', shotAlt: 'Screenshot', shotNote: 'Only you and the agents you send to can see screenshots.',
     priceNote: 'Prices are used for the estimate on this page only and are not sent.', weight: 'Estimated weight (kg, optional)', weightNote: 'Used to estimate freight only; not sent.',
     eQty: 'The quantity is invalid. Please enter 1 to 999.', ePrice: 'The price is invalid. Please enter yuan with at most two decimals.', eWeight: 'The weight is invalid. Please enter kilograms.',
     sum: v => `Items total about ¥${v}`, estGoods: 'Items and markup', estFreight: 'Freight', about: v => `about ¥${v}`, aboutU: v => `about ${v} USDC`, noRate: 'Not listed', over: 'Above this agent’s cap',
     declined: 'The agent turned this request down', declineBtn: 'Turn down', declineT: 'Turn this request down', declinePh: 'Reason (optional)', declineGo: 'Turn down', declineWhy: ['Not available', 'Not within what I take', 'Cannot be sent to the destination'], declinedTag: 'Turned down', declinedOk: 'Turned down',
-    step: { ordered: 'Ordered', shipped: 'Shipped', stored: 'In warehouse', checked: 'Checked', sent: 'Sent', customs: 'Customs', received: 'Delivered' }, noStep: 'Waiting for the agent to order', byAgent: 'Progress is reported by the agent',
+    weighed: w => `Weighed in at ${w}`, quotedN: n => n > 1 ? `Quoted · ${n}` : 'Quoted', toQuote: 'To be quoted', andMore: n => ` and ${n - 1} more`,
+    step: { packed: 'Packed', quoted: 'Freight quoted', paid: 'Freight paid', ordered: 'Ordered', shipped: 'Shipped', stored: 'In warehouse', checked: 'Checked', sent: 'Sent', customs: 'Customs', received: 'Delivered' }, noStep: 'Waiting for the agent to order', byAgent: 'Progress is reported by the agent',
     follow: 'Track parcel', upd: 'Update progress', updT: 'Update progress', stepL: 'Step', linkL: 'Tracking link (optional)', numL: 'Tracking number (optional)', wL: 'Weight (kg)', noteL: 'Note (optional)', back: 'Take back this step', eLink: 'The link is invalid. Please paste one that starts with http or https.', eNum: 'The number is invalid. Please use letters and digits.', eW: 'The weight is invalid. Please enter kilograms with at most three decimals.', eSave: 'Not saved. Please try again later.',
     photos: 'Please send inspection photos in the order’s case messages in Eravon.', claim: 'Once delivered, please submit delivery in Eravon.', saved: 'Progress updated', backOk: 'Step taken back',
     orders: 'Orders', parcels: 'Parcels', myT: 'My parcels', sT: 'Parcels', needLogin: 'Sign in to see the progress of your buying orders.',
-    ready: 'In the warehouse', readyHintB: 'Tick what should go together and ask the agent to send it.', free: n => `${n} days of free storage left`, freeEnd: 'Free storage has ended', freeLate: 'Goods whose freight stays unpaid after free storage count as delivered.', pickSum: (n, w) => `${n} selected · ${kg(w)}`, ask: n => n > 1 ? 'Pack and send' : 'Send', askS: n => n > 1 ? 'Pack and quote freight' : 'Quote freight', pickNone: 'Nothing selected', asked: 'Request sent', none: 'No parcels yet', noneSubB: 'Goods bought for sending abroad appear here once they reach the agent’s warehouse.', noneSubS: 'Goods orders appear here once they reach your warehouse.',
+    ready: 'In the warehouse', readyHintB: 'Tick what should go together and ask the agent to send it.', free: n => `${n} days of free storage left`, freeEnd: 'Free storage has ended', freeLate: 'Goods whose freight stays unpaid after free storage count as delivered.', pickSum: (n, w) => `${n} selected · ${kg(w)}`, ask: n => n > 1 ? 'Pack and send' : 'Send', askS: n => n > 1 ? 'Pack and quote freight' : 'Quote freight', pickNone: 'Nothing selected', asked: 'Request sent', how: ['Sending together', [['Buy', 'Each item is an order of its own; the agent buys it and brings it to the warehouse.'], ['Pack', 'Tick what goes together and ask for it to be sent.'], ['Pay the freight', 'The agent weighs the parcel and quotes the freight at the agreed rate.'], ['Receive', 'After delivery, confirm each order in Eravon; only then are goods and freight released.']]], none: 'No parcels yet', noneSubB: 'Goods bought for sending abroad appear here once they reach the agent’s warehouse.', noneSubS: 'Goods orders appear here once they reach your warehouse.',
     way: 'Being bought', wayS: 'To be stored', inParcel: 'Parcels', pst: { quote: 'Waiting for the freight quote', pay: 'Freight to be paid', send: 'Waiting to be sent' }, pstS: { quote: 'Freight to be quoted', pay: 'Waiting for the buyer to pay', send: 'To be sent' }, toPay: 'View freight quote', quoteF: 'Quote freight', cancel: 'Undo packing', cancelled: 'Packing undone', count: n => `${n} order${n === 1 ? '' : 's'}`, done: 'Closed', dest: c => `To ${c}`, deliverBy: 'Deliver by',
     again: 'Buy again', goPack: 'Pack and send',
     paid: 'Paid · case open', seeOrder: 'View order', release: 'Released', releaseV: 'after delivery abroad', rateK: 'Freight rate', untilK: 'Rate valid until', storeK: 'Free storage', storeV: n => `${n} days from arrival in the warehouse`, packK: 'Parcel', agreedK: 'By the agreed rate', agreedOk: 'as agreed', agreedOver: d => `${d} USDC above`, agreedOff: 'the rate has expired', freightPaid: 'The freight is paid separately after packing, at the rate above.',
     ethHint: 'Network fees are paid in ETH.', ethHow: 'How to get some', ethT: 'ETH for network fees', eth: ['Keep a little ETH on the network you pay on, at the same address as your USDC. Current fees are listed on the Fees page.', 'From an exchange: withdraw ETH on the same network to the address shown under Receive in Eravon.', 'With USDC only: use Swap in the Eravon wallet to change some USDC into ETH. On Ethereum and Base, turn on Gas-free when you have no ETH.'], ethFees: 'View fees',
     taking: 'Taking requests', feeL: 'Markup', feePct: 'Share of the listed price', feeMinL: 'At least, per order (optional)', yuan: 'CNY', ruleOpt: 'More on the markup (optional)', eFee: 'The markup is invalid. Please enter 0 to 100 percent.', eMin: 'The least amount is invalid. Please enter yuan with at most two decimals.', eFeeNone: 'No markup given. Please fill in the share or the description.',
     ratesT: 'Freight rates', ratesHint: 'Shown at once, no review. Freight quotes are filled in from here.', addRate: 'Add a rate', editRate: 'Freight rate', toL: 'Destinations', chL: 'Channel', firstL: 'First weight (kg)', firstPL: 'First weight price', stepL2: 'Each further (kg)', stepPL: 'Each further price', volL: 'Volumetric divisor (optional)', volPh: '6000', daysL: 'Days in transit (optional)', daysTo: 'to', eTo: 'No destination chosen. Please choose at least 1.', eRate: 'The rate is incomplete. Please enter weights in kilograms and prices in USDC with at most two decimals.', eVol: 'The volumetric divisor is invalid. Please enter 1000 to 20000.', eDays: 'The days are invalid. Please enter 1 to 120, the smaller first.', eTwice: 'A destination already has a rate for this channel. Please edit that one.', noRates: 'No freight rates yet',
-    bansT: 'Restricted items', bansHint: 'Check with your forwarder before filling this in. Buyers open it beside the destination.', addBan: 'Add a note', editBan: 'Restricted items', destL: 'Destination', textL: 'Items that cannot be sent', textPh: 'Batteries, liquids, powders, meat products, copies of brands', eText: 'The note is empty. Please list the restricted items.', eBan2: 'This destination already has a note. Please edit that one.', noBans: 'Nothing listed yet', del: 'Delete', needDecl: 'Submit the declaration first, then fill in freight rates and restricted items.',
+    bansT: 'Restricted items', bansHint: 'Check with your forwarder before filling this in. Buyers open it from your card and from the quote.', addBan: 'Add a note', editBan: 'Restricted items', destL: 'Destination', textL: 'Items that cannot be sent', textPh: 'Batteries, liquids, powders, meat products, copies of brands', eText: 'The note is empty. Please list the restricted items.', eBan2: 'This destination already has a note. Please edit that one.', noBans: 'Nothing listed yet', del: 'Delete', needDecl: 'Submit the declaration first, then fill in freight rates and restricted items.',
     covers: 'This quote covers', quoted: 'Quoted', next: n => `Quote the next item (${n} left)`, ePick: 'Nothing chosen. Please choose at least 1 item.', byFee: (a, b, c) => `By your markup: ${a} + ${b} = ¥${c}`,
     qRate: 'Freight rate', qRateHint: 'The freight order is priced at this rate.', qUntil: 'Rate valid until', qStore: 'Free storage', eUntil: 'The date is invalid. Please choose a day after free storage ends.', eStore: 'Free storage is invalid. Please enter 7 to 365 days.', fromTable: 'From your rates', custom: 'Enter by hand',
     pWeight: 'Actual weight (kg)', pBox: 'Box size (cm, optional)', pBoxPh: ['Length', 'Width', 'Height'], pCharge: (w, p) => `Chargeable weight ${w} · freight by the agreed rate ${p} USDC`, ePw: 'The weight is invalid. Please enter kilograms.', eBox: 'The box size is invalid. Please fill in length, width and height.', eOver: p => `The price is above the agreed rate. Please enter no more than ${p} USDC.`, quotingF: 'Quoting the freight of a parcel', endF: 'Leave', freightName: (c, w) => `International freight · to ${c} · ${w}`, inside: 'In this parcel',
@@ -40,24 +41,25 @@
     reply: { '1h': '通常 1 小时内回复', '6h': '通常 6 小时内回复', '1d': '通常 1 天内回复', slow: '通常超过 1 天回复' }, replyK: '回复时间',
     paused: '暂停接单', pausedHint: '该代购暂停接单。', replyShort: { '1h': '1 小时内回复', '6h': '6 小时内回复', '1d': '1 天内回复', slow: '回复较慢' },
     ratesK: '运费表', rate: r => `首重 ${kg(r.first)} ${r.firstPrice} USDC，续重每 ${kg(r.step)} ${r.stepPrice} USDC`, vol: v => `体积重 ÷ ${v}`, days: ([a, b]) => a === b ? `${a} 天` : `${a} 至 ${b} 天`,
-    ban: '禁寄', banT: c => `禁寄物品 · ${c}`, banAll: '全部目的地', banNote: '由代购填写，以目的国海关规定为准。', bansK: '禁寄物品', banNone: '未填写',
+    banSee: '查看清单', banT: c => `禁寄物品 · ${c}`, banAll: '全部目的地', banNote: '由代购填写，以目的国海关规定为准。', bansK: '禁寄物品', banNone: '未填写',
     item: '商品', spec: '规格', specPh: '黑色 256GB', qty: '数量', price: '单价（元，选填）', shot: '添加截图', shotMax: '每件商品至多 3 张截图。', shotBad: '无法读取该图片。请换一张图片。', shotAlt: '截图', shotNote: '截图仅你与收到请求的代购可见。',
     priceNote: '单价仅用于本页估算，不会发送。', weight: '预计重量（千克，选填）', weightNote: '仅用于估算运费，不会发送。',
     eQty: '数量无效。请填 1 至 999 的整数。', ePrice: '单价无效。请填写以元计、至多两位小数的金额。', eWeight: '重量无效。请填写千克数。',
     sum: v => `商品合计约 ${v} 元`, estGoods: '商品与加价', estFreight: '国际运费', about: v => `约 ${v} 元`, aboutU: v => `约 ${v} USDC`, noRate: '未列', over: '超出该代购每单上限',
     declined: '代购未接这次请求', declineBtn: '不接', declineT: '不接这次请求', declinePh: '原因（选填）', declineGo: '不接', declineWhy: ['暂时买不到', '不在接单范围', '无法寄往目的地'], declinedTag: '未接', declinedOk: '已告知买家',
-    step: { ordered: '已下单', shipped: '已发货', stored: '已入库', checked: '已验货', sent: '已寄出', customs: '清关中', received: '已签收' }, noStep: '等待代购下单', byAgent: '进度由代购填写',
+    weighed: w => `入库重量 ${w}`, quotedN: n => n > 1 ? `已报价 ${n} 张` : '已报价', toQuote: '待报价', andMore: n => ` 等 ${n} 件`,
+    step: { packed: '已合箱', quoted: '已报运费', paid: '已付运费', ordered: '已下单', shipped: '已发货', stored: '已入库', checked: '已验货', sent: '已寄出', customs: '清关中', received: '已签收' }, noStep: '等待代购下单', byAgent: '进度由代购填写',
     follow: '查物流', upd: '更新进度', updT: '更新进度', stepL: '进度', linkL: '物流查询链接（选填）', numL: '运单号（选填）', wL: '重量（千克）', noteL: '备注（选填）', back: '撤回这一步', eLink: '链接无效。请粘贴以 http 或 https 开头的链接。', eNum: '运单号无效。请填写字母与数字。', eW: '重量无效。请填写以千克计、至多三位小数的数值。', eSave: '保存失败。请稍后重试。',
     photos: '验货照片请在 Eravon 的案内消息中发送。', claim: '签收后，请在 Eravon 中提交交付。', saved: '已更新', backOk: '已撤回',
     orders: '订单', parcels: '包裹', myT: '我的包裹', sT: '包裹', needLogin: '登录后查看代购订单的进度。',
-    ready: '已入库', readyHintB: '勾选要一起寄的商品，申请合箱寄出。', free: n => `免费仓储剩 ${n} 天`, freeEnd: '免费仓储已到期', freeLate: '运费单逾免费仓储期未付款的，按入库视为交付。', pickSum: (n, w) => `已选 ${n} 件 · ${kg(w)}`, ask: n => n > 1 ? '申请合箱寄出' : '申请寄出', askS: n => n > 1 ? '合箱并开运费单' : '开运费单', pickNone: '尚未选择', asked: '已发送申请', none: '暂无包裹', noneSubB: '寄往海外的代购商品到达代购仓库后，显示在此处。', noneSubS: '寄往海外的货款单入库后，显示在此处。',
+    ready: '已入库', readyHintB: '勾选要一起寄的商品，申请合箱寄出。', free: n => `免费仓储剩 ${n} 天`, freeEnd: '免费仓储已到期', freeLate: '运费单逾免费仓储期未付款的，按入库视为交付。', pickSum: (n, w) => `已选 ${n} 件 · ${kg(w)}`, ask: n => n > 1 ? '申请合箱寄出' : '申请寄出', askS: n => n > 1 ? '合箱并开运费单' : '开运费单', pickNone: '尚未选择', asked: '已发送申请', how: ['合箱寄出流程', [['采购入库', '每件商品一张单，代购买下后送入仓库。'], ['申请合箱', '勾选要一起寄的商品，申请寄出。'], ['付运费', '代购称重，按约定运价开运费单。'], ['签收放款', '收到后在 Eravon 中逐单确认，货款与运费此时才放给代购。']]], none: '暂无包裹', noneSubB: '寄往海外的代购商品到达代购仓库后，显示在此处。', noneSubS: '寄往海外的货款单入库后，显示在此处。',
     way: '采购中', wayS: '待入库', inParcel: '包裹', pst: { quote: '等待代购报运费', pay: '待付运费', send: '等待寄出' }, pstS: { quote: '待开运费单', pay: '等待买家付运费', send: '待寄出' }, toPay: '查看运费单', quoteF: '开运费单', cancel: '取消合箱', cancelled: '已取消', count: n => `${n} 单`, done: '已结案', dest: c => `寄往${c}`, deliverBy: '交付截止',
     again: '再买一次', goPack: '去合箱',
     paid: '已付款 · 已开案', seeOrder: '查看订单', release: '放款', releaseV: '海外签收后', rateK: '运价', untilK: '运价有效至', storeK: '免费仓储', storeV: n => `自入库起 ${n} 天`, packK: '合箱', agreedK: '按约定运价', agreedOk: '与约定一致', agreedOver: d => `高出 ${d} USDC`, agreedOff: '约定运价已过期', freightPaid: '国际运费在合箱称重后按上述运价另付。',
     ethHint: '链上手续费以 ETH 支付。', ethHow: '如何准备', ethT: '准备 ETH 手续费', eth: ['在付款的网络上留少量 ETH，与 USDC 放在同一地址。当前手续费见「费用」页。', '从交易所提取：网络选择与 USDC 相同的一种，地址填写 Eravon 中「收款」显示的地址。', '只有 USDC：在 Eravon 钱包的「兑换」中把少量 USDC 换成 ETH。在以太坊主网与 Base 上没有 ETH 时，可打开「免 Gas」。'], ethFees: '查看费用',
     taking: '接单中', feeL: '加价', feePct: '标价的百分比', feeMinL: '每单至少（选填）', yuan: '元', ruleOpt: '加价补充说明（选填）', eFee: '加价比例无效。请填写 0 至 100 的数值。', eMin: '最低加价无效。请填写以元计、至多两位小数的金额。', eFeeNone: '尚未填写加价。请填写百分比或补充说明。',
     ratesT: '运费表', ratesHint: '保存后立即显示，无需审核。开运费单时自动带出。', addRate: '添加运价', editRate: '运价', toL: '目的地', chL: '渠道', firstL: '首重（千克）', firstPL: '首重价格', stepL2: '续重每（千克）', stepPL: '续重价格', volL: '体积重除数（选填）', volPh: '6000', daysL: '时效（天，选填）', daysTo: '至', eTo: '尚未选择目的地。请至少选择 1 个。', eRate: '运价不完整。请以千克填写重量，以 USDC 填写价格，价格至多两位小数。', eVol: '体积重除数无效。请填写 1000 至 20000。', eDays: '时效无效。请填写 1 至 120 天，由小到大。', eTwice: '有目的地在该渠道已有运价。请直接编辑那一条。', noRates: '暂无运价',
-    bansT: '禁寄物品', bansHint: '请与转运公司核对后填写。买家在收货地旁点「禁寄」查看。', addBan: '添加说明', editBan: '禁寄物品', destL: '目的地', textL: '不能寄的物品', textPh: '电池、液体、粉末、肉制品、仿牌', eText: '内容为空。请列出不能寄的物品。', eBan2: '该目的地已有说明。请直接编辑那一条。', noBans: '暂无说明', del: '删除', needDecl: '请先提交代购声明，再填写运费表与禁寄物品。',
+    bansT: '禁寄物品', bansHint: '请与转运公司核对后填写。买家在代购卡片与报价卡上查看。', addBan: '添加说明', editBan: '禁寄物品', destL: '目的地', textL: '不能寄的物品', textPh: '电池、液体、粉末、肉制品、仿牌', eText: '内容为空。请列出不能寄的物品。', eBan2: '该目的地已有说明。请直接编辑那一条。', noBans: '暂无说明', del: '删除', needDecl: '请先提交代购声明，再填写运费表与禁寄物品。',
     covers: '本报价包含', quoted: '已报价', next: n => `继续报下一件（剩 ${n} 件）`, ePick: '尚未选择商品。请至少选择 1 件。', byFee: (a, b, c) => `按你的加价：${a} + ${b} = ${c} 元`,
     qRate: '运价', qRateHint: '合箱后按此运价开运费单。', qUntil: '运价有效至', qStore: '免费仓储', eUntil: '日期无效。请选择免费仓储期满之后的日期。', eStore: '免费仓储天数无效。请填写 7 至 365。', fromTable: '取自运费表', custom: '手动填写',
     pWeight: '实际重量（千克）', pBox: '箱子尺寸（厘米，选填）', pBoxPh: ['长', '宽', '高'], pCharge: (w, p) => `计费重量 ${w} · 按约定运价 ${p} USDC`, ePw: '重量无效。请填写千克数。', eBox: '箱子尺寸无效。请填写长、宽、高。', eOver: p => `价格高于约定运价。请填写不超过 ${p} USDC 的价格。`, quotingF: '正在为一个包裹开运费单', endF: '离开', freightName: (c, w) => `国际运费 · 寄往${c} · ${w}`, inside: '箱内商品',
@@ -80,11 +82,11 @@
   const cost = (r, g) => cents(r.firstPrice) + Math.ceil(Math.max(0, g - r.first) / r.step) * cents(r.stepPrice);
   const rateLine = r => [T.channel[r.channel], T.rate(r), r.volume ? T.vol(r.volume) : null].filter(Boolean).join(S.sep);
   const bansFor = (ag, cc) => ((ag && ag.banned) || []).filter(b => !b.to.length || b.to.includes(cc)).sort((a, b) => b.to.length - a.to.length);
-  /* 收货地旁的小标：这位代购写明了不能寄什么，点开看 */
-  function banTag(ag, cc) {
+  /* 这位代购写明的禁寄清单：一枚「查看清单」，说的是目的地的规矩，与这一单本身无关 */
+  function banLink(ag, cc) {
     const list = cc && cc !== 'CN' ? bansFor(ag, cc) : [];
     if (!list.length) return null;
-    return el('button', { type: 'button', class: 'bantag', onclick: e => { e.preventDefault(); e.stopPropagation(); sheetOf(T.banT(A.ccName(cc)), el('div', { class: 'bans' }, list.map(b => el('div', { class: 'ban' }, el('b', {}, b.to.length ? A.ccName(cc) : T.banAll), el('p', {}, b.text))), el('p', { class: 'hint' }, T.banNote))); } }, T.ban);
+    return el('button', { type: 'button', class: 'linkbtn banlink', onclick: e => { e.preventDefault(); e.stopPropagation(); sheetOf(T.banT(A.ccName(cc)), el('div', { class: 'bans' }, list.map(b => el('div', { class: 'ban' }, el('b', {}, b.to.length ? A.ccName(cc) : T.banAll), el('p', {}, b.text))), el('p', { class: 'hint' }, T.banNote))); } }, T.banSee);
   }
   /* 运费表与禁寄物品：代购页与代购弹层里的两节 */
   function serviceView(ag) {
@@ -166,8 +168,8 @@
       sendBtn.textContent = G.send(picked.size);
       const toggle = a => { err.classList.remove('on'); if (picked.has(a)) picked.delete(a); else if (picked.size >= 5) return fail_(G.pickMax); else picked.add(a); drawPick(); };
       pickHost.replaceChildren(...[A.rulesNote(list.hidden || 0, true)].filter(Boolean), ...[].concat(list.length ? list.map(ag => {
-        /* 卡片里还有「禁寄」一枚键，所以整张卡用 role=button，键盘的回车与空格同点击 */
-        return A.agentCard(ag, { tag: 'div', on: picked.has(ag.account), est: estimate(ag), dest: banTag(ag, c), attrs: { role: 'button', tabindex: 0, 'aria-pressed': picked.has(ag.account), onkeydown: e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggle(ag.account); } } }, onclick: () => toggle(ag.account) });
+        /* 卡片里还有「查看清单」一枚键，所以整张卡用 role=button，键盘的回车与空格同点击 */
+        return A.agentCard(ag, { tag: 'div', on: picked.has(ag.account), est: estimate(ag), ban: banLink(ag, c), attrs: { role: 'button', tabindex: 0, 'aria-pressed': picked.has(ag.account), onkeydown: e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggle(ag.account); } } }, onclick: () => toggle(ag.account) });
       }) : el('div', { class: 'empty-s' }, c === 'CN' ? G.noneFor(names) : G.noneForDest(names, A.ccName(c)))));
     }
     async function addPics(l, files) {
@@ -250,12 +252,12 @@
   }
 
   /* ---------- 不接这次请求 ---------- */
-  function openDecline(id, done) {
+  function openDecline(ref, done) {
     const inp = el('textarea', { class: 'ta sm', id: 'dc-note', maxlength: 200, placeholder: T.declinePh });
     const err = el('div', { class: 'err' });
     const go = el('button', { type: 'button', class: 'btn primary', onclick: async () => {
       go.disabled = true;
-      try { await api('POST', `/conversations/${id}/decline`, { note: inp.value.trim() }); sh.close(); toast(T.declinedOk); done(); }
+      try { await api('POST', `/requests/${ref}/decline`, { note: inp.value.trim() }); sh.close(); toast(T.declinedOk); done(); }
       catch (e) { go.disabled = false; err.textContent = e.code === 'E_RATE' ? S.rate : S.netErr; err.classList.add('on'); }
     } }, T.declineGo);
     const sh = sheetOf(T.declineT, el('div', { class: 'form' }, el('div', { class: 'chips multi' }, T.declineWhy.map(w => el('button', { type: 'button', class: 'chip', onclick: () => { inp.value = w; } }, w))), inp, err),
@@ -273,6 +275,7 @@
     const w = A.watch(() => A.session.token ? '/buying' : null, take, 4000, true);
     return { now: () => w.now(true), get data() { return data; }, stop: w.stop };
   }
+  const prof = p => ({ address: p.address, nickname: p.nickname || short(p.address), avatar: p.avatar ? ROOT + p.avatar.replace(/^\//, '') : null });
   const keyOf = o => o.chain + ':' + o.order;
   /* 一个包裹的运费订单：按它写的包裹编号找，退款结案的不算 */
   const freightOf = (d, number) => d.orders.find(o => o.kind === 'freight' && o.ship.parcel === number && o.outcome !== 'refunded') || null;
@@ -282,15 +285,26 @@
     return o.steps.concat(f ? f.steps : []);
   }
   const lastStep = steps => steps.length ? steps[steps.length - 1] : null;
-  /* 进度条：走过的点亮，下面一行是最近一步的时间、备注、运单号与查物流 */
+  /* 进度：一步一个图标，走过的连成实线，此刻这一步实心；图标下是名称与日期。下面一栏是最近一步的备注，右边是运单号与查物流 */
+  const SIGN = { ordered: 'bag', shipped: 'truck', stored: 'depot', checked: 'inspect', packed: 'box', quoted: 'orders', paid: 'coin', sent: 'plane', customs: 'pass', received: 'homeok' };
+  function drawTrack(all, steps, idle) {
+    const at = new Map(steps.map(s => [s.step, s])), last = lastStep(steps), li = last ? all.indexOf(last.step) : -1, from = [...steps].reverse().find(s => s.link || s.number);
+    const said = last ? [last.weight ? T.weighed(kg(last.weight)) : null, last.note].filter(Boolean).join(S.sep) : '';
+    return el('div', { class: 'btrack', role: 'group', 'aria-label': last ? T.step[last.step] : idle, title: T.byAgent },
+      el('ol', {}, all.map((s, i) => el('li', { class: i < li ? 'on' : i === li ? 'on cur' : '' }, el('i', { 'aria-hidden': 'true', html: ICON[SIGN[s]] }), el('b', {}, T.step[s]), el('small', { title: at.has(s) ? fmtTime(at.get(s).at) : null }, at.has(s) ? fmtTime(at.get(s).at).slice(5, 10) : '')))),
+      !last || said || from ? el('div', { class: 'tnow' }, el('span', { class: 'said' }, last ? said || fmtTime(last.at) : idle),
+        from ? el('span', { class: 'ship' }, from.number ? el('button', { type: 'button', class: 'waybill mono', title: S.copy, 'aria-label': `${S.copy} ${from.number}`, onclick: () => copyText(from.number).then(ok => ok && toast(S.copied)) }, from.number, icon('copy', 13)) : null,
+          from.link ? el('a', { class: 'btn sm', href: from.link, target: '_blank', rel: 'noopener noreferrer nofollow' }, T.follow, icon('ext', 12)) : null) : null) : null);
+  }
+  /* 一个包裹走过的：合箱、报运费、付运费，再接运费订单的三步 */
+  const PARCEL = ['packed', 'quoted', 'paid', 'sent', 'customs', 'received'];
+  function parcelTrack(p, d) {
+    const f = freightOf(d, p.number), q = p.quotes.length ? p.quotes[p.quotes.length - 1].postedAt : null;
+    return drawTrack(PARCEL, [{ step: 'packed', at: p.at }, q ? { step: 'quoted', at: q } : null, f ? { step: 'paid', at: f.openedAt } : null].filter(Boolean).concat(f ? f.steps : []));
+  }
   function track(o, d) {
-    const steps = stepsOf(o, d), all = KIND[o.kind], at = new Map(steps.map(s => [s.step, s])), last = lastStep(steps), li = last ? all.indexOf(last.step) : -1;
-    const from = [...steps].reverse().find(s => s.link || s.number);
-    return el('div', { class: 'btrack', role: 'group', 'aria-label': last ? T.step[last.step] : T.noStep, title: T.byAgent },
-      el('ol', {}, all.map((s, i) => el('li', { class: (i <= li ? 'on' : '') + (i === li ? ' cur' : ''), title: at.has(s) ? fmtTime(at.get(s).at) : null }, el('i', {}), el('span', {}, T.step[s])))),
-      el('div', { class: 'tl' }, el('span', {}, last ? [fmtTime(last.at), last.weight ? kg(last.weight) : null, last.note].filter(Boolean).join(S.sep) : T.noStep),
-        from ? el('span', { class: 'ship' }, from.number ? el('button', { type: 'button', class: 'linkbtn mono', title: S.copy, onclick: () => copyText(from.number).then(ok => ok && toast(S.copied)) }, from.number) : null,
-          from.link ? el('a', { class: 'linkbtn', href: from.link, target: '_blank', rel: 'noopener noreferrer nofollow' }, T.follow, icon('ext', 12)) : null) : null));
+    const p = o.kind === 'freight' && d.parcels.find(x => x.number === o.ship.parcel);
+    return p ? parcelTrack(p, d) : drawTrack(KIND[o.kind], stepsOf(o, d), T.noStep);
   }
   /* 代购更新一步：选进度，填物流链接、运单号、重量或备注。报过的一步再存一次是改它；撤回在左下角 */
   function openUpdate(o, d, done) {
@@ -364,9 +378,10 @@
     const head = () => el('div', { class: 'pagehead' }, el('h1', {}, title));
     try { await A.loadCatalog(); } catch (e) { return box.replaceChildren(emptyState(S.loadErr)); }
     if (!await A.me()) return box.replaceChildren(head(), tabs('parcels'), emptyState(T.needLogin, null, el('button', { type: 'button', class: 'btn primary', onclick: () => A.openLogin() }, S.login)));
-    A.loadAgents().then(() => { if (b.data) draw(b.data); });
     const body = el('div', { class: 'parcels', 'aria-live': 'polite' });
-    box.replaceChildren(head(), tabs('parcels'), body);
+    /* 与「订单」页同一副版面：买家这边右侧同样有一栏流程，两页来回切换时左右都不动 */
+    const [ht, hs] = T.how;
+    box.replaceChildren(head(), tabs('parcels'), sell ? body : el('div', { class: 'opage' }, body, el('aside', { class: 'oside' }, el('div', { class: 'ocardinfo' }, el('h3', {}, ht), el('ol', {}, hs.map(([h, t], i) => el('li', {}, el('i', {}, String(i + 1)), el('div', {}, el('b', {}, h), el('span', {}, t)))))))));
     const picked = new Set();
     const b = buying(draw), again = () => b.now();
     const left = (o, d) => Math.ceil((Date.parse(o.storedUntil) - Date.parse(d.now)) / 864e5);
@@ -375,7 +390,7 @@
     const goods = o => el('div', { class: 'bgoods' }, el('b', {}, o.title), el('span', { class: 'faint' }, [`${num(o.price)} USDC`, (o.steps.find(s => s.step === 'stored') || {}).weight ? kg(o.steps.find(s => s.step === 'stored').weight) : null].filter(Boolean).join(S.sep)));
     /* 在库、还没装箱的货款单：按对方与目的地分组，勾选后一起寄 */
     function readyGroup(list, d) {
-      const peer = list[0].peer, cc = list[0].ship.to, ag = sell ? null : (A.AGENTS || []).find(x => x.account === peer.address);
+      const peer = list[0].peer, cc = list[0].ship.to;
       const foot = el('div', { class: 'bfoot' });
       const paint = () => {
         const sel = list.filter(o => picked.has(keyOf(o))), w = sel.reduce((a, o) => a + ((o.steps.find(s => s.step === 'stored') || {}).weight || 0), 0);
@@ -394,11 +409,10 @@
       };
       paint();
       return el('article', { class: 'bparcel' },
-        el('header', {}, avatarOf(prof(peer)), el('b', {}, prof(peer).nickname), el('span', { class: 'pdest' }, T.dest(A.ccName(cc)), banTag(ag, cc))),
+        el('header', {}, avatarOf(prof(peer)), el('b', {}, prof(peer).nickname), el('span', { class: 'pdest' }, T.dest(A.ccName(cc)))),
         el('div', { class: 'blist' }, list.map(o => el('label', { class: 'bitem' }, el('input', { type: 'checkbox', checked: picked.has(keyOf(o)), 'data-pick': o.order, onchange: e => { if (e.target.checked) picked.add(keyOf(o)); else picked.delete(keyOf(o)); paint(); } }), goods(o), el('span', { class: 'bright' }, freeTag(o, d), updBtn(o, d, 'ghost'))))),
         list.some(o => o.storedUntil && left(o, d) <= 5) ? el('p', { class: 'hint pad' }, T.freeLate) : null, foot);
     }
-    const prof = p => ({ address: p.address, nickname: p.nickname || short(p.address), avatar: p.avatar ? ROOT + p.avatar.replace(/^\//, '') : null });
     function parcelCard(p, d) {
       const f = freightOf(d, p.number), live = p.quotes.some(q => q.onSale), st = f ? (f.steps.length ? null : 'send') : live ? 'pay' : 'quote';
       const inside = p.orders.map(x => d.orders.find(o => keyOf(o) === x.chain + ':' + x.order)).filter(Boolean);
@@ -407,7 +421,7 @@
         : live ? el('a', { class: 'btn primary sm', href: 'messages.html#c=' + p.conversation }, T.toPay) : null;
       return el('article', { class: 'bparcel', 'data-parcel': p.number },
         el('header', {}, avatarOf(prof(p.peer)), el('b', {}, prof(p.peer).nickname), el('span', { class: 'pdest' }, T.dest(A.ccName(p.country)) + S.sep + T.count(p.orders.length)), st ? el('span', { class: 'ost' + (st === 'pay' || (sell && st !== 'pay') ? ' st-delivered' : '') }, (sell ? T.pstS : T.pst)[st]) : null),
-        f ? el('div', { class: 'pad' }, track(f, d)) : null,
+        el('div', { class: 'pad' }, parcelTrack(p, d)),
         el('div', { class: 'blist' }, inside.map(o => el('div', { class: 'bitem plain' }, goods(o), el('span', { class: 'bright' }, f ? null : freeTag(o, d))))),
         cancel || act ? el('div', { class: 'bfoot' }, cancel || el('span'), act) : null);
     }
@@ -415,7 +429,7 @@
       el('div', { class: 'blist' }, el('div', { class: 'bitem plain' }, goods(o), el('span', { class: 'bright' }, updBtn(o, d)))), el('div', { class: 'pad' }, track(o, d)));
     let drawn = '';
     function draw(d) {
-      const same = JSON.stringify([d.orders, d.parcels, !!A.AGENTS]); if (same === drawn) return; drawn = same;
+      const same = JSON.stringify([d.orders, d.parcels]); if (same === drawn) return; drawn = same;
       const open = d.orders.filter(o => o.ship && o.status !== 'closed');
       const ready = open.filter(o => o.kind === 'goods' && !o.parcel && o.steps.some(s => s.step === 'stored'));
       const groups = new Map(); for (const o of ready) { const k = o.peer.address + o.ship.to; groups.set(k, [...(groups.get(k) || []), o]); }
@@ -500,6 +514,6 @@
     return el('label', { class: 'switch sm' }, inp, el('span', { class: 'knob', 'aria-hidden': 'true' }), on ? T.taking : T.paused);
   }
 
-  A.bu = { T, kg, yuan, cents, usdc, cost, MONEY, feeText, feeOf, markup, ratesFor, rateLine, bansFor, banTag, serviceView, ethNote, shotThumb, reqLinks, reqItems, itemWords, openDecline, buying, keyOf, freightOf, stepsOf, lastStep, track, openUpdate, buyAgain, tabs, quoteFreight, termsForm, pauseSwitch };
+  A.bu = { T, kg, yuan, cents, usdc, cost, MONEY, feeText, feeOf, markup, ratesFor, rateLine, bansFor, banLink, prof, serviceView, ethNote, shotThumb, reqLinks, reqItems, itemWords, openDecline, buying, keyOf, freightOf, stepsOf, lastStep, track, openUpdate, buyAgain, tabs, quoteFreight, termsForm, pauseSwitch };
   A.pages = Object.assign(A.pages || {}, { request: pageRequest, parcels: pageParcels });
 })();

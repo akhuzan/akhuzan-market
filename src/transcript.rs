@@ -61,9 +61,9 @@ pub fn signed_text(digest: &str) -> String {
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct About {
-    /// `item` or `request`.
+    /// `item`, or `agent`: the buying requests between a buyer and an agent.
     pub kind: String,
-    /// The item's id or the request's number.
+    /// The item's id or the agent's account.
     pub id: String,
 }
 
@@ -72,10 +72,10 @@ pub struct About {
 pub enum Entry {
     /// One message. `from` is `buyer` or `seller`.
     Message { id: i64, from: String, at: String, text: String },
-    /// The buying request that opened the conversation, as the buyer sent it (JSON text).
+    /// A buying request, as the buyer sent it (JSON text, its number in `ref`).
     Request { id: i64, from: String, at: String, request: String },
     /// An order the conversation is about, placed at the time it was opened. `link` says how
-    /// it belongs here: `quote` (opened under a quote that answers this request), `named`
+    /// it belongs here: `quote` (opened under a quote that answers one of the requests), `named`
     /// (its buyer address is one the buyer's account named as its own) or `given` (the
     /// exporting side pointed at it; it is an order of this item).
     #[serde(rename_all = "camelCase")]
@@ -205,7 +205,7 @@ pub async fn export(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): P
     let given = parse_given(q)?;
     let me = auth.address;
     let a = app.clone();
-    let (conv, mut timeline, named) = app
+    let (conv, mut timeline, named, numbers) = app
         .store
         .read(move |c| {
             let conv = messages::load_for(c, id, &me)?;
@@ -239,8 +239,13 @@ pub async fn export(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): P
                             at: iso(at),
                             // A request turned down reads as the agent's words for it.
                             text: match messages::decline_of(&text) {
-                                Some("") => "[declined]".into(),
-                                Some(why) => format!("[declined] {why}"),
+                                Some(d) => format!(
+                                    "[declined {}] {}",
+                                    d["ref"].as_str().unwrap_or_default(),
+                                    d["note"].as_str().unwrap_or_default()
+                                )
+                                .trim_end()
+                                .to_string(),
                                 None => text,
                             },
                         },
@@ -251,20 +256,23 @@ pub async fn export(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): P
             let mut st = c.prepare("SELECT buyer FROM account_buyers WHERE account = ?")?;
             let named: Vec<String> = st.query_map([&conv.buyer], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
             drop(st);
-            Ok::<_, ApiError>((conv, timeline, named))
+            let mut st = c.prepare("SELECT number FROM requests WHERE conversation = ?")?;
+            let numbers: Vec<String> = st.query_map([id], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+            drop(st);
+            Ok::<_, ApiError>((conv, timeline, named, numbers))
         })
         .await?;
-    let about = match conv.request() {
-        Some(n) => About {
-            kind: "request".into(),
-            id: n.to_string(),
+    let about = match conv.agent() {
+        Some(a) => About {
+            kind: "agent".into(),
+            id: a.to_string(),
         },
         None => About {
             kind: "item".into(),
             id: conv.item.clone(),
         },
     };
-    let orders = orders_of(&app, &conv, &about, &named, &given)?;
+    let orders = orders_of(&app, &conv, &about, &numbers, &named, &given)?;
     // An order stands after the messages of its own second: what was said before it was
     // opened reads before it.
     let messages = timeline.len();
@@ -290,10 +298,10 @@ pub async fn export(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): P
 }
 
 /// The orders a transcript carries, each with the time it was opened: every order under a
-/// quote of this request; for an item, its orders by a buyer address the buyer's account
+/// quote of its requests; for an item, its orders by a buyer address the buyer's account
 /// named and the ones the exporting side gave. An order given that is not of this
 /// conversation's item (or request) is refused: the file says nothing the chain does not.
-fn orders_of(app: &App, conv: &messages::Conversation, about: &About, named: &[String], given: &[String]) -> ApiResult<Vec<(i64, Entry)>> {
+fn orders_of(app: &App, conv: &messages::Conversation, about: &About, numbers: &[String], named: &[String], given: &[String]) -> ApiResult<Vec<(i64, Entry)>> {
     if app.cfg.sample {
         return if given.is_empty() {
             Ok(Vec::new())
@@ -309,13 +317,13 @@ fn orders_of(app: &App, conv: &messages::Conversation, about: &About, named: &[S
             Err(ApiError::from(anyhow!("no snapshot yet")))
         };
     };
-    let request = about.kind == "request";
-    // The quotes that answer this request: postings that carry its number and name the
+    let request = about.kind == "agent";
+    // The quotes that answer these requests: postings that carry one's number and name the
     // agent's account, as /api/quotes counts them.
     let quotes: std::collections::HashSet<(u64, &str)> = s
         .postings
         .iter()
-        .filter(|v| request && v.quote.as_deref() == Some(about.id.as_str()) && v.account.as_deref() == Some(conv.seller.as_str()))
+        .filter(|v| request && v.quote.as_ref().is_some_and(|n| numbers.contains(n)) && v.account.as_deref() == Some(conv.seller.as_str()))
         .map(|v| (v.chain, v.terms_hash.as_str()))
         .collect();
     let of_this = |o: &chain::Order| {
@@ -328,7 +336,7 @@ fn orders_of(app: &App, conv: &messages::Conversation, about: &About, named: &[S
     for g in given {
         if !s.orders.iter().any(|o| &o.instance == g && of_this(o)) {
             return Err(ApiError::form(if request {
-                "that order was not opened under a quote of this request"
+                "that order was not opened under a quote of these requests"
             } else {
                 "that order is not an order of this item"
             }));

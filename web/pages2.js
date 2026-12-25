@@ -106,9 +106,9 @@
     const check = async e => { const b = e.currentTarget; b.disabled = true; b.textContent = S.verifying; await readChain(o); redraw(); };
     /* 提示词键：开案后贴在「前往 Eravon 订单」右边（它就是那一步的提示词），开案前单独排在末尾 */
     const pkey = acts ? el('button', { type: 'button', class: 'pk', title: S.promptKey, onclick: () => orderPrompt(o, acts) }, icon('term'), el('span', {}, S.promptKey)) : null;
-    return el('article', { class: 'ocard' },
-      el('header', {}, el('a', { class: 'oshop', href: 'shop.html?s=' + o.seller }, avatarOf(sp), el('b', {}, sp.nickname), icon('right', 13)), el('span', { class: 'ohead-r' }, o.settling ? el('span', { class: 'tag settling' }, S.settling) : null, el('span', { class: 'ost st-' + o.status }, statusLine(o)))),
-      el(it ? 'a' : 'div', { class: 'oitem', href: it ? 'item.html?id=' + it.id : null }, o.image ? el('img', { src: imgSha(o.image, 480), alt: '' }) : el('span', { class: 'noimg' }),
+    return el('article', { class: 'ocard' + (bought ? ' buying' : '') },
+      el('header', {}, bought ? el('a', { class: 'oshop', href: 'agent.html?a=' + bought.o.peer.address }, avatarOf(A.bu.prof(bought.o.peer)), el('b', {}, A.bu.prof(bought.o.peer).nickname), icon('right', 13)) : el('a', { class: 'oshop', href: 'shop.html?s=' + o.seller }, avatarOf(sp), el('b', {}, sp.nickname), icon('right', 13)), el('span', { class: 'ohead-r' }, o.settling ? el('span', { class: 'tag settling' }, S.settling) : null, el('span', { class: 'ost st-' + o.status }, statusLine(o)))),
+      el(it ? 'a' : 'div', { class: 'oitem', href: it ? 'item.html?id=' + it.id : null }, o.image ? el('img', { src: imgSha(o.image, 480), alt: '' }) : el('span', { class: 'noimg' }, icon(o.ship && o.ship.stage === 'freight' ? 'plane' : 'box', 24)),
         el('div', { class: 'ot' }, el('b', {}, L(o, 'title') || short(o.order)), el('span', { class: 'faint' }, [netName(o.chain), o.stages > 1 ? S.stageOf(o.stage, o.stages) : null].filter(Boolean).join(' · '))),
         el('div', { class: 'price' }, el('b', {}, num(o.price)), el('small', {}, 'USDC'))),
       bought ? el('div', { class: 'otrack' }, A.bu.track(bought.o, bought.d)) : null,
@@ -723,17 +723,40 @@
     const idOfHash = () => { const m = /c=(\d+)/.exec(location.hash); return m ? +m[1] : null; };
     function drawList() {
       listEl.replaceChildren(...(convs.length ? convs.map(c => { const p = peerProf(c.peer); return el('a', { class: 'crow2' + (c.id === cur ? ' on' : ''), href: '#c=' + c.id },
-        avatarOf(p, 'lg'), el('div', { class: 'meta' }, el('b', {}, p.nickname), el('span', {}, c.lastText || c.itemTitle || (c.declined ? U.declinedTag : c.request ? G.reqT : ''))),
+        avatarOf(p, 'lg'), el('div', { class: 'meta' }, el('b', {}, p.nickname), el('span', {}, c.lastText || c.itemTitle || (c.declined ? U.declinedTag : c.agent ? G.reqT : ''))),
         el('div', { class: 'side' }, el('small', {}, c.lastAt ? fmtTime(c.lastAt).slice(5) : ''), c.unread ? el('i', { class: 'unread' }, c.unread > 99 ? '99+' : c.unread) : null)); })
         : [el('div', { class: 'empty-s' }, mineAs === 'seller' ? S.noConvSeller : S.noConvBuyer)]));
     }
     const G = S.ag, U = A.bu.T;
     /* 代购请求在会话里是一张卡：每件商品的链接、规格、数量与截图，收货地、收货城市、补充说明 */
-    const reqCard = r => el('div', { class: 'reqcard' }, el('div', { class: 'rh' }, el('b', {}, G.reqT)),
+    const reqCard = r => el('div', { class: 'reqcard', 'data-ref': r.ref }, el('div', { class: 'rh' }, el('b', {}, G.reqT)),
       A.bu.reqItems(r),
-      [[G.destK, r.country && r.country !== 'CN' ? A.ccName(r.country) : null], [G.spec, r.spec], [G.city, r.city], [G.note, r.note]].filter(x => x[1]).map(([k, v]) => el('div', { class: 'q' }, el('span', {}, k), el('span', {}, v))));
-    const declineCard = d => el('div', { class: 'reqcard declined' }, el('b', {}, U.declined), d.note ? el('p', {}, d.note) : null);
-    const bubble = m => el('div', { class: 'msg' + (m.from === acct.address ? ' mine' : '') }, m.request ? reqCard(m.request) : m.declined ? declineCard(m.declined) : el('div', { class: 'b' }, m.text), el('small', {}, fmtTime(m.at).slice(5)));
+      [[G.destK, r.country && r.country !== 'CN' ? A.ccName(r.country) : null], [G.spec, r.spec], [G.city, r.city], [G.note, r.note]].filter(x => x[1]).map(([k, v]) => el('div', { class: 'q' }, el('span', {}, k), el('span', {}, v))),
+      el('div', { class: 'rfoot' }));
+    const declineCard = d => el('div', { class: 'reqcard declined' }, el('b', {}, U.declined), el('p', { class: 'faint' }, titleOf(d.ref)), d.note ? el('p', {}, d.note) : null);
+    const refsOf = () => thread.messages.filter(m => m.request && m.request.ref);
+    /* 一次请求的称呼：头一件的规格，没写规格的用平台名 */
+    const titleOf = ref => { const m = refsOf().find(x => x.request.ref === ref); if (!m) return ''; const l = A.bu.reqLinks(m.request); return A.bu.itemWords(l[0]) ? A.bu.itemWords(l[0]) + (l.length > 1 ? U.andMore(l.length) : '') : A.platName(l[0].platform) + (l.length > 1 ? U.andMore(l.length) : ''); };
+    const bubble = m => el('div', { class: 'msg' + (m.from === acct.address ? ' mine' : ''), 'data-at': Date.parse(m.at) }, m.request ? reqCard(m.request) : m.declined ? declineCard(m.declined) : el('div', { class: 'b' }, m.text), el('small', {}, fmtTime(m.at).slice(5)));
+    /* 报价也是会话里的一条，按上链时间排进去；请求卡的脚上写着这次请求到了哪一步，代购这边是「不接」「报价」两枚键 */
+    let quotes = [];
+    function paintDeal(log) {
+      const stick = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+      $$('.msg.qm', log).forEach(n => n.remove());
+      const rows = $$('.msg', log);
+      for (const q of quotes.slice().sort((a, b) => Date.parse(a.postedAt) - Date.parse(b.postedAt))) {
+        const at = Date.parse(q.postedAt), n = el('div', { class: 'msg qm' + (mineAs === 'seller' ? ' mine' : ''), 'data-at': at }, quoteCard(q), el('small', {}, fmtTime(q.postedAt).slice(5)));
+        const next = rows.find(r => +r.dataset.at > at); if (next) next.before(n); else log.append(n);
+      }
+      const off = new Set(thread.messages.filter(m => m.declined).map(m => m.declined.ref));
+      for (const m of refsOf()) {
+        const r = m.request, card = $(`.reqcard[data-ref="${r.ref}"]`, log), foot = card && $('.rfoot', card); if (!foot) continue;
+        const n = quotes.filter(q => q.quote === r.ref && q.ship?.stage !== 'freight').length, state = n ? U.quotedN(n) : off.has(r.ref) ? U.declinedTag : mineAs === 'buyer' ? G.noQuote : U.toQuote;
+        const quote = () => { try { sessionStorage.setItem('am.quote', JSON.stringify(Object.assign({ conv: cur }, r))); } catch (e) { } location.href = 'sell.html'; };
+        foot.replaceChildren(...[el('span', { class: n ? 'ok' : '' }, state), mineAs === 'seller' ? el('span', { class: 'rb' }, n || off.has(r.ref) ? null : el('button', { type: 'button', class: 'btn sm', 'data-decline': r.ref, onclick: () => A.bu.openDecline(r.ref, () => openConv(cur)) }, U.declineBtn), el('button', { type: 'button', class: 'btn sm' + (n ? '' : ' primary'), 'data-quote': r.ref, onclick: quote }, G.quote)) : null].filter(Boolean));
+      }
+      if (stick) log.scrollTop = log.scrollHeight;
+    }
     /* 报价卡：链上读到的一条报价。买家这边带付款键 */
     const agentOf = q => (A.AGENTS || []).find(x => x.account === q.account);
     function quoteCard(q) {
@@ -753,7 +776,7 @@
           el('div', {}, el('span', {}, G.quotePrice), el('b', {}, num(q.price)), el('small', {}, 'USDC'))),
         q.source && q.source.more ? q.source.more.map(m => el('div', { class: 'src' }, el('a', { class: 'srclink', href: m.url, target: '_blank', rel: 'noopener noreferrer nofollow' }, `${A.platName(m.platform)}${S.sep}${A.hostOf(m.url)}`))) : null,
         q.proofs.length ? el('div', { class: 'q' }, el('span', {}, S.src.proofsK), el('span', {}, q.proofs.map(k => S.src.proof[k]).join(S.sep))) : null,
-        sh ? Q(G.destK, A.ccName(sh.to), A.bu.banTag(agentOf(q), sh.to)) : null,
+        sh ? Q(G.destK, A.ccName(sh.to)) : null, sh && A.bu.banLink(agentOf(q), sh.to) ? Q(U.bansK, A.bu.banLink(agentOf(q), sh.to)) : null,
         sh && sh.freight ? Q(G.freightK, `${num(sh.freight)} ${LANG === 'en' ? 'CNY' : '元'}`) : null,
         fr && q.parcelOrders ? Q(U.packK, U.count(q.parcelOrders)) : null,
         sh && sh.weight ? Q(G.weightK, G.kg(sh.weight)) : null,
@@ -773,12 +796,13 @@
       if (cur == null || document.hidden) return;
       try {
         const d = await A.api('GET', `/conversations/${cur}?after=${lastId}`);
-        if (d.messages.length) { const log = $('.log', paneEl); const stick = log.scrollHeight - log.scrollTop - log.clientHeight < 80; for (const m of d.messages) { const qe = $('.quotes', log); if (qe) qe.before(bubble(m)); else log.append(bubble(m)); lastId = Math.max(lastId, m.id); thread.messages.push(m); } if (stick) log.scrollTop = log.scrollHeight; loadList(); }
+        if (d.messages.length) { const log = $('.log', paneEl); const stick = log.scrollHeight - log.scrollTop - log.clientHeight < 80; for (const m of d.messages) { thread.messages.push(m); log.append(bubble(m)); lastId = Math.max(lastId, m.id); } if (thread.agent) paintDeal(log); if (stick) log.scrollTop = log.scrollHeight; loadList(); }
       } catch (e) { }
     }
     async function openConv(id) {
       clearInterval(timer); if (quoteWatch) { quoteWatch.stop(); quoteWatch = null; } cur = id; wrap.classList.toggle('open', id != null); drawList();
       if (id == null) { paneEl.replaceChildren(el('div', { class: 'empty' }, el('p', {}, S.pickConv))); return; }
+      quotes = [];
       try { thread = await A.api('GET', '/conversations/' + id); } catch (e) { paneEl.replaceChildren(emptyState(e.code === 'E_NOT_FOUND' || e.code === 'E_FORBIDDEN' ? S.noMsgs : S.netErr)); return; }
       lastId = thread.messages.reduce((a, m) => Math.max(a, m.id), 0);
       const p = peerProf(thread.peer), it = A.itemOf(thread.item), cv = convs.find(c => c.id === id);
@@ -795,15 +819,16 @@
       ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
       ta.addEventListener('input', () => { ta.style.height = ''; ta.style.height = Math.min(140, ta.scrollHeight) + 'px'; });
       const lastPeer = () => [...thread.messages].reverse().find(m => m.from !== acct.address);
-      /* 代购请求的会话：链上读到的报价列在消息下面，每两秒跟一次；代购这边有「报价」键 */
-      const asked = thread.request ? (thread.messages.find(m => m.request) || {}).request : null;
-      const quotesEl = thread.request ? el('div', { class: 'quotes' }, mineAs === 'buyer' ? el('p', { class: 'hint center' }, G.noQuote) : null) : null;
-      if (thread.request) quoteWatch = A.watch(() => '/quotes?ref=' + thread.request, d => { const stick = log.scrollHeight - log.scrollTop - log.clientHeight < 80; quotesEl.replaceChildren(...(d.quotes.length ? d.quotes.slice().reverse().map(quoteCard) : mineAs === 'buyer' ? [el('p', { class: 'hint center' }, G.noQuote)] : [])); if (stick) log.scrollTop = log.scrollHeight; }, 2000);
-      if (quotesEl) log.append(quotesEl);
+      /* 与代购的会话：每两秒看一次这些请求在链上有没有新报价 */
+      if (thread.agent) {
+        paintDeal(log);
+        quoteWatch = A.watch(() => { const l = refsOf().slice(-40).map(m => m.request.ref); return l.length ? '/quotes?ref=' + l.join(',') : null; }, d => { quotes = d.quotes; paintDeal(log); }, 2000);
+        quoteWatch.now();
+      }
       /* 导出为证据：整段会话，带本站签名。代购请求的订单由服务器按报价放进去；商品会话列出这件商品上自己这边的订单，勾选的标进记录 */
       const exportConv = async () => {
         const T = S.tr; let cands = [];
-        if (!thread.request && !A.CAT.sample) {
+        if (!thread.agent && !A.CAT.sample) {
           try {
             const addrs = mineAs === 'buyer' ? store.get('buyers', []) : (acct.sellers || []);
             if (addrs.length) cands = (await A.api('GET', `/orders?${mineAs}=` + addrs.join(','))).orders.filter(o => o.item === thread.item && !o.quote).slice(0, 20);
@@ -823,11 +848,8 @@
         } }, T.go);
         const sh = sheetOf(T.exportT, el('div', { class: 'form' }, el('p', { class: 'hint' }, T.exportNote), rows.length ? el('div', { class: 'radios' }, el('b', { class: 'xlbl' }, T.marks), rows) : null), go);
       };
-      const turned = thread.messages.some(m => m.declined);
-      const noBtn = asked && mineAs === 'seller' && !turned ? el('button', { type: 'button', class: 'btn sm', id: 'declineconv', onclick: () => A.bu.openDecline(id, () => openConv(id)) }, U.declineBtn) : null;
-      const quoteBtn = asked && mineAs === 'seller' ? el('button', { type: 'button', class: 'btn primary sm', onclick: () => { try { sessionStorage.setItem('am.quote', JSON.stringify(Object.assign({ ref: thread.request, conv: id }, asked))); } catch (e) { } location.href = 'sell.html'; } }, G.quote) : null;
       paneEl.replaceChildren(...[
-        el('header', { class: 'chead' }, el('a', { class: 'back iconbtn', href: '#', 'aria-label': S.msgs, html: ICON.left }), avatarOf(p), el('b', {}, p.nickname), noBtn, quoteBtn,
+        el('header', { class: 'chead' }, el('a', { class: 'back iconbtn', href: '#', 'aria-label': S.msgs, html: ICON.left }), avatarOf(p), el('b', {}, p.nickname),
           el('button', { type: 'button', class: 'iconbtn', id: 'exportconv', 'aria-label': S.tr.exportT, title: S.tr.exportT, html: ICON.save, onclick: exportConv }),
           el('button', { type: 'button', class: 'iconbtn', 'aria-label': S.report, title: S.report, html: ICON.flag, onclick: () => { const m = lastPeer(); if (m) A.openReport('message', `${id}:${m.id}`); else A.openReport('shop', thread.peer.address); } })),
         it || (cv && cv.itemTitle) ? el(it ? 'a' : 'div', { class: 'citem', href: it ? 'item.html?id=' + it.id : null }, (it && it.images[0]) ? el('img', { src: A.img(it.images[0], 480), alt: '' }) : (cv && cv.itemImage ? el('img', { src: imgSha(cv.itemImage, 480), alt: '' }) : null),
@@ -1120,17 +1142,15 @@
     const reqs = el('section', { class: 'sec first' });
     async function loadReqs() {
       let list = [];
-      try { list = (await A.api('GET', '/conversations')).filter(c => c.role === 'seller' && c.request); } catch (e) { return; }
-      const quoteFor = async c => {
-        try { const t = await A.api('GET', '/conversations/' + c.id), r = (t.messages.find(m => m.request) || {}).request; if (!r) return;
-          sessionStorage.setItem('am.quote', JSON.stringify(Object.assign({ ref: c.request, conv: c.id }, r))); location.href = 'sell.html'; } catch (e) { toast(S.netErr); }
-      };
-      reqs.replaceChildren(el('h2', {}, G.reqsT), list.length ? el('div', { class: 'box' }, list.map(c => el('div', { class: 'lrow' },
-        el('div', { class: 'lt' }, el('b', {}, c.peer.nickname || short(c.peer.address)), el('span', { class: 'faint' }, [c.lastAt ? fmtTime(c.lastAt) : null, c.declined ? U.declinedTag : c.lastText || G.reqT].filter(Boolean).join(S.sep))),
-        el('div', { class: 'lr flat' }, c.unread ? el('i', { class: 'unread inline' }, c.unread > 99 ? '99+' : c.unread) : null,
-          el('a', { class: 'btn sm', href: 'seller-messages.html#c=' + c.id }, G.view),
-          c.declined ? null : el('button', { type: 'button', class: 'btn sm', 'data-decline': c.id, onclick: () => A.bu.openDecline(c.id, loadReqs) }, U.declineBtn),
-          c.declined ? null : el('button', { type: 'button', class: 'btn primary sm', onclick: () => quoteFor(c) }, G.quote)))))
+      try { list = (await A.api('GET', '/requests')).filter(r => r.role === 'seller'); } catch (e) { return; }
+      const quoteFor = r => { try { sessionStorage.setItem('am.quote', JSON.stringify(Object.assign({ conv: r.conversation }, r.request, { ref: r.ref }))); } catch (e) { } location.href = 'sell.html'; };
+      const words = r => A.bu.reqLinks(r.request).map(l => A.bu.itemWords(l) || A.platName(l.platform)).join('；');
+      reqs.replaceChildren(el('h2', {}, G.reqsT), list.length ? el('div', { class: 'box' }, list.map(r => el('div', { class: 'lrow' },
+        el('div', { class: 'lt' }, el('b', {}, r.peer.nickname || short(r.peer.address)), el('span', { class: 'clamp' }, words(r)), el('span', { class: 'faint' }, [fmtTime(r.at), r.request && r.request.country !== 'CN' ? A.ccName(r.request.country) : null, r.declined ? U.declinedTag : r.quotes ? U.quotedN(r.quotes) : U.toQuote].filter(Boolean).join(S.sep))),
+        el('div', { class: 'lr flat' },
+          el('a', { class: 'btn sm', href: 'seller-messages.html#c=' + r.conversation }, G.view),
+          r.declined || r.quotes ? null : el('button', { type: 'button', class: 'btn sm', 'data-decline': r.ref, onclick: () => A.bu.openDecline(r.ref, loadReqs) }, U.declineBtn),
+          r.declined ? null : el('button', { type: 'button', class: 'btn sm' + (r.quotes ? '' : ' primary'), 'data-quote': r.ref, onclick: () => quoteFor(r) }, G.quote)))))
         : el('div', { class: 'empty-s' }, G.noReqs));
     }
     loadReqs(); setInterval(() => { if (!document.hidden) loadReqs(); }, 8000);

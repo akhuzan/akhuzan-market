@@ -29,6 +29,6 @@
 
 ## MCP
 - akhuzan-market mcp --site <本站地址> [--token-file <文件>]：本站的 MCP 服务器。只读工具：search_items、get_item、verify_item、list_orders、market_info、list_agents、get_agent、get_shop、get_quotes、list_rulings、make_listing_block。
-- 带代理令牌（用户在「我的 › 安全」里新建）时另有：my_account、send_request、ask_about_item、list_conversations、read_conversation、send_message、decline_request、read_screenshot、list_buying、report_progress、pack_parcel、unpack_parcel、set_agent_terms、declare_agent、withdraw_agent、set_stock、write_review。
+- 带代理令牌（用户在「我的 › 安全」里新建）时另有：my_account、send_request、ask_about_item、list_conversations、read_conversation、send_message、list_requests、decline_request、read_screenshot、list_buying、report_progress、pack_parcel、unpack_parcel、set_agent_terms、declare_agent、withdraw_agent、set_stock、write_review。
 - 令牌无法动用资金；付款与发布在 Eravon 中进行，须先向用户展示并等待确认。
 - 排序由服务器照公开的代码计算（源码在 /api/rank/source，说明见 spec/rank.md），输入是公开目录与账号自己的记录；成交数、点击量、评价、押金与价格均不参与。
