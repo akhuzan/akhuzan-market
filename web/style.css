@@ -1466,3 +1466,6 @@ img.av{object-fit:cover;background:var(--bg2)}
 .previewnote .btn:hover{background:var(--bg)}
 .previewnote+.previewnote{margin-top:10px}
 .previewnote+.dg{margin-top:14px}
+
+/* 安全：用户名和密码那一行右边的两枚键 */
+.pwacts{display:inline-flex;gap:14px}.linkbtn.danger{color:var(--red)}

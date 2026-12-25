@@ -196,6 +196,7 @@ python3 tools/e2e-fork.py        # the whole path on a local Sepolia fork (needs
 python3 tools/e2e-fork.py --keep --no-revoke && node tools/e2e-publish-ui.mjs --work <the kept directory it prints>
 node tools/e2e-agent-ui.mjs --work <the same kept directory>   # buying agents, end to end
 node tools/e2e-login-ui.mjs      # signing in with an account made here (against a running server)
+node tools/e2e-password-ui.mjs   # a user name and password for an Eravon or wallet account (starts its own server; --bin names the program)
 node tools/e2e-promote-ui.mjs    # help promote: linking an address, getting, moving and withdrawing the link
 node tools/e2e-account-ui.mjs    # notifications (browser push, Telegram), buyer pictures, agent tokens (starts its own sample server)
 ```

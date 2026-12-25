@@ -52,8 +52,14 @@ pub struct Account {
     pub buyer_avatar: Option<String>,
     /// Its declaration as a buying agent with the review of it, or null (spec §5.4).
     pub agent: Value,
-    /// The user name it signs in under, when its key is one the browser made (spec §5.1).
+    /// The user name it can sign in under (spec §5.1).
     pub username: Option<String>,
+    /// Whether that name's password opens the account's own key, and so its recovery words.
+    pub words: bool,
+    /// Whether the account's address is a key this site's page made.
+    pub made: bool,
+    /// Whether the page should still offer to set a user name and password.
+    pub ask_password: bool,
 }
 
 impl Account {
@@ -66,7 +72,7 @@ impl Account {
             "address": self.address, "nickname": self.nickname, "bio": self.bio, "city": self.city,
             "avatar": self.avatar_url(), "createdAt": iso(self.created_at), "sellers": self.sellers, "buyers": self.buyers, "proven": self.proven,
             "buyerNickname": self.buyer_nickname, "buyerAvatar": self.buyer_avatar.as_deref().map(App::img_url),
-            "agent": self.agent, "username": self.username,
+            "agent": self.agent, "username": self.username, "words": self.words, "made": self.made, "askPassword": self.ask_password,
         })
     }
     /// What anyone sees.
@@ -80,13 +86,18 @@ pub fn load(c: &Connection, address: &str) -> rusqlite::Result<Option<Account>> 
     let buyers = buyers_of(c, address)?;
     let proven = crate::proofs::proven_of(c, address)?;
     let agent = crate::agents::private_json(c, address)?;
-    let username: Option<String> = c
-        .query_row("SELECT username FROM vaults WHERE address = ?", [address], |r| r.get(0))
+    let vault: Option<(String, bool)> = c
+        .query_row(
+            "SELECT username, account = '' FROM vaults WHERE address = ?1 AND account = '' OR account = ?1",
+            [address],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
         .optional()?;
     c.query_row(
-        "SELECT address, nickname, bio, city, avatar, created_at, buyer_nickname, buyer_avatar FROM accounts WHERE address = ?",
+        "SELECT address, nickname, bio, city, avatar, created_at, buyer_nickname, buyer_avatar, made, no_password FROM accounts WHERE address = ?",
         [address],
         |r| {
+            let (made, passed): (bool, bool) = (r.get(8)?, r.get(9)?);
             Ok(Account {
                 address: r.get(0)?,
                 nickname: r.get(1)?,
@@ -100,7 +111,10 @@ pub fn load(c: &Connection, address: &str) -> rusqlite::Result<Option<Account>> 
                 buyer_nickname: r.get(6)?,
                 buyer_avatar: r.get(7)?,
                 agent: agent.clone(),
-                username: username.clone(),
+                username: vault.as_ref().map(|v| v.0.clone()),
+                words: vault.as_ref().is_some_and(|v| v.1),
+                made,
+                ask_password: vault.is_none() && !made && !passed,
             })
         },
     )
@@ -362,7 +376,7 @@ async fn delete_me(State(app): State<Arc<App>>, auth: Auth) -> ApiResult<Json<Va
             tx.execute("DELETE FROM account_sellers WHERE account = ?", [&address])?;
             tx.execute("DELETE FROM account_buyers WHERE account = ?", [&address])?;
             tx.execute("DELETE FROM agents WHERE account = ?", [&address])?;
-            tx.execute("DELETE FROM vaults WHERE address = ?", [&address])?;
+            tx.execute("DELETE FROM vaults WHERE address = ?1 OR account = ?1", [&address])?;
             crate::notify::forget(&tx, &address)?;
             crate::tokens::forget(&tx, &address)?;
             crate::proofs::forget(&tx, &address)?;

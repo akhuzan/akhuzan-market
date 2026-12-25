@@ -196,6 +196,7 @@ python3 tools/e2e-fork.py        # 在本机分叉的 Sepolia 上走完整条链
 python3 tools/e2e-fork.py --keep --no-revoke && node tools/e2e-publish-ui.mjs --work <上一条打印的 kept 目录>
 node tools/e2e-agent-ui.mjs --work <同一个 kept 目录>
 node tools/e2e-login-ui.mjs      # 本站账号的登录（对着一台在跑的服务器）
+node tools/e2e-password-ui.mjs   # 用 Eravon 或钱包登录的账号设用户名和密码（自己起服务器，--bin 指给它程序）
 node tools/e2e-promote-ui.mjs    # 帮助推广：绑定收款地址、得到链接、更换与撤回
 node tools/e2e-account-ui.mjs    # 通知（浏览器推送、Telegram）、买家头像、代理令牌（自己起一台样张服务器）
 # 部署之后，对着正式服务器做接口全检（经 ssh 隧道；不发链上交易，跑完把建过的账号与声明删掉）：

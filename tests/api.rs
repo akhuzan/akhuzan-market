@@ -1467,6 +1467,182 @@ async fn vaults() {
     assert_eq!(n, 0);
 }
 
+/// A user name and password as a second way into an account that signs in with a wallet or
+/// Eravon: the same account, set anew from that sign-in with no need of the old ones, and
+/// never an address of its holder's.
+#[tokio::test]
+async fn a_password_for_a_wallet_account() {
+    let srv = start().await;
+    let user = srv.sign_in(101).await;
+    let token = user.token.as_str();
+    let (_, me) = srv.get("/api/me", Some(token)).await;
+    assert_eq!(
+        (me["askPassword"].as_bool(), me["made"].as_bool(), me["username"].is_null()),
+        (Some(true), Some(false), true),
+        "{me}"
+    );
+    let body = |k: u8, name: &'static str, auth: &'static str| {
+        let srv = &srv;
+        async move {
+            let (k, a) = (key(k), address_of(&key(k)));
+            let ch = srv.challenge(&a).await;
+            json!({"address": a, "nonce": ch["nonce"], "signature": sign(&k, ch["message"].as_str().unwrap()), "username": name,
+                   "auth": auth.repeat(32), "boxNonce": "b2".repeat(12), "sealed": "b2".repeat(32)})
+        }
+    };
+    let link = |t: Option<&'static str>, b: Value| srv.post("/api/auth/vault/link", t, b);
+    let leak = |t: &str| -> &'static str { Box::leak(t.to_string().into_boxed_str()) };
+    let open = |name: &str, auth: &str| srv.post("/api/auth/vault/open", None, json!({"username": name, "auth": auth.repeat(32)}));
+
+    // Only the signed-in account sets one; an agent's token does not.
+    assert_eq!(link(None, body(102, "carol", "a1").await).await.0, 401);
+    let (_, v) = srv.post("/api/me/tokens", Some(token), json!({"label": "agent"})).await;
+    let agent = leak(v["token"].as_str().unwrap());
+    assert_eq!(link(Some(agent), body(102, "carol", "a1").await).await.0, 401);
+    // A key that has a place here already is refused: this account's own, another account's.
+    let other = srv.sign_in(103).await;
+    assert_eq!(link(Some(leak(token)), body(101, "carol", "a1").await).await.0, 409);
+    assert_eq!(link(Some(leak(token)), body(103, "carol", "a1").await).await.0, 409);
+
+    let (st, v) = link(Some(leak(token)), body(102, "Carol", "a1").await).await;
+    assert_eq!(st, 200, "{v}");
+    assert_eq!(
+        (v["address"].as_str(), v["username"].as_str()),
+        (Some(user.address.as_str()), Some("carol")),
+        "{v}"
+    );
+    assert_eq!(
+        (v["words"].as_bool(), v["made"].as_bool(), v["askPassword"].as_bool()),
+        (Some(false), Some(false), Some(false)),
+        "{v}"
+    );
+    assert_eq!(v["proven"], json!([]), "the password's key is no address of the holder's");
+    // The key signs in to the account it was made for, and makes none of its own.
+    let key_address = address_of(&key(102));
+    let (_, v) = open("carol", "a1").await;
+    assert_eq!(v["address"].as_str(), Some(key_address.as_str()));
+    let phone = srv.sign_in(102).await;
+    assert_eq!(srv.get("/api/me", Some(&phone.token)).await.1["address"].as_str(), Some(user.address.as_str()));
+    let n: i64 = srv
+        .db()
+        .query_row("SELECT COUNT(*) FROM accounts WHERE address = ?", [&key_address], |r| r.get(0))
+        .unwrap();
+    assert_eq!(n, 0);
+    // It is no account's proven address either, and starts no user-name account.
+    let (st, _) = srv.post("/api/proofs/wallet", Some(&other.token), json!({"address": key_address})).await;
+    assert_eq!(st, 409);
+    assert_eq!(srv.post("/api/auth/vault/create", None, body(102, "mallory", "a1").await).await.0, 409);
+    // The wallet is still the holder's own address; the password's key is not.
+    let put = |a: String| srv.call(reqwest::Method::PUT, "/api/me/promoter", Some(leak(token)), Some(json!({"address": a})));
+    assert_eq!(put(key_address).await.0, 403);
+    assert_eq!(put(user.address.clone()).await.0, 200);
+    // Passed over: not asked again.
+    assert_eq!(srv.post("/api/auth/vault/skip", Some(&other.token), json!({})).await.0, 200);
+    assert_eq!(srv.get("/api/me", Some(&other.token)).await.1["askPassword"], false);
+}
+
+/// The password is a shortcut: whoever is signed in by the wallet sets it anew, takes it off,
+/// or says not to be asked.
+#[tokio::test]
+async fn a_password_set_anew_and_taken_off() {
+    let srv = start().await;
+    let user = srv.sign_in(101).await;
+    let token = user.token.as_str();
+    let body = |k: u8, name: &'static str, auth: &'static str| {
+        let srv = &srv;
+        async move {
+            let (k, a) = (key(k), address_of(&key(k)));
+            let ch = srv.challenge(&a).await;
+            json!({"address": a, "nonce": ch["nonce"], "signature": sign(&k, ch["message"].as_str().unwrap()), "username": name,
+                   "auth": auth.repeat(32), "boxNonce": "b2".repeat(12), "sealed": "b2".repeat(32)})
+        }
+    };
+    let link = |t: Option<&'static str>, b: Value| srv.post("/api/auth/vault/link", t, b);
+    let leak = |t: &str| -> &'static str { Box::leak(t.to_string().into_boxed_str()) };
+    let open = |name: &str, auth: &str| srv.post("/api/auth/vault/open", None, json!({"username": name, "auth": auth.repeat(32)}));
+
+    assert_eq!(link(Some(leak(token)), body(102, "carol", "a1").await).await.0, 200);
+    // Nobody else takes the name.
+    let (st, v) = link(Some(leak(&srv.sign_in(104).await.token)), body(107, "carol", "a1").await).await;
+    assert_eq!((st, v["error"]["code"].as_str()), (409, Some("E_TAKEN")), "{v}");
+    let phone = srv.sign_in(102).await;
+    // Both forgotten: set anew from the wallet's sign-in. The old name is free, the phone is out.
+    let (st, v) = link(Some(leak(token)), body(105, "carol_2", "c3").await).await;
+    assert_eq!((st, v["username"].as_str()), (200, Some("carol_2")), "{v}");
+    assert_eq!(srv.get("/api/me", Some(&phone.token)).await.0, 401);
+    assert_eq!(srv.get("/api/me", Some(token)).await.0, 200);
+    assert_eq!(open("carol", "a1").await.0, 401);
+    // Changed with the password itself: still the same account.
+    let ch = srv.challenge(&address_of(&key(105))).await;
+    let reset = json!({"address": address_of(&key(105)), "nonce": ch["nonce"], "signature": sign(&key(105), ch["message"].as_str().unwrap()),
+                       "auth": "e5".repeat(32), "boxNonce": "06".repeat(12), "sealed": "06".repeat(32)});
+    let (st, v) = srv.post("/api/auth/vault/reset", None, reset).await;
+    assert_eq!((st, v["account"]["address"].as_str()), (200, Some(user.address.as_str())), "{v}");
+    let token = leak(v["token"].as_str().unwrap());
+
+    // Taken off: the password opens nothing, and the page asks no more.
+    let (st, v) = srv.call(reqwest::Method::DELETE, "/api/auth/vault/link", Some(token), None).await;
+    assert_eq!((st, v["username"].is_null(), v["askPassword"].as_bool()), (200, true, Some(false)), "{v}");
+    assert_eq!(open("carol_2", "e5").await.0, 401);
+    // Set again, then the account deleted: the box goes with it.
+    assert_eq!(link(Some(token), body(106, "carol", "a1").await).await.0, 200);
+    assert_eq!(srv.call(reqwest::Method::DELETE, "/api/me", Some(token), None).await.0, 200);
+    let n: i64 = srv.db().query_row("SELECT COUNT(*) FROM vaults", [], |r| r.get(0)).unwrap();
+    assert_eq!(n, 0);
+}
+
+/// A user-name account sets its password anew by an address linked to it; with none, only its
+/// recovery words do, and its password cannot be taken off.
+#[tokio::test]
+async fn a_forgotten_password_and_a_linked_wallet() {
+    let srv = start().await;
+    let vault = |k: u8, name: &'static str| {
+        let srv = &srv;
+        async move {
+            let (k, a) = (key(k), address_of(&key(k)));
+            let ch = srv.challenge(&a).await;
+            json!({"address": a, "nonce": ch["nonce"], "signature": sign(&k, ch["message"].as_str().unwrap()), "username": name,
+                   "auth": "a1".repeat(32), "boxNonce": "b2".repeat(12), "sealed": "b2".repeat(32)})
+        }
+    };
+    let (st, v) = srv.post("/api/auth/vault/create", None, vault(111, "dave").await).await;
+    assert_eq!(
+        (st, v["account"]["words"].as_bool(), v["account"]["made"].as_bool()),
+        (200, Some(true), Some(true)),
+        "{v}"
+    );
+    let own = v["account"]["address"].as_str().unwrap().to_string();
+    let token = v["token"].as_str().unwrap().to_string();
+    assert_eq!(srv.post("/api/auth/vault/link", Some(&token), vault(112, "dave").await).await.0, 403);
+    assert_eq!(srv.call(reqwest::Method::DELETE, "/api/auth/vault/link", Some(&token), None).await.0, 403);
+    // A wallet linked: signing in with it opens the account, and sets a new password.
+    let w = key(113);
+    let (_, q) = srv.post("/api/proofs/wallet", Some(&token), json!({"address": address_of(&w)})).await;
+    let proof = json!({"nonce": q["nonce"], "signature": sign(&w, q["message"].as_str().unwrap())});
+    assert_eq!(srv.post("/api/proofs", Some(&token), proof).await.0, 200);
+    let by_wallet = srv.sign_in(113).await;
+    assert_eq!(srv.get("/api/me", Some(&by_wallet.token)).await.1["address"].as_str(), Some(own.as_str()));
+    let (st, v) = srv.post("/api/auth/vault/link", Some(&by_wallet.token), vault(114, "dave").await).await;
+    assert_eq!(
+        (st, v["username"].as_str(), v["words"].as_bool(), v["made"].as_bool()),
+        (200, Some("dave"), Some(false), Some(true)),
+        "{v}"
+    );
+    // The account's own address is still the page's key, not one to be paid at.
+    let put = json!({"address": own});
+    assert_eq!(
+        srv.call(reqwest::Method::PUT, "/api/me/promoter", Some(&by_wallet.token), Some(put)).await.0,
+        403
+    );
+    // The recovery words still work: they give the account's own key its box back.
+    let (st, v) = srv.post("/api/auth/vault/create", None, vault(111, "dave").await).await;
+    assert_eq!(
+        (st, v["account"]["address"].as_str(), v["account"]["words"].as_bool()),
+        (200, Some(own.as_str()), Some(true)),
+        "{v}"
+    );
+}
+
 /// What the vault routes refuse: a malformed name or box, a signature from another key, a
 /// reset for an address that keeps no user name.
 #[tokio::test]

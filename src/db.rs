@@ -487,6 +487,18 @@ CREATE TABLE eravon_logins (
 CREATE INDEX eravon_logins_expiry ON eravon_logins (expires_at);
 ALTER TABLE proof_requests ADD COLUMN back TEXT NOT NULL DEFAULT '';
 "#,
+    // 23: a user name and password as a second way into an account that signs in with Eravon or a
+    // wallet (spec §5.1). `vaults.account` is that account; the vault's own address is then a key
+    // the browser made for nothing but this. Empty: the vault's key is the account itself.
+    // `made`: the account's address is a key this site's page made, so no address of its
+    // holder's to be paid at. `no_password`: the holder was asked for a password and passed.
+    r#"
+ALTER TABLE vaults ADD COLUMN account TEXT NOT NULL DEFAULT '';
+CREATE UNIQUE INDEX vaults_account ON vaults (account) WHERE account <> '';
+ALTER TABLE accounts ADD COLUMN made INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE accounts ADD COLUMN no_password INTEGER NOT NULL DEFAULT 0;
+UPDATE accounts SET made = 1 WHERE address IN (SELECT address FROM vaults);
+"#,
 ];
 
 pub fn now() -> i64 {

@@ -84,17 +84,33 @@ pub fn b64url(s: &str) -> String {
     base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(s)
 }
 
-/// The account an address signs in to: its own where it has one, else the one it was proven
-/// for, else a new one of its own. An address that is an account is never proven for another,
-/// so the first two do not compete.
+/// The account an address signs in to: its own where it has one, else the one whose password
+/// opens it (`auth::vault_link`), else the one it was proven for, else a new one of its own. An
+/// address belongs to one of these only, so they do not compete.
 pub fn account_of(c: &Connection, address: &str) -> rusqlite::Result<String> {
     if is_account(c, address)? {
         return Ok(address.to_string());
+    }
+    if let Some(account) = password_of(c, address)? {
+        return Ok(account);
     }
     let held = c
         .query_row("SELECT account FROM proven_addresses WHERE address = ?", [address], |r| r.get(0))
         .optional()?;
     Ok(held.unwrap_or_else(|| address.to_string()))
+}
+
+/// The account a key made for its password alone signs in to.
+fn password_of(c: &Connection, address: &str) -> rusqlite::Result<Option<String>> {
+    c.query_row("SELECT account FROM vaults WHERE address = ? AND account <> ''", [address], |r| r.get(0))
+        .optional()
+}
+
+/// Whether the address already has a place: an account of its own, a password's key, or proven.
+pub fn known(c: &Connection, address: &str) -> rusqlite::Result<bool> {
+    Ok(is_account(c, address)?
+        || password_of(c, address)?.is_some()
+        || c.query_row("SELECT EXISTS (SELECT 1 FROM proven_addresses WHERE address = ?)", [address], |r| r.get(0))?)
 }
 
 fn is_account(c: &Connection, address: &str) -> rusqlite::Result<bool> {
@@ -128,7 +144,9 @@ pub fn proven_of(c: &Connection, account: &str) -> rusqlite::Result<Vec<String>>
 /// unless its key is one this site's page made (a user-name account), or one proven for it.
 pub fn holds(c: &Connection, account: &str, address: &str) -> rusqlite::Result<bool> {
     if address == account {
-        return c.query_row("SELECT NOT EXISTS (SELECT 1 FROM vaults WHERE address = ?)", [account], |r| r.get(0));
+        return c.query_row("SELECT NOT EXISTS (SELECT 1 FROM accounts WHERE address = ? AND made = 1)", [account], |r| {
+            r.get(0)
+        });
     }
     c.query_row(
         "SELECT EXISTS (SELECT 1 FROM proven_addresses WHERE address = ? AND account = ?)",
@@ -139,7 +157,7 @@ pub fn holds(c: &Connection, account: &str, address: &str) -> rusqlite::Result<b
 
 /// Whether the account may take the address: it is no account of its own, and there is room.
 fn admits(c: &Connection, account: &str, address: &str) -> ApiResult<()> {
-    if address != account && is_account(c, address)? {
+    if address != account && is_account(c, address)? || password_of(c, address)?.is_some() {
         return Err(ApiError::is_account());
     }
     let held: i64 = c.query_row(

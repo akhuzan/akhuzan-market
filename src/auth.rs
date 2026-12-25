@@ -40,6 +40,8 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/auth/vault/create", post(vault_create))
         .route("/auth/vault/open", post(vault_open))
         .route("/auth/vault/reset", post(vault_reset))
+        .route("/auth/vault/link", post(vault_link).delete(vault_unlink))
+        .route("/auth/vault/skip", post(vault_skip))
 }
 
 /// The text the address signs.
@@ -320,6 +322,37 @@ fn kept(auth: &str, nonce: &str, sealed: &str) -> ApiResult<Kept> {
     })
 }
 
+/// Keep the box for the account under the user name. One user name per account: a new box takes
+/// the place of the one before. `address` is the key inside the box: the account itself, or a
+/// key made for its password.
+fn keep(c: &rusqlite::Connection, username: &str, address: &str, account: &str, k: &Kept, now: i64) -> ApiResult<()> {
+    let owner: Option<String> = c
+        .query_row(
+            "SELECT CASE account WHEN '' THEN address ELSE account END FROM vaults WHERE username = ?",
+            [username],
+            |r| r.get(0),
+        )
+        .optional()?;
+    if owner.is_some_and(|x| x != account) {
+        return Err(ApiError::taken());
+    }
+    c.execute("DELETE FROM vaults WHERE address = ?1 OR account = ?1", [account])?;
+    c.execute(
+        "INSERT INTO vaults (username, address, account, auth_hash, nonce, sealed, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)",
+        params![
+            username,
+            address,
+            if address == account { "" } else { account },
+            &k.auth_hash[..],
+            k.nonce,
+            k.sealed,
+            now,
+            now
+        ],
+    )?;
+    Ok(())
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct VaultCreateReq {
@@ -343,16 +376,15 @@ async fn vault_create(State(app): State<Arc<App>>, JsonBody(req): JsonBody<Vault
     app.store
         .write(move |c| {
             let now = db::now();
-            let taken: Option<String> = c.query_row("SELECT address FROM vaults WHERE username = ?", [&u], |r| r.get(0)).optional()?;
-            if taken.is_some_and(|x| x != a) {
-                return Err(ApiError::taken());
+            let tx = c.transaction()?;
+            // A key made for another account's password makes no account of its own.
+            if crate::proofs::account_of(&tx, &a)? != a {
+                return Err(ApiError::is_account());
             }
-            // One user name per address: creating again under another name moves it.
-            c.execute("DELETE FROM vaults WHERE address = ?", [&a])?;
-            c.execute(
-                "INSERT INTO vaults (username, address, auth_hash, nonce, sealed, created_at, updated_at) VALUES (?,?,?,?,?,?,?)",
-                params![u, a, &k.auth_hash[..], k.nonce, k.sealed, now, now],
-            )?;
+            keep(&tx, &u, &a, &a, &k, now)?;
+            tx.execute("INSERT OR IGNORE INTO accounts (address, created_at) VALUES (?, ?)", params![a, now])?;
+            tx.execute("UPDATE accounts SET made = 1 WHERE address = ?", [&a])?;
+            tx.commit()?;
             Ok::<_, ApiError>(())
         })
         .await?;
@@ -438,24 +470,99 @@ async fn vault_reset(State(app): State<Arc<App>>, JsonBody(req): JsonBody<VaultR
     let k = kept(&req.auth, &req.box_nonce, &req.sealed)?;
     let address = prove(&app, &req.address, &req.nonce, &req.signature).await?;
     let a = address.clone();
-    let username = app
+    let (username, account) = app
         .store
         .write(move |c| {
-            let u: Option<String> = c
+            let u: Option<(String, String)> = c
                 .query_row(
-                    "UPDATE vaults SET auth_hash = ?, nonce = ?, sealed = ?, fails = 0, locked_until = 0, updated_at = ? WHERE address = ? RETURNING username",
+                    "UPDATE vaults SET auth_hash = ?, nonce = ?, sealed = ?, fails = 0, locked_until = 0, updated_at = ? WHERE address = ?
+                     RETURNING username, CASE account WHEN '' THEN address ELSE account END",
                     params![&k.auth_hash[..], k.nonce, k.sealed, db::now(), a],
-                    |r| r.get(0),
+                    |r| Ok((r.get(0)?, r.get(1)?)),
                 )
                 .optional()?;
             Ok::<_, ApiError>(u)
         })
         .await?
         .ok_or_else(|| ApiError::not_found("no user name is kept for this address"))?;
-    let (token, expires, account) = session(&app, address, true).await?;
+    let (token, expires, account) = session(&app, account, true).await?;
     Ok(Json(
         json!({"token": token, "expiresAt": iso(expires), "account": account.private_json(), "username": username}),
     ))
+}
+
+/// A user name and password for the signed-in account, as a second way in: the browser makes a
+/// key for this alone, shows by its signature that it holds it, and leaves it here in the same
+/// box. The account signs in with Eravon or a wallet, so whoever forgets either sets both anew
+/// from there, with no need of the old ones; the account's other sessions then end.
+async fn vault_link(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody<VaultCreateReq>) -> ApiResult<Json<Value>> {
+    let username = username_of(&req.username)?;
+    let k = kept(&req.auth, &req.box_nonce, &req.sealed)?;
+    let address = prove(&app, &req.address, &req.nonce, &req.signature).await?;
+    let account = app
+        .store
+        .write(move |c| {
+            let tx = c.transaction()?;
+            let me = accounts::load(&tx, &auth.address)?.ok_or_else(|| ApiError::not_found("no such account"))?;
+            // An account of this site's own key with no other address on it has its recovery words for this.
+            if me.made && me.proven.is_empty() {
+                return Err(ApiError::forbidden("this account resets its password with its recovery words"));
+            }
+            if crate::proofs::known(&tx, &address)? {
+                return Err(ApiError::is_account());
+            }
+            keep(&tx, &username, &address, &auth.address, &k, db::now())?;
+            if me.username.is_some() {
+                end_others(&tx, &auth)?;
+            }
+            let acc = accounts::load(&tx, &auth.address)?.ok_or_else(|| ApiError::not_found("no such account"))?;
+            tx.commit()?;
+            Ok::<_, ApiError>(acc)
+        })
+        .await?;
+    tracing::info!("a password was set");
+    Ok(Json(account.private_json()))
+}
+
+fn end_others(c: &rusqlite::Connection, auth: &Auth) -> rusqlite::Result<()> {
+    c.execute(
+        "DELETE FROM sessions WHERE address = ? AND token_hash != ?",
+        params![auth.address, &auth.token_hash[..]],
+    )?;
+    Ok(())
+}
+
+/// Take the user name and password off an account that has another way in.
+async fn vault_unlink(State(app): State<Arc<App>>, auth: Auth) -> ApiResult<Json<Value>> {
+    let account = app
+        .store
+        .write(move |c| {
+            let tx = c.transaction()?;
+            let me = accounts::load(&tx, &auth.address)?.ok_or_else(|| ApiError::not_found("no such account"))?;
+            if me.made {
+                return Err(ApiError::forbidden("the password is what this account signs in with"));
+            }
+            if tx.execute("DELETE FROM vaults WHERE account = ?", [&auth.address])? == 1 {
+                end_others(&tx, &auth)?;
+            }
+            tx.execute("UPDATE accounts SET no_password = 1 WHERE address = ?", [&auth.address])?;
+            let acc = accounts::load(&tx, &auth.address)?.ok_or_else(|| ApiError::not_found("no such account"))?;
+            tx.commit()?;
+            Ok::<_, ApiError>(acc)
+        })
+        .await?;
+    Ok(Json(account.private_json()))
+}
+
+/// The holder was asked for a user name and password and passed: do not ask again.
+async fn vault_skip(State(app): State<Arc<App>>, auth: Auth) -> ApiResult<Json<Value>> {
+    app.store
+        .write(move |c| {
+            c.execute("UPDATE accounts SET no_password = 1 WHERE address = ?", [&auth.address])?;
+            Ok::<_, ApiError>(())
+        })
+        .await?;
+    Ok(Json(json!({"ok": true})))
 }
 
 async fn logout(State(app): State<Arc<App>>, auth: Auth) -> ApiResult<Json<Value>> {

@@ -79,12 +79,13 @@ try {
   await until('再连接', () => ev(`fake.asked.length === 1 && fake.open`)); const wa = await ev(`fake.address`); await ev(`fake.yes = true`);
   await until('再签名', () => ev(`fake.asked.length === 2 && fake.open`)); await ev(`fake.yes = true`);
   ok((await until('钱包登录', me)).address === wa, '签名后登录成功，账号就是钱包地址');
+  await until('问一次用户名和密码', () => ev(`!!document.querySelector('#pw-form')`)); await click('暂不设置'); ok((await until('跳过', async () => { const a = await me(); return a && !a.askPassword && a; })).username === null, '登录后问一次，可以不设');
   await sleep(1500); await signOut(); await sleep(21000);
 
   step('新建账号：抄助记词、验两个词、设用户名与密码');
   await go('/');
   await ev(`AM.openLogin()`); await sleep(300);
-  ok((await sheet()).includes('登录') && (await sheet()).includes('新建账号') && (await sheet()).includes('忘记密码'), '登录面板：登录、新建账号、忘记密码，另有外部钱包一路');
+  ok((await sheet()).includes('登录') && (await sheet()).includes('新建账号') && (await sheet()).includes('忘记了？'), '登录面板：登录、新建账号、忘记了？，另有外部钱包一路');
   await click('新建账号');
   await until('助记词', () => ev(`document.querySelectorAll('.sheet .words li').length === 12`));
   ok(await ev(`[...document.querySelectorAll('.sheet .words li .w')].every(x => x.textContent === '••••••')`), '助记词默认遮住');
@@ -156,7 +157,7 @@ try {
   step('忘记密码：凭助记词重设');
   await sleep(15000);
   await signOut(); await go('/');
-  await ev(`AM.openLogin()`); await sleep(300); await click('忘记密码');
+  await ev(`AM.openLogin()`); await sleep(300); await click('忘记了？'); await ev(`document.querySelector('#lg-words').click()`);
   await paste('legal winner thank year wave sausage worth useful legal winner thank year'); await click('下一步');
   await until('助记词无效', async () => (await sheet()).includes('助记词无效'));
   ok(true, '校验不对的助记词被拦下');

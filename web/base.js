@@ -205,8 +205,10 @@
       bindT: '绑定 Eravon 卖家地址', bindHint: 'Eravon 卖家身份的地址，用于发布商品与接单。绑定后，其上架记录与订单同步到本站。用外部钱包或本站账号登录的，登录地址仅作站内账号，不用于交易。', bindBtn: '绑定', bindDone: '已绑定', addKey: '添加地址', stLive: '已绑定 · 店铺已生效', stWait: '已绑定 · 商品写明本账号后生效', stOther: a => `已绑定 · 商品写的是另一个账号 ${a}`, otherHint: '请登录商品里写的那个账号，或在上架页用本账号重新生成标记块。', keysMax: '卖家地址已达 20 个。请先解除不再使用的地址。', unbind: '解除', unbindDone: '已解除',
       sellerT: '卖家中心', sellerAddr: 'Eravon 卖家地址', sellerPh: '0x…', listingsT: '上架记录', noListings: '该地址暂无上架记录', onSale: '在售', offSale: '未在售', sellerOrders: '订单',
       rv: { pending: '待审核', pass: '已通过', reject: '已驳回', invalid: '格式无效', quote: '报价 · 不进目录' },
-      lg: { create: '新建账号', user: '用户名', userHint: '3 至 24 位，小写字母、数字、下划线与短横。', pass: '密码', newPass: '新密码', pass2: '确认密码', passHint: '至少 8 位 · 忘记密码时可用助记词重设', working: '处理中', next: '下一步', back: '返回',
-        forgot: '忘记密码', noAcct: '没有账号？', or: '或使用本站账号', wallet: '用外部钱包登录', walletHint: 'MetaMask、Rabby 等浏览器钱包', walletWait: '请在钱包中确认', noWallet: '未检测到浏览器钱包',
+      lg: { create: '新建账号', user: '用户名', userHint: '3 至 24 位，小写字母、数字、下划线与短横。', pass: '密码', newPass: '新密码', pass2: '确认密码', passHint: '至少 8 位 · 忘记密码时可用助记词重设', passHint2: '至少 8 位', working: '处理中', next: '下一步', back: '返回',
+        forgot: '忘记了？', forgotT: '忘记用户名或密码', forgotHint: '用 Eravon 或钱包登录后重新设置，不需要原来的用户名和密码。', forgotIos: '该账号若用 Eravon 登录过，请在装有 Eravon 的设备上重新设置。', byWords: '用助记词重设', byWordsHint: '在本站新建的账号',
+        pw: { k: '用户名和密码', t: '设置用户名和密码', t2: '重新设置用户名和密码', hint: '用于在其他设备上登录。忘记后，用 Eravon 或钱包登录即可重新设置。', skip: '暂不设置', set: '设置', none: '未设置', saved: '已保存', saved2: '已保存。其他设备上的登录随之退出。', removed: '已移除。其他设备上的登录随之退出。', off2: '再点一次移除' },
+        noAcct: '没有账号？', or: '或使用用户名和密码', wallet: '用外部钱包登录', walletHint: 'MetaMask、Rabby 等浏览器钱包', walletWait: '请在钱包中确认', noWallet: '未检测到浏览器钱包',
         ev: { k: '用 Eravon 登录', hint: '在 Eravon 中选择身份并确认', seen: '你咨询的店铺可看到登录地址，并查到它在链上的订单。', waitT: '请在 Eravon 中确认登录', wait: '选择身份并点「登录」。完成后本页自动登录。', open: '打开 Eravon', none: '没有打开？请先安装或更新 Eravon。', get: '下载 Eravon',
           t: '登录', busy: '正在登录', done: '已登录', doneSub: '可关闭本页，回到原来的页面。', bad: '登录未完成', stale: '登录链接已失效。请重新登录。', sig: '签名无效。请重新登录。', other: '请在开始登录的浏览器中打开', otherSub: '可复制本页地址，粘贴到开始登录的浏览器。请勿发给他人。如果不是你本人在登录，请关闭此页。',
           rowK: '绑定的地址', rowHint: '可用这些地址登录本账号。', removed: '已移除。其他设备上的登录随之退出。', byAddr: 'Eravon 或外部钱包' },
@@ -416,8 +418,10 @@
       bindT: 'Link your Eravon seller address', bindHint: 'The address of your Eravon seller identity, which publishes items and takes orders. Once linked, its listings and orders sync here. The wallet or recovery words you sign in with are only your account on this site and are not used for trading.', bindBtn: 'Link', bindDone: 'Linked', addKey: 'Add address', stLive: 'Linked · shop is live', stWait: 'Linked · takes effect once an item names this account', stOther: a => `Linked · the items name another account ${a}`, otherHint: 'Please sign in with the account the items name, or regenerate the block on the sell page with this account.', keysMax: 'This account has 20 seller addresses. Please unbind one you no longer use.', unbind: 'Remove', unbindDone: 'Removed',
       sellerT: 'Seller centre', sellerAddr: 'Eravon seller address', sellerPh: '0x…', listingsT: 'Listings', noListings: 'No listings for this address', onSale: 'On sale', offSale: 'Not on sale', sellerOrders: 'Orders',
       rv: { pending: 'In review', pass: 'Passed', reject: 'Rejected', invalid: 'Invalid format', quote: 'Quote · not in the catalog' },
-      lg: { create: 'Create account', user: 'User name', userHint: '3 to 24 lower-case letters, digits, underscores or hyphens.', pass: 'Password', newPass: 'New password', pass2: 'Confirm password', passHint: 'At least 8 characters · the recovery words reset it if you forget', working: 'Working', next: 'Next', back: 'Back',
-        forgot: 'Forgot password', noAcct: 'No account yet?', or: 'or use an account here', wallet: 'Sign in with an external wallet', walletHint: 'MetaMask, Rabby and other browser wallets', walletWait: 'Please confirm in your wallet', noWallet: 'No browser wallet found',
+      lg: { create: 'Create account', user: 'User name', userHint: '3 to 24 lower-case letters, digits, underscores or hyphens.', pass: 'Password', newPass: 'New password', pass2: 'Confirm password', passHint: 'At least 8 characters · the recovery words reset it if you forget', passHint2: 'At least 8 characters', working: 'Working', next: 'Next', back: 'Back',
+        forgot: 'Forgotten?', forgotT: 'Forgot your user name or password', forgotHint: 'Sign in with Eravon or your wallet and set both again; the old ones are not needed.', forgotIos: 'If this account signs in with Eravon, please set them again on a device that has Eravon.', byWords: 'Use your recovery words', byWordsHint: 'For accounts created on this site',
+        pw: { k: 'User name and password', t: 'Set a user name and password', t2: 'Set a new user name and password', hint: 'For signing in on your other devices. If you forget them, sign in with Eravon or your wallet and set them again.', skip: 'Not now', set: 'Set', none: 'Not set', saved: 'Saved', saved2: 'Saved. Other devices are signed out.', removed: 'Removed. Other devices are signed out.', off2: 'Press again to remove' },
+        noAcct: 'No account yet?', or: 'or use a user name and password', wallet: 'Sign in with an external wallet', walletHint: 'MetaMask, Rabby and other browser wallets', walletWait: 'Please confirm in your wallet', noWallet: 'No browser wallet found',
         ev: { k: 'Sign in with Eravon', hint: 'Choose an identity in Eravon and confirm', seen: 'Shops you write to can see the address you sign in with and look up its orders on chain.', waitT: 'Confirm the sign-in in Eravon', wait: 'Choose an identity and press “Sign in”. This page then signs you in.', open: 'Open Eravon', none: 'Nothing opened? Please install or update Eravon first.', get: 'Download Eravon',
           t: 'Sign in', busy: 'Signing in', done: 'Signed in', doneSub: 'You can close this page and go back to the one you came from.', bad: 'Not signed in', stale: 'The sign-in link has expired. Please sign in again.', sig: 'Invalid signature. Please sign in again.', other: 'Open this in the browser where you started', otherSub: 'Copy this page’s address and paste it into the browser where you started signing in. Do not send it to anyone else. If you are not signing in yourself, close this page.',
           rowK: 'Linked addresses', rowHint: 'These addresses can sign in to this account.', removed: 'Removed. Other devices are signed out.', byAddr: 'Eravon or an external wallet' },
@@ -660,7 +664,8 @@
   const segOf = (opts, cur, onpick) => el('div', { class: 'seg sm', role: 'tablist' }, opts.map(([k, label]) => el('button', { type: 'button', role: 'tab', 'aria-selected': k === cur, class: k === cur ? 'on' : '', onclick: () => onpick(k) }, label)));
   /* 弹层：手机从底部升起，桌面居中 */
   function sheetOf(title, body, foot) {
-    const close = () => { mask.classList.remove('on'); document.removeEventListener('keydown', esc); setTimeout(() => mask.remove(), 250); };
+    let left = null;
+    const close = () => { const f = left; left = null; if (f) return f(); mask.classList.remove('on'); document.removeEventListener('keydown', esc); setTimeout(() => mask.remove(), 250); };
     const esc = e => { if (e.key === 'Escape') close(); };
     const mask = el('div', { class: 'mask', onclick: e => { if (e.target === mask) close(); } },
       el('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true' },
@@ -668,7 +673,9 @@
         el('div', { class: 'sbody' }, body), foot ? el('footer', {}, foot) : null));
     document.body.append(mask); document.addEventListener('keydown', esc);
     requestAnimationFrame(() => mask.classList.add('on'));
-    return { close, mask };
+    /* 换成另一张：标题与内容都换；onLeave 是用叉、点外面或 Esc 离开时要做的事（由它自己再关） */
+    const swap = (t, b, onLeave) => { $('header b', mask).textContent = t; $('.sbody', mask).replaceChildren(b); const f = $('footer', mask); if (f) f.remove(); left = onLeave || null; };
+    return { close, mask, swap, left: () => { left = null; } };
   }
 
   /* ---------- 数据：目录、资料、读数 ---------- */
@@ -1249,15 +1256,24 @@
     const body = Object.assign({ address: key.address, nonce: ch.nonce, signature: await K.signPersonal(key.priv, ch.message), auth: pk.auth }, box, path === 'create' ? { username } : {});
     return took(await api('POST', '/auth/vault/' + path, body));
   }
+  /* 给用 Eravon 或钱包登录的账号设用户名和密码：另造一把只为它用的钥，封好交给服务器，记在当前账号名下。
+     忘了就登录进来再设一次，旧的随即作废。pw 记下时刻，别的标签页据此知道已经设过或跳过 */
+  async function passSave(username, password) {
+    const K = window.AMKeys, key = await K.keyFromWords((await K.entropyToWords(await K.newEntropy())).join(' '));
+    const pk = await K.passKeys(username, password), box = await K.sealEntropy(pk.seal, username, key.entropy);
+    const ch = await api('POST', '/auth/challenge', { address: key.address });
+    const acct = await api('POST', '/auth/vault/link', Object.assign({ address: key.address, nonce: ch.nonce, signature: await K.signPersonal(key.priv, ch.message), username, auth: pk.auth }, box));
+    session.account = acct; meP = Promise.resolve(acct); store.set('pw', Date.now()); return acct;
+  }
   const loginErr = e => e instanceof ApiError ? ({ E_NET: S.netErr, E_RATE: S.rate, E_LOCKED: S.lg.locked, E_TAKEN: S.lg.taken, E_AUTH: S.lg.wrong }[e.code] || S.netErr) : (e && e.userMsg) || S.lg.wrong;
   /* 用 Eravon 登录：本浏览器留一个随机秘密，只把它的哈希交给服务器；Eravon 带签名回到 signin.html，那一页凭秘密换到登录。
      没有秘密的浏览器换不到，所以别人发来的登录链接登录不了谁。做完后那一页删去秘密，原来的页面据此知道已登录 */
   const eLogins = () => { const all = store.get('elogin', {}), now = Date.now(); return Object.fromEntries(Object.entries(all).filter(([, e]) => e && e.x > now).slice(-4)); };
-  async function eravonLogin(bind) {
+  async function eravonLogin(bind, reset) {
     const K = window.AMKeys, secret = K.hex(crypto.getRandomValues(new Uint8Array(32)));
     const challenge = K.hex(new Uint8Array(await crypto.subtle.digest('SHA-256', K.unhex(secret)))), last = store.get('eaddr', '');
     const r = await api('POST', '/auth/eravon/link', Object.assign({ challenge, lang: LANG }, isAddr(last) ? { address: last } : {}));
-    store.set('elogin', Object.assign(eLogins(), { [r.nonce]: { s: secret, x: Date.parse(r.expiresAt), to: location.href, bind } }));
+    store.set('elogin', Object.assign(eLogins(), { [r.nonce]: { s: secret, x: Date.parse(r.expiresAt), to: location.href, bind, reset } }));
     return r;
   }
   async function eravonFinish(nonce, address, signature, seat) {
@@ -1278,19 +1294,47 @@
     if (seat === 'seller') store.set('eseller', { account: acct.address, address: a });
     if (!mine.bind) await syncRecords(true);
     drop();
-    return { acct, to: mine.to, bound: mine.bind ? a : null };
+    return { acct, to: mine.to, bound: mine.bind ? a : null, reset: !!mine.reset };
+  }
+  /* 登录框与「安全」共用的几格 */
+  const field = (label, attrs) => { const i = el('input', Object.assign({ class: 'inp', spellcheck: 'false', autocapitalize: 'off' }, attrs)); return [el('label', {}, label, i), i]; };
+  const passPair = short_ => { const [l1, p1] = field(S.lg.pass, { type: 'password', autocomplete: 'new-password' }), [l2, p2] = field(S.lg.pass2, { type: 'password', autocomplete: 'new-password' });
+      return { nodes: [l1, l2, el('p', { class: 'hint' }, short_ ? S.lg.passHint2 : S.lg.passHint)], value: () => { if (p1.value.length < 8) throw { userMsg: S.lg.ePass }; if (p1.value !== p2.value) throw { userMsg: S.lg.ePass2 }; return p1.value; } }; };
+  const userField = () => { const [l, i] = field(S.lg.user, { autocomplete: 'username', maxlength: 24 }); return { nodes: [l, el('p', { class: 'hint' }, S.lg.userHint)], value: () => { const u = i.value.trim().toLowerCase(); if (!userOk(u)) throw { userMsg: S.lg.eUser }; return u; } }; };
+  /* 设置用户名和密码的一张：[标题, 内容, 离开时做的事]。again 为真是重新设置（左下「取消」），否则是登录后问的那一次（左下「暂不设置」，以后不再问）。
+     Eravon 登录会开出第二个标签页，两边都摆着这张表：一边设好或跳过，另一边随即接着做 */
+  function passForm(acct, again, then) {
+    const P = S.lg.pw, u = userField(), p = passPair(true), err = el('div', { class: 'err' }), was = store.get('pw', 0), name = $('input', u.nodes[0]);
+    if (acct.username) name.value = acct.username;
+    let over = false; const end = a => { if (over) return; over = true; window.removeEventListener('storage', look); document.removeEventListener('visibilitychange', look); then(a); };
+    const look = async () => { if (!over && store.get('pw', 0) !== was) end(await me(true) || acct); };
+    window.addEventListener('storage', look); document.addEventListener('visibilitychange', look);
+    const skip = async () => { if (!again) try { await api('POST', '/auth/vault/skip', {}); acct.askPassword = false; store.set('pw', Date.now()); } catch (e) { } end(acct); };
+    const go = el('button', { type: 'button', class: 'btn primary', id: 'pw-save', onclick: async () => {
+      err.classList.remove('on'); go.disabled = true; go.textContent = S.lg.working;
+      try { const had = acct.username, a = await passSave(u.value(), p.value()); toast(had ? P.saved2 : P.saved); return end(a); }
+      catch (e) { err.textContent = loginErr(e); err.classList.add('on'); }
+      go.disabled = false; go.textContent = S.save;
+    } }, S.save);
+    const box = el('div', { class: 'login', id: 'pw-form' }, el('div', { class: 'form' }, el('p', { class: 'hint' }, P.hint), u.nodes, p.nodes, err,
+      el('div', { class: 'acts' }, el('button', { type: 'button', class: 'btn', id: 'pw-skip', onclick: skip }, again ? S.cancel : P.skip), go)));
+    box.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); go.click(); } });
+    return [acct.username ? P.t2 : P.t, box, () => end(acct)];
+  }
+  function openPassword(acct, again, then) {
+    const [t, box, leave] = passForm(acct, again, a => { sh.left(); sh.close(); then(a); }), sh = sheetOf(t, box);
+    sh.swap(t, box, leave);
   }
   async function openLogin(then) {
     if (!CAT) try { CONF = Object.assign({}, CONF, await api('GET', '/config')); } catch (e) { }
-    const G = S.lg, done = async acct => { sh.close(); await syncRecords(true); if (then) then(acct); else location.reload(); };
+    const G = S.lg, done = async acct => { sh.left(); sh.close(); await syncRecords(true); if (then) then(acct); else location.reload(); };
+    /* 用 Eravon 或钱包登进来的：没设过用户名和密码的问一次；从「忘记了？」来的直接重新设置 */
+    let reset = false;
+    const enter = acct => reset || acct.askPassword ? sh.swap(...passForm(acct, reset, done)) : done(acct);
     const body = el('div', { class: 'login' }), err = el('div', { class: 'err' });
     const fail = m => { err.textContent = m; err.classList.add('on'); };
     /* 一步里的主按钮：做的时候停用并写「处理中」，出错写在下面 */
     const act = (label, f) => { const b = el('button', { type: 'button', class: 'btn primary', onclick: async () => { err.classList.remove('on'); const t = b.textContent; b.disabled = true; b.textContent = G.working; try { await f(); } catch (e) { fail(loginErr(e)); } b.disabled = false; b.textContent = t; } }, label); return b; };
-    const field = (label, attrs) => { const i = el('input', Object.assign({ class: 'inp', spellcheck: 'false', autocapitalize: 'off' }, attrs)); return [el('label', {}, label, i), i]; };
-    const passPair = () => { const [l1, p1] = field(G.pass, { type: 'password', autocomplete: 'new-password' }), [l2, p2] = field(G.pass2, { type: 'password', autocomplete: 'new-password' });
-      return { nodes: [l1, l2, el('p', { class: 'hint' }, G.passHint)], value: () => { if (p1.value.length < 8) throw { userMsg: G.ePass }; if (p1.value !== p2.value) throw { userMsg: G.ePass2 }; return p1.value; } }; };
-    const userField = () => { const [l, i] = field(G.user, { autocomplete: 'username', maxlength: 24 }); return { nodes: [l, el('p', { class: 'hint' }, G.userHint)], value: () => { const u = i.value.trim().toLowerCase(); if (!userOk(u)) throw { userMsg: G.eUser }; return u; } }; };
     /* 钱包接连收到「连接」与「签名」两个请求：连接的窗口还没关完时，有的钱包不弹第二个窗口，所以中间隔半秒。
        等钱包答复期间按钮上写「请在钱包中确认」：窗口没弹出来的，用户知道去钱包里找 */
     const wallet = () => window.ethereum ? el('button', { type: 'button', class: 'opt', id: 'lg-wallet', onclick: async ev => {
@@ -1300,13 +1344,13 @@
         let accts; try { accts = await window.ethereum.request({ method: 'eth_requestAccounts' }); } catch (e) { throw { userMsg: S.walletDenied }; }
         const a = accts[0];
         await new Promise(r => setTimeout(r, 500));
-        done(await signIn(a, async m => { try { return await window.ethereum.request({ method: 'personal_sign', params: ['0x' + [...new TextEncoder().encode(m)].map(b => b.toString(16).padStart(2, '0')).join(''), a] }); } catch (e) { throw { userMsg: S.walletDenied }; } }));
+        enter(await signIn(a, async m => { try { return await window.ethereum.request({ method: 'personal_sign', params: ['0x' + [...new TextEncoder().encode(m)].map(b => b.toString(16).padStart(2, '0')).join(''), a] }); } catch (e) { throw { userMsg: S.walletDenied }; } }));
       } catch (e) { fail(loginErr(e)); }
       b.disabled = false; tip.textContent = G.walletHint; tip.classList.remove('on');
     } }, el('span', {}, el('b', {}, G.wallet), el('small', {}, G.walletHint)), icon('right', 16)) : el('button', { type: 'button', class: 'opt', id: 'lg-wallet', disabled: true }, el('span', {}, el('b', {}, G.wallet), el('small', {}, G.noWallet)));
     const eravon = () => CONF.eravonLogin && !isIOS ? el('button', { type: 'button', class: 'opt', id: 'lg-eravon', onclick: async ev => {
       const b = ev.currentTarget; err.classList.remove('on'); b.disabled = true;
-      try { waitEravon(await eravonLogin()); } catch (e) { fail(loginErr(e)); b.disabled = false; }
+      try { waitEravon(await eravonLogin(undefined, reset)); } catch (e) { fail(loginErr(e)); b.disabled = false; }
     } }, el('span', {}, el('b', {}, G.ev.k), el('small', {}, G.ev.hint)), icon('right', 16)) : null;
     /* 等 Eravon：签名带回的那一页开在另一个标签页，登录写进本机存储，这里随即接着做 */
     function waitEravon(r) {
@@ -1314,26 +1358,31 @@
       const look = async () => {
         if (!sh.mask.isConnected || !go.isConnected) return stop();
         if (eLogins()[r.nonce] || !session.token) return;
-        stop(); const acct = await me(true); if (acct) done(acct);
+        stop(); const acct = await me(true); if (acct) enter(acct);
       };
       const stop = () => { window.removeEventListener('storage', look); document.removeEventListener('visibilitychange', look); };
       window.addEventListener('storage', look); document.addEventListener('visibilitychange', look);
       put(el('div', { class: 'form', id: 'lg-wait' }, el('b', {}, G.ev.waitT), el('p', { class: 'hint', role: 'status' }, G.ev.wait),
         el('p', { class: 'hint' }, G.ev.none, ' ', el('a', { class: 'more', href: 'https://galeed.xyz/download', target: '_blank', rel: 'noopener' }, G.ev.get)),
-        el('div', { class: 'acts' }, el('button', { type: 'button', class: 'btn', onclick: () => { stop(); show('in'); } }, G.back), go)));
+        el('div', { class: 'acts' }, el('button', { type: 'button', class: 'btn', onclick: () => { stop(); show(reset ? 'forgot' : 'in'); } }, G.back), go)));
       go.click();
     }
     const put = (...kids) => { err.classList.remove('on'); body.replaceChildren(...kids.filter(Boolean), err); };
     function show(mode) {
+      reset = mode === 'forgot';
       if (mode === 'in') {
         const [lu, u] = field(G.user, { autocomplete: 'username', maxlength: 24 }), [lp, p] = field(G.pass, { type: 'password', autocomplete: 'current-password' });
         const go = act(S.login, async () => { const name = u.value.trim().toLowerCase(); if (!userOk(name) || !p.value) throw { userMsg: G.wrong }; done(await vaultLogin(name, p.value)); });
         go.classList.add('wide');
         p.addEventListener('keydown', e => { if (e.key === 'Enter') go.click(); });
         put(eravon(), wallet(), el('p', { class: 'hint' }, G.ev.seen), el('div', { class: 'or' }, G.or),
-          el('div', { class: 'form' }, lu, el('div', { class: 'pwf' }, lp, el('button', { type: 'button', class: 'linkbtn', onclick: () => show('words') }, G.forgot)), go,
+          el('div', { class: 'form' }, lu, el('div', { class: 'pwf' }, lp, el('button', { type: 'button', class: 'linkbtn', onclick: () => show('forgot') }, G.forgot)), go,
             el('p', { class: 'swap' }, G.noAcct, ' ', el('button', { type: 'button', class: 'linkbtn', onclick: () => show('new') }, G.create))));
       } else if (mode === 'new') newAccount();
+      else if (mode === 'forgot') put(el('div', { class: 'form' }, el('b', {}, G.forgotT), el('p', { class: 'hint' }, G.forgotHint)), eravon(), wallet(),
+        el('button', { type: 'button', class: 'opt', id: 'lg-words', onclick: () => show('words') }, el('span', {}, el('b', {}, G.byWords), el('small', {}, G.byWordsHint)), icon('right', 16)),
+        isIOS ? el('p', { class: 'hint' }, G.forgotIos) : null,
+        el('div', { class: 'acts' }, el('button', { type: 'button', class: 'btn', onclick: () => show('in') }, G.back), el('span', {})));
       else recover();
     }
     /* 新建账号三步：抄下助记词、验两个词、设用户名与密码 */
@@ -1364,19 +1413,19 @@
           const ws = wi.words();
           let key; try { key = await window.AMKeys.keyFromWords(ws.join(' ')); } catch (e) { throw { userMsg: G.eWords }; }
           const acct = await signIn(key.address, m => window.AMKeys.signPersonal(key.priv, m));
-          const u = acct.username ? null : userField(), p = passPair();
-          put(el('div', { class: 'form' }, el('b', {}, acct.username ? G.resetT(acct.username) : G.setT), u ? u.nodes : null, p.nodes,
-            el('div', { class: 'acts' }, act(G.savePass, async () => { const pw = p.value(); done(await vaultSave(acct.username ? 'reset' : 'create', key, acct.username || u.value(), pw)); }))));
+          const u = acct.words ? null : userField(), p = passPair(); if (u && acct.username) $('input', u.nodes[0]).value = acct.username;
+          put(el('div', { class: 'form' }, el('b', {}, acct.words ? G.resetT(acct.username) : G.setT), u ? u.nodes : null, p.nodes,
+            el('div', { class: 'acts' }, act(G.savePass, async () => { const pw = p.value(); done(await vaultSave(acct.words ? 'reset' : 'create', key, acct.words ? acct.username : u.value(), pw)); }))));
       });
       put(el('div', { class: 'form' }, el('b', {}, G.recoverT), el('p', { class: 'hint' }, G.recoverHint), wi.node,
-        el('div', { class: 'acts' }, el('button', { type: 'button', class: 'btn', onclick: () => show('in') }, G.back), go)));
+        el('div', { class: 'acts' }, el('button', { type: 'button', class: 'btn', onclick: () => show('forgot') }, G.back), go)));
       wi.focus();
     }
     const sh = sheetOf(S.loginT, body);
     show('in');
   }
   /* 归本账号的地址：登录用的钱包或 Eravon 身份，加上绑定过的。本站页面造的钥（用户名账号）不算 */
-  const ownAddrs = a => a ? (a.username ? [] : [a.address]).concat(a.proven || []) : [];
+  const ownAddrs = a => a ? (a.made ? [] : [a.address]).concat(a.proven || []) : [];
   /* 绑定一个地址：在 Eravon 里选一个身份，或用浏览器钱包签名。then(地址) */
   async function openBind(then) {
     if (!CAT) try { CONF = Object.assign({}, CONF, await api('GET', '/config')); } catch (e) { }
@@ -1698,7 +1747,7 @@
     loadCatalog, get CAT() { return CAT; }, get PROF() { return PROF; }, get STATE() { return STATE; }, get CONF() { return CONF; }, get PHOTOS() { return PHOTOS; },
     locked, previewUrl: () => CONF.previewUrl || '', transcriptSigner: () => CONF.transcriptSigner || '', L, itemOf, sellerOf, shopOf, catOf, catName, subOf, subName, chainOf, netName, netShort, prefChain, scan, netSeg, img, imgSha, staged, fundAvail, depositNeed, depositOk, depositAny, BRAND,
     platOf, platName, platformOfUrl, findLink, hostOf, asrBadge, loadAgents, rankedAgents, ccName, countries, placeName, places, shipText, scopeOf, capText, needsAddr, avatarRow, avatarBlob, chainCards, liveSub, liveOf, feeText, scopeTag, agentCard, agentView, agentHref, agentUrl, copyAgentLink, agentName, agentProfile, agentRecord, openAgent, pasteBox, pastedReq, get AGENTS() { return AGENTS; },
-    ZONE, session, api, watch, ApiError, say, me, myProfile, shopProfile, buyerProfile, openLogin, openBind, ownAddrs, needLogin, logout, eravonFinish, vaultKey, vaultSave, wordsView, openReport, openPrompt, promptKey, paintAccount, paintUnread,
+    ZONE, session, api, watch, ApiError, say, me, myProfile, shopProfile, buyerProfile, openLogin, openPassword, openBind, ownAddrs, needLogin, logout, eravonFinish, vaultKey, vaultSave, wordsView, openReport, openPrompt, promptKey, paintAccount, paintUnread,
     logEvent, ranked, order, similarTo, sandboxReady, runCustom, card, toggleFav, toggleFollow, syncRecords, dropRecords, rankLocal, setRankLocal, clearHistory, setTz, get REC() { return REC; },
     RULES_FORMAT, ASSURANCES, cleanRules, rulesOf, rulesOn, rulesPaused, setRules, screen, sellerShort, agentShort, rulesNote, verdictTag, toggleBlock, rulesToLink, rulesFromLink, rulesSummary, itemHidden, feedInto, skeleton, payHref, payToken, stockLeft, soldOut, get STOCK() { return STOCK; }, set STOCK(v) { STOCK = v; } };
   chrome(); searchBox();

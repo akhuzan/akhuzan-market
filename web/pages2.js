@@ -535,9 +535,15 @@
     function security() {
       return el('div', { class: 'stack' },
         el('div', { class: 'box' },
-          acct ? row(S.loginBy, el('span', {}, acct.username ? S.lg.byUser(acct.username) : A.CONF.eravonLogin ? S.lg.ev.byAddr : S.lg.byWallet)) : row(S.sessionK, el('span', { class: 'faint' }, S.notIn), loginBtn()),
-          acct && acct.username ? row(S.lg.pass, el('span'), el('button', { type: 'button', class: 'linkbtn', onclick: () => changePass(acct, async () => { acct = await A.me(); draw(); }) }, S.lg.change)) : null,
-          acct && acct.username ? row(S.lg.words, el('span'), el('button', { type: 'button', class: 'linkbtn', onclick: () => showWords(acct) }, S.lg.show)) : null,
+          acct ? row(S.loginBy, el('span', {}, acct.made ? S.lg.byUser(acct.username) : A.CONF.eravonLogin ? S.lg.ev.byAddr : S.lg.byWallet)) : row(S.sessionK, el('span', { class: 'faint' }, S.notIn), loginBtn()),
+          /* 用 Eravon 或钱包登录的账号：用户名和密码是另一条进来的路，随时可设、可换、可移除 */
+          acct && (!acct.made || !acct.words && acct.proven.length) ? row(S.lg.pw.k, el('span', { class: acct.username ? '' : 'faint', id: 'pw-now' }, acct.username || S.lg.pw.none), el('span', { class: 'pwacts' },
+            el('button', { type: 'button', class: 'linkbtn', id: 'pw-set', onclick: () => A.openPassword(acct, true, a => { acct = a; draw(); }) }, acct.username ? S.edit : S.lg.pw.set),
+            acct.username && !acct.made ? el('button', { type: 'button', class: 'linkbtn' + (armed === 'pw' ? ' danger' : ''), id: 'pw-off', onclick: async () => {
+              if (armed !== 'pw') { armed = 'pw'; draw(); setTimeout(() => { if (armed === 'pw') { armed = null; draw(); } }, 4000); return; }
+              armed = null; try { acct = A.session.account = await A.api('DELETE', '/auth/vault/link'); toast(S.lg.pw.removed); } catch (e) { A.say(e); } draw(); } }, armed === 'pw' ? S.lg.pw.off2 : S.removeAddr) : null)) : null,
+          acct && acct.words ? row(S.lg.pass, el('span'), el('button', { type: 'button', class: 'linkbtn', onclick: () => changePass(acct, async () => { acct = await A.me(); draw(); }) }, S.lg.change)) : null,
+          acct && acct.words ? row(S.lg.words, el('span'), el('button', { type: 'button', class: 'linkbtn', onclick: () => showWords(acct) }, S.lg.show)) : null,
           acct ? row(S.sessionK, el('span', { class: 'faint' }, S.signedIn), el('button', { type: 'button', class: 'btn sm', onclick: async () => { await A.logout(); acct = null; draw(); } }, S.logout)) : null),
         acct ? linkedBox() : null,
         acct ? (() => { const h = el('div', { class: 'stack', id: 'tokens' }); tokensBox(h); return h; })() : null,
@@ -1525,6 +1531,7 @@
         history.replaceState(null, '', location.pathname); /* 签名不留在地址栏里 */
         if (r.bound) { show(true, S.bd.done, S.bd.doneSub, el('a', { class: 'btn primary', href: r.to }, S.goOn)); who.replaceChildren(crow(S.rf.addr, r.bound, { copy: r.bound })); who.hidden = false; return; }
         signed(r.acct, r.to);
+        if (r.reset || r.acct.askPassword) A.openPassword(r.acct, r.reset, () => { });
       } catch (e) {
         if (e.code === 'E_OTHER') show(false, V.other, V.otherSub, el('button', { type: 'button', class: 'btn', onclick: ev => copyText(location.href, ev.currentTarget) }, S.prove.copyPage));
         else if (e.code === 'E_TAKEN') show(false, S.prove.bad, S.prove.taken);
