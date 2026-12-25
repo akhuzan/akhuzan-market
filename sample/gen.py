@@ -566,7 +566,7 @@ def main():
              'status': status, 'outcome': None, 'refundBps': None, 'deliverBy': None, 'confirmBy': None,
              'events': [{'k': k, 'at': at, 'tx': h(f'ev:{iid}:{stage}:{k}')} for k, at in events], 'reviewed': False, 'settling': False,
              'quote': False, 'source': it['source'], 'proofs': it['proofs'], 'assurance': it['assurance'],
-             'nextStage': {'stage': stage + 1, 'payLink': next(x for x in nxt['listings'] if x['chain'] == chain)['payLink']} if nxt else None,
+             'nextStage': {'stage': stage + 1, 'payLink': next(x for x in nxt['listings'] if x['chain'] == chain)['payLink'], 'openWindow': nxt['openWindow']} if nxt else None,
              'l10n': {'en': {'title': it['l10n']['en']['title']}}}
         o.update(extra); return o
     orders = [

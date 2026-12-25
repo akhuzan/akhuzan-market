@@ -1167,6 +1167,8 @@ async fn series_and_orders() {
         series: Some((series_id.clone(), n, 3)),
         amount,
         nonce: n,
+        // Eravon works a later phase's window out from the one before: weeks, not days.
+        open_window: if n == 1 { 86_400 } else { 1_474_201 * (n - 1) },
         ..spec(ALPHA, &seller, &goods(title, "三期：设计、开发、上线。", block, &[(&pic, "图.jpg")]))
     };
     let s1 = post_listing(&a, &stage(1, "官网 第一期", 100_000_000), 101);
@@ -1419,6 +1421,7 @@ async fn series_and_orders() {
     assert_eq!(next["stage"], 2);
     let stage2 = srv.item(&id).unwrap()["phases"][1]["listings"][0]["payLink"].clone();
     assert_eq!(next["payLink"], stage2);
+    assert_eq!(next["openWindow"], 1_474_201, "how long the money may wait");
     assert!(find(&mk(0xc2))["nextStage"].is_null());
     let o = find(&opened);
     assert_eq!((o["status"].as_str(), o["stage"].as_u64()), (Some("opened"), Some(2)));
@@ -5128,7 +5131,8 @@ async fn stock_and_sold_out() {
     assert_eq!(put(&token, json!({"item": cup_id, "left": null})).await.0, 200);
     wait("the number gone", || async { stock()["stock"].get(&cup_id).is_none() }).await;
 
-    // A listing may make a buyer wait three days for its case to open, no longer.
+    // A listing may make a buyer wait three days for its case to open, no longer (the first
+    // phase: `series_and_orders` has later ones that open when the phase before has ended).
     let listed = |open_window: u64, nonce: u64, item: &str, at: u64| {
         post_listing(
             &a,

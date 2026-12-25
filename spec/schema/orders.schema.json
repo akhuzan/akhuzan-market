@@ -186,6 +186,9 @@
                   },
                   "payLink": {
                     "type": "string"
+                  },
+                  "openWindow": {
+                    "type": "integer"
                   }
                 },
                 "required": [

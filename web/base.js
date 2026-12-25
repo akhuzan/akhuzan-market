@@ -196,6 +196,7 @@
       digPay: '卖家在 Eravon 消息中交付。付款前请先在 Eravon 中开通消息。', digT: '在 Eravon 消息中收取', digNext: '开案后，卖家在消息中发来文件或内容。请先开通消息。', digNote: '交付内容：在 Eravon 消息中收取', autoK: '自动交付', autoT: '用 AI 代理自动交付', addrK: '收货地址', addrV: '开案后在 Eravon 消息里发给卖家', addrNote: '收货地址：开案后在 Eravon 消息里发给卖家',
       addrT: '下一步：发收货地址', addrNext: '开案后请在 Eravon 中打开该订单，在「消息」中把收货地址发给卖家。',
       qty: '数量', qtyNote: (n, total) => `${n} 笔独立的订单 · 合计 ${total} USDC`, qtyMax: n => `至多 ${n} 件`, paidOf: (k, n) => `已付 ${k} / ${n} 单`, payRest: n => `继续付余下 ${n} 单`,
+      phaseOpen: t => `上一期结束后开案。付款后最久等 ${t}，未开案则全额退回；开案前可随时撤单。`, phaseOpenHint: '开案期限只用于第 1 期。其后各期由 Eravon 按上一期推算，上一期结束后才开案。', byPrev: '按上一期推算',
       openK: '开案', openV: t => `付款后 ${t}内开案，否则全额退回\n开案前可随时撤单`, eOpen: '开案期限无效。请填写 1 至 72 的整数，或留空。', buyerOpen: '买家可自行开案',
       stk: { t: '库存', edit: '改库存', unl: '不限', left: n => `剩 ${n} 件`, out: '无货', taken: '已因卖完下架 · 补货后请在 Eravon 中重新发布', leftL: '剩余件数', leftPh: '10',
         step1: '请先在 Eravon 中将该商品的剩余件数改为相同数值。', openE: '打开 Eravon', ok: 'Eravon 中已改为相同数值', save: '提交', saved: '已更新', clear: '取消库存设置',
@@ -425,6 +426,7 @@
       digPay: 'The seller delivers in Eravon messages. Turn messages on in Eravon before you pay.', digT: 'Receive it in Eravon messages', digNext: 'Once the case opens, the seller sends the files or content in messages. Turn messages on first.', digNote: 'Your purchase: receive it in Eravon messages', autoK: 'Automatic delivery', autoT: 'Deliver automatically with an AI agent', addrK: 'Delivery address', addrV: 'Send it to the seller in Eravon’s messages once the case opens', addrNote: 'Delivery address: send it to the seller in Eravon’s messages once the case opens',
       addrT: 'Next: send your delivery address', addrNext: 'Once the order is open, please open it in Eravon and send your delivery address to the seller under “Messages”.',
       qty: 'Quantity', qtyNote: (n, total) => `${n} separate orders · ${total} USDC in all`, qtyMax: n => `Up to ${n}`, paidOf: (k, n) => `Paid ${k} of ${n} orders`, payRest: n => `Pay the remaining ${n}`,
+      phaseOpen: t => `Opens once the phase before it has ended. At most ${t} after payment, or the money returns in full; you can cancel any time before it opens.`, phaseOpenHint: 'The opening window is for phase 1. Eravon works out the later ones from the phase before; each opens once that phase has ended.', byPrev: 'Worked out from the phase before',
       openK: 'Opening', openV: t => `The case opens within ${t} of payment, or the money returns in full\nYou can cancel any time before it opens`, eOpen: 'Invalid opening window. Please enter a whole number from 1 to 72, or leave it empty.', buyerOpen: 'The buyer may open the case',
       stk: { t: 'Stock', edit: 'Change', unl: 'No limit', left: n => `${n} left`, out: 'Out of stock', taken: 'Taken down sold out · publish again in Eravon after restocking', leftL: 'Pieces left', leftPh: '10',
         step1: 'Please first set the item’s remaining count in Eravon to the same number.', openE: 'Open Eravon', ok: 'Set to the same number in Eravon', save: 'Submit', saved: 'Updated', clear: 'Remove the stock count',
@@ -974,6 +976,8 @@
   }
   const img = (im, w) => ROOT + 'img/' + im.sha256 + (w ? `-${w}.webp` : '.jpg');
   const imgSha = (sha, w) => ROOT + 'img/' + sha + (w ? `-${w}.webp` : '.jpg');
+  /* 「最久等多久」：往上取整，不少说 */
+  const durUp = sec => { const u = sec > 2 * 86400 ? 86400 : sec > 2 * 3600 ? 3600 : 60; return dur(Math.ceil(sec / u) * u); };
   const staged = it => it.phases.length > 1;
   const fundAvail = (chain, fund) => { const f = STATE.funds && STATE.funds[chain] && STATE.funds[chain][fund]; return f ? Number(f.available) / 1e6 : null; };
   /* 开一个案，卖家的押金要盖住待命费与诉讼费(行会的报价，随 state.json 给出)：amount 是最小单位的十进制串，交回同单位的 BigInt；没有报价时交回 null */
@@ -1824,6 +1828,6 @@
     platOf, platName, platformOfUrl, findLink, hostOf, asrBadge, loadAgents, rankedAgents, ccName, countries, placeName, places, shipText, scopeOf, capText, needsAddr, avatarRow, avatarBlob, chainCards, liveSub, liveOf, feeText, scopeTag, agentCard, agentView, agentHref, agentUrl, copyAgentLink, agentName, agentProfile, agentRecord, openAgent, pasteBox, pastedReq, get AGENTS() { return AGENTS; },
     ZONE, session, api, watch, ApiError, say, me, myProfile, shopProfile, buyerProfile, openLogin, openPassword, openBind, ownAddrs, needLogin, logout, eravonFinish, vaultKey, vaultSave, wordsView, openReport, openPrompt, promptKey, paintAccount, paintUnread,
     logEvent, ranked, order, similarTo, sandboxReady, runCustom, card, toggleFav, toggleFollow, syncRecords, dropRecords, rankLocal, setRankLocal, clearHistory, setTz, get REC() { return REC; },
-    leftOfSet, draft, kept, RULES_FORMAT, ASSURANCES, cleanRules, rulesOf, rulesOn, rulesPaused, setRules, screen, sellerShort, agentShort, rulesNote, verdictTag, toggleBlock, rulesToLink, rulesFromLink, rulesSummary, itemHidden, feedInto, skeleton, payHref, payToken, stockLeft, optionLeft, soldOut, get STOCK() { return STOCK; }, set STOCK(v) { STOCK = v; } };
+    leftOfSet, durUp, draft, kept, RULES_FORMAT, ASSURANCES, cleanRules, rulesOf, rulesOn, rulesPaused, setRules, screen, sellerShort, agentShort, rulesNote, verdictTag, toggleBlock, rulesToLink, rulesFromLink, rulesSummary, itemHidden, feedInto, skeleton, payHref, payToken, stockLeft, optionLeft, soldOut, get STOCK() { return STOCK; }, set STOCK(v) { STOCK = v; } };
   chrome(); searchBox();
 })();

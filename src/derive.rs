@@ -367,7 +367,8 @@ pub struct Order {
     /// The judge's ruling, when there is one.
     pub ruling: Option<Ruling>,
     pub events: Vec<Event>,
-    pub next_stage: Option<(u64, String)>,
+    /// The phase a released order leads to: its number, payment link and opening window.
+    pub next_stage: Option<(u64, String, u64)>,
     pub delivery_window: u64,
     pub confirm_window: u64,
     /// Opened under a quote: the item has no page in the catalog.
@@ -392,7 +393,7 @@ impl Order {
             "deliverBy": deliver_by.map(iso), "confirmBy": confirm_by.map(iso),
             "events": events, "reviewed": reviewed,
             "ruling": self.ruling.as_ref().map(|r| json!({"rung": r.rung, "entryId": r.entry_id, "tx": r.tx, "at": iso(r.time)})),
-            "nextStage": self.next_stage.as_ref().map(|(s, l)| json!({"stage": s, "payLink": l})),
+            "nextStage": self.next_stage.as_ref().map(|(s, l, w)| json!({"stage": s, "payLink": l, "openWindow": w})),
             "quote": self.quote, "source": self.source, "proofs": self.proofs, "assurance": self.assurance, "ship": self.ship,
         })
     }
@@ -848,9 +849,12 @@ pub fn derive(cfg: &Config, inp: &Inputs) -> Snapshot {
         orders.push(build_order(o, &recs[ri], logs, &names, inp));
     }
     // The next stage a released order leads to, on its own chain.
-    let mut shown_at: HashMap<(&str, &str, u64, u64), String> = HashMap::new();
+    let mut shown_at: HashMap<(&str, &str, u64, u64), (String, u64)> = HashMap::new();
     for r in recs.iter().filter(|r| r.shown) {
-        shown_at.insert((r.l.seller.as_str(), r.item.as_str(), r.l.stage(), r.l.chain), r.l.pay_link());
+        shown_at.insert(
+            (r.l.seller.as_str(), r.item.as_str(), r.l.stage(), r.l.chain),
+            (r.l.pay_link(), r.l.open_window),
+        );
     }
     for o in orders.iter_mut() {
         if o.outcome == Some("released") && o.stage < o.stages {
@@ -858,8 +862,8 @@ pub fn derive(cfg: &Config, inp: &Inputs) -> Snapshot {
                 continue;
             };
             let r = &recs[ri];
-            if let Some(link) = shown_at.get(&(r.l.seller.as_str(), r.item.as_str(), o.stage + 1, o.chain)) {
-                o.next_stage = Some((o.stage + 1, link.clone()));
+            if let Some((link, window)) = shown_at.get(&(r.l.seller.as_str(), r.item.as_str(), o.stage + 1, o.chain)) {
+                o.next_stage = Some((o.stage + 1, link.clone(), *window));
             }
         }
     }

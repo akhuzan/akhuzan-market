@@ -28,7 +28,7 @@ const canon = o => JSON.stringify(o, (k, v) => v && typeof v === 'object' && !Ar
 function chain() {
   const T = { posted: keccak('Posted(address,bytes32,bytes32,bytes)'), opened: keccak('Opened(bytes32,address,address,address,uint256,bytes32)'), claimed: null, revoked: keccak('Revoked(address,bytes32)'), closed: keccak('Closed(uint8,uint256,uint256,uint256,uint256)') };
   const t0 = Math.floor(Date.now() / 1000) - 2000, latest = () => Math.floor((Date.now() / 1000 - t0) / 2), timeOf = b => t0 + 2 * b;
-  const logs = [], orders = new Map(), gone = new Set(), ended = new Map(); let seq = 0;
+  const logs = [], orders = new Map(), gone = new Set(), ended = new Map(), stagesOf = new Map(); let seq = 0;
   const status = keccak('status()').slice(0, 10), seatOf = keccak('seatOf(bytes32,uint64)').slice(0, 10), bal = '0x70a08231', alw = '0xdd62ed3e';
   const push = (address, topics, data) => { const block = latest() + 1, tx = '0x' + pad((++seq).toString(16)); logs.push({ address, topics, data, block, i: logs.filter(l => l.block === block).length, tx }); return tx; };
   const q = n => '0x' + n.toString(16), many = v => v == null ? null : [].concat(v).map(x => x.toLowerCase());
@@ -63,6 +63,8 @@ function chain() {
     /* 商品包里的一份草稿 → 条款与上架文档 → 公告板的一条 Posted，与 Eravon 卖家席同形 */
     publish(p, { days = 90 } = {}) {
       if (p.ladder) p = { ...p, deliveryDays: +p.t1 + (+(p.t1h || 0)) / 24 + (+(p.t1m || 0)) / 1440, confirmDays: +p.t2 + (+(p.t2h || 0)) / 24 + (+(p.t2m || 0)) / 1440, openWindowSeconds: p.openWindow, deliveryNotes: p.deliveryNote, tiers: p.ladder.map(t => ({ pct: +t.pct, when: t.name })), series: p.seriesId ? { id: p.seriesId, stage: +p.stage, stages: +p.stages } : null };
+      /* 分期：后一期的开案期限由前一期推出，与 Eravon 同一条算式（行会轨；候选应答 1 天、裁决 7 天） */
+      if (p.series) { const k = p.series.id, b = stagesOf.get(k); if (p.series.stage > 1 && b) p.openWindowSeconds = Math.max(p.openWindowSeconds, b.open + 3 * (2 * 86400 + b.t1) + b.t2 + 7 * 86400 + 1); stagesOf.set(k, { open: p.openWindowSeconds, t1: Math.round(p.deliveryDays * 86400), t2: Math.round(p.confirmDays * 86400) }); }
       const goods = [p.name, p.description, p.goodsRefs].filter(Boolean).join('\n\n'), amount = String(Math.round(p.price * 1e6)), now = Math.floor(Date.now() / 1000), nonce = Date.now() * 1000 + (++seq);
       const ladder = p.tiers.map(t => ({ buyerBps: Math.round(t.pct * 100), feeBearer: t.pct === 0 ? 0 : 1, note_md: t.when, sellerBps: 10000 - Math.round(t.pct * 100) }));
       const guilds = [{ amanahHash: sha('amanah'), pointer: `galeed:guild:${CHAIN}:${GUILD}`, quoteHash: sha('quote') }];

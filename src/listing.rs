@@ -350,8 +350,10 @@ impl Listing {
             out.push("M-TEXT");
         }
         // A buyer who has paid waits no longer than three days for the case to open before
-        // the money is theirs to take back.
-        if self.open_window > consts::OPEN_WINDOW_MAX {
+        // the money is theirs to take back. A later phase opens only once the one before it has
+        // ended: Eravon works its window out from that phase's own times, and the pages say how
+        // long it is. The buyer can take the money back at any moment before it opens.
+        if self.stage() == 1 && self.open_window > consts::OPEN_WINDOW_MAX {
             out.push("M-OPEN");
         }
         out

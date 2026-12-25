@@ -357,7 +357,7 @@
     const deliveryOf = (p, k) => p.delivery.onBoard ? ((lp(k) && lp(k).delivery) || p.delivery.text ? el('div', { class: 'desc' }, (lp(k) && lp(k).delivery) || p.delivery.text) : null) : hashOnly(p.delivery);
     const phases = isStaged ? el('ol', { class: 'phlist' }, it.phases.map((p, k) => el('li', {},
       el('div', { class: 'ph-h' }, el('span', { class: 'n' }, S.phaseN(p.stage)), el('b', {}, (lp(k) && lp(k).title) || p.title), el('span', { class: 'ph-m' }, `${num(p.price)} USDC · ${dur(p.deliveryWindow)}`)),
-      deliveryOf(p, k)))) : null;
+      k ? el('p', { class: 'hint' }, S.phaseOpen(A.durUp(p.openWindow))) : null, deliveryOf(p, k)))) : null;
     const photos = A.PHOTOS[it.id] || [];
     const SECS = [['detail', S.detail], ['delivery', S.delivery], ['terms', S.terms], ['reviews', S.reviews], ['chain', S.chain]];
     const sec = (id, title, ...body) => el('section', { class: 'sec', id }, el('h2', {}, title), ...body);

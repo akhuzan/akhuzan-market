@@ -171,6 +171,16 @@ try {
   await B.until('两单都结案', `document.querySelectorAll('.ocard .st-closed').length === 2`, 25); await B.has('.olist', '买家取消，全额退款'); await B.has('.olist', '订单过期，全额退款'); ok(!(await B.text('.olist')).includes('已通知卖家') && !(await B.text('.olist')).includes('确认中') && !(await B.text('.olist')).includes('链上未见款项'), '不再写已通知、确认中'); await B.shot('b10-ended'); await B.shot('b10-ended', 375, 760);
   await B.go('/orders.html#pending', `!!document.querySelector('.empty-s')`); await B.go(`/paid.html?id=${id3}&t=${t}&eravon_status=paid&eravon_chain=8453&eravon_order=${e0}`, `!!document.querySelector('.paid h1')`); await B.has('.paid h1', '订单过期，全额退款', 20);
 
+  step('分期商品：第 2 期的开案期限由 Eravon 推算，照样核对无误、过审、上架；页面写明最久等多久');
+  await A.go('/sell.html', `!!document.querySelector('#fw-variants')`); await A.addImages(['#8a6']); await A.set({ '#f-name': '样品设计', '#f-cat': 'services/design', '#f-desc': '两期：初稿与定稿。' });
+  await A.click('#f-phased'); await A.until('两期', `document.querySelectorAll('.phaserow').length === 2`); await A.has('#f-open ~ *, .field:has(#f-open)', '其后各期由 Eravon 按上一期推算');
+  await A.ev(`document.querySelectorAll('.phaserow').forEach((r, i) => { const v = r.querySelectorAll('input'); [['初稿', '1', '3', '发来初稿'], ['定稿', '2', '4', '发来定稿']][i].forEach((x, k) => { v[k].value = x; v[k].dispatchEvent(new Event('input', { bubbles: true })); }); })`);
+  await A.shot('p1-phases'); await A.shot('p1-phases', 375, 760); const lp = keep(await A.packs(), 'phases'); ok(lp.length === 2 && lp[1].stage === '2' && lp[0].seriesId === lp[1].seriesId, '两份草稿，同一组分期');
+  lp.forEach(d => chain.publish(d)); await A.until('两期都核对无误', `(() => { const t = document.querySelector('.pubwatch').innerText; return (t.match(/核对无误/g) || []).length === 2 && !/不符|格式无效/.test(t); })()`, 25); await A.shot('p2-watch');
+  const idp = await A.until('分期商品', `fetch('/api/seller/${SELLER}/listings').then(r => r.json()).then(l => (l.find(x => x.title === '初稿') || {}).item)`); for (let i = 0; i < 80 && pending().length < 2; i++) await sleep(250); ok(pending().length === 2, '两期都在待审清单'); pending().forEach(p => env.cli('review', 'pass', p.key));
+  await catalog('两期一起进目录', `it.some(i => i.id === ${J(idp)} && i.phases.length === 2)`); await B.go('/item.html?id=' + idp, `!!document.querySelector('.phlist')`);
+  await B.has('.phlist', '上一期结束后开案。付款后最久等'); ok(/最久等 \d+ 天/.test(await B.text('.phlist li:nth-child(2)')) && !(await B.text('.phlist li:nth-child(1)')).includes('最久等'), '只有第 2 期写：' + (await B.text('.phlist li:nth-child(2) .hint'))); await B.shot('p3-item'); await B.shot('p3-item', 375, 760);
+
   step('英文与窄屏');
   await B.go('/en/item.html?id=' + id, `!!document.querySelector('#choose')`); await B.has('.payslot', 'Choose a variant'); await A.go('/en/sell.html?edit=' + id, `document.querySelectorAll('#drop .thumb').length === 2`); await A.has('#f-again', 'No new review'); await A.shot('e1-sell-en', 375, 760);
   for (const w of [375, 1280]) { await A.cdp('Emulation.setDeviceMetricsOverride', { width: w, height: 900, deviceScaleFactor: 1, mobile: w < 500 }); ok(await A.ev(`document.documentElement.scrollWidth <= innerWidth`), `${w} 宽不出横滚`); }

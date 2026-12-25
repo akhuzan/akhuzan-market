@@ -201,6 +201,7 @@
         !more && (o.steps || []).some(s => s.step === 'shipped') ? el('p', { class: 'hint prove' }, A.bu.T.proveHint, ' ', el('a', { class: 'linkbtn', href: 'me.html#security' }, A.bu.T.proveGo)) : null),
       digital && (o.status === 'pending' || o.status === 'opened') ? el('p', { class: 'oaddr' }, icon('chat', 14), el('span', {}, S.digNote)) : null,
       physical && (o.status === 'pending' || o.status === 'opened') ? el('p', { class: 'oaddr' }, icon('pin', 14), el('span', {}, S.addrNote)) : null,
+      o.nextStage && o.nextStage.openWindow && !A.locked() ? el('p', { class: 'oaddr' }, icon('clock', 14), el('span', {}, S.phaseN(o.nextStage.stage) + S.sep + S.phaseOpen(A.durUp(o.nextStage.openWindow)))) : null,
       o.local && !o.ended && !A.CAT.sample && !(seen && seen.phase >= 1) ? rcFor(o) : null,
       el('footer', {}, deadline || paidLine || el('span'),
         el('div', { class: 'oacts' },
@@ -1051,7 +1052,8 @@
     const secs = ph ? ph.seconds || ph.days * 86400 : P.deliverySeconds || P.deliveryDays * 86400, csecs = P.confirmSeconds || P.confirmDays * 86400;
     add(W.deliver, d.deliveryWindow === secs, dur(secs), dur(d.deliveryWindow));
     add(W.confirm, d.confirmWindow === csecs, dur(csecs), dur(d.confirmWindow));
-    if (P.openWindowSeconds) add(S.openK, d.openWindow === P.openWindowSeconds && d.buyerMayOpen === !!P.buyerMayOpen, dur(P.openWindowSeconds), dur(d.openWindow) + (d.buyerMayOpen ? S.sep + S.buyerOpen : ''));
+    if (P.openWindowSeconds && st > 1) add(S.openK, d.openWindow >= P.openWindowSeconds && !d.buyerMayOpen, S.byPrev, dur(d.openWindow) + (d.buyerMayOpen ? S.sep + S.buyerOpen : ''));
+    else if (P.openWindowSeconds) add(S.openK, d.openWindow === P.openWindowSeconds && d.buyerMayOpen === !!P.buyerMayOpen, dur(P.openWindowSeconds), dur(d.openWindow) + (d.buyerMayOpen ? S.sep + S.buyerOpen : ''));
     const want = P.tiers.map(t => [Math.round(t.pct * 100), normText(t.when)]), got = d.tiers.map(t => [t.bps, normText(t.note)]).sort((x, y) => x[0] - y[0]);
     const show = l => l.map(([bps, n]) => `${bps / 100}% ${n}`).join('；');
     add(W.tiers, JSON.stringify(want) === JSON.stringify(got), show(want), show(got));
@@ -1062,7 +1064,7 @@
     const lim = part ? part.limit : P.limit;
     if (lim || b.limit) add(W.limit, (b.limit || null) === (lim || null), lim, b.limit);
     if (P.options || b.part) add(A.gd.T.optT, !!b.part && JSON.stringify(P.options || []) === JSON.stringify(b.part.options) && JSON.stringify(P.parts.map(x => x.id)) === JSON.stringify(b.part.all), (P.options || []).map(o => o.name).join(S.sep), b.part ? b.part.options.map(o => o.name).join(S.sep) : '');
-    const fw = part && part.serves ? { serves: part.serves, postage: part.postage } : null, fs = f => f ? `${A.gd.placesWord(f.serves)}${S.sep}${f.postage} USDC` : '';
+    const fw = ph ? P.freight || null : part && part.serves ? { serves: part.serves, postage: part.postage } : null, fs = f => f ? `${A.gd.placesWord(f.serves)}${S.sep}${f.postage} USDC` : '';
     if (fw || b.freight) add(A.gd.T.frT, (fw ? fw.serves.join(' ') + '|' + fw.postage : '') === (b.freight ? b.freight.serves.join(' ') + '|' + b.freight.postage : ''), fs(fw), fs(b.freight));
     const ps = P.source || null, bs = b.source || null;
     if (ps || bs || (P.proofs || []).length || (b.proofs || []).length) {
@@ -2037,6 +2039,8 @@
       /* 数字商品按小时算交付期限，实物按天 */
       const u = $('#f-ddu'), un = fast.checked ? 'm' : dig && !$('#f-phased').checked ? 'h' : 'd'; if ((u.dataset.u || 'd') !== un) { u.dataset.u = un; u.textContent = GD.unitWord(un); $('#f-dd').value = { m: 30, h: 24, d: 7 }[un]; $('#f-cd').value = un === 'm' ? 20 : 7; }
       $('#f-cd').nextElementSibling.textContent = fast.checked ? GT.minute : GT.dayU; $('#f-open').nextElementSibling.textContent = fast.checked ? GT.minute : GT.hour;
+      $$('.phu').forEach(e => { e.textContent = fast.checked ? GT.minute : S.dayU; }); $('#f-open').placeholder = fast.checked ? 60 : 24;
+      const oh = $('#f-open').closest('.field').querySelector('.hint'); if (!oh.dataset.h) oh.dataset.h = oh.textContent; oh.textContent = ($('#f-phased').checked ? S.phaseOpenHint + (LANG === 'en' ? ' ' : '') : '') + (fast.checked ? oh.dataset.h.replace('24 小时，至多 72 小时', '60 分钟，至多 72 分钟').replace('24 hours, at most 72', '60 minutes, at most 72') : oh.dataset.h);
       terms.draw();
     }
     $$('input[name=how]', f).forEach(i => i.addEventListener('change', () => { syncFrom(); const c = $('#f-cat'), d = c.value.split('/')[0]; if (how.value === 'digital' && d !== 'digital' && d !== 'services') c.value = 'digital/software'; if (how.value === 'physical' && d === 'digital') c.selectedIndex = 0; upd(); }));
@@ -2111,7 +2115,7 @@
     if (abroad) { stageSel.value = parcel ? 'freight' : 'goods'; stageSel.addEventListener('change', () => { applyStage(); upd(); }); applyStage(); }
     $('#addtier').onclick = () => { addTier('', ''); upd(); };
     const phHost = $('#phases');
-    const addPhase = () => { phHost.append(el('div', { class: 'phaserow' }, el('input', { class: 'inp', placeholder: S.phaseWhat, 'aria-label': S.phaseWhat }), el('div', { class: 'unit' }, el('input', { class: 'inp', type: 'number', min: 0, step: 'any', placeholder: S.phaseAmt, 'aria-label': S.phaseAmt }), el('em', {}, 'USDC')), el('div', { class: 'unit' }, el('input', { class: 'inp', type: 'number', min: 1, step: 1, placeholder: S.phaseDays, 'aria-label': S.phaseDays }), el('em', {}, S.dayU)), el('input', { class: 'inp note', placeholder: S.phaseNote, 'aria-label': S.phaseNote }))); };
+    const addPhase = () => { phHost.append(el('div', { class: 'phaserow' }, el('input', { class: 'inp', placeholder: S.phaseWhat, 'aria-label': S.phaseWhat }), el('div', { class: 'unit' }, el('input', { class: 'inp', type: 'number', min: 0, step: 'any', placeholder: S.phaseAmt, 'aria-label': S.phaseAmt }), el('em', {}, 'USDC')), el('div', { class: 'unit' }, el('input', { class: 'inp', type: 'number', min: 1, step: 1, placeholder: S.phaseDays, 'aria-label': S.phaseDays }), el('em', { class: 'phu' }, fast.checked ? GT.minute : S.dayU)), el('input', { class: 'inp note', placeholder: S.phaseNote, 'aria-label': S.phaseNote }))); };
     $('#f-phased').onchange = e => { $('#phasebox').hidden = !e.target.checked; if (e.target.checked && !phHost.children.length) { addPhase(); addPhase(); } $('#f-price').readOnly = e.target.checked; $('#f-dd').closest('.field').hidden = e.target.checked; syncVar(); syncFrom(); upd(); };
     $('#addphase').onclick = () => { addPhase(); upd(); };
     const drop = $('#drop'), picker = $('#f-img'), cnt = $('#imgcount');
@@ -2246,6 +2250,7 @@
       /* 等待面板拿来与链上逐项对照的那几项 */
       const watch = { name: d.name, description: d.description, deliveryNotes: d.phases ? null : withTerms(d.delivery), images: files.map(x => x.sha), price: d.phases ? d.price : (parts[0] || {}).price, deliverySeconds: d.deliveryDays * d.unit, confirmSeconds: d.confirmDays * d.unitC,
         tiers: sorted.map(t => ({ pct: t.pct, when: t.when })), phases: d.phases ? d.phases.map(p => ({ name: p.name, price: p.price, seconds: p.days * (d.unitC === 60 ? 60 : 86400), notes: withTerms(p.notes) })) : null,
+        freight: d.phases && d.ship2 ? { serves: d.ship2.tiers[0].serves, postage: d.ship2.tiers[0].postage } : null,
         parts: parts && parts.map(({ block, left, ...p }) => p), options: many ? opts : null,
         category: d.category, sub: d.sub, openWindowSeconds: d.openHours * d.unitO, buyerMayOpen: false, shipFrom: d.shipFrom || '', deliveryKind: d.how, referrer: ref ? ref.address : '', limit: d.phases && d.limit > 0 ? d.limit : null, chains: d.chains, source: src, proofs, quote: quoting ? quoting.ref : null, ship };
       return { d, files, description, acct, watch, drafts };
