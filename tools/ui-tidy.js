@@ -15,6 +15,7 @@
   const outer = new Map(); ctl.forEach(e => { let p = e.parentElement, k = 0; while (p && k < 6) { if (/grid|flex/.test(getComputedStyle(p).display) && p.matches('.grid2,.grid3,.gopt,.gtier,.grow,.tierrow,.phaserow,.lrow,.actions,.gacts,.acts,.gline,.gfoot')) { if (!outer.has(p)) outer.set(p, []); outer.get(p).push(e); break; } p = p.parentElement; k++; } });
   for (const [p, l] of [...rows, ...outer]) for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) {
     const a = l[i].getBoundingClientRect(), b = l[j].getBoundingClientRect(); if (a.bottom <= b.top + 2 || b.bottom <= a.top + 2) continue;
+    if ((a.left <= b.left && a.right >= b.right) || (b.left <= a.left && b.right >= a.right)) continue; /* 放在输入框里面的键 */
     if (Math.abs(a.top - b.top) > 1.5 && Math.abs((a.top + a.bottom) - (b.top + b.bottom)) > 3) out.push(`不齐 ${name(l[i])} 与 ${name(l[j])} 顶边差 ${(b.top - a.top).toFixed(1)}`);
     else if (Math.abs(a.height - b.height) > 1.5 && !l[i].matches('.gvals,.gplaces') && !l[j].matches('.gvals,.gplaces')) out.push(`不齐 ${name(l[i])} 高 ${a.height.toFixed(0)} 与 ${name(l[j])} 高 ${b.height.toFixed(0)}`);
   }

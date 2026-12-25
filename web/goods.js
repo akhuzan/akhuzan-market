@@ -15,7 +15,7 @@
     days: 'Returns without a reason', daysU: 'days', days0: '0 for none', wFreight: 'Return freight, no reason', wFault: 'Return freight, not as described', who: { buyer: 'Buyer pays', seller: 'Seller pays' }, keep: 'No need to send back below', keepPh: 'Optional', words: 'Other terms', wordsPh: 'Warranty, invoices, what cannot be returned', tClear: 'Remove shop terms',
     eDays: 'Days are 0 to 90.', eKeep: 'Enter an amount in USDC with at most two decimals.',
     
-    dT: 'What the buyer receives', dWhat: 'Contents', dWhatPh: '120-page e-book, 3 brush packs', dForm: 'Format', dFormPh: 'PDF, ZIP', dLic: 'Licence', dLicPh: 'Personal use. No resale.', eWhat: 'Describe what the buyer receives.', hour: 'hours', dayU: 'days',
+    dT: 'What the buyer receives', dWhat: 'Contents', dWhatPh: '120-page e-book, 3 brush packs', dForm: 'Format', dFormPh: 'PDF, ZIP', dLic: 'Licence', dLicPh: 'Personal use. No resale.', eWhat: 'Describe what the buyer receives.', hour: 'hours', dayU: 'days', minute: 'min', fast: 'Rehearsal: all windows in minutes',
     kindT: 'Type', phys: 'Physical goods', dig: 'Digital goods', physS: 'Shipped to the buyer', digS: 'Sent in Eravon messages',
   } : {
     optT: '规格', addOpt: '添加规格', optName: '规格名', optNamePh: ['颜色', '尺码'], optVal: '添加选项', optValPh: ['黑色', '41'], rmOpt: '删除规格', rmVal: v => `删除${v}`,
@@ -28,7 +28,7 @@
     days: '无理由退货', daysU: '天', days0: '0 为不接受', wFreight: '无理由退货的寄回运费', wFault: '货不对板的寄回运费', who: { buyer: '买家承担', seller: '卖家承担' }, keep: '低于此价格不用寄回', keepPh: '选填', words: '其他条款', wordsPh: '保修、发票、不能退的情况', tClear: '删除店铺条款',
     eDays: '天数为 0 至 90。', eKeep: '请填写 USDC 金额，最多两位小数。',
     
-    dT: '交付内容', dWhat: '内容', dWhatPh: '120 页电子书，附 3 组笔刷', dForm: '格式', dFormPh: 'PDF、ZIP', dLic: '授权范围', dLicPh: '个人使用，不得转售', eWhat: '请写明买家会收到什么。', hour: '小时', dayU: '天',
+    dT: '交付内容', dWhat: '内容', dWhatPh: '120 页电子书，附 3 组笔刷', dForm: '格式', dFormPh: 'PDF、ZIP', dLic: '授权范围', dLicPh: '个人使用，不得转售', eWhat: '请写明买家会收到什么。', hour: '小时', dayU: '天', minute: '分钟', fast: '演练：三个期限都按分钟计',
     kindT: '类型', phys: '实物', dig: '数字商品', physS: '寄送给买家', digS: '在 Eravon 消息中交付',
   };
   /* 写进条款的几句话，中英各一套：改一件用另一种语言发布过的商品时，照原来的语言写，不算改了内容 */
@@ -39,6 +39,10 @@
   const units = v => { const [a, b = ''] = String(v == null ? '' : v).trim().split('.'); return /^\d+$/.test(a || '0') && /^\d{0,6}$/.test(b) && (a || b) ? BigInt((a || '0') + b.padEnd(6, '0')) : null; };
   const usdc = u => { const s = String(u).padStart(7, '0'), f = s.slice(-6).replace(/0+$/, ''); return s.slice(0, -6) + (f ? '.' + f : ''); };
   const plus = (a, b) => usdc((units(a) || 0n) + (units(b) || 0n));
+
+  /* 一段期限写成 Eravon 草稿的日、时、分三格；秒数合哪一种整单位，就按哪一种显示 */
+  const lap = (k, sec) => { const o = { [k]: String(Math.floor(sec / 86400)) }, h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60); if (h) o[k + 'h'] = String(h); if (m) o[k + 'm'] = String(m); return o; };
+  const UNIT = { d: 86400, h: 3600, m: 60 }, unitOf = sec => sec % 86400 === 0 ? 'd' : sec % 3600 === 0 ? 'h' : 'm', unitWord = u => ({ d: T.dayU, h: T.hour, m: T.minute })[u];
 
   /* ---------- 地区 ---------- */
   const EVERY = '*';
@@ -221,8 +225,9 @@
   /* 一块：现在的条款与「修改」；上架页与店铺设置共用 */
   function termsBox(get, digital, onchange, into) {
     const host = el('div', { class: 'gtbox', id: 'shopterms' });
-    const draw = () => { const t = get(); host.replaceChildren(el('div', { class: 'lab' }, el('span', {}, T.t), el('button', { type: 'button', class: 'linkbtn', id: 'editterms', onclick: () => A.needLogin(() => termsSheet(get(), () => { draw(); onchange && onchange(); })) }, t ? T.tEdit : T.tSet)),
-      t ? el('pre', { class: 'gterms' }, termsText(t, digital()).split('\n').slice(1).join('\n') || T.tNone) : el('p', { class: 'hint' }, T.tNone), into ? null : el('p', { class: 'hint' }, T.tHint)); };
+    const draw = () => { const t = get(); host.replaceChildren(el('div', { class: 'lab' }, into ? el('span', {}, T.t) : null, el('button', { type: 'button', class: 'linkbtn', id: 'editterms', onclick: () => A.needLogin(() => termsSheet(get(), () => { draw(); onchange && onchange(); })) }, t ? T.tEdit : T.tSet)),
+      t ? el('pre', { class: 'gterms' }, termsText(t, digital()).split('\n').slice(1).join('\n') || T.tNone) : el('p', { class: 'hint' }, T.tNone), into ? null : el('p', { class: 'hint' }, T.tHint));
+    if (!into) { const b = $('.lab', host); b.classList.add('acts'); b.classList.remove('lab'); $('.linkbtn', b).className = 'btn sm'; host.append(b); } };
     draw(); return { el: host, draw };
   }
 
@@ -316,5 +321,5 @@
   /* 一份草稿的第一行：名称、规格、含运费 */
   const partTitle = (title, values, postage) => title + (values.length ? ' · ' + values.join(' / ') : '') + (postage !== '0' ? (EN ? ` · incl. freight ${postage} USDC` : ` · 含运费 ${postage} USDC`) : '');
 
-  A.gd = { T, MONEY, units, usdc, plus, EVERY, placeWord, placesWord, fit, placeList, freightEditor, variantEditor, digitalFields, termsText, lawLang, termsSheet, termsBox, ownNote, partsOf, optOf, chooser, freightRows, needsPlace, bundles, partTitle, PACK };
+  A.gd = { T, lap, UNIT, unitOf, unitWord, MONEY, units, usdc, plus, EVERY, placeWord, placesWord, fit, placeList, freightEditor, variantEditor, digitalFields, termsText, lawLang, termsSheet, termsBox, ownNote, partsOf, optOf, chooser, freightRows, needsPlace, bundles, partTitle, PACK };
 })();

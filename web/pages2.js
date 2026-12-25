@@ -810,8 +810,8 @@
     /* 单独报价：选规格、件数、总价与收货地，发到会话里，再生成一份只给这位买家的商品包 */
     async function openOffer(th, was) {
       const O = S.of, GD = A.gd; let w; try { w = await A.api('GET', '/me/items/' + encodeURIComponent(th.item)); } catch (e) { return toast(e.code === 'E_NOT_FOUND' ? S.gsl.gone : S.netErr); }
-      const dig = w.how === 'digital', sels = w.options.map((o, i) => { const s = el('select', { class: 'sel', id: 'of-opt' + i }, el('option', { value: '' }, O.eOpt), o.values.map(v => el('option', { value: v }, v))); if (was) s.value = was.values[i] || ''; else if (o.values.length === 1) s.value = o.values[0]; return s; });
-      const qty = el('input', { class: 'inp', id: 'of-qty', inputmode: 'numeric', value: was ? was.qty : 1 }), total = el('input', { class: 'inp', id: 'of-total', inputmode: 'decimal', value: was ? was.price : '' }), days = el('input', { class: 'inp', id: 'of-days', inputmode: 'numeric', value: dig ? Math.max(1, Math.round(w.deliveryWindow / 3600)) : Math.max(1, Math.round(w.deliveryWindow / 86400)) }), note = el('input', { class: 'inp', id: 'of-note', maxlength: 200, placeholder: O.notePh, value: was ? was.note : '' });
+      const dig = w.how === 'digital', unit = dig && w.deliveryWindow % 3600 === 0 ? 'h' : GD.unitOf(w.deliveryWindow), sels = w.options.map((o, i) => { const s = el('select', { class: 'sel', id: 'of-opt' + i }, el('option', { value: '' }, O.eOpt), o.values.map(v => el('option', { value: v }, v))); if (was) s.value = was.values[i] || ''; else if (o.values.length === 1) s.value = o.values[0]; return s; });
+      const qty = el('input', { class: 'inp', id: 'of-qty', inputmode: 'numeric', value: was ? was.qty : 1 }), total = el('input', { class: 'inp', id: 'of-total', inputmode: 'decimal', value: was ? was.price : '' }), days = el('input', { class: 'inp', id: 'of-days', inputmode: 'numeric', value: Math.max(1, Math.round(w.deliveryWindow / GD.UNIT[unit])) }), note = el('input', { class: 'inp', id: 'of-note', maxlength: 200, placeholder: O.notePh, value: was ? was.note : '' });
       const nets = w.chains.length ? w.chains : [((A.CAT.chains.find(c => c.id === 8453) || A.CAT.chains[0]) || {}).id], net = el('select', { class: 'sel', id: 'of-net' }, nets.map(id => el('option', { value: id }, netName(id))));
       let place = was ? was.country || '' : '';
       const pb = el('button', { type: 'button', class: 'inp sel pick', id: 'of-place' }), paintP = () => { pb.textContent = place ? GD.placeWord(place) : GD.T.pickPlace; pb.classList.toggle('unset', !place); };
@@ -836,21 +836,21 @@
           const files = []; for (const [i, im] of w.images.entries()) { const r = await fetch(imgSha(im.sha256)); if (!r.ok) continue; const u8 = new Uint8Array(await r.arrayBuffer()); if (await sha256(u8) === im.sha256) files.push({ name: `img-${i + 1}.jpg`, sha: im.sha256, data: u8 }); }
           const same = was && JSON.stringify(was.values) === JSON.stringify(values) && String(was.qty) === q && was.price === price && (was.country || '') === (dig ? '' : place) && (was.note || '') === note.value.trim();
           const ref = same ? was.ref : (await A.api('POST', `/conversations/${th.id}/offer`, { values, qty: +q, price, place: dig ? '' : place, note: note.value.trim() })).ref;
-          const item = newItemId(), secs = dd * (dig ? 3600 : 86400), title = GD.partTitle(w.title, values, '0') + (+q > 1 ? ` × ${q}` : ''), terms = GD.termsText(A.session.account.terms, dig), own_ = GD.ownNote(w.delivery);
+          const item = newItemId(), secs = dd * GD.UNIT[unit], title = GD.partTitle(w.title, values, '0') + (+q > 1 ? ` × ${q}` : ''), terms = GD.termsText(A.session.account.terms, dig), own_ = GD.ownNote(w.delivery);
           const delivery = [own_, note.value.trim() ? `${O.note}${LANG === 'en' ? ': ' : '：'}${note.value.trim()}` : null, terms].filter(Boolean).join('\n\n');
           const block = ['```akhuzan.market/1', 'item ' + item, `category ${w.category}/${w.sub}`, w.shipFrom ? 'ship-from ' + w.shipFrom : null, dig ? 'delivery digital' : null, 'account ' + acct.address, dig ? null : 'serves ' + place, 'limit 1', w.source ? `source ${w.source.platform} ${w.source.url}` : null, w.source && w.source.price ? 'source-price ' + w.source.price : null, w.proofs.length ? 'proof ' + w.proofs.join(' ') : null, 'quote ' + ref, '```'].filter(Boolean).join('\n');
           const refs = files.length ? '\n\n```eravon.goods-refs/1\n' + files.map(f => `image ${f.sha} ${f.name}`).join('\n') + '\n```' : '';
-          const tiers = w.tiers.slice().sort((a, b) => a.bps - b.bps).map(t => ({ pct: t.bps / 100, when: t.note })), confirmDays = Math.max(1, Math.round(w.confirmWindow / 86400));
-          const draft = Object.assign({ name: title, description: (w.description ? w.description + '\n\n' : '') + block + refs, price, deliveryNote: delivery, ladder: tiers.map(t => ({ name: t.when, pct: String(t.pct) })), t2: String(confirmDays), openWindow: w.openWindow, buyerMayOpen: false, limitOrders: true, maxOrders: 1 }, dig ? { t1: '0', t1h: String(dd) } : { t1: String(dd) });
+          const tiers = w.tiers.slice().sort((a, b) => a.bps - b.bps).map(t => ({ pct: t.bps / 100, when: t.note }));
+          const draft = Object.assign({ name: title, description: (w.description ? w.description + '\n\n' : '') + block + refs, price, deliveryNote: delivery, ladder: tiers.map(t => ({ name: t.when, pct: String(t.pct) })), openWindow: w.openWindow, buyerMayOpen: false, limitOrders: true, maxOrders: 1 }, GD.lap('t1', secs), GD.lap('t2', w.confirmWindow));
           const chains = [+net.value], [pack] = await GD.bundles({ drafts: [draft], files, chains });
           const a = el('a', { href: URL.createObjectURL(pack.blob), download: pack.name }); document.body.append(a); a.click(); a.remove(); store.set('lastzip', pack.name);
-          const rec = { item, account: acct.address, at: Date.now(), zip: pack.name, conv: th.id, product: { name: title, description: w.description, deliveryNotes: delivery, images: files.map(f => f.sha), price, deliverySeconds: secs, confirmDays, tiers, phases: null, parts: [{ id: '0-1', title, price, serves: dig ? null : [place], postage: dig ? null : '0', limit: 1 }], options: null, category: w.category, sub: w.sub, openWindowSeconds: w.openWindow, buyerMayOpen: false, shipFrom: w.shipFrom || '', deliveryKind: w.how, referrer: '', limit: null, chains, source: w.source, proofs: w.proofs, quote: ref, ship: null } };
+          const rec = { item, account: acct.address, at: Date.now(), zip: pack.name, conv: th.id, product: { name: title, description: w.description, deliveryNotes: delivery, images: files.map(f => f.sha), price, deliverySeconds: secs, confirmSeconds: w.confirmWindow, tiers, phases: null, parts: [{ id: '0-1', title, price, serves: dig ? null : [place], postage: dig ? null : '0', limit: 1 }], options: null, category: w.category, sub: w.sub, openWindowSeconds: w.openWindow, buyerMayOpen: false, shipFrom: w.shipFrom || '', deliveryKind: w.how, referrer: '', limit: null, chains, source: w.source, proofs: w.proofs, quote: ref, ship: null } };
           pubAdd(rec); sh.swap(O.t, el('div', { class: 'form' }, el('p', { class: 'hint' }, O.next), pubWatch(rec))); await poll();
         } catch (e) { go.disabled = false; say(e.code === 'E_RATE' ? S.rate : S.netErr); }
       } }, O.make);
       const sh = sheetOf(O.t, el('div', { class: 'form gtform' }, el('b', { class: 'shsub' }, w.title),
         sels.length ? el('div', { class: 'grid2' }, sels.map((s, i) => fd(w.options[i].name, s))) : null,
-        el('div', { class: 'grid2' }, fd(O.qty, qty), dig ? null : el('div', { class: 'f' }, el('label', { for: 'of-place' }, O.to), pick), fd(O.total, total, 'USDC'), fd(O.days, days, dig ? GD.T.hour : GD.T.dayU), nets.length > 1 ? fd(O.net, net) : null),
+        el('div', { class: 'grid2' }, fd(O.qty, qty), dig ? null : el('div', { class: 'f' }, el('label', { for: 'of-place' }, O.to), pick), fd(O.total, total, 'USDC'), fd(O.days, days, GD.unitWord(unit)), nets.length > 1 ? fd(O.net, net) : null),
         fd(O.note, note), el('p', { class: 'hint' }, O.hint), err), go);
       ['input', 'change'].forEach(k => sh.mask.addEventListener(k, () => err.classList.remove('on')));
     }
@@ -962,9 +962,9 @@
     if (st === 1) add(W.imgs, JSON.stringify(d.images) === JSON.stringify(P.images), W.count(P.images.length), W.count(d.images.length));
     const price = ph ? ph.price : part ? part.price : P.price;
     add(W.price, d.amount === usdcUnits(price), `${price} USDC`, `${num(Number(d.amount) / 1e6)} USDC`);
-    const secs = ph ? ph.days * 86400 : P.deliverySeconds || P.deliveryDays * 86400;
+    const secs = ph ? ph.seconds || ph.days * 86400 : P.deliverySeconds || P.deliveryDays * 86400, csecs = P.confirmSeconds || P.confirmDays * 86400;
     add(W.deliver, d.deliveryWindow === secs, dur(secs), dur(d.deliveryWindow));
-    add(W.confirm, d.confirmWindow === P.confirmDays * 86400, dur(P.confirmDays * 86400), dur(d.confirmWindow));
+    add(W.confirm, d.confirmWindow === csecs, dur(csecs), dur(d.confirmWindow));
     if (P.openWindowSeconds) add(S.openK, d.openWindow === P.openWindowSeconds && d.buyerMayOpen === !!P.buyerMayOpen, dur(P.openWindowSeconds), dur(d.openWindow) + (d.buyerMayOpen ? S.sep + S.buyerOpen : ''));
     const want = P.tiers.map(t => [Math.round(t.pct * 100), normText(t.when)]), got = d.tiers.map(t => [t.bps, normText(t.note)]).sort((x, y) => x[0] - y[0]);
     const show = l => l.map(([bps, n]) => `${bps / 100}% ${n}`).join('；');
@@ -1893,6 +1893,9 @@
     const buyKind = el('input', { class: 'inp', id: 'f-buykind', readonly: true, tabindex: -1 });
     const buyKindF = el('div', { class: 'field', id: 'fw-buykind', hidden: true }, el('label', { for: 'f-buykind' }, AG.buyKindL), buyKind);
     const howF = $('#fw-how'); howF.after(buyKindF);
+    /* 演练站：期限可以按分钟计，隔天才到的事几分钟就看得到。正式站没有这一枚 */
+    const fast = el('input', { type: 'checkbox', id: 'f-fast' });
+    if (A.CONF.rehearsal) { $('#f-dd').closest('.grid3').before(el('div', { class: 'field' }, el('label', { class: 'netck' }, fast, GT.fast))); fast.addEventListener('change', () => { syncFrom(); upd(); }); }
     /* 数字商品的交付内容、规格、寄往与运费、店铺条款 */
     const digital = GD.digitalFields(), variants = GD.variantEditor(imgs, () => { syncVar(); upd(); }), freight = GD.freightEditor(() => upd());
     const terms = GD.termsBox(() => (A.session.account && A.session.account.terms) || null, () => how.value === 'digital', () => upd(), true);
@@ -1914,7 +1917,8 @@
       freight.el.closest('.field').hidden = dig || !!quoting;
       if (dig) kindSel.value = 'own'; if (dig) srcMore.hidden = true;
       /* 数字商品按小时算交付期限，实物按天 */
-      const u = $('#f-ddu'), hrs = dig && !$('#f-phased').checked; if ((u.dataset.u === 'h') !== hrs) { u.dataset.u = hrs ? 'h' : 'd'; u.textContent = hrs ? GT.hour : GT.dayU; $('#f-dd').value = hrs ? 24 : 7; }
+      const u = $('#f-ddu'), un = fast.checked ? 'm' : dig && !$('#f-phased').checked ? 'h' : 'd'; if ((u.dataset.u || 'd') !== un) { u.dataset.u = un; u.textContent = GD.unitWord(un); $('#f-dd').value = { m: 30, h: 24, d: 7 }[un]; $('#f-cd').value = un === 'm' ? 20 : 7; }
+      $('#f-cd').nextElementSibling.textContent = fast.checked ? GT.minute : GT.dayU; $('#f-open').nextElementSibling.textContent = fast.checked ? GT.minute : GT.hour;
       terms.draw();
     }
     $$('input[name=how]', f).forEach(i => i.addEventListener('change', () => { syncFrom(); const c = $('#f-cat'), d = c.value.split('/')[0]; if (how.value === 'digital' && d !== 'digital' && d !== 'services') c.value = 'digital/software'; if (how.value === 'physical' && d === 'digital') c.selectedIndex = 0; upd(); }));
@@ -2008,8 +2012,8 @@
       const [category, sub] = $('#f-cat').value.split('/');
       const lim = $('#f-limit').value.trim();
       return {
-        name: $('#f-name').value.trim(), category, sub, hours: $('#f-ddu').dataset.u === 'h', variants: !phased && !quoting && variants.on ? variants.value : null, ship2: how.value === 'digital' || bought() && !!abroad || quoting ? null : freight.value, terms: quoting ? null : (A.session.account && A.session.account.terms) || null, description: $('#f-desc').value.trim(), delivery: how.value === 'digital' ? digital.text : $('#f-del').value.trim(), price,
-        deliveryDays: +$('#f-dd').value, confirmDays: +$('#f-cd').value, openHours: $('#f-open').value.trim() === '' ? 24 : +$('#f-open').value, how: bought() ? 'physical' : how.value, shipFrom: bought() || how.value === 'digital' ? '' : fromPick.value, limit: lim ? Math.floor(+lim) : null,
+        name: $('#f-name').value.trim(), category, sub, unit: GD.UNIT[$('#f-ddu').dataset.u || 'd'], unitC: fast.checked ? 60 : 86400, unitO: fast.checked ? 60 : 3600, variants: !phased && !quoting && variants.on ? variants.value : null, ship2: how.value === 'digital' || bought() && !!abroad || quoting ? null : freight.value, terms: quoting ? null : (A.session.account && A.session.account.terms) || null, description: $('#f-desc').value.trim(), delivery: how.value === 'digital' ? digital.text : $('#f-del').value.trim(), price,
+        deliveryDays: +$('#f-dd').value, confirmDays: +$('#f-cd').value, openHours: $('#f-open').value.trim() === '' ? (fast.checked ? 60 : 24) : +$('#f-open').value, how: bought() ? 'physical' : how.value, shipFrom: bought() || how.value === 'digital' ? '' : fromPick.value, limit: lim ? Math.floor(+lim) : null,
         tiers: $$('.tierrow', tiersHost).map(r => ({ pct: +$$('input', r)[0].value, when: $$('input', r)[1].value.trim(), raw: $$('input', r)[0].value })),
         phases, referrer: sel.value, chains: $$('#f-nets input:checked').map(i => +i.value),
         buy: kindSel.value === 'buy', srcLink: A.findLink(srcIn.value), srcPlat: (A.platformOfUrl(A.findLink(srcIn.value) || '') || {}).id || null, srcPrice: srcPrice.value.trim(), proofs: $$('input:checked', proofBox).map(i => i.value),
@@ -2066,7 +2070,7 @@
       const blank = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3 4"><rect width="3" height="4" fill="#ededea"/></svg>');
       const fake = { address: '0x0000000000000000000000000000000000000000', account: null };
       const prev = { id: 'preview', seller: fake.address, category: d.category, sub: d.sub, price: d.variants ? String(Math.min(...d.variants.rows.filter(r => r.on).map(r => +r.price || 0), Infinity) === Infinity ? 0 : Math.min(...d.variants.rows.filter(r => r.on).map(r => +r.price || 0))) : String(d.price || 0), priceTo: d.variants && new Set(d.variants.rows.filter(r => r.on && r.price).map(r => +r.price)).size > 1 ? 'x' : null, title: d.name || S.itemName, delivery: d.how, shipFrom: d.shipFrom, chains: d.chains, limit: null, source: d.buy && d.srcPlat ? { platform: d.srcPlat } : null, ship: abroad ? { to: abroad } : null, assurance: !d.buy || !d.srcPlat ? 'own' : d.proofs.includes('invoice') || d.proofs.includes('serial') ? 'verifiable' : d.proofs.includes('record') ? 'recorded' : 'sourced',
-        images: [{ url: imgs[0] ? imgs[0].url : blank, w: 3, h: 4 }], phases: d.phases && d.phases.length > 1 ? d.phases.map(p => ({ deliveryWindow: (p.days || 0) * 86400 })) : [{ deliveryWindow: (d.deliveryDays || 0) * (d.hours ? 3600 : 86400) }] };
+        images: [{ url: imgs[0] ? imgs[0].url : blank, w: 3, h: 4 }], phases: d.phases && d.phases.length > 1 ? d.phases.map(p => ({ deliveryWindow: (p.days || 0) * 86400 })) : [{ deliveryWindow: (d.deliveryDays || 0) * d.unit }] };
       CAT._sellers.set(fake.address, fake); A.PROF[''] = {};
       const c = card(prev); /* 与目录里的卡片同一个函数 */
       c.removeAttribute('href'); c.classList.remove('rise'); $('.fav', c).remove();
@@ -2106,24 +2110,24 @@
         ...(ship ? ['ship-to ' + ship.to, 'stage ' + ship.stage, ship.freight ? 'freight ' + ship.freight : null, ship.weight ? 'weight ' + ship.weight : null, ship.dutyPaid ? 'duty paid' : null,
           ...(ship.rate ? [`rate ${ship.rate.channel} ${ship.rate.first} ${ship.rate.firstPrice} ${ship.rate.step} ${ship.rate.stepPrice}`, 'rate-until ' + ship.rate.until, ship.rate.volume ? 'volume ' + ship.rate.volume : null, 'storage ' + ship.storage] : []), ship.parcel ? 'parcel ' + ship.parcel : null] : []),
         '```'].filter(Boolean).join('\n');
-      const sorted = d.tiers.slice().sort((a, b) => a.pct - b.pct), lap = d.hours ? { t1: '0', t1h: String(d.deliveryDays) } : { t1: String(d.deliveryDays) };
+      const sorted = d.tiers.slice().sort((a, b) => a.pct - b.pct), lap = GD.lap('t1', d.deliveryDays * d.unit);
       const termsWords = GD.termsText(d.terms, d.how === 'digital', was ? GD.lawLang(was.delivery) : undefined), withTerms = t => [t, termsWords].filter(Boolean).join('\n\n');
-      const base = { ladder: sorted.map(t => ({ name: t.when, pct: String(t.pct) })), t2: String(d.confirmDays), openWindow: d.openHours * 3600 };
+      const base = { ladder: sorted.map(t => ({ name: t.when, pct: String(t.pct) })), ...GD.lap('t2', d.confirmDays * d.unitC), openWindow: d.openHours * d.unitO };
       const words = (d.description ? d.description + '\n\n' : '');
       let drafts, parts = null;
       if (d.phases) {
         const sid = '0x' + hex(crypto.getRandomValues(new Uint8Array(32))), t = d.ship2 ? d.ship2.tiers[0] : null, blk = blockOf(Object.assign({}, rows[0], { stock: d.limit > 0 ? String(d.limit) : '' }), t, 0);
-        drafts = d.phases.map((p, k) => Object.assign({}, base, { name: p.name, description: (k === 0 ? words : '') + blk + (k === 0 ? goodsRefs : ''), price: String(p.price), t1: String(p.days), deliveryNote: withTerms(p.notes), seriesId: sid, stage: String(k + 1), stages: String(d.phases.length) }, k === 0 ? { buyerMayOpen: false } : {}, d.limit > 0 ? { limitOrders: true, maxOrders: d.limit } : {}));
+        drafts = d.phases.map((p, k) => Object.assign({}, base, { name: p.name, description: (k === 0 ? words : '') + blk + (k === 0 ? goodsRefs : ''), price: String(p.price), ...GD.lap('t1', p.days * (d.unitC === 60 ? 60 : 86400)), deliveryNote: withTerms(p.notes), seriesId: sid, stage: String(k + 1), stages: String(d.phases.length) }, k === 0 ? { buyerMayOpen: false } : {}, d.limit > 0 ? { limitOrders: true, maxOrders: d.limit } : {}));
       } else {
         parts = tiers2.flatMap((t, i) => rows.map(r => ({ id: idOf(r, i), title: many ? GD.partTitle(d.name, r.values, t ? t.postage : '0') : d.name, price: t ? GD.plus(r.price, t.postage) : String(r.price), serves: t ? t.serves : null, postage: t ? t.postage : null, limit: r.stock !== '' ? +r.stock + openedOf(r) : null, left: r.stock !== '' ? +r.stock : null, block: blockOf(r, t, i) })));
         drafts = parts.map(p => Object.assign({}, base, lap, { name: p.title, description: words + p.block + goodsRefs, price: p.price, deliveryNote: withTerms(d.delivery), buyerMayOpen: false }, p.left != null ? { limitOrders: true, maxOrders: p.left } : {}));
       }
       const description = drafts[0].description;
       /* 等待面板拿来与链上逐项对照的那几项 */
-      const watch = { name: d.name, description: d.description, deliveryNotes: d.phases ? null : withTerms(d.delivery), images: files.map(x => x.sha), price: d.phases ? d.price : parts[0].price, deliverySeconds: d.deliveryDays * (d.hours ? 3600 : 86400), confirmDays: d.confirmDays,
-        tiers: sorted.map(t => ({ pct: t.pct, when: t.when })), phases: d.phases ? d.phases.map(p => ({ name: p.name, price: p.price, days: p.days, notes: withTerms(p.notes) })) : null,
+      const watch = { name: d.name, description: d.description, deliveryNotes: d.phases ? null : withTerms(d.delivery), images: files.map(x => x.sha), price: d.phases ? d.price : parts[0].price, deliverySeconds: d.deliveryDays * d.unit, confirmSeconds: d.confirmDays * d.unitC,
+        tiers: sorted.map(t => ({ pct: t.pct, when: t.when })), phases: d.phases ? d.phases.map(p => ({ name: p.name, price: p.price, seconds: p.days * (d.unitC === 60 ? 60 : 86400), notes: withTerms(p.notes) })) : null,
         parts: parts && parts.map(({ block, left, ...p }) => p), options: many ? opts : null,
-        category: d.category, sub: d.sub, openWindowSeconds: d.openHours * 3600, buyerMayOpen: false, shipFrom: d.shipFrom || '', deliveryKind: d.how, referrer: ref ? ref.address : '', limit: d.phases && d.limit > 0 ? d.limit : null, chains: d.chains, source: src, proofs, quote: quoting ? quoting.ref : null, ship };
+        category: d.category, sub: d.sub, openWindowSeconds: d.openHours * d.unitO, buyerMayOpen: false, shipFrom: d.shipFrom || '', deliveryKind: d.how, referrer: ref ? ref.address : '', limit: d.phases && d.limit > 0 ? d.limit : null, chains: d.chains, source: src, proofs, quote: quoting ? quoting.ref : null, ship };
       return { d, files, description, acct, watch, drafts };
     }
     const out = $('#pkgout'), status = $('#zipname');
@@ -2165,22 +2169,22 @@
       const w = compose(d, A.session.account).watch, same = (a, b) => JSON.stringify(a) === JSON.stringify(b), t = x => normText(x || '');
       const note = t((was.delivery || '').replace(/^[^\n]*内交付 · 交付后 [^\n]*内确认(\n\n|$)/, ''));
       const keep = !d.phases && !was.phases.length && w.name === was.title && t(w.description) === t(was.description) && t(w.deliveryNotes) === note && w.category === was.category && w.sub === was.sub && w.deliveryKind === was.how && (w.shipFrom || null) === was.shipFrom
-        && same(w.images, was.images.map(i => i.sha256)) && same(d.variants ? d.variants.options : [], was.options) && w.deliverySeconds === was.deliveryWindow && w.confirmDays * 86400 === was.confirmWindow && w.openWindowSeconds === was.openWindow
+        && same(w.images, was.images.map(i => i.sha256)) && same(d.variants ? d.variants.options : [], was.options) && w.deliverySeconds === was.deliveryWindow && w.confirmSeconds === was.confirmWindow && w.openWindowSeconds === was.openWindow
         && same(w.tiers.map(x => [Math.round(x.pct * 100), t(x.when)]), was.tiers.map(x => [x.bps, t(x.note)]).sort((a, b) => a[0] - b[0])) && (w.source && w.source.url || null) === (was.source && was.source.url || null) && same(w.proofs, was.proofs) && (w.referrer || null) === was.referrer;
       n.hidden = false; n.classList.toggle('ok', keep); n.textContent = keep ? S.gsl.keep : S.gsl.again;
     }
     /* 带出原内容 */
     async function fill() {
-      const w = was, big = u => Math.round(u / 86400);
+      const w = was, big = u => Math.round(u / (fast.checked ? 60 : 86400)); if (A.CONF.rehearsal && (w.confirmWindow % 86400 || w.openWindow % 3600)) fast.checked = true;
       $('.pagehead h1').textContent = S.gsl.title[mode]; document.title = S.gsl.title[mode] + ' · ' + BRAND;
       how.value = w.how; $('#f-name').value = w.title; $('#f-cat').value = w.category + '/' + w.sub; $('#f-desc').value = w.description; fromPick.value = w.shipFrom || '';
       const note = GD.ownNote(w.delivery); if (w.how === 'digital') digital.text = note; else $('#f-del').value = note;
       if (w.source) { kindSel.value = 'buy'; srcMore.hidden = false; srcIn.value = w.source.url; readSource(); srcPrice.value = w.source.price || ''; $$('input', proofBox).forEach(i => { i.checked = w.proofs.includes(i.value); }); }
       if (w.referrer && !sel.disabled && [...sel.options].some(o => o.value === w.referrer)) sel.value = w.referrer;
       if (w.chains.length) $$('#f-nets input').forEach(i => { i.checked = w.chains.includes(+i.value); });
-      $('#f-cd').value = big(w.confirmWindow); $('#f-open').value = w.openWindow === 86400 ? '' : Math.round(w.openWindow / 3600);
+      $('#f-cd').value = big(w.confirmWindow); $('#f-open').value = w.openWindow === 86400 ? '' : Math.round(w.openWindow / (fast.checked ? 60 : 3600));
       tiersHost.replaceChildren(); w.tiers.forEach(t => addTier(t.bps / 100, t.note));
-      syncFrom(); $('#f-dd').value = w.how === 'digital' ? Math.max(1, Math.round(w.deliveryWindow / 3600)) : Math.max(1, big(w.deliveryWindow));
+      syncFrom(); $('#f-cd').value = big(w.confirmWindow); $('#f-dd').value = Math.max(1, Math.round(w.deliveryWindow / GD.UNIT[$('#f-ddu').dataset.u || 'd']));
       const left = x => x.limit == null ? '' : String(Math.max(0, x.limit - x.opened) || '');
       if (w.phases.length) {
         $('#f-phased').checked = true; $('#f-phased').onchange({ target: $('#f-phased') }); phHost.replaceChildren(); w.phases.forEach(() => addPhase());
