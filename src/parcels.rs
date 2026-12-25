@@ -27,8 +27,9 @@ use crate::error::{ApiError, ApiResult, JsonBody};
 use crate::eth;
 use crate::messages::{clean_text, sender_bytes};
 
-/// Every step, in the order they come.
-pub const STEPS: [&str; 7] = ["ordered", "shipped", "stored", "checked", "sent", "customs", "received"];
+/// Every step, in the order they come. `lost` stands where `received` would: a parcel on its
+/// way has one end or the other.
+pub const STEPS: [&str; 8] = ["ordered", "shipped", "stored", "checked", "sent", "customs", "received", "lost"];
 /// Goods orders in one parcel.
 pub const PARCEL_MAX: usize = 20;
 const NOTE_MAX: usize = 200;
@@ -49,11 +50,11 @@ pub fn routes() -> Router<Arc<App>> {
 /// `home`, `all`, `goods` or `freight`. A digital delivery has none.
 pub fn steps_of(kind: &str) -> &'static [&'static str] {
     match kind {
-        "own" => &["shipped", "received"],
-        "home" => &["ordered", "shipped", "received"],
-        "all" => &["ordered", "stored", "checked", "sent", "customs", "received"],
+        "own" => &["shipped", "received", "lost"],
+        "home" => &["ordered", "shipped", "received", "lost"],
+        "all" => &["ordered", "stored", "checked", "sent", "customs", "received", "lost"],
         "goods" => &["ordered", "stored", "checked"],
-        "freight" => &["sent", "customs", "received"],
+        "freight" => &["sent", "customs", "received", "lost"],
         _ => &[],
     }
 }
@@ -216,6 +217,21 @@ async fn report(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): 
             let now = db::now();
             let sealed = a.cipher.seal(room, &sender, now, &body)?;
             let tx = c.transaction()?;
+            if step == "lost" {
+                let said: Vec<String> = tx
+                    .prepare("SELECT step FROM order_steps WHERE chain = ? AND address = ?")?
+                    .query_map(params![n.chain as i64, n.address], |r| r.get(0))?
+                    .collect::<rusqlite::Result<_>>()?;
+                if !said.iter().any(|s| s == "shipped" || s == "sent") || said.iter().any(|s| s == "received") {
+                    return Err(ApiError::form("only a parcel sent and not received can be lost"));
+                }
+            } else if step == "received" {
+                // Found after all.
+                tx.execute(
+                    "DELETE FROM order_steps WHERE chain = ? AND address = ? AND step = 'lost'",
+                    params![n.chain as i64, n.address],
+                )?;
+            }
             // Said again, a step keeps the time it was first reported: what is corrected is its
             // link or its weight, and the free storage counts from the day the goods came in.
             tx.execute(

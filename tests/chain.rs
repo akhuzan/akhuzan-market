@@ -4253,6 +4253,33 @@ async fn parcels_and_progress() {
     );
     assert!(notes(&buyer).contains(&"step-sent".to_string()));
 
+    // Lost on the way: only a parcel sent and not received, and it stands down when it turns up.
+    assert_eq!(
+        by_agent("PUT", "/api/progress", step(1, "lost", json!({}))).await.0,
+        400,
+        "a goods order is not sent by itself"
+    );
+    let steps = || async {
+        let all = under_way(buyer_token.clone()).await;
+        let f = all["orders"].as_array().unwrap().iter().find(|o| o["order"] == at(7).as_str()).unwrap().clone();
+        f["steps"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|s| s["step"].as_str().unwrap().to_string())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        by_agent("PUT", "/api/progress", step(7, "lost", json!({"note": "承运商确认丢失"}))).await.0,
+        200
+    );
+    assert_eq!(steps().await, ["sent", "lost"]);
+    assert!(notes(&buyer).contains(&"step-lost".to_string()));
+    assert_eq!(by_agent("PUT", "/api/progress", step(7, "received", json!({}))).await.0, 200);
+    assert_eq!(steps().await, ["sent", "received"]);
+    assert_eq!(by_agent("PUT", "/api/progress", step(7, "lost", json!({}))).await.0, 400, "received already");
+    assert_eq!(by_agent("DELETE", "/api/progress", step(7, "received", json!({}))).await.0, 200);
+
     // The same through an agent's token.
     let (_, tok) = by_agent("POST", "/api/me/tokens", json!({"label": "mcp"})).await;
     let path = srv.data().join("agent-token-2");

@@ -127,7 +127,10 @@ try {
   await upd(fo, { '#pg-link': 'https://t.17track.net/zh-cn#nums=EA123456789CN', '#pg-num': 'EA123456789CN' }); await A.has('#p-parcels', 'EA123456789CN');
   await B.go('/parcels.html', `!!document.querySelector('#p-parcels .btrack .ship a')`); ok((await B.ev(`document.querySelector('#p-parcels .btrack .ship a').href`)).startsWith('https://t.17track.net/'), '查物流的链接'); await B.shot('b8-sent'); await B.shot('b8-sent', 375, 760);
   await B.go('/orders.html', `document.querySelectorAll('.otrack').length === 3`); ok((await B.ev(`[...document.querySelectorAll('.otrack .cur b')].map(x => x.innerText.trim()).join()`)) === '已寄出,已寄出,已寄出', '两张货款单与运费单都是「已寄出」');
-  await upd(fo, {}); await upd(fo, {}); await B.go('/parcels.html', `/已签收/.test((document.querySelector('#p-parcels .cur') || {}).innerText || '')`);
+  await upd(fo, {});
+  const say = async (v, shot) => { await A.go('/seller-parcels.html', `!!document.querySelector('[data-upd="${fo}"]')`); await A.click(`[data-upd="${fo}"]`); await A.until('进度面板', `!!document.querySelector('.steps1 input[value=${v}]')`); await A.ev(`document.querySelector('.steps1 input[value=${v}]').click()`); if (shot) { await A.has('.sheet', '全额退款'); await A.shot(shot); } await A.click('#pg-save'); await A.until('存好', `!document.querySelector('.sheet')`); };
+  await say('lost', 'a10-lost'); await B.go('/orders.html', `document.querySelectorAll('.otrack .bad').length === 3`); await B.has('.olist', '请卖家在 Eravon 中全额退款'); await B.shot('b9-lost'); await B.shot('b9-lost', 375, 760); await B.go('/parcels.html', `/已丢失/.test((document.querySelector('#p-parcels .cur') || {}).innerText || '')`); ok(true, '丢件：货款单、运费单与包裹都写明，签收即撤去');
+  await say('received'); await B.go('/parcels.html', `/已签收/.test((document.querySelector('#p-parcels .cur') || {}).innerText || '')`);
   for (const o of [...orders, f]) env.chain.close(o === f ? fo : o.order, o.amount); await B.has('#parcels .past summary', '已结案 1', 25);
 
   step('付过的报价不能再付');

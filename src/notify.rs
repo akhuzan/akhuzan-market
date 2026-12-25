@@ -359,6 +359,8 @@ pub fn words(kind: &str, en: bool) -> (&'static str, &'static str) {
         ("step-customs", true) => "Your parcel is at customs",
         ("step-received", false) => "包裹已签收",
         ("step-received", true) => "Your parcel has been delivered",
+        ("step-lost", false) => "包裹丢失 · 请查看订单",
+        ("step-lost", true) => "Your parcel is reported lost · see the order",
         ("order-paid", false) => "买家已付款 · 请开案",
         ("order-paid", true) => "A buyer has paid · open the case",
         ("order", false) => "有新订单",

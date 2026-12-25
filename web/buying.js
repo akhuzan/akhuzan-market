@@ -18,9 +18,9 @@
     sum: v => `Items total about ¥${v}`, estGoods: 'Items and markup', estFreight: 'Freight', about: v => `about ¥${v}`, aboutU: v => `about ${v} USDC`, noRate: 'Not listed', over: 'Above this agent’s cap',
     declined: 'The agent turned this request down', declineBtn: 'Turn down', declineT: 'Turn this request down', declinePh: 'Reason (optional)', declineGo: 'Turn down', declineWhy: ['Not available', 'Not within what I take', 'Cannot be sent to the destination'], declinedTag: 'Turned down', declinedOk: 'Turned down',
     weighed: w => `Weighed in at ${w}`, quotedN: n => n > 1 ? `Quoted · ${n}` : 'Quoted', toQuote: 'To be quoted', andMore: n => ` and ${n - 1} more`,
-    step: { packed: 'Packed', quoted: 'Freight quoted', paid: 'Freight paid', ordered: 'Ordered', shipped: 'Shipped', stored: 'Stored', checked: 'Checked', sent: 'Sent', customs: 'Customs', received: 'Delivered', bought: 'Paid', opened: 'Case open', handed: 'Delivered', done: 'Confirmed' }, bySeller: 'Shipping is reported by the seller', proveHint: 'Verify this buyer address to see the waybill number.', proveGo: 'Verify', noStep: 'Waiting for the agent to order', byAgent: 'Progress is reported by the agent',
+    step: { packed: 'Packed', quoted: 'Freight quoted', paid: 'Freight paid', ordered: 'Ordered', shipped: 'Shipped', stored: 'Stored', checked: 'Checked', sent: 'Sent', customs: 'Customs', received: 'Delivered', lost: 'Lost', bought: 'Paid', opened: 'Case open', handed: 'Delivered', done: 'Confirmed' }, bySeller: 'Shipping is reported by the seller', proveHint: 'Verify this buyer address to see the waybill number.', proveGo: 'Verify', noStep: 'Waiting for the agent to order', byAgent: 'Progress is reported by the agent',
     follow: 'Track parcel', upd: 'Update progress', updT: 'Update progress', stepL: 'Step', linkL: 'Tracking link (optional)', numL: 'Tracking number (optional)', wL: 'Weight (kg)', noteL: 'Note (optional)', back: 'Take back this step', eLink: 'The link is invalid. Please paste one that starts with http or https.', eNum: 'The number is invalid. Please use letters and digits.', eW: 'The weight is invalid. Please enter kilograms with at most three decimals.', eSave: 'Not saved. Please try again later.',
-    photos: 'Please send inspection photos in the order’s case messages in Eravon.', claim: 'Once delivered, please submit delivery in Eravon.', saved: 'Progress updated', backOk: 'Step taken back',
+    photos: 'Please send inspection photos in the order’s case messages in Eravon.', claim: 'Once delivered, please submit delivery in Eravon.', lostS: 'Please refund the orders in this parcel in full in Eravon.', lostB: 'Please ask the seller to refund in full in Eravon. If the delivery time runs out first, the money comes back in full.', saved: 'Progress updated', backOk: 'Step taken back',
     orders: 'Orders', parcels: 'Parcels', myT: 'My parcels', sT: 'Parcels', needLogin: 'Sign in to see the progress of your buying orders.',
     ready: 'In the warehouse', readyHintB: 'Tick what should go together and ask the agent to send it.', free: n => `${n} days of free storage left`, freeEnd: 'Free storage has ended', freeLate: 'Goods whose freight stays unpaid after free storage count as delivered.', pickSum: (n, w) => `${n} selected · ${kg(w)}`, ask: n => n > 1 ? 'Pack and send' : 'Send', askS: n => n > 1 ? 'Pack and quote freight' : 'Quote freight', pickNone: 'Nothing selected', asked: 'Request sent', how: ['Sending together', [['Buy', 'Each item is an order of its own; the agent buys it and brings it to the warehouse.'], ['Pack', 'Tick what goes together and ask for it to be sent.'], ['Pay the freight', 'The agent weighs the parcel and quotes the freight at the agreed rate.'], ['Receive', 'After delivery, confirm each order in Eravon; only then are goods and freight released.']]], none: 'No parcels yet', noneSubB: 'Goods bought for sending abroad appear here once they reach the agent’s warehouse.', noneSubS: 'Goods orders appear here once they reach your warehouse.',
     way: 'Being bought', wayS: 'To be stored', inParcel: 'Parcels', pst: { quote: 'Waiting for the freight quote', pay: 'Freight to be paid', send: 'Waiting to be sent' }, pstS: { quote: 'Freight to be quoted', pay: 'Waiting for the buyer to pay', send: 'To be sent' }, toPay: 'View freight quote', quoteF: 'Quote freight', cancel: 'Undo packing', cancelled: 'Packing undone', count: n => `${n} order${n === 1 ? '' : 's'}`, done: 'Closed', dest: c => `To ${c}`, deliverBy: 'Deliver by',
@@ -48,9 +48,9 @@
     sum: v => `商品合计约 ${v} 元`, estGoods: '商品与加价', estFreight: '国际运费', about: v => `约 ${v} 元`, aboutU: v => `约 ${v} USDC`, noRate: '未列', over: '超出该代购每单上限',
     declined: '代购未接这次请求', declineBtn: '不接', declineT: '不接这次请求', declinePh: '原因（选填）', declineGo: '不接', declineWhy: ['暂时买不到', '不在接单范围', '无法寄往目的地'], declinedTag: '未接', declinedOk: '已告知买家',
     weighed: w => `入库重量 ${w}`, quotedN: n => n > 1 ? `已报价 ${n} 张` : '已报价', toQuote: '待报价', andMore: n => ` 等 ${n} 件`,
-    step: { packed: '已合箱', quoted: '已报运费', paid: '已付运费', ordered: '已下单', shipped: '已发货', stored: '已入库', checked: '已验货', sent: '已寄出', customs: '清关中', received: '已签收', bought: '已付款', opened: '已开案', handed: '已交付', done: '已确认' }, bySeller: '发货与签收由卖家填写', proveHint: '验证这个买家地址后可查看运单号。', proveGo: '去验证', noStep: '等待代购下单', byAgent: '进度由代购填写',
+    step: { packed: '已合箱', quoted: '已报运费', paid: '已付运费', ordered: '已下单', shipped: '已发货', stored: '已入库', checked: '已验货', sent: '已寄出', customs: '清关中', received: '已签收', lost: '已丢失', bought: '已付款', opened: '已开案', handed: '已交付', done: '已确认' }, bySeller: '发货与签收由卖家填写', proveHint: '验证这个买家地址后可查看运单号。', proveGo: '去验证', noStep: '等待代购下单', byAgent: '进度由代购填写',
     follow: '查物流', upd: '更新进度', updT: '更新进度', stepL: '进度', linkL: '物流查询链接（选填）', numL: '运单号（选填）', wL: '重量（千克）', noteL: '备注（选填）', back: '撤回这一步', eLink: '链接无效。请粘贴以 http 或 https 开头的链接。', eNum: '运单号无效。请填写字母与数字。', eW: '重量无效。请填写以千克计、至多三位小数的数值。', eSave: '保存失败。请稍后重试。',
-    photos: '验货照片请在 Eravon 的案内消息中发送。', claim: '签收后，请在 Eravon 中提交交付。', saved: '已更新', backOk: '已撤回',
+    photos: '验货照片请在 Eravon 的案内消息中发送。', claim: '签收后，请在 Eravon 中提交交付。', lostS: '请在 Eravon 中对该包裹内的订单全额退款。', lostB: '请卖家在 Eravon 中全额退款。过了交付期限仍未交付的，货款全额退回。', saved: '已更新', backOk: '已撤回',
     orders: '订单', parcels: '包裹', myT: '我的包裹', sT: '包裹', needLogin: '登录后查看代购订单的进度。',
     ready: '已入库', readyHintB: '勾选要一起寄的商品，申请合箱寄出。', free: n => `免费仓储剩 ${n} 天`, freeEnd: '免费仓储已到期', freeLate: '运费单逾免费仓储期未付款的，按入库视为交付。', pickSum: (n, w) => `已选 ${n} 件 · ${kg(w)}`, ask: n => n > 1 ? '申请合箱寄出' : '申请寄出', askS: n => n > 1 ? '合箱并开运费单' : '开运费单', pickNone: '尚未选择', asked: '已发送申请', how: ['合箱寄出流程', [['采购入库', '每件商品一张单，代购买下后送入仓库。'], ['申请合箱', '勾选要一起寄的商品，申请寄出。'], ['付运费', '代购称重，按约定运价开运费单。'], ['签收放款', '收到后在 Eravon 中逐单确认，货款与运费此时才放给代购。']]], none: '暂无包裹', noneSubB: '寄往海外的代购商品到达代购仓库后，显示在此处。', noneSubS: '寄往海外的货款单入库后，显示在此处。',
     way: '采购中', wayS: '待入库', inParcel: '包裹', pst: { quote: '等待代购报运费', pay: '待付运费', send: '等待寄出' }, pstS: { quote: '待开运费单', pay: '等待买家付运费', send: '待寄出' }, toPay: '查看运费单', quoteF: '开运费单', cancel: '取消合箱', cancelled: '已取消', count: n => `${n} 单`, done: '已结案', dest: c => `寄往${c}`, deliverBy: '交付截止',
@@ -268,6 +268,8 @@
   const KIND = { own: ['shipped', 'received'], digital: [], home: ['ordered', 'shipped', 'received'], all: ['ordered', 'stored', 'checked', 'sent', 'customs', 'received'], goods: ['ordered', 'stored', 'checked', 'sent', 'customs', 'received'], freight: ['sent', 'customs', 'received'] };
   /* 自己能报的几步：货款单的后三步由运费单带 */
   const OWN = { own: KIND.own, home: KIND.home, all: KIND.all, goods: ['ordered', 'stored', 'checked'], freight: KIND.freight };
+  /* 寄出过、还没签收的，可以报丢失：它占「已签收」的位置 */
+  const canLose = have => (have.has('shipped') || have.has('sent')) && !have.has('received');
   function buying(onData) {
     let data = null;
     const role = ZONE === 'seller' ? 'seller' : 'buyer';
@@ -286,12 +288,14 @@
   }
   const lastStep = steps => steps.length ? steps[steps.length - 1] : null;
   /* 进度：一步一个图标，走过的连成实线，此刻这一步实心；图标下是名称与日期。下面一栏是最近一步的备注，右边是运单号与查物流 */
-  const SIGN = { ordered: 'bag', shipped: 'truck', stored: 'depot', checked: 'inspect', packed: 'box', quoted: 'orders', paid: 'coin', sent: 'plane', customs: 'pass', received: 'homeok', bought: 'coin', opened: 'shield', handed: 'chat', done: 'check' };
+  const SIGN = { ordered: 'bag', shipped: 'truck', stored: 'depot', checked: 'inspect', packed: 'box', quoted: 'orders', paid: 'coin', sent: 'plane', customs: 'pass', received: 'homeok', lost: 'x', bought: 'coin', opened: 'shield', handed: 'chat', done: 'check' };
   function drawTrack(all, steps, idle, by) {
-    const at = new Map(steps.map(s => [s.step, s])), last = lastStep(steps), li = last ? all.indexOf(last.step) : -1, from = [...steps].reverse().find(s => s.link || s.number);
-    const said = last ? [last.weight ? T.weighed(kg(last.weight)) : null, last.note].filter(Boolean).join(S.sep) : '';
+    const at = new Map(steps.map(s => [s.step, s])), last = lastStep(steps), lost = !!last && last.step === 'lost';
+    if (lost) all = all.filter(s => s !== 'done').map(s => s === 'received' ? 'lost' : s);
+    const li = last ? all.indexOf(last.step) : -1, from = [...steps].reverse().find(s => s.link || s.number);
+    const said = last ? [lost ? (ZONE === 'seller' ? T.lostS : T.lostB) : null, last.weight ? T.weighed(kg(last.weight)) : null, last.note].filter(Boolean).join(S.sep) : '';
     return el('div', { class: 'btrack', role: 'group', 'aria-label': last ? T.step[last.step] : idle, title: by || T.byAgent },
-      el('ol', {}, all.map((s, i) => el('li', { class: i < li ? 'on' : i === li ? 'on cur' : '' }, el('i', { 'aria-hidden': 'true', html: ICON[SIGN[s]] }), el('b', {}, T.step[s]), el('small', { title: at.has(s) && at.get(s).at ? fmtTime(at.get(s).at) : null }, at.has(s) && at.get(s).at ? fmtTime(at.get(s).at).slice(5, 10) : '')))),
+      el('ol', {}, all.map((s, i) => el('li', { class: i < li ? 'on' : i === li ? 'on cur' + (lost ? ' bad' : '') : '' }, el('i', { 'aria-hidden': 'true', html: ICON[SIGN[s]] }), el('b', {}, T.step[s]), el('small', { title: at.has(s) && at.get(s).at ? fmtTime(at.get(s).at) : null }, at.has(s) && at.get(s).at ? fmtTime(at.get(s).at).slice(5, 10) : '')))),
       !last || said || from ? el('div', { class: 'tnow' }, el('span', { class: 'said' }, last ? said || (last.at ? fmtTime(last.at) : '') : idle),
         from ? el('span', { class: 'ship' }, from.number ? el('button', { type: 'button', class: 'waybill mono', title: S.copy, 'aria-label': `${S.copy} ${from.number}`, onclick: () => copyText(from.number).then(ok => ok && toast(S.copied)) }, from.number, icon('copy', 13)) : null,
           from.link ? el('a', { class: 'btn sm', href: from.link, target: '_blank', rel: 'noopener noreferrer nofollow' }, T.follow, icon('ext', 12)) : null) : null) : null);
@@ -321,7 +325,8 @@
   /* 代购更新一步：选进度，填物流链接、运单号、重量或备注。报过的一步再存一次是改它；撤回在左下角 */
   function openUpdate(o, d, done) {
     const own = OWN[o.kind], have = new Map(o.steps.map(s => [s.step, s])), lastI = o.steps.length ? own.indexOf(lastStep(o.steps).step) : -1;
-    let step = own[Math.min(lastI + 1, own.length - 1)];
+    let step = have.has('lost') ? 'lost' : own[Math.min(lastI + 1, own.length - 1)];
+    const offer = () => own.concat(have.has('lost') || canLose(have) ? 'lost' : []);
     const seg = el('div', { class: 'netcks steps1', role: 'radiogroup', 'aria-label': T.stepL }), body = el('div', { class: 'form' }), err = el('div', { class: 'err' });
     const inp = (id, a) => el('input', Object.assign({ class: 'inp', id, autocomplete: 'off', spellcheck: 'false' }, a));
     const link = inp('pg-link', { maxlength: 300, placeholder: 'https://' }), number = inp('pg-num', { maxlength: 40, class: 'inp mono' }), weight = inp('pg-w', { inputmode: 'decimal', placeholder: '0.8' }), note = inp('pg-note', { maxlength: 200 });
@@ -331,7 +336,7 @@
     } }, T.back);
     const fail_ = m => { err.textContent = m; err.classList.add('on'); };
     function draw() {
-      seg.replaceChildren(...own.map(s => el('label', { class: 'netck' + (have.has(s) ? ' did' : '') }, el('input', { type: 'radio', name: 'pg-step', value: s, checked: s === step, onchange: () => { step = s; draw(); } }), T.step[s], have.has(s) ? icon('check', 13) : null)));
+      seg.replaceChildren(...offer().map(s => el('label', { class: 'netck' + (have.has(s) ? ' did' : '') }, el('input', { type: 'radio', name: 'pg-step', value: s, checked: s === step, onchange: () => { step = s; draw(); } }), T.step[s], have.has(s) ? icon('check', 13) : null)));
       const h = have.get(step) || {}, ships = step === 'shipped' || step === 'sent';
       link.value = h.link || ''; number.value = h.number || ''; note.value = h.note || ''; weight.value = h.weight ? String(h.weight / 1000) : '';
       undo.hidden = !have.has(step) || (step === 'stored' && !!o.parcel); err.classList.remove('on');
@@ -339,7 +344,7 @@
         step === 'stored' ? [el('label', { for: 'pg-w' }, T.wL), weight] : null,
         ships ? [el('label', { for: 'pg-link' }, T.linkL), link, el('label', { for: 'pg-num' }, T.numL), number] : null,
         el('label', { for: 'pg-note' }, T.noteL), note,
-        step === 'checked' ? el('p', { class: 'hint' }, T.photos) : step === 'received' ? el('p', { class: 'hint' }, T.claim) : null, err].flat().filter(Boolean));
+        step === 'checked' ? el('p', { class: 'hint' }, T.photos) : step === 'received' ? el('p', { class: 'hint' }, T.claim) : step === 'lost' ? el('p', { class: 'hint' }, T.lostS) : null, err].flat().filter(Boolean));
     }
     const go = el('button', { type: 'button', class: 'btn primary', id: 'pg-save', onclick: async () => {
       err.classList.remove('on');

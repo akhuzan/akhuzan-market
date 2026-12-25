@@ -359,10 +359,10 @@ fn tools() -> Value {
         },
         {
             "name": "report_progress",
-            "description": "Needs --token-file. For buying agents: report one step of an order; the buyer is reminded the first time. Steps by what the order covers: inside China ordered, shipped, received; one price abroad ordered, stored, checked, sent, customs, received; goods order ordered, stored, checked; freight order sent, customs, received (they show on every goods order in the parcel). Reporting a step again corrects it. It moves no money: delivery is still submitted in Eravon.",
+            "description": "Needs --token-file. For buying agents: report one step of an order; the buyer is reminded the first time. Steps by what the order covers: inside China ordered, shipped, received; one price abroad ordered, stored, checked, sent, customs, received; goods order ordered, stored, checked; freight order sent, customs, received (they show on every goods order in the parcel). A parcel that was sent and will not arrive: lost, in the place of received; then refund the orders in it in Eravon. Reporting a step again corrects it. It moves no money: delivery is still submitted in Eravon.",
             "inputSchema": {"type": "object", "additionalProperties": false, "required": ["chain", "order", "step"], "properties": {
                 "chain": {"type": "integer"}, "order": {"type": "string", "description": "The order's address."},
-                "step": {"type": "string", "enum": ["ordered", "shipped", "stored", "checked", "sent", "customs", "received"]},
+                "step": {"type": "string", "enum": ["ordered", "shipped", "stored", "checked", "sent", "customs", "received", "lost"]},
                 "link": {"type": "string", "description": "A page where the parcel can be followed."},
                 "number": {"type": "string", "description": "The tracking number."},
                 "note": {"type": "string", "description": "At most 200 characters."},

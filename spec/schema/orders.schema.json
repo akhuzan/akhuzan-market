@@ -421,7 +421,8 @@
                     "checked",
                     "sent",
                     "customs",
-                    "received"
+                    "received",
+                    "lost"
                   ]
                 },
                 "at": {

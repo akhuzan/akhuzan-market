@@ -257,6 +257,8 @@ a.row:hover{background:var(--bg2)}
 .inp,.sel,.ta{width:100%;border:1px solid var(--line2);border-radius:var(--r-s);background:var(--bg);color:var(--ink);font:inherit;padding:10px 14px;outline:none;transition:border-color .15s,box-shadow .15s}
 .inp:focus,.sel:focus,.ta:focus{border-color:var(--accent-line);box-shadow:0 0 0 4px var(--accent-soft)}
 .inp.sm,.sel.sm{height:34px;padding:0 12px;font-size:13.5px;border-radius:var(--r-m)}
+.sel{text-overflow:ellipsis}
+.inp[type=date]{height:46px}
 .sel{-webkit-appearance:none;appearance:none;padding-right:34px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238d9191' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;background-size:16px}
 .sel.sm{padding-right:30px;background-position:right 8px center}
 /* 可搜的选择器：按钮长得同下拉框，展开是一个搜索框加列表 */
@@ -1558,6 +1560,8 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 .btrack li.on b{color:var(--ink)}
 .btrack li.cur i{background:var(--accent-line);color:#fff;--node:var(--accent-line);box-shadow:0 0 0 5px var(--accent-soft)}
 .btrack li.cur b{color:var(--accent-ink);font-weight:600}
+.btrack li.bad i{background:var(--red);--node:var(--red);box-shadow:0 0 0 5px color-mix(in srgb,var(--red) 12%,transparent)}
+.btrack li.bad b{color:var(--red)}
 .btrack li.cur+li::before{background:linear-gradient(90deg,var(--accent-line),var(--line2) 70%)}
 .btrack .tnow{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 16px;margin-top:16px;padding-top:14px;border-top:1px dashed var(--line2);font-size:13.5px;color:var(--ink2)}
 .btrack .said{min-width:0;overflow-wrap:anywhere}
