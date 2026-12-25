@@ -1,0 +1,67 @@
+# The rehearsal site: the ordinary market on test networks, apart from the live one in
+# everything it keeps (spec §十五). deploy/rehearsal/install.sh puts it in place; guild,
+# board_from and logic_from are rewritten by the campaign-site command.
+listen = "127.0.0.1:8770"
+client_ip_header = "CF-Connecting-IP"
+data_dir = "/var/lib/akhuzan-market-campaign"
+web_dir = "/usr/local/share/akhuzan-market-campaign/web"
+site_origin = "https://campaign.akhuzanmarket.xyz"
+secret = "env:AKHUZAN_CAMPAIGN_SECRET"
+trading = true
+buyer_proofs = true
+eravon_login = true
+
+# No scheduled backup: nothing here is meant to last.
+[backup]
+every_hours = 0
+
+[rehearsal]
+token = "env:AKHUZAN_CAMPAIGN_TOKEN"
+# How long before the confirmation window ends the buyer is told, and before an item
+# expires its shop is told, in seconds.
+confirm_due_secs = 300
+expiry_due_secs = [300, 1200]
+
+[guild]
+address = "0x86d87a330940576b3d33e09add32542412b45931"
+name = "演练行会"
+name_en = "Rehearsal Guild"
+
+[chains.sepolia]
+id = 11155111
+name = "Sepolia"
+name_zh = "Sepolia"
+short = "Sepolia"
+short_zh = "Sepolia"
+explorer = "https://sepolia.etherscan.io"
+logs = ["http://127.0.0.1:8545/sepolia"]
+rpc = ["https://ethereum-sepolia-rpc.publicnode.com", "https://gateway.tenderly.co/public/sepolia"]
+browser_rpc = ["https://ethereum-sepolia-rpc.publicnode.com"]
+board_from = 1
+logic_from = 1
+
+[chains.op-sepolia]
+id = 11155420
+name = "OP Sepolia"
+name_zh = "OP Sepolia"
+short = "OP Sepolia"
+short_zh = "OP Sepolia"
+explorer = "https://sepolia-optimism.etherscan.io"
+logs = ["http://127.0.0.1:8545/op-sepolia"]
+rpc = ["https://sepolia.optimism.io", "https://optimism-sepolia-rpc.publicnode.com"]
+browser_rpc = ["https://optimism-sepolia-rpc.publicnode.com"]
+board_from = 1
+logic_from = 1
+
+[chains.base-sepolia]
+id = 84532
+name = "Base Sepolia"
+name_zh = "Base Sepolia"
+short = "Base Sepolia"
+short_zh = "Base Sepolia"
+explorer = "https://sepolia.basescan.org"
+logs = ["http://127.0.0.1:8545/base-sepolia"]
+rpc = ["https://sepolia.base.org", "https://base-sepolia-rpc.publicnode.com"]
+browser_rpc = ["https://base-sepolia-rpc.publicnode.com"]
+board_from = 1
+logic_from = 1

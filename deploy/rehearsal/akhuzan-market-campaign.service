@@ -1,0 +1,32 @@
+[Unit]
+Description=akhuzan-market rehearsal site (test networks only)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=akhuzan-market-campaign
+Group=akhuzan-market-campaign
+EnvironmentFile=/etc/akhuzan-market-campaign/akhuzan-market-campaign.env
+ExecStart=/usr/local/share/akhuzan-market-campaign/akhuzan-market --config /etc/akhuzan-market-campaign/config.toml run
+Restart=always
+RestartSec=5
+LimitNOFILE=65536
+UMask=0077
+MemoryMax=1G
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+ReadWritePaths=/var/lib/akhuzan-market-campaign
+# The live site's data and secrets are not visible from here.
+InaccessiblePaths=-/var/lib/akhuzan-market -/etc/akhuzan-market -/var/lib/akhuzan-market-preview -/etc/akhuzan-market-preview
+
+[Install]
+WantedBy=multi-user.target

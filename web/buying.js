@@ -18,7 +18,7 @@
     sum: v => `Items total about ¥${v}`, estGoods: 'Items and markup', estFreight: 'Freight', about: v => `about ¥${v}`, aboutU: v => `about ${v} USDC`, noRate: 'Not listed', over: 'Above this agent’s cap',
     declined: 'The agent turned this request down', declineBtn: 'Turn down', declineT: 'Turn this request down', declinePh: 'Reason (optional)', declineGo: 'Turn down', declineWhy: ['Not available', 'Not within what I take', 'Cannot be sent to the destination'], declinedTag: 'Turned down', declinedOk: 'Turned down',
     weighed: w => `Weighed in at ${w}`, quotedN: n => n > 1 ? `Quoted · ${n}` : 'Quoted', toQuote: 'To be quoted', andMore: n => ` and ${n - 1} more`,
-    step: { packed: 'Packed', quoted: 'Freight quoted', paid: 'Freight paid', ordered: 'Ordered', shipped: 'Shipped', stored: 'In warehouse', checked: 'Checked', sent: 'Sent', customs: 'Customs', received: 'Delivered' }, noStep: 'Waiting for the agent to order', byAgent: 'Progress is reported by the agent',
+    step: { packed: 'Packed', quoted: 'Freight quoted', paid: 'Freight paid', ordered: 'Ordered', shipped: 'Shipped', stored: 'In warehouse', checked: 'Checked', sent: 'Sent', customs: 'Customs', received: 'Delivered', bought: 'Paid', opened: 'Case open', handed: 'Delivered', done: 'Confirmed' }, bySeller: 'Shipping is reported by the seller', proveHint: 'Verify this buyer address to see the waybill number.', proveGo: 'Verify', noStep: 'Waiting for the agent to order', byAgent: 'Progress is reported by the agent',
     follow: 'Track parcel', upd: 'Update progress', updT: 'Update progress', stepL: 'Step', linkL: 'Tracking link (optional)', numL: 'Tracking number (optional)', wL: 'Weight (kg)', noteL: 'Note (optional)', back: 'Take back this step', eLink: 'The link is invalid. Please paste one that starts with http or https.', eNum: 'The number is invalid. Please use letters and digits.', eW: 'The weight is invalid. Please enter kilograms with at most three decimals.', eSave: 'Not saved. Please try again later.',
     photos: 'Please send inspection photos in the order’s case messages in Eravon.', claim: 'Once delivered, please submit delivery in Eravon.', saved: 'Progress updated', backOk: 'Step taken back',
     orders: 'Orders', parcels: 'Parcels', myT: 'My parcels', sT: 'Parcels', needLogin: 'Sign in to see the progress of your buying orders.',
@@ -48,7 +48,7 @@
     sum: v => `商品合计约 ${v} 元`, estGoods: '商品与加价', estFreight: '国际运费', about: v => `约 ${v} 元`, aboutU: v => `约 ${v} USDC`, noRate: '未列', over: '超出该代购每单上限',
     declined: '代购未接这次请求', declineBtn: '不接', declineT: '不接这次请求', declinePh: '原因（选填）', declineGo: '不接', declineWhy: ['暂时买不到', '不在接单范围', '无法寄往目的地'], declinedTag: '未接', declinedOk: '已告知买家',
     weighed: w => `入库重量 ${w}`, quotedN: n => n > 1 ? `已报价 ${n} 张` : '已报价', toQuote: '待报价', andMore: n => ` 等 ${n} 件`,
-    step: { packed: '已合箱', quoted: '已报运费', paid: '已付运费', ordered: '已下单', shipped: '已发货', stored: '已入库', checked: '已验货', sent: '已寄出', customs: '清关中', received: '已签收' }, noStep: '等待代购下单', byAgent: '进度由代购填写',
+    step: { packed: '已合箱', quoted: '已报运费', paid: '已付运费', ordered: '已下单', shipped: '已发货', stored: '已入库', checked: '已验货', sent: '已寄出', customs: '清关中', received: '已签收', bought: '已付款', opened: '已开案', handed: '已交付', done: '已确认' }, bySeller: '发货与签收由卖家填写', proveHint: '验证这个买家地址后可查看运单号。', proveGo: '去验证', noStep: '等待代购下单', byAgent: '进度由代购填写',
     follow: '查物流', upd: '更新进度', updT: '更新进度', stepL: '进度', linkL: '物流查询链接（选填）', numL: '运单号（选填）', wL: '重量（千克）', noteL: '备注（选填）', back: '撤回这一步', eLink: '链接无效。请粘贴以 http 或 https 开头的链接。', eNum: '运单号无效。请填写字母与数字。', eW: '重量无效。请填写以千克计、至多三位小数的数值。', eSave: '保存失败。请稍后重试。',
     photos: '验货照片请在 Eravon 的案内消息中发送。', claim: '签收后，请在 Eravon 中提交交付。', saved: '已更新', backOk: '已撤回',
     orders: '订单', parcels: '包裹', myT: '我的包裹', sT: '包裹', needLogin: '登录后查看代购订单的进度。',
@@ -265,9 +265,9 @@
   }
 
   /* ---------- 进行中的代购订单：一个账号两边的都在一份答复里，页面看得见时每 4 秒跟一次 ---------- */
-  const KIND = { home: ['ordered', 'shipped', 'received'], all: ['ordered', 'stored', 'checked', 'sent', 'customs', 'received'], goods: ['ordered', 'stored', 'checked', 'sent', 'customs', 'received'], freight: ['sent', 'customs', 'received'] };
+  const KIND = { own: ['shipped', 'received'], digital: [], home: ['ordered', 'shipped', 'received'], all: ['ordered', 'stored', 'checked', 'sent', 'customs', 'received'], goods: ['ordered', 'stored', 'checked', 'sent', 'customs', 'received'], freight: ['sent', 'customs', 'received'] };
   /* 自己能报的几步：货款单的后三步由运费单带 */
-  const OWN = { home: KIND.home, all: KIND.all, goods: ['ordered', 'stored', 'checked'], freight: KIND.freight };
+  const OWN = { own: KIND.own, home: KIND.home, all: KIND.all, goods: ['ordered', 'stored', 'checked'], freight: KIND.freight };
   function buying(onData) {
     let data = null;
     const role = ZONE === 'seller' ? 'seller' : 'buyer';
@@ -286,13 +286,13 @@
   }
   const lastStep = steps => steps.length ? steps[steps.length - 1] : null;
   /* 进度：一步一个图标，走过的连成实线，此刻这一步实心；图标下是名称与日期。下面一栏是最近一步的备注，右边是运单号与查物流 */
-  const SIGN = { ordered: 'bag', shipped: 'truck', stored: 'depot', checked: 'inspect', packed: 'box', quoted: 'orders', paid: 'coin', sent: 'plane', customs: 'pass', received: 'homeok' };
-  function drawTrack(all, steps, idle) {
+  const SIGN = { ordered: 'bag', shipped: 'truck', stored: 'depot', checked: 'inspect', packed: 'box', quoted: 'orders', paid: 'coin', sent: 'plane', customs: 'pass', received: 'homeok', bought: 'coin', opened: 'shield', handed: 'chat', done: 'check' };
+  function drawTrack(all, steps, idle, by) {
     const at = new Map(steps.map(s => [s.step, s])), last = lastStep(steps), li = last ? all.indexOf(last.step) : -1, from = [...steps].reverse().find(s => s.link || s.number);
     const said = last ? [last.weight ? T.weighed(kg(last.weight)) : null, last.note].filter(Boolean).join(S.sep) : '';
-    return el('div', { class: 'btrack', role: 'group', 'aria-label': last ? T.step[last.step] : idle, title: T.byAgent },
-      el('ol', {}, all.map((s, i) => el('li', { class: i < li ? 'on' : i === li ? 'on cur' : '' }, el('i', { 'aria-hidden': 'true', html: ICON[SIGN[s]] }), el('b', {}, T.step[s]), el('small', { title: at.has(s) ? fmtTime(at.get(s).at) : null }, at.has(s) ? fmtTime(at.get(s).at).slice(5, 10) : '')))),
-      !last || said || from ? el('div', { class: 'tnow' }, el('span', { class: 'said' }, last ? said || fmtTime(last.at) : idle),
+    return el('div', { class: 'btrack', role: 'group', 'aria-label': last ? T.step[last.step] : idle, title: by || T.byAgent },
+      el('ol', {}, all.map((s, i) => el('li', { class: i < li ? 'on' : i === li ? 'on cur' : '' }, el('i', { 'aria-hidden': 'true', html: ICON[SIGN[s]] }), el('b', {}, T.step[s]), el('small', { title: at.has(s) && at.get(s).at ? fmtTime(at.get(s).at) : null }, at.has(s) && at.get(s).at ? fmtTime(at.get(s).at).slice(5, 10) : '')))),
+      !last || said || from ? el('div', { class: 'tnow' }, el('span', { class: 'said' }, last ? said || (last.at ? fmtTime(last.at) : '') : idle),
         from ? el('span', { class: 'ship' }, from.number ? el('button', { type: 'button', class: 'waybill mono', title: S.copy, 'aria-label': `${S.copy} ${from.number}`, onclick: () => copyText(from.number).then(ok => ok && toast(S.copied)) }, from.number, icon('copy', 13)) : null,
           from.link ? el('a', { class: 'btn sm', href: from.link, target: '_blank', rel: 'noopener noreferrer nofollow' }, T.follow, icon('ext', 12)) : null) : null) : null);
   }
@@ -305,6 +305,18 @@
   function track(o, d) {
     const p = o.kind === 'freight' && d.parcels.find(x => x.number === o.ship.parcel);
     return p ? parcelTrack(p, d) : drawTrack(KIND[o.kind], stepsOf(o, d), T.noStep);
+  }
+  /* 自有商品的进度：付款、开案、交付与确认从链上读，发货与签收由卖家填。
+     more 是登录后读到的整份（带运单号）；没有时只有各步的日期 */
+  const shipsOwn = k => k === 'own';
+  function ownTrack(o, digital, more) {
+    const at = k => (o.events.find(e => e.k === k) || {}).at, open = at('opened'), steps = [], said = (more || o).steps || [];
+    steps.push({ step: 'bought', at: at('paid') || open || null });
+    if (open) steps.push({ step: 'opened', at: open });
+    if (digital) { if (at('delivered')) steps.push({ step: 'handed', at: at('delivered') }); }
+    else said.forEach(s => steps.push(s));
+    if (o.status === 'closed' && o.outcome === 'released') steps.push({ step: 'done', at: at('confirmed') || at('closed') });
+    return drawTrack(digital ? ['bought', 'opened', 'handed', 'done'] : ['bought', 'opened', 'shipped', 'received', 'done'], steps, '', T.bySeller);
   }
   /* 代购更新一步：选进度，填物流链接、运单号、重量或备注。报过的一步再存一次是改它；撤回在左下角 */
   function openUpdate(o, d, done) {
@@ -514,6 +526,6 @@
     return el('label', { class: 'switch sm' }, inp, el('span', { class: 'knob', 'aria-hidden': 'true' }), on ? T.taking : T.paused);
   }
 
-  A.bu = { T, kg, yuan, cents, usdc, cost, MONEY, feeText, feeOf, markup, ratesFor, rateLine, bansFor, banLink, prof, serviceView, ethNote, shotThumb, reqLinks, reqItems, itemWords, openDecline, buying, keyOf, freightOf, stepsOf, lastStep, track, openUpdate, buyAgain, tabs, quoteFreight, termsForm, pauseSwitch };
+  A.bu = { T, ownTrack, shipsOwn, kg, yuan, cents, usdc, cost, MONEY, feeText, feeOf, markup, ratesFor, rateLine, bansFor, banLink, prof, serviceView, ethNote, shotThumb, reqLinks, reqItems, itemWords, openDecline, buying, keyOf, freightOf, stepsOf, lastStep, track, openUpdate, buyAgain, tabs, quoteFreight, termsForm, pauseSwitch };
   A.pages = Object.assign(A.pages || {}, { request: pageRequest, parcels: pageParcels });
 })();

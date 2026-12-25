@@ -93,6 +93,18 @@ pub struct Market {
     /// Wakes the publisher: a round finished, a profile or a picture changed.
     pub poke: Notify,
     sample: Option<Sample>,
+    /// How each background reading last went: (chain, what) to the time and the error, if any.
+    /// Shown by a rehearsal site only.
+    health: Mutex<BTreeMap<(u64, &'static str), Said>>,
+}
+
+/// The last time a background task tried, the last time it worked, and its last error.
+#[derive(Clone, Debug, Default)]
+pub struct Said {
+    pub at: i64,
+    pub ok_at: Option<i64>,
+    pub error: Option<String>,
+    pub error_at: Option<i64>,
 }
 
 impl Market {
@@ -123,6 +135,7 @@ impl Market {
             reliving: tokio::sync::Mutex::new(()),
             poke: Notify::new(),
             sample,
+            health: Mutex::new(BTreeMap::new()),
         })
     }
 
@@ -144,6 +157,22 @@ impl Market {
 
     fn tips(&self) -> BTreeMap<u64, Arc<Tip>> {
         self.tips.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    /// Note how a background task went.
+    pub fn said(&self, chain: u64, what: &'static str, error: Option<String>) {
+        let now = db::now();
+        let mut m = self.health.lock().unwrap_or_else(|e| e.into_inner());
+        let s = m.entry((chain, what)).or_default();
+        s.at = now;
+        match error {
+            None => s.ok_at = Some(now),
+            Some(e) => (s.error, s.error_at) = (Some(e), Some(now)),
+        }
+    }
+
+    pub fn told(&self) -> BTreeMap<(u64, &'static str), Said> {
+        self.health.lock().unwrap_or_else(|e| e.into_inner()).clone()
     }
 
     /// Ask the publisher to run now (no-op in sample mode, where nothing is derived).
@@ -236,8 +265,12 @@ async fn follow(app: Arc<App>, f: &mut Follower) {
                     "indexed"
                 );
                 app.market.changed();
+                app.market.said(f.chain.id, "blocks", None);
             }
-            Err(e) => tracing::warn!(chain = f.chain.id, "index round failed: {e:#}"),
+            Err(e) => {
+                tracing::warn!(chain = f.chain.id, "index round failed: {e:#}");
+                app.market.said(f.chain.id, "blocks", Some(format!("{e:#}")));
+            }
         }
         tokio::time::sleep(every).await;
     }
@@ -253,6 +286,7 @@ async fn tip_follow(app: Arc<App>, chain: Chain, net: Arc<Net>) {
         tokio::time::sleep(every).await;
         match tip_once(&app, &chain, &net, &mut times, &mut code).await {
             Ok(changed) => {
+                app.market.said(chain.id, "tip", None);
                 if failing {
                     tracing::info!(chain = chain.id, "reading the blocks above the settled head again");
                     failing = false;
@@ -269,7 +303,7 @@ async fn tip_follow(app: Arc<App>, chain: Chain, net: Arc<Net>) {
                 );
                 failing = true;
             }
-            Err(_) => {}
+            Err(e) => app.market.said(chain.id, "tip", Some(format!("{e:#}"))),
         }
     }
 }
@@ -460,6 +494,11 @@ pub async fn pass(app: &Arc<App>, disk: &mut Disk, state: &mut Readings) -> Resu
                     st.execute(params![r.key, r.seller, r.item, r.status, r.codes.join(","), r.note, r.at])?;
                 }
                 sync_items(&tx, &s)?;
+            }
+            // On a rehearsal site with the switch on, what waits passes now; the next pass shows it.
+            let passed = crate::rehearsal::pass_waiting(&a, &tx)?;
+            if passed > 0 {
+                a.market.changed();
             }
             let told = crate::notify::from_snapshot(&a, &tx, &s, db::now())?;
             if told > 0 {
@@ -736,7 +775,7 @@ async fn start_sample(app: &Arc<App>, s: &Sample) -> Result<()> {
 async fn config(State(app): State<Arc<App>>) -> Json<Value> {
     let rpc: Map<String, Value> = app.cfg.chains.iter().map(|c| (c.id.to_string(), json!(c.browser_rpc))).collect();
     Json(
-        json!({"siteOrigin": app.cfg.site_origin, "sample": app.cfg.sample, "trading": app.cfg.trading, "buyerProofs": app.cfg.buyer_proofs && !app.cfg.sample, "eravonLogin": app.cfg.eravon_login && !app.cfg.sample, "previewUrl": app.cfg.preview_url, "transcriptSigner": app.signer.address, "rpc": rpc}),
+        json!({"siteOrigin": app.cfg.site_origin, "sample": app.cfg.sample, "trading": app.cfg.trading, "buyerProofs": app.cfg.buyer_proofs && !app.cfg.sample, "eravonLogin": app.cfg.eravon_login && !app.cfg.sample, "previewUrl": app.cfg.preview_url, "transcriptSigner": app.signer.address, "rehearsal": app.cfg.rehearsal.is_some(), "rpc": rpc}),
     )
 }
 

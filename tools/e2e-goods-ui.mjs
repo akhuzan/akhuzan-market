@@ -87,6 +87,25 @@ try {
   await A.shot('s5-edit'); const l2 = keep(await A.packs(), 'edited'); ok(/item [a-z0-9]{10}\n/.exec(l2[0].description)[0] === /item [a-z0-9]{10}\n/.exec(l1[0].description)[0] && l2[2].price === '25' && /limit 5\n/.test(l2[2].description) && l2[2].maxOrders === 4, '商品号不变；限单数是已卖一件加还能卖四件');
   l2.forEach(d => chain.publish(d)); await catalog('新价', `it.find(i => i.id === ${J(id)}).price === '25'`); ok(!pending().length, '没有新的待审'); await A.has('.pubwatch', '已上架', 25);
 
+  step('普通订单的进度：付款与开案从链上读，发货由卖家填；没验证地址的只看得到日期');
+  await A.go('/seller-orders.html', `!!document.querySelector('[data-upd]')`); await A.has('#seller', '已开案'); await A.shot('o1-seller-orders'); await A.click('[data-upd]'); await A.shot('o2-update');
+  await A.set({ '#pg-link': 'https://www.sf-express.com/chn/sc/waybill/SF1234567890', '#pg-num': 'SF1234567890' }); await A.click('#pg-save'); await A.has('.btrack', 'SF1234567890', 20); await A.shot('o1-seller-orders', 375, 760);
+  await B.go('/orders.html', `!!document.querySelector('.addin input')`); await B.set({ '.addin input': '0x' + 'b2'.repeat(20) }); await B.click('.addin .btn'); await B.has('.btrack', '已发货', 20); ok(!(await B.text('.olist')).includes('SF1234567890'), '没验证这个地址的看不到运单号'); await B.has('.prove', '验证这个买家地址后可查看运单号');
+  await B.shot('o3-orders'); await B.shot('o3-orders', 375, 760);
+
+  step('咨询里单独报价：两双寄浙江，一口价，只有这位买家看得到');
+  const conv = (await B.api('POST', '/conversations', { item: id })).body.id; await B.api('POST', `/conversations/${conv}/messages`, { text: '要两双米白 41，能便宜些吗？' });
+  await A.go('/seller-messages.html#c=' + conv, `!!document.querySelector('#offer')`); await A.click('#offer'); await A.until('报价面板', `!!document.querySelector('#of-go')`); await A.click('#of-go'); await A.has('.sheet .err.on', '请选择规格');
+  await A.set({ '#of-opt0': '米白', '#of-opt1': '41', '#of-qty': '2' }); await A.click('#of-place'); await A.ev(`document.querySelector('.pickpop:not([hidden]) .pickrow[data-v="CN-ZJ"]').click()`);
+  ok(await A.ev(`document.querySelector('#of-total').value`) === '50', '先按单价算出 50'); await A.set({ '#of-total': '46', '#of-note': '两双同寄' }); await A.shot('q1-offer'); await A.shot('q1-offer', 375, 760);
+  const [od] = keep(await A.packs(1, '#of-go'), 'offer'); ok(od.name === '帆布鞋 · 米白 / 41 × 2' && od.price === '46' && od.maxOrders === 1 && /serves CN-ZJ\nlimit 1\nquote [0-9a-f]{20}\n/.test(od.description), '包里一份草稿，写着报价编号');
+  await A.has('.sheet', '请在 Eravon 中导入并发布'); chain.publish(od); await A.has('.sheet .pubwatch', '买家可在会话里付款', 25); await A.shot('q2-offer-done');
+  await B.go('/messages.html#c=' + conv, `!!document.querySelector('.reqcard.offer')`); await B.has('.quote', '帆布鞋 · 米白 / 41 × 2', 20); await B.has('.quote', '付款'); await B.shot('q3-buyer'); await B.shot('q3-buyer', 375, 760);
+  ok(await B.ev(`fetch('/data/catalog.json').then(r => r.json()).then(c => !c.items.some(i => i.title.includes('× 2')))`), '不进目录');
+
+  step('提醒内容：四样各有开关');
+  await A.go('/me.html#notify', `!!document.querySelector('#nt-kinds input')`); await A.click('[data-kind=restock]'); await A.until('存好', `fetch('/api/me/notify', { headers: { authorization: 'Bearer ' + JSON.parse(localStorage.getItem('am.session')) } }).then(r => r.json()).then(v => v.off.join() === 'restock')`); await A.shot('n1-notify'); await A.shot('n1-notify', 375, 760);
+
   step('按规格改库存');
   await A.go('/seller.html', `!!document.querySelector('.goodsr')`); await A.click('[data-stock]'); ok(await A.ev(`document.querySelectorAll('.stkrows label').length`) === 3, '三种规格各一格'); await A.shot('s6-stock');
   await A.set({ '#st-left-1\\.1': '0' }); await A.click('#st-ok'); await A.click('#st-save'); await A.until('存好', `!document.querySelector('.sheet')`); await A.until('stock.json', `fetch('/data/stock.json', { cache: 'no-store' }).then(r => r.json()).then(s => s.stock[${J(id + '#1.1')}] && s.stock[${J(id + '#1.1')}].left === 0)`);
@@ -104,11 +123,14 @@ try {
 
   step('数字商品：写明收到什么，按小时交付，没有收货地');
   await A.go('/sell.html', `!!document.querySelector('#fw-variants')`); await A.ev(`document.querySelector('input[name=how][value=digital]').click()`); ok(await A.ev(`document.querySelector('#f-freightslot').hidden && document.querySelector('#fw-from').hidden && !document.querySelector('#fw-digital').hidden`), '不问发货地与运费');
-  await A.addImages(['#345678']); await A.set({ '#f-name': '水彩笔刷', '#f-cat': 'digital/design', '#f-desc': '三组水彩笔刷。', '#f-price': '9', '#f-dd': '6' }); await A.click('#dl'); await A.has('[data-for=what]', '请写明买家会收到什么');
+  await A.addImages(['#345678']); await A.set({ '#f-name': '水彩笔刷', '#f-cat': 'digital/templates', '#f-desc': '三组水彩笔刷。', '#f-price': '9', '#f-dd': '6' }); await A.click('#dl'); await A.has('[data-for=what]', '请写明买家会收到什么');
   await A.set({ '#f-what': '3 组笔刷，共 48 支', '#f-form': 'ABR、ZIP', '#f-lic': '可商用，不得转售' }); await A.shot('s7-digital'); await A.shot('s7-digital', 375, 760);
   const [d5] = keep(await A.packs(), 'digital'); ok(d5.t1h === '6' && d5.t1 === '0' && d5.deliveryNote.startsWith('内容：3 组笔刷') && !d5.deliveryNote.includes('退货') && d5.deliveryNote.includes('保修一年') && /delivery digital\n/.test(d5.description), '六小时内交付；只带条款里自己写的那段');
   chain.publish(d5); await A.has('.pubwatch', '核对无误', 25); const id3 = await A.until('第三件', `fetch('/api/seller/${SELLER}/listings').then(r => r.json()).then(l => (l.find(x => x.title === '水彩笔刷') || {}).item)`); await pass(id3); await catalog('第三件进目录', `it.some(i => i.id === ${J(id3)})`);
   await B.go('/item.html?id=' + id3, `!!document.querySelector('.payslot a')`); ok(!(await B.text('.info')).includes('寄往') && (await B.text('.info')).includes('6 小时'), '商品页写 6 小时交付，不问收货地'); await B.shot('b3-digital');
+
+  await B.ev(`localStorage.setItem('am.paying', JSON.stringify({ item: ${J(id3)}, count: 1, price: '9' }))`); const t = await B.ev(`AM.payToken()`); await B.go(`/paid.html?id=${id3}&t=${t}&eravon_status=paid&eravon_chain=8453&eravon_order=0x${'e1'.repeat(20)}`, `!!document.querySelector('#digstep')`); await B.has('#digstep', '在 Eravon 消息中收取'); await B.shot('b4-paid');
+  await A.go('/seller.html', `!!document.querySelector('[data-auto]')`); await A.click('[data-auto]'); await A.has('.sheet', 'seller-message-send-file'); await A.shot('s8-auto');
 
   step('英文与窄屏');
   await B.go('/en/item.html?id=' + id, `!!document.querySelector('#choose')`); await B.has('.payslot', 'Choose a variant'); await A.go('/en/sell.html?edit=' + id, `document.querySelectorAll('#drop .thumb').length === 2`); await A.has('#f-again', 'No new review'); await A.shot('e1-sell-en', 375, 760);

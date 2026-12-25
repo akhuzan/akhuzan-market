@@ -11,11 +11,11 @@
     frT: 'Shipping', to: 'Ships to', postage: 'Freight', postagePh: '0 for free', addTier: 'Add a freight tier', other: 'Other places', otherNo: 'Not shipped', otherAsk: 'Ask first', mainland: 'Mainland China', every: 'Everywhere else', addPlace: 'Add places', find: 'Search', noPlace: 'No results', placeN: (l, n) => `${l} and ${n} more`,
     eServe: 'Choose at least one place for each tier.', eTwice: p => `${p} is in two tiers.`, ePost: 'Enter the freight of each tier with at most two decimals; 0 for free.',
     free: 'Free shipping', incl: v => `Includes ${v} USDC freight`, ships: 'Ships to', pickPlace: 'Choose where to ship', pickOpt: 'Choose a variant', notThere: 'Not shipped there', askThere: 'Ask about shipping there', from: 'from', choose: 'Choose variant',
-    tHead: '[Shop terms]', t: 'Shop terms', tSet: 'Set shop terms', tEdit: 'Edit', tNone: 'No shop terms yet.', tHint: 'Added to the terms of every item you publish. A change applies to items published afterwards.', tInto: 'Added to this item’s terms',
+    t: 'Shop terms', tSet: 'Set shop terms', tEdit: 'Edit', tNone: 'No shop terms yet.', tHint: 'Added to the terms of every item you publish. A change applies to items published afterwards.', tInto: 'Added to this item’s terms',
     days: 'Returns without a reason', daysU: 'days', days0: '0 for none', wFreight: 'Return freight, no reason', wFault: 'Return freight, not as described', who: { buyer: 'Buyer pays', seller: 'Seller pays' }, keep: 'No need to send back below', keepPh: 'Optional', words: 'Other terms', wordsPh: 'Warranty, invoices, what cannot be returned', tClear: 'Remove shop terms',
     eDays: 'Days are 0 to 90.', eKeep: 'Enter an amount in USDC with at most two decimals.',
-    lDays: (d, w) => d ? `Returns: accepted without a reason within ${d} days of delivery. ${w === 'buyer' ? 'The buyer' : 'The seller'} pays the return freight.` : 'Returns: not accepted without a reason.', lFault: w => `Goods not as described: refunded after the buyer sends them back. ${w === 'buyer' ? 'The buyer' : 'The seller'} pays the return freight.`, lKeep: k => `Goods priced below ${k} USDC need not be sent back.`, lAddr: 'The return address is given in case messages.',
-    dT: 'What the buyer receives', dWhat: 'Contents', dWhatPh: '120-page e-book, 3 brush packs', dForm: 'Format', dFormPh: 'PDF, ZIP', dLic: 'Licence', dLicPh: 'Personal use. No resale.', dK: ['Contents: ', 'Format: ', 'Licence: '], eWhat: 'Describe what the buyer receives.', hour: 'hours', dayU: 'days',
+    
+    dT: 'What the buyer receives', dWhat: 'Contents', dWhatPh: '120-page e-book, 3 brush packs', dForm: 'Format', dFormPh: 'PDF, ZIP', dLic: 'Licence', dLicPh: 'Personal use. No resale.', eWhat: 'Describe what the buyer receives.', hour: 'hours', dayU: 'days',
     kindT: 'Type', phys: 'Physical goods', dig: 'Digital goods', physS: 'Shipped to the buyer', digS: 'Sent in Eravon messages',
   } : {
     optT: '规格', addOpt: '添加规格', optName: '规格名', optNamePh: ['颜色', '尺码'], optVal: '添加选项', optValPh: ['黑色', '41'], rmOpt: '删除规格', rmVal: v => `删除${v}`,
@@ -24,13 +24,15 @@
     frT: '寄送', to: '寄往', postage: '运费', postagePh: '0 为包邮', addTier: '添加一档运费', other: '其他地区', otherNo: '不寄', otherAsk: '先询价', mainland: '中国大陆', every: '其余所有地区', addPlace: '添加地区', find: '搜索', noPlace: '没有结果', placeN: (l, n) => `${l}等 ${n} 处`,
     eServe: '请为每一档选择寄往的地区。', eTwice: p => `${p}出现在两档里。`, ePost: '请填写每一档的运费，最多两位小数；包邮填 0。',
     free: '包邮', incl: v => `含运费 ${v} USDC`, ships: '寄往', pickPlace: '选择收货地', pickOpt: '选择规格', notThere: '暂不寄往该地', askThere: '询问能否寄送', from: '起', choose: '选择规格',
-    tHead: '【店铺条款】', t: '店铺条款', tSet: '填写店铺条款', tEdit: '修改', tNone: '尚未填写店铺条款。', tHint: '写入此后发布的每件商品的条款；修改后，只对之后发布的商品生效。', tInto: '写入本商品的条款',
+    t: '店铺条款', tSet: '填写店铺条款', tEdit: '修改', tNone: '尚未填写店铺条款。', tHint: '写入此后发布的每件商品的条款；修改后，只对之后发布的商品生效。', tInto: '写入本商品的条款',
     days: '无理由退货', daysU: '天', days0: '0 为不接受', wFreight: '无理由退货的寄回运费', wFault: '货不对板的寄回运费', who: { buyer: '买家承担', seller: '卖家承担' }, keep: '低于此价格不用寄回', keepPh: '选填', words: '其他条款', wordsPh: '保修、发票、不能退的情况', tClear: '删除店铺条款',
     eDays: '天数为 0 至 90。', eKeep: '请填写 USDC 金额，最多两位小数。',
-    lDays: (d, w) => d ? `退货：签收后 ${d} 天内可无理由退货，寄回运费由${w === 'buyer' ? '买家' : '卖家'}承担。` : '退货：不接受无理由退货。', lFault: w => `货不对板：买家寄回后退款，寄回运费由${w === 'buyer' ? '买家' : '卖家'}承担。`, lKeep: k => `价格低于 ${k} USDC 的商品不用寄回。`, lAddr: '退货地址在案内消息中提供。',
-    dT: '交付内容', dWhat: '内容', dWhatPh: '120 页电子书，附 3 组笔刷', dForm: '格式', dFormPh: 'PDF、ZIP', dLic: '授权范围', dLicPh: '个人使用，不得转售', dK: ['内容：', '格式：', '授权范围：'], eWhat: '请写明买家会收到什么。', hour: '小时', dayU: '天',
+    
+    dT: '交付内容', dWhat: '内容', dWhatPh: '120 页电子书，附 3 组笔刷', dForm: '格式', dFormPh: 'PDF、ZIP', dLic: '授权范围', dLicPh: '个人使用，不得转售', eWhat: '请写明买家会收到什么。', hour: '小时', dayU: '天',
     kindT: '类型', phys: '实物', dig: '数字商品', physS: '寄送给买家', digS: '在 Eravon 消息中交付',
   };
+  /* 写进条款的几句话，中英各一套：改一件用另一种语言发布过的商品时，照原来的语言写，不算改了内容 */
+  const LAW = { en: { head: '[Shop terms]', lDays: (d, w) => d ? `Returns: accepted without a reason within ${d} days of delivery. ${w === 'buyer' ? 'The buyer' : 'The seller'} pays the return freight.` : 'Returns: not accepted without a reason.', lFault: w => `Goods not as described: refunded after the buyer sends them back. ${w === 'buyer' ? 'The buyer' : 'The seller'} pays the return freight.`, lKeep: k => `Goods priced below ${k} USDC need not be sent back.`, lAddr: 'The return address is given in case messages.' }, zh: { head: '【店铺条款】', lDays: (d, w) => d ? `退货：签收后 ${d} 天内可无理由退货，寄回运费由${w === 'buyer' ? '买家' : '卖家'}承担。` : '退货：不接受无理由退货。', lFault: w => `货不对板：买家寄回后退款，寄回运费由${w === 'buyer' ? '买家' : '卖家'}承担。`, lKeep: k => `价格低于 ${k} USDC 的商品不用寄回。`, lAddr: '退货地址在案内消息中提供。' } };
   const MONEY = /^(0|[1-9]\d{0,8})(\.\d{1,2})?$/;
 
   /* ---------- 金额：USDC 的字符串按 6 位小数的整数算，不经浮点 ---------- */
@@ -174,18 +176,22 @@
     const what = mk('f-what', T.dWhatPh, true), form = mk('f-form', T.dFormPh), lic = mk('f-lic', T.dLicPh);
     const f = (l, x, k) => el('div', { class: 'field' }, el('label', { for: x.id }, l), x, k ? el('div', { class: 'err', 'data-for': k }) : null);
     const host = el('div', { id: 'fw-digital', class: 'gdig' }, f(T.dT, what, 'what'), el('div', { class: 'grid2' }, f(T.dForm, form), f(T.dLic, lic)));
-    return { el: host, what, get text() { return [what, form, lic].map((x, i) => x.value.trim() ? T.dK[i] + x.value.trim() : null).filter(Boolean).join('\n'); },
+    const KEYS = { zh: ['内容：', '格式：', '授权范围：'], en: ['Contents: ', 'Format: ', 'Licence: '] }; let lang = LANG;
+    return { el: host, what, get text() { return [what, form, lic].map((x, i) => x.value.trim() ? KEYS[lang][i] + x.value.trim() : null).filter(Boolean).join('\n'); },
       /* 从交付说明读回：认得中英两种写法；认不出的整段放进「内容」 */
       set text(t) {
-        const keys = [['内容：', 'Contents: '], ['格式：', 'Format: '], ['授权范围：', 'Licence: ']], got = ['', '', '']; let at = 0;
+        lang = (t || '').startsWith(KEYS.zh[0]) ? 'zh' : (t || '').startsWith(KEYS.en[0]) ? 'en' : LANG;
+        const keys = [0, 1, 2].map(i => [KEYS.zh[i], KEYS.en[i]]), got = ['', '', '']; let at = 0;
         (t || '').split('\n').forEach(l => { const i = keys.findIndex(k => k.some(p => l.startsWith(p))); if (i >= 0) { at = i; got[i] = l.slice(keys[i].find(p => l.startsWith(p)).length); } else got[at] += (got[at] ? '\n' : '') + l; });
         [what, form, lic].forEach((x, i) => { x.value = got[i].trim(); });
       } };
   }
 
   /* ---------- 店铺条款 ---------- */
-  const termsText = (t, digital) => !t ? '' : [T.tHead, ...(digital ? [] : [T.lDays(t.days, t.freight), T.lFault(t.fault), t.keep ? T.lKeep(t.keep) : null, T.lAddr]), t.words || null].filter(Boolean).join('\n');
-  const HEADS = ['【店铺条款】', '[Shop terms]'];
+  const termsText = (t, digital, lang = LANG) => { const W = LAW[lang]; return !t ? '' : [W.head, ...(digital ? [] : [W.lDays(t.days, t.freight), W.lFault(t.fault), t.keep ? W.lKeep(t.keep) : null, W.lAddr]), t.words || null].filter(Boolean).join('\n'); };
+  /* 原先发布时用的是哪一种语言的条款；没有条款的照这一页的 */
+  const lawLang = text => Object.keys(LAW).find(k => (text || '').includes(LAW[k].head)) || LANG;
+  const HEADS = Object.values(LAW).map(w => w.head);
   /* 链上交付说明里卖家自己写的那一段：去掉 Eravon 写在开头的期限，去掉结尾的店铺条款 */
   function ownNote(text) {
     let s = (text || '').replace(/^[^\n]*内交付 · 交付后 [^\n]*内确认(\n\n|$)/, '');
@@ -208,7 +214,7 @@
     const f = (l, x, unit) => el('div', { class: 'f' }, el('label', { for: x.id }, l), unit ? el('div', { class: 'unit' }, x, el('em', {}, unit)) : x);
     const body = el('div', { class: 'form gtform' }, el('div', { class: 'grid2' }, f(T.days, days, T.daysU), f(T.wFreight, fr), f(T.wFault, fa), f(T.keep, keep, 'USDC')), f(T.words, words), view, err,
       cur ? el('button', { type: 'button', class: 'linkbtn', id: 't-clear', onclick: () => put(null) }, T.tClear) : null);
-    body.addEventListener('input', paint); body.addEventListener('change', paint);
+    ['input', 'change'].forEach(k => body.addEventListener(k, () => { err.classList.remove('on'); paint(); }));
     const sh = sheetOf(T.t, body, go); paint();
     return sh;
   }
@@ -253,7 +259,7 @@
       const v = view();
       options.forEach((o, i) => $('.gopts', rows[i]).replaceChildren(...o.values.map((x, k) => {
         const l = among(i, k + 1), off = !l.length, out = !off && l.every(outOf);
-        return el('button', { type: 'button', class: 'gsel' + (st.picks[i] === k + 1 ? ' on' : '') + (off || out ? ' out' : ''), 'aria-pressed': st.picks[i] === k + 1, disabled: off || out, title: out ? S.soldOut : null, onclick: () => { st.picks[i] = st.picks[i] === k + 1 && o.values.length > 1 ? 0 : k + 1; go(); } }, x);
+        return el('button', { type: 'button', class: 'gsel' + (st.picks[i] === k + 1 ? ' on' : '') + (off || out ? ' nil' : ''), 'aria-pressed': st.picks[i] === k + 1, disabled: off || out, title: out ? S.soldOut : null, onclick: () => { st.picks[i] = st.picks[i] === k + 1 && o.values.length > 1 ? 0 : k + 1; go(); } }, x);
       })));
       if (place) {
         placeBtn.textContent = st.place ? A.placeName(st.place) : T.pickPlace; placeBtn.classList.toggle('unset', !st.place);
@@ -310,5 +316,5 @@
   /* 一份草稿的第一行：名称、规格、含运费 */
   const partTitle = (title, values, postage) => title + (values.length ? ' · ' + values.join(' / ') : '') + (postage !== '0' ? (EN ? ` · incl. freight ${postage} USDC` : ` · 含运费 ${postage} USDC`) : '');
 
-  A.gd = { T, MONEY, units, usdc, plus, EVERY, placeWord, placesWord, fit, placeList, freightEditor, variantEditor, digitalFields, termsText, termsSheet, termsBox, ownNote, partsOf, optOf, chooser, freightRows, needsPlace, bundles, partTitle, PACK };
+  A.gd = { T, MONEY, units, usdc, plus, EVERY, placeWord, placesWord, fit, placeList, freightEditor, variantEditor, digitalFields, termsText, lawLang, termsSheet, termsBox, ownNote, partsOf, optOf, chooser, freightRows, needsPlace, bundles, partTitle, PACK };
 })();

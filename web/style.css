@@ -1244,7 +1244,7 @@ img.av{object-fit:cover;background:var(--bg2)}
 .rul:target .what{color:var(--accent-ink)}
 /* 卖家中心：账号确认过的卖家钥 */
 .addrs .lb{font-size:12.5px;margin-right:2px}
-.addrs button.addr{border:1px solid var(--line2);background:var(--card)}
+.addrs button.addr{padding:0 12px;border:1px solid var(--line2);background:var(--card)}
 .addrs button.addr.on{border-color:var(--accent-line);color:var(--accent-ink)}
 
 /* ---------- 卖家区「店铺」 ---------- */
@@ -1716,7 +1716,7 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 .gsel{min-width:52px;height:38px;padding:0 15px;border:1px solid var(--line2);border-radius:var(--r-m);background:var(--card);font-size:14px;transition:border-color .15s,background .15s,color .15s}
 .gsel:hover:not(:disabled){border-color:var(--ink3)}
 .gsel.on{border-color:var(--accent-line);background:var(--accent-soft);color:var(--accent-ink);font-weight:600}
-.gsel.out{color:var(--ink3);border-style:dashed;text-decoration:line-through}
+.gsel.nil{color:var(--ink3);border-style:dashed;text-decoration:line-through}
 .gplace{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .gplace .picker{flex:0 1 220px;min-width:0}
 .gplace .pick{height:38px;padding-top:0;padding-bottom:0}
@@ -1743,3 +1743,15 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 .gacts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .stkrows{display:flex;flex-direction:column;gap:8px}
 .stkrows label{display:grid;grid-template-columns:minmax(0,1fr) 120px;gap:12px;align-items:center;font-weight:400;margin:0}
+.digpay{display:flex;gap:8px;align-items:flex-start;margin:10px 0 0;font-size:13.5px;color:var(--ink2)}
+.digpay .ic{flex:none;margin-top:3px;color:var(--accent-ink)}
+.otrack .prove{margin:12px 0 0}
+.otrack .prove .linkbtn{padding:0;font-size:inherit}
+.acctmain .ntk{margin:26px 0 10px;font-size:15px}
+.swrow{cursor:pointer}
+.swrow .v{display:flex;justify-content:flex-end}
+.gtform .f>label{display:block;margin-bottom:6px}
+.gtform .pickpop{width:min(320px,86vw)}
+.rlink{flex:none;height:30px;padding:0 12px;border:1px dashed var(--line2);border-radius:var(--r-pill);background:none;font-size:13px;color:var(--ink2);white-space:nowrap}
+.rlink:hover{color:var(--ink);border-color:var(--ink3)}
+.quote .acts .pk{height:42px}

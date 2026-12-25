@@ -37,7 +37,7 @@ const STALE: i64 = 3600;
 /// the market reads those events again on every pass, and the key is what tells it once.
 const KEEP: i64 = 14 * 86_400;
 /// A buyer who named its key hears once when this little of the confirmation window is left.
-const CONFIRM_DUE: i64 = 86_400;
+pub const CONFIRM_DUE: i64 = 86_400;
 /// One reminder per conversation in this many seconds.
 const MESSAGE_GAP: i64 = 60;
 
@@ -46,7 +46,7 @@ const MESSAGE_GAP: i64 = 60;
 /// stock; its own item is about to expire.
 pub const KINDS: [&str; 4] = ["shop-new", "price-drop", "restock", "expiring"];
 /// A shop hears of an item running out this many seconds before, and once more a day before.
-const EXPIRY_DUE: [i64; 2] = [86_400, 7 * 86_400];
+pub const EXPIRY_DUE: [i64; 2] = [86_400, 7 * 86_400];
 
 pub fn routes() -> Router<Arc<App>> {
     Router::new()
@@ -117,6 +117,7 @@ fn since(c: &Connection, account: &str) -> rusqlite::Result<Option<i64>> {
 /// reminders on.
 pub fn from_snapshot(app: &App, c: &Connection, snap: &Snapshot, now: i64) -> Result<usize> {
     let mut n = of_items(app, c, snap, now)?;
+    let confirm_due = app.cfg.rehearsal.as_ref().map(|r| r.confirm_due).unwrap_or(CONFIRM_DUE);
     let mut cache: std::collections::HashMap<String, Option<i64>> = std::collections::HashMap::new();
     let mut news = |account: &str, at: i64| -> rusqlite::Result<bool> {
         if !cache.contains_key(account) {
@@ -204,7 +205,7 @@ pub fn from_snapshot(app: &App, c: &Connection, snap: &Snapshot, now: i64) -> Re
         let closing = at("closed").zip(o.outcome);
         let due = delivered
             .map(|t| t + o.confirm_window as i64)
-            .filter(|end| o.status == "delivered" && now < *end && *end - now <= CONFIRM_DUE);
+            .filter(|end| o.status == "delivered" && now < *end && *end - now <= confirm_due);
         for (a, since_named) in &named {
             let mut fresh = |t: i64| -> rusqlite::Result<bool> { Ok(t > *since_named && news(a, t)?) };
             let key = |what: &str| format!("b:{}:{}:{what}:{a}", o.chain, o.instance);
@@ -319,7 +320,8 @@ fn of_items(app: &App, c: &Connection, snap: &Snapshot, now: i64) -> Result<usiz
     }
     for ((a, id), end) in ends {
         let left = end - now;
-        let Some(mark) = EXPIRY_DUE.iter().find(|d| (1..=**d).contains(&left)) else {
+        let marks = app.cfg.rehearsal.as_ref().map(|r| r.expiry_due).unwrap_or(EXPIRY_DUE);
+        let Some(mark) = marks.iter().find(|d| (1..=**d).contains(&left)) else {
             continue;
         };
         let seller = snap.records.iter().find(|r| r.id == id).map(|r| r.l.seller.as_str()).unwrap_or_default();
@@ -735,7 +737,9 @@ pub async fn run(app: Arc<App>) {
     let mut tick = tokio::time::interval(Duration::from_secs(2));
     loop {
         tick.tick().await;
-        if let Err(e) = flush(&app, &http, &vapid).await {
+        let done = flush(&app, &http, &vapid).await;
+        app.market.said(0, "reminders", done.as_ref().err().map(|e| format!("{e:#}")));
+        if let Err(e) = done {
             tracing::warn!("reminders: {e:#}");
         }
     }

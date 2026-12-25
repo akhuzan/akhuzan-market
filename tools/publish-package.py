@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """验收用：在本机分叉链上代替 Eravon 卖家席，把上架页下载的商品包发上公告板。
 
-读包里的 product.json，照 Eravon 的形制拼出条款与上架文档（商品说明 = 名称 + 说明正文（带市场标记块）+ 图片引用块），
+读包里 bundle.json 的第一份草稿，照 Eravon 的形制拼出条款与上架文档（商品说明 = 名称 + 草稿的说明，其中已有市场标记块与图片引用块），
 用 anvil 出厂的测试账户发一笔公告板交易。只在 tools/e2e-fork.py 起的那条分叉链上用；不分期的商品。
 
 用法：python3 tools/publish-package.py akhuzan-xxxxxxxx.zip [--set price=13] [--key <测试私钥>] [--rpc http://127.0.0.1:8546]
---set 在发布前改掉 product.json 里的一项（值按 JSON 读），用来看「与商品包不符」是什么样。
+--set 在发布前改掉草稿里的一项（值按 JSON 读），用来看「与商品包不符」是什么样。
 """
 import argparse, importlib.util, json, os, sys, time, zipfile
 
@@ -23,24 +23,25 @@ def main():
     ap.add_argument('--rpc', default=E.ANVIL)
     a = ap.parse_args()
     with zipfile.ZipFile(a.zip) as z:
-        p = json.loads(z.read('product.json'))
-    if p.get('format') != 'akhuzan.market.package/1': sys.exit('不是 akhuzan.market.package/1 的商品包')
-    if p.get('phases'): sys.exit('这个脚本只发不分期的商品')
-    if E.CHAIN not in p['chains']: sys.exit(f'商品包没有选链号 {E.CHAIN}')
+        doc = json.loads(z.read('bundle.json'))
+    if doc.get('v') != 'eravon.goods.bundle/1': sys.exit('不是 eravon.goods.bundle/1 的商品包')
+    p = doc['drafts'][0]
+    if p.get('seriesId'): sys.exit('这个脚本只发不分期的商品')
+    if E.CHAIN not in doc['chains']: sys.exit(f'商品包没有选链号 {E.CHAIN}')
     for kv in a.set:
         k, v = kv.split('=', 1)
         p[k] = json.loads(v)
     seller = E.sh('cast', 'wallet', 'address', a.key).lower()
-    goods = p['name'] + '\n\n' + p['description'] + '\n\n' + p['goodsRefs']
-    head = f'{p["deliveryDays"]} 天内交付 · 交付后 {p["confirmDays"]} 天内确认'
-    ladder = [{'buyerBps': round(t['pct'] * 100), 'feeBearer': 0 if t['pct'] == 0 else 1, 'note_md': t['when'], 'sellerBps': 10000 - round(t['pct'] * 100)} for t in p['tiers']]
+    goods = p['name'] + '\n\n' + p['description']
+    head = f'{p["t1"]} 天内交付 · 交付后 {p["t2"]} 天内确认'
+    ladder = [{'buyerBps': round(float(t['pct']) * 100), 'feeBearer': 0 if float(t['pct']) == 0 else 1, 'note_md': t['name'], 'sellerBps': 10000 - round(float(t['pct']) * 100)} for t in p['ladder']]
     guilds = [{'amanahHash': E.sha(b'amanah'), 'pointer': f'galeed:guild:{E.CHAIN}:{E.GUILD}', 'quoteHash': E.sha(b'quote')}]
     now = int(time.time())
-    order = {'amount': str(round(p['price'] * 1_000_000)), 'buyerMayOpen': False, 'confirmWindow': p['confirmDays'] * 86400, 'deliveryWindow': p['deliveryDays'] * 86400, 'expiry': now + 90 * 86400,
-             'ladder': [{k: r[k] for k in ('buyerBps', 'feeBearer', 'sellerBps')} for r in ladder], 'nonce': time.time_ns() // 1000, 'openWindow': p.get('openWindowSeconds') or 86400, 'sellerFund': seller, 'sellerKey': seller, 'sellerPayout': seller}
+    order = {'amount': str(round(float(p['price']) * 1_000_000)), 'buyerMayOpen': False, 'confirmWindow': int(p['t2']) * 86400, 'deliveryWindow': int(p['t1']) * 86400, 'expiry': now + 90 * 86400,
+             'ladder': [{k: r[k] for k in ('buyerBps', 'feeBearer', 'sellerBps')} for r in ladder], 'nonce': time.time_ns() // 1000, 'openWindow': p.get('openWindow') or 86400, 'sellerFund': seller, 'sellerKey': seller, 'sellerPayout': seller}
     terms = {'v': 'eravon.terms/1', 'chainId': E.CHAIN, 'logic': E.LOGIC, 'token': E.USDC, 'sellerKey': seller, 'sellerPayout': seller, 'sellerFund': seller, 'amount': order['amount'],
              'deliveryWindow': order['deliveryWindow'], 'confirmWindow': order['confirmWindow'], 'openWindow': order['openWindow'], 'buyerMayOpen': False,
-             'goods_md': goods, 'delivery_md': head + ('\n\n' + p['deliveryNotes'] if p.get('deliveryNotes') else ''), 'ladder': ladder, 'judges': [], 'guilds': guilds, 'nonce': order['nonce'], 'expiry': order['expiry']}
+             'goods_md': goods, 'delivery_md': head + ('\n\n' + p['deliveryNote'] if p.get('deliveryNote') else ''), 'ladder': ladder, 'judges': [], 'guilds': guilds, 'nonce': order['nonce'], 'expiry': order['expiry']}
     md = '```eravon.terms/1\n' + E.canon(terms) + '\n```\n'
     terms_hash = E.sha(md.encode())
     listing = {'v': 'eravon.listing/1', 'chainId': E.CHAIN, 'token': E.USDC, 'logic': E.LOGIC, 'proxyCodeHash': E.PCH, 'terms': {'hash': terms_hash, 'inline_md': md}, 'order': order, 'judges': [],

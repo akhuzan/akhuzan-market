@@ -40,6 +40,7 @@ pub mod ratelimit;
 pub mod records;
 pub mod referrals;
 pub mod referrers;
+pub mod rehearsal;
 pub mod reports;
 pub mod review;
 pub mod rpc;

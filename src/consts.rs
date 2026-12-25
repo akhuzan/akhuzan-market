@@ -44,7 +44,7 @@ pub struct KnownChain {
     pub poll_secs: u64,
 }
 
-pub const KNOWN_CHAINS: [KnownChain; 4] = [
+pub const KNOWN_CHAINS: [KnownChain; 6] = [
     KnownChain {
         id: 1,
         usdc: "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
@@ -85,7 +85,30 @@ pub const KNOWN_CHAINS: [KnownChain; 4] = [
         confirmations: 2,
         poll_secs: 6,
     },
+    KnownChain {
+        id: 11_155_420,
+        usdc: "0x5fd84259d66cd46123540766be93dfe6d43130d7",
+        board_from: 52_436_780,
+        logic_from: 52_436_783,
+        eth_usd: "0x61ec26aa57019c486b10502285c5a3d4a4750ad7",
+        op_stack: true,
+        confirmations: 3,
+        poll_secs: 2,
+    },
+    KnownChain {
+        id: 84_532,
+        usdc: "0x036cbd53842c5426634e7929541ec2318f3dcf7e",
+        board_from: 74_004_589,
+        logic_from: 74_004_600,
+        eth_usd: "0x4adc67696ba383f43dd60a9e78f2c97fbbfc7cb1",
+        op_stack: true,
+        confirmations: 30,
+        poll_secs: 2,
+    },
 ];
+
+/// The test networks a rehearsal may read; it refuses to start beside any other chain.
+pub const TEST_CHAIN_IDS: [u64; 3] = [11_155_111, 11_155_420, 84_532];
 
 /// Chains whose records are real money: the test admission can never be on beside them.
 /// The settling depth of a chain the market does not know, unless the config gives one.

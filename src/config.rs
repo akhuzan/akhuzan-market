@@ -53,6 +53,8 @@ struct Raw {
     telegram: Option<RawTelegram>,
     #[serde(default)]
     test: RawTest,
+    #[serde(default)]
+    rehearsal: Option<RawRehearsal>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -159,6 +161,22 @@ struct RawDeclaration {
     client_days: u32,
     from: String,
     until: String,
+}
+
+impl std::fmt::Debug for RawRehearsal {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("RawRehearsal")
+    }
+}
+
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawRehearsal {
+    token: String,
+    #[serde(default)]
+    confirm_due_secs: Option<i64>,
+    #[serde(default)]
+    expiry_due_secs: Option<[i64; 2]>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -388,6 +406,19 @@ pub struct Config {
     pub notify: Notify,
     /// TEST FACILITY: take postings without the market block or the guild as listings.
     pub admit_unmarked: bool,
+    /// A site for rehearsals on test networks (spec §十五); None on every other site.
+    pub rehearsal: Option<Rehearsal>,
+}
+
+/// What a rehearsal site has beside the ordinary one: a token for its state export, and
+/// shorter times for the reminders, so a day's wait can be watched in minutes.
+#[derive(Clone)]
+pub struct Rehearsal {
+    pub token: String,
+    /// How long before the confirmation window ends the buyer is told, in seconds.
+    pub confirm_due: i64,
+    /// How long before an item expires its shop is told, the shorter first, in seconds.
+    pub expiry_due: [i64; 2],
 }
 
 impl std::fmt::Debug for Config {
@@ -412,6 +443,7 @@ impl std::fmt::Debug for Config {
             .field("backup", &self.backup)
             .field("notify", &self.notify)
             .field("admit_unmarked", &self.admit_unmarked)
+            .field("rehearsal", &self.rehearsal.is_some())
             .finish_non_exhaustive()
     }
 }
@@ -534,6 +566,28 @@ impl Config {
                 );
             }
         }
+        let rehearsal = raw.rehearsal.map(|r| -> Result<Rehearsal> {
+            if let Some(c) = chains.iter().find(|c| !consts::TEST_CHAIN_IDS.contains(&c.id)) {
+                bail!("a rehearsal reads test networks only: chain {} ({}) is none", c.key, c.id);
+            }
+            if raw.sample {
+                bail!("a rehearsal reads the chains: sample must be off");
+            }
+            let token = resolve(&r.token)?;
+            if token.len() < 32 {
+                bail!("token must be at least 32 characters; generate one with: openssl rand -hex 32");
+            }
+            let expiry_due = r.expiry_due_secs.unwrap_or(crate::notify::EXPIRY_DUE);
+            if expiry_due[0] < 1 || expiry_due[1] <= expiry_due[0] {
+                bail!("expiry_due_secs is [shorter, longer], in seconds");
+            }
+            Ok(Rehearsal {
+                token,
+                confirm_due: r.confirm_due_secs.unwrap_or(crate::notify::CONFIRM_DUE).max(1),
+                expiry_due,
+            })
+        });
+        let rehearsal = rehearsal.transpose().context("rehearsal")?;
         let preview_url = raw.preview_url.trim().trim_end_matches('/').to_string();
         if !preview_url.is_empty() && !(preview_url.starts_with("https://") || preview_url.starts_with("http://")) {
             bail!("preview_url is an http or https address");
@@ -559,6 +613,7 @@ impl Config {
             backup,
             notify,
             admit_unmarked,
+            rehearsal,
         })
     }
 
@@ -823,6 +878,27 @@ mod tests {
         let c = Config::parse(&base("listen = \"127.0.0.1:9000\"\nconnect_src = [\"https://rpc.example\"]")).unwrap();
         assert_eq!(c.domain(), "market.example");
         assert_eq!(c.connect_src, vec!["https://rpc.example".to_string()]);
+    }
+
+    #[test]
+    fn a_rehearsal_reads_test_networks_only() {
+        let chain = |id: u64| {
+            format!("[chains.x]\nid = {id}\nname = \"X\"\nname_zh = \"X\"\nshort = \"X\"\nshort_zh = \"X\"\nexplorer = \"https://x.example\"\nlogs = [\"https://l.example\"]\nrpc = [\"https://r.example\"]\n")
+        };
+        let with = |table: &str, id: u64| Config::parse(&base(&format!("{}\n[rehearsal]\n{table}", chain(id))));
+        let token = format!("token = \"{}\"", "ab".repeat(16));
+        for id in consts::TEST_CHAIN_IDS {
+            let c = with(&token, id).unwrap();
+            let r = c.rehearsal.unwrap();
+            assert_eq!((r.confirm_due, r.expiry_due), (86_400, [86_400, 604_800]));
+        }
+        for id in consts::PRODUCTION_CHAIN_IDS {
+            assert!(with(&token, id).is_err(), "{id}");
+        }
+        assert!(with("token = \"short\"", 84_532).is_err());
+        let c = with(&format!("{token}\nconfirm_due_secs = 120\nexpiry_due_secs = [60, 300]"), 84_532).unwrap();
+        assert_eq!(c.rehearsal.map(|r| (r.confirm_due, r.expiry_due)), Some((120, [60, 300])));
+        assert!(Config::parse(&base(&chain(8453))).unwrap().rehearsal.is_none());
     }
 
     #[test]

@@ -571,7 +571,7 @@ CREATE TABLE parcel_orders (
 ) WITHOUT ROWID;
 CREATE INDEX parcel_orders_parcel ON parcel_orders (parcel);
 "#,
-    // 25: the terms a shop writes once for all its goods (spec §5.9).
+    // 25: the terms a shop writes once for all its goods (spec §5.8).
     r#"
 CREATE TABLE shop_terms (
   account    TEXT    PRIMARY KEY,

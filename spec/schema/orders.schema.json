@@ -407,6 +407,34 @@
               "storage",
               "parcel"
             ]
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "step": {
+                  "enum": [
+                    "ordered",
+                    "shipped",
+                    "stored",
+                    "checked",
+                    "sent",
+                    "customs",
+                    "received"
+                  ]
+                },
+                "at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "step",
+                "at"
+              ],
+              "additionalProperties": true
+            }
           }
         },
         "required": [

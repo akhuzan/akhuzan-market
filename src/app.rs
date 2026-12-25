@@ -166,9 +166,14 @@ pub fn router(app: Arc<App>) -> Router {
         .merge(crate::records::routes())
         .merge(crate::referrers::routes())
         .merge(crate::ranking::routes())
-        .merge(market::routes())
-        .fallback(api_not_found)
-        .method_not_allowed_fallback(api_not_found);
+        .merge(market::routes());
+    // On an ordinary site these paths do not exist.
+    let api = if app.cfg.rehearsal.is_some() {
+        api.merge(crate::rehearsal::routes())
+    } else {
+        api
+    };
+    let api = api.fallback(api_not_found).method_not_allowed_fallback(api_not_found);
     Router::new()
         .nest("/api", api)
         .fallback(statics::serve)
@@ -239,8 +244,9 @@ async fn headers(State(app): State<Arc<App>>, req: Request, next: Next) -> Respo
     if app.cfg.site_origin.starts_with("https://") {
         h.insert(header::STRICT_TRANSPORT_SECURITY, HeaderValue::from_static(HSTS));
     }
-    // The sample edition's items and sellers are made up: kept out of search engines.
-    if app.cfg.sample {
+    // The sample edition's items and sellers are made up, a rehearsal's are tests: kept out of
+    // search engines.
+    if app.cfg.sample || app.cfg.rehearsal.is_some() {
         h.insert("x-robots-tag", HeaderValue::from_static("noindex, nofollow"));
     }
     if path.starts_with("/api/") {

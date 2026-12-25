@@ -1,4 +1,4 @@
-//! A seller's own goods as the seller works on them (spec §5.9): the terms a shop writes once
+//! A seller's own goods as the seller works on them (spec §5.8): the terms a shop writes once
 //! and its page puts into every item it publishes, and an item's full content to start a new
 //! version or a copy from.
 //!

@@ -60,7 +60,7 @@ pub struct Account {
     pub made: bool,
     /// Whether the page should still offer to set a user name and password.
     pub ask_password: bool,
-    /// The terms its shop puts into what it publishes, or null (spec §5.9).
+    /// The terms its shop puts into what it publishes, or null (spec §5.8).
     pub terms: Value,
 }
 

@@ -95,7 +95,7 @@ try {
   let t = await until('已上链 · 确认中', s => s.includes('已上链 · 确认中'));
   ok(true, `发布后 ${t.toFixed(1)} 秒，面板显示「已上链 · 确认中」`);
   t = await until('核对无误', s => /核对无误 · \d+ 项/.test(s), 10);
-  ok(/核对无误 · 14 项/.test(await panel()), '逐项对照：' + (await panel()).match(/核对无误 · \d+ 项/)[0] + '（含来源链接、平台标价、交付凭证）');
+  ok(/核对无误 · 15 项/.test(await panel()), '逐项对照：' + (await panel()).match(/核对无误 · \d+ 项/)[0] + '（含来源链接、平台标价、交付凭证）');
   ok((await panel()).includes('待审核'), '审核一步是「待审核」');
   await shot('2-posted-settling');
 
@@ -160,7 +160,7 @@ try {
 
   step('再发一版改了价的：面板报与商品包不符');
   const listed = () => ev(`document.querySelectorAll('#listings .lrow').length`), before = await listed();
-  execFileSync('python3', ['-P', join(REPO, 'tools/publish-package.py'), zip, '--set', 'price=21'], { encoding: 'utf8' });
+  execFileSync('python3', ['-P', join(REPO, 'tools/publish-package.py'), zip, '--set', 'price="21"'], { encoding: 'utf8' });
   await until('与商品包不符', s => /1 项与商品包不符/.test(s) && s.includes('18.5 USDC') && s.includes('21 USDC'));
   ok(true, '「1 项与商品包不符」：价格，商品包 18.5 USDC，链上 21 USDC');
   await wait('上架记录里的新一版', async () => (await listed()) > before && (await txt('#listings .box')).includes('确认中'));

@@ -299,7 +299,7 @@
       if (!full && V.refused) return el('button', { class: 'btn primary lg', type: 'button', disabled: !V.ask || !sp.hasAccount, onclick: () => openAsk(it) }, mainLabel());
       if (full || shut) return el('button', { class: 'btn primary lg', type: 'button', disabled: true }, mainLabel());
       if (isIOS) return el('button', { class: 'btn primary lg', type: 'button', onclick: buyPrompt }, mainLabel());
-      return el('a', { class: 'btn primary lg paylink', href: A.payHref(Lg.payLink, it.id, qty), onclick: e => { if (CAT.sample) { e.preventDefault(); toast(S.samplePay); } else store.set('paying', { item: it.id, count: qty }); } }, mainLabel());
+      return el('a', { class: 'btn primary lg paylink', href: A.payHref(Lg.payLink, it.id, qty), onclick: e => { if (CAT.sample) { e.preventDefault(); toast(S.samplePay); } else store.set('paying', { item: it.id, count: qty, price: priceNow(), part: (V.part && V.part.id) || null, title: V.part && V.part.id ? V.part.title : null }); } }, mainLabel());
     };
     const favBtn = () => {
       const b = el('button', { class: 'pk lg icon-only favbtn', type: 'button', 'aria-label': S.fav, title: S.fav, html: ICON.heart });
@@ -331,6 +331,7 @@
       el('div', { class: 'qty', id: 'qty' }),
       el('div', { class: 'actions' }, el('span', { class: 'payslot' }), el('span', { class: 'payalso' }), favBtn(), shareBtn('pk lg icon-only')),
       full || shut ? null : A.bu.ethNote(),
+      it.delivery === 'digital' && !full && !shut ? el('p', { class: 'digpay' }, icon('chat', 15), el('span', {}, S.digPay)) : null,
       el('dl', { class: 'keyfacts' },
         el('div', {}, el('dt', {}, S.deliver), el('dd', {}, isStaged ? S.phases(it.phases.length) : dur(ph0.deliveryWindow))),
         el('div', {}, el('dt', {}, S.confirm), el('dd', {}, dur(ph0.confirmWindow))),

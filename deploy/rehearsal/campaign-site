@@ -1,0 +1,91 @@
+#!/bin/sh
+# The rehearsal site's one command (spec §十五). Run as root on the server.
+#
+#   campaign-site state [order=0x… | item=<id>]   everything it holds, as JSON
+#   campaign-site reset                           empty it: accounts, items, orders, messages;
+#                                                 the chains are read from their present block on
+#   campaign-site guild <address> [name]          the guild every listing must name; then restarts
+#   campaign-site auto on|off                     reviews pass by themselves, or wait for a person
+#   campaign-site admin review list --status pending
+#                                                 the operator's commands, on this site's data
+#   campaign-site log [lines]                     the service's own log
+set -eu
+[ "$(id -u)" -eq 0 ] || { echo "run as root" >&2; exit 1; }
+NAME=akhuzan-market-campaign
+CONF=/etc/$NAME/config.toml
+DATA=/var/lib/$NAME
+BIN=/usr/local/share/$NAME/akhuzan-market
+SITE=http://127.0.0.1:8770
+set -a
+. /etc/$NAME/$NAME.env
+set +a
+
+api() { # method path [body]
+  curl -sS -X "$1" -H "authorization: Bearer $AKHUZAN_CAMPAIGN_TOKEN" -H 'content-type: application/json' ${3:+--data "$3"} "$SITE$2"
+  echo
+}
+
+ready() {
+  for _ in $(seq 1 40); do
+    if curl -fsS "$SITE/api/health" >/dev/null 2>&1; then echo ready; return 0; fi
+    sleep 0.5
+  done
+  echo "not answering: campaign-site log" >&2
+  return 1
+}
+
+case "${1:-}" in
+  state)
+    api GET "/api/rehearsal/state${2:+?$2}"
+    ;;
+  auto)
+    case "${2:-}" in on) api PUT /api/rehearsal/auto-review '{"on":true}' ;; off) api PUT /api/rehearsal/auto-review '{"on":false}' ;; *) echo "on or off" >&2; exit 1 ;; esac
+    ;;
+  guild)
+    echo "${2:-}" | grep -qiE '^0x[0-9a-f]{40}$' || { echo "guild: 0x and 40 hexadecimal digits" >&2; exit 1; }
+    A=$(echo "$2" | tr 'A-F' 'a-f') N=${3:-} python3 - "$CONF" <<'P'
+import os, re, sys
+p = sys.argv[1]; s = open(p).read(); a, b = s.split('[guild]', 1)
+b = re.sub(r'(?m)^address = ".*"$', 'address = "%s"' % os.environ['A'], b, count=1)
+n = os.environ['N'].replace('"', '').replace('\\', '').strip()
+if n:
+    b = re.sub(r'(?m)^name = ".*"$', lambda m: 'name = "%s"' % n, b, count=1)
+    b = re.sub(r'(?m)^name_en = ".*"$', lambda m: 'name_en = "%s"' % n, b, count=1)
+open(p, 'w').write(a + '[guild]' + b)
+P
+    systemctl restart $NAME
+    ready
+    ;;
+  reset)
+    systemctl stop $NAME
+    python3 - "$CONF" <<'P'
+import json, re, sys, urllib.request
+p = sys.argv[1]; parts = re.split(r'(?m)^(?=\[chains\.)', open(p).read())
+for i, c in enumerate(parts):
+    if not c.startswith('[chains.'): continue
+    url = re.search(r'logs = \["([^"]+)"', c).group(1)
+    q = urllib.request.Request(url, b'{"jsonrpc":"2.0","id":1,"method":"eth_blockNumber","params":[]}', {'content-type': 'application/json'})
+    n = int(json.load(urllib.request.urlopen(q, timeout=15))['result'], 16)
+    for k in ('board_from', 'logic_from'):
+        c = re.sub(r'(?m)^%s = \d+$' % k, '%s = %d' % (k, n), c, count=1)
+    parts[i] = c
+    print(re.match(r'\[chains\.([^\]]+)', c).group(1), 'from block', n)
+open(p, 'w').write(''.join(parts))
+P
+    # Only this site's own folder, by its full name.
+    find /var/lib/akhuzan-market-campaign -mindepth 1 -delete
+    systemctl start $NAME
+    ready
+    ;;
+  admin)
+    shift
+    exec setpriv --reuid=$NAME --regid=$NAME --clear-groups "$BIN" --config "$CONF" "$@"
+    ;;
+  log)
+    journalctl -u $NAME -n "${2:-60}" --no-pager
+    ;;
+  *)
+    sed -n '4,14p' "$0" | sed 's/^# \{0,1\}//'
+    exit 1
+    ;;
+esac

@@ -186,7 +186,7 @@
         quick: s => `最快确认 约 ${s} 秒`, none: '暂无数据', loading: '读取中', feeK: '付款手续费',
         sellHint: '手续费按当前链上价格估算，由所在链收取。发布、开案与提交交付由卖家支付，付款与确认收货由买家支付。',
         buyHint: '手续费由所在链收取，从你的 Eravon 钱包以 ETH 支付。' },
-      addrK: '收货地址', addrV: '开案后在 Eravon 消息里发给卖家', addrNote: '收货地址：开案后在 Eravon 消息里发给卖家',
+      digPay: '卖家在 Eravon 消息中交付。付款前请先在 Eravon 中开通消息。', digT: '在 Eravon 消息中收取', digNext: '开案后，卖家在消息中发来文件或内容。请先开通消息。', digNote: '交付内容：在 Eravon 消息中收取', autoK: '自动交付', autoT: '用 AI 代理自动交付', addrK: '收货地址', addrV: '开案后在 Eravon 消息里发给卖家', addrNote: '收货地址：开案后在 Eravon 消息里发给卖家',
       addrT: '下一步：发收货地址', addrNext: '开案后请在 Eravon 中打开该订单，在「消息」中把收货地址发给卖家。',
       qty: '数量', qtyNote: (n, total) => `${n} 笔独立的订单 · 合计 ${total} USDC`, qtyMax: n => `至多 ${n} 件`, paidOf: (k, n) => `已付 ${k} / ${n} 单`, payRest: n => `继续付余下 ${n} 单`,
       openK: '开案', openV: t => `付款后 ${t}内开案，否则全额退回\n开案前可随时撤单`, eOpen: '开案期限无效。请填写 1 至 72 的整数，或留空。', buyerOpen: '买家可自行开案',
@@ -266,8 +266,12 @@
       defTiers: [[0, '照商品说明交付'], [30, '轻微瑕疵，不影响使用'], [100, '未交付或货不对板']],
       eName: '名称为空。请填写商品名称。', eImg: '尚未添加图片。请至少添加 1 张。', ePrice: '价格无效。请填写大于 0 的价格。', ePricePh: '分期金额无效。请为每期填写大于 0 的金额。', eNet: '尚未选择网络。请至少选择 1 个。',
       eDd: '交付期限无效。请填写至少 1 天。', eCd: '确认期限无效。请填写至少 1 天。', eT2: '退款档位不足。请至少设置 2 档。', eT: '退款档位不完整。请为每档填写 0 至 100 的比例与适用情形。', eTdup: '退款比例重复。请为每档设置不同的比例。', eTends: '退款档位须从 0% 起、到 100% 止。请补上这两档。', ePh: '分期信息不完整。请为每期填写名称、金额与期限。',
-      gsl: { title: { edit: '修改商品', renew: '续期', copy: '复制一件' }, edit: '修改', renew: '续期', copy: '复制一件', gone: '未找到这件商品', expired: '已到期', until: d => `有效至 ${d}`, soon: n => `${n} 天后到期，到期后不再接单`, packs: n => `${n} 个商品包`, posting: (n, t) => `已发布 ${n}/${t} 条`, allMatch: n => `${n} 条均与商品包一致`,
-        keep: '仅改动价格、库存或运费，无需重新审核。', again: '改动了商品内容，发布后需重新审核；审核通过前，本商品暂不展示。', oldLink: '新版发布后，请在 Eravon 中下架旧版。旧的付款链接在下架前仍可付款。', ePhShip: '分期商品只能设一档运费。' },
+      of: { btn: '报价', t: '单独报价', opt: '规格', qty: '件数', total: '总价', to: '寄往', days: '交付期限', note: '备注', notePh: '选填', make: '生成商品包', next: '商品包已下载。请在 Eravon 中导入并发布，买家随即可以在会话里付款。', eOpt: '请选择规格', eQty: '件数为 1 至 99 的整数', ePrice: '请填写大于 0 的总价，最多两位小数', eTo: '请选择收货地', net: '网络',
+        card: '报价', waitB: '等待卖家发布', waitS: '尚未发布', again: '重新生成', live: '已发布', ref: '报价编号', hint: '总价含运费。一份报价成交一单。' },
+      kinds: { t: '提醒内容', 'shop-new': '关注的店铺上新', 'price-drop': '收藏的商品降价', restock: '收藏的商品补货', expiring: '我的商品即将到期' },
+      rehearsal: '演练站：只用测试网，这里的代币没有价值，数据随时会清空。', copyLink: '复制链接',
+      gsl: { mine: '我的商品', title: { edit: '修改商品', renew: '续期', copy: '复制一件' }, edit: '修改', renew: '续期', copy: '复制一件', gone: '未找到这件商品', expired: '已到期', until: d => `有效至 ${d}`, soon: n => `${n} 天后到期，到期后不再接单`, packs: n => `${n} 个商品包`, posting: (n, t) => `已发布 ${n}/${t} 条`, allMatch: n => `${n} 条均与商品包一致`,
+        keep: '仅改动价格、库存或运费，无需重新审核。', again: '改动了商品内容，发布后需重新审核；审核通过前，本商品暂不展示。', oldLink: '新版发布后，请在 Eravon 中下架旧版。旧的付款链接在下架前仍可付款。', eCat: '请选择分类', ePhShip: '分期商品只能设一档运费。' },
       itemName: '商品名称', yourShop: '你的店铺', zipDone: n => `已生成 · ${n}`, publishT: '用 AI 代理发布', payTitle: '用 AI 代理付款', orderTitle: a => `用 AI 代理${a}`,
       pkgText: '商品说明（发布时原样填入 Eravon）', pkgCopy: '复制商品说明',
     },
@@ -404,7 +408,7 @@
         quick: s => `Confirms in about ${s} s`, none: 'No data', loading: 'Reading', feeK: 'Fee to pay',
         sellHint: 'Fees are estimated at current chain prices and go to the chain. The seller pays to publish, open and submit delivery; the buyer pays to pay and confirm receipt.',
         buyHint: 'Fees go to the chain and are paid in ETH from your Eravon wallet.' },
-      addrK: 'Delivery address', addrV: 'Send it to the seller in Eravon’s messages once the case opens', addrNote: 'Delivery address: send it to the seller in Eravon’s messages once the case opens',
+      digPay: 'The seller delivers in Eravon messages. Turn messages on in Eravon before you pay.', digT: 'Receive it in Eravon messages', digNext: 'Once the case opens, the seller sends the files or content in messages. Turn messages on first.', digNote: 'Your purchase: receive it in Eravon messages', autoK: 'Automatic delivery', autoT: 'Deliver automatically with an AI agent', addrK: 'Delivery address', addrV: 'Send it to the seller in Eravon’s messages once the case opens', addrNote: 'Delivery address: send it to the seller in Eravon’s messages once the case opens',
       addrT: 'Next: send your delivery address', addrNext: 'Once the order is open, please open it in Eravon and send your delivery address to the seller under “Messages”.',
       qty: 'Quantity', qtyNote: (n, total) => `${n} separate orders · ${total} USDC in all`, qtyMax: n => `Up to ${n}`, paidOf: (k, n) => `Paid ${k} of ${n} orders`, payRest: n => `Pay the remaining ${n}`,
       openK: 'Opening', openV: t => `The case opens within ${t} of payment, or the money returns in full\nYou can cancel any time before it opens`, eOpen: 'Invalid opening window. Please enter a whole number from 1 to 72, or leave it empty.', buyerOpen: 'The buyer may open the case',
@@ -480,8 +484,12 @@
       defTiers: [[0, 'Delivered as described'], [30, 'Minor flaw, still usable'], [100, 'Not delivered or not as described']],
       eName: 'Name is empty. Please enter an item name.', eImg: 'No images yet. Please add at least 1.', ePrice: 'Invalid price. Please enter a price above 0.', ePricePh: 'Invalid phase amount. Please enter an amount above 0 for each phase.', eNet: 'No network selected. Please choose at least 1.',
       eDd: 'Invalid delivery window. Please enter at least 1 day.', eCd: 'Invalid confirmation window. Please enter at least 1 day.', eT2: 'Too few refund tiers. Please set at least 2.', eT: 'Incomplete refund tier. Please enter a share from 0 to 100 and when it applies.', eTdup: 'Duplicate refund share. Please use a different share for each tier.', eTends: 'Refund tiers must start at 0% and end at 100%. Please add both.', ePh: 'Incomplete phase. Please enter a name, amount and days for each phase.',
-      gsl: { title: { edit: 'Edit item', renew: 'Renew item', copy: 'Copy item' }, edit: 'Edit', renew: 'Renew', copy: 'Copy', gone: 'Item not found', expired: 'Expired', until: d => `valid to ${d}`, soon: n => `Expires in ${n} day${n === 1 ? '' : 's'}; it takes no orders after that`, packs: n => `${n} packages`, posting: (n, t) => `${n} of ${t} posted`, allMatch: n => `All ${n} match the package`,
-        keep: 'Only price, stock or freight changed. No new review is needed.', again: 'The item itself changed. It is reviewed again after publishing and is not shown until it passes.', oldLink: 'After publishing the new version, unlist the old one in Eravon. Old payment links work until then.', ePhShip: 'An item in phases takes one freight tier.' },
+      of: { btn: 'Quote', t: 'Quote for this buyer', opt: 'Variant', qty: 'Quantity', total: 'Total', to: 'Ships to', days: 'Delivery within', note: 'Note', notePh: 'Optional', make: 'Create package', next: 'The package has been downloaded. Import and publish it in Eravon; the buyer can then pay in this conversation.', eOpt: 'Choose a variant', eQty: 'Quantity is a whole number from 1 to 99', ePrice: 'Enter a total above 0 with at most two decimals', eTo: 'Choose where to ship', net: 'Network',
+        card: 'Quote', waitB: 'Waiting for the seller to publish', waitS: 'Not published yet', again: 'Create again', live: 'Published', ref: 'Quote number', hint: 'The total includes freight. A quote is for one order.' },
+      kinds: { t: 'What to remind me of', 'shop-new': 'New items in shops I follow', 'price-drop': 'Lower prices on saved items', restock: 'Saved items back in stock', expiring: 'My items about to expire' },
+      rehearsal: 'Rehearsal site: test networks only. Tokens here are worth nothing and data is cleared at any time.', copyLink: 'Copy link',
+      gsl: { mine: 'My items', title: { edit: 'Edit item', renew: 'Renew item', copy: 'Copy item' }, edit: 'Edit', renew: 'Renew', copy: 'Copy', gone: 'Item not found', expired: 'Expired', until: d => `valid to ${d}`, soon: n => `Expires in ${n} day${n === 1 ? '' : 's'}; it takes no orders after that`, packs: n => `${n} packages`, posting: (n, t) => `${n} of ${t} posted`, allMatch: n => `All ${n} match the package`,
+        keep: 'Only price, stock or freight changed. No new review is needed.', again: 'The item itself changed. It is reviewed again after publishing and is not shown until it passes.', oldLink: 'After publishing the new version, unlist the old one in Eravon. Old payment links work until then.', eCat: 'Choose a category', ePhShip: 'An item in phases takes one freight tier.' },
       itemName: 'Item name', yourShop: 'Your shop', zipDone: n => `Created · ${n}`, publishT: 'Publish with AI agent', payTitle: 'Pay with AI agent', orderTitle: a => `${a} with AI agent`,
       pkgText: 'Description (enter it in Eravon exactly as shown)', pkgCopy: 'Copy description',
     },
@@ -712,6 +720,16 @@
   };
   /* 无货：链上已因卖完下架（目录标了 soldOut），或剩余为 0 */
   const soldOut = it => !!it.soldOut || stockLeft(it) === 0;
+  /* 演练站：每一处拉起 Eravon 的链接旁放一枚「复制链接」，好交给演练专用的那一份 Eravon，不碰这台电脑上自己装的 */
+  let rehearsing = false;
+  function rehearse() {
+    if (rehearsing) return; rehearsing = true;
+    const add = () => $$('a[href^="eravon://"]').forEach(a => {
+      if (a.dataset.rl || !a.getAttribute('href').includes('?')) return; a.dataset.rl = '1';
+      a.after(el('button', { type: 'button', class: 'rlink', title: S.copyLink, onclick: e => { e.preventDefault(); copyText(a.getAttribute('href'), e.currentTarget); } }, S.copyLink));
+    });
+    add(); new MutationObserver(add).observe(document.body, { childList: true, subtree: true });
+  }
   function loadCatalog() {
     if (!loading) loading = (async () => {
       const [cat, prof, state, conf, stock] = await Promise.all([
@@ -721,7 +739,8 @@
       const photos = cat.sample ? await getJSON(ROOT + 'data/photos.json', true).catch(() => null) : null; /* 样张图片的出处 */
       CAT = cat; PROF = (prof && prof.accounts) || {}; if (state) STATE = state; if (conf) CONF = conf; PHOTOS = (photos && photos.items) || {};
       CAT._items = new Map(CAT.items.map(i => [i.id, i])); CAT._sellers = new Map(CAT.sellers.map(s => [s.address, s]));
-      const bar = $('.sample'); if (bar) { bar.textContent = S.sample; bar.hidden = !CAT.sample; }
+      const bar = $('.sample'); if (bar) { bar.textContent = CONF.rehearsal ? S.rehearsal : S.sample; bar.hidden = !CAT.sample && !CONF.rehearsal; }
+      if (CONF.rehearsal) rehearse();
       return CAT;
     })();
     return loading;
@@ -1531,7 +1550,7 @@
     sheetOf(opts.title || S.promptKey, [optBox.childNodes.length ? optBox : null, pre], el('button', { class: 'btn primary copy', type: 'button', onclick: e => copyText(pre.textContent, e.currentTarget, pre) }, S.copy));
   }
   /* 要收货地址的：实物商品，以及代购报价（报价不进目录，一律当实物） */
-  const needsAddr = (it, quote) => quote || !it || it.delivery !== 'digital';
+  const needsAddr = (it, quote) => it ? it.delivery !== 'digital' : quote !== 'digital';
   const promptKey = (onclick, lg) => el('button', { class: 'pk' + (lg ? ' lg' : ''), type: 'button', title: S.promptKey, onclick }, icon('term'), el('span', {}, S.promptKey));
 
   /* ---------- 顶栏：账号、未读、手机页签、回到顶部、搜索联想 ---------- */

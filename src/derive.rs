@@ -312,7 +312,7 @@ impl PostingView {
             "item": self.item, "chain": self.chain, "termsHash": self.terms_hash, "title": self.title,
             "postedAt": iso(self.time), "onSale": self.on_sale, "account": self.account,
             "quote": self.quote, "source": self.source, "proofs": self.proofs, "assurance": self.assurance, "ship": self.ship, "stopped": self.stopped,
-            "expiry": iso(self.expiry), "price": num::price(&self.amount, consts::DECIMALS), "part": self.part, "itemTitle": self.item_title, "image": self.image,
+            "expiry": iso(self.expiry), "price": num::price(&self.amount, consts::DECIMALS), "part": self.part, "digital": self.digital, "itemTitle": self.item_title, "image": self.image,
             "review": {"result": self.result, "codes": self.codes, "note": self.note, "at": self.at.map(iso)},
         })
     }
