@@ -199,7 +199,7 @@ pub fn private_json(c: &Connection, account: &str) -> rusqlite::Result<Value> {
     Ok(json!({
         "platforms": d.platforms, "rule": d.rule, "proofs": d.proofs, "home": d.home, "ship": d.ship, "cap": d.cap, "scope": d.scope(), "key": d.key,
         "review": {"result": status, "codes": codes, "note": note, "at": at.map(iso)},
-        "stopped": stopped(c, account)?,
+        "stopped": stopped(c, account)?, "terms": crate::desk::public_json(&crate::desk::load(c, account)?),
     }))
 }
 
@@ -207,7 +207,12 @@ pub fn private_json(c: &Connection, account: &str) -> rusqlite::Result<Value> {
 #[serde(deny_unknown_fields)]
 struct DeclareReq {
     platforms: Vec<String>,
+    #[serde(default)]
     rule: String,
+    /// The markup as numbers (`desk`): kept with the figures, outside the review. Left out, it
+    /// stays as it was.
+    #[serde(default, deserialize_with = "crate::desk::given")]
+    fee: Option<Option<crate::desk::Fee>>,
     #[serde(default)]
     proofs: Vec<String>,
     /// Takes orders delivered at home; absent means it does.
@@ -238,7 +243,7 @@ async fn declare(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req):
     }
     let proofs: Vec<String> = consts::PROOFS.iter().filter(|p| promised.contains(*p)).map(|p| p.to_string()).collect();
     let rule = crate::accounts::clean(&req.rule);
-    if rule.is_empty() || rule.chars().count() > RULE_MAX {
+    if rule.chars().count() > RULE_MAX {
         return Err(ApiError::form(format!("rule is one line of at most {RULE_MAX} characters")));
     }
     let ship = req.ship.map(Shipping::checked).transpose()?;
@@ -255,9 +260,17 @@ async fn declare(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req):
     let account = auth.address.clone();
     let key = key_of(&account, &platforms, &rule, &proofs, home, ship.as_ref(), cap);
     let ship_text = ship.as_ref().map(|s| serde_json::to_string(s).unwrap_or_default()).unwrap_or_default();
+    let fee = req.fee;
     app.store
         .write(move |c| {
-            c.execute(
+            let tx = c.transaction()?;
+            if let Some(f) = fee {
+                crate::desk::set_fee(&tx, &account, f)?;
+            }
+            if rule.is_empty() && crate::desk::load(&tx, &account)?.fee.is_none() {
+                return Err(ApiError::form("say how you mark up: fee as numbers, rule as one line, or both"));
+            }
+            tx.execute(
                 "INSERT INTO agents (account, platforms, rule, proofs, key, updated_at, ship, home, cap) VALUES (?,?,?,?,?,?,?,?,?)
                  ON CONFLICT(account) DO UPDATE SET platforms = excluded.platforms, rule = excluded.rule, proofs = excluded.proofs,
                    key = excluded.key, updated_at = excluded.updated_at, ship = excluded.ship, home = excluded.home, cap = excluded.cap",
@@ -273,6 +286,7 @@ async fn declare(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req):
                     cap.unwrap_or(0)
                 ],
             )?;
+            tx.commit()?;
             Ok::<_, ApiError>(())
         })
         .await?;
@@ -343,6 +357,15 @@ pub fn agents_json(c: &Connection, snap: &Snapshot) -> Result<Value> {
         .flatten()
         .filter_map(|r| Some(((r["chain"].as_u64()?, r["order"].as_str()?.to_string()), r)))
         .collect();
+    // When each request was first quoted on chain, by the agent it went to.
+    let mut quoted: HashMap<&str, HashMap<&str, i64>> = HashMap::new();
+    for v in &snap.postings {
+        if let (Some(a), Some(n)) = (v.account.as_deref(), v.quote.as_deref()) {
+            let t = quoted.entry(a).or_default().entry(n).or_insert(v.time);
+            *t = (*t).min(v.time);
+        }
+    }
+    let (now, none) = (db::now(), HashMap::new());
     let mut list = Vec::new();
     for d in all {
         let (status, _, _, at) = decision(c, &d.key)?;
@@ -383,7 +406,10 @@ pub fn agents_json(c: &Connection, snap: &Snapshot) -> Result<Value> {
             .filter_map(|o| reviews.get(&(o.chain, o.instance.clone())))
             .collect();
         said.sort_by(|a, b| (a["at"].as_str(), a["order"].as_str()).cmp(&(b["at"].as_str(), b["order"].as_str())));
+        let t = crate::desk::load(c, &d.account)?;
+        let reply = crate::desk::reply(c, &d.account, quoted.get(d.account.as_str()).unwrap_or(&none), now)?;
         list.push(json!({
+            "paused": t.paused, "fee": t.fee, "rates": t.rates, "banned": t.banned, "reply": reply,
             "account": d.account, "nickname": acc.nickname, "bio": acc.bio, "city": acc.city, "avatar": acc.avatar_url(),
             "platforms": d.platforms, "rule": d.rule, "proofs": d.proofs, "home": d.home, "ship": d.ship, "cap": d.cap, "scope": d.scope(), "sellers": sellers, "since": since.map(iso),
             "completed": completed, "disputes": disputes, "funds": funds, "reviewedAt": at.map(iso), "reviews": said,

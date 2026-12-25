@@ -232,6 +232,27 @@ pub async fn prune_unreferenced(app: &Arc<App>) -> anyhow::Result<usize> {
 }
 
 /// A re-encoded avatar, not yet on disk.
+/// A private picture (`shots`): any of the three formats decoded, brought within `edge`, and
+/// written anew as WebP, so nothing of the file it came in is kept.
+pub fn private_webp(bytes: &[u8], edge: u32, quality: f32) -> ApiResult<(u32, u32, Vec<u8>)> {
+    let bad = || ApiError::form("the picture does not decode as JPEG, PNG or WebP");
+    let format = image::guess_format(bytes)
+        .ok()
+        .filter(|f| matches!(f, ImageFormat::Jpeg | ImageFormat::Png | ImageFormat::WebP))
+        .ok_or_else(bad)?;
+    let (w, h) = ImageReader::with_format(Cursor::new(bytes), format).into_dimensions().map_err(|_| bad())?;
+    if w == 0 || h == 0 || w > AVATAR_SOURCE_EDGE || h > AVATAR_SOURCE_EDGE || w as u64 * h as u64 > AVATAR_SOURCE_PIXELS {
+        return Err(ApiError::form("the picture is too large"));
+    }
+    let mut reader = ImageReader::with_format(Cursor::new(bytes), format);
+    reader.limits(limits(AVATAR_SOURCE_EDGE));
+    let mut img = reader.decode().map_err(|_| bad())?;
+    if w.max(h) > edge {
+        img = img.resize(edge, edge, FilterType::Lanczos3);
+    }
+    Ok((img.width(), img.height(), encode_webp(&img, quality)?))
+}
+
 pub struct Avatar {
     /// `a-<sha256 of the webp>.webp`
     pub name: String,

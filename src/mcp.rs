@@ -12,6 +12,8 @@
 //! no transaction: paying and publishing happen in Eravon.
 
 use anyhow::{anyhow, bail, Context, Result};
+use base64::engine::general_purpose::STANDARD as B64;
+use base64::Engine;
 use serde_json::{json, Map, Value};
 use std::time::Duration;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
@@ -268,9 +270,14 @@ fn tools() -> Value {
                 "proofs": {"type": "array", "items": {"type": "string", "enum": ["waybill", "invoice", "serial", "record"]}, "description": "The proofs promised with the goods."},
                 "quote": {"type": "string", "description": "The reference of the buying request this posting answers; it then stays out of the catalog."},
                 "ship_to": {"type": "string", "description": "In a quote sent abroad: the destination, two upper-case letters (US)."},
-                "stage": {"type": "string", "enum": ["all", "goods", "freight"], "description": "all: goods and freight at one price; goods: to the agent's warehouse; freight: the international leg."},
-                "freight": {"type": "string", "description": "International freight in yuan."},
-                "weight": {"type": "integer", "minimum": 1, "description": "Chargeable weight in grams."},
+                "stage": {"type": "string", "enum": ["all", "goods", "freight"], "description": "all: goods and freight at one price; goods: the goods, released on delivery abroad, with the freight ordered later at the rate given here; freight: the freight of one parcel, whose price is the freight itself."},
+                "freight": {"type": "string", "description": "Stage all: the international freight in yuan inside the price."},
+                "weight": {"type": "integer", "minimum": 1, "description": "Chargeable weight in grams. Stage freight needs it."},
+                "rate": {"type": "string", "description": "Stage goods needs it: the freight rate, `<post|express|line> <first grams> <USDC> <further grams> <USDC>`, e.g. \"express 500 17 500 6.5\"."},
+                "rate_until": {"type": "string", "description": "Stage goods needs it: the last day the rate holds, YYYY-MM-DD."},
+                "volume": {"type": "integer", "description": "The volumetric divisor (cm³ per kg, e.g. 6000), when the larger of actual and volumetric weight is charged."},
+                "storage": {"type": "integer", "minimum": 7, "maximum": 365, "description": "Stage goods needs it: days of free storage from the day the goods reach the warehouse."},
+                "parcel": {"type": "string", "description": "Stage freight needs it: the parcel's number (list_buying, pack_parcel)."},
                 "duty_paid": {"type": "boolean", "description": "True when the agent pays the destination's duties."}
             }}
         },
@@ -284,9 +291,11 @@ fn tools() -> Value {
             "description": "Needs --token-file. Send a buying request to one or more agents: the links, where the goods go, the variant and quantity. Each agent gets a private conversation; the answer gives each conversation's id and the reference to read quotes with. The full delivery address is given in Eravon after paying, never here.",
             "inputSchema": {"type": "object", "additionalProperties": false, "required": ["agents", "links"], "properties": {
                 "agents": {"type": "array", "items": {"type": "string"}, "description": "Account addresses of up to 5 agents (from list_agents)."},
-                "links": {"type": "array", "items": {"type": "string"}, "description": "1 to 10 item links."},
+                "links": {"type": "array", "items": {"anyOf": [{"type": "string"}, {"type": "object", "additionalProperties": false, "required": ["url"], "properties": {
+                    "url": {"type": "string"}, "spec": {"type": "string", "description": "The variant, at most 200 characters."}, "qty": {"type": "integer", "minimum": 1, "maximum": 999}}}]},
+                    "description": "1 to 10 items: a link, or {url, spec, qty}."},
                 "country": {"type": "string", "description": "CN (the default) or the destination abroad, two upper-case letters."},
-                "spec": {"type": "string", "description": "Variant and quantity, e.g. \"black 256 GB, 1 piece\"."},
+                "spec": {"type": "string", "description": "Variant and quantity for the request as a whole, when the links do not say it."},
                 "city": {"type": "string", "description": "Delivery city (for freight); no street address."},
                 "note": {"type": "string", "description": "Anything else the agent should know."}
             }}
@@ -319,11 +328,67 @@ fn tools() -> Value {
             }}
         },
         {
+            "name": "decline_request",
+            "description": "Needs --token-file. For buying agents: turn down a buying request, with or without a reason. The buyer sees it at once; the conversation stays open.",
+            "inputSchema": {"type": "object", "additionalProperties": false, "required": ["id"], "properties": {
+                "id": {"type": "integer", "description": "The conversation's id."},
+                "note": {"type": "string", "description": "The reason, at most 200 characters."}
+            }}
+        },
+        {
+            "name": "read_screenshot",
+            "description": "Needs --token-file. One screenshot a buyer put beside a link of a request (`shots` in the request's links), as a picture.",
+            "inputSchema": {"type": "object", "additionalProperties": false, "required": ["id"], "properties": {
+                "id": {"type": "string", "description": "The screenshot's id, 32 hexadecimal digits."}
+            }}
+        },
+        {
+            "name": "list_buying",
+            "description": "Needs --token-file. Every order under a quote of the account's buying requests, as buyer and as agent: status, deadlines, the steps the agent has reported (with tracking links), the day free storage ends (storedUntil), and the parcels goods orders are packed into with their freight quotes.",
+            "inputSchema": {"type": "object", "additionalProperties": false, "properties": {}}
+        },
+        {
+            "name": "report_progress",
+            "description": "Needs --token-file. For buying agents: report one step of an order; the buyer is reminded the first time. Steps by what the order covers: inside China ordered, shipped, received; one price abroad ordered, stored, checked, sent, customs, received; goods order ordered, stored, checked; freight order sent, customs, received (they show on every goods order in the parcel). Reporting a step again corrects it. It moves no money: delivery is still submitted in Eravon.",
+            "inputSchema": {"type": "object", "additionalProperties": false, "required": ["chain", "order", "step"], "properties": {
+                "chain": {"type": "integer"}, "order": {"type": "string", "description": "The order's address."},
+                "step": {"type": "string", "enum": ["ordered", "shipped", "stored", "checked", "sent", "customs", "received"]},
+                "link": {"type": "string", "description": "A page where the parcel can be followed."},
+                "number": {"type": "string", "description": "The tracking number."},
+                "note": {"type": "string", "description": "At most 200 characters."},
+                "weight": {"type": "integer", "minimum": 1, "description": "With stored: the weight in grams. A goods order needs it."},
+                "take_back": {"type": "boolean", "description": "True to take back this step, reported by mistake."}
+            }}
+        },
+        {
+            "name": "pack_parcel",
+            "description": "Needs --token-file. As buyer: ask the agent to pack goods orders that are in the warehouse and send them. As agent: pack a buyer's goods orders yourself. One buyer, one agent, one destination. The agent then publishes a freight quote (make_listing_block, stage freight) with the number returned.",
+            "inputSchema": {"type": "object", "additionalProperties": false, "required": ["orders"], "properties": {
+                "orders": {"type": "array", "minItems": 1, "maxItems": 20, "items": {"type": "object", "additionalProperties": false, "required": ["chain", "order"], "properties": {"chain": {"type": "integer"}, "order": {"type": "string"}}}}
+            }}
+        },
+        {
+            "name": "unpack_parcel",
+            "description": "Needs --token-file. Take a parcel apart, by either side, before its freight is quoted.",
+            "inputSchema": {"type": "object", "additionalProperties": false, "required": ["number"], "properties": {"number": {"type": "string"}}}
+        },
+        {
+            "name": "set_agent_terms",
+            "description": "Needs --token-file. For buying agents: pause or resume taking requests, and set the freight table and what each destination forbids. A field left out stays as it was; rates and banned replace the whole list. Shown at once, without review.",
+            "inputSchema": {"type": "object", "additionalProperties": false, "properties": {
+                "paused": {"type": "boolean"},
+                "fee": {"type": ["object", "null"], "description": "The markup as numbers: {bps: 800, min: \"20\"} is 8 % and at least 20 yuan an order."},
+                "rates": {"type": "array", "items": {"type": "object"}, "description": "Rows {to: [country codes], rate: {channel, first, firstPrice, step, stepPrice, volume}, days: [least, most]}: grams and USDC."},
+                "banned": {"type": "array", "items": {"type": "object"}, "description": "Rows {to: [country codes], text}; an empty to is every destination."}
+            }}
+        },
+        {
             "name": "declare_agent",
             "description": "Needs --token-file. Declare the account as a buying agent, or change its declaration: the platforms it takes, how it marks up, the proofs it hands over, whether it buys for delivery inside China, where and how it sends abroad, and the most one order may cost. A changed declaration is reviewed again before it shows in the list.",
-            "inputSchema": {"type": "object", "additionalProperties": false, "required": ["platforms", "rule"], "properties": {
+            "inputSchema": {"type": "object", "additionalProperties": false, "required": ["platforms"], "properties": {
                 "platforms": {"type": "array", "items": {"type": "string"}, "description": "Platform ids (see market_info)."},
-                "rule": {"type": "string", "description": "One line on the markup, at most 60 characters."},
+                "rule": {"type": "string", "description": "One line on the markup, at most 60 characters. Needed when fee is not given."},
+                "fee": {"type": ["object", "null"], "description": "The markup as numbers: {bps: 800, min: \"20\"} is 8 % and at least 20 yuan an order. Not part of the review."},
                 "proofs": {"type": "array", "items": {"type": "string", "enum": ["waybill", "invoice", "serial", "record"]}},
                 "home": {"type": "boolean", "description": "Buys for delivery inside China (default true)."},
                 "cap": {"type": ["integer", "null"], "description": "The most one order's goods may cost on the platform, in whole yuan. Null or absent: no cap."},
@@ -585,7 +650,7 @@ async fn list_agents(site: &Site, args: &Map<String, Value>) -> Result<Value, Fa
         })
         .map(|a| {
             json!({
-                "account": a["account"], "nickname": a["nickname"], "platforms": a["platforms"], "rule": a["rule"], "proofs": a["proofs"],
+                "account": a["account"], "nickname": a["nickname"], "platforms": a["platforms"], "rule": a["rule"], "fee": a["fee"], "paused": a["paused"], "reply": a["reply"], "proofs": a["proofs"],
                 "home": a["home"], "ship": a["ship"], "cap": a["cap"], "scope": a["scope"], "completed": a["completed"], "disputes": a["disputes"],
                 "page": format!("{}/agent.html?a={}", site.base, a["account"].as_str().unwrap_or_default()),
             })
@@ -677,6 +742,11 @@ fn make_listing_block(args: &Map<String, Value>) -> Result<Value, Fault> {
             "freight",
             "weight",
             "duty_paid",
+            "rate",
+            "rate_until",
+            "volume",
+            "storage",
+            "parcel",
         ],
     )?;
     let need = |k: &str| str_arg(args, k).and_then(|v| v.ok_or_else(|| Fault::Params(format!("{k} is required"))));
@@ -718,13 +788,23 @@ fn make_listing_block(args: &Map<String, Value>) -> Result<Value, Fault> {
     if !proofs.is_empty() {
         lines.push(format!("proof {}", one("proofs", &proofs.join(" "))?));
     }
-    for (k, line) in [("quote", "quote"), ("ship_to", "ship-to"), ("stage", "stage"), ("freight", "freight")] {
+    for (k, line) in [
+        ("quote", "quote"),
+        ("ship_to", "ship-to"),
+        ("stage", "stage"),
+        ("freight", "freight"),
+        ("rate", "rate"),
+        ("rate_until", "rate-until"),
+        ("parcel", "parcel"),
+    ] {
         if let Some(v) = str_arg(args, k)? {
             lines.push(format!("{line} {}", one(k, v)?));
         }
     }
-    if let Some(n) = int_arg(args, "weight")? {
-        lines.push(format!("weight {n}"));
+    for k in ["weight", "volume", "storage"] {
+        if let Some(n) = int_arg(args, k)? {
+            lines.push(format!("{k} {n}"));
+        }
     }
     if bool_arg(args, "duty_paid")? == Some(true) {
         lines.push("duty paid".into());
@@ -738,7 +818,7 @@ fn make_listing_block(args: &Map<String, Value>) -> Result<Value, Fault> {
         })),
         Err(listing::BlockFault::Category) => Err(Fault::Tool("the market has no such category/subcategory; see market_info".into())),
         Err(_) => Err(Fault::Tool(format!(
-            "the market's rules refuse this block:\n{block}\nCheck: item is 8 to 32 of a-z, 0-9 and -; goods bought for the buyer (sources) carry no ship_from and promise proofs; more than one source, ship_to and its stage, freight, weight and duty_paid need a quote; stage goods has no freight, stage freight has no sources."
+            "the market's rules refuse this block:\n{block}\nCheck: item is 8 to 32 of a-z, 0-9 and -; goods bought for the buyer (sources) carry no ship_from and promise proofs; more than one source, ship_to and what goes with it need a quote; stage all needs freight (yuan); stage goods needs rate, rate_until and storage and has no freight, weight or duty_paid; stage freight needs weight and parcel and has no sources or freight."
         ))),
     }
 }
@@ -747,7 +827,11 @@ fn make_listing_block(args: &Map<String, Value>) -> Result<Value, Fault> {
 
 async fn send_request(site: &Site, args: &Map<String, Value>) -> Result<Value, Fault> {
     check_keys(args, &["agents", "links", "country", "spec", "city", "note"])?;
-    let mut body = json!({"agents": strs_arg(args, "agents")?, "links": strs_arg(args, "links")?});
+    let links = args
+        .get("links")
+        .filter(|v| v.is_array())
+        .ok_or_else(|| Fault::Params("links is a list".into()))?;
+    let mut body = json!({"agents": strs_arg(args, "agents")?, "links": links});
     for k in ["country", "spec", "city", "note"] {
         if let Some(v) = str_arg(args, k)? {
             body[k] = json!(v);
@@ -761,6 +845,35 @@ async fn send_request(site: &Site, args: &Map<String, Value>) -> Result<Value, F
 
 fn conv_id(args: &Map<String, Value>) -> Result<u64, Fault> {
     int_arg(args, "id")?.ok_or_else(|| Fault::Params("id is required".into()))
+}
+
+/// A screenshot of a request, handed over as a picture (`text_result` takes `picture` out).
+async fn read_screenshot(site: &Site, args: &Map<String, Value>) -> Result<Value, Fault> {
+    check_keys(args, &["id"])?;
+    let id = str_arg(args, "id")?.unwrap_or_default();
+    if !crate::shots::id_ok(id) {
+        return Err(Fault::Params("id is 32 hexadecimal digits".into()));
+    }
+    let token = site.token.as_deref().ok_or_else(|| Fault::Tool(NO_TOKEN.into()))?;
+    let gone = || Fault::Tool("no such screenshot in this account's conversations".into());
+    let mut res = site
+        .http
+        .get(format!("{}/api/shots/{id}", site.base))
+        .bearer_auth(token)
+        .send()
+        .await
+        .map_err(|e| Fault::Tool(e.without_url().to_string()))?;
+    if !res.status().is_success() {
+        return Err(gone());
+    }
+    let mut out = Vec::new();
+    while let Some(c) = res.chunk().await.map_err(|e| Fault::Tool(e.without_url().to_string()))? {
+        if out.len() + c.len() > IMAGE_MAX {
+            return Err(gone());
+        }
+        out.extend_from_slice(&c);
+    }
+    Ok(json!({"site": site.base, "id": id, "picture": B64.encode(out)}))
 }
 
 async fn account_tool(site: &Site, name: &str, args: &Map<String, Value>) -> Result<Value, Fault> {
@@ -793,9 +906,54 @@ async fn account_tool(site: &Site, name: &str, args: &Map<String, Value>) -> Res
             )
             .await?
         }
+        "decline_request" => {
+            check_keys(args, &["id", "note"])?;
+            let note = str_arg(args, "note")?.unwrap_or_default();
+            site.act(
+                Method::POST,
+                &format!("/api/conversations/{}/decline", conv_id(args)?),
+                Some(json!({"note": note})),
+            )
+            .await?
+        }
+        "list_buying" => {
+            check_keys(args, &[])?;
+            site.act(Method::GET, "/api/buying", None).await?
+        }
+        "report_progress" => {
+            check_keys(args, &["chain", "order", "step", "link", "number", "note", "weight", "take_back"])?;
+            let mut body = json!({"chain": int_arg(args, "chain")?, "order": addr_arg(args, "order")?, "step": str_arg(args, "step")?});
+            if bool_arg(args, "take_back")? == Some(true) {
+                site.act(Method::DELETE, "/api/progress", Some(body)).await?
+            } else {
+                for k in ["link", "number", "note", "weight"] {
+                    if let Some(v) = args.get(k) {
+                        body[k] = v.clone();
+                    }
+                }
+                site.act(Method::PUT, "/api/progress", Some(body)).await?
+            }
+        }
+        "pack_parcel" => {
+            check_keys(args, &["orders"])?;
+            let orders = args.get("orders").ok_or_else(|| Fault::Params("orders is required".into()))?;
+            site.act(Method::POST, "/api/parcels", Some(json!({"orders": orders}))).await?
+        }
+        "unpack_parcel" => {
+            check_keys(args, &["number"])?;
+            let n = str_arg(args, "number")?.ok_or_else(|| Fault::Params("number is required".into()))?;
+            if n.is_empty() || !n.bytes().all(|b| b.is_ascii_hexdigit()) {
+                return Err(Fault::Params("number is hexadecimal digits".into()));
+            }
+            site.act(Method::DELETE, &format!("/api/parcels/{n}"), None).await?
+        }
+        "set_agent_terms" => {
+            check_keys(args, &["paused", "fee", "rates", "banned"])?;
+            site.act(Method::PUT, "/api/me/agent/terms", Some(Value::Object(args.clone()))).await?["agent"].clone()
+        }
         "declare_agent" => {
-            check_keys(args, &["platforms", "rule", "proofs", "home", "ship", "cap"])?;
-            let rule = str_arg(args, "rule")?.ok_or_else(|| Fault::Params("rule is required".into()))?;
+            check_keys(args, &["platforms", "rule", "fee", "proofs", "home", "ship", "cap"])?;
+            let rule = str_arg(args, "rule")?.unwrap_or_default();
             let mut body = json!({"platforms": strs_arg(args, "platforms")?, "rule": rule, "proofs": strs_arg(args, "proofs")?});
             if let Some(h) = bool_arg(args, "home")? {
                 body["home"] = json!(h);
@@ -803,8 +961,10 @@ async fn account_tool(site: &Site, name: &str, args: &Map<String, Value>) -> Res
             if let Some(s) = args.get("ship") {
                 body["ship"] = s.clone();
             }
-            if let Some(n) = args.get("cap") {
-                body["cap"] = n.clone();
+            for k in ["cap", "fee"] {
+                if let Some(n) = args.get(k) {
+                    body[k] = n.clone();
+                }
             }
             site.act(Method::PUT, "/api/me/agent", Some(body)).await?["agent"].clone()
         }
@@ -1164,11 +1324,13 @@ async fn call_tool(site: &Site, name: &str, args: &Map<String, Value>) -> Result
         "list_rulings" => list_rulings(site, args).await,
         "make_listing_block" => make_listing_block(args),
         "send_request" => send_request(site, args).await,
+        "read_screenshot" => read_screenshot(site, args).await,
         other => account_tool(site, other, args).await,
     }
 }
 
 fn text_result(mut v: Value, is_error: bool) -> Value {
+    let picture = v.as_object_mut().and_then(|m| m.remove("picture"));
     let body = match &mut v {
         Value::Object(m) => {
             m.insert("notice".into(), json!(NOTICE));
@@ -1176,7 +1338,11 @@ fn text_result(mut v: Value, is_error: bool) -> Value {
         }
         other => serde_json::to_string_pretty(&json!({"result": other, "notice": NOTICE})).unwrap_or_default(),
     };
-    json!({"content": [{"type": "text", "text": body}], "isError": is_error})
+    let mut content = vec![json!({"type": "text", "text": body})];
+    if let Some(data) = picture {
+        content.push(json!({"type": "image", "data": data, "mimeType": "image/webp"}));
+    }
+    json!({"content": content, "isError": is_error})
 }
 
 /// The answer to one message, or None for a notification.

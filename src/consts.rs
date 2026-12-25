@@ -388,6 +388,10 @@ pub const SOURCES_MAX: usize = 10;
 /// alone up to the agent's warehouse, or the freight alone once they are packed and weighed.
 pub const STAGES: [&str; 3] = ["all", "goods", "freight"];
 
+/// Days of free storage a goods quote sent abroad promises, at least and at most.
+pub const STORAGE_MIN: u32 = 7;
+pub const STORAGE_MAX: u32 = 365;
+
 /// How a buying agent sends abroad (spec §5.4): postal parcels and EMS, express couriers,
 /// dedicated lines and consolidators.
 pub const CHANNELS: [&str; 3] = ["post", "express", "line"];

@@ -150,6 +150,9 @@ pub fn router(app: Arc<App>) -> Router {
         .merge(auth::routes())
         .merge(accounts::routes())
         .merge(crate::agents::routes())
+        .merge(crate::desk::routes())
+        .merge(crate::parcels::routes())
+        .merge(crate::shots::routes())
         .merge(images::routes())
         .merge(messages::routes())
         .merge(reports::routes())
@@ -320,6 +323,7 @@ async fn housekeeping(app: Arc<App>) {
                 let n = c.execute("DELETE FROM auth_nonces WHERE expires_at <= ?", [now])?;
                 c.execute("DELETE FROM proof_requests WHERE expires_at <= ?", [now])?;
                 c.execute("DELETE FROM eravon_logins WHERE expires_at <= ?", [now])?;
+                crate::shots::prune(c, now)?;
                 let s = c.execute("DELETE FROM sessions WHERE expires_at <= ?", [now])?;
                 Ok::<_, anyhow::Error>((n, s))
             })

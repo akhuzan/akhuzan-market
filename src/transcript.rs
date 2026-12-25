@@ -237,7 +237,12 @@ pub async fn export(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): P
                             id: mid,
                             from,
                             at: iso(at),
-                            text,
+                            // A request turned down reads as the agent's words for it.
+                            text: match messages::decline_of(&text) {
+                                Some("") => "[declined]".into(),
+                                Some(why) => format!("[declined] {why}"),
+                                None => text,
+                            },
                         },
                     },
                 ));

@@ -376,6 +376,8 @@ async fn delete_me(State(app): State<Arc<App>>, auth: Auth) -> ApiResult<Json<Va
             tx.execute("DELETE FROM account_sellers WHERE account = ?", [&address])?;
             tx.execute("DELETE FROM account_buyers WHERE account = ?", [&address])?;
             tx.execute("DELETE FROM agents WHERE account = ?", [&address])?;
+            tx.execute("DELETE FROM agent_terms WHERE account = ?", [&address])?;
+            crate::shots::forget(&tx, &address)?;
             tx.execute("DELETE FROM vaults WHERE address = ?1 OR account = ?1", [&address])?;
             crate::notify::forget(&tx, &address)?;
             crate::tokens::forget(&tx, &address)?;

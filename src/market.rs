@@ -821,7 +821,13 @@ fn orders_answer(headers: &HeaderMap, out: Vec<Value>) -> Response {
 
 /// `{"now", <key>: out}` with an ETag over `out`; `304` with no body when the asker has it.
 pub(crate) fn tagged(headers: &HeaderMap, key: &str, out: Vec<Value>) -> Response {
-    let tag = format!("\"{}\"", &hex_encode(&sha256(&serde_json::to_vec(&out).unwrap_or_default()))[..32]);
+    tagged_with(headers, vec![(key, Value::Array(out))])
+}
+
+/// The same with several parts, the ETag over all of them.
+pub(crate) fn tagged_with(headers: &HeaderMap, parts: Vec<(&str, Value)>) -> Response {
+    let body: Map<String, Value> = parts.into_iter().map(|(k, v)| (k.to_string(), v)).collect();
+    let tag = format!("\"{}\"", &hex_encode(&sha256(&serde_json::to_vec(&body).unwrap_or_default()))[..32]);
     let etag = HeaderValue::from_str(&tag).unwrap_or(HeaderValue::from_static("\"0\""));
     let same = headers
         .get(header::IF_NONE_MATCH)
@@ -830,7 +836,9 @@ pub(crate) fn tagged(headers: &HeaderMap, key: &str, out: Vec<Value>) -> Respons
     let mut res = if same {
         StatusCode::NOT_MODIFIED.into_response()
     } else {
-        Json(json!({"now": iso(db::now()), key: out})).into_response()
+        let mut body = body;
+        body.insert("now".into(), json!(iso(db::now())));
+        Json(Value::Object(body)).into_response()
     };
     res.headers_mut().insert(header::ETAG, etag);
     res.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("no-cache"));
@@ -1031,6 +1039,26 @@ async fn quotes(State(app): State<Arc<App>>, headers: HeaderMap, RawQuery(q): Ra
         None => (&snap.postings, None),
     };
     let tip: &[Posting] = live.as_ref().map(|l| l.tip_postings.as_slice()).unwrap_or(&[]);
+    // The goods orders of the parcels these quotes send, for the rate they were promised.
+    let numbers: Vec<String> = views
+        .iter()
+        .filter(|v| v.quote.as_deref() == Some(number.as_str()))
+        .filter_map(|v| v.ship["parcel"].as_str().map(str::to_string))
+        .collect();
+    let packer = agent.clone();
+    let inside: HashMap<String, Vec<(u64, String)>> = if numbers.is_empty() {
+        HashMap::new()
+    } else {
+        app.store
+            .read(move |c| {
+                numbers
+                    .into_iter()
+                    .map(|n| Ok((n.clone(), crate::parcels::orders_in(c, &n, &packer)?)))
+                    .collect::<Result<_, ApiError>>()
+            })
+            .await?
+    };
+    let state = live.as_ref().map(|l| &l.snap).unwrap_or(&snap);
     let mut out = Vec::new();
     for v in views
         .iter()
@@ -1057,6 +1085,12 @@ async fn quotes(State(app): State<Arc<App>>, headers: HeaderMap, RawQuery(q): Ra
         j["confirmWindow"] = json!(l.confirm_window);
         j["expiry"] = json!(iso(l.expiry as i64));
         j["fund"] = json!(l.fund);
+        // A freight quote beside what the goods orders' own rates make it (spec §5.12).
+        j["agreed"] = match (v.ship["parcel"].as_str().and_then(|p| inside.get(p)), v.ship["weight"].as_u64()) {
+            (Some(orders), Some(g)) => crate::parcels::agreed(state, orders, g as u32, &iso(v.time)[..10]),
+            _ => Value::Null,
+        };
+        j["parcelOrders"] = json!(v.ship["parcel"].as_str().and_then(|p| inside.get(p)).map(Vec::len));
         // Payable while it is on sale, well formed and its seller is served.
         j["payLink"] = if v.on_sale && v.result != "invalid" && v.result != "reject" && !v.stopped {
             json!(l.pay_link())

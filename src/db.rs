@@ -499,6 +499,64 @@ ALTER TABLE accounts ADD COLUMN made INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE accounts ADD COLUMN no_password INTEGER NOT NULL DEFAULT 0;
 UPDATE accounts SET made = 1 WHERE address IN (SELECT address FROM vaults);
 "#,
+    // 24: buying agents' service figures, private screenshots, the progress of quote orders and
+    // the parcels they are packed into (spec §5.4, §5.5, §5.12). A step's link, number and note
+    // are sealed like messages; a screenshot's bytes under its own id.
+    r#"
+CREATE TABLE agent_terms (
+  account    TEXT    PRIMARY KEY,
+  body       TEXT    NOT NULL,
+  updated_at INTEGER NOT NULL
+) WITHOUT ROWID;
+CREATE TABLE shots (
+  id         TEXT    PRIMARY KEY,
+  account    TEXT    NOT NULL,
+  w          INTEGER NOT NULL,
+  h          INTEGER NOT NULL,
+  bytes      INTEGER NOT NULL,
+  nonce      BLOB    NOT NULL,
+  body       BLOB    NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX shots_account ON shots (account, created_at);
+CREATE INDEX shots_created ON shots (created_at);
+CREATE TABLE shot_links (
+  shot         TEXT    NOT NULL,
+  conversation INTEGER NOT NULL,
+  PRIMARY KEY (shot, conversation)
+) WITHOUT ROWID;
+CREATE TABLE order_steps (
+  chain        INTEGER NOT NULL,
+  address      TEXT    NOT NULL,
+  step         TEXT    NOT NULL,
+  conversation INTEGER NOT NULL,
+  sender       TEXT    NOT NULL,
+  at           INTEGER NOT NULL,
+  sealed_at    INTEGER NOT NULL,
+  weight       INTEGER,
+  nonce        BLOB    NOT NULL,
+  body         BLOB    NOT NULL,
+  PRIMARY KEY (chain, address, step)
+) WITHOUT ROWID;
+CREATE TABLE parcels (
+  number       TEXT    PRIMARY KEY,
+  conversation INTEGER NOT NULL,
+  buyer        TEXT    NOT NULL,
+  agent        TEXT    NOT NULL,
+  country      TEXT    NOT NULL,
+  by_buyer     INTEGER NOT NULL,
+  created_at   INTEGER NOT NULL
+) WITHOUT ROWID;
+CREATE INDEX parcels_buyer ON parcels (buyer);
+CREATE INDEX parcels_agent ON parcels (agent);
+CREATE TABLE parcel_orders (
+  chain   INTEGER NOT NULL,
+  address TEXT    NOT NULL,
+  parcel  TEXT    NOT NULL,
+  PRIMARY KEY (chain, address)
+) WITHOUT ROWID;
+CREATE INDEX parcel_orders_parcel ON parcel_orders (parcel);
+"#,
 ];
 
 pub fn now() -> i64 {

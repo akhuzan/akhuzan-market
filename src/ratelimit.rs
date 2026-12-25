@@ -47,7 +47,7 @@ impl Class {
             || path.starts_with("/api/auth/vault/")
         {
             Class::SignIn
-        } else if path == "/api/images" || path == "/api/me/avatar" {
+        } else if path == "/api/images" || path == "/api/shots" || path == "/api/me/avatar" {
             Class::Image
         } else {
             Class::Write

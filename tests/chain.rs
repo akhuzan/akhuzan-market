@@ -1676,6 +1676,13 @@ async fn sample_mode() {
             "list_conversations",
             "read_conversation",
             "send_message",
+            "decline_request",
+            "read_screenshot",
+            "list_buying",
+            "report_progress",
+            "pack_parcel",
+            "unpack_parcel",
+            "set_agent_terms",
             "declare_agent",
             "withdraw_agent",
             "set_stock",
@@ -3661,11 +3668,11 @@ async fn requests_abroad() {
 
     // The goods to the agent's warehouse, then the freight once packed and weighed.
     let goods_block = format!(
-        "item g{n}\ncategory electronics/audio\naccount {agent}\nsource jd {jd}\nsource weidian {wd}\nsource-price 2199\nproof waybill\nlimit 1\nquote {number}\nship-to US\nstage goods",
+        "item g{n}\ncategory electronics/audio\naccount {agent}\nsource jd {jd}\nsource weidian {wd}\nsource-price 2199\nproof waybill\nlimit 1\nquote {number}\nship-to US\nstage goods\nrate express 500 17 500 6.5\nrate-until 2099-12-31\nstorage 30",
         n = &number[..8]
     );
     let freight_block = format!(
-        "item f{n}\ncategory services/shipping\naccount {agent}\nproof waybill\nlimit 1\nquote {number}\nship-to US\nstage freight\nfreight 260\nweight 2400",
+        "item f{n}\ncategory services/shipping\naccount {agent}\nproof waybill\nlimit 1\nquote {number}\nship-to US\nstage freight\nweight 2400\nparcel 00112233445566778899",
         n = &number[..8]
     );
     post_listing(
@@ -3701,7 +3708,7 @@ async fn requests_abroad() {
         (f["source"].clone(), f["ship"].clone(), f["proofs"].clone()),
         (
             Value::Null,
-            json!({"to": "US", "stage": "freight", "freight": "260", "weight": 2400, "dutyPaid": false}),
+            json!({"to": "US", "stage": "freight", "freight": null, "weight": 2400, "dutyPaid": false, "rate": null, "storage": null, "parcel": "00112233445566778899"}),
             json!(["waybill"])
         ),
         "{f}"
@@ -3731,7 +3738,8 @@ async fn requests_abroad() {
                 6,
                 "make_listing_block",
                 json!({"item": "quote-9001", "category": "electronics/audio", "account": agent, "sources": [jd, wd], "source_price": "2199",
-                       "proofs": ["waybill"], "quote": number, "ship_to": "US", "stage": "goods", "limit": 1}),
+                       "proofs": ["waybill"], "quote": number, "ship_to": "US", "stage": "goods", "limit": 1,
+                       "rate": "express 500 17 500 6.5", "rate_until": "2099-12-31", "volume": 6000, "storage": 30}),
             ),
             call_tool(
                 7,
@@ -3761,7 +3769,7 @@ async fn requests_abroad() {
     let block = built["block"].as_str().unwrap();
     assert_eq!(
         block,
-        format!("```akhuzan.market/1\nitem quote-9001\ncategory electronics/audio\naccount {agent}\nlimit 1\nsource jd {jd}\nsource weidian {wd}\nsource-price 2199\nproof waybill\nquote {number}\nship-to US\nstage goods\n```")
+        format!("```akhuzan.market/1\nitem quote-9001\ncategory electronics/audio\naccount {agent}\nlimit 1\nsource jd {jd}\nsource weidian {wd}\nsource-price 2199\nproof waybill\nquote {number}\nship-to US\nstage goods\nrate express 500 17 500 6.5\nrate-until 2099-12-31\nvolume 6000\nstorage 30\n```")
     );
     assert_eq!(
         (built["reads"]["delivery"].as_str(), built["reads"]["ship"]["stage"].as_str()),
@@ -3837,6 +3845,435 @@ async fn requests_abroad() {
         2,
         "told once, however often the chain is read"
     );
+}
+
+/// Goods bought abroad's way (spec §5.12): three goods orders, the steps the agent reports,
+/// the parcel the buyer asks for, the freight quote checked against the promised rate, and
+/// the parcel's own steps. Beside it, what a request carries link by link, a request turned
+/// down, and an agent's service figures.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn parcels_and_progress() {
+    let (a, a_url) = start_mock(ALPHA, true).await;
+    let (_b, b_url) = start_mock(BETA, true).await;
+    let srv = start(&a_url, &b_url).await;
+    let (agent, agent_token) = srv.sign_in(75).await;
+    let (buyer, buyer_token) = srv.sign_in(76).await;
+    let (_, other_token) = srv.sign_in(77).await;
+    let seller = format!("0x{}", "8f".repeat(20));
+    set_latest(&a, 103);
+    srv.indexed(103, 100).await;
+    let call = |method: &str, path: String, token: String, body: Value| {
+        let (http, base) = (srv.http.clone(), srv.base.clone());
+        let method: reqwest::Method = method.parse().unwrap();
+        async move {
+            let mut r = http.request(method, format!("{base}{path}")).bearer_auth(token);
+            if !body.is_null() {
+                r = r.json(&body);
+            }
+            let r = r.send().await.unwrap();
+            (r.status().as_u16(), r.json::<Value>().await.unwrap_or(Value::Null))
+        }
+    };
+    let by_agent = |method: &str, path: &str, body: Value| call(method, path.to_string(), agent_token.clone(), body);
+    let by_buyer = |method: &str, path: &str, body: Value| call(method, path.to_string(), buyer_token.clone(), body);
+    let notes = |account: &str| -> Vec<String> {
+        let c = rusqlite::Connection::open(srv.data().join("akhuzan-market.db")).unwrap();
+        c.busy_timeout(Duration::from_secs(10)).unwrap();
+        let mut st = c.prepare("SELECT kind FROM notes WHERE account = ? ORDER BY at, key").unwrap();
+        st.query_map([account], |r| r.get(0)).unwrap().collect::<rusqlite::Result<_>>().unwrap()
+    };
+    {
+        let c = rusqlite::Connection::open(srv.data().join("akhuzan-market.db")).unwrap();
+        c.busy_timeout(Duration::from_secs(10)).unwrap();
+        for (n, account) in [&agent, &buyer].into_iter().enumerate() {
+            c.execute(
+                "INSERT INTO telegram_links (account, chat, lang, created_at) VALUES (?, ?, 'zh', 1)",
+                rusqlite::params![account, 950 + n as i64],
+            )
+            .unwrap();
+        }
+    }
+
+    // ------------------------------------------------ the agent's figures
+    let row = json!({"to": ["US"], "rate": {"channel": "express", "first": 500, "firstPrice": "17", "step": 500, "stepPrice": "6.5", "volume": null}, "days": [5, 9]});
+    assert_eq!(
+        by_agent("PUT", "/api/me/agent/terms", json!({"paused": true})).await.0,
+        400,
+        "no declaration yet"
+    );
+    let decl = json!({"platforms": ["jd"], "rule": "", "proofs": ["waybill"], "ship": {"to": ["US", "JP"], "channels": ["express"], "storage": 30}});
+    assert_eq!(
+        by_agent("PUT", "/api/me/agent", decl.clone()).await.0,
+        400,
+        "neither numbers nor a line on the markup"
+    );
+    let mut with_fee = decl.clone();
+    with_fee["fee"] = json!({"bps": 800, "min": "20"});
+    let (st, me) = by_agent("PUT", "/api/me/agent", with_fee.clone()).await;
+    assert_eq!((st, me["agent"]["terms"]["fee"].clone()), (200, json!({"bps": 800, "min": "20"})), "{me}");
+    let key = me["agent"]["key"].as_str().unwrap().to_string();
+    assert!(srv.cli(&["agent", "pass", &key]).0);
+    // Figures change without a new review.
+    with_fee["fee"] = json!({"bps": 700, "min": null});
+    assert_eq!(by_agent("PUT", "/api/me/agent", with_fee).await.1["agent"]["review"]["result"], "pass");
+    let (st, me) = by_agent(
+        "PUT",
+        "/api/me/agent/terms",
+        json!({"rates": [row], "banned": [{"text": "电池与液体"}, {"to": ["JP"], "text": "肉制品"}]}),
+    )
+    .await;
+    assert_eq!(
+        (st, me["agent"]["review"]["result"].as_str(), me["agent"]["terms"]["fee"]["bps"].as_u64()),
+        (200, Some("pass"), Some(700)),
+        "{me}"
+    );
+    assert_eq!(
+        by_agent("PUT", "/api/me/agent/terms", json!({"rates": [{"to": ["CN"], "rate": row["rate"]}]}))
+            .await
+            .0,
+        400
+    );
+    assert_eq!(by_agent("PUT", &format!("/api/me/sellers/{seller}"), Value::Null).await.0, 200);
+    let public = || serde_json::from_slice::<Value>(&std::fs::read(srv.data().join("public/agents.json")).unwrap_or_default()).unwrap_or(Value::Null);
+    wait("the agent's figures in public", || async {
+        let ag = public()["agents"][0].clone();
+        ag["rates"] == json!([row]) && ag["banned"][1]["to"] == json!(["JP"]) && ag["paused"] == false && ag["reply"].is_null()
+    })
+    .await;
+
+    // ------------------------------------------------ a request, link by link
+    let jd = |n: u32| format!("https://item.jd.com/{n}.html");
+    let mut png = std::io::Cursor::new(Vec::new());
+    image::DynamicImage::new_rgb8(2400, 300).write_to(&mut png, image::ImageFormat::Png).unwrap();
+    let up = |token: String, bytes: Vec<u8>| {
+        let (http, base) = (srv.http.clone(), srv.base.clone());
+        async move {
+            let r = http
+                .post(format!("{base}/api/shots"))
+                .bearer_auth(token)
+                .header("content-type", "image/png")
+                .body(bytes)
+                .send()
+                .await
+                .unwrap();
+            (r.status().as_u16(), r.json::<Value>().await.unwrap_or(Value::Null))
+        }
+    };
+    let (st, shot) = up(buyer_token.clone(), png.get_ref().clone()).await;
+    assert_eq!((st, shot["w"].as_u64(), shot["h"].as_u64()), (200, Some(1600), Some(200)), "{shot}");
+    assert_eq!(up(buyer_token.clone(), b"not a picture".to_vec()).await.0, 400);
+    let shot = shot["id"].as_str().unwrap().to_string();
+    let see = |token: String| {
+        let (http, url) = (srv.http.clone(), format!("{}/api/shots/{shot}", srv.base));
+        async move {
+            let r = http.get(url).bearer_auth(token).send().await.unwrap();
+            (r.status().as_u16(), r.bytes().await.unwrap().to_vec())
+        }
+    };
+    assert_eq!(see(agent_token.clone()).await.0, 404, "not sent to the agent yet");
+    let ask = |links: Value| json!({"agents": [agent], "links": links, "country": "US", "city": "Austin"});
+    let item = |n: u32, qty: u32, shots: Value| json!({"url": jd(n), "spec": " 黑色 ", "qty": qty, "shots": shots});
+    for bad in [
+        json!([item(1, 0, json!([]))]),
+        json!([item(1, 1000, json!([]))]),
+        json!([item(1, 1, json!(["nope"]))]),
+        json!([item(1, 1, json!(["0".repeat(32)]))]),
+        json!([{"url": jd(1), "price": "9"}]),
+    ] {
+        assert_eq!(by_buyer("POST", "/api/requests", ask(bad.clone())).await.0, 400, "{bad}");
+    }
+    let (st, made) = by_buyer("POST", "/api/requests", ask(json!([item(1, 2, json!([shot])), item(2, 1, json!([])), jd(3)]))).await;
+    assert_eq!(st, 200, "{made}");
+    let (id, number) = (made[0]["id"].as_i64().unwrap(), made[0]["ref"].as_str().unwrap().to_string());
+    let (_, conv) = by_agent("GET", &format!("/api/conversations/{id}"), Value::Null).await;
+    assert_eq!(
+        conv["messages"][0]["request"]["links"],
+        json!([{"url": jd(1), "platform": "jd", "spec": "黑色", "qty": 2, "shots": [shot]}, {"url": jd(2), "platform": "jd", "spec": "黑色", "qty": 1}, {"url": jd(3), "platform": "jd"}])
+    );
+    let (st, bytes) = see(agent_token.clone()).await;
+    assert!(st == 200 && bytes.starts_with(b"RIFF") && see(buyer_token.clone()).await.0 == 200);
+    assert_eq!(see(other_token.clone()).await.0, 404, "a third account is told nothing");
+    {
+        let c = rusqlite::Connection::open(srv.data().join("akhuzan-market.db")).unwrap();
+        let stored: Vec<u8> = c.query_row("SELECT body FROM shots", [], |r| r.get(0)).unwrap();
+        assert!(!stored.windows(4).any(|w| w == b"WEBP"), "sealed at rest");
+    }
+
+    // ------------------------------------------------ turned down, and paused
+    let (_, second) = by_buyer("POST", "/api/requests", ask(json!([jd(9)]))).await;
+    let id2 = second[0]["id"].as_i64().unwrap();
+    assert_eq!(
+        by_buyer("POST", &format!("/api/conversations/{id2}/decline"), json!({})).await.0,
+        403,
+        "the buyer cannot"
+    );
+    assert_eq!(
+        by_agent("POST", &format!("/api/conversations/{id2}/decline"), json!({"note": "这款暂时买不到"}))
+            .await
+            .0,
+        200
+    );
+    let (_, conv) = by_buyer("GET", &format!("/api/conversations/{id2}"), Value::Null).await;
+    assert_eq!(conv["messages"][1]["declined"], json!({"note": "这款暂时买不到"}));
+    let (_, list) = by_buyer("GET", "/api/conversations", Value::Null).await;
+    assert_eq!(
+        (list[0]["id"].as_i64(), list[0]["declined"].as_bool(), list[1]["declined"].as_bool()),
+        (Some(id2), Some(true), Some(false))
+    );
+    assert!(notes(&buyer).contains(&"declined".to_string()));
+    assert_eq!(by_agent("PUT", "/api/me/agent/terms", json!({"paused": true})).await.0, 200);
+    assert_eq!(by_buyer("POST", "/api/requests", ask(json!([jd(1)]))).await.0, 400, "paused");
+    assert_eq!(by_agent("PUT", "/api/me/agent/terms", json!({"paused": false})).await.0, 200);
+
+    // ------------------------------------------------ three goods orders
+    let goods_quote = |n: u32, rate: &str| {
+        let block = format!(
+            "item goods{n:03}\ncategory electronics/audio\naccount {agent}\nsource jd {}\nsource-price 100\nproof waybill\nlimit 1\nquote {number}\nship-to US\nstage goods\n{rate}\nrate-until 2099-12-31\nstorage 30",
+            jd(n)
+        );
+        Spec {
+            nonce: n as u64,
+            ..spec(ALPHA, &seller, &goods(&format!("第 {n} 件"), "入库后合箱。", &block, &[]))
+        }
+    };
+    let rate = "rate express 500 17 500 6.5";
+    let posted: Vec<Posted> = (1..=3).map(|n| post_listing(&a, &goods_quote(n, rate), 104)).collect();
+    let at = |n: usize| format!("0x{}", format!("c{n}").repeat(20));
+    for (i, p) in posted.iter().enumerate() {
+        open_order(&a, &at(i + 1), &seller, &p.terms_hash, 25_000_000, 105, true);
+    }
+    set_latest(&a, 108);
+    let under_way = |token: String| {
+        let r = call("GET", "/api/buying".into(), token, Value::Null);
+        async move { r.await.1 }
+    };
+    wait("the three orders", || async {
+        under_way(buyer_token.clone()).await["orders"].as_array().is_some_and(|v| v.len() == 3)
+    })
+    .await;
+    let all = under_way(buyer_token.clone()).await;
+    let o = all["orders"].as_array().unwrap().iter().find(|o| o["order"] == at(1).as_str()).unwrap().clone();
+    assert_eq!(
+        (
+            o["kind"].as_str(),
+            o["role"].as_str(),
+            o["conversation"].as_i64(),
+            o["ship"]["storage"].as_u64(),
+            o["steps"].clone(),
+            o["peer"]["address"].as_str()
+        ),
+        (Some("goods"), Some("buyer"), Some(id), Some(30), json!([]), Some(agent.as_str())),
+        "{o}"
+    );
+    assert_eq!(o["request"]["links"][0]["qty"], 2, "what was asked, to ask for it again");
+    assert_eq!(under_way(agent_token.clone()).await["orders"][0]["role"], "seller");
+    assert_eq!(under_way(other_token.clone()).await["orders"], json!([]));
+
+    // Steps: only the agent, only this order's steps, a weight when goods reach the warehouse.
+    let step = |n: usize, step: &str, more: Value| {
+        let mut b = json!({"chain": ALPHA, "order": at(n), "step": step});
+        for (k, v) in more.as_object().cloned().unwrap_or_default() {
+            b[k] = v;
+        }
+        b
+    };
+    assert_eq!(by_buyer("PUT", "/api/progress", step(1, "ordered", json!({}))).await.0, 403);
+    assert_eq!(
+        by_agent("PUT", "/api/progress", step(1, "sent", json!({}))).await.0,
+        400,
+        "the parcel is sent, not the goods order"
+    );
+    assert_eq!(by_agent("PUT", "/api/progress", step(1, "stored", json!({}))).await.0, 400, "no weight");
+    assert_eq!(
+        by_agent("PUT", "/api/progress", step(1, "ordered", json!({"link": "javascript:alert(1)"})))
+            .await
+            .0,
+        400
+    );
+    assert_eq!(by_agent("PUT", "/api/progress", step(9, "ordered", json!({}))).await.0, 404);
+    let ordered = step(
+        1,
+        "ordered",
+        json!({"note": "京东自营", "number": "JD 001", "link": "https://www.kuaidi100.com/"}),
+    );
+    assert_eq!(by_agent("PUT", "/api/progress", ordered.clone()).await.0, 200);
+    assert_eq!(by_agent("PUT", "/api/progress", ordered).await.0, 200, "said again");
+    assert_eq!(notes(&buyer).iter().filter(|k| *k == "step-ordered").count(), 1, "reminded once");
+    let pack = |orders: Vec<usize>| json!({"orders": orders.iter().map(|n| json!({"chain": ALPHA, "order": at(*n)})).collect::<Vec<_>>()});
+    assert_eq!(by_buyer("POST", "/api/parcels", pack(vec![1, 2])).await.0, 400, "not in the warehouse");
+    for (n, w) in [(1, 900), (2, 700), (3, 600)] {
+        assert_eq!(by_agent("PUT", "/api/progress", step(n, "stored", json!({"weight": w}))).await.0, 200);
+    }
+    let all = under_way(buyer_token.clone()).await;
+    let o = all["orders"].as_array().unwrap().iter().find(|o| o["order"] == at(1).as_str()).unwrap().clone();
+    assert_eq!(
+        (
+            o["steps"][0]["step"].as_str(),
+            o["steps"][0]["note"].as_str(),
+            o["steps"][0]["number"].as_str(),
+            o["steps"][1]["weight"].as_u64()
+        ),
+        (Some("ordered"), Some("京东自营"), Some("JD 001"), Some(900)),
+        "{o}"
+    );
+    assert!(o["storedUntil"].as_str().unwrap() > o["steps"][1]["at"].as_str().unwrap());
+
+    // ------------------------------------------------ one parcel of two
+    assert_eq!(call("POST", "/api/parcels".into(), other_token.clone(), pack(vec![1])).await.0, 404);
+    assert_eq!(by_buyer("POST", "/api/parcels", pack(vec![1, 1])).await.0, 400);
+    let (st, made) = by_buyer("POST", "/api/parcels", pack(vec![1, 2, 3])).await;
+    assert_eq!(st, 200, "{made}");
+    assert!(notes(&agent).contains(&"parcel".to_string()));
+    assert_eq!(by_agent("POST", "/api/parcels", pack(vec![3])).await.0, 400, "in a parcel already");
+    assert_eq!(by_agent("DELETE", "/api/progress", step(3, "stored", json!({}))).await.0, 400, "packed");
+    assert_eq!(
+        call(
+            "DELETE",
+            format!("/api/parcels/{}", made["number"].as_str().unwrap()),
+            other_token.clone(),
+            Value::Null
+        )
+        .await
+        .0,
+        404
+    );
+    assert_eq!(
+        by_buyer("DELETE", &format!("/api/parcels/{}", made["number"].as_str().unwrap()), Value::Null)
+            .await
+            .0,
+        200,
+        "taken apart"
+    );
+    assert_eq!(
+        by_agent("DELETE", "/api/progress", step(3, "stored", json!({}))).await.0,
+        200,
+        "a step taken back"
+    );
+    let (_, made) = by_buyer("POST", "/api/parcels", pack(vec![1, 2])).await;
+    let parcel = made["number"].as_str().unwrap().to_string();
+
+    // The freight, quoted for this parcel: 1.7 kg at the rate promised is 17 + 3 × 6.5.
+    let freight_quote = |n: u32, amount: u128| {
+        let block = format!(
+            "item freight{n}\ncategory services/shipping\naccount {agent}\nproof waybill\nlimit 1\nquote {number}\nship-to US\nstage freight\nweight 1700\nparcel {parcel}"
+        );
+        Spec {
+            nonce: 10 + n as u64,
+            amount,
+            ..spec(ALPHA, &seller, &goods("国际运费 · 寄往美国", "国际快递。", &block, &[]))
+        }
+    };
+    let dear = post_listing(&a, &freight_quote(1, 50_000_000), 109);
+    set_latest(&a, 109);
+    let quote_of = |hash: String| {
+        let (srv, path) = (&srv, format!("/api/quotes?ref={number}"));
+        async move {
+            srv.get(&path).await.1["quotes"]
+                .as_array()
+                .and_then(|l| l.iter().find(|q| q["termsHash"] == hash.as_str()).cloned())
+        }
+    };
+    wait("the freight quote", || async { quote_of(dear.terms_hash.clone()).await.is_some() }).await;
+    let q = quote_of(dear.terms_hash.clone()).await.unwrap();
+    assert_eq!(
+        (
+            q["price"].as_str(),
+            q["agreed"]["price"].as_str(),
+            q["agreed"]["expired"].as_bool(),
+            q["parcelOrders"].as_u64()
+        ),
+        (Some("50"), Some("36.5"), Some(false), Some(2)),
+        "{q}"
+    );
+    assert_eq!(
+        by_buyer("DELETE", &format!("/api/parcels/{parcel}"), Value::Null).await.0,
+        400,
+        "the freight is quoted"
+    );
+    let fair = post_listing(&a, &freight_quote(2, 36_500_000), 110);
+    open_order(&a, &at(7), &seller, &fair.terms_hash, 36_500_000, 111, true);
+    set_latest(&a, 115);
+    wait("the freight order", || async {
+        under_way(buyer_token.clone()).await["orders"].as_array().is_some_and(|v| v.len() == 4)
+    })
+    .await;
+    let sent = step(
+        7,
+        "sent",
+        json!({"number": "EA123456789CN", "link": "https://t.17track.net/zh-cn#nums=EA123456789CN"}),
+    );
+    assert_eq!(by_agent("PUT", "/api/progress", sent).await.0, 200);
+    let all = under_way(buyer_token.clone()).await;
+    let f = all["orders"].as_array().unwrap().iter().find(|o| o["order"] == at(7).as_str()).unwrap().clone();
+    assert_eq!(
+        (f["kind"].as_str(), f["ship"]["parcel"].as_str(), f["steps"][0]["number"].as_str()),
+        (Some("freight"), Some(parcel.as_str()), Some("EA123456789CN")),
+        "{f}"
+    );
+    let p = &all["parcels"][0];
+    assert_eq!(
+        (
+            p["number"].as_str(),
+            p["orders"].as_array().unwrap().len(),
+            p["quotes"].as_array().unwrap().len()
+        ),
+        (Some(parcel.as_str()), 2, 2),
+        "{p}"
+    );
+    assert!(notes(&buyer).contains(&"step-sent".to_string()));
+
+    // The same through an agent's token.
+    let (_, tok) = by_agent("POST", "/api/me/tokens", json!({"label": "mcp"})).await;
+    let path = srv.data().join("agent-token-2");
+    std::fs::write(&path, tok["token"].as_str().unwrap()).unwrap();
+    let got = mcp(
+        &srv.base,
+        &["--token-file".to_string(), path.to_str().unwrap().to_string()],
+        vec![
+            call_tool(1, "list_buying", json!({})),
+            call_tool(
+                2,
+                "report_progress",
+                json!({"chain": ALPHA, "order": at(7), "step": "customs", "note": "预计 2 天"}),
+            ),
+            call_tool(
+                3,
+                "report_progress",
+                json!({"chain": ALPHA, "order": at(7), "step": "customs", "take_back": true}),
+            ),
+            call_tool(4, "read_screenshot", json!({"id": shot})),
+            call_tool(5, "set_agent_terms", json!({"paused": true})),
+            call_tool(6, "decline_request", json!({"id": id2})),
+            call_tool(7, "pack_parcel", json!({"orders": [{"chain": ALPHA, "order": at(1)}]})),
+        ],
+    )
+    .await;
+    assert_eq!(tool_json(&got[0])["orders"].as_array().unwrap().len(), 4);
+    for i in [1, 2, 4, 5] {
+        assert_eq!(got[i]["result"]["isError"], false, "{}", got[i]);
+    }
+    assert_eq!(
+        (
+            got[3]["result"]["content"][1]["type"].as_str(),
+            got[3]["result"]["content"][1]["mimeType"].as_str()
+        ),
+        (Some("image"), Some("image/webp"))
+    );
+    assert_eq!(tool_json(&got[4])["terms"]["paused"], true);
+    assert_eq!(got[6]["result"]["isError"], true, "packed already");
+
+    // A closed order takes no more steps.
+    event(&a, &at(3), "Closed(uint8,uint256,uint256,uint256,uint256)", &[1, 0, 25_000_000, 0, 0], 116);
+    set_latest(&a, 120);
+    wait("the closed order", || async {
+        under_way(buyer_token.clone()).await["orders"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|o| o["order"] == at(3).as_str() && o["status"] == "closed")
+    })
+    .await;
+    assert_eq!(by_agent("PUT", "/api/progress", step(3, "checked", json!({}))).await.0, 400);
 }
 
 /// A node behind the log index (spec §4.1): an order's code is read at the block being settled,

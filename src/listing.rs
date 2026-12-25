@@ -77,17 +77,91 @@ pub struct MarketBlock {
     pub ship: Option<Ship>,
 }
 
-/// The `ship-to`, `stage`, `freight`, `weight` and `duty` lines of a quote (spec §二).
+/// The `ship-to` line of a quote and the lines that go with it (spec §二).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Ship {
     pub to: String,
     pub stage: String,
-    /// The freight in yuan, as written.
+    /// International freight in yuan, inside the one price of `all`.
     pub freight: Option<String>,
-    /// Grams.
+    /// Chargeable weight in grams.
     pub weight: Option<u32>,
-    /// The agent pays the destination's duties; the buyer does otherwise.
     pub duty_paid: bool,
+    /// What a goods quote promises the freight order will cost, and until when.
+    pub rate: Option<Rate>,
+    /// Days the goods are kept for free from the day they reach the agent's warehouse.
+    pub storage: Option<u32>,
+    /// The parcel a freight quote is for (spec §5.12).
+    pub parcel: Option<String>,
+}
+
+/// A freight rate: the first weight and its price, each further step and its price. Weights
+/// are grams, prices USDC as written. With `volume`, the chargeable weight is the larger of
+/// the actual one and length × width × height (cm) / volume, in kilograms.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Rate {
+    pub channel: String,
+    pub first: u32,
+    pub first_price: String,
+    pub step: u32,
+    pub step_price: String,
+    #[serde(default)]
+    pub volume: Option<u32>,
+    /// The last day it holds, `YYYY-MM-DD`; a row of the agent's table has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub until: Option<String>,
+}
+
+/// The heaviest first weight or step a rate may name, in grams.
+const RATE_GRAMS_MAX: u32 = 100_000;
+
+impl Rate {
+    /// Whether every part is written in its one form.
+    pub fn ok(&self) -> bool {
+        consts::CHANNELS.contains(&self.channel.as_str())
+            && (1..=RATE_GRAMS_MAX).contains(&self.first)
+            && (1..=RATE_GRAMS_MAX).contains(&self.step)
+            && money_ok(&self.first_price)
+            && money_ok(&self.step_price)
+            && self.volume.is_none_or(|v| (1000..=20_000).contains(&v))
+            && self.until.as_deref().is_none_or(day_ok)
+    }
+
+    /// What `grams` cost, in hundredths of USDC: the first weight, then every step begun.
+    pub fn cost(&self, grams: u32) -> u64 {
+        let steps = u64::from(grams.saturating_sub(self.first).div_ceil(self.step.max(1)));
+        cents(&self.first_price) + steps * cents(&self.step_price)
+    }
+
+    /// `express 500 17 500 6.5`.
+    fn read(v: &str) -> Option<Rate> {
+        let w: Vec<&str> = v.split(' ').collect();
+        let [channel, first, first_price, step, step_price] = w[..] else {
+            return None;
+        };
+        let grams = |v: &str| v.parse::<u32>().ok().filter(|n| n.to_string() == v);
+        Some(Rate {
+            channel: channel.to_string(),
+            first: grams(first)?,
+            first_price: first_price.to_string(),
+            step: grams(step)?,
+            step_price: step_price.to_string(),
+            volume: None,
+            until: None,
+        })
+    }
+}
+
+/// Hundredths in an amount `money_ok` takes.
+pub(crate) fn cents(v: &str) -> u64 {
+    let (whole, frac) = v.split_once('.').unwrap_or((v, ""));
+    whole.parse::<u64>().unwrap_or(0) * 100 + format!("{frac:0<2}").parse::<u64>().unwrap_or(0)
+}
+
+/// `YYYY-MM-DD`, a day that exists.
+fn day_ok(v: &str) -> bool {
+    v.len() == 10 && crate::db::parse_iso(&format!("{v}T00:00:00Z")).is_some()
 }
 
 /// One more link of a quote that buys several.
@@ -138,7 +212,8 @@ impl MarketBlock {
 
     pub fn ship_json(&self) -> serde_json::Value {
         match &self.ship {
-            Some(s) => serde_json::json!({"to": s.to, "stage": s.stage, "freight": s.freight, "weight": s.weight, "dutyPaid": s.duty_paid}),
+            Some(s) => serde_json::json!({"to": s.to, "stage": s.stage, "freight": s.freight, "weight": s.weight, "dutyPaid": s.duty_paid,
+                                             "rate": s.rate, "storage": s.storage, "parcel": s.parcel}),
             None => serde_json::Value::Null,
         }
     }
@@ -684,9 +759,15 @@ pub fn market_block(goods: &str) -> Result<MarketBlock, BlockFault> {
         Some(_) => return Err(BlockFault::Invalid),
     };
     // A quote sent abroad: the goods and freight at one price (`all`, the default), the goods
-    // to the agent's warehouse (`goods`), or the freight once they are packed (`freight`).
+    // alone (`goods`), with the rate its freight will be charged at, or the freight of a parcel
+    // once it is packed (`freight`), whose price is the freight itself.
     let ship = match get("ship-to") {
-        None if ["stage", "freight", "weight", "duty"].iter().any(|k| get(k).is_some()) => return Err(BlockFault::Invalid),
+        None if ["stage", "freight", "weight", "duty", "rate", "rate-until", "volume", "storage", "parcel"]
+            .iter()
+            .any(|k| get(k).is_some()) =>
+        {
+            return Err(BlockFault::Invalid)
+        }
         None => None,
         Some(to) => {
             if quote.is_none() || !consts::country_ok(to) {
@@ -710,10 +791,39 @@ pub fn market_block(goods: &str) -> Result<MarketBlock, BlockFault> {
                 Some("paid") => true,
                 Some(_) => return Err(BlockFault::Invalid),
             };
+            let rate = match (get("rate"), get("rate-until"), get("volume")) {
+                (None, None, None) => None,
+                (Some(r), Some(until), volume) => {
+                    let mut r = Rate::read(r).ok_or(BlockFault::Invalid)?;
+                    r.until = Some(until.to_string());
+                    r.volume = match volume {
+                        None => None,
+                        Some(v) => Some(v.parse::<u32>().ok().filter(|n| n.to_string() == v).ok_or(BlockFault::Invalid)?),
+                    };
+                    Some(r).filter(Rate::ok).ok_or(BlockFault::Invalid).map(Some)?
+                }
+                _ => return Err(BlockFault::Invalid),
+            };
+            let storage = match get("storage") {
+                None => None,
+                Some(v) => Some(
+                    v.parse::<u32>()
+                        .ok()
+                        .filter(|n| n.to_string() == v && (consts::STORAGE_MIN..=consts::STORAGE_MAX).contains(n))
+                        .ok_or(BlockFault::Invalid)?,
+                ),
+            };
+            let parcel = match get("parcel") {
+                None => None,
+                Some(v) if v.len() == 20 && v.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')) => Some(v.to_string()),
+                Some(_) => return Err(BlockFault::Invalid),
+            };
+            let terms = rate.is_some() && storage.is_some();
+            let bare = rate.is_none() && storage.is_none();
             let fits = match stage {
-                "all" => !links.is_empty() && freight.is_some(),
-                "goods" => !links.is_empty() && freight.is_none() && weight.is_none() && !duty_paid,
-                "freight" => links.is_empty() && freight.is_some(),
+                "all" => !links.is_empty() && freight.is_some() && bare && parcel.is_none(),
+                "goods" => !links.is_empty() && freight.is_none() && weight.is_none() && !duty_paid && terms && parcel.is_none(),
+                "freight" => links.is_empty() && freight.is_none() && weight.is_some() && bare && parcel.is_some(),
                 _ => false,
             };
             if !fits {
@@ -725,6 +835,9 @@ pub fn market_block(goods: &str) -> Result<MarketBlock, BlockFault> {
                 freight,
                 weight,
                 duty_paid,
+                rate,
+                storage,
+                parcel,
             })
         }
     };
@@ -774,6 +887,11 @@ pub fn market_block(goods: &str) -> Result<MarketBlock, BlockFault> {
         quote,
         ship,
     })
+}
+
+/// An amount with at most two decimals, written without padding: yuan, or USDC in a rate.
+pub(crate) fn money_ok(v: &str) -> bool {
+    yuan_ok(v)
 }
 
 /// Yuan with at most two decimals, written without padding.
@@ -960,7 +1078,7 @@ pub(crate) mod tests {
         // Quotes sent abroad: several links, and what the quote covers.
         let q = "item abcdefgh\ncategory electronics/audio\nquote 0123456789abcdef";
         let one = |x: &str| market_block(&block(&format!("{q}\n{x}")));
-        let b = one("source jd https://item.jd.com/1.html\nsource weidian https://weidian.com/item.html?itemID=2\nsource-price 300.5\nship-to US\nstage goods\nproof waybill").unwrap();
+        let b = one("source jd https://item.jd.com/1.html\nsource weidian https://weidian.com/item.html?itemID=2\nsource-price 300.5\nship-to US\nstage goods\nrate express 500 17 500 6.5\nrate-until 2027-03-31\nvolume 6000\nstorage 30\nproof waybill").unwrap();
         let src = b.source.clone().unwrap();
         assert_eq!(
             (src.platform.as_str(), src.price.as_deref(), src.more.len(), src.more[0].platform.as_str()),
@@ -968,20 +1086,24 @@ pub(crate) mod tests {
         );
         assert_eq!(
             b.ship_json(),
-            json!({"to": "US", "stage": "goods", "freight": null, "weight": null, "dutyPaid": false})
+            json!({"to": "US", "stage": "goods", "freight": null, "weight": null, "dutyPaid": false,
+                   "rate": {"channel": "express", "first": 500, "firstPrice": "17", "step": 500, "stepPrice": "6.5", "volume": 6000, "until": "2027-03-31"},
+                   "storage": 30, "parcel": null})
         );
+        let r = b.ship.as_ref().and_then(|s| s.rate.clone()).unwrap();
+        assert_eq!([1, 500, 501, 1000, 2400].map(|g| r.cost(g)), [1700, 1700, 2350, 2350, 4300]);
         assert_eq!(
             b.source_json()["more"],
             json!([{"platform": "weidian", "url": "https://weidian.com/item.html?itemID=2"}])
         );
-        let b = one("ship-to DE\nstage freight\nfreight 260\nweight 2400\nduty paid\nproof waybill").unwrap();
+        let b = one("ship-to DE\nstage freight\nweight 2400\nduty paid\nparcel 0123456789abcdef0123\nproof waybill").unwrap();
         assert_eq!(
             (b.source.is_none(), b.proofs.clone(), b.assurance()),
             (true, vec!["waybill".to_string()], "own")
         );
         assert_eq!(
             b.ship_json(),
-            json!({"to": "DE", "stage": "freight", "freight": "260", "weight": 2400, "dutyPaid": true})
+            json!({"to": "DE", "stage": "freight", "freight": null, "weight": 2400, "dutyPaid": true, "rate": null, "storage": null, "parcel": "0123456789abcdef0123"})
         );
         let b = one("source xianyu https://www.goofish.com/item?id=1\nship-to GB\nfreight 180.25").unwrap();
         assert_eq!(b.ship.as_ref().map(|s| (s.stage.as_str(), s.freight.as_deref())), Some(("all", Some("180.25"))));
@@ -995,16 +1117,33 @@ pub(crate) mod tests {
             "source jd https://item.jd.com/1.html\nship-to CN\nfreight 1",
             "source jd https://item.jd.com/1.html\nship-to us\nfreight 1",
             "source jd https://item.jd.com/1.html\nship-to USA\nfreight 1",
-            "source jd https://item.jd.com/1.html\nship-to US\nstage goods\nfreight 1",
-            "source jd https://item.jd.com/1.html\nship-to US\nstage goods\nweight 100",
-            "source jd https://item.jd.com/1.html\nship-to US\nstage goods\nduty paid",
-            "source jd https://item.jd.com/1.html\nship-to US\nstage freight\nfreight 1",
-            "ship-to US\nstage freight",
-            "ship-to US\nstage ship\nfreight 1",
-            "ship-to US\nstage freight\nfreight 1\nweight 0",
-            "ship-to US\nstage freight\nfreight 1\nweight 12345678",
-            "ship-to US\nstage freight\nfreight 1\nduty yes",
-            "ship-to US\nstage freight\nfreight 1.234",
+            "source jd https://item.jd.com/1.html\nship-to US\nstage goods\nrate express 500 17 500 6.5\nrate-until 2027-03-31\nstorage 30\nfreight 1",
+            "source jd https://item.jd.com/1.html\nship-to US\nstage goods\nrate express 500 17 500 6.5\nrate-until 2027-03-31\nstorage 30\nweight 100",
+            "source jd https://item.jd.com/1.html\nship-to US\nstage goods\nrate express 500 17 500 6.5\nrate-until 2027-03-31\nstorage 30\nduty paid",
+            "source jd https://item.jd.com/1.html\nship-to US\nstage goods\nrate express 500 17 500 6.5\nrate-until 2027-03-31\nstorage 30\nparcel 0123456789abcdef0123",
+            "source jd https://item.jd.com/1.html\nship-to US\nstage goods\nstorage 30",
+            "source jd https://item.jd.com/1.html\nship-to US\nstage goods\nrate express 500 17 500 6.5\nstorage 30",
+            "source jd https://item.jd.com/1.html\nship-to US\nstage goods\nrate express 500 17 500 6.5\nrate-until 2027-03-31",
+            "source jd https://item.jd.com/1.html\nship-to US\nstage goods\nrate express 500 17 500 6.5\nrate-until 2027-03-31\nstorage 6",
+            "source jd https://item.jd.com/1.html\nship-to US\nstage goods\nrate express 500 17 500 6.5\nrate-until 2027-03-31\nstorage 030",
+            "source jd https://item.jd.com/1.html\nship-to US\nstage goods\nrate express 500 17 500 6.5\nrate-until 2027-02-30\nstorage 30",
+            "source jd https://item.jd.com/1.html\nship-to US\nstage goods\nrate air 500 17 500 6.5\nrate-until 2027-03-31\nstorage 30",
+            "source jd https://item.jd.com/1.html\nship-to US\nstage goods\nrate express 500 17 500 6.555\nrate-until 2027-03-31\nstorage 30",
+            "source jd https://item.jd.com/1.html\nship-to US\nstage goods\nrate express 500 17 500\nrate-until 2027-03-31\nstorage 30",
+            "source jd https://item.jd.com/1.html\nship-to US\nstage goods\nrate express 500 17 0 6.5\nrate-until 2027-03-31\nstorage 30",
+            "source jd https://item.jd.com/1.html\nship-to US\nstage goods\nrate express 500 17 500 6.5\nrate-until 2027-03-31\nstorage 30\nvolume 10",
+            "source jd https://item.jd.com/1.html\nship-to US\nfreight 1\nrate express 500 17 500 6.5\nrate-until 2027-03-31\nstorage 30",
+            "source jd https://item.jd.com/1.html\nship-to US\nstage freight\nweight 100\nparcel 0123456789abcdef0123",
+            "ship-to US\nstage freight\nweight 100",
+            "ship-to US\nstage freight\nparcel 0123456789abcdef0123",
+            "ship-to US\nstage freight\nweight 100\nfreight 1\nparcel 0123456789abcdef0123",
+            "ship-to US\nstage ship\nweight 100\nparcel 0123456789abcdef0123",
+            "ship-to US\nstage freight\nweight 0\nparcel 0123456789abcdef0123",
+            "ship-to US\nstage freight\nweight 12345678\nparcel 0123456789abcdef0123",
+            "ship-to US\nstage freight\nweight 100\nduty yes\nparcel 0123456789abcdef0123",
+            "ship-to US\nstage freight\nweight 100\nparcel 0123456789abcdef0123g",
+            "ship-to US\nstage freight\nweight 100\nparcel 0123",
+            "source jd https://item.jd.com/1.html\nstorage 30",
             "source jd https://item.jd.com/1.html\nstage goods",
             "freight 1",
             &many,

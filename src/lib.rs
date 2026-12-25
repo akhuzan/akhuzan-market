@@ -3,6 +3,9 @@
 //! The binary (`main.rs`) parses the command line; everything it runs lives here so the
 //! integration tests can start the same server in-process.
 
+// The list of tools in `mcp` is one deep JSON literal.
+#![recursion_limit = "256"]
+
 pub mod accounts;
 pub mod admin;
 pub mod agents;
@@ -14,6 +17,7 @@ pub mod consts;
 pub mod crypto;
 pub mod db;
 pub mod derive;
+pub mod desk;
 pub mod error;
 pub mod eth;
 pub mod feedback;
@@ -26,6 +30,7 @@ pub mod mcp;
 pub mod messages;
 pub mod notify;
 pub mod num;
+pub mod parcels;
 pub mod preview;
 pub mod proofs;
 pub mod publish;
@@ -39,6 +44,7 @@ pub mod reports;
 pub mod review;
 pub mod rpc;
 pub mod rules;
+pub mod shots;
 pub mod statics;
 pub mod stock;
 pub mod tokens;

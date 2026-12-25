@@ -36,12 +36,31 @@ pub const REQUEST_AGENTS_MAX: usize = 5;
 /// Opens the stored text of a request (spec §5.5). A message a user sends never starts with
 /// it: `clean_text` takes control characters out, so only the server writes one.
 const REQUEST_MARK: &str = "\u{1}request\n";
+/// Opens the stored text of a request turned down by its agent, in the same way.
+const DECLINE_MARK: &str = "\u{1}decline\n";
+/// Longest reason an agent gives for turning a request down.
+const DECLINE_MAX: usize = 200;
 /// A conversation's `item` when it is about a buying request and no catalog item.
 const REQUEST_ITEM: &str = "req:";
 
 /// The request a stored message text carries, if it is one.
 fn request_of(text: &str) -> Option<Value> {
     serde_json::from_str(text.strip_prefix(REQUEST_MARK)?).ok()
+}
+
+/// The reason stored with a request turned down; empty when none was given.
+pub(crate) fn decline_of(text: &str) -> Option<&str> {
+    text.strip_prefix(DECLINE_MARK)
+}
+
+/// The request a conversation was opened with.
+pub(crate) fn first_request(app: &App, c: &Connection, id: i64) -> ApiResult<Option<Value>> {
+    let row: Option<(String, i64, Vec<u8>, Vec<u8>)> = c
+        .prepare_cached("SELECT sender, created_at, nonce, body FROM messages WHERE conversation = ? ORDER BY id LIMIT 1")?
+        .query_row([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
+        .optional()?;
+    let Some((sender, at, nonce, body)) = row else { return Ok(None) };
+    Ok(request_of(&app.cipher.open(id, &sender_bytes(&sender)?, at, &nonce, &body)?))
 }
 
 /// The same, as the JSON text it was stored as.
@@ -64,6 +83,7 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/conversations/{id}", get(read))
         .route("/conversations/{id}/transcript", get(crate::transcript::export))
         .route("/conversations/{id}/messages", post(send))
+        .route("/conversations/{id}/decline", post(decline))
         .route("/unread", get(unread))
 }
 
@@ -124,7 +144,7 @@ pub(crate) fn load_for(c: &Connection, id: i64, me: &str) -> ApiResult<Conversat
 /// `{address, nickname, avatar}` of the other side, with or without an account behind it.
 /// A shop shows its public profile. A buyer shows the name and the picture it chose for
 /// buying: the same account's shop name and avatar are not carried into what it buys.
-fn peer_json(c: &Connection, address: &str, peer_is_buyer: bool) -> ApiResult<Value> {
+pub(crate) fn peer_json(c: &Connection, address: &str, peer_is_buyer: bool) -> ApiResult<Value> {
     let row: Option<(String, Option<String>, String, Option<String>)> = c
         .query_row(
             "SELECT nickname, avatar, buyer_nickname, buyer_avatar FROM accounts WHERE address = ?",
@@ -212,7 +232,7 @@ async fn open(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): Js
 #[serde(deny_unknown_fields)]
 struct RequestReq {
     agents: Vec<String>,
-    links: Vec<String>,
+    links: Vec<LinkReq>,
     /// Where the goods go: CN (or empty) at home, else a destination abroad.
     #[serde(default)]
     country: String,
@@ -224,18 +244,75 @@ struct RequestReq {
     note: String,
 }
 
+/// One thing asked for: a link alone, or with the variant in the buyer's own words, how many,
+/// and screenshots uploaded before (`shots`).
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum LinkReq {
+    Url(String),
+    Item(ItemReq),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ItemReq {
+    url: String,
+    #[serde(default)]
+    spec: String,
+    #[serde(default)]
+    qty: Option<u32>,
+    #[serde(default)]
+    shots: Vec<String>,
+}
+
+/// How many of one thing a request may ask for.
+const QTY_MAX: u32 = 999;
+
 /// A buyer sends a link to one or more buying agents (spec §5.5): one conversation each,
 /// opened by the request itself, with its own number for the quote to answer to.
 async fn request(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): JsonBody<RequestReq>) -> ApiResult<Json<Value>> {
-    let mut links: Vec<(String, &'static str)> = Vec::new();
-    for l in &req.links {
-        let link = l.trim().to_string();
+    let mut links: Vec<Value> = Vec::new();
+    let mut platforms: Vec<&'static str> = Vec::new();
+    let mut shots: Vec<String> = Vec::new();
+    for l in req.links {
+        let it = match l {
+            LinkReq::Url(url) => ItemReq {
+                url,
+                spec: String::new(),
+                qty: None,
+                shots: Vec::new(),
+            },
+            LinkReq::Item(it) => it,
+        };
+        let link = it.url.trim().to_string();
         let platform = crate::consts::platform_of(&link)
             .filter(|_| link.len() <= 300 && link.bytes().all(|b| b.is_ascii_graphic()))
             .ok_or_else(|| ApiError::form("links are http(s) links of printable ASCII, at most 300 bytes"))?
             .id;
-        if !links.iter().any(|(x, _)| *x == link) {
-            links.push((link, platform));
+        let spec = clean_text(&it.spec);
+        if spec.chars().count() > 200 || it.qty.is_some_and(|q| !(1..=QTY_MAX).contains(&q)) {
+            return Err(ApiError::form(format!("a link's spec is at most 200 characters and its qty 1 to {QTY_MAX}")));
+        }
+        if it.shots.len() > crate::shots::PER_LINK || it.shots.iter().any(|s| !crate::shots::id_ok(s)) {
+            return Err(ApiError::form(format!(
+                "a link carries at most {} screenshots, by their ids",
+                crate::shots::PER_LINK
+            )));
+        }
+        let mut v = json!({"url": link, "platform": platform});
+        if !spec.is_empty() {
+            v["spec"] = json!(spec);
+        }
+        if let Some(q) = it.qty {
+            v["qty"] = json!(q);
+        }
+        if !it.shots.is_empty() {
+            v["shots"] = json!(it.shots);
+        }
+        if !links.contains(&v) {
+            links.push(v);
+            platforms.push(platform);
+            shots.extend(it.shots);
         }
     }
     if links.is_empty() || links.len() > crate::consts::SOURCES_MAX {
@@ -269,7 +346,7 @@ async fn request(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req):
     let a = app.clone();
     let body = format!(
         "{REQUEST_MARK}{}",
-        json!({"links": links.iter().map(|(url, platform)| json!({"url": url, "platform": platform})).collect::<Vec<_>>(),
+        json!({"links": links,
                "country": country, "spec": spec, "city": city, "note": note})
     );
     let out = app
@@ -284,7 +361,7 @@ async fn request(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req):
                 }
                 let takes = match crate::agents::load(c, agent)? {
                     Some(d) => {
-                        crate::agents::decision(c, &d.key)?.0 == "pass" && links.iter().all(|(_, p)| d.platforms.iter().any(|x| x == p)) && d.serves(&country)
+                        crate::agents::decision(c, &d.key)?.0 == "pass" && platforms.iter().all(|p| d.platforms.iter().any(|x| x == p)) && d.serves(&country)
                     }
                     None => false,
                 };
@@ -292,6 +369,9 @@ async fn request(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req):
                 let mut stopped = crate::agents::stopped(c, agent)?;
                 for k in crate::accounts::sellers_of(c, agent)? {
                     stopped |= crate::agents::stopped(c, &k)?;
+                }
+                if takes && !stopped && crate::desk::load(c, agent)?.paused {
+                    return Err(ApiError::form(format!("{agent} takes no requests for now")));
                 }
                 if !takes || stopped {
                     return Err(ApiError::form(format!(
@@ -321,6 +401,7 @@ async fn request(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req):
                     "INSERT INTO messages (conversation, sender, created_at, nonce, body) VALUES (?,?,?,?,?)",
                     params![id, me, now, &sealed.nonce[..], sealed.body],
                 )?;
+                crate::shots::attach(&tx, &me, id, &shots)?;
                 crate::notify::message(&tx, id, agent, true, true, now)?;
                 out.push(json!({"id": id, "ref": number, "agent": agent}));
             }
@@ -369,11 +450,13 @@ async fn list(State(app): State<Arc<App>>, Actor(auth): Actor) -> ApiResult<Json
             let mut out = Vec::new();
             for row in rows {
                 let (conv, last_at, title, image, last, unread) = row?;
+                let mut declined = false;
                 let last_text = match last {
                     Some((sender, at, nonce, body)) => {
                         let text = a.cipher.open(conv.id, &sender_bytes(&sender)?, at, &nonce, &body)?;
+                        declined = decline_of(&text).is_some();
                         // A request shows as one: its fields are not a line of talk.
-                        Some(if request_of(&text).is_some() {
+                        Some(if request_of(&text).is_some() || decline_of(&text).is_some() {
                             String::new()
                         } else {
                             text.chars().take(PREVIEW_CHARS).collect::<String>()
@@ -385,6 +468,7 @@ async fn list(State(app): State<Arc<App>>, Actor(auth): Actor) -> ApiResult<Json
                     "id": conv.id,
                     "item": conv.item,
                     "request": conv.item.strip_prefix(REQUEST_ITEM),
+                    "declined": declined,
                     "itemTitle": title,
                     "itemImage": image.map(|s| App::img_url(&format!("{s}-480.webp"))),
                     "peer": peer_json(c, conv.peer(&me), conv.role(&me) == "seller")?,
@@ -444,9 +528,10 @@ async fn read(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): Path<St
                 let (mid, sender, at, nonce, body, read_at) = row?;
                 let text = a.cipher.open(id, &sender_bytes(&sender)?, at, &nonce, &body)?;
                 unread |= sender != m && read_at.is_none();
-                messages.push(match request_of(&text) {
-                    Some(r) => json!({"id": mid, "from": sender, "text": "", "request": r, "at": iso(at)}),
-                    None => json!({"id": mid, "from": sender, "text": text, "at": iso(at)}),
+                messages.push(match (request_of(&text), decline_of(&text)) {
+                    (Some(r), _) => json!({"id": mid, "from": sender, "text": "", "request": r, "at": iso(at)}),
+                    (None, Some(why)) => json!({"id": mid, "from": sender, "text": "", "declined": {"note": why}, "at": iso(at)}),
+                    (None, None) => json!({"id": mid, "from": sender, "text": text, "at": iso(at)}),
                 });
                 through = through.max(mid);
             }
@@ -492,6 +577,28 @@ async fn send(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): Path<St
     if text.chars().count() > TEXT_MAX {
         return Err(ApiError::form(format!("a message is at most {TEXT_MAX} characters")));
     }
+    say(app, auth, id, text, false).await
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DeclineReq {
+    #[serde(default)]
+    note: String,
+}
+
+/// A buying agent turns a request down, with or without a reason. The conversation stays open.
+async fn decline(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): Path<String>, JsonBody(req): JsonBody<DeclineReq>) -> ApiResult<Json<Value>> {
+    let id = parse_id(&id)?;
+    let note = clean_text(&req.note);
+    if note.chars().count() > DECLINE_MAX {
+        return Err(ApiError::form(format!("the reason is at most {DECLINE_MAX} characters")));
+    }
+    say(app, auth, id, format!("{DECLINE_MARK}{note}"), true).await
+}
+
+/// Seal a text into the conversation and tell the other side.
+async fn say(app: Arc<App>, auth: crate::auth::Auth, id: i64, text: String, declines: bool) -> ApiResult<Json<Value>> {
     let sender = auth.address_bytes()?;
     let me = auth.address;
     let a = app.clone();
@@ -499,6 +606,9 @@ async fn send(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): Path<St
         .store
         .write(move |c| {
             let conv = load_for(c, id, &me)?;
+            if declines && (conv.request().is_none() || conv.role(&me) != "seller") {
+                return Err(ApiError::forbidden("only the agent a request went to can turn it down"));
+            }
             let (to, to_is_seller) = (conv.peer(&me).to_string(), conv.role(&me) == "buyer");
             let now = db::now();
             let recent: i64 = c.query_row(
@@ -517,7 +627,11 @@ async fn send(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): Path<St
             )?;
             let mid = tx.last_insert_rowid();
             tx.execute("UPDATE conversations SET last_at = ? WHERE id = ?", params![now, id])?;
-            crate::notify::message(&tx, id, &to, to_is_seller, false, now)?;
+            if declines {
+                crate::notify::queue(&tx, &format!("d:{id}"), &to, "declined", &format!("messages.html#c={id}"), now)?;
+            } else {
+                crate::notify::message(&tx, id, &to, to_is_seller, false, now)?;
+            }
             tx.commit()?;
             Ok::<_, ApiError>((mid, now))
         })
