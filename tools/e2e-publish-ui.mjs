@@ -132,7 +132,7 @@ try {
   const wait = async (what, f, secs = 30) => { const t = Date.now(); for (;;) { if (await f()) return; if (Date.now() - t > secs * 1000) throw new Error('等不到：' + what); await sleep(250); } };
   const txt = sel => ev(`(document.querySelector(${JSON.stringify(sel)}) || {}).innerText || ''`);
   // 商品按编号排，编号是随机的：认准这一件的那一行，不取第一行
-  const itemId = href.split('id=')[1], key = `#stock [data-stock="${itemId}"]`, rowText = () => ev(`(document.querySelector('${key}') || { closest: () => ({}) }).closest('.lrow').innerText || ''`);
+  const itemId = href.split('id=')[1], key = `#stock [data-stock="${itemId}"]`, rowText = () => ev(`(document.querySelector('${key}') || { closest: () => ({}) }).closest('.goodsr').innerText || ''`);
   await wait('库存一栏', async () => (await rowText()).includes(name));
   ok((await rowText()).includes('不限'), '这件商品起初「不限」');
   await ev(`document.querySelector('${key}').click()`);
@@ -145,6 +145,7 @@ try {
   await wait('剩 5 件', async () => (await rowText()).includes('剩 5 件'));
   await wait('stock.json', () => ev(`fetch('/data/stock.json', { cache: 'no-store' }).then(r => r.json()).then(j => (j.stock[${JSON.stringify(itemId)}] || {}).left === 5)`));
   ok(true, '提交后这一行写着「剩 5 件」，公开的 stock.json 里也是 5');
+  await ev(`localStorage.setItem('am.place', JSON.stringify('CN-GD'))`); /* 收货地选过一次就记着 */
   await go('/' + href);
   await wait('商品页的库存', async () => (await txt('.keyfacts')).includes('剩 5 件'));
   ok((await txt('#qty')).includes('至多 5 件') && (await txt('.keyfacts')).includes('付款后 1 天内开案'), '商品页：库存「剩 5 件」，数量至多 5，开案期限 1 天');
@@ -159,12 +160,11 @@ try {
   await until('卖家区的面板', s => s.includes('已上架'));
 
   step('再发一版改了价的：面板报与商品包不符');
-  const listed = () => ev(`document.querySelectorAll('#listings .lrow').length`), before = await listed();
   execFileSync('python3', ['-P', join(REPO, 'tools/publish-package.py'), zip, '--set', 'price="21"'], { encoding: 'utf8' });
   await until('与商品包不符', s => /1 项与商品包不符/.test(s) && s.includes('18.5 USDC') && s.includes('21 USDC'));
   ok(true, '「1 项与商品包不符」：价格，商品包 18.5 USDC，链上 21 USDC');
-  await wait('上架记录里的新一版', async () => (await listed()) > before && (await txt('#listings .box')).includes('确认中'));
-  ok(true, '「上架记录」里新的一版自己出现，标着确认中');
+  await wait('商品一行跟上新的一版', async () => (await rowText()).includes('确认中'));
+  ok(true, '「我的商品」里这一行自己跟上，标着确认中');
   await shot('5-mismatch');
   console.log('\n界面全流程通过');
   code = 0;
