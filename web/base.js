@@ -138,7 +138,7 @@
         pays: v => `支付货款 ${v}`, gets: v => `收到货款 ${v}`, back: v => `收回货款 ${v}`, noCost: '不承担费用', costP: v => `承担待命费 ${v}`, costL: v => `承担诉讼费 ${v}`, costPL: v => `承担待命费与诉讼费 ${v}`, getP: v => `收到待命费 ${v}`, getPL: v => `收到待命费与诉讼费 ${v}`,
         gas: '链上手续费', gasV: '由所在链收取。发布、开案与提交交付由卖家支付，付款与确认收货由买家支付。',
         ref: '推广与中间人', refV: '推广分成、中间人分成与行会会费均出自判官的收入，不向买卖双方另行收取。', refGo: '帮助推广' },
-      bd: { t: '绑定地址', evHint: '买家或卖家身份均可', wallet: '外部钱包', waitT: '请在 Eravon 中确认', wait: '选择买家或卖家身份并点「登录」。完成后本页自动继续。不花费 Gas。', note: '绑定后，该地址也可登录本账号。', add: '绑定', done: '已绑定', doneSub: '可关闭本页，回到原来的页面。' },
+      bd: { t: '绑定地址', evHint: '买家或卖家身份均可', wallet: '外部钱包', waitT: '请在 Eravon 中确认', wait: '选择买家或卖家身份并点「登录」。完成后本页自动继续。不花费 Gas。', note: '绑定后，该地址也可登录本账号。', add: '绑定', done: '已绑定', addr: '绑定的地址', doneSub: '可关闭本页，回到原来的页面。' },
       rf: { t: '帮助推广', lede: '把卖家或代购介绍到圣山市场。开站期活动：经你的推广链接注册的卖家，自首次上架起 6 个月内每成交一单，圣山契约行会从判官的收入中向你分成 30%。',
         share: '分成比例', shareV: '卖家首次上架后 6 个月内 30%', term: '开站期活动', termV: '比例与期限如有调整，在本页公布，只适用于此后上架的卖家；已上架的照原来的分成', from: '分成来源', fromV: '判官的待命费与诉讼费，不向买卖双方另行收取',
         how: '结算方式', howV: '行会在链上发布分成声明，由合约自动分账',
@@ -176,7 +176,7 @@
       rcp: {
         busy: '正在通知卖家', told: '已通知卖家开案', wait: '等待链上到账，到账后通知卖家', fail: '未能通知卖家', notyet: '卖家尚未收到回执', late: '已过开案期限，可在 Eravon 中取回货款', noshop: '卖家没有在本站收取回执。请复制回执，自行发给卖家。',
         retry: '重试', copy: '复制回执', paste: '贴入回执', pasteT: '贴入付款回执', pasteHint: '付款后没有回到本站的，在 Eravon 的订单页复制回执，贴在这里，卖家才能开案。', ph: 'eravon-receipt:…', go: '通知卖家', bad: '回执格式无效', none: '回执对应的商品不在本站', unpaid: '链上未见款项。请稍后重试。',
-        t: '待开案', hint: '在 Eravon 卖家席的「订单」页点「粘贴回执」，订单随即开案。', all: n => `复制全部回执（${n}）`, left: '开案期限', pk: '用 AI 代理开案',
+        t: '待开案', hint: '在 Eravon 卖家席的「订单」页点「粘贴回执」，订单随即开案。', all: n => `复制全部回执（${n}）`, open: '在 Eravon 中开案', openAll: n => `全部开案（${n}）`, hintOpen: '在 Eravon 中核对后点「开案」。没有打开的，复制回执，在「订单」页点「粘贴回执」。', left: '开案期限', pk: '用 AI 代理开案',
       },
       stLine: { pending: '已付款 · 等待卖家开案', opened: '已开案 · 等待交付', delivered: '已交付 · 等待确认收货', disputed: '争议中 · 等待裁决' },
       leftSeat: p => `已结案 · 判官辞任，退 ${p}%`,
@@ -368,7 +368,7 @@
         pays: v => `pays the price, ${v}`, gets: v => `receives the price, ${v}`, back: v => `gets the price back, ${v}`, noCost: 'bears no fee', costP: v => `bears the standby fee, ${v}`, costL: v => `bears the litigation fee, ${v}`, costPL: v => `bears both fees, ${v}`, getP: v => `receives the standby fee, ${v}`, getPL: v => `receives both fees, ${v}`,
         gas: 'Chain fees', gasV: 'Charged by the chain. The seller pays to publish, open and submit delivery; the buyer pays to pay and confirm receipt.',
         ref: 'Promotion and referrers', refV: 'Promotion shares, referrer shares and guild dues all come out of the judge’s income and cost buyers and sellers nothing more.', refGo: 'Help promote' },
-      bd: { t: 'Link an address', evHint: 'A buyer or seller identity', wallet: 'External wallet', waitT: 'Confirm in Eravon', wait: 'Choose a buyer or seller identity and press “Sign in”. This page then goes on by itself. It costs no gas.', note: 'Once linked, the address can also sign in to this account.', add: 'Link', done: 'Linked', doneSub: 'You can close this page and go back to the other one.' },
+      bd: { t: 'Link an address', evHint: 'A buyer or seller identity', wallet: 'External wallet', waitT: 'Confirm in Eravon', wait: 'Choose a buyer or seller identity and press “Sign in”. This page then goes on by itself. It costs no gas.', note: 'Once linked, the address can also sign in to this account.', add: 'Link', done: 'Linked', addr: 'Linked address', doneSub: 'You can close this page and go back to the other one.' },
       rf: { t: 'Help promote', lede: 'Bring sellers and buying agents to Akhuzan Market. Launch offer: for 6 months from a seller’s first listing, The Akhuzan Covenant Guild shares 30% of the judge’s income with you on every order of a seller who signed up through your link.',
         share: 'Share', shareV: '30% for 6 months after the seller’s first listing', term: 'Launch offer', termV: 'Any change to the share or the period is announced here and applies only to sellers who list after it; sellers already listed keep theirs', from: 'Paid from', fromV: 'The judge’s standby and litigation fees, at no extra cost to buyers or sellers',
         how: 'Settlement', howV: 'The guild posts a share declaration on chain and a contract divides the money',
@@ -406,7 +406,7 @@
       rcp: {
         busy: 'Telling the seller', told: 'The seller has been told to open the case', wait: 'Waiting for the money on chain, then the seller is told', fail: 'The seller could not be told', notyet: 'The seller does not have the receipt yet', late: 'The time to open has passed. Take your money back in Eravon', noshop: 'This seller takes no receipts here. Copy the receipt and send it to the seller yourself.',
         retry: 'Try again', copy: 'Copy receipt', paste: 'Paste a receipt', pasteT: 'Paste a payment receipt', pasteHint: 'If paying did not bring you back here, copy the receipt from the order in Eravon and paste it here, so that the seller can open the case.', ph: 'eravon-receipt:…', go: 'Tell the seller', bad: 'Not a valid receipt', none: 'This receipt is for no item on this market', unpaid: 'No payment seen on chain. Please try again shortly.',
-        t: 'To open', hint: 'In Eravon’s seller seat, open Orders and choose Paste receipt: the case opens at once.', all: n => `Copy all receipts (${n})`, left: 'Time to open', pk: 'Open with an AI agent',
+        t: 'To open', hint: 'In Eravon’s seller seat, open Orders and choose Paste receipt: the case opens at once.', all: n => `Copy all receipts (${n})`, open: 'Open in Eravon', openAll: n => `Open all (${n})`, hintOpen: 'Check the card in Eravon and choose Open case. If nothing opens, copy the receipt and use Paste receipt under Orders.', left: 'Time to open', pk: 'Open with an AI agent',
       },
       stLine: { pending: 'Paid · waiting for the seller to open', opened: 'Opened · waiting for delivery', delivered: 'Delivered · waiting for your confirmation', disputed: 'Disputed · waiting for a ruling' },
       leftSeat: p => `Closed · the judge resigned, ${p}% refunded`,
@@ -724,11 +724,19 @@
       el('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true' },
         el('header', {}, el('b', {}, title), el('button', { class: 'x', type: 'button', 'aria-label': S.close, html: ICON.x, onclick: close })),
         el('div', { class: 'sbody' }, body), foot ? el('footer', {}, foot) : null));
+    /* 要办一件事的弹窗，左下角都有「取消」；只给看、给复制的没有可取消的 */
+    const ft = $('footer', mask), own = ft && $$('button', ft).find(b => b.textContent === S.cancel);
+    const quit = own || (ft && !$('.copy', ft) ? el('button', { type: 'button', class: 'btn', onclick: close }, S.cancel) : null);
+    if (quit) { $$('.atleft', ft).forEach(b => b.classList.remove('atleft')); quit.classList.add('ghost', 'atleft'); ft.prepend(quit); }
     document.body.append(mask); document.addEventListener('keydown', esc);
+    /* 下面还有内容时底边渐隐；里面亮起一条报错，就把它滚进来 */
+    const sb = $('.sbody', mask), more = () => $('.sheet', mask).classList.toggle('below', sb.scrollHeight - sb.scrollTop - sb.clientHeight > 6);
+    sb.addEventListener('scroll', more, { passive: true }); new ResizeObserver(more).observe(sb); requestAnimationFrame(more);
+    new MutationObserver(l => { more(); const e = l.map(m => m.target).find(t => t.nodeType === 1 && t.matches('.err.on') && t.textContent); if (e) requestAnimationFrame(() => e.scrollIntoView({ block: 'nearest' })); }).observe(sb, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class'] });
     requestAnimationFrame(() => mask.classList.add('on'));
     /* 换成另一张：标题与内容都换；onLeave 是用叉、点外面或 Esc 离开时要做的事（由它自己再关） */
     const swap = (t, b, onLeave) => { $('header b', mask).textContent = t; $('.sbody', mask).replaceChildren(b); const f = $('footer', mask); if (f) f.remove(); left = onLeave || null; };
-    return { close, mask, swap, left: () => { left = null; } };
+    return { close, mask, swap, quit, left: () => { left = null; } };
   }
 
   /* ---------- 数据：目录、资料、读数 ---------- */
@@ -750,6 +758,11 @@
     if (it.parts && it.parts.length) { const l = [...new Set(it.parts.map(p => p.option))].map(o => optionLeft(it, o)); return l.some(x => x == null) ? null : l.reduce((a, x) => a + x, 0); }
     return leftOfSet(STOCK[it.id], it.opened || 0, it.limit ? it.limit.left : null, it.postedAt);
   };
+  /* 起价只算还有货的规格；全卖完了照原来的写 */
+  const priceSpan = it => {
+    const l = (it.parts || []).filter(p => !p.soldOut && optionLeft(it, p.option) !== 0).map(p => p.price).sort((a, b) => a - b);
+    return l.length ? { from: l[0], to: l[l.length - 1] } : { from: it.price, to: it.priceTo || it.price };
+  };
   /* 无货：链上已因卖完下架（目录标了 soldOut），或剩余为 0 */
   const soldOut = it => !!it.soldOut || stockLeft(it) === 0;
   /* 演练站：每一处拉起 Eravon 的链接旁放一枚「复制链接」，好交给演练专用的那一份 Eravon，不碰这台电脑上自己装的 */
@@ -758,7 +771,10 @@
     if (rehearsing) return; rehearsing = true;
     const add = () => $$('a[href^="eravon://"]').forEach(a => {
       if (a.dataset.rl || !a.getAttribute('href').includes('?')) return; a.dataset.rl = '1';
-      a.after(el('button', { type: 'button', class: 'rlink', title: S.copyLink, onclick: e => { e.preventDefault(); copyText(a.getAttribute('href'), e.currentTarget); } }, S.copyLink));
+      /* 与它旁边的键同高；放在「付款｜提示词」这一对的外面，不插进中间 */
+      const at = a.parentElement.classList.contains('pkjoin') ? a.parentElement : a, size = ['lg', 'sm'].find(k => a.classList.contains(k));
+      const b = el('button', { type: 'button', class: 'btn rlink' + (size ? ' ' + size : ''), title: S.copyLink, onclick: e => { e.preventDefault(); copyText(a.getAttribute('href'), e.currentTarget); } }, S.copyLink);
+      if (at.parentElement.matches('.login .acts')) { const g = el('span', { class: 'rlpair' }); at.replaceWith(g); g.append(b, at); } else at.after(b);
     });
     add(); new MutationObserver(add).observe(document.body, { childList: true, subtree: true });
   }
@@ -944,7 +960,8 @@
   /* 第一份新读数到来之前，本机存着的上一次读数照用，不论多旧 */
   const liveOf = id => { const r = LIVE.by[id]; return r && (!LIVE.got || liveAge(r) <= 90) ? r : null; };
   /* 一步的费用：有价源写美元到小数点后六位，没有的写 ETH */
-  const feeText = st => { if (!st) return '—'; if (st.usd != null) return '$' + st.usd; const w = BigInt(st.wei), E = 10n ** 18n; return `${w / E}.${String(w % E).padStart(18, '0').slice(0, 9)} ETH`; };
+  const tiny = v => Number(v) > 0 || !v ? '$' + v : '< $0.000001';
+  const feeText = st => { if (!st) return '—'; if (st.usd != null) return tiny(st.usd); const w = BigInt(st.wei), E = 10n ** 18n; return `${w / E}.${String(w % E).padStart(18, '0').slice(0, 9)} ETH`; };
   const blockText = ms => ms % 1000 ? (ms / 1000).toFixed(1) : String(ms / 1000);
   /* 每条链一张小卡：这一方要付的几步各多少美元，以及一笔交易最快多久确认（一个块的间隔）。
      买家单选（o.cur、o.onpick），卖家多选（o.multi、o.checked；卡里是一个 checkbox，值是链号） */
@@ -1606,15 +1623,17 @@
     document.dispatchEvent(new CustomEvent('am:account'));
   }
   async function paintUnread() {
-    if (!session.token) return $$('.unread').forEach(x => { x.hidden = true; });
+    if (!session.token) return $$('.unread:not([data-own])').forEach(x => { x.hidden = true; });
     /* 未读按区分：这一区的数字标在「消息」上，另一区有未读时开关上亮一个点 */
     try {
       const u = await api('GET', '/unread'), mine = u[ZONE] || 0, other = ZONE === 'seller' ? 'buyer' : 'seller';
-      $$('.unread').forEach(x => { x.hidden = !mine; x.textContent = mine > 99 ? '99+' : String(mine); });
+      $$('.unread:not([data-own])').forEach(x => { x.hidden = !mine; x.textContent = mine > 99 ? '99+' : String(mine); });
       $$('.zdot').forEach(x => { x.hidden = !(x.dataset.z === other && u[other] > 0); });
     } catch (e) { }
   }
   function chrome() {
+    /* 滚动页面不改数字框里的数 */
+    document.addEventListener('wheel', () => { const a = document.activeElement; if (a && a.type === 'number') a.blur(); }, { passive: true });
     const top = $('.top');
     if (top) addEventListener('scroll', () => {
       top.classList.toggle('scrolled', scrollY > 4);
@@ -1750,7 +1769,7 @@
 
   /* ---------- 商品卡片：图在上、占得不多，下面几行字说价格、交付、发货、网络与店铺的底子。一次画一批，滚到底再画下一批 ---------- */
   function card(it) {
-    const s_ = sellerOf(it), sp = shopOf(s_), im = it.images[0], favs = store.get('fav', []), ph = it.phases[0];
+    const s_ = sellerOf(it), sp = shopOf(s_), im = it.images[0], favs = store.get('fav', []), ph = it.phases[0], span = priceSpan(it);
     const fav = el('button', { class: 'fav' + (favs.includes(it.id) ? ' on' : ''), type: 'button', 'aria-label': S.fav, 'aria-pressed': favs.includes(it.id), html: ICON.heart, onclick: e => { e.preventDefault(); e.stopPropagation(); toggleFav(it, fav); } });
     const left_ = stockLeft(it), lim = soldOut(it) ? el('span', { class: 'lim out' }, S.soldOut) : left_ != null && left_ <= 5 ? el('span', { class: 'lim' }, S.left(left_)) : null;
     const how = [staged(it) ? `${S.phases(it.phases.length)}${S.sep}${S.firstIn(dur(ph.deliveryWindow))}` : ph.deliveryWindow ? S.deliverIn(dur(ph.deliveryWindow)) : null,
@@ -1762,7 +1781,7 @@
       el('div', { class: 'ph' }, im ? el('img', { src: im.url || img(im, 480), alt: '', loading: 'lazy', decoding: 'async', width: im.w, height: im.h }) : null, asrBadge(it)),
       el('div', { class: 'body' },
         el('h3', {}, L(it, 'title')),
-        el('div', { class: 'pr' }, el('div', { class: 'price' }, el('b', {}, Number(it.price) ? num(it.price) : '—'), el('small', {}, it.priceTo && it.priceTo !== it.price ? S.priceFrom : 'USDC')), fav),
+        el('div', { class: 'pr' }, el('div', { class: 'price' }, el('b', {}, Number(span.from) ? num(span.from) : '—'), el('small', {}, span.to !== span.from ? S.priceFrom : 'USDC')), fav),
         el('div', { class: 'terms' }, how.join(S.sep)),
         nets || lim ? el('div', { class: 'terms' }, nets, nets && lim ? S.sep : null, lim) : null,
         el('div', { class: 'who' }, el('b', {}, sp.nickname)),
@@ -1828,6 +1847,6 @@
     platOf, platName, platformOfUrl, findLink, hostOf, asrBadge, loadAgents, rankedAgents, ccName, countries, placeName, places, shipText, scopeOf, capText, needsAddr, avatarRow, avatarBlob, chainCards, liveSub, liveOf, feeText, scopeTag, agentCard, agentView, agentHref, agentUrl, copyAgentLink, agentName, agentProfile, agentRecord, openAgent, pasteBox, pastedReq, get AGENTS() { return AGENTS; },
     ZONE, session, api, watch, ApiError, say, me, myProfile, shopProfile, buyerProfile, openLogin, openPassword, openBind, ownAddrs, needLogin, logout, eravonFinish, vaultKey, vaultSave, wordsView, openReport, openPrompt, promptKey, paintAccount, paintUnread,
     logEvent, ranked, order, similarTo, sandboxReady, runCustom, card, toggleFav, toggleFollow, syncRecords, dropRecords, rankLocal, setRankLocal, clearHistory, setTz, get REC() { return REC; },
-    leftOfSet, durUp, draft, kept, RULES_FORMAT, ASSURANCES, cleanRules, rulesOf, rulesOn, rulesPaused, setRules, screen, sellerShort, agentShort, rulesNote, verdictTag, toggleBlock, rulesToLink, rulesFromLink, rulesSummary, itemHidden, feedInto, skeleton, payHref, payToken, stockLeft, optionLeft, soldOut, get STOCK() { return STOCK; }, set STOCK(v) { STOCK = v; } };
+    leftOfSet, durUp, priceSpan, tiny, rehearse, draft, kept, RULES_FORMAT, ASSURANCES, cleanRules, rulesOf, rulesOn, rulesPaused, setRules, screen, sellerShort, agentShort, rulesNote, verdictTag, toggleBlock, rulesToLink, rulesFromLink, rulesSummary, itemHidden, feedInto, skeleton, payHref, payToken, stockLeft, optionLeft, soldOut, get STOCK() { return STOCK; }, set STOCK(v) { STOCK = v; } };
   chrome(); searchBox();
 })();

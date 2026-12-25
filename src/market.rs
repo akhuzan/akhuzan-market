@@ -775,7 +775,7 @@ async fn start_sample(app: &Arc<App>, s: &Sample) -> Result<()> {
 async fn config(State(app): State<Arc<App>>) -> Json<Value> {
     let rpc: Map<String, Value> = app.cfg.chains.iter().map(|c| (c.id.to_string(), json!(c.browser_rpc))).collect();
     Json(
-        json!({"siteOrigin": app.cfg.site_origin, "sample": app.cfg.sample, "trading": app.cfg.trading, "buyerProofs": app.cfg.buyer_proofs && !app.cfg.sample, "eravonLogin": app.cfg.eravon_login && !app.cfg.sample, "previewUrl": app.cfg.preview_url, "transcriptSigner": app.signer.address, "rehearsal": app.cfg.rehearsal.is_some(), "rpc": rpc}),
+        json!({"siteOrigin": app.cfg.site_origin, "sample": app.cfg.sample, "trading": app.cfg.trading, "buyerProofs": app.cfg.buyer_proofs && !app.cfg.sample, "eravonLogin": app.cfg.eravon_login && !app.cfg.sample, "eravonOpen": app.cfg.eravon_open && !app.cfg.sample, "previewUrl": app.cfg.preview_url, "transcriptSigner": app.signer.address, "rehearsal": app.cfg.rehearsal.is_some(), "rpc": rpc}),
     )
 }
 

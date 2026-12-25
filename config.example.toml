@@ -61,6 +61,10 @@ buyer_proofs = false
 # eravon://login links; until one is out, leave it false.
 eravon_login = false
 
+# Offer sellers a key that opens a paid order in Eravon with one click, by an eravon://receipt
+# link. Turn it on once a version of Eravon that reads these links is out.
+eravon_open = false
+
 # Where the sample edition of the site runs (another instance with sample = true); while
 # trading is false the home page notice links to it. Empty: no link.
 preview_url = ""

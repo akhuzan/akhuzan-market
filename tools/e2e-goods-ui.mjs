@@ -96,12 +96,22 @@ try {
   step('咨询里单独报价：两双寄浙江，一口价，只有这位买家看得到');
   const conv = (await B.api('POST', '/conversations', { item: id })).body.id; await B.api('POST', `/conversations/${conv}/messages`, { text: '要两双米白 41，能便宜些吗？' });
   await A.go('/seller-messages.html#c=' + conv, `!!document.querySelector('#offer')`); await A.click('#offer'); await A.until('报价面板', `!!document.querySelector('#of-go')`); await A.click('#of-go'); await A.has('.sheet .err.on', '请选择规格');
-  await A.set({ '#of-opt0': '米白', '#of-opt1': '41', '#of-qty': '2' }); await A.click('#of-place'); await A.ev(`document.querySelector('.pickpop:not([hidden]) .pickrow[data-v="CN-ZJ"]').click()`);
+  await A.set({ '#of-opt0': '米白', '#of-opt1': '41', '#of-qty': '2' }); await A.click('#of-place'); const pop = JSON.parse(await A.ev(`(() => { const q = document.querySelector('.pickpop:not([hidden])'), p = q.getBoundingClientRect(), at = document.elementFromPoint(p.left + 30, p.bottom - 14); return JSON.stringify({ top: Math.round(p.top), bottom: Math.round(p.bottom), h: Math.round(p.height), screen: innerHeight, seen: !!at && !!at.closest('.pickpop'), style: q.style.cssText }); })()`)); await A.shot('u2-places');
+  ok(pop.top >= 0 && pop.bottom <= pop.screen && pop.h > 200 && pop.seen, '清单浮在弹窗之上，没有被裁 ' + J(pop)); await A.shot('u2-places'); await A.shot('u2-places', 375, 760);
+  await A.ev(`document.querySelector('.pickpop:not([hidden]) .pickrow[data-v="CN-ZJ"]').click()`);
   ok(await A.ev(`document.querySelector('#of-total').value`) === '50', '先按单价算出 50'); await A.set({ '#of-total': '46', '#of-note': '两双同寄' }); await A.shot('q1-offer'); await A.shot('q1-offer', 375, 760);
   const [od] = keep(await A.packs(1, '#of-go'), 'offer'); ok(od.name === '帆布鞋 · 米白 / 41 × 2' && od.price === '46' && od.maxOrders === 1 && /serves CN-ZJ\nlimit 1\nquote [0-9a-f]{20}\n/.test(od.description), '包里一份草稿，写着报价编号');
-  await A.has('.sheet', '请在 Eravon 中导入并发布'); const odp = chain.publish(od); await A.has('.sheet .pubwatch', '买家可在会话里付款', 25); await A.shot('q2-offer-done');
+  await A.has('.sheet', '请在 Eravon 中导入并发布'); const odp = chain.publish(od); await A.has('.sheet .pubwatch', '买家可在会话里付款', 25); ok(!(await A.text('.sheet .pubwatch')).includes('审核'), '单独报价的进度里没有审核'); await A.shot('q2-offer-done');
   await B.go('/messages.html#c=' + conv, `!!document.querySelector('.reqcard.offer')`); await B.has('.quote', '帆布鞋 · 米白 / 41 × 2', 20); await B.has('.quote', '付款'); await B.shot('q3-buyer'); await B.shot('q3-buyer', 375, 760);
   ok(await B.ev(`fetch('/data/catalog.json').then(r => r.json()).then(c => !c.items.some(i => i.title.includes('× 2')))`), '不进目录');
+
+  step('键盘选规格不丢焦点；演练站的「复制链接」与付款键同高，不伸出卡片');
+  await B.go('/item.html?id=' + id, `!!document.querySelector('#choose')`);
+  await B.ev(`[...document.querySelectorAll('.gsel')].find(b => b.textContent === '米白').focus()`); await B.ev(`document.activeElement.click()`); ok((await B.ev(`document.activeElement.textContent`)) === '米白', '焦点留在刚按的那一格'); await pick('41');
+  await B.click('#c-place'); await B.ev(`document.querySelector('#c-place-q').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))`); ok(await B.ev(`document.activeElement.classList.contains('pickrow')`), '收货地清单能用方向键'); await B.ev(`document.querySelector('.pickrow[data-v="CN-ZJ"]').click()`);
+  await B.ev(`AM.CONF.rehearsal = true; AM.rehearse()`); await B.until('复制链接', `!!document.querySelector('.actions .rlink') && !!document.querySelector('#buycard .rlink')`);
+  const row = JSON.parse(await B.ev(`(() => { const r = e => e.getBoundingClientRect(), p = r(document.querySelector('.actions .paylink')), c = r(document.querySelector('.actions .rlink')), card = r(document.querySelector('#buycard')); return JSON.stringify({ same: Math.abs(p.height - c.height) < 1.5 && Math.abs(p.top - c.top) < 1.5, gap: Math.round(c.left - p.right), inside: [...document.querySelectorAll('#buycard .btn, #buycard .pk')].every(e => r(e).right <= card.right - 8) }); })()`));
+  ok(row.same && row.gap >= 8 && row.inside, '同高、有间隔、都在卡片里 ' + J(row)); await B.shot('u1-pay'); await B.shot('u1-pay', 375, 760);
 
   step('提醒内容：四样各有开关');
   await A.go('/me.html#notify', `!!document.querySelector('#nt-kinds input')`); await A.click('[data-kind=restock]'); await A.until('存好', `fetch('/api/me/notify', { headers: { authorization: 'Bearer ' + JSON.parse(localStorage.getItem('am.session')) } }).then(r => r.json()).then(v => v.off.join() === 'restock')`); await A.shot('n1-notify'); await A.shot('n1-notify', 375, 760);
@@ -155,6 +165,8 @@ try {
   await A.go('/seller-orders.html', `document.querySelectorAll('[data-rc]').length === 3`); await A.has('#toopen', '水彩笔刷'); await A.has('#toopen', '开案期限'); await A.shot('s9-toopen'); await A.shot('s9-toopen', 375, 760);
   await A.ev(`(() => { window.__copied = []; navigator.clipboard.writeText = async t => { window.__copied.push(t); }; })()`); await A.press('#toopen button', '复制全部回执（3）'); const all = await A.until('复制的', `window.__copied[0]`);
   const back = JSON.parse(Buffer.from(all.slice('eravon-receipts:'.length), 'base64url')); ok(all.startsWith('eravon-receipts:') && back.each.length === 3 && [r1, r2, r3].includes('eravon-receipt:' + Buffer.from(J(back.each[0])).toString('base64url')), '三单合成一段');
+  const hrefs = JSON.parse(await A.ev(`JSON.stringify([...document.querySelectorAll('#toopen [data-open], #toopen [data-openall]')].map(a => a.getAttribute('href')))`));
+  ok(hrefs.length === 4 && hrefs.every(h => /^eravon:\/\/receipt\?r=eravon-receipts?:[\w-]+$/.test(h) && h.length <= 4096), '「在 Eravon 中开案」：回执原样放进链接，三单各一条、合起来一条');
   await A.click('#rc-pk'); await A.has('.sheet', 'seller-receipt-paste'); await A.has('.sheet', '/api/me/receipts');
   chain.open(d5p, at); await A.until('开案后从待开案里消失', `document.querySelectorAll('[data-rc]').length === 2`, 20);
 

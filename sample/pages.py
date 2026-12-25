@@ -92,8 +92,8 @@ L = {
         'dlE': '下载 Eravon', 'mkToken': '新建令牌', 'useA': '使用 AI 代理', 'sellB': '上架商品', 'covB': '查看约法', 'ordB': '查看订单', 'copy': '复制', 'startHB': '买家上手', 'startHS': '卖家上手',
     },
     'en': {
-        'html': 'en', 'brand': 'Akhuzan Market', 'sample': 'Sample · items, sellers, orders and chain records are examples', 'search': 'Search items or shops', 'searchL': 'Search', 'searchB': 'Search',
-        'zBuyer': 'Buy', 'zSeller': 'Sell', 'zone': 'Buying and selling', 'sItems': 'Items', 'sShop': 'Shop', 't_sorders': 'Shop orders', 't_smsgs': 'Buyer enquiries', 't_sshop': 'Shop', 'acct': 'My account', 'agents': 'Agents', 'goods': 'Goods', 'goodsH': 'On this market', 'allAgents': 'All agents ›', 'doAgent': 'Become an agent', 'reqT': 'Buying request', 'cats': 'Categories', 'start': 'Guide', 'msgs': 'Messages', 'orders': 'Orders', 'me': 'Me', 'sell': 'Sell an item', 'other': '中文', 'otherL': '中文',
+        'html': 'en', 'brand': 'Akhuzan Market', 'sample': 'Sample · items, sellers, orders and chain records are examples', 'search': 'Search', 'searchL': 'Search', 'searchB': 'Search',
+        'zBuyer': 'Buy', 'zSeller': 'Sell', 'zone': 'Buying and selling', 'sItems': 'Items', 'sShop': 'Shop', 't_sorders': 'Shop orders', 't_smsgs': 'Buyer enquiries', 't_sshop': 'Shop', 'acct': 'My account', 'agents': 'Agents', 'goods': 'Items', 'goodsH': 'On this market', 'allAgents': 'All agents ›', 'doAgent': 'Become an agent', 'reqT': 'Buying request', 'cats': 'Categories', 'start': 'Guide', 'msgs': 'Messages', 'orders': 'Orders', 'me': 'Me', 'sell': 'Sell an item', 'other': '中文', 'otherL': '中文',
         'tabs': ('Home', 'Categories', 'Messages', 'Orders', 'Me'),
         'desc': 'Pay in USDC. Each order’s money sits in its own contract, and disputes are decided under a published covenant.',
         'tag': 'USDC · Ethereum · OP · Base', 'what': 'USDC escrow marketplace', 'sub': 'USDC escrow trade', 'eco': 'The Akhuzan Covenant Guild’s escrow ecosystem', 'guildHost': 'akhuzan.xyz/en',

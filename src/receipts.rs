@@ -452,9 +452,9 @@ async fn mine(State(app): State<Arc<App>>, Actor(auth): Actor, headers: HeaderMa
     Ok(crate::market::tagged(&headers, "receipts", out))
 }
 
-/// Every minute: forget the receipts nobody needs any more.
+/// Every twenty seconds: forget the receipts nobody needs any more.
 pub async fn run(app: Arc<App>) {
-    let mut tick = tokio::time::interval(Duration::from_secs(60));
+    let mut tick = tokio::time::interval(Duration::from_secs(20));
     loop {
         tick.tick().await;
         if let Err(e) = sweep(&app).await {
@@ -479,12 +479,11 @@ async fn sweep(app: &Arc<App>) -> anyhow::Result<()> {
     for (chain, order, terms_hash, open_by, at) in rows {
         let over = if open_by <= now {
             true
-        } else if now - at < FRESH {
-            false
         } else {
             let Ok(s) = sold(app, &terms_hash) else { continue };
             match held(app, chain, &order, &s.amount).await {
-                Ok(Held::Short | Held::Back) => true,
+                Ok(Held::Back) => true,
+                Ok(Held::Short) => now - at >= FRESH,
                 // Not before the market has the order itself: a quote is payable again when
                 // neither says it is paid.
                 Ok(Held::Opened) => {

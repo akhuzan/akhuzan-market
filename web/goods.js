@@ -10,7 +10,7 @@
     eOpt: 'Name each variant and give it at least one option.', eRow: 'Give each combination for sale a price above 0.', eNoRow: 'Put at least one combination on sale.', eStock: 'Stock is a whole number from 1. Switch off what you no longer sell.', eLimit: 'A whole number from 1. Leave it empty for no limit.', eOut: 'Out of stock. Enter the number of pieces after restocking.', eMany: n => `${n} combinations with freight tiers; at most 64.`, eName: 'Names and options cannot contain | or =.',
     frT: 'Shipping', to: 'Ships to', postage: 'Freight', postagePh: '0 for free', addTier: 'Add a freight tier', other: 'Other places', otherNo: 'Not shipped', otherAsk: 'Ask first', mainland: 'Mainland China', every: 'Everywhere else', addPlace: 'Add places', find: 'Search', noPlace: 'No results', placeN: (l, n) => `${l} and ${n} more`,
     eServe: 'Choose at least one place for each tier.', eTwice: p => `${p} is in two tiers.`, ePost: 'Enter the freight of each tier with at most two decimals; 0 for free.',
-    free: 'Free shipping', incl: v => `Includes ${v} USDC freight`, ships: 'Ships to', pickPlace: 'Choose where to ship', pickOpt: 'Choose a variant', notThere: 'Not shipped there', askThere: 'Ask about shipping there', from: 'from', choose: 'Choose variant',
+    free: 'Free shipping', incl: v => `Includes ${v} USDC freight`, ships: 'Ships to', pickPlace: 'Choose where to ship', pickOpt: 'Choose a variant', notThere: 'Not shipped there', askFirst: 'Ask for a price first', askThere: 'Ask about shipping there', from: 'from', choose: 'Choose variant',
     t: 'Shop terms', tSet: 'Set shop terms', tEdit: 'Edit', tNone: 'No shop terms yet.', tHint: 'Added to the terms of every item you publish. A change applies to items published afterwards.', tInto: 'Added to this item’s terms',
     days: 'Returns without a reason', daysU: 'days', days0: '0 for none', wFreight: 'Return freight, no reason', wFault: 'Return freight, not as described', who: { buyer: 'Buyer pays', seller: 'Seller pays' }, keep: 'No need to send back below', keepPh: 'Optional', words: 'Other terms', wordsPh: 'Warranty, invoices, what cannot be returned', tClear: 'Remove shop terms',
     eDays: 'Days are 0 to 90.', eKeep: 'Enter an amount in USDC with at most two decimals.',
@@ -23,7 +23,7 @@
     eOpt: '请填写规格名，并至少添加一个选项。', eRow: '请为出售的每个组合填写大于 0 的价格。', eNoRow: '请至少出售一个组合。', eStock: '库存须为不小于 1 的整数。不再出售的规格请关闭「出售」。', eLimit: '件数须为不小于 1 的整数。不限请留空。', eOut: '已无货。请填写补货后的件数。', eMany: n => `规格与运费共 ${n} 个组合，最多 64 个。`, eName: '规格名与选项不能含有 | 或 =。',
     frT: '寄送', to: '寄往', postage: '运费', postagePh: '0 为包邮', addTier: '添加一档运费', other: '其他地区', otherNo: '不寄', otherAsk: '先询价', mainland: '中国大陆', every: '其余所有地区', addPlace: '添加地区', find: '搜索', noPlace: '没有结果', placeN: (l, n) => `${l}等 ${n} 处`,
     eServe: '请为每一档选择寄往的地区。', eTwice: p => `${p}出现在两档里。`, ePost: '请填写每一档的运费，最多两位小数；包邮填 0。',
-    free: '包邮', incl: v => `含运费 ${v} USDC`, ships: '寄往', pickPlace: '选择收货地', pickOpt: '选择规格', notThere: '暂不寄往该地', askThere: '询问能否寄送', from: '起', choose: '选择规格',
+    free: '包邮', incl: v => `含运费 ${v} USDC`, ships: '寄往', pickPlace: '选择收货地', pickOpt: '选择规格', notThere: '暂不寄往该地', askFirst: '需先询价', askThere: '询问能否寄送', from: '起', choose: '选择规格',
     t: '店铺条款', tSet: '填写店铺条款', tEdit: '修改', tNone: '尚未填写店铺条款。', tHint: '写入此后发布的每件商品的条款；修改后，只对之后发布的商品生效。', tInto: '写入本商品的条款',
     days: '无理由退货', daysU: '天', days0: '0 为不接受', wFreight: '无理由退货的寄回运费', wFault: '货不对板的寄回运费', who: { buyer: '买家承担', seller: '卖家承担' }, keep: '低于此价格不用寄回', keepPh: '选填', words: '其他条款', wordsPh: '保修、发票、不能退的情况', tClear: '删除店铺条款',
     eDays: '天数为 0 至 90。', eKeep: '请填写 USDC 金额，最多两位小数。',
@@ -66,9 +66,26 @@
         cs.length ? el('div', { class: 'pickh' }, S.fromCountry) : null, ...cs.map(row), sp.length || pr.length || cs.length ? null : el('div', { class: 'empty-s' }, T.noPlace)].filter(Boolean));
     }
     btn.setAttribute('aria-haspopup', 'listbox'); btn.setAttribute('aria-expanded', 'false');
-    btn.addEventListener('click', () => { if (!pop.hidden) return close(); pop.hidden = false; btn.setAttribute('aria-expanded', 'true'); q.value = ''; draw(); q.focus({ preventScroll: true }); });
+    /* 在弹窗里，清单浮在弹窗之上，不受它的边框裁切；下面不够高就向上展开 */
+    function place() {
+      const box = btn.closest('.sheet'); pop.style.cssText = ''; list.style.maxHeight = ''; if (!box) return;
+      const r = btn.getBoundingClientRect(), w = Math.min(Math.max(r.width, 300), innerWidth - 24), under = innerHeight - r.bottom - 18, over = r.top - 18, up = under < 300 && over > under;
+      list.style.maxHeight = Math.min(320, Math.max(120, (up ? over : under) - 64)) + 'px';
+      Object.assign(pop.style, { position: 'fixed', width: w + 'px', right: 'auto', left: '0', top: '0' });
+      /* fixed 从哪个框算起随祖先的样式而变：先放在原点量一次，再移过去 */
+      const o = pop.getBoundingClientRect(), x = Math.max(12, Math.min(r.left, innerWidth - w - 12)), y = up ? r.top - 6 - o.height : r.bottom + 6;
+      pop.style.left = x - o.left + 'px'; pop.style.top = y - o.top + 'px';
+    }
+    btn.addEventListener('click', () => { if (!pop.hidden) return close(); pop.hidden = false; btn.setAttribute('aria-expanded', 'true'); q.value = ''; draw(); place(); const sb = btn.closest('.sbody'); if (sb) sb.addEventListener('scroll', close, { once: true, passive: true }); q.focus({ preventScroll: true }); });
+    addEventListener('resize', () => { if (!pop.hidden && pop.isConnected) place(); });
+    pop.addEventListener('keydown', e => {
+      const l = $$('.pickrow', list), k = l.indexOf(document.activeElement);
+      const to = { ArrowDown: k + 1, ArrowUp: k - 1, Home: k < 0 ? null : 0, End: k < 0 ? null : l.length - 1 }[e.key];
+      if (e.key === 'Escape' && k >= 0) { e.stopPropagation(); close(); return btn.focus(); }
+      if (to == null || !l.length) return; e.preventDefault(); if (to < 0) return q.focus(); const n = l[Math.min(to, l.length - 1)]; n.focus({ preventScroll: true }); n.scrollIntoView({ block: 'nearest' });
+    });
     q.addEventListener('input', e => { e.stopPropagation(); draw(); });
-    q.addEventListener('keydown', e => { if (e.key === 'Escape') { close(); btn.focus(); } if (e.key === 'Enter') { e.preventDefault(); const first = $('.pickrow', list); if (first && q.value.trim()) first.click(); } });
+    q.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); close(); btn.focus(); } if (e.key === 'Enter') { e.preventDefault(); const first = $('.pickrow', list); if (first && q.value.trim()) first.click(); } });
     const out = e => { if (!wrap.isConnected) return document.removeEventListener('click', out); if (!e.composedPath().includes(wrap)) close(); };
     document.addEventListener('click', out);
     return Object.assign(wrap, { shut: close });
@@ -250,9 +267,9 @@
       let l = pool, refused = false;
       if (place && st.place) { const best = Math.max(0, ...pool.map(p => p.freight ? fit(p.freight.serves, st.place) : 1)); l = best ? pool.filter(p => (p.freight ? fit(p.freight.serves, st.place) : 1) === best) : []; refused = !l.length && pool.length > 0; }
       const from = l.length ? l : pool;
-      const p = from.slice().sort((a, b) => Number(a.price) - Number(b.price))[0] || null;
+      const stocked = parts ? from.filter(x => !outOf(x)) : from, pick_ = stocked.length ? stocked : from, p = pick_.slice().sort((a, b) => Number(a.price) - Number(b.price))[0] || null;
       const left = !parts ? A.stockLeft(it) : p && !st.picks.some(x => !x) ? A.optionLeft(it, optOf(p)) : null;
-      return { part: p, id: p && p.id, need, refused, ask: it.elsewhere === 'ask', from: new Set(from.map(x => x.price)).size > 1, price: p ? p.price : it.price, freight: p && p.freight, listings: p ? p.listings : it.phases[0].listings, out: parts ? !!p && !st.picks.some(x => !x) && outOf(p) : A.soldOut(it), left, pic: p && p.pic, title: p && p.title };
+      return { part: p, id: p && p.id, need, refused, ask: it.elsewhere === 'ask', from: new Set(pick_.map(x => x.price)).size > 1, price: p ? p.price : it.price, freight: p && p.freight, listings: p ? p.listings : it.phases[0].listings, out: parts ? !!p && !st.picks.some(x => !x) && outOf(p) : A.soldOut(it), left, pic: p && p.pic, title: p && p.title };
     }
     const host = el('div', { class: 'gchoose', id: 'choose' }); let tell = () => { };
     const placeBtn = el('button', { type: 'button', class: 'inp sel pick', id: 'c-place' });
@@ -269,10 +286,13 @@
       })));
       if (place) {
         placeBtn.textContent = st.place ? A.placeName(st.place) : T.pickPlace; placeBtn.classList.toggle('unset', !st.place);
-        note.textContent = !st.place ? '' : v.refused ? T.notThere : v.freight ? (v.freight.postage === '0' ? T.free : T.incl(num(v.freight.postage))) : ''; note.classList.toggle('no', v.refused);
+        note.textContent = !st.place ? '' : v.refused ? (v.ask ? T.askFirst : T.notThere) : v.freight ? (v.freight.postage === '0' ? T.free : T.incl(num(v.freight.postage))) : ''; note.classList.toggle('no', v.refused);
       }
     }
-    function go() { draw(); tell(view()); }
+    function go() {
+      const on = document.activeElement, row_ = rows.findIndex(r => r.contains(on)), at = row_ < 0 ? -1 : [...$('.gopts', rows[row_]).children].indexOf(on);
+      draw(); if (at >= 0) $('.gopts', rows[row_]).children[at].focus({ preventScroll: true }); tell(view());
+    }
     draw();
     return { el: host, any: options.length > 0 || place, view, place, on(f) { tell = f; }, focus() { const v = view(); const t = v.need === 'place' ? placeBtn : $('.gopts button:not(:disabled)', rows[st.picks.findIndex(x => !x)] || host); if (t) { t.scrollIntoView({ behavior: 'smooth', block: 'center' }); t.focus({ preventScroll: true }); host.classList.remove('call'); void host.offsetWidth; host.classList.add('call'); } } };
   }

@@ -37,7 +37,7 @@
         el('div', { class: 'chips' }, chips.map(([k, t]) => el('button', { type: 'button', class: 'chip' + (k === plat ? ' on' : ''), onclick: () => { plat = k; history.replaceState(null, '', k ? '#' + k : location.pathname); draw(); } }, t))),
         el('div', { class: 'chips', id: 'ag-scope' }, [['', G.anyScope], ['home', G.sc.home], ['abroad', G.sc.abroad]].map(([k, t]) => el('button', { type: 'button', class: 'chip' + (k === scope ? ' on' : ''), 'data-k': k, onclick: () => { scope = k; draw(); } }, t))),
         A.rulesNote(list.hidden || 0, true),
-        list.length ? el('div', { class: 'ags' }, list.map(ag => A.agentCard(ag))) : emptyState(scope ? G.noneScope : plat ? G.noneFor(A.platName(plat)) : G.none));
+        list.length ? el('div', { class: 'ags' }, list.map(ag => A.agentCard(ag, { tag: 'div', ban: A.bu.banAll(ag), attrs: { role: 'button', tabindex: 0, onkeydown: e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } } } }))) : emptyState(scope ? G.noneScope : plat ? G.noneFor(A.platName(plat)) : G.none));
     }
     addEventListener('hashchange', () => { const k = location.hash.slice(1); if (ids().includes(k) && k !== plat) { plat = k; draw(); } });
     draw();
@@ -429,7 +429,7 @@
     /* 所选网络上付款这一步此刻的手续费，随读数更新 */
     const payFee = el('span', { id: 'payfee' }, '—');
     /* 买几件就是几笔付款 */
-    const drawFee = () => { const r = A.liveOf(Lg.chain), st = r && r.steps.pay; payFee.textContent = !st ? '—' : qty > 1 && st.usd != null ? '$' + (qty * Number(st.usd)).toFixed(6) : A.feeText(st); };
+    const drawFee = () => { const r = A.liveOf(Lg.chain), st = r && r.steps.pay; payFee.textContent = !st ? '—' : qty > 1 && st.usd != null ? A.tiny((qty * Number(st.usd)).toFixed(6)) : A.feeText(st); };
     A.liveSub(payFee, drawFee);
     const priceEl = () => el('div', { class: 'price' }, el('b', {}, num(priceNow())), el('small', {}, V.need && V.from ? S.priceFrom : 'USDC'));
     const chosenWords = () => [V.part.picks.map((n, i) => it.options[i].values[n - 1]).join(' / '), V.freight ? (V.freight.postage === '0' ? A.gd.T.free : A.gd.T.incl(num(V.freight.postage))) : null].filter(Boolean).join(S.sep);
@@ -492,7 +492,7 @@
     /* 选好一份：价格、库存、付款链接与图都换成它的 */
     pickr.on(v => {
       V = v; ph0.listings = v.listings; full = staticFull || v.out; leftN = v.left != null ? v.left : A.stockLeft(it); qtyMax = maxOf(); qty = Math.min(qty, qtyMax);
-      if (v.pic && v.part && !v.need) { const b = $$('.thumbs button')[v.pic - 1]; if (b) b.click(); }
+      if (v.part && !v.need && (it.parts || []).some(p => p.pic)) { const b = $$('.thumbs button')[(v.pic || 1) - 1]; if (b) b.click(); }
       setNet(prefChain());
     });
     setNet(Lg.chain);

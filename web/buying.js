@@ -21,7 +21,7 @@
     step: { packed: 'Packed', quoted: 'Freight quoted', paid: 'Freight paid', ordered: 'Ordered', shipped: 'Shipped', stored: 'Stored', checked: 'Checked', sent: 'Sent', customs: 'Customs', received: 'Delivered', lost: 'Lost', bought: 'Paid', opened: 'Case open', handed: 'Delivered', done: 'Confirmed' }, bySeller: 'Shipping is reported by the seller', proveHint: 'Verify this buyer address to see the waybill number.', proveGo: 'Verify', noStep: 'Waiting for the agent to order', byAgent: 'Progress is reported by the agent',
     follow: 'Track parcel', upd: 'Update progress', updT: 'Update progress', stepL: 'Step', linkL: 'Tracking link (optional)', numL: 'Tracking number (optional)', wL: 'Weight (kg)', noteL: 'Note (optional)', back: 'Take back this step', eLink: 'The link is invalid. Please paste one that starts with http or https.', eNum: 'The number is invalid. Please use letters and digits.', eW: 'The weight is invalid. Please enter kilograms with at most three decimals.', eSave: 'Not saved. Please try again later.',
     photos: 'Please send inspection photos in the order’s case messages in Eravon.', claim: 'Once delivered, please submit delivery in Eravon.', lostS: 'Please refund the orders in this parcel in full in Eravon.', lostB: 'Please ask the seller to refund in full in Eravon. If the delivery time runs out first, the money comes back in full.', saved: 'Progress updated', backOk: 'Step taken back',
-    orders: 'Orders', parcels: 'Parcels', myT: 'My parcels', sT: 'Parcels', needLogin: 'Sign in to see the progress of your buying orders.',
+    parcelNo: 'No.', orders: 'Orders', parcels: 'Parcels', myT: 'My parcels', sT: 'Parcels', needLogin: 'Sign in to see the progress of your buying orders.',
     ready: 'In the warehouse', readyHintB: 'Tick what should go together and ask the agent to send it.', free: n => `${n} days of free storage left`, freeEnd: 'Free storage has ended', freeLate: 'Goods whose freight stays unpaid after free storage count as delivered.', pickSum: (n, w) => `${n} selected · ${kg(w)}`, ask: n => n > 1 ? 'Pack and send' : 'Send', askS: n => n > 1 ? 'Pack and quote freight' : 'Quote freight', pickNone: 'Nothing selected', asked: 'Request sent', how: ['Sending together', [['Buy', 'Each item is an order of its own; the agent buys it and brings it to the warehouse.'], ['Pack', 'Tick what goes together and ask for it to be sent.'], ['Pay the freight', 'The agent weighs the parcel and quotes the freight at the agreed rate.'], ['Receive', 'After delivery, confirm each order in Eravon; only then are goods and freight released.']]], none: 'No parcels yet', noneSubB: 'Goods bought for sending abroad appear here once they reach the agent’s warehouse.', noneSubS: 'Goods orders appear here once they reach your warehouse.',
     way: 'Being bought', wayS: 'To be stored', inParcel: 'Parcels', pst: { quote: 'Waiting for the freight quote', pay: 'Freight to be paid', send: 'Waiting to be sent' }, pstS: { quote: 'Freight to be quoted', pay: 'Waiting for the buyer to pay', send: 'To be sent' }, toPay: 'View freight quote', quoteF: 'Quote freight', cancel: 'Undo packing', cancelled: 'Packing undone', count: n => `${n} order${n === 1 ? '' : 's'}`, done: 'Closed', dest: c => `To ${c}`, deliverBy: 'Deliver by',
     again: 'Buy again', goPack: 'Pack and send',
@@ -51,7 +51,7 @@
     step: { packed: '已合箱', quoted: '已报运费', paid: '已付运费', ordered: '已下单', shipped: '已发货', stored: '已入库', checked: '已验货', sent: '已寄出', customs: '清关中', received: '已签收', lost: '已丢失', bought: '已付款', opened: '已开案', handed: '已交付', done: '已确认' }, bySeller: '发货与签收由卖家填写', proveHint: '验证这个买家地址后可查看运单号。', proveGo: '去验证', noStep: '等待代购下单', byAgent: '进度由代购填写',
     follow: '查物流', upd: '更新进度', updT: '更新进度', stepL: '进度', linkL: '物流查询链接（选填）', numL: '运单号（选填）', wL: '重量（千克）', noteL: '备注（选填）', back: '撤回这一步', eLink: '链接无效。请粘贴以 http 或 https 开头的链接。', eNum: '运单号无效。请填写字母与数字。', eW: '重量无效。请填写以千克计、至多三位小数的数值。', eSave: '保存失败。请稍后重试。',
     photos: '验货照片请在 Eravon 的案内消息中发送。', claim: '签收后，请在 Eravon 中提交交付。', lostS: '请在 Eravon 中对该包裹内的订单全额退款。', lostB: '请卖家在 Eravon 中全额退款。过了交付期限仍未交付的，货款全额退回。', saved: '已更新', backOk: '已撤回',
-    orders: '订单', parcels: '包裹', myT: '我的包裹', sT: '包裹', needLogin: '登录后查看代购订单的进度。',
+    parcelNo: '包裹号', orders: '订单', parcels: '包裹', myT: '我的包裹', sT: '包裹', needLogin: '登录后查看代购订单的进度。',
     ready: '已入库', readyHintB: '勾选要一起寄的商品，申请合箱寄出。', free: n => `免费仓储剩 ${n} 天`, freeEnd: '免费仓储已到期', freeLate: '运费单逾免费仓储期未付款的，按入库视为交付。', pickSum: (n, w) => `已选 ${n} 件 · ${kg(w)}`, ask: n => n > 1 ? '申请合箱寄出' : '申请寄出', askS: n => n > 1 ? '合箱并开运费单' : '开运费单', pickNone: '尚未选择', asked: '已发送申请', how: ['合箱寄出流程', [['采购入库', '每件商品一张单，代购买下后送入仓库。'], ['申请合箱', '勾选要一起寄的商品，申请寄出。'], ['付运费', '代购称重，按约定运价开运费单。'], ['签收放款', '收到后在 Eravon 中逐单确认，货款与运费此时才放给代购。']]], none: '暂无包裹', noneSubB: '寄往海外的代购商品到达代购仓库后，显示在此处。', noneSubS: '寄往海外的货款单入库后，显示在此处。',
     way: '采购中', wayS: '待入库', inParcel: '包裹', pst: { quote: '等待代购报运费', pay: '待付运费', send: '等待寄出' }, pstS: { quote: '待开运费单', pay: '等待买家付运费', send: '待寄出' }, toPay: '查看运费单', quoteF: '开运费单', cancel: '取消合箱', cancelled: '已取消', count: n => `${n} 单`, done: '已结案', dest: c => `寄往${c}`, deliverBy: '交付截止',
     again: '再买一次', goPack: '去合箱',
@@ -87,6 +87,11 @@
     const list = cc && cc !== 'CN' ? bansFor(ag, cc) : [];
     if (!list.length) return null;
     return el('button', { type: 'button', class: 'linkbtn banlink', onclick: e => { e.preventDefault(); e.stopPropagation(); sheetOf(T.banT(A.ccName(cc)), el('div', { class: 'bans' }, list.map(b => el('div', { class: 'ban' }, el('b', {}, b.to.length ? A.ccName(cc) : T.banAll), el('p', {}, b.text))), el('p', { class: 'hint' }, T.banNote))); } }, T.banSee);
+  }
+  /* 名单里还没选收货地：各地的清单一起看 */
+  function banAll(ag) {
+    const list = (ag && ag.banned) || []; if (!list.length) return null;
+    return el('button', { type: 'button', class: 'linkbtn banlink', onclick: e => { e.preventDefault(); e.stopPropagation(); sheetOf(T.bansK, el('div', { class: 'bans' }, list.map(b => el('div', { class: 'ban' }, el('b', {}, b.to.length ? b.to.map(A.ccName).join(S.sep) : T.banAll), el('p', {}, b.text))), el('p', { class: 'hint' }, T.banNote))); } }, T.banSee);
   }
   /* 运费表与禁寄物品：代购页与代购弹层里的两节 */
   function serviceView(ag) {
@@ -188,7 +193,7 @@
         if (l.price && !MONEY.test(l.price)) return fail_(T.ePrice);
       }
       if (abroad() && req.weight && !grams()) return fail_(T.eWeight);
-      if (!picked.size) return fail_(G.ePick);
+      if (!picked.size) { fail_(G.ePick); return pickHost.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
       A.needLogin(async () => {
         sendBtn.disabled = true;
         try {
@@ -261,7 +266,7 @@
       catch (e) { go.disabled = false; err.textContent = e.code === 'E_RATE' ? S.rate : S.netErr; err.classList.add('on'); }
     } }, T.declineGo);
     const sh = sheetOf(T.declineT, el('div', { class: 'form' }, el('div', { class: 'chips multi' }, T.declineWhy.map(w => el('button', { type: 'button', class: 'chip', onclick: () => { inp.value = w; } }, w))), inp, err),
-      [el('button', { type: 'button', class: 'btn ghost atleft', onclick: () => sh.close() }, S.cancel), go]);
+      go);
   }
 
   /* ---------- 进行中的代购订单：一个账号两边的都在一份答复里，页面看得见时每 4 秒跟一次 ---------- */
@@ -438,7 +443,7 @@
       const act = f ? updBtn(f, d, 'primary') : sell ? (live ? null : el('button', { type: 'button', class: 'btn primary sm', 'data-freight': p.number, onclick: () => quoteFreight(p, d) }, T.quoteF))
         : live ? el('a', { class: 'btn primary sm', href: 'messages.html#c=' + p.conversation }, T.toPay) : null;
       return el('article', { class: 'bparcel', 'data-parcel': p.number },
-        el('header', {}, avatarOf(prof(p.peer)), el('b', {}, prof(p.peer).nickname), el('span', { class: 'pdest' }, T.dest(A.ccName(p.country)) + S.sep + T.count(p.orders.length)), st ? el('span', { class: 'ost' + (st === 'pay' || (sell && st !== 'pay') ? ' st-delivered' : '') }, (sell ? T.pstS : T.pst)[st]) : null),
+        el('header', {}, avatarOf(prof(p.peer)), el('b', {}, prof(p.peer).nickname), el('span', { class: 'pdest' }, T.dest(A.ccName(p.country)) + S.sep + T.count(p.orders.length)), el('button', { type: 'button', class: 'waybill mono', title: S.copy, 'aria-label': `${T.parcelNo} ${p.number}`, onclick: () => copyText(p.number).then(ok => ok && toast(S.copied)) }, `${T.parcelNo} ${p.number.slice(0, 6)}`, icon('copy', 13)), st ? el('span', { class: 'ost' + (st === 'pay' || (sell && st !== 'pay') ? ' st-delivered' : '') }, (sell ? T.pstS : T.pst)[st]) : null),
         el('div', { class: 'pad' }, parcelTrack(p, d)),
         el('div', { class: 'blist' }, inside.map(o => el('div', { class: 'bitem plain' }, goods(o), el('span', { class: 'bright' }, f ? null : freeTag(o, d))))),
         cancel || act ? el('div', { class: 'bfoot' }, cancel || el('span'), act) : null);
@@ -532,6 +537,6 @@
     return el('label', { class: 'switch sm' }, inp, el('span', { class: 'knob', 'aria-hidden': 'true' }), on ? T.taking : T.paused);
   }
 
-  A.bu = { T, startQuote, ownTrack, shipsOwn, kg, yuan, cents, usdc, cost, MONEY, feeText, feeOf, markup, ratesFor, rateLine, bansFor, banLink, prof, serviceView, ethNote, shotThumb, reqLinks, reqItems, itemWords, openDecline, buying, keyOf, freightOf, stepsOf, lastStep, track, openUpdate, buyAgain, tabs, quoteFreight, termsForm, pauseSwitch };
+  A.bu = { T, startQuote, ownTrack, shipsOwn, kg, yuan, cents, usdc, cost, MONEY, feeText, feeOf, markup, ratesFor, rateLine, bansFor, banLink, banAll, prof, serviceView, ethNote, shotThumb, reqLinks, reqItems, itemWords, openDecline, buying, keyOf, freightOf, stepsOf, lastStep, track, openUpdate, buyAgain, tabs, quoteFreight, termsForm, pauseSwitch };
   A.pages = Object.assign(A.pages || {}, { request: pageRequest, parcels: pageParcels });
 })();

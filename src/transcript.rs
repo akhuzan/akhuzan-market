@@ -298,7 +298,7 @@ pub async fn export(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): P
 }
 
 /// The orders a transcript carries, each with the time it was opened: every order under a
-/// quote of its requests; for an item, its orders by a buyer address the buyer's account
+/// quote made in it (an answer to a request, or a shop's offer to this buyer); for an item, also its orders by a buyer address the buyer's account
 /// named and the ones the exporting side gave. An order given that is not of this
 /// conversation's item (or request) is refused: the file says nothing the chain does not.
 fn orders_of(app: &App, conv: &messages::Conversation, about: &About, numbers: &[String], named: &[String], given: &[String]) -> ApiResult<Vec<(i64, Entry)>> {
@@ -323,16 +323,10 @@ fn orders_of(app: &App, conv: &messages::Conversation, about: &About, numbers: &
     let quotes: std::collections::HashSet<(u64, &str)> = s
         .postings
         .iter()
-        .filter(|v| request && v.quote.as_ref().is_some_and(|n| numbers.contains(n)) && v.account.as_deref() == Some(conv.seller.as_str()))
+        .filter(|v| v.quote.as_ref().is_some_and(|n| numbers.contains(n)) && v.account.as_deref() == Some(conv.seller.as_str()))
         .map(|v| (v.chain, v.terms_hash.as_str()))
         .collect();
-    let of_this = |o: &chain::Order| {
-        if request {
-            quotes.contains(&(o.chain, o.terms_hash.as_str()))
-        } else {
-            !o.quote && o.item == about.id
-        }
-    };
+    let of_this = |o: &chain::Order| quotes.contains(&(o.chain, o.terms_hash.as_str())) || (!request && !o.quote && o.item == about.id);
     for g in given {
         if !s.orders.iter().any(|o| &o.instance == g && of_this(o)) {
             return Err(ApiError::form(if request {
@@ -346,7 +340,7 @@ fn orders_of(app: &App, conv: &messages::Conversation, about: &About, numbers: &
         .iter()
         .filter(|o| of_this(o))
         .filter_map(|o| {
-            let link = if request {
+            let link = if request || o.quote {
                 "quote"
             } else if given.contains(&o.instance) {
                 "given"

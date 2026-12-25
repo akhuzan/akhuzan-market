@@ -37,6 +37,8 @@ struct Raw {
     #[serde(default)]
     eravon_login: bool,
     #[serde(default)]
+    eravon_open: bool,
+    #[serde(default)]
     preview_url: String,
     #[serde(default)]
     guild: Option<RawGuild>,
@@ -396,6 +398,9 @@ pub struct Config {
     /// True: an Eravon identity can sign in (spec §5.1). It takes an Eravon that opens
     /// `eravon://login?…` links.
     pub eravon_login: bool,
+    /// Offer `eravon://receipt` links beside the receipts of paid orders: on once the Eravon
+    /// most sellers have reads them (spec §5.8).
+    pub eravon_open: bool,
     /// Where the sample edition of the site runs; the preview notice links to it. Empty: no link.
     pub preview_url: String,
     pub guild: Guild,
@@ -436,6 +441,7 @@ impl std::fmt::Debug for Config {
             .field("trading", &self.trading)
             .field("buyer_proofs", &self.buyer_proofs)
             .field("eravon_login", &self.eravon_login)
+            .field("eravon_open", &self.eravon_open)
             .field("preview_url", &self.preview_url)
             .field("guild", &self.guild)
             .field("chains", &self.chains)
@@ -606,6 +612,7 @@ impl Config {
             trading: raw.trading,
             buyer_proofs: raw.buyer_proofs,
             eravon_login: raw.eravon_login,
+            eravon_open: raw.eravon_open,
             preview_url,
             guild,
             chains,

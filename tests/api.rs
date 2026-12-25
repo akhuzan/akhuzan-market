@@ -2302,6 +2302,7 @@ async fn eravon_sign_in() {
     let (st, v) = off.post("/api/auth/eravon/link", None, json!({"challenge": challenge(1)})).await;
     assert_eq!((st, code(&v)), (403, "E_FORBIDDEN"), "off unless the config says so");
     assert_eq!(off.get("/api/config", None).await.1["eravonLogin"], false);
+    assert_eq!(off.get("/api/config", None).await.1["eravonOpen"], false, "off until Eravon reads the links");
 
     let srv = start_with("eravon_login = true\nbuyer_proofs = true\n", "http").await;
     assert_eq!(srv.get("/api/config", None).await.1["eravonLogin"], true);

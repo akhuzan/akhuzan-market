@@ -13,12 +13,20 @@ const who = given ? null : await demo(env), shots = arg('--shots', join(tmpdir()
 const { tab, rough, kill } = browser(env.site, shots);
 const PAGES = [['buyer', ['', 'agents.html', 'request.html', 'category.html', 'list.html', 'orders.html', 'parcels.html', 'messages.html', 'me.html', 'me.html#account', 'me.html#notify', 'me.html#security', 'me.html#rules', 'me.html#privacy', 'me.html#fav', 'start.html', 'promote.html', 'fees.html', 'data.html', 'rulings.html', 'legal.html']],
   ['agent', ['seller.html', 'seller-orders.html', 'seller-parcels.html', 'seller-messages.html', 'seller-shop.html', 'seller-agent.html', 'sell.html', 'seller-start.html']]];
+/* 弹窗与演练站的「复制链接」键：先在页面里走到那一步，再查。item 是第一件在售商品 */
+const click = q => `(() => { const b = document.querySelector(${JSON.stringify(q)}); if (b) b.click(); return !!b; })()`;
+const STEPS = [['buyer', 'agents.html', 'agent-sheet', click('.ag')], ['buyer', 'orders.html', 'paste', click('#rc-paste')], ['buyer', 'messages.html', 'thread', click('.crow2')], ['buyer', 'parcels.html', 'closed', click('.past summary')],
+  ['agent', 'seller-messages.html', 'thread', click('.crow2')], ['agent', 'seller-parcels.html', 'progress', click('[data-upd]')], ['agent', 'seller-shop.html', 'terms', click('#shopterms .btn, #shopterms .linkbtn')], ['agent', 'seller-agent.html', 'rate', click('#ag-rates .btn')], ['agent', 'sell.html', 'places', click('#f-from')]];
 const log = console.log; console.log = () => { };
 try {
-  await Promise.all(PAGES.flatMap(([role, pages]) => [['', [1280, 375]], ['en/', [1280, 375]]].map(async ([lang, widths]) => {
+  await Promise.all(PAGES.flatMap(([role, pages]) => [['', [1280, 768, 375]], ['en/', [1280, 768, 375]]].map(async ([lang, widths]) => {
     const t = await tab(); await t.go('/' + lang, 'true');
     if (who) await t.ev(`localStorage.setItem('am.session', ${JSON.stringify(JSON.stringify(who[role].token))}); localStorage.setItem('am.buyers', ${JSON.stringify(JSON.stringify(['0x' + 'b2'.repeat(20)]))})`);
     for (const p of pages) { try { await t.go('/' + lang + p, `!document.querySelector('main .sk, main .skl')`); await new Promise(r => setTimeout(r, 500)); for (const w of widths) await t.shot(`${lang ? 'en-' : ''}${(p || 'index').replace(/[^a-z-]+/g, '_')}`, w, w < 500 ? 812 : 900); } catch (e) { rough.push(`${lang}${p}: ${String(e.message || e).slice(0, 160)}`); } }
+    if (who) for (const [r, p, name, act] of STEPS.filter(s => s[0] === role)) {
+      try { await t.go('/' + lang + p, `!document.querySelector('main .sk, main .skl')`); await new Promise(r => setTimeout(r, 900)); if (!await t.ev(act)) { if (process.argv.includes('--why')) log(`没走到 ${lang}${p} ${name}`); continue; } await new Promise(r => setTimeout(r, 700)); for (const w of widths) await t.shot(`${lang ? 'en-' : ''}x-${name}-${role}`, w, w < 500 ? 812 : 800); } catch (e) { rough.push(`${lang}${p} ${name}: ${String(e.message || e).slice(0, 160)}`); }
+    }
+    if (who && role === 'buyer') { const id = await t.ev(`fetch('/data/catalog.json').then(r => r.json()).then(c => (c.items[0] || {}).id)`); if (id) { await t.go('/' + lang + 'item.html?id=' + id, `!!document.querySelector('.payslot')`); await t.ev(`AM.CONF.rehearsal = true; AM.rehearse()`); await new Promise(r => setTimeout(r, 600)); for (const w of widths) await t.shot(`${lang ? 'en-' : ''}x-item`, w, w < 500 ? 812 : 900); } }
     if (t.errs.length) rough.push(`${role} ${lang} 页面报错 ${t.errs.join(' | ').slice(0, 300)}`);
   })));
 } finally { console.log = log; [...new Set(rough)].forEach(r => log(r)); log(rough.length ? `${rough.length} 处` : '没有毛边'); kill(); env.stop(); process.exit(rough.length ? 1 : 0); }

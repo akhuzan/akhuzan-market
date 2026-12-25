@@ -390,7 +390,7 @@ back:<回跳地址原文字节的 SHA-256，小写十六进制>
 - **交进来。** `POST /api/receipts` `{receipt}`，不用登录。桌面付款回跳时，`paid.html` 从 `eravon_receipt` 取回执，随即从地址栏拿掉并交出，在哪台浏览器打开的回跳页都交；没交成的留在本机，订单页接着交；没有回跳的，订单页与付款结果页可以「贴入回执」。AI 代理付款后交 `buyer-order-sign` 答复里的 `receiptText`，或用 MCP 的 `hand_in_receipt`。
 - **怎么核。** 服务器按回执里的条款哈希找到本站的上架记录，用那份条款与回执自己算出订单地址（`eravon.terms/1` 第 4 节：EIP-712 结构哈希作盐，公共部署器 CREATE2），再读链：地址上没有合约、USDC 余额不低于价格，才收下。交回 `{orders:[{chain, order, state, seller, title, item, price}]}`，`state` 是 `told`（已转给卖家）、`unpaid`（链上还没见到款，隔几秒再交）、`opened`（已开案，不再需要）、`refunded`（没开过案，货款已退回）、`late`（已过开案期限）。条款不是本站的，或店铺账号没有与卖家钥互认的，答 `E_NOT_FOUND`；读不到链答 `E_SERVER`，稍后再交。
 - **交到没有。** `GET /api/receipts?order=<订单地址,…>`（至多 20 个，不用登录）交回 `{now, told:[<订单地址>…]}`：其中哪几单的回执已在卖家那里。买家页面据此写「已通知卖家开案」，不论回执是从本机、代理还是另一台设备交的。只答有，不答是谁的单、买的什么。
-- **给谁看。** `GET /api/me/receipts`（代理可用）只给收款店铺的账号：`{now, receipts:[{chain, order, seller, title, price, item, paidAt, openBy, receipt}]}`。卖家在「订单」页的「待开案」复制回执（几单可以合成一段），在 Eravon 点「粘贴回执」；代理对每一条运行 `seller-receipt-paste --receipt`，再运行 `seller-watch --scan --send true`。
+- **给谁看。** `GET /api/me/receipts`（代理可用）只给收款店铺的账号：`{now, receipts:[{chain, order, seller, title, price, item, paidAt, openBy, receipt}]}`。卖家在「订单」页的「待开案」复制回执（几单可以合成一段），在 Eravon 点「粘贴回执」；配置里打开了 `eravon_open` 的，每单另有「在 Eravon 中开案」一键：`eravon://receipt?r=<回执文本>`，回执原样放入、不做百分号编码，Eravon 出确认卡，卖家点了才开；几单一起开的，一条链接至多 4 单；代理对每一条运行 `seller-receipt-paste --receipt`，再运行 `seller-watch --scan --send true`。
 - **存多久。** 回执里有买家钥与退款地址，开案之前链上看不到，所以加密存放。开案、货款被取回或过了开案期限即删；余额在收下五分钟之内读到不足的不算，那可能是节点落后。
 
 ### 5.9 收货地址
@@ -606,7 +606,7 @@ JSON 进出。出错：HTTP 状态码加 `{"error":{"code":"E_…","message":"�
 | 方法与路径 | 登录 | 说明 |
 |---|---|---|
 | `GET /api/health` | | `{ok, version, chains:{<链号>:{head, latest, behind, tip}}}`；`head` 是已沉下去并入库的块，`tip` 是链头层读到的最新块（关着或尚未读到时为 `null`） |
-| `GET /api/config` | | `{siteOrigin, sample, trading, buyerProofs, eravonLogin, previewUrl, transcriptSigner, rpc:{<链号>:[网址…]}}`；`rpc` 是供浏览器直接读链的公共节点；`transcriptSigner` 是会话记录的签名地址（§5.3）；`trading` 为 `false` 时本站是预览版（见下）；`buyerProofs` 为 `true` 时可以在 Eravon 中证明买家地址（第七节）；`eravonLogin` 为 `true` 时可以用 Eravon 登录（§5.1）|
+| `GET /api/config` | | `{siteOrigin, sample, trading, buyerProofs, eravonLogin, eravonOpen, previewUrl, transcriptSigner, rpc:{<链号>:[网址…]}}`；`rpc` 是供浏览器直接读链的公共节点；`transcriptSigner` 是会话记录的签名地址（§5.3）；`trading` 为 `false` 时本站是预览版（见下）；`buyerProofs` 为 `true` 时可以在 Eravon 中证明买家地址（第七节）；`eravonLogin` 为 `true` 时可以用 Eravon 登录（§5.1）|
 | `GET /api/chains/live` | | 各链此刻的读数：各步的费用、出块间隔（5.11）|
 | `POST /api/rank` `{ids?, mode?, query?, lang?}` | 可带 | `{now, day, ids}`：商品的次序（5.12，`spec/rank.md`）|
 | `POST /api/rank/similar` `{id, ids?, n?, lang?}` | 可带 | `{now, day, ids}`：相似商品 |
