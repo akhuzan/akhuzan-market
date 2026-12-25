@@ -1894,8 +1894,8 @@
     const buyKindF = el('div', { class: 'field', id: 'fw-buykind', hidden: true }, el('label', { for: 'f-buykind' }, AG.buyKindL), buyKind);
     const howF = $('#fw-how'); howF.after(buyKindF);
     /* 演练站：期限可以按分钟计，隔天才到的事几分钟就看得到。正式站没有这一枚 */
-    const fast = el('input', { type: 'checkbox', id: 'f-fast' });
-    if (A.CONF.rehearsal) { $('#f-dd').closest('.grid3').before(el('div', { class: 'field' }, el('label', { class: 'netck' }, fast, GT.fast))); fast.addEventListener('change', () => { syncFrom(); upd(); }); }
+    const fast = el('input', { type: 'checkbox', role: 'switch', id: 'f-fast' });
+    if (A.CONF.rehearsal) { $('#f-dd').closest('.grid3').before(el('div', { class: 'field' }, el('label', { class: 'switch' }, fast, el('span', { class: 'knob', 'aria-hidden': 'true' }), GT.fast))); fast.addEventListener('change', () => { syncFrom(); upd(); }); }
     /* 数字商品的交付内容、规格、寄往与运费、店铺条款 */
     const digital = GD.digitalFields(), variants = GD.variantEditor(imgs, () => { syncVar(); upd(); }), freight = GD.freightEditor(() => upd());
     const terms = GD.termsBox(() => (A.session.account && A.session.account.terms) || null, () => how.value === 'digital', () => upd(), true);
