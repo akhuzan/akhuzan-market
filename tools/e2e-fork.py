@@ -21,7 +21,9 @@ CHAIN = 11155111
 SELLER_KEY = '0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d'
 ACCOUNT_KEY = '0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9a804cdab365a'
 REFERRER_KEY = '0x47e179ec197488593b187f80a00eb0da91f1b9d0b13f8733639f19c30a34926a'
-ANVIL, SITE, ADMIN = 'http://127.0.0.1:8546', 'http://127.0.0.1:8760', 'http://127.0.0.1:8761'
+# 三个端口由 E2E_PORT 起连着取，缺省 8760
+PORT = int(os.environ.get('E2E_PORT', 8760))
+ANVIL, SITE, ADMIN = 'http://127.0.0.1:8546' if PORT == 8760 else f'http://127.0.0.1:{PORT + 2}', f'http://127.0.0.1:{PORT}', f'http://127.0.0.1:{PORT + 1}'
 
 
 def sh(*a, **k):
@@ -83,7 +85,7 @@ def main():
         shutil.rmtree(work, ignore_errors=True)
     try:
         step('分叉 Sepolia')
-        procs.append(subprocess.Popen(['anvil', '--fork-url', a.fork_url, '--port', '8546', '--silent'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+        procs.append(subprocess.Popen(['anvil', '--fork-url', a.fork_url, '--port', ANVIL.rsplit(':', 1)[1], '--silent'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
         wait(lambda: _try(lambda: rpc('eth_chainId', [])), 'anvil')
         ok(int(rpc('eth_chainId', []), 16) == CHAIN, '链号 11155111')
         ok(len(rpc('eth_getCode', [BOARD, 'latest'])) > 4 and len(rpc('eth_getCode', [LOGIC, 'latest'])) > 4, '公告板与标准合约在分叉链上')
@@ -98,13 +100,13 @@ def main():
         step('起服务器，只读分叉链')
         cfg = os.path.join(work, 'config.toml')
         secret = hashlib.sha256(os.urandom(32)).hexdigest()
-        open(cfg, 'w').write(f'''listen = "127.0.0.1:8760"
+        open(cfg, 'w').write(f'''listen = "127.0.0.1:{PORT}"
 data_dir = "{work}/data"
 web_dir = "{REPO}/web"
 site_origin = "{SITE}"
 secret = "{secret}"
 admin_token = "{admin_token}"
-admin_listen = "127.0.0.1:8761"
+admin_listen = "127.0.0.1:{PORT + 1}"
 
 [backup]
 key = "{hashlib.sha256(os.urandom(32)).hexdigest()}"
@@ -302,7 +304,7 @@ console.log(JSON.stringify([await V.transcript(read('transcript.json'), K), awai
         mp = subprocess.run([a.bin, 'mcp', '--site', SITE, '--rpc', f'{CHAIN}={ANVIL}'], input='\n'.join(json.dumps(r) for r in reqs) + '\n', capture_output=True, text=True, timeout=120)
         ans = {r['id']: r for r in (json.loads(x) for x in mp.stdout.splitlines() if x.strip()) if 'id' in r}
         names = [t['name'] for t in ans[2]['result']['tools']]
-        ok(len(names) == 21 and {'get_item', 'list_orders', 'search_items', 'verify_item', 'list_agents', 'get_quotes', 'make_listing_block', 'send_request'} <= set(names), '二十一个工具：十一个只读，十个凭代理令牌替账号办事')
+        ok(len(names) == 28 and {'get_item', 'list_orders', 'search_items', 'verify_item', 'list_agents', 'get_quotes', 'make_listing_block', 'send_request'} <= set(names), '二十八个工具：十一个只读，十七个凭代理令牌替账号办事')
         ok(it['id'] in ans[3]['result']['content'][0]['text'], 'search_items 找到这件商品')
         vt = json.loads(ans[4]['result']['content'][0]['text'])
         res = {c['check']: c['result'] for c in vt['checks']}

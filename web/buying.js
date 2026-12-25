@@ -390,7 +390,7 @@
             if (sell) { const p = b.data.parcels.find(x => x.number === made.number); if (p) quoteFreight(p, b.data); }
           } catch (e) { go.disabled = false; toast(e.code === 'E_RATE' ? S.rate : S.netErr); }
         } }, sell ? T.askS(sel.length) : T.ask(sel.length));
-        foot.replaceChildren(el('span', {}, sel.length ? T.pickSum(sel.length, w) + S.sep + T.estFreight + ' ' + T.aboutU(usdc(est)) : T.pickNone), go);
+        foot.replaceChildren(el('span', {}, sel.length ? T.pickSum(sel.length, w) + S.sep + T.estFreight + (EN ? ' ' : '') + T.aboutU(usdc(est)) : T.pickNone), go);
       };
       paint();
       return el('article', { class: 'bparcel' },
