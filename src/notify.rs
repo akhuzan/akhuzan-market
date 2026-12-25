@@ -168,7 +168,9 @@ pub fn from_snapshot(app: &App, c: &Connection, snap: &Snapshot, now: i64) -> Re
             .query_map([&o.seller], |r| r.get(0))?
             .collect::<rusqlite::Result<_>>()?;
         let disputed = o.events.iter().find(|e| e.k == "disputed");
-        let closed = o.events.iter().find(|e| e.k == "closed").zip(o.outcome);
+        // A judge who left the seat is told as such, not as a ruling that never came.
+        let how = if o.lapse_cause == Some("resigned") { Some("resigned") } else { o.outcome };
+        let closed = o.events.iter().find(|e| e.k == "closed").zip(how);
         for a in &accounts {
             if news(a, opened.time)? {
                 n += queue(c, &format!("o:{}:{}:{a}", o.chain, o.instance), a, "order", "seller-orders.html", now)? as usize;

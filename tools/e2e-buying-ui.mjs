@@ -28,7 +28,7 @@ try {
   await A.ev(`(() => { const b = document.getElementById('sagent'); b.querySelector('input[value=jd]').click(); b.querySelector('input[value=taobao]').click(); document.getElementById('ag-abroad').click(); b.querySelector('#ag-dests input[value=JP]').click(); b.querySelector('#ag-dests input[value=US]').click(); })()`);
   await A.press('#sagent .form .btn.primary', '提交声明'); await A.has('#sagent .err.on', '尚未填写加价');
   await A.set({ '#ag-fee': '8', '#ag-min': '20', '#ag-cap': '3000' }); await A.press('#sagent .form .btn.primary', '提交声明');
-  await A.has('#sagent', '待审核'); const key = (await A.api('GET', '/me')).body.agent.key; env.cli('agent', 'pass', key);
+  await A.has('#sagent', '待审核'); let key = null; for (let i = 0; i < 40 && !key; i++) { key = ((await A.api('GET', '/me')).body.agent || {}).key || null; if (!key) await sleep(250); } env.cli('agent', 'pass', key);
   await A.go('/seller-agent.html', `!!document.querySelector('#ag-rates')`); await A.has('#sagent', '已通过'); ok((await A.ev(`document.getElementById('ag-fee').value + '|' + document.getElementById('ag-min').value`)) === '8|20', '加价读回来');
   await A.press('#ag-rates .btn', '添加运价'); await A.ev(`document.querySelector('.sheet input[value=JP]').click()`);
   await A.set({ '#rt-first': '0.5', '#rt-firstp': '12', '#rt-step': '0.5' }); await A.click('#rt-save'); await A.has('.sheet .err.on', '运价不完整');
@@ -114,6 +114,12 @@ try {
 
   step('代购：开运费单，按约定运价算好；高于约定的不让发');
   await A.go('/seller-parcels.html', `!!document.querySelector('[data-freight]')`); await A.has('#p-parcels', '待开运费单'); await A.shot('a8-parcels'); await A.click('[data-freight]');
+  /* 没开完的运费单只在自己的地址里打开：上架别的商品不带出；换了账号读不到；换回来、从包裹里点进去仍在 */
+  await A.until('运费单', `!!document.querySelector('#f-pw')`); const fq = await A.ev(`location.pathname + location.search`); ok(/\?quote=/.test(fq), '报价有自己的地址');
+  await A.go('/sell.html', `!!document.querySelector('#fw-variants')`); ok(!(await A.ev(`!!document.querySelector('.bindrow.quoting')`)), '上架新商品不带出报价');
+  await A.ev(`(() => { const r = JSON.parse(sessionStorage.getItem('am.quote')); window.__q = r.who; r.who = '0x' + 'ee'.repeat(20); sessionStorage.setItem('am.quote', JSON.stringify(r)); localStorage.setItem('am.refund', JSON.stringify({ who: r.who, v: '0x' + 'dd'.repeat(20) })); })()`);
+  await A.go(fq, `!!document.querySelector('#fw-variants')`); ok(!(await A.ev(`!!document.querySelector('.bindrow.quoting') || !!AM.kept.get('refund')`)), '别的账号留下的报价与退款地址读不到');
+  await A.go('/seller-parcels.html', `!!document.querySelector('[data-freight]')`); await A.click('[data-freight]');
   await A.until('运费单', `!!document.querySelector('#f-pw') && document.querySelector('#f-price').value === '21'`); ok((await A.ev(`document.getElementById('f-pw').value + '|' + document.getElementById('f-cat').value`)) === '1.42|services/shipping', '实际重量是两件之和，分类是国际寄送');
   await A.set({ '#f-pw': '1.6', '#f-box0': '40', '#f-box1': '30', '#f-box2': '10' }); await A.has('#f-charge', '计费重量 2 kg · 按约定运价 25.5 USDC'); await A.shot('a9-freight'); await A.shot('a9-freight', 375, 760);
   await A.set({ '#f-price': '40' }); await A.ev(`document.getElementById('dl').click()`); await A.has('#sellform .err.on', '价格高于约定运价'); await A.set({ '#f-price': '25.5' });
@@ -151,5 +157,8 @@ try {
   step('停掉卖家地址：报价不能再付，名单里没有了');
   env.cli('stop', 'add', SELLER, '--note', '验收'); await B.go('/messages.html#c=' + conv); await B.has('.log', '该代购已停用 · 不能付款', 30); await B.go('/agents.html', `!!document.querySelector('#agentspage .empty')`); ok(true, '停用生效');
   ok(!A.errs.length && !B.errs.length, '页面没有报错 ' + J([A.errs, B.errs]));
+  step('退出登录：没发的请求清掉');
+  await B.ev(`AM.draft.set('req', { link: 'https://item.jd.com/1.html', platform: 'jd' })`); await B.go('/request.html', `!!document.querySelector('#rq-dest')`); await B.ev(`AM.logout()`); await B.until('已清', `!sessionStorage.getItem('am.req') && !sessionStorage.getItem('am.quote') && !localStorage.getItem('am.session')`); await B.go('/request.html', `!document.querySelector('#rq-dest') && !!document.querySelector('#request .paste')`); ok(true, '下一位打开是空的');
+
   console.log('\n代购链路全检通过'); code = 0;
 } catch (e) { console.error(String(e && e.stack || e)); } finally { kill(); env.stop(); process.exit(code); }

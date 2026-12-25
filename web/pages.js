@@ -54,7 +54,7 @@
     const err = el('div', { class: 'err', id: 'ag-err' });
     const go = (link, p) => {
       if (!ag.platforms.includes(p)) { err.textContent = G.notTaken(A.platName(p)); err.classList.add('on'); return; }
-      try { sessionStorage.setItem('am.req', JSON.stringify({ links: [{ link, platform: p }], to: ag.account })); } catch (e) { }
+      A.draft.set('req', { links: [{ link, platform: p }], to: ag.account });
       location.href = 'request.html';
     };
     const rv = ag.reviews || [];
@@ -504,7 +504,7 @@
     tio.observe($('.tiers'));
   }
   /* 结案结果的说法：订单、争议两处共用 */
-  A.outcomeText = o => { const p = (o.refundBps || 0) / 100, f = S.out[o.outcome]; const c = o.outcome === 'refunded' ? S.cause[o.refundCause] : null; return c || (typeof f === 'function' ? f(p) : f || S.st.closed); };
+  A.outcomeText = o => { const p = (o.refundBps || 0) / 100, f = S.out[o.outcome]; const c = o.outcome === 'refunded' ? S.cause[o.refundCause] : o.outcome === 'lapsed' && o.lapseCause === 'resigned' ? S.leftSeat(p) : null; return c || (typeof f === 'function' ? f(p) : f || S.st.closed); };
 
   /* ---------- 店铺页 ---------- */
   async function pageShop() {

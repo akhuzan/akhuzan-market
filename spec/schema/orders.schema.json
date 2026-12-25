@@ -92,6 +92,13 @@
               "null"
             ]
           },
+          "lapseCause": {
+            "enum": [
+              null,
+              "resigned",
+              "silent"
+            ]
+          },
           "refundCause": {
             "enum": [
               null,

@@ -90,7 +90,7 @@
         hint: '开启后，服务器会记下该地址属于你的账号；关闭即删除。',
         login: '登录后可开启订单通知', noChannel: '已开启 · 请在「我的 › 通知」中开启浏览器推送或 Telegram', full: '订单通知已达 20 个地址。请先关闭不再使用的地址。' },
       noOrders: '暂无订单', ordAll: '全部', st: { pending: '待开案', opened: '待交付', delivered: '待确认', disputed: '争议中', closed: '已结案' },
-      outShort: { refunded: '已结案 · 退款', released: '已结案 · 已付给卖家', settled: '已结案 · 和解', ruled: '已结案 · 裁决', resigned: '已结案 · 判官辞任', lapsed: '已结案 · 逾期未判' },
+      outShort: { refunded: '已结案 · 退款', released: '已结案 · 已付给卖家', settled: '已结案 · 和解', ruled: '已结案 · 裁决', resigned: '已结案 · 判官辞任', lapsed: '已结案 · 判官未裁决' },
       tr: { exportT: '导出为证据', exportNote: '下载整段会话，带本站签名。在 Eravon 争议中上交证据时拖入此文件。', marks: '标出订单的开单位置', go: '下载', done: '已下载', orderLine: (t, p, s) => `${t} 开单 · ${p} USDC · ${s}`,
         lede: '会话双方可在消息页把整段会话导出为证据文件，文件带本站签名。在这里核验，文件留在本机。', signerK: '签名地址', pick: '选择文件', drop: '或把文件拖到这里',
         ok: '本站签发 · 内容完整', other: '签名有效 · 非本站签发', bad: { shape: '不是会话记录文件', digest: '内容被改过', signature: '签名无效' },
@@ -179,10 +179,11 @@
         t: '待开案', hint: '在 Eravon 卖家席的「订单」页点「粘贴回执」，订单随即开案。', all: n => `复制全部回执（${n}）`, left: '开案期限', pk: '用 AI 代理开案',
       },
       stLine: { pending: '已付款 · 等待卖家开案', opened: '已开案 · 等待交付', delivered: '已交付 · 等待确认收货', disputed: '争议中 · 等待裁决' },
+      leftSeat: p => `已结案 · 判官辞任，退 ${p}%`,
       out: { released: '已结案 · 已付给卖家', refunded: '已结案 · 全额退款', settled: p => `已结案 · 和解退 ${p}%`, ruled: p => `已结案 · 裁决退 ${p}%`, resigned: '已结案 · 判官辞任', lapsed: p => `已结案 · 逾期未判，退 ${p}%` },
       dl: { deliverBy: '交付期限', confirmBy: '确认期限' }, leftT: t => `剩 ${t}`, overdue: '已到期',
       cause: ['已结案 · 交付超期，全额退款', '已结案 · 判官未接案，全额退款', '已结案 · 订单过期，全额退款', '已结案 · 卖家退款', '已结案 · 买家取消，全额退款'],
-      ev: { paid: '付款', opened: '开案', delivered: '交付', confirmed: '确认收货', disputed: '申请退款', settled: '和解', ruled: '裁决', resigned: '判官辞任', lapsed: '逾期未判', refunded: '退款', closed: '结案' },
+      ev: { paid: '付款', opened: '开案', delivered: '交付', confirmed: '确认收货', disputed: '申请退款', settled: '和解', ruled: '裁决', resigned: '判官辞任', lapsed: '未裁决 · 按默认比例', refunded: '退款', closed: '结案' },
       act: { confirm: '确认收货', dispute: '申请退款', cancel: '取消订单', show: '查看订单', addr: '发收货地址', saddr: '看收货地址', claim: '提交交付', refund: '退款', settle: '和解要约' }, timeline: '详情', dRec: '链上记录', dInfo: '订单信息', unread: '尚未核对', hide: '收起', orderAddrK: '订单地址', stageOf: (a, b) => `第 ${a} 期，共 ${b} 期`,
       payNext: n => `支付第 ${n} 期`, writeReview: '写评价', reviewPh: '至多 500 字', reviewDone: '已发布评价', reviewDeny: '无法发布评价。请确认该订单由本账号购买，且尚未评价。',
       prove: { t: '验证买家地址', lede: '请在 Eravon 中点「确认」，证明该订单由你购买。不花费 Gas，每个买家地址只需验证一次。', acct: '本站账号', go: '在 Eravon 中验证', qr: '用手机上的 Eravon 扫码', phone: '手机浏览器需登录同一账号；无法登录时，可把返回的地址复制到此浏览器打开。', copy: '复制验证链接', wait: '等待 Eravon 确认', done: '已验证',
@@ -318,7 +319,7 @@
         hint: 'Once on, the server records that this address is yours; turning it off deletes the record.',
         login: 'Sign in to turn on order notifications', noChannel: 'On · please turn on browser push or Telegram under “Me › Notifications”', full: 'Order notifications are on for 20 addresses. Please turn off one you no longer use.' },
       noOrders: 'No orders', ordAll: 'All', st: { pending: 'To open', opened: 'To deliver', delivered: 'To confirm', disputed: 'Disputed', closed: 'Closed' },
-      outShort: { refunded: 'Closed · refunded', released: 'Closed · paid to the seller', settled: 'Closed · settled', ruled: 'Closed · ruled', resigned: 'Closed · the judge resigned', lapsed: 'Closed · no ruling in time' },
+      outShort: { refunded: 'Closed · refunded', released: 'Closed · paid to the seller', settled: 'Closed · settled', ruled: 'Closed · ruled', resigned: 'Closed · the judge resigned', lapsed: 'Closed · no ruling' },
       tr: { exportT: 'Export as evidence', exportNote: 'Downloads the whole conversation, signed by this site. Drag the file in when you submit evidence in an Eravon dispute.', marks: 'Mark where orders were opened', go: 'Download', done: 'Downloaded', orderLine: (t, p, s) => `Opened ${t} · ${p} USDC · ${s}`,
         lede: 'Either side of a conversation can export all of it from Messages as an evidence file signed by this site. Verify one here; the file stays on your device.', signerK: 'Signing address', pick: 'Choose file', drop: 'or drop the file here',
         ok: 'Signed by this site · complete', other: 'Valid signature · not signed by this site', bad: { shape: 'Not a transcript file', digest: 'The content was changed', signature: 'Invalid signature' },
@@ -407,10 +408,11 @@
         t: 'To open', hint: 'In Eravon’s seller seat, open Orders and choose Paste receipt: the case opens at once.', all: n => `Copy all receipts (${n})`, left: 'Time to open', pk: 'Open with an AI agent',
       },
       stLine: { pending: 'Paid · waiting for the seller to open', opened: 'Opened · waiting for delivery', delivered: 'Delivered · waiting for your confirmation', disputed: 'Disputed · waiting for a ruling' },
+      leftSeat: p => `Closed · the judge resigned, ${p}% refunded`,
       out: { released: 'Closed · paid to the seller', refunded: 'Closed · refunded in full', settled: p => `Closed · settled, ${p}% refunded`, ruled: p => `Closed · ruled, ${p}% refunded`, resigned: 'Closed · the judge resigned', lapsed: p => `Closed · no ruling in time, ${p}% refunded` },
       dl: { deliverBy: 'Delivery', confirmBy: 'Confirmation' }, leftT: t => `${t} left`, overdue: 'Expired',
       cause: ['Closed · delivery overdue, refunded in full', 'Closed · the judge did not take the case, refunded in full', 'Closed · the order expired, refunded in full', 'Closed · refunded by the seller', 'Closed · cancelled by the buyer, refunded in full'],
-      ev: { paid: 'Paid', opened: 'Case opened', delivered: 'Delivered', confirmed: 'Receipt confirmed', disputed: 'Refund requested', settled: 'Settled', ruled: 'Ruling', resigned: 'Judge resigned', lapsed: 'No ruling in time', refunded: 'Refunded', closed: 'Closed' },
+      ev: { paid: 'Paid', opened: 'Case opened', delivered: 'Delivered', confirmed: 'Receipt confirmed', disputed: 'Refund requested', settled: 'Settled', ruled: 'Ruling', resigned: 'Judge resigned', lapsed: 'No ruling · default split', refunded: 'Refunded', closed: 'Closed' },
       act: { confirm: 'Confirm receipt', dispute: 'Request refund', cancel: 'Cancel order', show: 'View order', addr: 'Send address', saddr: 'Read address', claim: 'Submit delivery', refund: 'Refund', settle: 'Offer settlement' }, timeline: 'Details', dRec: 'On chain', dInfo: 'Order', unread: 'Not checked yet', hide: 'Hide', orderAddrK: 'Order address', stageOf: (a, b) => `Phase ${a} of ${b}`,
       payNext: n => `Pay phase ${n}`, writeReview: 'Write a review', reviewPh: 'Up to 500 characters', reviewDone: 'Review published', reviewDeny: 'Unable to publish. Check that this account bought the order and has not reviewed it yet.',
       prove: { t: 'Verify your buyer address', lede: 'Press Confirm in Eravon to show that you bought this order. It costs no gas, and each buyer address is verified once.', acct: 'Account here', go: 'Verify in Eravon', qr: 'Scan with Eravon on your phone', phone: 'Your phone’s browser must be signed in to the same account. If it cannot be, open the return address in this browser instead.', copy: 'Copy verification link', wait: 'Waiting for Eravon', done: 'Verified',
@@ -589,6 +591,22 @@
     set(k, v) { try { localStorage.setItem('am.' + k, JSON.stringify(v)); } catch (e) { } },
     del(k) { try { localStorage.removeItem('am.' + k); } catch (e) { } },
   };
+  /* 跟着账号走的东西：写下时记着是哪个账号的，别的账号与没登录时都读不到。没登录时写的，归第一个读到它的账号。
+     draft 是没做完的一步（代购请求、报价），只在这个标签页里，退出登录即清；kept 留在这台浏览器上（退款地址） */
+  const owner = () => (session.account && session.account.address) || (session.token ? store.get('recOwner', '') : '');
+  const owned = box => ({
+    get(k) {
+      let r; try { r = JSON.parse(box().getItem('am.' + k) || 'null'); } catch (e) { return null; }
+      if (typeof r === 'string') r = { who: '', v: r };
+      if (!r || typeof r.who !== 'string') return null;
+      const me_ = owner(); if (r.who && r.who !== me_) return null;
+      if (!r.who && me_) this.set(k, r.v);
+      return r.v;
+    },
+    set(k, v) { try { box().setItem('am.' + k, JSON.stringify({ who: owner(), v })); } catch (e) { } },
+    del(k) { try { box().removeItem('am.' + k); } catch (e) { } },
+  });
+  const draft = owned(() => sessionStorage), kept = owned(() => localStorage);
   const isAddr = v => /^0x[0-9a-fA-F]{40}$/.test(v);
   /* 显示时区：默认跟随系统，可在「我的 › 账号」里改，只记在这台浏览器上。
      服务器、链上与公开数据文件里的时间一律是 UTC；这里只管显示。期限照旧按「还剩多久」算，与时区无关 */
@@ -802,7 +820,7 @@
   const agentUrl = ag => new URL(agentHref(ag), location.href).href;
   const copyAgentLink = ag => el('button', { type: 'button', class: 'linkbtn', onclick: async () => { if (await copyText(agentUrl(ag))) toast(S.linkCopied); } }, S.ag.copyLink);
   function openAgent(ag, foot) {
-    if (foot === undefined && ZONE === 'buyer' && !ag.paused) foot = el('button', { type: 'button', class: 'btn primary', onclick: () => { const r = pastedReq() || {}; try { sessionStorage.setItem('am.req', JSON.stringify(Object.assign(r, { to: ag.account }))); } catch (e) { } location.href = 'request.html'; } }, S.ag.toAgent);
+    if (foot === undefined && ZONE === 'buyer' && !ag.paused) foot = el('button', { type: 'button', class: 'btn primary', onclick: () => { const r = pastedReq() || {}; draft.set('req', Object.assign(r, { to: ag.account })); location.href = 'request.html'; } }, S.ag.toAgent);
     sheetOf(agentName(ag), [agentView(ag), ZONE === 'buyer' ? el('div', { class: 'agshare' }, el('a', { class: 'linkbtn', href: agentHref(ag) }, S.ag.page), copyAgentLink(ag)) : null], foot || null);
   }
   function agentView(ag) {
@@ -831,11 +849,11 @@
       const link = findLink(inp.value), p = link ? platformOfUrl(link) : null;
       if (!link) { err.classList.add('on'); return; }
       /* 起一条新请求时记下这条链接；往已有的请求里再加一条（给了 label）时由调用方自己记 */
-      if (!label) { try { sessionStorage.setItem('am.req', JSON.stringify({ link, platform: p ? p.id : 'other' })); } catch (x) { } }
+      if (!label) draft.set('req', { link, platform: p ? p.id : 'other' });
       go(link, p ? p.id : 'other');
     } }, el('div', { class: 'pin' }, inp, el('button', { class: 'btn primary', type: 'submit' }, label || G.find)), err);
   }
-  const pastedReq = () => { try { return JSON.parse(sessionStorage.getItem('am.req') || 'null'); } catch (e) { return null; } };
+  const pastedReq = () => draft.get('req');
   const itemOf = id => CAT._items.get(id);
   const sellerOf = it => CAT._sellers.get(typeof it === 'string' ? it : it.seller);
   /* 店铺 = 卖家钥在标记块里写了账号，且该账号也认了这把卖家钥（profiles.json 的 sellers）。只有一头的不算：名字用卖家钥地址的缩写，没有咨询 */
@@ -1040,6 +1058,7 @@
   }
   /* 退出登录：账号的清单不留在这台设备上；只在本机的浏览记录（自定义排序时）留着，等同一个账号回来 */
   function dropRecords() {
+    draft.del('req'); draft.del('quote');
     const local = !!(REC && REC.local);
     store.del('fav'); store.del('follow'); store.del('rules');
     if (!local) { store.del('seen'); store.del('hist'); store.del('recOwner'); }
@@ -1551,10 +1570,10 @@
     const optBox = el('div', { class: 'form' });
     if (opts.refund) {
       const inp = el('input', { class: 'inp mono', id: 'refund', placeholder: S.refundPh, spellcheck: 'false', autocomplete: 'off' });
-      inp.value = store.get('refund', '');
+      inp.value = kept.get('refund') || '';
       const err = el('div', { class: 'err' }, S.addrErr);
       const ok = v => !v || isAddr(v);
-      inp.addEventListener('input', () => { const v = inp.value.trim(); err.classList.toggle('on', !ok(v)); if (ok(v)) { params.refund = v; store.set('refund', v); render(); } });
+      inp.addEventListener('input', () => { const v = inp.value.trim(); err.classList.toggle('on', !ok(v)); if (ok(v)) { params.refund = v; kept.set('refund', v); render(); } });
       params.refund = ok(inp.value.trim()) ? inp.value.trim() : '';
       optBox.append(el('label', { for: 'refund' }, S.refund), inp, err);
     }
@@ -1805,6 +1824,6 @@
     platOf, platName, platformOfUrl, findLink, hostOf, asrBadge, loadAgents, rankedAgents, ccName, countries, placeName, places, shipText, scopeOf, capText, needsAddr, avatarRow, avatarBlob, chainCards, liveSub, liveOf, feeText, scopeTag, agentCard, agentView, agentHref, agentUrl, copyAgentLink, agentName, agentProfile, agentRecord, openAgent, pasteBox, pastedReq, get AGENTS() { return AGENTS; },
     ZONE, session, api, watch, ApiError, say, me, myProfile, shopProfile, buyerProfile, openLogin, openPassword, openBind, ownAddrs, needLogin, logout, eravonFinish, vaultKey, vaultSave, wordsView, openReport, openPrompt, promptKey, paintAccount, paintUnread,
     logEvent, ranked, order, similarTo, sandboxReady, runCustom, card, toggleFav, toggleFollow, syncRecords, dropRecords, rankLocal, setRankLocal, clearHistory, setTz, get REC() { return REC; },
-    leftOfSet, RULES_FORMAT, ASSURANCES, cleanRules, rulesOf, rulesOn, rulesPaused, setRules, screen, sellerShort, agentShort, rulesNote, verdictTag, toggleBlock, rulesToLink, rulesFromLink, rulesSummary, itemHidden, feedInto, skeleton, payHref, payToken, stockLeft, optionLeft, soldOut, get STOCK() { return STOCK; }, set STOCK(v) { STOCK = v; } };
+    leftOfSet, draft, kept, RULES_FORMAT, ASSURANCES, cleanRules, rulesOf, rulesOn, rulesPaused, setRules, screen, sellerShort, agentShort, rulesNote, verdictTag, toggleBlock, rulesToLink, rulesFromLink, rulesSummary, itemHidden, feedInto, skeleton, payHref, payToken, stockLeft, optionLeft, soldOut, get STOCK() { return STOCK; }, set STOCK(v) { STOCK = v; } };
   chrome(); searchBox();
 })();

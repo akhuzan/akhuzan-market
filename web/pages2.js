@@ -593,11 +593,11 @@
     function account() {
       const buyers = store.get('buyers', []);
       const refund = () => {
-        const v = store.get('refund', '');
+        const v = A.kept.get('refund') || '';
         if (!editing) return row(S.refund, el('span', { class: v ? 'mono' : 'faint' }, v ? short(v) : S.notSet), el('button', { type: 'button', class: 'linkbtn', onclick: () => { editing = true; draw(); $('.edit input', box).focus(); } }, S.edit));
         const inp = el('input', { class: 'inp mono sm', value: v, placeholder: S.refundPh, spellcheck: 'false', 'aria-label': S.refund });
         const err = errBox(S.addrErr);
-        const save = () => { const x = inp.value.trim(); if (x && !isAddr(x)) { err.classList.add('on'); return; } store.set('refund', x); editing = false; draw(); };
+        const save = () => { const x = inp.value.trim(); if (x && !isAddr(x)) { err.classList.add('on'); return; } A.kept.set('refund', x); editing = false; draw(); };
         inp.addEventListener('keydown', e => { if (e.key === 'Enter') save(); if (e.key === 'Escape') { editing = false; draw(); } });
         return el('div', { class: 'row col' }, el('span', { class: 'k' }, S.refund), el('div', { class: 'edit' }, inp, el('button', { type: 'button', class: 'btn sm primary', onclick: save }, S.save)), err);
       };
@@ -854,7 +854,7 @@
         if (r.kind === 'offer') { const live = quotes.some(q => q.quote === r.ref);
           foot.replaceChildren(...[el('span', { class: live ? 'ok' : '' }, live ? S.of.live : mineAs === 'buyer' ? S.of.waitB : S.of.waitS), mineAs === 'seller' && !live ? el('button', { type: 'button', class: 'btn sm', 'data-remake': r.ref, onclick: () => openOffer(thread, r) }, S.of.again) : null].filter(Boolean)); continue; }
         const n = quotes.filter(q => q.quote === r.ref && q.ship?.stage !== 'freight').length, state = n ? U.quotedN(n) : off.has(r.ref) ? U.declinedTag : mineAs === 'buyer' ? G.noQuote : U.toQuote;
-        const quote = () => { try { sessionStorage.setItem('am.quote', JSON.stringify(Object.assign({ conv: cur }, r))); } catch (e) { } location.href = 'sell.html'; };
+        const quote = () => A.bu.startQuote(Object.assign({ conv: cur }, r));
         foot.replaceChildren(...[el('span', { class: n ? 'ok' : '' }, state), mineAs === 'seller' ? el('span', { class: 'rb' }, n || off.has(r.ref) ? null : el('button', { type: 'button', class: 'btn sm', 'data-decline': r.ref, onclick: () => A.bu.openDecline(r.ref, () => openConv(cur)) }, U.declineBtn), el('button', { type: 'button', class: 'btn sm' + (n ? '' : ' primary'), 'data-quote': r.ref, onclick: quote }, G.quote)) : null].filter(Boolean));
       }
       if (stick) log.scrollTop = log.scrollHeight;
@@ -1338,7 +1338,7 @@
     async function loadReqs() {
       let list = [];
       try { list = (await A.api('GET', '/requests')).filter(r => r.role === 'seller'); } catch (e) { return; }
-      const quoteFor = r => { try { sessionStorage.setItem('am.quote', JSON.stringify(Object.assign({ conv: r.conversation }, r.request, { ref: r.ref }))); } catch (e) { } location.href = 'sell.html'; };
+      const quoteFor = r => A.bu.startQuote(Object.assign({ conv: r.conversation }, r.request, { ref: r.ref }));
       const words = r => A.bu.reqLinks(r.request).map(l => A.bu.itemWords(l) || A.platName(l.platform)).join('；');
       reqs.replaceChildren(el('h2', {}, G.reqsT), list.length ? el('div', { class: 'box' }, list.map(r => el('div', { class: 'lrow' },
         el('div', { class: 'lt' }, el('b', {}, r.peer.nickname || short(r.peer.address)), el('span', { class: 'clamp' }, words(r)), el('span', { class: 'faint' }, [fmtTime(r.at), r.request && r.request.country !== 'CN' ? A.ccName(r.request.country) : null, r.declined ? U.declinedTag : r.quotes ? U.quotedN(r.quotes) : U.toQuote].filter(Boolean).join(S.sep))),
@@ -1918,7 +1918,10 @@
     paintRef();
     $('#f-cat').append(...CAT.categories.map(c => el('optgroup', { label: c[LANG] }, c.subs.map(s => el('option', { value: c.id + '/' + s.id }, s[LANG])))));
     /* 报价：从一条代购请求过来时，带着它的编号、链接与规格；这一版限购一件、不进目录，图片可以不放 */
-    const quoting = (() => { try { const q = JSON.parse(sessionStorage.getItem('am.quote') || 'null'); return q && q.ref && (q.link || q.parcel || (q.links && q.links.length)) ? q : null; } catch (e) { return null; } })();
+    const quoting = (() => { const ref = mode ? null : qs.get('quote'), q = ref ? A.draft.get('quote') : null; return q && q.ref === ref && (q.link || q.parcel || (q.links && q.links.length)) ? q : null; })();
+    if (!quoting && qs.get('quote')) history.replaceState(null, '', location.pathname);
+    /* 这一页的内容是给打开它的账号的：中途换了账号，生成商品包之前重新读 */
+    const openedBy = A.session.account ? A.session.account.address : null;
     /* 报价的链接（请求可带几条）与收货地；收货地在海外时多一组：报价方式、运费、重量、含税 */
     const BU = A.bu, U = BU.T, parcel = quoting && quoting.parcel ? quoting.parcel : null;
     const asked = quoting && !parcel ? BU.reqLinks(quoting) : [];
@@ -1928,7 +1931,7 @@
     const chosen = new Set(); { const todo = asked.map((l, i) => i).filter(i => !quotedUrls.has(asked[i].url)); const from = todo.length ? todo : asked.map((l, i) => i); (quoting && quoting.country && quoting.country !== 'CN' ? from.slice(0, 1) : from).forEach(i => chosen.add(i)); }
     const qLinks = asked.filter((l, i) => chosen.has(i));
     const abroad = quoting && quoting.country && quoting.country !== 'CN' ? quoting.country : null;
-    const endQuote = () => { try { sessionStorage.setItem('am.quote', 'null'); } catch (e) { } location.reload(); };
+    const endQuote = () => { A.draft.del('quote'); location.href = 'sell.html'; };
     /* 货源：自有，或代购。代购要来源链接（平台按链接认）、可填平台标价、勾选承诺交付的凭证 */
     const G = S.src, PROOFS = ['waybill', 'invoice', 'serial', 'record'];
     const kindSel = el('select', { class: 'sel', id: 'f-kind' }, el('option', { value: 'own' }, G.kOwn), el('option', { value: 'buy' }, G.kBuy));
@@ -2252,6 +2255,7 @@
       shown = true; const d = read(), errs = check(d); upd();
       if (Object.keys(errs).length) { const first = $('.err.on'); if (first) first.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       A.needLogin(async acct => {
+        if (openedBy && acct.address !== openedBy) return location.reload();
         status.textContent = S.uploading;
         try { for (const im of imgs) { if (im.up) continue; const r = await A.api('POST', '/images', im.u8, 'image/jpeg'); if (r.sha256 !== im.sha) throw new A.ApiError('E_FORM', 400); im.up = true; } }
         catch (e) { status.textContent = e.code === 'E_RATE' ? S.rate : S.uploadErr; return; }
@@ -2272,10 +2276,10 @@
       let old = []; if (mode && mode !== 'copy') { try { old = (await A.api('GET', `/postings?account=${b.acct.address}&item=${itemId}`)).postings.map(p => p.chain + ':' + p.termsHash); } catch (e) { } }
       /* 包已交到卖家手里：记下它，进入等待面板，每秒读一次链上的发布 */
       const rec = { item: itemId, account: b.acct.address, at: Date.now(), zip: names.join(' '), product: b.watch, conv: quoting ? quoting.conv : null, old, id: was && mode !== 'copy' ? was.id : null };
-      pubAdd(rec);
+      pubAdd(rec); A.draft.del('quote');
       const panel = pubWatch(rec);
       const rest = asked.length - new Set([...asked.map((l, i) => i).filter(i => chosen.has(i) || quotedUrls.has(asked[i].url))]).size;
-      $('#pubwatch').replaceChildren(panel, rest > 0 ? el('button', { type: 'button', class: 'btn', id: 'quotenext', onclick: () => { const q = Object.assign({}, quoting, { done: [...quotedUrls, ...asked.filter((l, i) => chosen.has(i)).map(l => l.url)] }); try { sessionStorage.setItem('am.quote', JSON.stringify(q)); } catch (e) { } location.reload(); } }, U.next(rest)) : '');
+      $('#pubwatch').replaceChildren(panel, rest > 0 ? el('button', { type: 'button', class: 'btn', id: 'quotenext', onclick: () => { const q = Object.assign({}, quoting, { done: [...quotedUrls, ...asked.filter((l, i) => chosen.has(i)).map(l => l.url)] }); A.bu.startQuote(q); } }, U.next(rest)) : '');
       panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     });
     $('#pk').replaceWith(A.promptKey(() => build(b => A.openPrompt('publish', { zip: store.get('lastzip', 'akhuzan-xxxxxxxx.zip'), guild: LANG === 'en' ? CAT.guild.nameEn : CAT.guild.name, chains: b.d.chains.map(id => ({ id, name: netName(id), pointer: `galeed:guild:${id}:${CAT.guild.address}` })), old: !!was && mode !== 'copy' }, { title: S.publishT })), true));

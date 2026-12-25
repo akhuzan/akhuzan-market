@@ -1278,6 +1278,8 @@ async fn series_and_orders() {
             0xc5,
             &[
                 ("DeliveryClaimed(bytes32)", &[1]),
+                // The first judge asked turned the case down; the second never ruled.
+                ("Resigned(bytes32,uint8)", &[7, 0]),
                 ("Disputed()", &[]),
                 ("Lapsed(uint16)", &[5000]),
                 ("Closed(uint8,uint256,uint256,uint256,uint256)", &[5, 55_000_000, 50_000_000, 0, 0]),
@@ -1398,6 +1400,10 @@ async fn series_and_orders() {
         assert_eq!(o["price"], "100");
     }
     assert_eq!(find(&mk(0xc0))["refundCause"], 3);
+    assert_eq!(
+        (find(&mk(0xc5))["lapseCause"].as_str(), find(&mk(0xc3))["lapseCause"].is_null()),
+        (Some("silent"), true)
+    );
     assert_eq!(find(&mk(0xc0))["events"][2]["k"], "refunded");
     assert_eq!(
         find(&mk(0xc3))["events"]
@@ -1515,6 +1521,45 @@ async fn series_and_orders() {
     assert_eq!(rejected[0]["item"], id);
     let (s_, v) = srv.get("/api/orders?buyer=0x12").await;
     assert_eq!((s_, v["error"]["code"].as_str()), (400, Some("E_FORM")));
+
+    // The judge leaves the seat in the dispute: the order lapses, and is told as a resignation.
+    let gone = mk(0xc7);
+    open_order(&a, &gone, &seller, &s1.terms_hash, AMOUNT, 116, true);
+    for (i, (sig, words)) in [
+        ("DeliveryClaimed(bytes32)", &[1u128][..]),
+        ("Disputed()", &[]),
+        ("Resigned(bytes32,uint8)", &[7, 2]),
+        ("Lapsed(uint16)", &[0]),
+        ("Closed(uint8,uint256,uint256,uint256,uint256)", &[5, 5_000_000, AMOUNT, 0, 0]),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        event(&a, &gone, sig, words, 117 + i as u64);
+    }
+    set_latest(&a, 125);
+    srv.indexed(125, 100).await;
+    let o = poll("the order the judge left", || async {
+        let o = srv.get(&format!("/api/orders?order={gone}")).await.1["orders"][0].clone();
+        (o["status"] == "closed").then_some(o)
+    })
+    .await;
+    assert_eq!(
+        (o["outcome"].as_str(), o["lapseCause"].as_str(), o["refundBps"].as_u64()),
+        (Some("lapsed"), Some("resigned"), Some(0)),
+        "{o}"
+    );
+    poll("the seller told of the resignation", || async {
+        let c = rusqlite::Connection::open(srv.data().join("akhuzan-market.db")).unwrap();
+        c.busy_timeout(Duration::from_secs(10)).unwrap();
+        let n: i64 = c
+            .query_row("SELECT COUNT(*) FROM notes WHERE account = ? AND kind = 'order-resigned'", [&seller], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        (n == 2).then_some(())
+    })
+    .await;
 }
 
 #[tokio::test]

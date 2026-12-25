@@ -355,6 +355,9 @@ pub struct Order {
     pub outcome: Option<&'static str>,
     pub refund_bps: Option<u64>,
     pub refund_cause: Option<u64>,
+    /// Why an order lapsed: `resigned` when the judge left the seat, `silent` when no ruling
+    /// came in its time.
+    pub lapse_cause: Option<&'static str>,
     pub disputed: bool,
     pub closed_tx: Option<String>,
     pub closed_at: Option<i64>,
@@ -385,7 +388,7 @@ impl Order {
             "order": self.instance, "chain": self.chain, "caseId": self.case_id, "item": self.item, "title": self.title,
             "image": self.image, "stage": self.stage, "stages": self.stages, "seller": self.seller, "buyer": self.buyer,
             "amount": self.amount, "price": num::price(&self.amount, consts::DECIMALS), "termsHash": self.terms_hash,
-            "status": self.status, "outcome": self.outcome, "refundBps": self.refund_bps, "refundCause": self.refund_cause,
+            "status": self.status, "outcome": self.outcome, "refundBps": self.refund_bps, "refundCause": self.refund_cause, "lapseCause": self.lapse_cause,
             "deliverBy": deliver_by.map(iso), "confirmBy": confirm_by.map(iso),
             "events": events, "reviewed": reviewed,
             "ruling": self.ruling.as_ref().map(|r| json!({"rung": r.rung, "entryId": r.entry_id, "tx": r.tx, "at": iso(r.time)})),
@@ -505,7 +508,7 @@ fn build_order(o: &OpenedRow, r: &Rec, logs: &[InstLog], names: &HashMap<String,
         tx: o.tx.clone(),
     }];
     let (mut delivered, mut disputed, mut closed) = (false, false, None);
-    let (mut cause, mut agreed) = (None, None);
+    let (mut cause, mut agreed, mut left) = (None, None, false);
     let mut ruling = None;
     for l in logs {
         let Some(Some(k)) = names.get(&l.topic0) else { continue };
@@ -514,6 +517,8 @@ fn build_order(o: &OpenedRow, r: &Rec, logs: &[InstLog], names: &HashMap<String,
             "delivered" => delivered = true,
             "disputed" => disputed = true,
             "refunded" => cause = words.first().and_then(num::word_u64),
+            // Form 0 is an offer declined: another judge may be drawn. The others leave the seat.
+            "resigned" => left = words.get(1).and_then(num::word_u64).is_some_and(|form| form > 0),
             "settled" | "lapsed" => agreed = words.first().and_then(num::word_u64),
             "ruled" => {
                 ruling = words.first().and_then(num::word_u64).zip(words.get(1)).map(|(rung, id)| Ruling {
@@ -578,6 +583,7 @@ fn build_order(o: &OpenedRow, r: &Rec, logs: &[InstLog], names: &HashMap<String,
         outcome,
         refund_bps,
         refund_cause: if outcome == Some("refunded") { cause } else { None },
+        lapse_cause: (outcome == Some("lapsed")).then_some(if left { "resigned" } else { "silent" }),
         disputed,
         closed_tx,
         closed_at,
@@ -1071,7 +1077,7 @@ pub fn derive(cfg: &Config, inp: &Inputs) -> Snapshot {
         disputes.sort_by(|a, b| (a.closed_at, a.chain, &a.instance).cmp(&(b.closed_at, b.chain, &b.instance)));
         let disputes: Vec<Value> = disputes
             .iter()
-            .map(|o| json!({"chain": o.chain, "order": o.instance, "item": o.item, "outcome": o.outcome, "refundBps": o.refund_bps, "tx": o.closed_tx}))
+            .map(|o| json!({"chain": o.chain, "order": o.instance, "item": o.item, "outcome": o.outcome, "refundBps": o.refund_bps, "lapseCause": o.lapse_cause, "tx": o.closed_tx}))
             .collect();
         sellers.push(json!({
             "address": seller, "account": account, "referrer": referrer, "since": iso(since),

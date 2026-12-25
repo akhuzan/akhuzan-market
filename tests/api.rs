@@ -1877,19 +1877,20 @@ async fn reminders() {
     })
     .await;
     // Other notifications for the shop may land around the same time: look for the test among them.
-    let shop: Vec<Value> = seen
-        .lock()
-        .unwrap()
-        .pushes
-        .iter()
-        .filter(|p| p.0 == "shop")
-        .map(|p| serde_json::from_slice(&webpush::decrypt(&p.4, &ua, &[0x17u8; 16]).unwrap()).unwrap())
-        .collect();
-    assert!(
+    until("the test reminder", || {
+        let shop: Vec<Value> = seen
+            .lock()
+            .unwrap()
+            .pushes
+            .iter()
+            .filter(|p| p.0 == "shop")
+            .map(|p| serde_json::from_slice(&webpush::decrypt(&p.4, &ua, &[0x17u8; 16]).unwrap()).unwrap())
+            .collect();
         shop.iter()
-            .any(|t| (t["body"].as_str(), t["url"].as_str()) == (Some("通知已开启"), Some("/me.html#notify"))),
-        "{shop:?}"
-    );
+            .any(|t| (t["body"].as_str(), t["url"].as_str()) == (Some("通知已开启"), Some("/me.html#notify")))
+            .then_some(())
+    })
+    .await;
 
     // Unsubscribing and unlinking; /stop in the chat unlinks too.
     let (st, v) = srv

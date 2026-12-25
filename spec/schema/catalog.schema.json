@@ -310,6 +310,13 @@
                     "lapsed"
                   ]
                 },
+                "lapseCause": {
+                  "enum": [
+                    null,
+                    "resigned",
+                    "silent"
+                  ]
+                },
                 "refundBps": {
                   "type": "integer"
                 },

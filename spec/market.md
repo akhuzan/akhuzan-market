@@ -158,7 +158,7 @@ other 其他平台（任何别的主机名，个人）
 | `disputed` | 有 `Disputed`，尚无 `Closed` |
 | `closed` | 有 `Closed` |
 
-`closed` 的结果 `outcome`：`Closed.terminal` 0 `refunded`（带 `Refunded` 的原因号）、1 `released`、2 `settled`、3 `ruled`、4 `resigned`、5 `lapsed`；`refundBps` 是货款退了几成（万分比），照结案的依据写：`refunded`、`resigned` 为 10000，`released` 为 0，`settled` 取 `Settled`、`lapsed` 取 `Lapsed` 记的比例，`ruled` 取条款里裁定的那一档。不用 `Closed` 的买家实收去除货款：那里面还有退回的诉讼费。
+`closed` 的结果 `outcome`：`Closed.terminal` 0 `refunded`（带 `Refunded` 的原因号）、1 `released`、2 `settled`、3 `ruled`、4 `resigned`、5 `lapsed`；`refundBps` 是货款退了几成（万分比），照结案的依据写：`refunded`、`resigned` 为 10000，`released` 为 0，`settled` 取 `Settled`、`lapsed` 取 `Lapsed` 记的比例，`ruled` 取条款里裁定的那一档。不用 `Closed` 的买家实收去除货款：那里面还有退回的诉讼费。`lapsed` 另写 `lapseCause`：判官在任上辞任的（`Resigned` 的形式号大于 0）为 `resigned`，到期没有裁决的为 `silent`；页面与通知按它分别写。
 
 期限：`deliverBy`、`confirmBy` 由服务器对未结案的订单调实例的只读视图算出（判官接案时刻加交付期限；交付时刻加确认期限），读不到时不给。
 
@@ -548,7 +548,7 @@ services    服务       Services                 dev 开发 Development · desi
     "since": "2026-10-03T…Z",    // 最早一条有效上架记录的时间
     "completed": 12,             // 市场商品名下已结案且结果为 released、settled、ruled 的订单数
     "funds": { "8453": "0x…" },  // 各链在售版本的押金金库地址
-    "disputes": [ { "chain": 1, "order": "0x…", "item": "…", "outcome": "ruled", "refundBps": 3000, "tx": "0x…" } ]
+    "disputes": [ { "chain": 1, "order": "0x…", "item": "…", "outcome": "ruled", "refundBps": 3000, "lapseCause": null, "tx": "0x…" } ]
   } ],
   "items": [ {
     "id": "e204ed084849e542-k3f9x2ab",
@@ -669,7 +669,7 @@ JSON 进出。出错：HTTP 状态码加 `{"error":{"code":"E_…","message":"�
 ```jsonc
 { "order": "0x…", "chain": 8453, "caseId": "0x…", "item": "e204ed084849e542-k3f9x2ab", "title": "…", "image": "<sha256>" | null, "stage": 1, "stages": 1,
   "seller": "0x…", "buyer": "0x…", "amount": "268000000", "price": "268", "termsHash": "0x…",
-  "status": "delivered", "outcome": null, "refundBps": null, "refundCause": null,   // outcome 为 refunded 时的原因号：0 交付超期 1 接案超期 2 过期 3 卖家退款 4 买家取消
+  "status": "delivered", "outcome": null, "refundBps": null, "refundCause": null, "lapseCause": null,   // outcome 为 refunded 时的原因号：0 交付超期 1 接案超期 2 过期 3 卖家退款 4 买家取消
   "deliverBy": "…" | null, "confirmBy": "…" | null,
   "events": [ { "k": "opened", "at": "…", "tx": "0x…" }, { "k": "delivered", … } ],   // k: opened delivered confirmed disputed settled ruled resigned lapsed refunded closed
   "reviewed": false, "settling": false,   // settling：最新事件还在沉块线以上（4.1）

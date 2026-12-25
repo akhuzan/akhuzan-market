@@ -132,7 +132,7 @@
     let n = 0;
     const tag = l => { if (!l.k) l.k = 'k' + (++n) + Math.random().toString(36).slice(2, 6); return l; };
     if (req && req.links) req.links.forEach(tag);
-    const keep = r => { req = r; try { sessionStorage.setItem('am.req', JSON.stringify(r || null)); } catch (e) { } };
+    const keep = r => { req = r; r ? A.draft.set('req', r) : A.draft.del('req'); };
     const save = () => keep(req);
     const picked = new Set(req && req.to ? [req.to] : []);
     const city = el('input', { class: 'inp', id: 'rq-city', maxlength: 40, placeholder: G.cityPh, value: (req && req.city) || '', oninput: e => { req.city = e.target.value; save(); } });
@@ -375,20 +375,21 @@
     const asked = reqLinks(o.request), mine = asked.filter(l => urls.includes(l.url)), r = o.request || {};
     const links = (mine.length ? mine : urls.map(u => ({ url: u, platform: (A.platformOfUrl(u) || {}).id || 'other' }))).map(l => ({ link: l.url, platform: l.platform, spec: l.spec || '', qty: l.qty || 1 }));
     if (!links.length) return;
-    try { sessionStorage.setItem('am.req', JSON.stringify({ links, country: r.country || (o.ship ? o.ship.to : 'CN'), city: r.city || '', to: o.peer.address })); } catch (e) { }
+    A.draft.set('req', { links, country: r.country || (o.ship ? o.ship.to : 'CN'), city: r.city || '', to: o.peer.address });
     location.href = 'request.html';
   }
 
   /* ---------- 包裹页：买家「我的包裹」与代购「包裹」 ---------- */
   const tabs = on => el('nav', { class: 'subnav static optabs' }, el('div', { class: 'in' }, (ZONE === 'seller' ? [['orders', 'seller-orders.html', T.orders], ['parcels', 'seller-parcels.html', T.parcels]] : [['orders', 'orders.html', T.orders], ['parcels', 'parcels.html', T.parcels]]).map(([k, href, t]) => el('a', { href, class: k === on ? 'on' : '' }, t))));
+  /* 去报价：这一份跟着账号走，只有带着请求编号打开的上架页才读它 */
+  const startQuote = q => { A.draft.set('quote', q); location.href = 'sell.html?quote=' + encodeURIComponent(q.ref); };
   /* 开运费单：带着包裹的编号、箱内各单的重量与约定运价去报价页 */
   function quoteFreight(p, d) {
     const inside = p.orders.map(x => d.orders.find(o => o.chain === x.chain && o.order === x.order)).filter(Boolean);
     const conv = d.orders.find(o => o.conversation === p.conversation);
     const q = { ref: conv && conv.ref, conv: p.conversation, country: p.country, links: [], parcel: { number: p.number, chain: inside.length ? inside[0].chain : null, orders: inside.map(o => ({ title: o.title, weight: (o.steps.find(s => s.step === 'stored') || {}).weight || 0, rate: o.ship.rate })) } };
     if (!q.ref) return toast(S.netErr);
-    try { sessionStorage.setItem('am.quote', JSON.stringify(q)); } catch (e) { }
-    location.href = 'sell.html';
+    startQuote(q);
   }
   async function pageParcels() {
     const box = $('#parcels'), sell = ZONE === 'seller', title = sell ? T.sT : T.myT;
@@ -531,6 +532,6 @@
     return el('label', { class: 'switch sm' }, inp, el('span', { class: 'knob', 'aria-hidden': 'true' }), on ? T.taking : T.paused);
   }
 
-  A.bu = { T, ownTrack, shipsOwn, kg, yuan, cents, usdc, cost, MONEY, feeText, feeOf, markup, ratesFor, rateLine, bansFor, banLink, prof, serviceView, ethNote, shotThumb, reqLinks, reqItems, itemWords, openDecline, buying, keyOf, freightOf, stepsOf, lastStep, track, openUpdate, buyAgain, tabs, quoteFreight, termsForm, pauseSwitch };
+  A.bu = { T, startQuote, ownTrack, shipsOwn, kg, yuan, cents, usdc, cost, MONEY, feeText, feeOf, markup, ratesFor, rateLine, bansFor, banLink, prof, serviceView, ethNote, shotThumb, reqLinks, reqItems, itemWords, openDecline, buying, keyOf, freightOf, stepsOf, lastStep, track, openUpdate, buyAgain, tabs, quoteFreight, termsForm, pauseSwitch };
   A.pages = Object.assign(A.pages || {}, { request: pageRequest, parcels: pageParcels });
 })();
