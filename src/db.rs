@@ -592,6 +592,24 @@ CREATE TABLE notes_off (
   PRIMARY KEY (account, kind)
 ) WITHOUT ROWID;
 "#,
+    r#"
+-- Receipts of paid orders whose cases are not open (spec 5.8), sealed: what the shop's Eravon
+-- needs to open them. A row goes once its case opens or its money is taken back.
+CREATE TABLE receipts (
+  chain      INTEGER NOT NULL,
+  address    TEXT    NOT NULL,
+  terms_hash TEXT    NOT NULL,
+  seller     TEXT    NOT NULL,
+  account    TEXT    NOT NULL,
+  open_by    INTEGER NOT NULL,
+  at         INTEGER NOT NULL,
+  sealed_at  INTEGER NOT NULL,
+  nonce      BLOB    NOT NULL,
+  body       BLOB    NOT NULL,
+  PRIMARY KEY (chain, address)
+) WITHOUT ROWID;
+CREATE INDEX receipts_account ON receipts (account);
+"#,
 ];
 
 pub fn now() -> i64 {

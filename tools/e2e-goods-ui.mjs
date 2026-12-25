@@ -9,7 +9,7 @@
 // 数字商品：交付内容、按小时的期限，付款后引导去消息
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { start, REPO, SELLER } from './buying-env.mjs';
+import { start, REPO, SELLER, BUYER } from './buying-env.mjs';
 import { browser, step, ok } from './ui-tab.mjs';
 
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
@@ -126,11 +126,26 @@ try {
   await A.addImages(['#345678']); await A.set({ '#f-name': '水彩笔刷', '#f-cat': 'digital/templates', '#f-desc': '三组水彩笔刷。', '#f-price': '9', '#f-dd': '6' }); await A.click('#dl'); await A.has('[data-for=what]', '请写明买家会收到什么');
   await A.set({ '#f-what': '3 组笔刷，共 48 支', '#f-form': 'ABR、ZIP', '#f-lic': '可商用，不得转售' }); await A.shot('s7-digital'); await A.shot('s7-digital', 375, 760);
   const [d5] = keep(await A.packs(), 'digital'); ok(d5.t1h === '6' && d5.t1 === '0' && d5.deliveryNote.startsWith('内容：3 组笔刷') && !d5.deliveryNote.includes('退货') && d5.deliveryNote.includes('保修一年') && /delivery digital\n/.test(d5.description), '六小时内交付；只带条款里自己写的那段');
-  chain.publish(d5); await A.has('.pubwatch', '核对无误', 25); const id3 = await A.until('第三件', `fetch('/api/seller/${SELLER}/listings').then(r => r.json()).then(l => (l.find(x => x.title === '水彩笔刷') || {}).item)`); await pass(id3); await catalog('第三件进目录', `it.some(i => i.id === ${J(id3)})`);
+  const d5p = chain.publish(d5); await A.has('.pubwatch', '核对无误', 25); const id3 = await A.until('第三件', `fetch('/api/seller/${SELLER}/listings').then(r => r.json()).then(l => (l.find(x => x.title === '水彩笔刷') || {}).item)`); await pass(id3); await catalog('第三件进目录', `it.some(i => i.id === ${J(id3)})`);
   await B.go('/item.html?id=' + id3, `!!document.querySelector('.payslot a')`); ok(!(await B.text('.info')).includes('寄往') && (await B.text('.info')).includes('6 小时'), '商品页写 6 小时交付，不问收货地'); await B.shot('b3-digital');
 
   await B.ev(`localStorage.setItem('am.paying', JSON.stringify({ item: ${J(id3)}, count: 1, price: '9' }))`); const t = await B.ev(`AM.payToken()`); await B.go(`/paid.html?id=${id3}&t=${t}&eravon_status=paid&eravon_chain=8453&eravon_order=0x${'e1'.repeat(20)}`, `!!document.querySelector('#digstep')`); await B.has('#digstep', '在 Eravon 消息中收取'); await B.shot('b4-paid');
   await A.go('/seller.html', `!!document.querySelector('[data-auto]')`); await A.click('[data-auto]'); await A.has('.sheet', 'seller-message-send-file'); await A.shot('s8-auto');
+
+  step('付款回执：回跳即交给卖家，卖家在待开案里复制');
+  const rc = (o, by) => 'eravon-receipt:' + Buffer.from(J({ buyerKey: BUYER, buyerPayout: BUYER, candidate: 0, openBy: Math.floor(Date.now() / 1000) + by, prev: '0x' + '0'.repeat(40), sig: '0x' + '33'.repeat(65), termsHash: o.termsHash, v: 'eravon.receipt/1' })).toString('base64url');
+  const r1 = rc(d5p, 3600), r2 = rc(d5p, 7200), r3 = rc(d5p, 10800), at = await B.ev(`fetch('/api/receipts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: ${J(J({ receipt: r1 }))} }).then(r => r.json()).then(d => d.orders[0].order)`);
+  await B.ev(`localStorage.setItem('am.pending', '[]'); localStorage.setItem('am.paying', JSON.stringify({ item: ${J(id3)}, count: 1, price: '9' }))`); await B.go(`/paid.html?id=${id3}&t=${t}&eravon_status=paid&eravon_chain=8453&eravon_order=${at}&eravon_receipt=${r1}`, `!!document.querySelector('.rcline.ok')`);
+  await B.has('.rcline', '已通知卖家开案'); ok(!(await B.ev(`location.href`)).includes('eravon_receipt'), '回执不留在地址栏里'); await B.shot('b5-told'); await B.shot('b5-told', 375, 760);
+  await B.go('/orders.html', `!!document.querySelector('.ocard .rcline')`); await B.has('.ocard .rcline', '已通知卖家开案');
+  await B.click('#rc-paste'); await B.set({ '#rc-text': 'eravon-receipt:xx' }); await B.click('#rc-go'); await B.has('.sheet .err', '回执格式无效'); await B.shot('b6-paste');
+  await B.set({ '#rc-text': r2 }); await B.click('#rc-go'); await B.until('贴入的也交到', `document.querySelectorAll('.ocard .rcline.ok').length === 2`); await B.shot('b7-orders'); await B.shot('b7-orders', 375, 760);
+  await B.ev(`fetch('/api/receipts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: ${J(J({ receipt: r3 }))} })`);
+  await A.go('/seller-orders.html', `document.querySelectorAll('[data-rc]').length === 3`); await A.has('#toopen', '水彩笔刷'); await A.has('#toopen', '开案期限'); await A.shot('s9-toopen'); await A.shot('s9-toopen', 375, 760);
+  await A.ev(`(() => { window.__copied = []; navigator.clipboard.writeText = async t => { window.__copied.push(t); }; })()`); await A.press('#toopen button', '复制全部回执（3）'); const all = await A.until('复制的', `window.__copied[0]`);
+  const back = JSON.parse(Buffer.from(all.slice('eravon-receipts:'.length), 'base64url')); ok(all.startsWith('eravon-receipts:') && back.each.length === 3 && [r1, r2, r3].includes('eravon-receipt:' + Buffer.from(J(back.each[0])).toString('base64url')), '三单合成一段');
+  await A.click('#rc-pk'); await A.has('.sheet', 'seller-receipt-paste'); await A.has('.sheet', '/api/me/receipts');
+  chain.open(d5p, at); await A.until('开案后从待开案里消失', `document.querySelectorAll('[data-rc]').length === 2`, 20);
 
   step('英文与窄屏');
   await B.go('/en/item.html?id=' + id, `!!document.querySelector('#choose')`); await B.has('.payslot', 'Choose a variant'); await A.go('/en/sell.html?edit=' + id, `document.querySelectorAll('#drop .thumb').length === 2`); await A.has('#f-again', 'No new review'); await A.shot('e1-sell-en', 375, 760);

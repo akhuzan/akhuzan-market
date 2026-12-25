@@ -218,7 +218,7 @@ try {
   await until('MCP 的五个答复', async () => answers.length >= 5, 30);
   mcp.kill(); rmSync(dir, { recursive: true, force: true });
   const by = id => answers.find(a => a.id === id);
-  ok(by(2).result.tools.length === 29, 'MCP：29 个工具');
+  ok(by(2).result.tools.length === 31, 'MCP：31 个工具');
   ok(!by(3).result.isError && by(4).result.content[0].text.includes(A.address), 'MCP：读到站点信息，代购名单里有这位代购');
   ok(by(5).result.content[0].text.includes(B.address), 'MCP：凭令牌读到自己的账号');
   ok((await http('DELETE', `/api/me/tokens/${tk.body.id}`, { token: B.token })).status === 200, '吊销令牌');

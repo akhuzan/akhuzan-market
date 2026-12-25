@@ -304,7 +304,7 @@ console.log(JSON.stringify([await V.transcript(read('transcript.json'), K), awai
         mp = subprocess.run([a.bin, 'mcp', '--site', SITE, '--rpc', f'{CHAIN}={ANVIL}'], input='\n'.join(json.dumps(r) for r in reqs) + '\n', capture_output=True, text=True, timeout=120)
         ans = {r['id']: r for r in (json.loads(x) for x in mp.stdout.splitlines() if x.strip()) if 'id' in r}
         names = [t['name'] for t in ans[2]['result']['tools']]
-        ok(len(names) == 29 and {'get_item', 'list_orders', 'search_items', 'verify_item', 'list_agents', 'get_quotes', 'make_listing_block', 'send_request'} <= set(names), '二十九个工具：十一个只读，十八个凭代理令牌替账号办事')
+        ok(len(names) == 31 and {'get_item', 'list_orders', 'search_items', 'verify_item', 'list_agents', 'get_quotes', 'make_listing_block', 'send_request'} <= set(names), '二十九个工具：十一个只读，十八个凭代理令牌替账号办事')
         ok(it['id'] in ans[3]['result']['content'][0]['text'], 'search_items 找到这件商品')
         vt = json.loads(ans[4]['result']['content'][0]['text'])
         res = {c['check']: c['result'] for c in vt['checks']}

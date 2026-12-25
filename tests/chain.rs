@@ -1683,6 +1683,8 @@ async fn sample_mode() {
             "read_screenshot",
             "list_buying",
             "report_progress",
+            "hand_in_receipt",
+            "list_receipts",
             "pack_parcel",
             "unpack_parcel",
             "set_agent_terms",
@@ -4626,6 +4628,120 @@ async fn own_orders_offers_and_reminders() {
     })
     .await;
     assert!(srv.item(&id_of(&seller, "offer001")).is_none(), "never in the catalog");
+}
+
+/// A paid order's receipt reaches the shop (spec §5.8): kept only when the chain has the money
+/// at the address the server works out itself, shown to the shop's account alone, gone from its
+/// list once the case opens.
+#[tokio::test]
+async fn receipts_reach_the_shop() {
+    use base64::Engine;
+    let (a, a_url) = start_mock(ALPHA, true).await;
+    let (_b, b_url) = start_mock(BETA, true).await;
+    let srv = start(&a_url, &b_url).await;
+    let (shop, shop_token) = srv.sign_in(131).await;
+    let (_, other) = srv.sign_in(132).await;
+    let seller = format!("0x{}", "9d".repeat(20));
+    let pic = srv.upload(&shop_token, 62).await["sha256"].as_str().unwrap().to_string();
+    let block = format!("item vase0001\ncategory home/tableware\naccount {shop}");
+    let posted = post_listing(&a, &spec(ALPHA, &seller, &goods("花瓶", "白瓷。", &block, &[(&pic, "图.jpg")])), 101);
+    set_latest(&a, 103);
+    srv.indexed(103, 100).await;
+    {
+        let c = rusqlite::Connection::open(srv.data().join("akhuzan-market.db")).unwrap();
+        c.busy_timeout(Duration::from_secs(5)).unwrap();
+        c.execute("INSERT INTO telegram_links (account, chat, lang, created_at) VALUES (?, 971, 'zh', 1)", [&shop])
+            .unwrap();
+    }
+
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
+    let receipt = |open_by: u64, terms: &str| {
+        let doc = json!({"buyerKey": BUYER, "buyerPayout": BUYER, "candidate": 0, "openBy": open_by, "prev": format!("0x{}", "00".repeat(20)),
+                         "sig": format!("0x{}", "33".repeat(65)), "termsHash": terms, "v": "eravon.receipt/1"});
+        format!("eravon-receipt:{}", base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(doc.to_string()))
+    };
+    let hand = |text: String| {
+        let (http, url) = (srv.http.clone(), format!("{}/api/receipts", srv.base));
+        async move {
+            let r = http.post(url).json(&json!({"receipt": text})).send().await.unwrap();
+            (r.status().as_u16(), r.json::<Value>().await.unwrap_or(Value::Null))
+        }
+    };
+    let good = receipt(now + 86_400, &posted.terms_hash);
+    assert_eq!(hand("eravon-receipt:xx".into()).await.0, 400);
+    assert_eq!(
+        hand(receipt(now + 86_400, &format!("0x{}", "ab".repeat(32)))).await.0,
+        404,
+        "terms of no shop here"
+    );
+    assert_eq!(hand(good.clone()).await.0, 500, "a chain that does not answer is not an unpaid order");
+
+    // The address is the server's own working out; put money there, first too little.
+    let t: Value = {
+        let (md, _) = build(&spec(ALPHA, &seller, &goods("花瓶", "白瓷。", &block, &[(&pic, "图.jpg")])));
+        serde_json::from_str(md.lines().nth(1).unwrap()).unwrap()
+    };
+    let order = akhuzan_market::receipts::address(t.as_object().unwrap(), &akhuzan_market::receipts::read(&good).unwrap()[0]).unwrap();
+    let fund = |v: u128| {
+        a.lock()
+            .unwrap()
+            .calls
+            .insert((USDC_A.to_string(), format!("0x70a08231{}", pad(&order))), format!("0x{}", word(v)));
+    };
+    fund(24_999_999);
+    let (st, v) = hand(good.clone()).await;
+    assert_eq!((st, v["orders"][0]["state"].as_str()), (200, Some("unpaid")), "{v}");
+    assert_eq!(srv.get_as("/api/me/receipts", &shop_token).await.1["receipts"], json!([]));
+    fund(25_000_000);
+
+    let linked = srv.http.put(format!("{}/api/me/sellers/{seller}", srv.base)).bearer_auth(&shop_token);
+    assert_eq!(hand(good.clone()).await.0, 404, "the account has not said the seller key is its own");
+    assert_eq!(linked.send().await.unwrap().status(), 200);
+    for _ in 0..2 {
+        let (st, v) = hand(good.clone()).await;
+        assert_eq!(
+            (st, v["orders"][0]["state"].as_str(), v["orders"][0]["order"].as_str()),
+            (200, Some("told"), Some(order.as_str())),
+            "{v}"
+        );
+        assert_eq!(
+            (v["orders"][0]["title"].as_str(), v["orders"][0]["price"].as_str()),
+            (Some("花瓶"), Some("25")),
+            "{v}"
+        );
+        assert!(v["orders"][0].get("receipt").is_none());
+    }
+    let late = hand(receipt(now - 10, &posted.terms_hash)).await.1;
+    assert_eq!(late["orders"][0]["state"], "late");
+
+    let mine = srv.get_as("/api/me/receipts", &shop_token).await.1;
+    assert_eq!(mine["receipts"].as_array().unwrap().len(), 1, "{mine}");
+    assert_eq!(
+        (mine["receipts"][0]["receipt"].as_str(), mine["receipts"][0]["order"].as_str()),
+        (Some(good.as_str()), Some(order.as_str()))
+    );
+    assert_eq!(srv.get_as("/api/me/receipts", &other).await.1["receipts"], json!([]), "nobody else's");
+    assert_eq!(srv.get("/api/me/receipts").await.0, 401);
+    {
+        let c = rusqlite::Connection::open(srv.data().join("akhuzan-market.db")).unwrap();
+        let told: i64 = c
+            .query_row("SELECT COUNT(*) FROM notes WHERE kind = 'order-paid' AND account = ?", [&shop], |r| r.get(0))
+            .unwrap();
+        assert_eq!(told, 1, "told once");
+        let body: Vec<u8> = c.query_row("SELECT body FROM receipts", [], |r| r.get(0)).unwrap();
+        assert!(!body.windows(15).any(|w| w == b"eravon-receipt:"), "sealed");
+    }
+    // Through the tools: a buyer's agent without an account, the shop's with its token.
+    let told = tool_json(&mcp(&srv.base, &[], vec![call_tool(1, "hand_in_receipt", json!({"receipt": good}))]).await[0]);
+    assert_eq!(told["orders"][0]["state"], "told", "{told}");
+
+    open_order(&a, &order, &seller, &posted.terms_hash, 25_000_000, 104, true);
+    set_latest(&a, 107);
+    wait("the order opened", || async {
+        srv.get_as("/api/me/receipts", &shop_token).await.1["receipts"] == json!([])
+    })
+    .await;
+    assert_eq!(hand(good).await.1["orders"][0]["state"], "opened");
 }
 
 /// A node behind the log index (spec §4.1): an order's code is read at the block being settled,

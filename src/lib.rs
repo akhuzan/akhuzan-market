@@ -37,6 +37,7 @@ pub mod publish;
 pub mod rank;
 pub mod ranking;
 pub mod ratelimit;
+pub mod receipts;
 pub mod records;
 pub mod referrals;
 pub mod referrers;

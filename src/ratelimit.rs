@@ -19,6 +19,8 @@ pub enum Class {
     SignIn,
     /// POST /api/images and PUT /api/me/avatar: both decode and re-encode a picture.
     Image,
+    /// POST /api/receipts: each reads the chain.
+    Receipt,
     /// Any other POST, PUT or DELETE.
     Write,
     /// Everything else.
@@ -31,6 +33,7 @@ impl Class {
         match self {
             Class::SignIn => 20,
             Class::Image => 60,
+            Class::Receipt => 30,
             Class::Write => 120,
             Class::Read => 1200,
         }
@@ -49,6 +52,8 @@ impl Class {
             Class::SignIn
         } else if path == "/api/images" || path == "/api/shots" || path == "/api/me/avatar" {
             Class::Image
+        } else if path == "/api/receipts" {
+            Class::Receipt
         } else {
             Class::Write
         }

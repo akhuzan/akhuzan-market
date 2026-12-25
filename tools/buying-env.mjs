@@ -73,8 +73,8 @@ function chain() {
       return { termsHash: hash, amount };
     },
     /* 买家付款、卖家开案 */
-    open({ termsHash, amount }) {
-      const a = '0x' + randomBytes(20).toString('hex');
+    open({ termsHash, amount }, at) {
+      const a = at || '0x' + randomBytes(20).toString('hex');
       orders.set(a, { at: Math.floor(Date.now() / 1000) });
       push(a, [T.opened, '0x' + randomBytes(32).toString('hex'), '0x' + pad(SELLER), '0x' + pad(BUYER)], '0x' + pad('0') + word(amount) + termsHash.slice(2));
       return a;

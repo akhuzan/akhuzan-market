@@ -1274,6 +1274,18 @@ img.av{object-fit:cover;background:var(--bg2)}
 .oaddr svg{flex:none;color:var(--ink3)}
 .nextstep{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin:4px 0 0;padding:16px 18px;border-radius:var(--r-card);background:var(--accent-soft);text-align:left;width:100%}
 .nextstep b{font-size:14.5px;font-weight:600}
+/* 回执交到卖家了没有：图标、一句话、能做的事 */
+.rcline{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;font-size:13.5px;line-height:1.5;color:var(--ink2)}
+.rcline .ic{flex:none}
+.rcline.ok{color:var(--accent-ink)}
+.rcline.bad{color:var(--warn)}
+.paid>.rcline{justify-content:center;margin-top:-4px}
+.ocard>.rcline{padding:0 16px 12px}
+.sechead{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 14px}
+.sechead h2{margin:0}
+.sechead .lr{flex-direction:row;align-items:center;gap:8px;max-width:none}
+#toopen .hint{margin:8px 0 0}
+#toopen .box.sorders{margin-top:12px}
 .nextstep p{margin:0 0 4px;font-size:13.5px;line-height:1.55;color:var(--ink2)}
 
 /* 每条链一张小卡：这一方各步的费用（美元，小数点后六位）与最快确认时间 */

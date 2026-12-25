@@ -107,7 +107,11 @@ impl Site {
     /// refuses comes back as the tool's failure, with the site's own words.
     async fn act(&self, method: reqwest::Method, path: &str, body: Option<Value>) -> Result<Value, Fault> {
         let token = self.token.as_deref().ok_or_else(|| Fault::Tool(NO_TOKEN.into()))?;
-        let mut req = self.http.request(method, format!("{}{path}", self.base)).bearer_auth(token);
+        self.send(self.http.request(method, format!("{}{path}", self.base)).bearer_auth(token), path, body)
+            .await
+    }
+
+    async fn send(&self, mut req: reqwest::RequestBuilder, path: &str, body: Option<Value>) -> Result<Value, Fault> {
         if let Some(b) = body {
             req = req.json(&b);
         }
@@ -365,6 +369,18 @@ fn tools() -> Value {
                 "weight": {"type": "integer", "minimum": 1, "description": "With stored: the weight in grams. A goods order needs it."},
                 "take_back": {"type": "boolean", "description": "True to take back this step, reported by mistake."}
             }}
+        },
+        {
+            "name": "hand_in_receipt",
+            "description": "For a buyer who has just paid through Eravon: pass the receipt on to the shop, which needs it to open the case. No account needed. Per order the answer says told (the shop has it), unpaid (the money is not on chain yet: try again shortly), opened (nothing more to do) or late.",
+            "inputSchema": {"type": "object", "additionalProperties": false, "required": ["receipt"], "properties": {
+                "receipt": {"type": "string", "description": "The receipt text: `receiptText` of buyer-order-sign, starting eravon-receipt:"}
+            }}
+        },
+        {
+            "name": "list_receipts",
+            "description": "Needs --token-file. For shops: the paid orders whose cases are not open yet, each with the time left to open it (openBy) and the receipt to give Eravon: seller-receipt-paste --receipt <receipt>.",
+            "inputSchema": {"type": "object", "additionalProperties": false, "properties": {}}
         },
         {
             "name": "pack_parcel",
@@ -928,6 +944,10 @@ async fn account_tool(site: &Site, name: &str, args: &Map<String, Value>) -> Res
             site.act(Method::POST, &format!("/api/requests/{}/decline", ref_arg(args)?), Some(json!({"note": note})))
                 .await?
         }
+        "list_receipts" => {
+            check_keys(args, &[])?;
+            site.act(Method::GET, "/api/me/receipts", None).await?
+        }
         "list_buying" => {
             check_keys(args, &[])?;
             site.act(Method::GET, "/api/buying", None).await?
@@ -1378,6 +1398,12 @@ async fn call_tool(site: &Site, name: &str, args: &Map<String, Value>) -> Result
         "make_listing_block" => make_listing_block(args),
         "send_request" => send_request(site, args).await,
         "read_screenshot" => read_screenshot(site, args).await,
+        "hand_in_receipt" => {
+            check_keys(args, &["receipt"])?;
+            let receipt = str_arg(args, "receipt")?.ok_or_else(|| Fault::Params("receipt is required".into()))?;
+            let req = site.http.post(format!("{}/api/receipts", site.base));
+            site.send(req, "/api/receipts", Some(json!({"receipt": receipt}))).await
+        }
         other => account_tool(site, other, args).await,
     }
 }

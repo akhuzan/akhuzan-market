@@ -172,6 +172,12 @@
         hintSwitch: '改用后，服务器上的浏览记录将被删除；收藏与关注不受影响。',
         codeK: '排序代码', codeNone: '未填写', codeSet: '已填写', histK: '浏览记录', exportK: '我的记录', exportV: '导出', source: '排序代码' }, legalK: '条款与隐私', addrNone: '尚未添加买家地址',
       settling: '确认中', chainNow: '链上状态', chainSame: '相符', chainAhead: s => `链上为「${s}」，页面稍后更新`, chainNone: '无法读取链上状态。请稍后重试。', chainUnopened: '尚未开案', paidSeen: v => `链上已到账 · ${v} USDC`, paidNot: '链上未见款项', reading: '正在读取链上状态', eSettling: '链上最新状态尚在确认中。请稍后重试。', unchecked: '无法核对链上状态',
+      /* 回执：买家付款后，卖家凭它认出订单、开案 */
+      rcp: {
+        busy: '正在通知卖家', told: '已通知卖家开案', wait: '等待链上到账，到账后通知卖家', fail: '未能通知卖家', late: '已过开案期限，可在 Eravon 中取回货款', noshop: '卖家没有在本站收取回执。请复制回执，自行发给卖家。',
+        retry: '重试', copy: '复制回执', paste: '贴入回执', pasteT: '贴入付款回执', pasteHint: '付款后没有回到本站的，在 Eravon 的订单页复制回执，贴在这里，卖家才能开案。', ph: 'eravon-receipt:…', go: '通知卖家', bad: '回执格式无效', none: '回执对应的商品不在本站', unpaid: '链上未见款项。请稍后重试。',
+        t: '待开案', hint: '在 Eravon 卖家席的「订单」页点「粘贴回执」，订单随即开案。', all: n => `复制全部回执（${n}）`, left: '开案期限', pk: '用 AI 代理开案',
+      },
       stLine: { pending: '已付款 · 等待卖家开案', opened: '已开案 · 等待交付', delivered: '已交付 · 等待确认收货', disputed: '争议中 · 等待裁决' },
       out: { released: '已结案 · 已付给卖家', refunded: '已结案 · 全额退款', settled: p => `已结案 · 和解退 ${p}%`, ruled: p => `已结案 · 裁决退 ${p}%`, resigned: '已结案 · 判官辞任', lapsed: p => `已结案 · 逾期未判，退 ${p}%` },
       dl: { deliverBy: '交付期限', confirmBy: '确认期限' }, leftT: t => `剩 ${t}`, overdue: '已到期',
@@ -394,6 +400,12 @@
         hintSwitch: 'Switching deletes the browsing record on the server; saved items and follows stay.',
         codeK: 'Ranking code', codeNone: 'Not set', codeSet: 'Set', histK: 'Browsing record', exportK: 'My records', exportV: 'Export', source: 'Ranking code' }, legalK: 'Terms and privacy', addrNone: 'No buyer address added yet',
       settling: 'Confirming', chainNow: 'On chain', chainSame: 'Matches', chainAhead: s => `On chain: ${s}. This page will follow shortly`, chainNone: 'The chain cannot be read. Please try again later.', chainUnopened: 'Not opened yet', paidSeen: v => `Received on chain · ${v} USDC`, paidNot: 'No payment seen on chain', reading: 'Reading the chain', eSettling: 'The latest step is still being confirmed. Please try again later.', unchecked: 'Not checked against the chain',
+      /* Receipts: with one the seller recognises the paid order and opens its case */
+      rcp: {
+        busy: 'Telling the seller', told: 'The seller has been told to open the case', wait: 'Waiting for the money on chain, then the seller is told', fail: 'The seller could not be told', late: 'The time to open has passed. Take your money back in Eravon', noshop: 'This seller takes no receipts here. Copy the receipt and send it to the seller yourself.',
+        retry: 'Try again', copy: 'Copy receipt', paste: 'Paste a receipt', pasteT: 'Paste a payment receipt', pasteHint: 'If paying did not bring you back here, copy the receipt from the order in Eravon and paste it here, so that the seller can open the case.', ph: 'eravon-receipt:…', go: 'Tell the seller', bad: 'Not a valid receipt', none: 'This receipt is for no item on this market', unpaid: 'No payment seen on chain. Please try again shortly.',
+        t: 'To open', hint: 'In Eravon’s seller seat, open Orders and choose Paste receipt: the case opens at once.', all: n => `Copy all receipts (${n})`, left: 'Time to open', pk: 'Open with an AI agent',
+      },
       stLine: { pending: 'Paid · waiting for the seller to open', opened: 'Opened · waiting for delivery', delivered: 'Delivered · waiting for your confirmation', disputed: 'Disputed · waiting for a ruling' },
       out: { released: 'Closed · paid to the seller', refunded: 'Closed · refunded in full', settled: p => `Closed · settled, ${p}% refunded`, ruled: p => `Closed · ruled, ${p}% refunded`, resigned: 'Closed · the judge resigned', lapsed: p => `Closed · no ruling in time, ${p}% refunded` },
       dl: { deliverBy: 'Delivery', confirmBy: 'Confirmation' }, leftT: t => `${t} left`, overdue: 'Expired',
