@@ -515,16 +515,16 @@ def main():
         a_['cap'] = yuan
         return a_
     agents = [
-        capped(agent('xiaolin', ['jd', 'tmall', 'pdd'], '标价的 6% 起', 'From 6% over the listed price', ['waybill', 'invoice', 'serial']), 8000),
-        abroad(agent('ali', ['jd', 'tmall', 'taobao', 'xiaohongshu', 'douyin'], '标价的 8%，满 2000 元 7%', '8% over the listed price, 7% above ¥2,000', ['waybill', 'invoice']),
+        capped(agent('xiaolin', ['jd', 'tmall', 'pdd'], '', '', ['waybill', 'invoice', 'serial']), 8000),
+        abroad(agent('ali', ['jd', 'tmall', 'taobao', 'xiaohongshu', 'douyin'], '满 2000 元按 7%', '7% above ¥2,000', ['waybill', 'invoice']),
                ['US', 'CA', 'GB', 'AU', 'DE', 'JP', 'SG'], ['express', 'line'], '杭州自营集运仓', 'Our own consolidation warehouse in Hangzhou', True, 30),
-        capped(agent('yiye', ['dangdang', 'kongfz', 'jd'], '标价的 10%，旧书每本另加 5 元', '10% over the listed price, plus ¥5 a used book', ['waybill', 'record']), 2000),
+        capped(agent('yiye', ['dangdang', 'kongfz', 'jd'], '旧书每本另加 5 元', 'plus ¥5 a used book', ['waybill', 'record']), 2000),
         solo('jiuwu', ('旧物铺子', '广州', '闲鱼与转转上的二手数码、相机与周边，下单全程留证。'), ('Jiuwu Finds', 'Guangzhou', 'Used electronics, cameras and collectables from Xianyu and Zhuanzhuan, with a record kept of every order.'),
-             ['xianyu', 'zhuanzhuan'], '成交价的 12%', '12% over the price paid', ['waybill', 'record'], 37, '2026-10-12T09:00:00Z'),
+             ['xianyu', 'zhuanzhuan'], '按成交价计', 'on the price paid', ['waybill', 'record'], 37, '2026-10-12T09:00:00Z'),
         solo('souluo', ('小众搜罗', '成都', '微店、小红书与各家独立小店，大平台之外的都可以问。'), ('Souluo', 'Chengdu', 'Weidian, Xiaohongshu and independent shops: ask about anything outside the big platforms.'),
-             ['weidian', 'xiaohongshu', 'other'], '标价的 10% 起，单笔至少 15 元', 'From 10% over the listed price, at least ¥15 an order', ['waybill', 'record'], 21, '2026-11-02T09:00:00Z'),
+             ['weidian', 'xiaohongshu', 'other'], '', '', ['waybill', 'record'], 21, '2026-11-02T09:00:00Z'),
         solo('yueyang', ('越洋代买', '深圳', '只接海外收货的订单：京东、天猫与淘宝，深圳仓合箱直发。'), ('Yueyang Buys', 'Shenzhen', 'Orders delivered abroad only: JD, Tmall and Taobao, packed and sent from our Shenzhen warehouse.'),
-             ['jd', 'tmall', 'taobao'], '标价的 9%，国际运费照实', '9% over the listed price, freight at cost', ['waybill', 'invoice'], 14, '2026-11-20T09:00:00Z'),
+             ['jd', 'tmall', 'taobao'], '国际运费照实', 'freight at cost', ['waybill', 'invoice'], 14, '2026-11-20T09:00:00Z'),
     ]
     # 小众搜罗两样都做；越洋代买只做跨境
     abroad(agents[-2], ['US', 'GB', 'DE', 'FR', 'AU', 'NZ', 'MY'], ['post', 'line'], '', '', True, 60)

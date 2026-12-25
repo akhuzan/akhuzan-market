@@ -50,7 +50,27 @@ async function wallet(label) {
 }
 async function until(what, f, secs = 60) { const t = Date.now(); for (;;) { const v = await f(); if (v) return v; if (Date.now() - t > secs * 1000) throw new Error('等不到：' + what); await sleep(1000); } }
 
-const made = { accounts: [], agentKey: null };
+const made = { accounts: [], addresses: [], agentKey: null };
+function wipe() {
+  // 删账号之后，对方那边的会话、举报、审核结论仍在库里：按这次的地址与键删掉。
+  // 上传的那张图片不再被引用，服务器的例行清理会在九十天后删掉它的文件。
+  const addrs = made.addresses.map(x => x.toLowerCase());
+  if (!addrs.length) return;
+  remote(`setpriv --reuid=akhuzan-market --regid=akhuzan-market --clear-groups python3 - <<'PY'
+import sqlite3
+c = sqlite3.connect('/var/lib/akhuzan-market/akhuzan-market.db', timeout=10)
+a = ${JSON.stringify(addrs)}
+q = ','.join('?' * len(a))
+with c:
+    ids = [r[0] for r in c.execute(f'SELECT id FROM conversations WHERE lower(buyer) IN ({q}) OR lower(seller) IN ({q})', a + a)]
+    for i in ids:
+        for t in ('messages', 'requests', 'shot_links'):
+            c.execute(f'DELETE FROM {t} WHERE conversation = ?', (i,))
+        c.execute('DELETE FROM conversations WHERE id = ?', (i,))
+    c.execute(f'DELETE FROM reports WHERE lower(reporter) IN ({q})', a)
+    c.execute('DELETE FROM agent_reviews WHERE key = ?', (${JSON.stringify(made.agentKey || '')},))
+PY`);
+}
 let code = 1;
 try {
   step('公开的页面、数据与安全头');
@@ -78,8 +98,8 @@ try {
   ok(nf.status === 404 && nf.body && nf.body.error, '未知接口 404，答 JSON');
 
   step('两个钱包账号：资料、头像、图片');
-  const A = await wallet('代购'); made.accounts.push(A);
-  const B = await wallet('买家'); made.accounts.push(B);
+  const A = await wallet('代购'); made.accounts.push(A); made.addresses.push(A.address);
+  const B = await wallet('买家'); made.accounts.push(B); made.addresses.push(B.address);
   const me = await http('PUT', '/api/me', { token: A.token, body: { nickname: '验收代购', bio: '正式服务器验收用，稍后删除', city: '杭州' } });
   ok(me.status === 200 && me.body.nickname === '验收代购', '改店铺资料');
   const jpg = readFileSync(join(REPO, 'sample/photos/i17-1.jpg'));
@@ -140,30 +160,37 @@ try {
   for (const p of ['/fees.html', '/promote.html', '/en/fees.html', '/en/promote.html']) ok((await http('GET', p)).status === 200, `${p} 200`);
 
   step('代购请求与会话');
-  const rq = await http('POST', '/api/requests', { token: B.token, body: { agents: [A.address], links: ['https://item.jd.com/100012043978.html'], spec: '黑色 1 件', city: '成都', note: '验收' } });
-  ok(rq.status === 200, '买家发出代购请求');
-  const convA = await until('代购看到请求', async () => ((await http('GET', '/api/conversations', { token: A.token })).body || []).find(c => c.request));
-  ok(!!convA, '代购的会话列表里有这条请求');
+  const figures = await http('PUT', '/api/me/agent/terms', { token: A.token, body: { paused: true, fee: { bps: 800, min: '20' } } });
+  ok(figures.status === 200 && figures.body.agent.review.result === 'pass', '代购改加价、暂停接单，不用重新审核');
+  const send = () => http('POST', '/api/requests', { token: B.token, body: { agents: [A.address], links: [{ url: 'https://item.jd.com/100012043978.html', spec: '黑色', qty: 2 }], city: '成都', note: '验收' } });
+  ok((await send()).status === 400, '暂停接单时请求发不过去'); await http('PUT', '/api/me/agent/terms', { token: A.token, body: { paused: false } });
+  const rq = await send(), rq2 = await send();
+  ok(rq.status === 200 && rq2.status === 200 && rq.body[0].id === rq2.body[0].id && rq.body[0].ref !== rq2.body[0].ref, '买家发出两次代购请求，进同一个会话');
+  const convA = await until('代购看到请求', async () => ((await http('GET', '/api/conversations', { token: A.token })).body || []).find(c => c.agent === A.address));
+  const got = (await http('GET', '/api/requests', { token: A.token })).body;
+  ok(!!convA && got.length === 2 && got[0].request.links[0].qty === 2 && !got[0].declined, '代购看到两条请求，规格与数量都在');
+  ok((await http('POST', `/api/requests/${rq2.body[0].ref}/decline`, { token: A.token, body: { note: '验收' } })).status === 200 && (await http('GET', '/api/requests', { token: B.token })).body.find(r => r.ref === rq2.body[0].ref).declined, '代购不接其中一条，买家看得到');
+  const bu = await http('GET', '/api/buying', { token: B.token }); ok(bu.status === 200 && bu.body.orders.length === 0 && bu.body.parcels.length === 0, '代购订单与包裹读得到（链上还没有，答空）');
   const unreadA = (await http('GET', '/api/unread', { token: A.token })).body;
   ok(unreadA && JSON.stringify(unreadA).match(/[1-9]/), '代购有未读');
   const sent = await http('POST', `/api/conversations/${convA.id}/messages`, { token: A.token, body: { text: '收到，稍后报价。' } });
   ok(sent.status === 200, '代购回一句');
   const readB = await until('买家读到回复', async () => {
     const list = (await http('GET', '/api/conversations', { token: B.token })).body || [];
-    for (const c of list) { const r = await http('GET', `/api/conversations/${c.id}`, { token: B.token }); if ((r.body.messages || []).some(m => m.text === '收到，稍后报价。')) return Object.assign({ request: c.request }, r.body); }
+    for (const c of list) { const r = await http('GET', `/api/conversations/${c.id}`, { token: B.token }); if ((r.body.messages || []).some(m => m.text === '收到，稍后报价。')) return r.body; }
     return null;
   });
   ok(!!readB, '买家在会话里读到回复');
-  const C = await wallet('旁人'); made.accounts.push(C);
+  const C = await wallet('旁人'); made.accounts.push(C); made.addresses.push(C.address);
   ok([403, 404].includes((await http('GET', `/api/conversations/${convA.id}`, { token: C.token })).status), '会话只给双方，旁人读不到');
-  const q = await http('GET', `/api/quotes?ref=${readB.request || convA.request}`);
+  const q = await http('GET', `/api/quotes?ref=${rq.body[0].ref},${rq2.body[0].ref}`);
   ok(q.status === 200 && Array.isArray(q.body.quotes), '按请求编号读报价（链上还没有，答空）');
 
   step('会话导出为证据');
   const V = require('../web/verify.js');
   const signer = (await http('GET', '/api/config')).body.transcriptSigner;
   const tr = await http('GET', `/api/conversations/${convA.id}/transcript`, { token: B.token });
-  ok(tr.status === 200 && tr.body.signer === signer && tr.body.about.kind === 'request' && tr.body.timeline.some(e => e.type === 'request')
+  ok(tr.status === 200 && tr.body.signer === signer && tr.body.about.kind === 'agent' && tr.body.timeline.some(e => e.type === 'request')
     && tr.body.timeline.some(e => e.type === 'message' && e.from === 'seller' && e.text === '收到，稍后报价。'), '买家导出整段会话：请求、回复与签名地址');
   ok((await V.transcript(tr.body, K)).ok === true, '与浏览器同一份 verify.js 核得过');
   const edited = structuredClone(tr.body); edited.timeline.at(-1).text += '。';
@@ -191,7 +218,7 @@ try {
   await until('MCP 的五个答复', async () => answers.length >= 5, 30);
   mcp.kill(); rmSync(dir, { recursive: true, force: true });
   const by = id => answers.find(a => a.id === id);
-  ok(by(2).result.tools.length === 21, 'MCP：21 个工具');
+  ok(by(2).result.tools.length === 29, 'MCP：29 个工具');
   ok(!by(3).result.isError && by(4).result.content[0].text.includes(A.address), 'MCP：读到站点信息，代购名单里有这位代购');
   ok(by(5).result.content[0].text.includes(B.address), 'MCP：凭令牌读到自己的账号');
   ok((await http('DELETE', `/api/me/tokens/${tk.body.id}`, { token: B.token })).status === 200, '吊销令牌');
@@ -222,27 +249,13 @@ try {
   for (const x of made.accounts) ok((await http('DELETE', '/api/me', { token: x.token })).status === 200, `删掉账号 ${x.address.slice(0, 10)}…`);
   made.accounts = [];
   ok(!((await http('GET', '/data/agents.json')).body.agents || []).some(a => a.account === A.address), '代购名单里不再有它');
-  // 删账号之后，对方那边的会话、举报、审核结论仍在库里：按这次的地址与键删掉。
-  // 上传的那张图片不再被引用，服务器的例行清理会在九十天后删掉它的文件。
-  const addrs = [A.address, B.address, C.address].map(x => x.toLowerCase());
-  remote(`setpriv --reuid=akhuzan-market --regid=akhuzan-market --clear-groups python3 - <<'PY'
-import sqlite3
-c = sqlite3.connect('/var/lib/akhuzan-market/akhuzan-market.db', timeout=10)
-a = ${JSON.stringify(addrs)}
-q = ','.join('?' * len(a))
-with c:
-    ids = [r[0] for r in c.execute(f'SELECT id FROM conversations WHERE lower(buyer) IN ({q}) OR lower(seller) IN ({q})', a + a)]
-    for i in ids:
-        c.execute('DELETE FROM messages WHERE conversation = ?', (i,))
-        c.execute('DELETE FROM conversations WHERE id = ?', (i,))
-    c.execute(f'DELETE FROM reports WHERE lower(reporter) IN ({q})', a)
-    c.execute('DELETE FROM agent_reviews WHERE key = ?', (${JSON.stringify(made.agentKey)},))
-PY`);
+  wipe();
   ok(true, '库里这次留下的会话、举报与审核结论一并删掉');
   console.log('\n正式服务器接口全检通过');
   code = 0;
 } catch (e) {
   console.error(e.message);
   for (const x of made.accounts) { try { await http('DELETE', '/api/me', { token: x.token }); } catch (e2) { } }
+  try { wipe(); } catch (e2) { console.error('清理没做完：', e2.message); }
 }
 process.exit(code);
