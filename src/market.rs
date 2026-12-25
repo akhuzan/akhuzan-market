@@ -1085,14 +1085,21 @@ async fn quotes(State(app): State<Arc<App>>, headers: HeaderMap, RawQuery(q): Ra
         j["confirmWindow"] = json!(l.confirm_window);
         j["expiry"] = json!(iso(l.expiry as i64));
         j["fund"] = json!(l.fund);
-        // A freight quote beside what the goods orders' own rates make it (spec §5.12).
+        // A freight quote beside what the goods orders' own rates make it (spec §5.13).
         j["agreed"] = match (v.ship["parcel"].as_str().and_then(|p| inside.get(p)), v.ship["weight"].as_u64()) {
             (Some(orders), Some(g)) => crate::parcels::agreed(state, orders, g as u32, &iso(v.time)[..10]),
             _ => Value::Null,
         };
         j["parcelOrders"] = json!(v.ship["parcel"].as_str().and_then(|p| inside.get(p)).map(Vec::len));
+        // A quote is for one order: once its case has opened there is nothing left to pay. One
+        // refunded leaves the quote open again.
+        let taken = state
+            .orders
+            .iter()
+            .find(|o| o.chain == v.chain && o.terms_hash == v.terms_hash && o.outcome != Some("refunded"));
+        j["order"] = json!(taken.map(|o| o.instance.clone()));
         // Payable while it is on sale, well formed and its seller is served.
-        j["payLink"] = if v.on_sale && v.result != "invalid" && v.result != "reject" && !v.stopped {
+        j["payLink"] = if taken.is_none() && v.on_sale && v.result != "invalid" && v.result != "reject" && !v.stopped {
             json!(l.pay_link())
         } else {
             Value::Null

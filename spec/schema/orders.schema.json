@@ -326,6 +326,75 @@
               },
               "dutyPaid": {
                 "type": "boolean"
+              },
+              "rate": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "additionalProperties": false,
+                "description": "The freight rate a goods quote promises: grams and USDC.",
+                "properties": {
+                  "channel": {
+                    "enum": [
+                      "post",
+                      "express",
+                      "line"
+                    ]
+                  },
+                  "first": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "firstPrice": {
+                    "type": "string",
+                    "pattern": "^(0|[1-9][0-9]{0,8})(\\.[0-9]{1,2})?$"
+                  },
+                  "step": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "stepPrice": {
+                    "type": "string",
+                    "pattern": "^(0|[1-9][0-9]{0,8})(\\.[0-9]{1,2})?$"
+                  },
+                  "volume": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "until": {
+                    "type": "string",
+                    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                  }
+                },
+                "required": [
+                  "channel",
+                  "first",
+                  "firstPrice",
+                  "step",
+                  "stepPrice",
+                  "volume",
+                  "until"
+                ]
+              },
+              "storage": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 7,
+                "maximum": 365,
+                "description": "Days of free storage from arrival in the warehouse."
+              },
+              "parcel": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^[0-9a-f]{20}$",
+                "description": "The parcel a freight quote sends."
               }
             },
             "required": [
@@ -333,7 +402,10 @@
               "stage",
               "freight",
               "weight",
-              "dutyPaid"
+              "dutyPaid",
+              "rate",
+              "storage",
+              "parcel"
             ]
           }
         },

@@ -740,13 +740,13 @@
       const Q = (k, ...v) => el('div', { class: 'q' }, el('span', {}, k), el('span', {}, v)), sh = q.ship, fr = !!sh && sh.stage === 'freight';
       /* 运费单与货款单里写的运价对照：高出的、运价已过期的都写明 */
       const ag = q.agreed, over = ag && !ag.expired ? A.bu.cents(q.price) - A.bu.cents(ag.price) : 0;
-      const why = A.locked() ? S.locked : q.payLink ? null : q.stopped ? G.quoteStopped : q.review.result === 'invalid' ? G.quoteBad : G.quoteOff;
+      const why = q.order ? null : A.locked() ? S.locked : q.payLink ? null : q.stopped ? G.quoteStopped : q.review.result === 'invalid' ? G.quoteBad : G.quoteOff;
       const buy = () => A.openPrompt('buy', { physical: true, id: q.item, link: q.payLink, price: q.price, chainId: q.chain, chainName: netName(q.chain), guild: LANG === 'en' ? A.CAT.guild.nameEn : A.CAT.guild.name }, { title: S.payTitle, refund: true });
       const pay = !q.payLink || mineAs !== 'buyer' || A.locked() ? null : [
         isIOS ? el('button', { type: 'button', class: 'btn primary', onclick: buy }, S.pay)
           : el('a', { class: 'btn primary', href: A.payHref(q.payLink, q.item), onclick: () => store.set('paying', { item: q.item, title: q.title, price: q.price, seller: q.seller }) }, S.pay),
         isIOS ? null : A.promptKey(buy)];
-      return el('div', { class: 'quote' + (q.payLink ? '' : ' off') },
+      return el('div', { class: 'quote' + (q.payLink || q.order ? '' : ' off') },
         el('h4', {}, q.title, el('span', { class: 'sctag sc-' + (q.ship ? 'abroad' : 'home') }, G.sc[q.ship ? 'abroad' : 'home']), q.ship ? el('span', { class: 'tag' }, G.stageShort[q.ship.stage]) : null, q.settling ? el('span', { class: 'tag settling' }, S.settling) : null),
         q.source ? el('div', { class: 'src' }, q.assurance === 'own' ? null : el('span', { class: 'asr inline asr-' + q.assurance }, S.src.asr[q.assurance]), el('a', { class: 'srclink', href: q.source.url, target: '_blank', rel: 'noopener noreferrer nofollow' }, `${A.platName(q.source.platform)}${S.sep}${A.hostOf(q.source.url)}`, icon('ext', 13))) : null,
         el('div', { class: 'two' }, q.source && q.source.price ? el('div', {}, el('span', {}, G.platPrice(A.platName(q.source.platform))), el('b', {}, num(q.source.price)), el('small', {}, LANG === 'en' ? 'CNY' : '元')) : null,
@@ -763,8 +763,9 @@
         el('div', { class: 'q' }, el('span', {}, S.deliver), el('span', {}, dur(q.deliveryWindow))),
         el('div', { class: 'q' }, el('span', {}, S.confirm), el('span', {}, dur(q.confirmWindow))),
         el('div', { class: 'q' }, el('span', {}, G.network), el('span', {}, netName(q.chain))),
-        sh && sh.stage === 'goods' ? el('p', { class: 'hint' }, U.freightPaid + ' ' + U.freeLate) : null,
-        why ? el('p', { class: 'hint warn' }, why) : null, pay ? el('div', { class: 'acts' }, pay) : null, pay ? A.bu.ethNote() : null);
+        sh && sh.stage === 'goods' ? el('p', { class: 'hint' }, U.freightPaid + (LANG === 'en' ? ' ' : '') + U.freeLate) : null,
+        why ? el('p', { class: 'hint warn' }, why) : null, q.order ? el('div', { class: 'acts' }, el('span', { class: 'tag ok' }, icon('check', 13), U.paid), el('a', { class: 'btn sm', href: mineAs === 'buyer' ? 'orders.html' : 'seller-orders.html' }, U.seeOrder)) : null,
+        pay ? el('div', { class: 'acts' }, pay) : null, pay ? A.bu.ethNote() : null);
     }
     let quoteWatch = null;
     async function loadList() { try { convs = (await A.api('GET', '/conversations')).filter(c => c.role === mineAs); drawList(); A.paintUnread(); } catch (e) { if (!convs.length) listEl.replaceChildren(emptyState(S.netErr)); } }
@@ -797,7 +798,7 @@
       /* 代购请求的会话：链上读到的报价列在消息下面，每两秒跟一次；代购这边有「报价」键 */
       const asked = thread.request ? (thread.messages.find(m => m.request) || {}).request : null;
       const quotesEl = thread.request ? el('div', { class: 'quotes' }, mineAs === 'buyer' ? el('p', { class: 'hint center' }, G.noQuote) : null) : null;
-      if (thread.request) quoteWatch = A.watch(() => '/quotes?ref=' + thread.request, d => { const stick = log.scrollHeight - log.scrollTop - log.clientHeight < 80; quotesEl.replaceChildren(d.quotes.length ? d.quotes.map(quoteCard) : mineAs === 'buyer' ? el('p', { class: 'hint center' }, G.noQuote) : null); if (stick) log.scrollTop = log.scrollHeight; }, 2000);
+      if (thread.request) quoteWatch = A.watch(() => '/quotes?ref=' + thread.request, d => { const stick = log.scrollHeight - log.scrollTop - log.clientHeight < 80; quotesEl.replaceChildren(...(d.quotes.length ? d.quotes.slice().reverse().map(quoteCard) : mineAs === 'buyer' ? [el('p', { class: 'hint center' }, G.noQuote)] : [])); if (stick) log.scrollTop = log.scrollHeight; }, 2000);
       if (quotesEl) log.append(quotesEl);
       /* 导出为证据：整段会话，带本站签名。代购请求的订单由服务器按报价放进去；商品会话列出这件商品上自己这边的订单，勾选的标进记录 */
       const exportConv = async () => {
@@ -1800,7 +1801,7 @@
     [pw, ...dim].forEach(x => x.addEventListener('input', () => paintCharge(true)));
     const stageLab = el('label', { for: 'f-stage' }, AG.stageL), stageHint = el('p', { class: 'hint' }, AG.abroadSellHint);
     if (abroad) $('#f-source').append(el('div', { id: 'fw-abroad', class: 'srcmore' }, el('div', { class: 'lab' }, el('b', {}, AG.abroadT(A.ccName(abroad)))),
-      stageLab, stageSel, stageHint, el('div', { class: 'grid2' }, freightF, weightF), goodsF, parcelF, dutyF));
+      el('div', { class: 'field', id: 'fw-stage' }, stageLab, stageSel, stageHint), el('div', { class: 'grid2' }, freightF, weightF), goodsF, parcelF, dutyF));
     /* 代购（有来源链接，或寄往海外的运费单）不填交付方式与发货地：货从平台卖家或代购的仓库发出，这一栏换成代购类型。
        自有货源照旧：数字交付没有发货地，这一栏收起，标记块里也不写 ship-from */
     const buyKind = el('input', { class: 'inp', id: 'f-buykind', readonly: true, tabindex: -1 });
@@ -1809,7 +1810,7 @@
     const bought = () => kindSel.value === 'buy' || !!abroad;
     function syncFrom() {
       const b = bought();
-      howF.hidden = b; buyKindF.hidden = !b; if (b) $('#f-how').value = 'physical';
+      howF.hidden = b; buyKindF.hidden = !b || !!quoting; if (b) $('#f-how').value = 'physical';
       buyKind.value = abroad ? AG.sc.abroad + S.sep + AG.abroadT(A.ccName(abroad)) : AG.sc.home;
       $('#fw-from').hidden = b || $('#f-how').value === 'digital';
     }
@@ -1840,7 +1841,7 @@
     const applyCover = () => {
       const on = asked.filter((l, i) => chosen.has(i));
       srcIn.value = on.length ? on[0].url : ''; moreLinks = on.slice(1).map(l => l.url); readSource(); drawMore();
-      const nm = $('#f-name'), ds = $('#f-desc'), words = on.map(l => [A.platName(l.platform), BU.itemWords(l)].filter(Boolean).join(' '));
+      const nm = $('#f-name'), ds = $('#f-desc'), words = on.map(l => [A.platName(l.platform), l.spec, l.qty > 1 ? `× ${l.qty}` : null].filter(Boolean).join(' '));
       const name = words.join(LANG === 'en' ? '; ' : '；').slice(0, 60), desc = on.map(l => `${l.url}${BU.itemWords(l) ? '\n' + BU.itemWords(l) : ''}`).join('\n\n');
       if (!nm.value.trim() || nm.value === autoName) nm.value = autoName = name;
       if (!ds.value.trim() || ds.value === autoDesc) ds.value = autoDesc = desc;
@@ -1853,6 +1854,11 @@
       const mine = A.session.account && A.session.account.agent; if (mine) $$('input', proofBox).forEach(i => { i.checked = mine.proofs.includes(i.value); });
     }
     if (quoting) {
+      /* 这一页此刻是报价：标题照写，审核与上架两步、分期与限单都用不上；包含哪几件排在最前 */
+      $('.pagehead h1').textContent = parcel ? AG.stageShort.freight : S.ag.quote; $('.pagehead .steps').hidden = true;
+      const imgF = $('#f-img').closest('.field'); $('label', imgF).textContent += LANG === 'en' ? ' (optional)' : '（选填）';
+      if (parcel) { imgF.hidden = true; srcMore.before($('#fw-abroad')); } imgF.before($('#f-source'));
+      $('#f-phased').closest('.field').hidden = true; $('#f-limit').closest('.field').hidden = true;
       $('#f-limit').value = 1; $('#f-limit').disabled = true;
       $('#sellform').prepend(el('div', { class: 'bindrow quoting' }, el('div', {}, el('span', { class: 'tag ok' }, parcel ? U.quotingF : S.ag.quoting), el('small', {}, [abroad ? S.ag.abroadT(A.ccName(abroad)) : null, quoting.spec, quoting.city, quoting.note].filter(Boolean).join(S.sep))),
         el('button', { type: 'button', class: 'linkbtn', onclick: endQuote }, U.endF)));
@@ -1871,7 +1877,7 @@
       kindLab.hidden = kindSel.hidden = true; kindSel.value = fr ? 'own' : 'buy';
       srcMore.hidden = false; linkField.hidden = true; priceField.hidden = fr;
       freightF.hidden = weightF.hidden = st !== 'all'; dutyF.hidden = st === 'goods';
-      goodsF.hidden = stageHint.hidden = st !== 'goods'; parcelF.hidden = !fr; stageLab.hidden = stageSel.hidden = fr;
+      goodsF.hidden = stageHint.hidden = st !== 'goods'; parcelF.hidden = !fr; $('#fw-stage').hidden = fr;
       if (fr) { $('#f-cat').value = 'services/shipping'; paintCharge(true); $$('input', proofBox).forEach(i => { i.checked = i.value === 'waybill'; }); }
       syncFrom(); paintDel();
       $('#f-dd').value = { all: 45, goods: +storeIn.value + 60, freight: 45 }[st];

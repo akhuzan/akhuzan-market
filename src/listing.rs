@@ -91,7 +91,7 @@ pub struct Ship {
     pub rate: Option<Rate>,
     /// Days the goods are kept for free from the day they reach the agent's warehouse.
     pub storage: Option<u32>,
-    /// The parcel a freight quote is for (spec §5.12).
+    /// The parcel a freight quote is for (spec §5.13).
     pub parcel: Option<String>,
 }
 

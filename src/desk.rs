@@ -212,7 +212,7 @@ pub fn reply(c: &Connection, account: &str, quoted: &HashMap<&str, i64>, now: i6
         .iter()
         .filter_map(|(item, at, said)| {
             let quote = quoted.get(item.trim_start_matches("req:")).copied();
-            match said.into_iter().chain(quote.as_ref()).min() {
+            match said.iter().chain(quote.as_ref()).min() {
                 Some(t) => Some((t - at).max(0)),
                 None => (now - at >= 86_400).then_some(i64::MAX),
             }

@@ -55,7 +55,7 @@ A buyer can send a shop enquiries about an item. Messages are stored encrypted o
 
 ### Buying agents
 
-An account can declare that it buys on other platforms for buyers: for delivery inside China, across the border, or both; which platforms it takes, how it marks up, which proofs it hands over, and where it sends abroad. Once reviewed, the declaration enters the agent list, and each agent has a page of its own (`agent.html?a=<account>`) whose link is its declaration. A buyer sends item links to the agents they pick; an agent answers by publishing in Eravon a posting for that buyer alone (a quote), and the buyer sees the quote card in the conversation and pays from it. For delivery abroad a quote can be one price, or the goods first and the freight once they are packed and weighed. Quotes stay out of the public catalog. The operator can stop an address; the stop list is public in `data/stops.json`.
+An account can declare that it buys on other platforms for buyers: for delivery inside China, across the border, or both; which platforms it takes, how it marks up, which proofs it hands over, and where it sends abroad. Once reviewed, the declaration enters the agent list, and each agent has a page of its own (`agent.html?a=<account>`) whose link is its declaration. A buyer sends item links to the agents they pick; an agent answers by publishing in Eravon a posting for that buyer alone (a quote), and the buyer sees the quote card in the conversation and pays from it. A request gives the variant and quantity of each item, with screenshots where wanted, and the page estimates it by each agent’s markup and freight rates. For delivery abroad a quote can be one price; to send several items together, each has a goods quote, the buyer packs them into one parcel under “My parcels” once they are in the warehouse, and the agent quotes the freight at the rate the goods quotes state. Goods and freight are both released after delivery abroad. The agent reports each step, the buyer is notified and can open the tracking page; an agent also sets freight rates, restricted items and a pause. Quotes stay out of the public catalog. The operator can stop an address; the stop list is public in `data/stops.json`.
 
 ### Stock, quantity and opening
 
@@ -194,8 +194,8 @@ node tools/keys-test.mjs         # account keys, recovery words and the two pass
 python3 tools/e2e-fork.py        # the whole path on a local Sepolia fork (needs Foundry and node)
 # the sell page's waiting-and-checking panel, driven through the page (needs a local Chrome):
 python3 tools/e2e-fork.py --keep --no-revoke && node tools/e2e-publish-ui.mjs --work <the kept directory it prints>
-node tools/e2e-agent-ui.mjs --work <the same kept directory>   # buying agents, end to end
 node tools/e2e-login-ui.mjs      # signing in with an account made here (against a running server)
+node tools/e2e-buying-ui.mjs     # buying agents: item-by-item requests, quotes, progress, parcels and freight (starts its own simulated chain and server; needs cast)
 node tools/e2e-password-ui.mjs   # a user name and password for an Eravon or wallet account (starts its own server; --bin names the program)
 node tools/e2e-promote-ui.mjs    # help promote: linking an address, getting, moving and withdrawing the link
 node tools/e2e-account-ui.mjs    # notifications (browser push, Telegram), buyer pictures, agent tokens (starts its own sample server)

@@ -1,4 +1,4 @@
-//! What happens to a quote's goods between the case opening and the delivery (spec §5.12): the
+//! What happens to a quote's goods between the case opening and the delivery (spec §5.13): the
 //! steps the buying agent reports, and the parcels goods orders are packed into.
 //!
 //! A step is what the agent says, shown to the buyer as such: it moves no money, and in a
@@ -451,7 +451,8 @@ async fn buying(State(app): State<Arc<App>>, Actor(auth): Actor, headers: Header
         .await?;
     // Everything read from the chains' state, before the database is asked again.
     type Freight = BTreeMap<String, Vec<Value>>;
-    let (mut orders, freight): (Vec<(Asked, u64, String, Map<String, Value>)>, Freight) = on_chain(&app, |s, live| {
+    type Under = (Asked, u64, String, Map<String, Value>);
+    let (mut orders, freight): (Vec<Under>, Freight) = on_chain(&app, |s, live| {
         let mut by: HashMap<(u64, &str), (&PostingView, &Asked)> = HashMap::new();
         for v in &s.postings {
             let Some(a) = v.quote.as_deref().and_then(|n| convs.get(n)) else { continue };

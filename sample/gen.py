@@ -529,6 +529,18 @@ def main():
     # 小众搜罗两样都做；越洋代买只做跨境
     abroad(agents[-2], ['US', 'GB', 'DE', 'FR', 'AU', 'NZ', 'MY'], ['post', 'line'], '', '', True, 60)
     abroad(agents[-1], ['US', 'CA', 'GB', 'AU', 'DE', 'FR', 'JP'], ['express', 'line'], '', '', True, 45)
+    # 服务数字：加价、运费表、禁寄物品、回复时间
+    def rate(to, ch, first, fp, step, sp, vol, days):
+        return {'to': sorted(to), 'rate': {'channel': ch, 'first': first, 'firstPrice': fp, 'step': step, 'stepPrice': sp, 'volume': vol}, 'days': days}
+    FEES = [(600, '10'), (800, '20'), (1000, None), (1200, None), (1000, '15'), (900, '20')]
+    for (bps, least), a_ in zip(FEES, agents):
+        a_.update({'fee': {'bps': bps, 'min': least}, 'paused': False, 'rates': [], 'banned': [], 'reply': '6h'})
+    agents[0]['reply'] = agents[1]['reply'] = '1h'
+    agents[1]['rates'] = [rate(['JP', 'SG'], 'express', 500, '12', 500, '4.5', 6000, [4, 7]), rate(['US', 'CA', 'GB', 'AU', 'DE'], 'express', 500, '17', 500, '6.5', 5000, [6, 10]), rate(['US', 'GB', 'DE'], 'line', 1000, '15', 500, '4', None, [12, 20])]
+    agents[1]['banned'] = [{'to': [], 'text': '单独的锂电池与充电宝\n喷雾、香水与其他液体\n仿冒品牌的商品'}, {'to': ['AU'], 'text': '木制品、种子与未加工的食品'}]
+    agents[4]['rates'] = [rate(['US', 'GB', 'DE', 'FR', 'AU', 'NZ', 'MY'], 'post', 500, '9', 500, '4', None, [15, 30])]
+    agents[5]['rates'] = [rate(['US', 'CA', 'GB', 'AU', 'DE', 'FR', 'JP'], 'line', 1000, '14', 500, '4.5', 6000, [10, 18])]
+    agents[5]['banned'] = [{'to': [], 'text': '电池、液体与粉末\n肉制品与奶制品'}]
     for n_, a_ in enumerate(agents):
         a_['reviews'] = [{'order': addr(f'order:agent:{n_}'), 'chain': 8453, 'author': addr(f'buyer:agent:{n_}'), 'text': '链接发过去当天就报了价，京东下单的截图和运单号都在案内消息里，五天到。',
                           'at': '2026-12-06T10:00:00Z', 'amount': '283000000', 'images': [], 'l10n': {'en': {'text': 'Quoted the same day. The JD order screenshot and the tracking number came through the case messages; five days door to door.'}}}] if n_ == 1 else []

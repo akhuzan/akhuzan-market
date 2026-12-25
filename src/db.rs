@@ -409,7 +409,7 @@ CREATE TABLE account_buyers (
 ) WITHOUT ROWID;
 CREATE INDEX account_buyers_buyer ON account_buyers (buyer);
 "#,
-    // 17: an account's records (what it looked at, saved and follows; spec §5.12), one sealed
+    // 17: an account's records (what it looked at, saved and follows; spec §5.13), one sealed
     // row an account. Ranking reads them; they go when the account does.
     r#"
 CREATE TABLE records (
@@ -500,7 +500,7 @@ ALTER TABLE accounts ADD COLUMN no_password INTEGER NOT NULL DEFAULT 0;
 UPDATE accounts SET made = 1 WHERE address IN (SELECT address FROM vaults);
 "#,
     // 24: buying agents' service figures, private screenshots, the progress of quote orders and
-    // the parcels they are packed into (spec §5.4, §5.5, §5.12). A step's link, number and note
+    // the parcels they are packed into (spec §5.4, §5.5, §5.13). A step's link, number and note
     // are sealed like messages; a screenshot's bytes under its own id.
     r#"
 CREATE TABLE agent_terms (

@@ -3847,7 +3847,7 @@ async fn requests_abroad() {
     );
 }
 
-/// Goods bought abroad's way (spec §5.12): three goods orders, the steps the agent reports,
+/// Goods bought abroad's way (spec §5.13): three goods orders, the steps the agent reports,
 /// the parcel the buyer asks for, the freight quote checked against the promised rate, and
 /// the parcel's own steps. Beside it, what a request carries link by link, a request turned
 /// down, and an agent's service figures.
@@ -4197,6 +4197,8 @@ async fn parcels_and_progress() {
         under_way(buyer_token.clone()).await["orders"].as_array().is_some_and(|v| v.len() == 4)
     })
     .await;
+    let q = quote_of(fair.terms_hash.clone()).await.unwrap();
+    assert_eq!((q["order"].as_str(), q["payLink"].is_null()), (Some(at(7).as_str()), true), "paid once");
     let sent = step(
         7,
         "sent",

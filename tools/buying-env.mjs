@@ -82,10 +82,11 @@ function chain() {
 }
 
 export async function start({ port = 18760, bin = join(REPO, 'target/release/akhuzan-market'), log = false } = {}) {
-  const c = chain(), nodePort = port + 1, dir = mkdtempSync(join(tmpdir(), 'akhuzan-buying-'));
+  const out = {}, c = chain(), nodePort = port + 1, dir = mkdtempSync(join(tmpdir(), 'akhuzan-buying-'));
   const node = createServer((req, res) => {
     const h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'content-type': 'application/json' };
     if (req.method === 'OPTIONS') { res.writeHead(204, h); return res.end(); }
+    if (req.method === 'GET') { res.writeHead(200, h); return res.end(JSON.stringify(out.who || null)); } // --demo 的两个账号，页面的控制台里取来登录
     let b = ''; req.on('data', d => { b += d; }); req.on('end', () => { let v; try { v = JSON.parse(b); } catch (e) { res.writeHead(400, h); return res.end(); } res.writeHead(200, h); res.end(JSON.stringify(Array.isArray(v) ? v.map(c.rpc) : c.rpc(v))); });
   }).listen(nodePort, '127.0.0.1');
   mkdirSync(join(dir, 'data'), { mode: 0o700 });
@@ -97,7 +98,7 @@ export async function start({ port = 18760, bin = join(REPO, 'target/release/akh
   const stop = () => { srv.kill(); node.close(); node.closeAllConnections && node.closeAllConnections(); };
   for (let i = 0; ; i++) { try { if ((await fetch(site + '/api/config')).ok) break; } catch (e) { } if (i > 60 || srv.exitCode != null) { stop(); throw new Error('服务器没起来\n' + said); } await sleep(150); }
   const cli = (...a) => execFileSync(bin, ['--config', join(dir, 'config.toml'), ...a], { encoding: 'utf8' });
-  return { site, dir, chain: c, cli, stop, said: () => said };
+  return Object.assign(out, { site, dir, chain: c, cli, stop, seller: SELLER, said: () => said });
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -105,5 +106,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const env = await start({ port: +arg('--port', 8758), bin: arg('--bin'), log: false });
   console.log(env.site, env.dir);
   process.on('SIGTERM', () => { env.stop(); process.exit(0); });
-  if (process.argv.includes('--demo')) { const { demo } = await import('./buying-demo.mjs'); console.log(JSON.stringify(await demo(env), null, 1)); }
+  if (process.argv.includes('--demo')) { const { demo } = await import('./buying-demo.mjs'); env.who = await demo(env); console.log('例子放好了'); }
 }

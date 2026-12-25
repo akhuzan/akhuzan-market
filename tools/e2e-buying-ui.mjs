@@ -7,7 +7,7 @@
 // 买家：两件商品的请求单（规格、数量、单价、截图）→ 估价与估运费 → 发出
 // 代购：一件一张货款单，运价从运费表带出 → 买家付款开案 → 更新进度到入库
 // 买家：我的包裹里勾两件申请合箱 → 代购开运费单（按约定运价算好）→ 付款 → 寄出、查物流、签收
-// 另有：不接这次请求、运费高于约定的拦下与标出、再买一次、手机宽度与英文
+// 另有：不接这次请求、运费高于约定的拦下与标出、付过的不能再付、再买一次、停用、手机宽度与英文
 import { spawn } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { inflateRawSync } from 'node:zlib';
@@ -81,6 +81,7 @@ try {
   await B.go('/'); await B.ev(`(() => { const i = document.querySelector('#dg input'); i.value = '【京东】https://item.jd.com/100012043978.html 降噪耳机'; document.querySelector('#dg form').requestSubmit(); })()`);
   await B.until('请求页', `!!document.querySelector('.reqitem')`);
   await B.ev(`(() => { const d = document.querySelector('.addlink'); d.open = true; d.querySelector('input').value = 'https://item.taobao.com/item.htm?id=7'; d.querySelector('form').requestSubmit(); })()`);
+  ok(!(await B.ev('location.href')).includes('jd.com'), '链接不进网址');
   await B.until('两件', `document.querySelectorAll('.reqitem').length === 2`);
   await B.set({ '#rq-spec-0': '黑色 256GB', '#rq-qty-0': '1', '#rq-price-0': '1000', '#rq-spec-1': '樱花款，大号', '#rq-qty-1': '2', '#rq-price-1': '89.5' });
   await B.has('#rq-sum', '商品合计约 1,179 元');
@@ -89,12 +90,12 @@ try {
   await B.has('#request .agest', '约 1,273.32 元'); await B.has('#request .agest', '约 21 USDC');
   await B.set({ '#rq-price-0': '2900' }); await B.has('#request .ag', '超出该代购每单上限'); await B.set({ '#rq-price-0': '1000' });
   await B.ev(`(async () => { const cv = document.createElement('canvas'); cv.width = 900; cv.height = 1400; const x = cv.getContext('2d'); x.fillStyle = '#e9f0ec'; x.fillRect(0, 0, 900, 1400); x.fillStyle = '#2c6a53'; x.font = '90px sans-serif'; x.fillText('SKU 256GB', 180, 700); const b = await new Promise(r => cv.toBlob(r, 'image/png')), dt = new DataTransfer(); dt.items.add(new File([b], 's.png', { type: 'image/png' })); const f = document.querySelector('.reqitem .addshot input'); f.files = dt.files; f.dispatchEvent(new Event('change')); })()`);
-  await B.until('截图缩略图', `document.querySelectorAll('.reqitem .shot img').length === 1`);
-  await B.click('#request .agwrap .bantag'); await B.has('.sheet', '禁寄物品 · 日本'); await B.has('.sheet', '单独的锂电池'); await B.shot('b1-ban'); await B.click('.sheet .x'); await B.until('弹层收起', `!document.querySelector('.mask')`);
+  await B.until('截图缩略图', `document.querySelectorAll('.reqitem .bshot img').length === 1`);
+  await B.click('#request .ag .bantag'); await B.has('.sheet', '禁寄物品 · 日本'); await B.has('.sheet', '单独的锂电池'); await B.shot('b1-ban'); await B.click('.sheet .x'); await B.until('弹层收起', `!document.querySelector('.mask')`);
   ok(!(await B.ev(`!!document.querySelector('#request .ag.on')`)), '点「禁寄」不会选中代购'); await B.click('#request .ag');
   await B.shot('b2-request'); await B.shot('b2-request', 375, 760);
   await B.set({ '#rq-qty-1': '0' }); await B.click('#request .btn.lg'); await B.has('#request .err.on', '数量无效'); await B.set({ '#rq-qty-1': '2' }); await B.click('#request .btn.lg');
-  await B.until('进入会话', `/messages\\.html#c=\\d+/.test(location.href)`); await B.has('#messages', '樱花款，大号 × 2'); await B.until('截图读得到', `!!document.querySelector('.reqcard .shot img[src^="blob:"]')`);
+  await B.until('进入会话', `/messages\\.html#c=\\d+/.test(location.href)`); await B.has('#messages', '樱花款，大号 × 2'); await B.until('截图读得到', `!!document.querySelector('.reqcard .bshot img[src^="blob:"]')`);
   const conv = +(await B.ev('location.hash')).match(/\d+/)[0], req = (await B.api('GET', '/conversations/' + conv)).body.messages[0].request; ok(!J(req).includes('1000"') && !J(req).includes('price'), '单价没有发出去');
   await B.shot('b3-conversation');
 
@@ -140,7 +141,7 @@ try {
   await B.ev(`localStorage.setItem('am.buyers', JSON.stringify(['0x${'b2'.repeat(20)}']))`);
   await B.go('/orders.html', `document.querySelectorAll('.otrack').length === 2`); await B.has('#orders', '去合箱'); await B.shot('b5-orders'); await B.shot('b5-orders', 375, 760);
   await B.go('/parcels.html', `document.querySelectorAll('[data-pick]').length === 2`); await B.has('#p-ready', '免费仓储剩 30 天');
-  await B.ev(`document.querySelectorAll('[data-pick]').forEach(x => x.click())`); await B.has('#p-ready .pfoot', '已选 2 件 · 1.42 kg'); await B.has('#p-ready .pfoot', '约 21 USDC'); await B.shot('b6-ready'); await B.shot('b6-ready', 375, 760);
+  await B.ev(`document.querySelectorAll('[data-pick]').forEach(x => x.click())`); await B.has('#p-ready .bfoot', '已选 2 件 · 1.42 kg'); await B.has('#p-ready .bfoot', '约 21 USDC'); await B.shot('b6-ready'); await B.shot('b6-ready', 375, 760);
   await B.press('#p-ready .btn', '申请合箱寄出'); await B.has('#p-parcels', '等待代购报运费');
 
   step('代购：开运费单，按约定运价算好；高于约定的不让发');
@@ -156,11 +157,14 @@ try {
   step('寄出：一次更新，箱里两张单一起走；查物流、清关、签收');
   const fo = env.chain.open(f); await A.go('/seller-parcels.html', `!!document.querySelector('[data-upd="${fo}"]')`);
   await upd(fo, { '#pg-link': 'https://t.17track.net/zh-cn#nums=EA123456789CN', '#pg-num': 'EA123456789CN' }); await A.has('#p-parcels', 'EA123456789CN');
-  await B.go('/parcels.html', `!!document.querySelector('#p-parcels .track .ship a')`); ok((await B.ev(`document.querySelector('#p-parcels .track .ship a').href`)).startsWith('https://t.17track.net/'), '查物流的链接'); await B.shot('b8-sent'); await B.shot('b8-sent', 375, 760);
+  await B.go('/parcels.html', `!!document.querySelector('#p-parcels .btrack .ship a')`); ok((await B.ev(`document.querySelector('#p-parcels .btrack .ship a').href`)).startsWith('https://t.17track.net/'), '查物流的链接'); await B.shot('b8-sent'); await B.shot('b8-sent', 375, 760);
   await B.go('/orders.html', `document.querySelectorAll('.otrack').length === 3`); ok((await B.ev(`[...document.querySelectorAll('.otrack .cur')].map(x => x.innerText.trim()).join()`)) === '已寄出,已寄出,已寄出', '两张货款单与运费单都是「已寄出」');
   await upd(fo, {}); await upd(fo, {}); await B.go('/parcels.html', `/已签收/.test((document.querySelector('#p-parcels .cur') || {}).innerText || '')`);
   for (const o of [...orders, f]) env.chain.close(o === f ? fo : o.order, o.amount); await B.has('#parcels .past summary', '已结案 1', 25);
 
+  step('付过的报价不能再付');
+  await B.go('/messages.html#c=' + conv); await B.until('付过的写明已开案', `[...document.querySelectorAll('.quote')].filter(q => q.innerText.includes('已付款 · 已开案')).length === 3`, 20); ok(await B.ev(`!document.querySelector('.quote a.btn.primary') && [...document.querySelectorAll('.quote')].at(-1).innerText.includes('已付款')`), '没有付款键了：付过的写明，被新版替下的运费单已失效；最新的排在最下面');
+  ok(!env.cli('review', 'list', '--status', 'pending').includes('京东'), '报价不进待审清单');
   step('再买一次：带着原来的商品、规格、数量、收货地与代购');
   await B.go('/orders.html', `!!document.querySelector('[data-again="${orders[1].order}"]')`); await B.click(`[data-again="${orders[1].order}"]`); await B.until('请求页', `!!document.querySelector('#rq-spec-0') && !!document.querySelector('#request .ag.on')`);
   ok((await B.ev(`[document.querySelectorAll('.reqitem').length, document.getElementById('rq-spec-0').value, document.getElementById('rq-qty-0').value, document.getElementById('rq-dest').value].join('|')`)) === '1|樱花款，大号|2|JP', '只带这一张单的商品');
@@ -168,6 +172,8 @@ try {
   step('英文与代购页');
   await B.go('/en/parcels.html', `!!document.querySelector('.optabs')`); await B.has('#parcels', 'Closed 1'); await B.go('/en/agent.html?a=' + agent, `!!document.querySelector('.svc')`); await B.has('#agentpage', '8% markup, at least ¥20 an order'); await B.has('#agentpage', 'first 0.5 kg 12 USDC'); await B.shot('b9-agent-en'); await B.go('/agent.html?a=' + agent, `!!document.querySelector('.svc')`); await B.shot('b9-agent', 375, 760);
   await B.go('/start.html', `!!document.querySelector('.guide')`); await B.has('main', '准备 USDC 与少量 ETH');
+  step('停掉卖家地址：报价不能再付，名单里没有了');
+  env.cli('stop', 'add', SELLER, '--note', '验收'); await B.go('/messages.html#c=' + conv); await B.has('.quotes', '该代购已停用 · 不能付款', 30); await B.go('/agents.html', `!!document.querySelector('#agentspage .empty')`); ok(true, '停用生效');
   ok(!A.errs.length && !B.errs.length, '页面没有报错 ' + J([A.errs, B.errs]));
   console.log('\n代购链路全检通过'); code = 0;
 } catch (e) { console.error(String(e && e.stack || e)); } finally { chrome.kill(); env.stop(); process.exit(code); }

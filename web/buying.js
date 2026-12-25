@@ -24,7 +24,7 @@
     ready: 'In the warehouse', readyHintB: 'Tick what should go together and ask the agent to send it.', free: n => `${n} days of free storage left`, freeEnd: 'Free storage has ended', freeLate: 'Goods whose freight stays unpaid after free storage count as delivered.', pickSum: (n, w) => `${n} selected · ${kg(w)}`, ask: n => n > 1 ? 'Pack and send' : 'Send', askS: n => n > 1 ? 'Pack and quote freight' : 'Quote freight', pickNone: 'Nothing selected', asked: 'Request sent', none: 'No parcels yet', noneSubB: 'Goods bought for sending abroad appear here once they reach the agent’s warehouse.', noneSubS: 'Goods orders appear here once they reach your warehouse.',
     way: 'Being bought', wayS: 'To be stored', inParcel: 'Parcels', pst: { quote: 'Waiting for the freight quote', pay: 'Freight to be paid', send: 'Waiting to be sent' }, pstS: { quote: 'Freight to be quoted', pay: 'Waiting for the buyer to pay', send: 'To be sent' }, toPay: 'View freight quote', quoteF: 'Quote freight', cancel: 'Undo packing', cancelled: 'Packing undone', count: n => `${n} order${n === 1 ? '' : 's'}`, done: 'Closed', dest: c => `To ${c}`, deliverBy: 'Deliver by',
     again: 'Buy again', goPack: 'Pack and send',
-    release: 'Released', releaseV: 'after delivery abroad', rateK: 'Freight rate', untilK: 'Rate valid until', storeK: 'Free storage', storeV: n => `${n} days from arrival in the warehouse`, packK: 'Parcel', agreedK: 'By the agreed rate', agreedOk: 'as agreed', agreedOver: d => `${d} USDC above`, agreedOff: 'the rate has expired', freightPaid: 'The freight is paid separately after packing, at the rate above.',
+    paid: 'Paid · case open', seeOrder: 'View order', release: 'Released', releaseV: 'after delivery abroad', rateK: 'Freight rate', untilK: 'Rate valid until', storeK: 'Free storage', storeV: n => `${n} days from arrival in the warehouse`, packK: 'Parcel', agreedK: 'By the agreed rate', agreedOk: 'as agreed', agreedOver: d => `${d} USDC above`, agreedOff: 'the rate has expired', freightPaid: 'The freight is paid separately after packing, at the rate above.',
     ethHint: 'Network fees are paid in ETH.', ethHow: 'How to get some', ethT: 'ETH for network fees', eth: ['Keep a little ETH on the network you pay on, at the same address as your USDC. Current fees are listed on the Fees page.', 'From an exchange: withdraw ETH on the same network to the address shown under Receive in Eravon.', 'With USDC only: use Swap in the Eravon wallet to change some USDC into ETH. On Ethereum and Base, turn on Gas-free when you have no ETH.'], ethFees: 'View fees',
     taking: 'Taking requests', feeL: 'Markup', feePct: 'Share of the listed price', feeMinL: 'At least, per order (optional)', yuan: 'CNY', ruleOpt: 'More on the markup (optional)', eFee: 'The markup is invalid. Please enter 0 to 100 percent.', eMin: 'The least amount is invalid. Please enter yuan with at most two decimals.', eFeeNone: 'No markup given. Please fill in the share or the description.',
     ratesT: 'Freight rates', ratesHint: 'Shown at once, no review. Freight quotes are filled in from here.', addRate: 'Add a rate', editRate: 'Freight rate', toL: 'Destinations', chL: 'Channel', firstL: 'First weight (kg)', firstPL: 'First weight price', stepL2: 'Each further (kg)', stepPL: 'Each further price', volL: 'Volumetric divisor (optional)', volPh: '6000', daysL: 'Days in transit (optional)', daysTo: 'to', eTo: 'No destination chosen. Please choose at least 1.', eRate: 'The rate is incomplete. Please enter weights in kilograms and prices in USDC with at most two decimals.', eVol: 'The volumetric divisor is invalid. Please enter 1000 to 20000.', eDays: 'The days are invalid. Please enter 1 to 120, the smaller first.', eTwice: 'A destination already has a rate for this channel. Please edit that one.', noRates: 'No freight rates yet',
@@ -53,7 +53,7 @@
     ready: '已入库', readyHintB: '勾选要一起寄的商品，申请合箱寄出。', free: n => `免费仓储剩 ${n} 天`, freeEnd: '免费仓储已到期', freeLate: '运费单逾免费仓储期未付款的，按入库视为交付。', pickSum: (n, w) => `已选 ${n} 件 · ${kg(w)}`, ask: n => n > 1 ? '申请合箱寄出' : '申请寄出', askS: n => n > 1 ? '合箱并开运费单' : '开运费单', pickNone: '尚未选择', asked: '已发送申请', none: '暂无包裹', noneSubB: '寄往海外的代购商品到达代购仓库后，显示在此处。', noneSubS: '寄往海外的货款单入库后，显示在此处。',
     way: '采购中', wayS: '待入库', inParcel: '包裹', pst: { quote: '等待代购报运费', pay: '待付运费', send: '等待寄出' }, pstS: { quote: '待开运费单', pay: '等待买家付运费', send: '待寄出' }, toPay: '查看运费单', quoteF: '开运费单', cancel: '取消合箱', cancelled: '已取消', count: n => `${n} 单`, done: '已结案', dest: c => `寄往${c}`, deliverBy: '交付截止',
     again: '再买一次', goPack: '去合箱',
-    release: '放款', releaseV: '海外签收后', rateK: '运价', untilK: '运价有效至', storeK: '免费仓储', storeV: n => `自入库起 ${n} 天`, packK: '合箱', agreedK: '按约定运价', agreedOk: '与约定一致', agreedOver: d => `高出 ${d} USDC`, agreedOff: '约定运价已过期', freightPaid: '国际运费在合箱称重后按上述运价另付。',
+    paid: '已付款 · 已开案', seeOrder: '查看订单', release: '放款', releaseV: '海外签收后', rateK: '运价', untilK: '运价有效至', storeK: '免费仓储', storeV: n => `自入库起 ${n} 天`, packK: '合箱', agreedK: '按约定运价', agreedOk: '与约定一致', agreedOver: d => `高出 ${d} USDC`, agreedOff: '约定运价已过期', freightPaid: '国际运费在合箱称重后按上述运价另付。',
     ethHint: '链上手续费以 ETH 支付。', ethHow: '如何准备', ethT: '准备 ETH 手续费', eth: ['在付款的网络上留少量 ETH，与 USDC 放在同一地址。当前手续费见「费用」页。', '从交易所提取：网络选择与 USDC 相同的一种，地址填写 Eravon 中「收款」显示的地址。', '只有 USDC：在 Eravon 钱包的「兑换」中把少量 USDC 换成 ETH。在以太坊主网与 Base 上没有 ETH 时，可打开「免 Gas」。'], ethFees: '查看费用',
     taking: '接单中', feeL: '加价', feePct: '标价的百分比', feeMinL: '每单至少（选填）', yuan: '元', ruleOpt: '加价补充说明（选填）', eFee: '加价比例无效。请填写 0 至 100 的数值。', eMin: '最低加价无效。请填写以元计、至多两位小数的金额。', eFeeNone: '尚未填写加价。请填写百分比或补充说明。',
     ratesT: '运费表', ratesHint: '保存后立即显示，无需审核。开运费单时自动带出。', addRate: '添加运价', editRate: '运价', toL: '目的地', chL: '渠道', firstL: '首重（千克）', firstPL: '首重价格', stepL2: '续重每（千克）', stepPL: '续重价格', volL: '体积重除数（选填）', volPh: '6000', daysL: '时效（天，选填）', daysTo: '至', eTo: '尚未选择目的地。请至少选择 1 个。', eRate: '运价不完整。请以千克填写重量，以 USDC 填写价格，价格至多两位小数。', eVol: '体积重除数无效。请填写 1000 至 20000。', eDays: '时效无效。请填写 1 至 120 天，由小到大。', eTwice: '有目的地在该渠道已有运价。请直接编辑那一条。', noRates: '暂无运价',
@@ -106,7 +106,7 @@
   }
   const look = src => sheetOf(T.shotAlt, el('img', { class: 'bigshot', src, alt: T.shotAlt }));
   function shotThumb(id) {
-    const im = el('img', { alt: T.shotAlt }), b = el('button', { type: 'button', class: 'shot', 'aria-label': T.shotAlt, disabled: true }, im);
+    const im = el('img', { alt: T.shotAlt }), b = el('button', { type: 'button', class: 'bshot', 'aria-label': T.shotAlt, disabled: true }, im);
     shotUrl(id).then(u => { im.src = u; b.disabled = false; b.onclick = () => look(u); }, () => { shotUrls.delete(id); b.classList.add('gone'); });
     return b;
   }
@@ -116,7 +116,7 @@
   const itemWords = l => [l.spec, l.qty ? `× ${l.qty}` : null].filter(Boolean).join(' ');
   const reqItems = r => reqLinks(r).map(l => el('div', { class: 'ritem' },
     el('div', { class: 'rl' }, el('span', { class: 'plattag' }, A.platName(l.platform)), el('a', { class: 'mono', href: l.url, target: '_blank', rel: 'noopener noreferrer nofollow' }, l.url)),
-    itemWords(l) ? el('p', {}, itemWords(l)) : null, (l.shots || []).length ? el('div', { class: 'shots' }, l.shots.map(shotThumb)) : null));
+    itemWords(l) ? el('p', {}, itemWords(l)) : null, (l.shots || []).length ? el('div', { class: 'bshots' }, l.shots.map(shotThumb)) : null));
 
   /* ---------- 代购请求页：每件商品一格（链接、规格、数量、单价、截图），收货地，选代购 ---------- */
   async function pageRequest() {
@@ -166,8 +166,8 @@
       sendBtn.textContent = G.send(picked.size);
       const toggle = a => { err.classList.remove('on'); if (picked.has(a)) picked.delete(a); else if (picked.size >= 5) return fail_(G.pickMax); else picked.add(a); drawPick(); };
       pickHost.replaceChildren(...[A.rulesNote(list.hidden || 0, true)].filter(Boolean), ...[].concat(list.length ? list.map(ag => {
-        const e = estimate(ag), card = A.agentCard(ag, { on: picked.has(ag.account), est: e, attrs: { 'aria-pressed': picked.has(ag.account) }, onclick: () => toggle(ag.account) });
-        return el('div', { class: 'agwrap' }, card, banTag(ag, c));
+        /* 卡片里还有「禁寄」一枚键，所以整张卡用 role=button，键盘的回车与空格同点击 */
+        return A.agentCard(ag, { tag: 'div', on: picked.has(ag.account), est: estimate(ag), dest: banTag(ag, c), attrs: { role: 'button', tabindex: 0, 'aria-pressed': picked.has(ag.account), onkeydown: e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggle(ag.account); } } }, onclick: () => toggle(ag.account) });
       }) : el('div', { class: 'empty-s' }, c === 'CN' ? G.noneFor(names) : G.noneForDest(names, A.ccName(c)))));
     }
     async function addPics(l, files) {
@@ -213,7 +213,7 @@
           f(T.spec, el('input', { class: 'inp', id: 'rq-spec-' + k, maxlength: 200, placeholder: T.specPh, value: l.spec || '', oninput: e => { l.spec = e.target.value; save(); } }), 'wide'),
           f(T.qty, el('input', { class: 'inp', id: 'rq-qty-' + k, inputmode: 'numeric', maxlength: 3, value: l.qty == null ? '1' : l.qty, oninput: e => { l.qty = e.target.value.trim(); save(); drawPick(); } })),
           f(T.price, el('input', { class: 'inp', id: 'rq-price-' + k, inputmode: 'decimal', placeholder: '1899', value: l.price || '', oninput: e => { l.price = e.target.value.trim().replace(/[,，\s]/g, ''); save(); drawPick(); } }))),
-        el('div', { class: 'shots' }, shots.map((p, x) => el('span', { class: 'shotw' }, el('button', { type: 'button', class: 'shot', 'aria-label': T.shotAlt, onclick: () => look(p.url) }, el('img', { src: p.url, alt: T.shotAlt })), el('button', { type: 'button', class: 'rm', 'aria-label': S.remove, html: ICON.x, onclick: () => { shots.splice(x, 1); draw(); } }))),
+        el('div', { class: 'bshots' }, shots.map((p, x) => el('span', { class: 'shotw' }, el('button', { type: 'button', class: 'bshot', 'aria-label': T.shotAlt, onclick: () => look(p.url) }, el('img', { src: p.url, alt: T.shotAlt })), el('button', { type: 'button', class: 'rm', 'aria-label': S.remove, html: ICON.x, onclick: () => { shots.splice(x, 1); draw(); } }))),
           shots.length < 3 ? el('label', { class: 'linkbtn addshot' }, file, icon('plus', 13), T.shot) : null));
     }
     function draw() {
@@ -230,7 +230,7 @@
         el('div', { class: 'pagehead' }, el('h1', {}, G.reqT)),
         el('div', { class: 'reqpage' },
           el('div', { class: 'form inline' },
-            el('div', { class: 'lab' }, el('b', {}, T.item), sumEl), el('div', { class: 'links' }, req.links.map(itemBox)), el('p', { class: 'hint' }, T.priceNote + ' ' + T.shotNote), add,
+            el('div', { class: 'lab' }, el('b', {}, T.item), sumEl), el('div', { class: 'links' }, req.links.map(itemBox)), el('p', { class: 'hint' }, T.priceNote + (EN ? ' ' : '') + T.shotNote), add,
             el('label', { for: 'rq-dest' }, G.destL), dest, destHint, weightF,
             el('label', { for: 'rq-city' }, G.city), city, el('label', { for: 'rq-note' }, G.note), note,
             err, el('div', { class: 'acts' }, sendBtn)),
@@ -286,7 +286,7 @@
   function track(o, d) {
     const steps = stepsOf(o, d), all = KIND[o.kind], at = new Map(steps.map(s => [s.step, s])), last = lastStep(steps), li = last ? all.indexOf(last.step) : -1;
     const from = [...steps].reverse().find(s => s.link || s.number);
-    return el('div', { class: 'track', role: 'group', 'aria-label': last ? T.step[last.step] : T.noStep, title: T.byAgent },
+    return el('div', { class: 'btrack', role: 'group', 'aria-label': last ? T.step[last.step] : T.noStep, title: T.byAgent },
       el('ol', {}, all.map((s, i) => el('li', { class: (i <= li ? 'on' : '') + (i === li ? ' cur' : ''), title: at.has(s) ? fmtTime(at.get(s).at) : null }, el('i', {}), el('span', {}, T.step[s])))),
       el('div', { class: 'tl' }, el('span', {}, last ? [fmtTime(last.at), last.weight ? kg(last.weight) : null, last.note].filter(Boolean).join(S.sep) : T.noStep),
         from ? el('span', { class: 'ship' }, from.number ? el('button', { type: 'button', class: 'linkbtn mono', title: S.copy, onclick: () => copyText(from.number).then(ok => ok && toast(S.copied)) }, from.number) : null,
@@ -372,11 +372,11 @@
     const left = (o, d) => Math.ceil((Date.parse(o.storedUntil) - Date.parse(d.now)) / 864e5);
     const freeTag = (o, d) => { if (!o.storedUntil) return null; const n = left(o, d); return el('span', { class: 'tag ' + (n <= 0 ? 'warm' : n <= 5 ? 'warn' : '') }, n <= 0 ? T.freeEnd : T.free(n)); };
     const updBtn = (o, d, cls) => sell && o.status !== 'closed' ? el('button', { type: 'button', class: 'btn sm ' + (cls || ''), 'data-upd': o.order, onclick: () => openUpdate(o, d, again) }, T.upd) : null;
-    const goods = o => el('div', { class: 'pgoods' }, el('b', {}, o.title), el('span', { class: 'faint' }, [`${num(o.price)} USDC`, (o.steps.find(s => s.step === 'stored') || {}).weight ? kg(o.steps.find(s => s.step === 'stored').weight) : null].filter(Boolean).join(S.sep)));
+    const goods = o => el('div', { class: 'bgoods' }, el('b', {}, o.title), el('span', { class: 'faint' }, [`${num(o.price)} USDC`, (o.steps.find(s => s.step === 'stored') || {}).weight ? kg(o.steps.find(s => s.step === 'stored').weight) : null].filter(Boolean).join(S.sep)));
     /* 在库、还没装箱的货款单：按对方与目的地分组，勾选后一起寄 */
     function readyGroup(list, d) {
       const peer = list[0].peer, cc = list[0].ship.to, ag = sell ? null : (A.AGENTS || []).find(x => x.account === peer.address);
-      const foot = el('div', { class: 'pfoot' });
+      const foot = el('div', { class: 'bfoot' });
       const paint = () => {
         const sel = list.filter(o => picked.has(keyOf(o))), w = sel.reduce((a, o) => a + ((o.steps.find(s => s.step === 'stored') || {}).weight || 0), 0);
         const est = sel.length ? Math.max(...sel.map(o => cost(o.ship.rate, w))) : 0;
@@ -393,9 +393,9 @@
         foot.replaceChildren(el('span', {}, sel.length ? T.pickSum(sel.length, w) + S.sep + T.estFreight + ' ' + T.aboutU(usdc(est)) : T.pickNone), go);
       };
       paint();
-      return el('article', { class: 'pcard' },
+      return el('article', { class: 'bparcel' },
         el('header', {}, avatarOf(prof(peer)), el('b', {}, prof(peer).nickname), el('span', { class: 'pdest' }, T.dest(A.ccName(cc)), banTag(ag, cc))),
-        el('div', { class: 'plist' }, list.map(o => el('label', { class: 'prow' }, el('input', { type: 'checkbox', checked: picked.has(keyOf(o)), 'data-pick': o.order, onchange: e => { if (e.target.checked) picked.add(keyOf(o)); else picked.delete(keyOf(o)); paint(); } }), goods(o), el('span', { class: 'pr' }, freeTag(o, d), updBtn(o, d, 'ghost'))))),
+        el('div', { class: 'blist' }, list.map(o => el('label', { class: 'bitem' }, el('input', { type: 'checkbox', checked: picked.has(keyOf(o)), 'data-pick': o.order, onchange: e => { if (e.target.checked) picked.add(keyOf(o)); else picked.delete(keyOf(o)); paint(); } }), goods(o), el('span', { class: 'bright' }, freeTag(o, d), updBtn(o, d, 'ghost'))))),
         list.some(o => o.storedUntil && left(o, d) <= 5) ? el('p', { class: 'hint pad' }, T.freeLate) : null, foot);
     }
     const prof = p => ({ address: p.address, nickname: p.nickname || short(p.address), avatar: p.avatar ? ROOT + p.avatar.replace(/^\//, '') : null });
@@ -405,14 +405,14 @@
       const cancel = !f && !live ? el('button', { type: 'button', class: 'btn sm ghost', onclick: async e => { e.currentTarget.disabled = true; try { await api('DELETE', '/parcels/' + p.number); toast(T.cancelled); } catch (x) { toast(S.netErr); } again(); } }, T.cancel) : null;
       const act = f ? updBtn(f, d, 'primary') : sell ? (live ? null : el('button', { type: 'button', class: 'btn primary sm', 'data-freight': p.number, onclick: () => quoteFreight(p, d) }, T.quoteF))
         : live ? el('a', { class: 'btn primary sm', href: 'messages.html#c=' + p.conversation }, T.toPay) : null;
-      return el('article', { class: 'pcard', 'data-parcel': p.number },
+      return el('article', { class: 'bparcel', 'data-parcel': p.number },
         el('header', {}, avatarOf(prof(p.peer)), el('b', {}, prof(p.peer).nickname), el('span', { class: 'pdest' }, T.dest(A.ccName(p.country)) + S.sep + T.count(p.orders.length)), st ? el('span', { class: 'ost' + (st === 'pay' || (sell && st !== 'pay') ? ' st-delivered' : '') }, (sell ? T.pstS : T.pst)[st]) : null),
         f ? el('div', { class: 'pad' }, track(f, d)) : null,
-        el('div', { class: 'plist' }, inside.map(o => el('div', { class: 'prow plain' }, goods(o), el('span', { class: 'pr' }, f ? null : freeTag(o, d))))),
-        cancel || act ? el('div', { class: 'pfoot' }, cancel || el('span'), act) : null);
+        el('div', { class: 'blist' }, inside.map(o => el('div', { class: 'bitem plain' }, goods(o), el('span', { class: 'bright' }, f ? null : freeTag(o, d))))),
+        cancel || act ? el('div', { class: 'bfoot' }, cancel || el('span'), act) : null);
     }
-    const wayCard = (o, d) => el('article', { class: 'pcard' }, el('header', {}, avatarOf(prof(o.peer)), el('b', {}, prof(o.peer).nickname), el('span', { class: 'pdest' }, T.dest(A.ccName(o.ship.to)))),
-      el('div', { class: 'plist' }, el('div', { class: 'prow plain' }, goods(o), el('span', { class: 'pr' }, updBtn(o, d)))), el('div', { class: 'pad' }, track(o, d)));
+    const wayCard = (o, d) => el('article', { class: 'bparcel' }, el('header', {}, avatarOf(prof(o.peer)), el('b', {}, prof(o.peer).nickname), el('span', { class: 'pdest' }, T.dest(A.ccName(o.ship.to)))),
+      el('div', { class: 'blist' }, el('div', { class: 'bitem plain' }, goods(o), el('span', { class: 'bright' }, updBtn(o, d)))), el('div', { class: 'pad' }, track(o, d)));
     let drawn = '';
     function draw(d) {
       const same = JSON.stringify([d.orders, d.parcels, !!A.AGENTS]); if (same === drawn) return; drawn = same;
