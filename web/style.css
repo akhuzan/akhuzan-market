@@ -1794,6 +1794,7 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 .payslot:has(.rlink) .paylink{min-width:220px}
 .bpay:has(.rlink){flex-wrap:wrap;gap:8px}
 .bpay .rlink{flex:1 0 100%}
+@media (max-width:420px){.buybar{gap:8px}.buybar .pk.lg:not(.icon-only){padding:0 14px}.buybar .pk.lg:not(.icon-only) span:not(.ic){display:none}.buybar .paylink{min-width:0;padding:0 14px}}
 .buybar:has(.rlink){flex-wrap:wrap}
 .buybar .btn.rlink{flex:1 0 100%;max-width:none;order:9;height:40px}
 .rlpair{display:inline-flex;gap:10px;margin-left:auto}
