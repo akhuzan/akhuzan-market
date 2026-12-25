@@ -65,85 +65,11 @@
     box.replaceChildren(
       el('div', { class: 'crumb' }, el('a', { href: 'agents.html' }, G.listT), el('span', { class: 'sep' }, '/'), el('span', {}, A.agentName(ag))),
       el('div', { class: 'agentpage' },
-        A.pasteBox(go, false, G.askAgent), err,
+        ag.paused ? null : A.pasteBox(go, false, G.askAgent), err,
         A.agentView(ag),
         el('div', { class: 'agshare' }, A.copyAgentLink(ag), blockBtn),
         blockNote,
         rv.length ? el('section', { class: 'sec', id: 'reviews' }, el('h2', {}, G.agentRv), el('div', { class: 'box' }, rv.slice().reverse().map(r => reviewRow(r)))) : null));
-  }
-
-  /* ---------- 代购请求：链接、规格、收货城市，选一位或几位接这个平台的代购 ---------- */
-  async function pageRequest() {
-    const box = $('#request'), G = S.ag;
-    try { await A.loadCatalog(); } catch (e) { return fail(box); }
-    await A.loadAgents();
-    /* 请求在这个标签页里记着：链接（至多 10 条）、收货地、点名的代购。从首页粘贴过来的是一条链接 */
-    let req = A.pastedReq();
-    if (req && req.link && !req.links) req = { links: [{ link: req.link, platform: req.platform }], country: req.country, to: req.to };
-    const keep = r => { req = r; try { sessionStorage.setItem('am.req', JSON.stringify(r || null)); } catch (e) { } };
-    const picked = new Set(req && req.to ? [req.to] : []);
-    const spec = el('input', { class: 'inp', id: 'rq-spec', maxlength: 200, placeholder: G.specPh });
-    const city = el('input', { class: 'inp', id: 'rq-city', maxlength: 40, placeholder: G.cityPh });
-    const note = el('textarea', { class: 'ta sm', id: 'rq-note', maxlength: 500, placeholder: G.notePh });
-    const dest = el('select', { class: 'sel', id: 'rq-dest' }, ['CN', ...A.countries()].map(cc => el('option', { value: cc }, A.ccName(cc))));
-    dest.value = (req && req.country) || 'CN';
-    const destHint = el('p', { class: 'hint', hidden: dest.value === 'CN' }, G.destHint);
-    dest.addEventListener('change', () => { keep(Object.assign({}, req, { country: dest.value })); destHint.hidden = dest.value === 'CN'; refresh(); });
-    const err = el('div', { class: 'err' }), pickHost = el('div', { class: 'pick' }), sendBtn = el('button', { type: 'button', class: 'btn primary lg' });
-    const fail_ = m => { err.textContent = m; err.classList.add('on'); };
-    const plats = () => [...new Set(req.links.map(l => l.platform))];
-    /* 名单的次序由服务器给：链接或收货地变了才重新问，点选只重画 */
-    let list = [], pseq = 0;
-    async function refresh() { const mine = ++pseq, l = await A.rankedAgents(plats(), dest.value); if (mine !== pseq) return; list = l; drawPick(); }
-    function drawPick() {
-      const c = dest.value, names = plats().map(A.platName).join(S.sep);
-      for (const a of [...picked]) if (!list.some(x => x.account === a)) picked.delete(a);
-      sendBtn.textContent = G.send(picked.size);
-      pickHost.replaceChildren(...[A.rulesNote(list.hidden || 0, true)].filter(Boolean), ...[].concat(list.length ? list.map(ag => A.agentCard(ag, { on: picked.has(ag.account), attrs: { 'aria-pressed': picked.has(ag.account) },
-        onclick: () => { err.classList.remove('on'); if (picked.has(ag.account)) picked.delete(ag.account); else if (picked.size >= 5) return fail_(G.pickMax); else picked.add(ag.account); drawPick(); } }))
-        : el('div', { class: 'empty-s' }, c === 'CN' ? G.noneFor(names) : G.noneForDest(names, A.ccName(c)))));
-    }
-    sendBtn.onclick = () => {
-      err.classList.remove('on');
-      if (!picked.size) return fail_(G.ePick);
-      A.needLogin(async () => {
-        sendBtn.disabled = true;
-        try {
-          const made = await A.api('POST', '/requests', { agents: [...picked], links: req.links.map(l => l.link), country: dest.value, spec: spec.value.trim(), city: city.value.trim(), note: note.value.trim() });
-          keep(null);
-          location.href = 'messages.html#c=' + made[0].id;
-        } catch (e) { sendBtn.disabled = false; fail_(e.code === 'E_RATE' ? S.rate : G.eSend); }
-      });
-    };
-    function draw() {
-      const empty = !req || !req.links || !req.links.length;
-      box.parentElement.classList.toggle('col', empty); // 只有一个粘贴框时整栏居中，选代购时两栏占满
-      if (empty) {
-        return box.replaceChildren(el('div', { class: 'pagehead' }, el('h1', {}, G.reqT)),
-          el('div', {}, A.pasteBox((link, plat) => { keep(Object.assign({}, req, { links: [{ link, platform: plat }] })); draw(); })));
-      }
-      refresh();
-      /* 每条链接一行，可移除；再加一条走同一个粘贴框 */
-      const rows = req.links.map((l, k) => el('div', { class: 'linkbox' }, el('span', { class: 'plattag' }, A.platName(l.platform)),
-        el('a', { class: 'mono', href: l.link, target: '_blank', rel: 'noopener noreferrer nofollow' }, l.link),
-        el('button', { type: 'button', class: 'linkbtn', onclick: () => { keep(Object.assign({}, req, { links: req.links.filter((_, x) => x !== k) })); draw(); } }, req.links.length > 1 ? G.removeLink : G.change)));
-      const addErr = el('div', { class: 'err' });
-      const add = req.links.length < 10 ? el('details', { class: 'more-opt addlink' }, el('summary', {}, G.addLink),
-        A.pasteBox((link, plat) => {
-          if (req.links.some(x => x.link === link)) { addErr.textContent = G.linkDup; addErr.classList.add('on'); return; }
-          keep(Object.assign({}, req, { links: [...req.links, { link, platform: plat }] })); draw();
-        }, false, G.addBtn), addErr) : el('p', { class: 'hint' }, G.linkMax);
-      box.replaceChildren(
-        el('div', { class: 'pagehead' }, el('h1', {}, G.reqT)),
-        el('div', { class: 'reqpage' },
-          el('div', { class: 'form inline' },
-            el('label', {}, G.linksL), el('div', { class: 'links' }, rows), add,
-            el('label', { for: 'rq-dest' }, G.destL), dest, destHint,
-            el('label', { for: 'rq-spec' }, G.spec), spec, el('label', { for: 'rq-city' }, G.city), city, el('label', { for: 'rq-note' }, G.note), note,
-            err, el('div', { class: 'acts' }, sendBtn)),
-          el('div', {}, el('div', { class: 'sech first' }, el('h2', {}, G.pick), el('span', { class: 'faint' }, [plats().map(A.platName).join(S.sep), dest.value === 'CN' ? null : A.ccName(dest.value)].filter(Boolean).join(S.sep))), pickHost)));
-    }
-    draw();
   }
 
   /* ---------- 首页 ---------- */
@@ -397,6 +323,7 @@
         el('p', { class: 'hint' }, S.lv.buyHint)),
       qtyMax > 1 ? el('div', { class: 'qty', id: 'qty' }) : null,
       el('div', { class: 'actions' }, el('span', { class: 'payslot' }), isIOS || full || shut ? null : A.promptKey(buyPrompt, true), qrBtn(), favBtn(), shareBtn('pk lg icon-only')),
+      full || shut ? null : A.bu.ethNote(),
       el('dl', { class: 'keyfacts' },
         el('div', {}, el('dt', {}, S.deliver), el('dd', {}, isStaged ? S.phases(it.phases.length) : dur(ph0.deliveryWindow))),
         el('div', {}, el('dt', {}, S.confirm), el('dd', {}, dur(ph0.confirmWindow))),
@@ -616,6 +543,6 @@
     draw();
   }
 
-  A.pages = Object.assign(A.pages || {}, { feed: pageFeed, agents: pageAgents, agent: pageAgent, request: pageRequest, category: pageCategory, list: pageList, item: pageItem, shop: pageShop });
+  A.pages = Object.assign(A.pages || {}, { feed: pageFeed, agents: pageAgents, agent: pageAgent, category: pageCategory, list: pageList, item: pageItem, shop: pageShop });
   A.shareBtn = shareBtn;
 })();

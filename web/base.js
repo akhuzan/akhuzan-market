@@ -226,14 +226,14 @@
         abroadL: '跨境寄送', destPick: '可寄往的国家或地区', forwarderPh: '合作的转运公司或集运仓（选填）', mergeL: '可以把几单合成一箱寄', storageL: '免费仓储（天）',
         eDest: '尚未选择寄往地。请至少选择 1 个国家或地区。', eChan: '尚未选择渠道。请至少选择 1 种。', eStorage: '免费仓储天数无效。请填写 0 至 365。',
         abroadHint: '禁寄品由你按目的国规定把关，无法寄达的按退款档位退款。',
-        stageL: '报价方式', stage: { all: '一口价（货款连运费）', goods: '货款单（货到仓库，运费另开）', freight: '运费单（合箱称重后）' }, stageShort: { all: '一口价', goods: '货款单', freight: '运费单' },
+        stageL: '报价方式', stage: { all: '一口价（货款连运费）', goods: '货款单（签收后放款，运费合箱后另付）', freight: '运费单（合箱称重后）' }, stageShort: { all: '一口价', goods: '货款单', freight: '运费单' },
         abroadT: c => `寄往${c}`, freightL: '国际运费（元）', weightL: '计费重量（千克，选填）', dutyL: '含税：由我代付目的国关税',
         eFreight: '运费无效。请填写以元计、至多两位小数的金额。', eWeight: '重量无效。请填写以千克计、至多三位小数的数值。', moreLinksK: '同单的其他链接',
-        freightTitle: c => `国际运费 · 寄往${c}`, abroadSellHint: '买家确认收到货款单后，请为同一请求另开运费单。',
+        freightTitle: c => `国际运费 · 寄往${c}`, abroadSellHint: '货款在海外签收后放款。商品入库、合箱称重后，按下列运价另开运费单。',
         freightK: '国际运费', weightK: '计费重量', dutyK: '关税', dutyBuyer: '买家自付', dutyPaid: '含税，代购代付', kg: g => `${(g / 1000).toLocaleString(undefined, { maximumFractionDigits: 3 })} kg`,
         tiersAbroad: {
           all: [[0, '照约定送达，凭证核对无误'], [50, '送达时部分破损，或约定的凭证不全'], [100, '未送达、丢件、货不对板、被海关扣留或退运、属目的国禁寄，或货物因购货资金来路不法被追缴']],
-          goods: [[0, '照约定入库，凭证核对无误'], [50, '货已入库，约定的凭证不全'], [100, '未入库、货不对板、凭证校验未通过，或货物因购货资金来路不法被追缴']],
+          goods: [[0, '照约定送达，凭证核对无误；或代购已按约定运价开出运费单，买家逾免费仓储期仍未付款'], [50, '送达时部分破损，或约定的凭证不全'], [100, '未送达、丢件、货不对板、被海关扣留或退运、属目的国禁寄，或货物因购货资金来路不法被追缴']],
           freight: [[0, '照约定寄出并送达'], [50, '送达时部分破损'], [100, '丢件、全损、被海关扣留或退运，或属目的国禁寄']] }, hero: '发一个链接，找人代购', heroSub: '国内平台上看中的东西，交给代购去买。货款存在这一单的合约里，凭证核对无误再放款。', pastePh: '粘贴商品链接或分享文字', find: '找代购',
         eLink: '无法识别链接。请粘贴以 http 或 https 开头的商品链接。', takes: '支持', any: '以及其他平台',
         how: [['发链接', '写明规格与数量，选一位或几位代购'], ['代购报价', '对照平台标价与 USDC 报价，确认后付款'], ['收货并核对', '运单号、发票与序列号可在官方渠道查验']],
@@ -246,7 +246,7 @@
         sT: '做代购', sLede: '', declT: '代购声明', declHint: '声明通过审核后显示在代购名单中。',
         platsL: '接单平台', ruleL: '加价说明', rulePh: '标价的 8% 起', capL: '每单金额上限（人民币元，选填）', capPh: '留空为不限', capHint: '按单笔订单的平台标价合计，不含加价与运费。', eCap: '每单金额上限无效。请填 1 至 9,999,999 的整数，或留空。', proofsL: '交付凭证', save: '提交声明', saved: '已提交', withdraw: '撤回声明', withdrawn: '已撤回',
         st: { pending: '待审核 · 通过后出现在代购名单', pass: '已通过 · 已在代购名单', reject: '已驳回' }, stopped: '已停用 · 本站不再展示', ePlat: '尚未选择平台。请至少选择 1 个。', eRule: '尚未填写加价说明。请用一句话写明怎么加价。',
-        steps: [['提交声明', '选择国内代购、跨境代购或两者兼做，写明接哪些平台、怎么加价、交付哪些凭证，等待审核。'], ['绑定卖家地址并备好押金', '报价用 Eravon 卖家地址发布，每笔订单开案时划出押金。'], ['收到请求后报价', '买家的链接显示在本页，逐条报价。'], ['在 Eravon 中发布', '报价上链后，买家在会话中付款。'], ['代买并交付凭证', '开案后下单，把运单号等凭证经案内消息交给买家。寄往海外的，入库验货照片也发在案内消息里。']] },
+        steps: [['提交声明', '选择国内代购、跨境代购或两者兼做，写明接哪些平台、怎么加价、交付哪些凭证，等待审核。'], ['绑定卖家地址并备好押金', '报价用 Eravon 卖家地址发布，每笔订单开案时划出押金。'], ['收到请求后报价', '买家的链接显示在本页，逐条报价。'], ['在 Eravon 中发布', '报价上链后，买家在会话中付款。'], ['代买并更新进度', '开案后下单，在「订单 › 更新进度」中逐步更新，买家随即收到通知。运单号等凭证与验货照片经案内消息交给买家。']] },
       src: { k: '来源', own: '自有', price: '平台标价', yuan: v => `${v} 元`, proofsK: '交付凭证', check: '核对凭证', via: '凭证由卖家在 Eravon 案内消息中提供',
         asr: { verifiable: '可核对', recorded: '留证', sourced: '代购', own: '自有' }, asrAll: '全部来源',
         asrHint: { verifiable: '发票或序列号可在官方渠道查验', recorded: '订单与沟通记录已留证', sourced: '卖家在所列平台代为购买', own: '卖家自己的货或服务' },
@@ -439,14 +439,14 @@
         abroadL: 'Shipping abroad', destPick: 'Destinations', forwarderPh: 'Forwarder or consolidation warehouse (optional)', mergeL: 'I can pack several orders into one parcel', storageL: 'Free storage (days)',
         eDest: 'No destination chosen. Please choose at least 1 country or region.', eChan: 'No channel chosen. Please choose at least 1.', eStorage: 'Free storage days are invalid. Please enter 0 to 365.',
         abroadHint: 'You screen out what the destination forbids; anything that cannot be delivered is refunded by the refund tiers.',
-        stageL: 'Quote covers', stage: { all: 'One price (goods and freight)', goods: 'Goods only (to my warehouse, freight quoted later)', freight: 'Freight only (after packing and weighing)' }, stageShort: { all: 'One price', goods: 'Goods', freight: 'Freight' },
+        stageL: 'Quote covers', stage: { all: 'One price (goods and freight)', goods: 'Goods (released on delivery, freight paid after packing)', freight: 'Freight (after packing and weighing)' }, stageShort: { all: 'One price', goods: 'Goods', freight: 'Freight' },
         abroadT: c => `Ship to ${c}`, freightL: 'International freight (CNY)', weightL: 'Chargeable weight (kg, optional)', dutyL: 'Duties included: I pay the destination’s duties',
         eFreight: 'The freight is invalid. Please enter yuan with at most two decimals.', eWeight: 'The weight is invalid. Please enter kilograms with at most three decimals.', moreLinksK: 'Other links in this order',
-        freightTitle: c => `International freight · to ${c}`, abroadSellHint: 'Once the buyer confirms the goods order, please open a freight order for the same request.',
+        freightTitle: c => `International freight · to ${c}`, abroadSellHint: 'The price is released after delivery abroad. Once the goods are packed and weighed, the freight is quoted at the rate below.',
         freightK: 'Freight', weightK: 'Chargeable weight', dutyK: 'Duties', dutyBuyer: 'Paid by the buyer', dutyPaid: 'Included, paid by the agent', kg: g => `${(g / 1000).toLocaleString('en', { maximumFractionDigits: 3 })} kg`,
         tiersAbroad: {
           all: [[0, 'Delivered as agreed, proofs check out'], [50, 'Partly damaged on arrival, or the agreed proofs incomplete'], [100, 'Not delivered, lost, not as described, held or returned by customs, barred at the destination, or seized because of how the goods were paid for']],
-          goods: [[0, 'In the warehouse as agreed, proofs check out'], [50, 'In the warehouse, the agreed proofs incomplete'], [100, 'Never arrived, not as described, proofs do not check out, or seized because of how the goods were paid for']],
+          goods: [[0, 'Delivered as agreed, proofs check out; or the freight order was opened at the agreed rate and the buyer left it unpaid past the free storage'], [50, 'Partly damaged on arrival, or the agreed proofs incomplete'], [100, 'Not delivered, lost, not as described, held or returned by customs, barred at the destination, or seized because of how the goods were paid for']],
           freight: [[0, 'Sent and delivered as agreed'], [50, 'Partly damaged on arrival'], [100, 'Lost, destroyed, held or returned by customs, or barred at the destination']] }, hero: 'Send a link, have it bought for you', heroSub: 'Hand what you found on a Chinese platform to a buying agent. Your payment stays in the order’s own contract and is released once the proofs check out.', pastePh: 'Paste an item link or share text', find: 'Find an agent',
         eLink: 'No link found. Please paste an item link that starts with http or https.', takes: 'Works with', any: 'and other platforms',
         how: [['Send the link', 'Say which variant and how many, and pick one or more agents'], ['Get a quote', 'See the platform price and the USDC quote side by side, and pay if you agree'], ['Receive and check', 'Look up the tracking number, invoice and serial number with their issuers']],
@@ -459,7 +459,7 @@
         sT: 'Buying agent', sLede: '', declT: 'Your declaration', declHint: 'The declaration appears in the agent list once reviewed.',
         platsL: 'Platforms you take', ruleL: 'Markup', rulePh: 'From 8% over the listed price', capL: 'Most per order (yuan, optional)', capPh: 'Leave empty for no cap', capHint: 'Counted on one order’s listed prices on the platform, without markup or freight.', eCap: 'Invalid cap. Please enter a whole number from 1 to 9,999,999, or leave it empty.', proofsL: 'Proofs you hand over', save: 'Submit', saved: 'Submitted', withdraw: 'Withdraw', withdrawn: 'Withdrawn',
         st: { pending: 'In review · listed once it passes', pass: 'Passed · in the agent list', reject: 'Rejected' }, stopped: 'Stopped · no longer shown on this market', ePlat: 'No platform chosen. Please choose at least 1.', eRule: 'No markup given. Please say in one line how you mark up.',
-        steps: [['Submit your declaration', 'Choose domestic buying, cross-border buying or both, say which platforms you take, how you mark up and which proofs you hand over, then wait for review.'], ['Link a seller address and fund the deposit', 'Quotes are published with your Eravon seller address, and each order takes a deposit when its case opens.'], ['Quote the requests you get', 'Buyers’ links show on this page; quote them one by one.'], ['Publish in Eravon', 'Once the quote is read from the chain, the buyer pays from the conversation.'], ['Buy and hand over the proofs', 'After the case opens, place the order and send the tracking number and other proofs through case messages. For orders sent abroad, the inspection photos go there too.']] },
+        steps: [['Submit your declaration', 'Choose domestic buying, cross-border buying or both, say which platforms you take, how you mark up and which proofs you hand over, then wait for review.'], ['Link a seller address and fund the deposit', 'Quotes are published with your Eravon seller address, and each order takes a deposit when its case opens.'], ['Quote the requests you get', 'Buyers’ links show on this page; quote them one by one.'], ['Publish in Eravon', 'Once the quote is read from the chain, the buyer pays from the conversation.'], ['Buy and report progress', 'After the case opens, place the order and report each step under Orders › Update progress; the buyer is reminded at once. Tracking numbers, other proofs and inspection photos go through case messages.']] },
       src: { k: 'Source', own: 'Seller’s own', price: 'Platform price', yuan: v => `¥${v}`, proofsK: 'Proofs handed over', check: 'Check the proofs', via: 'The seller provides proofs in Eravon case messages',
         asr: { verifiable: 'Verifiable', recorded: 'On record', sourced: 'Bought to order', own: 'Seller’s own' }, asrAll: 'Any source',
         asrHint: { verifiable: 'The invoice or serial number can be checked with the issuer', recorded: 'The order and the exchange are kept on record', sourced: 'The seller buys it on the platform named', own: 'The seller’s own goods or service' },
@@ -733,14 +733,16 @@
   /* 每单金额上限：声明里写了才有，按人民币元；没写就是不限 */
   const capText = ag => ag.cap ? S.ag.capV(num(String(ag.cap))) : S.ag.capNone;
   function agentCard(ag, o = {}) {
-    const G = S.ag, names = ag.platforms.map(platName);
+    const G = S.ag, U = window.AM.bu, T = U.T, names = ag.platforms.map(platName), est = o.est;
     return el(o.tag || 'button', Object.assign({ class: 'ag' + (o.on ? ' on' : '') }, o.tag ? {} : { type: 'button' }, o.attrs || {}, { onclick: o.onclick || (() => openAgent(ag)) }),
       el('div', { class: 'agh' }, avatarOf(agentProfile(ag), 'lg'), el('div', {}, el('b', {}, agentName(ag)), el('small', {}, names.slice(0, 3).join(S.sep) + (names.length > 3 ? G.more(names.length - 3) : ''))), scopeTag(ag)),
-      el('div', { class: 'agr' }, el('span', {}, G.rule), el('b', {}, L(ag, 'rule'))),
+      el('div', { class: 'agr' }, el('span', {}, G.rule), el('b', {}, U.markup(ag))),
       ag.cap ? el('div', { class: 'agr agcap' }, el('span', {}, G.capK), el('b', {}, capText(ag))) : null,
       el('div', { class: 'agr' }, el('span', {}, G.proofs), el('b', {}, ag.proofs.length ? ag.proofs.map(k => S.src.proof[k]).join(S.sep) : '—')),
       el('div', { class: 'agr' }, el('span', {}, G.destK), el('b', {}, shipText(ag))),
-      el('div', { class: 'agf' }, agentRecord(ag).join(S.sep)), verdictTag(agentShort(ag)));
+      est && est.rows.length ? el('div', { class: 'agest' }, est.rows.map(([k, v]) => el('div', { class: 'agr' }, el('span', {}, k), el('b', {}, v)))) : null,
+      est && est.over ? el('span', { class: 'tag warm' }, T.over) : null,
+      el('div', { class: 'agf' }, agentRecord(ag).concat(ag.reply ? T.replyShort[ag.reply] : []).join(S.sep)), ag.paused ? el('span', { class: 'tag warm' }, T.paused) : null, verdictTag(agentShort(ag)));
   }
   /* 一位代购的全部声明 */
   /* 代购页的地址：发出去就是这位代购的声明，点进来可以直接发链接给他 */
@@ -748,22 +750,23 @@
   const agentUrl = ag => new URL(agentHref(ag), location.href).href;
   const copyAgentLink = ag => el('button', { type: 'button', class: 'linkbtn', onclick: async () => { if (await copyText(agentUrl(ag))) toast(S.linkCopied); } }, S.ag.copyLink);
   function openAgent(ag, foot) {
-    if (foot === undefined && ZONE === 'buyer') foot = el('button', { type: 'button', class: 'btn primary', onclick: () => { const r = pastedReq() || {}; try { sessionStorage.setItem('am.req', JSON.stringify(Object.assign(r, { to: ag.account }))); } catch (e) { } location.href = 'request.html'; } }, S.ag.toAgent);
+    if (foot === undefined && ZONE === 'buyer' && !ag.paused) foot = el('button', { type: 'button', class: 'btn primary', onclick: () => { const r = pastedReq() || {}; try { sessionStorage.setItem('am.req', JSON.stringify(Object.assign(r, { to: ag.account }))); } catch (e) { } location.href = 'request.html'; } }, S.ag.toAgent);
     sheetOf(agentName(ag), [agentView(ag), ZONE === 'buyer' ? el('div', { class: 'agshare' }, el('a', { class: 'linkbtn', href: agentHref(ag) }, S.ag.page), copyAgentLink(ag)) : null], foot || null);
   }
   function agentView(ag) {
-    const G = S.ag, shops = (ag.sellers || []).filter(k => CAT._sellers && CAT._sellers.has(k));
+    const G = S.ag, U = window.AM.bu, shops = (ag.sellers || []).filter(k => CAT._sellers && CAT._sellers.has(k));
     return el('div', { class: 'agsheet' },
       el('div', { class: 'agh' }, avatarOf(agentProfile(ag), 'xl'), el('div', {}, el('b', {}, agentName(ag)), L(ag, 'bio') ? el('small', {}, L(ag, 'bio')) : null), scopeTag(ag)),
-      el('div', { class: 'cbox' }, crow(G.platsK, ag.platforms.map(platName).join(S.sep), { mono: false }), crow(G.rule, L(ag, 'rule'), { mono: false }), crow(G.capK, capText(ag), { mono: false }),
+      el('div', { class: 'cbox' }, crow(G.platsK, ag.platforms.map(platName).join(S.sep), { mono: false }), crow(G.rule, U.markup(ag), { mono: false, wrap: true }), crow(G.capK, capText(ag), { mono: false }),
         crow(G.proofs, ag.proofs.length ? ag.proofs.map(k => S.src.proof[k]).join(S.sep) : '—', { mono: false }),
         crow(G.destK, [ag.home === false ? null : G.home].concat(ag.ship ? ag.ship.to.map(ccName) : []).filter(Boolean).join(S.sep), { mono: false, wrap: true }),
         ag.ship ? crow(G.channelsK, ag.ship.channels.map(k => G.ch[k]).join(S.sep), { mono: false }) : null,
         ag.ship && ag.ship.forwarder ? crow(G.forwarderK, L(ag.ship, 'forwarder'), { mono: false }) : null,
         ag.ship ? crow(G.mergeK, ag.ship.merge ? G.yes : G.no, { mono: false }) : null,
         ag.ship && ag.ship.storage ? crow(G.storageK, G.storageN(ag.ship.storage), { mono: false }) : null,
-        crow(G.recK, agentRecord(ag).join(S.sep), { mono: false }),
+        crow(G.recK, agentRecord(ag).join(S.sep), { mono: false }), ag.reply ? crow(U.T.replyK, U.T.reply[ag.reply], { mono: false }) : null,
         (why => why == null ? null : crow(S.ru.stdK, why.length ? why.join(S.sep) : S.ru.pass, { mono: false, wrap: true }))(agentShort(ag))),
+      ag.paused ? el('p', { class: 'hint warn' }, U.T.pausedHint) : null, U.serviceView(ag),
       shops.length ? el('a', { class: 'linkbtn', href: 'shop.html?s=' + shops[0] }, G.viewShop) : null);
   }
   /* 粘贴链接的框：认出链接与平台后交给 go。链接只记在这个标签页里，不进网址 */
@@ -1146,16 +1149,17 @@
     return meP;
   }
   /* 守着一个公开接口：页面看得见时每隔 ms 问一次，带上次答复的标签；没变化时服务器只答 304，不带正文。
-     path 是函数，交回此刻要问的路径(没有可问的交回 null)；路径变了就从头问。 */
-  function watch(path, onData, ms) {
+     path 是函数，交回此刻要问的路径(没有可问的交回 null)；路径变了就从头问。auth：要登录的接口，带上令牌。 */
+  function watch(path, onData, ms, auth) {
     let tag = null, last = null, busy = false, off = false;
-    async function tick() {
-      if (off || busy || document.hidden) return;
+    async function tick(force) {
+      if (off || busy || (document.hidden && force !== true)) return;
       const p = path(); if (!p) return;
       if (p !== last) { tag = null; last = p; }
       busy = true;
       try {
-        const r = await fetch(ROOT + 'api' + p, { headers: tag ? { 'If-None-Match': tag } : {}, cache: 'no-store' });
+        const h = tag ? { 'If-None-Match': tag } : {}; if (auth && session.token) h.Authorization = 'Bearer ' + session.token;
+        const r = await fetch(ROOT + 'api' + p, { headers: h, cache: 'no-store' });
         if (r.status === 200) { const j = await r.json(); if (!off && path() === p) { tag = r.headers.get('ETag'); onData(j); } }
       } catch (e) { /* 断线时不打扰：下一次再问 */ } finally { busy = false; }
     }
@@ -1545,8 +1549,8 @@
     }, { passive: true });
     const tb = $('.tabbar');
     if (tb) {
-      const cur = ZONE === 'seller' ? { seller: 'items', sell: 'items', sagent: 'agent', sorders: 'orders', messages: 'messages', sshop: 'shop' }[PAGE]
-        : { feed: 'feed', agents: 'agents', agent: 'agents', request: 'agents', category: 'category', list: 'category', item: 'category', shop: 'category', messages: 'messages', orders: 'me', me: 'me' }[PAGE];
+      const cur = ZONE === 'seller' ? { seller: 'items', sell: 'items', sagent: 'agent', sorders: 'orders', parcels: 'orders', messages: 'messages', sshop: 'shop' }[PAGE]
+        : { feed: 'feed', agents: 'agents', agent: 'agents', request: 'agents', category: 'category', list: 'category', item: 'category', shop: 'category', messages: 'messages', orders: 'me', parcels: 'me', me: 'me' }[PAGE];
       const tab = (href, k, ic, label, badge) => el('a', { href, class: cur === k ? 'on' : '' }, el('span', { class: 'ti' }, icon(ic), badge ? el('i', { class: 'unread', hidden: true }) : null), el('span', {}, label));
       if (ZONE === 'seller') tb.replaceChildren(tab('seller.html', 'items', 'grid', S.zItems), tab('seller-agent.html', 'agent', 'link', S.ag.nav), tab('seller-orders.html', 'orders', 'orders', B.tOrders), tab('seller-messages.html', 'messages', 'chat', B.tMsgs, true), tab('seller-shop.html', 'shop', 'shop', S.zShop));
       else tb.replaceChildren(tab('index.html', 'feed', 'home', B.tFeed), tab('agents.html', 'agents', 'link', S.ag.nav), tab('category.html', 'category', 'grid', S.zItems), tab('messages.html', 'messages', 'chat', B.tMsgs, true), tab('me.html', 'me', 'me', B.tMe));

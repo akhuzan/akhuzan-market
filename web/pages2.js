@@ -90,7 +90,7 @@
   const canRead = () => !A.CAT.sample && window.AMVerify;
   async function readChain(o) { let r = null; try { r = await window.AMVerify.order(A.CAT, A.CONF, o.chain, o.order); } catch (e) { } chainSeen[o.order] = r || false; return r; }
   const phaseText = c => c.phase === 0 ? S.chainUnopened : c.status === 'closed' ? S.outShort[c.outcome] : S.stLine[c.status];
-  function orderCard(o, now, openSet, redraw) {
+  function orderCard(o, now, openSet, redraw, bought) {
     const seen = chainSeen[o.order];
     /* 本机记下的待开案订单：链上已经开案的，照链上的阶段显示 */
     if (o.local && seen && seen.phase >= 1) o = Object.assign({}, o, { status: seen.status, outcome: seen.outcome, settling: true });
@@ -111,6 +111,7 @@
       el(it ? 'a' : 'div', { class: 'oitem', href: it ? 'item.html?id=' + it.id : null }, o.image ? el('img', { src: imgSha(o.image, 480), alt: '' }) : el('span', { class: 'noimg' }),
         el('div', { class: 'ot' }, el('b', {}, L(o, 'title') || short(o.order)), el('span', { class: 'faint' }, [netName(o.chain), o.stages > 1 ? S.stageOf(o.stage, o.stages) : null].filter(Boolean).join(' · '))),
         el('div', { class: 'price' }, el('b', {}, num(o.price)), el('small', {}, 'USDC'))),
+      bought ? el('div', { class: 'otrack' }, A.bu.track(bought.o, bought.d)) : null,
       physical && (o.status === 'pending' || o.status === 'opened') ? el('p', { class: 'oaddr' }, icon('pin', 14), el('span', {}, S.addrNote)) : null,
       el('footer', {}, deadline || paidLine || el('span'),
         el('div', { class: 'oacts' },
@@ -119,6 +120,8 @@
           !opened && it && sp.hasAccount ? el('button', { type: 'button', class: 'btn sm', onclick: () => A.openAsk(it) }, S.ask) : null,
           opened && !isIOS ? el('span', { class: 'pkjoin' }, el('a', { class: 'btn sm toeravon', href: 'eravon://', onclick: e => { if (CAT.sample) { e.preventDefault(); toast(S.sampleOpen); } } }, S.toEravon), pkey) : null,
           canReview ? el('button', { type: 'button', class: 'btn sm', onclick: () => openReview(o, redraw.reload) }, S.writeReview) : null,
+          bought && bought.o.kind === 'goods' && !bought.o.parcel && bought.o.steps.some(s => s.step === 'stored') && o.status !== 'closed' ? el('a', { class: 'btn sm primary', href: 'parcels.html' }, A.bu.T.goPack) : null,
+          bought && bought.o.kind !== 'freight' ? el('button', { type: 'button', class: 'btn sm', 'data-again': o.order, onclick: () => A.bu.buyAgain(bought.o) }, A.bu.T.again) : null,
           o.nextStage && !A.locked() ? el('a', { class: 'btn sm primary', href: isIOS ? null : A.payHref(o.nextStage.payLink, o.item), onclick: e => { if (CAT.sample) { e.preventDefault(); toast(S.samplePay); } else if (isIOS) { e.preventDefault(); A.openPrompt('buy', { physical: A.needsAddr(it, o.quote), id: o.item, link: o.nextStage.payLink, price: '', chainId: o.chain, chainName: netName(o.chain), guild: LANG === 'en' ? CAT.guild.nameEn : CAT.guild.name }, { title: S.payTitle, refund: true }); } } }, S.payNext(o.nextStage.stage)) : null,
           opened && !isIOS ? null : pkey)),
       open_ ? el('div', { class: 'otl' },
@@ -190,7 +193,7 @@
     function draw() {
       body = el('div', {});
       const H = S.how;
-      box.replaceChildren(el('div', { class: 'pagehead' }, el('h1', {}, S.ordersT)),
+      box.replaceChildren(el('div', { class: 'pagehead' }, el('h1', {}, S.ordersT)), A.bu.tabs('orders'),
         el('div', { class: 'opage' }, el('div', {}, addrBar(store.get('buyers', [])), body),
           el('aside', { class: 'oside' },
             el('div', { class: 'ocardinfo', id: 'ohow' }, el('h3', {}, H.t), el('ol', {}, H.steps.map(([h, t], i) => el('li', {}, el('i', {}, String(i + 1)), el('div', {}, el('b', {}, h), el('span', {}, t)))))))));
@@ -209,8 +212,12 @@
           loadErr ? emptyState(S.netErr, null, el('button', { type: 'button', class: 'btn', onclick: load }, S.retry)) : null,
           !loadErr && (addrs.length || list.length) ? el('nav', { class: 'subnav static' }, el('div', { class: 'in' }, tabs.map(([k, t]) => el('a', { href: '#' + k, class: tab === k ? 'on' : '', onclick: e => { e.preventDefault(); tab = k; history.replaceState(null, '', '#' + k); drawBody(); } }, t, k !== 'all' && cnt(k) ? el('small', {}, cnt(k)) : null)))) : null,
           !loadErr && list.length ? el('p', { class: 'hint' }, S.inEravon) : null,
-          !loadErr && (addrs.length || list.length) ? (shown.length ? el('div', { class: 'olist' }, shown.map(o => orderCard(o, now, openSet, redraw))) : el('div', { class: 'empty-s' }, S.noOrders)) : null].filter(Boolean));
+          !loadErr && (addrs.length || list.length) ? (shown.length ? el('div', { class: 'olist' }, shown.map(o => orderCard(o, now, openSet, redraw, boughtOf(o)))) : el('div', { class: 'empty-s' }, S.noOrders)) : null].filter(Boolean));
     }
+    /* 代购订单的进度：登录了才有，按订单地址与上面的列表对上 */
+    let bd = null;
+    const boughtOf = o => { const x = bd && o.quote && bd.orders.find(b => b.chain === o.chain && b.order === o.order); return x ? { o: x, d: bd } : null; };
+    A.me().then(a => { if (a) A.bu.buying(d => { const same = bd && JSON.stringify(bd.orders) === JSON.stringify(d.orders); bd = d; if (!same) drawBody(); }).now(); });
     draw(); load(); loadWatch();
     /* 状态变了就地更新：每 2 秒问一次服务器(没变化时只是一个空答复) */
     A.watch(() => { const a = store.get('buyers', []); return a.length ? '/orders?buyer=' + a.join(',') : null; }, d => { took(d); loadErr = false; drawBody(); }, 2000);
@@ -708,6 +715,7 @@
     const mineAs = A.ZONE, title = mineAs === 'seller' ? S.sMsgsT : S.msgs;
     if (!acct) { box.replaceChildren(el('div', { class: 'pagehead' }, el('h1', {}, title)), emptyState(mineAs === 'seller' ? S.needLoginSeller : S.needLogin, null, el('button', { type: 'button', class: 'btn primary', onclick: () => A.openLogin() }, S.login))); return; }
     let convs = [], cur = null, thread = null, timer = null, lastId = 0;
+    await A.loadAgents();
     const listEl = el('div', { class: 'clist' }), paneEl = el('div', { class: 'cpane' });
     const wrap = el('div', { class: 'msgs' }, listEl, paneEl);
     /* 对方没有在本站填资料时，退到目录附带的店铺资料(样张)；再没有就用地址 */
@@ -715,19 +723,23 @@
     const idOfHash = () => { const m = /c=(\d+)/.exec(location.hash); return m ? +m[1] : null; };
     function drawList() {
       listEl.replaceChildren(...(convs.length ? convs.map(c => { const p = peerProf(c.peer); return el('a', { class: 'crow2' + (c.id === cur ? ' on' : ''), href: '#c=' + c.id },
-        avatarOf(p, 'lg'), el('div', { class: 'meta' }, el('b', {}, p.nickname), el('span', {}, c.lastText || c.itemTitle || (c.request ? G.reqT : ''))),
+        avatarOf(p, 'lg'), el('div', { class: 'meta' }, el('b', {}, p.nickname), el('span', {}, c.lastText || c.itemTitle || (c.declined ? U.declinedTag : c.request ? G.reqT : ''))),
         el('div', { class: 'side' }, el('small', {}, c.lastAt ? fmtTime(c.lastAt).slice(5) : ''), c.unread ? el('i', { class: 'unread' }, c.unread > 99 ? '99+' : c.unread) : null)); })
         : [el('div', { class: 'empty-s' }, mineAs === 'seller' ? S.noConvSeller : S.noConvBuyer)]));
     }
-    const G = S.ag;
-    /* 代购请求在会话里是一张卡：平台、链接、规格、收货城市、补充说明 */
-    const reqLinks = r => r.links || (r.link ? [{ url: r.link, platform: r.platform }] : []);
-    const reqCard = r => el('div', { class: 'reqcard' }, el('div', { class: 'rh' }, [...new Set(reqLinks(r).map(l => l.platform))].map(p => el('span', { class: 'plattag' }, A.platName(p))), el('b', {}, G.reqT)),
-      reqLinks(r).map(l => el('a', { class: 'mono rl', href: l.url, target: '_blank', rel: 'noopener noreferrer nofollow' }, l.url)),
+    const G = S.ag, U = A.bu.T;
+    /* 代购请求在会话里是一张卡：每件商品的链接、规格、数量与截图，收货地、收货城市、补充说明 */
+    const reqCard = r => el('div', { class: 'reqcard' }, el('div', { class: 'rh' }, el('b', {}, G.reqT)),
+      A.bu.reqItems(r),
       [[G.destK, r.country && r.country !== 'CN' ? A.ccName(r.country) : null], [G.spec, r.spec], [G.city, r.city], [G.note, r.note]].filter(x => x[1]).map(([k, v]) => el('div', { class: 'q' }, el('span', {}, k), el('span', {}, v))));
-    const bubble = m => el('div', { class: 'msg' + (m.from === acct.address ? ' mine' : '') }, m.request ? reqCard(m.request) : el('div', { class: 'b' }, m.text), el('small', {}, fmtTime(m.at).slice(5)));
+    const declineCard = d => el('div', { class: 'reqcard declined' }, el('b', {}, U.declined), d.note ? el('p', {}, d.note) : null);
+    const bubble = m => el('div', { class: 'msg' + (m.from === acct.address ? ' mine' : '') }, m.request ? reqCard(m.request) : m.declined ? declineCard(m.declined) : el('div', { class: 'b' }, m.text), el('small', {}, fmtTime(m.at).slice(5)));
     /* 报价卡：链上读到的一条报价。买家这边带付款键 */
+    const agentOf = q => (A.AGENTS || []).find(x => x.account === q.account);
     function quoteCard(q) {
+      const Q = (k, ...v) => el('div', { class: 'q' }, el('span', {}, k), el('span', {}, v)), sh = q.ship, fr = !!sh && sh.stage === 'freight';
+      /* 运费单与货款单里写的运价对照：高出的、运价已过期的都写明 */
+      const ag = q.agreed, over = ag && !ag.expired ? A.bu.cents(q.price) - A.bu.cents(ag.price) : 0;
       const why = A.locked() ? S.locked : q.payLink ? null : q.stopped ? G.quoteStopped : q.review.result === 'invalid' ? G.quoteBad : G.quoteOff;
       const buy = () => A.openPrompt('buy', { physical: true, id: q.item, link: q.payLink, price: q.price, chainId: q.chain, chainName: netName(q.chain), guild: LANG === 'en' ? A.CAT.guild.nameEn : A.CAT.guild.name }, { title: S.payTitle, refund: true });
       const pay = !q.payLink || mineAs !== 'buyer' || A.locked() ? null : [
@@ -741,14 +753,18 @@
           el('div', {}, el('span', {}, G.quotePrice), el('b', {}, num(q.price)), el('small', {}, 'USDC'))),
         q.source && q.source.more ? q.source.more.map(m => el('div', { class: 'src' }, el('a', { class: 'srclink', href: m.url, target: '_blank', rel: 'noopener noreferrer nofollow' }, `${A.platName(m.platform)}${S.sep}${A.hostOf(m.url)}`))) : null,
         q.proofs.length ? el('div', { class: 'q' }, el('span', {}, S.src.proofsK), el('span', {}, q.proofs.map(k => S.src.proof[k]).join(S.sep))) : null,
-        q.ship ? el('div', { class: 'q' }, el('span', {}, G.destK), el('span', {}, A.ccName(q.ship.to))) : null,
-        q.ship && q.ship.freight ? el('div', { class: 'q' }, el('span', {}, G.freightK), el('span', {}, `${num(q.ship.freight)} ${LANG === 'en' ? 'CNY' : '元'}`)) : null,
-        q.ship && q.ship.weight ? el('div', { class: 'q' }, el('span', {}, G.weightK), el('span', {}, G.kg(q.ship.weight))) : null,
-        q.ship && q.ship.stage !== 'goods' ? el('div', { class: 'q' }, el('span', {}, G.dutyK), el('span', {}, q.ship.dutyPaid ? G.dutyPaid : G.dutyBuyer)) : null,
+        sh ? Q(G.destK, A.ccName(sh.to), A.bu.banTag(agentOf(q), sh.to)) : null,
+        sh && sh.freight ? Q(G.freightK, `${num(sh.freight)} ${LANG === 'en' ? 'CNY' : '元'}`) : null,
+        fr && q.parcelOrders ? Q(U.packK, U.count(q.parcelOrders)) : null,
+        sh && sh.weight ? Q(G.weightK, G.kg(sh.weight)) : null,
+        ag ? Q(U.agreedK, ag.expired ? U.agreedOff : [`${num(ag.price)} USDC${S.sep}`, el('em', { class: over > 0 ? 'bad' : 'good' }, over > 0 ? U.agreedOver(num(A.bu.usdc(over))) : U.agreedOk)]) : null,
+        sh && sh.stage === 'goods' ? [Q(U.release, U.releaseV), Q(U.rateK, A.bu.rateLine(sh.rate)), Q(U.untilK, sh.rate.until), Q(U.storeK, U.storeV(sh.storage))] : null,
+        sh && sh.stage !== 'goods' ? Q(G.dutyK, sh.dutyPaid ? G.dutyPaid : G.dutyBuyer) : null,
         el('div', { class: 'q' }, el('span', {}, S.deliver), el('span', {}, dur(q.deliveryWindow))),
         el('div', { class: 'q' }, el('span', {}, S.confirm), el('span', {}, dur(q.confirmWindow))),
         el('div', { class: 'q' }, el('span', {}, G.network), el('span', {}, netName(q.chain))),
-        why ? el('p', { class: 'hint warn' }, why) : null, pay ? el('div', { class: 'acts' }, pay) : null);
+        sh && sh.stage === 'goods' ? el('p', { class: 'hint' }, U.freightPaid + ' ' + U.freeLate) : null,
+        why ? el('p', { class: 'hint warn' }, why) : null, pay ? el('div', { class: 'acts' }, pay) : null, pay ? A.bu.ethNote() : null);
     }
     let quoteWatch = null;
     async function loadList() { try { convs = (await A.api('GET', '/conversations')).filter(c => c.role === mineAs); drawList(); A.paintUnread(); } catch (e) { if (!convs.length) listEl.replaceChildren(emptyState(S.netErr)); } }
@@ -806,9 +822,11 @@
         } }, T.go);
         const sh = sheetOf(T.exportT, el('div', { class: 'form' }, el('p', { class: 'hint' }, T.exportNote), rows.length ? el('div', { class: 'radios' }, el('b', { class: 'xlbl' }, T.marks), rows) : null), go);
       };
+      const turned = thread.messages.some(m => m.declined);
+      const noBtn = asked && mineAs === 'seller' && !turned ? el('button', { type: 'button', class: 'btn sm', id: 'declineconv', onclick: () => A.bu.openDecline(id, () => openConv(id)) }, U.declineBtn) : null;
       const quoteBtn = asked && mineAs === 'seller' ? el('button', { type: 'button', class: 'btn primary sm', onclick: () => { try { sessionStorage.setItem('am.quote', JSON.stringify(Object.assign({ ref: thread.request, conv: id }, asked))); } catch (e) { } location.href = 'sell.html'; } }, G.quote) : null;
       paneEl.replaceChildren(...[
-        el('header', { class: 'chead' }, el('a', { class: 'back iconbtn', href: '#', 'aria-label': S.msgs, html: ICON.left }), avatarOf(p), el('b', {}, p.nickname), quoteBtn,
+        el('header', { class: 'chead' }, el('a', { class: 'back iconbtn', href: '#', 'aria-label': S.msgs, html: ICON.left }), avatarOf(p), el('b', {}, p.nickname), noBtn, quoteBtn,
           el('button', { type: 'button', class: 'iconbtn', id: 'exportconv', 'aria-label': S.tr.exportT, title: S.tr.exportT, html: ICON.save, onclick: exportConv }),
           el('button', { type: 'button', class: 'iconbtn', 'aria-label': S.report, title: S.report, html: ICON.flag, onclick: () => { const m = lastPeer(); if (m) A.openReport('message', `${id}:${m.id}`); else A.openReport('shop', thread.peer.address); } })),
         it || (cv && cv.itemTitle) ? el(it ? 'a' : 'div', { class: 'citem', href: it ? 'item.html?id=' + it.id : null }, (it && it.images[0]) ? el('img', { src: A.img(it.images[0], 480), alt: '' }) : (cv && cv.itemImage ? el('img', { src: imgSha(cv.itemImage, 480), alt: '' }) : null),
@@ -880,8 +898,9 @@
     if (P.quote || b.quote) add(S.ag.reqT, (P.quote || null) === (b.quote || null), P.quote, b.quote);
     const pS = P.ship || null, bS = b.ship || null;
     if (pS || bS) {
-      const G2 = S.ag, f = x => x ? [A.ccName(x.to), G2.stageShort[x.stage], x.freight ? `${G2.freightK} ${x.freight}` : null, x.weight ? G2.kg(x.weight) : null, x.dutyPaid ? G2.dutyPaid : null].filter(Boolean).join(S.sep) : '';
-      const key = x => x ? [x.to, x.stage, x.freight || '', x.weight || '', !!x.dutyPaid].join('|') : '';
+      const G2 = S.ag, f = x => x ? [A.ccName(x.to), G2.stageShort[x.stage], x.freight ? `${G2.freightK} ${x.freight}` : null, x.weight ? G2.kg(x.weight) : null, x.dutyPaid ? G2.dutyPaid : null, x.rate ? A.bu.rateLine(x.rate) + S.sep + x.rate.until : null, x.storage ? A.bu.T.storeV(x.storage) : null].filter(Boolean).join(S.sep) : '';
+      const r_ = r => r ? [r.channel, r.first, r.firstPrice, r.step, r.stepPrice, r.volume || '', r.until].join(' ') : '';
+      const key = x => x ? [x.to, x.stage, x.freight || '', x.weight || '', !!x.dutyPaid, r_(x.rate), x.storage || '', x.parcel || ''].join('|') : '';
       add(G2.destK, key(pS) === key(bS), f(pS), f(bS));
     }
     if (P.phases) add(W.stages, !!d.series && d.series.stages === P.phases.length, P.phases.length, d.series ? d.series.stages : 1);
@@ -1043,7 +1062,7 @@
       }
       const now = orders ? Date.parse(orders.now) : Date.now();
       box.replaceChildren(
-        el('div', { class: 'pagehead flat' }, el('h1', {}, title), view === 'items' ? el('a', { class: 'btn primary sm', href: 'sell.html' }, icon('plus', 15), S.sellItem) : null),
+        el('div', { class: 'pagehead flat' }, el('h1', {}, title), view === 'items' ? el('a', { class: 'btn primary sm', href: 'sell.html' }, icon('plus', 15), S.sellItem) : null), view === 'orders' ? A.bu.tabs('orders') : null,
         el('div', {},
           el('div', { class: 'addrbar' },
             el('div', { class: 'addrs' }, el('span', { class: 'faint lb' }, S.myKeys), keys.map(k => el('button', { type: 'button', class: 'addr' + (k === addr ? ' on' : ''), onclick: () => pick(k) }, el('span', { class: 'mono' }, short(k)))),
@@ -1066,14 +1085,18 @@
               el('div', { class: 'lt' }, el('b', {}, l.title || short(l.termsHash)), el('span', { class: 'faint' }, [netName(l.chain), fmtTime(l.postedAt), l.onSale ? S.onSale : S.offSale].join(' · '))),
               el('div', { class: 'lr' }, l.settling ? el('span', { class: 'tag settling' }, S.settling) : null, el('span', { class: 'tag ' + ({ pass: 'ok', reject: 'warm', invalid: 'warm', pending: '' }[l.review.result] || '') }, S.rv[l.review.result] || l.review.result),
                 reason(l.review) ? el('small', {}, reason(l.review)) : null)))) : el('div', { class: 'empty-s' }, S.noListings)) : null,
-          view === 'orders' && orders ? (orders.orders.length ? el('div', { class: 'box sorders' }, orders.orders.map(o => el('div', { class: 'lrow' },
+          view === 'orders' && orders ? (orders.orders.length ? el('div', { class: 'box sorders' }, orders.orders.map(o => ({ o, b: bd && bd.orders.find(x => x.chain === o.chain && x.order === o.order) })).map(({ o, b }) => el('div', { class: 'lrow' + (b ? ' withtrack' : '') },
               el('div', { class: 'lt' }, el('b', {}, L(o, 'title') || short(o.order)), el('span', { class: 'faint' }, [netName(o.chain), `${num(o.price)} USDC`, o.status === 'closed' ? null : (o.deliverBy ? `${S.dl.deliverBy} · ${leftOf(o.deliverBy, now)}` : o.confirmBy ? `${S.dl.confirmBy} · ${leftOf(o.confirmBy, now)}` : null)].filter(Boolean).join(' · '))),
               el('div', { class: 'lr' }, o.settling ? el('span', { class: 'tag settling' }, S.settling) : null, el('span', { class: 'ost st-' + o.status }, statusLine(o)),
+                b && o.status !== 'closed' ? el('button', { type: 'button', class: 'btn sm primary', 'data-upd': o.order, onclick: () => A.bu.openUpdate(b, bd, () => bw.now()) }, A.bu.T.upd) : null,
                 el('button', { type: 'button', class: 'pk', onclick: () => orderPrompt(o, { opened: (A.needsAddr(A.itemOf(o.item), o.quote) ? ['saddr'] : []).concat(['claim', 'refund', 'show']), delivered: ['settle', 'refund', 'show'], disputed: ['settle', 'show'] }[o.status] || ['show'], 'sorder') }, icon('term'), el('span', {}, S.promptKey)),
-                el('a', { class: 'mini', href: scan('address', o.order, o.chain), target: '_blank', rel: 'noopener', title: S.open, 'aria-label': S.open, html: ICON.ext })))))
+                el('a', { class: 'mini', href: scan('address', o.order, o.chain), target: '_blank', rel: 'noopener', title: S.open, 'aria-label': S.open, html: ICON.ext })),
+              b ? A.bu.track(b, bd) : null)))
             : el('div', { class: 'empty-s' }, S.noSOrders)) : null));
     }
+    let bd = null, bw = null;
     draw(); if (addr) load();
+    if (view === 'orders') { bw = A.bu.buying(d => { const same = bd && JSON.stringify(bd.orders) === JSON.stringify(d.orders); bd = d; if (!same) draw(); }); bw.now(); }
     /* 上架记录自动跟上：新发布的、刚撤下的自己出现 */
     if (view === 'items') setInterval(async () => {
       if (document.hidden || !isAddr(addr) || !listings || adding) return;
@@ -1086,14 +1109,14 @@
 
   /* ---------- 卖家区「代购」：声明自己接哪些平台、怎么加价、交付哪些凭证；审核通过后进代购名单 ---------- */
   async function pageSellerAgent() {
-    const box = $('#sagent'), G = S.ag;
+    const box = $('#sagent'), G = S.ag, U = A.bu.T;
     try { await A.loadCatalog(); } catch (e) { return fail(box); }
     let acct = await A.me();
     if (!acct) return sellerLogin(box, G.sT);
     const took = a => { acct = a; A.session.account = a; A.paintAccount(); };
     const PROOFS = ['waybill', 'invoice', 'serial', 'record'];
     /* 收到的请求：代购请求的会话，新的在前。点「报价」带着这条请求去上架页 */
-    const reqs = el('section', { class: 'sec' });
+    const reqs = el('section', { class: 'sec first' });
     async function loadReqs() {
       let list = [];
       try { list = (await A.api('GET', '/conversations')).filter(c => c.role === 'seller' && c.request); } catch (e) { return; }
@@ -1102,9 +1125,11 @@
           sessionStorage.setItem('am.quote', JSON.stringify(Object.assign({ ref: c.request, conv: c.id }, r))); location.href = 'sell.html'; } catch (e) { toast(S.netErr); }
       };
       reqs.replaceChildren(el('h2', {}, G.reqsT), list.length ? el('div', { class: 'box' }, list.map(c => el('div', { class: 'lrow' },
-        el('div', { class: 'lt' }, el('b', {}, c.peer.nickname || short(c.peer.address)), el('span', { class: 'faint' }, [c.lastAt ? fmtTime(c.lastAt) : null, c.lastText || G.reqT].filter(Boolean).join(S.sep))),
+        el('div', { class: 'lt' }, el('b', {}, c.peer.nickname || short(c.peer.address)), el('span', { class: 'faint' }, [c.lastAt ? fmtTime(c.lastAt) : null, c.declined ? U.declinedTag : c.lastText || G.reqT].filter(Boolean).join(S.sep))),
         el('div', { class: 'lr flat' }, c.unread ? el('i', { class: 'unread inline' }, c.unread > 99 ? '99+' : c.unread) : null,
-          el('a', { class: 'btn sm', href: 'seller-messages.html#c=' + c.id }, G.view), el('button', { type: 'button', class: 'btn primary sm', onclick: () => quoteFor(c) }, G.quote)))))
+          el('a', { class: 'btn sm', href: 'seller-messages.html#c=' + c.id }, G.view),
+          c.declined ? null : el('button', { type: 'button', class: 'btn sm', 'data-decline': c.id, onclick: () => A.bu.openDecline(c.id, loadReqs) }, U.declineBtn),
+          c.declined ? null : el('button', { type: 'button', class: 'btn primary sm', onclick: () => quoteFor(c) }, G.quote)))))
         : el('div', { class: 'empty-s' }, G.noReqs));
     }
     loadReqs(); setInterval(() => { if (!document.hidden) loadReqs(); }, 8000);
@@ -1112,6 +1137,9 @@
     function draw() {
       const d = acct.agent, has = k => d ? d.platforms.includes(k) : false;
       const plats = el('div', { class: 'netcks' }, A.CAT.platforms.map(p => el('label', { class: 'netck' }, el('input', { type: 'checkbox', value: p.id, checked: has(p.id) }), A.platName(p.id))));
+      const fee = d && d.terms && d.terms.fee;
+      const feeIn = el('input', { class: 'inp', id: 'ag-fee', inputmode: 'decimal', maxlength: 5, placeholder: '8', value: fee ? String(fee.bps / 100) : '' });
+      const minIn = el('input', { class: 'inp', id: 'ag-min', inputmode: 'decimal', maxlength: 9, placeholder: '20', value: fee && fee.min ? fee.min : '' });
       const rule = el('input', { class: 'inp', id: 'ag-rule', maxlength: 60, placeholder: G.rulePh, value: d ? d.rule : '' });
       const capIn = el('input', { class: 'inp', id: 'ag-cap', inputmode: 'numeric', maxlength: 7, placeholder: G.capPh, value: d && d.cap ? String(d.cap) : '' });
       const proofs = el('div', { class: 'netcks' }, PROOFS.map(k => el('label', { class: 'netck' }, el('input', { type: 'checkbox', value: k, checked: d ? d.proofs.includes(k) : k === 'waybill' }), S.src.proof[k])));
@@ -1136,7 +1164,11 @@
         const ps = $$('input:checked', plats).map(i => i.value), r = rule.value.trim();
         if (!homeOn.checked && !abroadOn.checked) return fail_(G.eScope);
         if (!ps.length) return fail_(G.ePlat);
-        if (!r) return fail_(G.eRule);
+        const pc = feeIn.value.trim(), mn = minIn.value.trim().replace(/[,，\s]/g, '');
+        if (pc && !(/^\d{1,3}(\.\d{1,2})?$/.test(pc) && +pc <= 100)) return fail_(U.eFee);
+        if (mn && !A.bu.MONEY.test(mn)) return fail_(U.eMin);
+        const fee = pc || mn ? { bps: Math.round(+(pc || 0) * 100), min: mn || null } : null;
+        if (!r && !fee) return fail_(U.eFeeNone);
         const capS = capIn.value.trim().replace(/[,，\s]/g, '');
         if (capS && !/^[1-9]\d{0,6}$/.test(capS)) return fail_(G.eCap);
         const cap = capS ? +capS : null;
@@ -1149,7 +1181,7 @@
           ship = { to, channels, forwarder: fwd.value.trim(), merge: merge.checked, storage: days };
         }
         save.disabled = true;
-        try { took(await A.api('PUT', '/me/agent', { platforms: ps, rule: r, proofs: $$('input:checked', proofs).map(i => i.value), home: homeOn.checked, ship, cap })); toast(G.saved); draw(); }
+        try { took(await A.api('PUT', '/me/agent', { platforms: ps, rule: r, fee, proofs: $$('input:checked', proofs).map(i => i.value), home: homeOn.checked, ship, cap })); toast(G.saved); draw(); }
         catch (e) { save.disabled = false; fail_(e.code === 'E_RATE' ? S.rate : S.netErr); }
       } }, G.save);
       const reason = r => (r.codes || []).map(c => /^R\d+$/.test(c) ? S.rcR(c) : S.rc[c] || c).join('；') + (r.note ? (r.codes && r.codes.length ? S.sep : '') + r.note : '');
@@ -1158,20 +1190,21 @@
             d.review.result === 'pass' ? el('small', { class: 'agshare', id: 'ag-mypage' }, el('a', { class: 'linkbtn', href: A.agentHref({ account: acct.address }) }, G.myPage), A.copyAgentLink({ account: acct.address })) : null, d.review.result === 'reject' && reason(d.review) ? el('small', {}, reason(d.review)) : null),
           el('button', { type: 'button', class: 'linkbtn', onclick: async () => { try { took(await A.api('DELETE', '/me/agent')); toast(G.withdrawn); draw(); } catch (e) { toast(S.netErr); } } }, G.withdraw));
       box.replaceChildren(
-        el('div', { class: 'pagehead' }, el('h1', {}, G.sT)),
+        el('div', { class: 'pagehead flat' }, el('h1', {}, G.sT), d ? A.bu.pauseSwitch(acct, a => { took(a); draw(); }) : null),
         el('div', { class: 'agpage' },
           el('div', {},
-            ntSlot, state,
-            el('section', { class: 'sec first' }, el('h2', {}, G.declT),
+            ntSlot, state, reqs,
+            el('section', { class: 'sec' }, el('h2', {}, G.declT),
               el('div', { class: 'form inline' },
                 el('label', {}, G.scopeL), el('div', { class: 'netcks', id: 'ag-scopes' }, el('label', { class: 'netck' }, homeOn, G.sc.home), el('label', { class: 'netck' }, abroadOn, G.sc.abroad)),
                 el('label', {}, G.platsL), plats,
-                el('label', { for: 'ag-rule' }, G.ruleL), rule,
+                el('label', { for: 'ag-fee' }, U.feeL), el('div', { class: 'grid2' }, el('div', { class: 'f' }, el('div', { class: 'unit' }, feeIn, el('em', {}, '%')), el('p', { class: 'hint' }, U.feePct)), el('div', { class: 'f' }, el('div', { class: 'unit' }, minIn, el('em', {}, U.yuan)), el('p', { class: 'hint' }, U.feeMinL))),
+                el('label', { for: 'ag-rule' }, U.ruleOpt), rule,
                 el('label', { for: 'ag-cap' }, G.capL), el('div', {}, capIn, el('p', { class: 'hint' }, G.capHint)),
                 el('label', {}, G.proofsL), proofs,
                 abroadMore,
                 el('p', { class: 'hint' }, G.declHint), err, el('div', { class: 'acts' }, save))),
-            reqs),
+            A.bu.termsForm(acct, a => { took(a); draw(); })),
           el('ol', { class: 'guide side' }, G.steps.map(([h, t], i) => el('li', { class: 'gstep' }, el('span', { class: 'num' }, String(i + 1)), el('div', {}, el('h3', {}, h), el('p', {}, t)))))));
     }
     draw();
@@ -1661,6 +1694,7 @@
   async function pageSell() {
     const f = $('#sellform');
     try { await A.loadCatalog(); } catch (e) { return fail($('.sell')); }
+    await A.me();
     const CAT = A.CAT, itemId = newItemId();
     const imgs = [], sel = $('#f-ref');
     const fromPick = placePicker('f-from'); $('#f-fromslot').replaceWith(fromPick.el);
@@ -1682,9 +1716,15 @@
     paintRef();
     $('#f-cat').append(...CAT.categories.map(c => el('optgroup', { label: c[LANG] }, c.subs.map(s => el('option', { value: c.id + '/' + s.id }, s[LANG])))));
     /* 报价：从一条代购请求过来时，带着它的编号、链接与规格；这一版限购一件、不进目录，图片可以不放 */
-    const quoting = (() => { try { const q = JSON.parse(sessionStorage.getItem('am.quote') || 'null'); return q && q.ref && (q.link || (q.links && q.links.length)) ? q : null; } catch (e) { return null; } })();
+    const quoting = (() => { try { const q = JSON.parse(sessionStorage.getItem('am.quote') || 'null'); return q && q.ref && (q.link || q.parcel || (q.links && q.links.length)) ? q : null; } catch (e) { return null; } })();
     /* 报价的链接（请求可带几条）与收货地；收货地在海外时多一组：报价方式、运费、重量、含税 */
-    const qLinks = quoting ? (quoting.links || [{ url: quoting.link, platform: quoting.platform }]) : [];
+    const BU = A.bu, U = BU.T, parcel = quoting && quoting.parcel ? quoting.parcel : null;
+    const asked = quoting && !parcel ? BU.reqLinks(quoting) : [];
+    /* 这张报价包含请求里的哪几件：已经报过的不再勾。寄往海外的先勾一件，一件一张货款单，之后合箱寄 */
+    const quotedUrls = new Set((quoting && quoting.done) || []);
+    if (quoting && !parcel) { try { const r = await A.api('GET', '/quotes?ref=' + quoting.ref); r.quotes.filter(q => q.onSale && q.source).forEach(q => [q.source.url, ...(q.source.more || []).map(m => m.url)].forEach(u => quotedUrls.add(u))); } catch (e) { } }
+    const chosen = new Set(); { const todo = asked.map((l, i) => i).filter(i => !quotedUrls.has(asked[i].url)); const from = todo.length ? todo : asked.map((l, i) => i); (quoting && quoting.country && quoting.country !== 'CN' ? from.slice(0, 1) : from).forEach(i => chosen.add(i)); }
+    const qLinks = asked.filter((l, i) => chosen.has(i));
     const abroad = quoting && quoting.country && quoting.country !== 'CN' ? quoting.country : null;
     const endQuote = () => { try { sessionStorage.setItem('am.quote', 'null'); } catch (e) { } location.reload(); };
     /* 货源：自有，或代购。代购要来源链接（平台按链接认）、可填平台标价、勾选承诺交付的凭证 */
@@ -1711,15 +1751,56 @@
       c2c);
     const kindLab = el('label', { for: 'f-kind' }, G.kind);
     $('#f-source').append(kindLab, kindSel, srcMore);
-    const AG = S.ag, stageSel = el('select', { class: 'sel', id: 'f-stage' }, ['all', 'goods', 'freight'].map(k => el('option', { value: k }, AG.stage[k])));
+    const AG = S.ag, stageSel = el('select', { class: 'sel', id: 'f-stage' }, (parcel ? ['freight'] : ['goods', 'all']).map(k => el('option', { value: k }, AG.stage[k])));
     const freightIn = el('input', { class: 'inp', id: 'f-freight', inputmode: 'decimal', placeholder: '260' });
     const weightIn = el('input', { class: 'inp', id: 'f-weight', inputmode: 'decimal', placeholder: '2.4' });
     const dutyCk = el('input', { type: 'checkbox', id: 'f-duty' });
     const freightF = el('div', { class: 'field' }, el('label', { for: 'f-freight' }, AG.freightL), freightIn, el('div', { class: 'err', 'data-for': 'freight' }));
     const weightF = el('div', { class: 'field' }, el('label', { for: 'f-weight' }, AG.weightL), weightIn, el('div', { class: 'err', 'data-for': 'weight' }));
     const dutyF = el('label', { class: 'netck' }, dutyCk, AG.dutyL);
+    const one = (id, label, input) => el('div', { class: 'field' }, el('label', { for: input.id }, label), input, el('div', { class: 'err', 'data-for': id }));
+    /* 货款单：写明将来开运费单的运价、有效期与免费仓储天数。运费表里有这个目的地的就从表里带出，也可以手动填 */
+    const mineAg = (A.session.account && A.session.account.agent) || {}, myRows = abroad ? BU.ratesFor(mineAg.terms, abroad) : [];
+    const inpD = (id, v, ph) => el('input', { class: 'inp', id, inputmode: 'decimal', value: v == null ? '' : v, placeholder: ph || '' });
+    const rateSel = el('select', { class: 'sel', id: 'f-ratesel' }, myRows.map((r, i) => el('option', { value: i }, BU.rateLine(r.rate))), el('option', { value: 'x' }, U.custom));
+    const rCh = el('select', { class: 'sel', id: 'f-rch' }, ['express', 'post', 'line'].map(k => el('option', { value: k }, U.channel[k])));
+    const rF = inpD('f-rfirst', null, '0.5'), rFP = inpD('f-rfirstp', null, '17'), rS = inpD('f-rstep', null, '0.5'), rSP = inpD('f-rstepp', null, '6.5'), rV = inpD('f-rvol', null, U.volPh);
+    const unitU = x => el('div', { class: 'unit' }, x, el('em', {}, 'USDC'));
+    const rateMore = el('div', { class: 'ratemore' }, el('div', { class: 'grid2' }, el('div', { class: 'field' }, el('label', { for: 'f-rch' }, U.chL), rCh), el('div', { class: 'field' }, el('label', { for: 'f-rvol' }, U.volL), rV)),
+      el('div', { class: 'grid2' }, el('div', { class: 'field' }, el('label', { for: 'f-rfirst' }, U.firstL), rF), el('div', { class: 'field' }, el('label', { for: 'f-rfirstp' }, U.firstPL), unitU(rFP)), el('div', { class: 'field' }, el('label', { for: 'f-rstep' }, U.stepL2), rS), el('div', { class: 'field' }, el('label', { for: 'f-rstepp' }, U.stepPL), unitU(rSP))));
+    const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+    const storeIn = el('input', { class: 'inp', id: 'f-store', type: 'number', min: 7, max: 365, step: 1, value: Math.max(7, (mineAg.ship && mineAg.ship.storage) || 30) });
+    const untilIn = el('input', { class: 'inp', id: 'f-until', type: 'date', value: day(+storeIn.value + 60) });
+    const goodsF = el('div', { class: 'ratebox', id: 'fw-rate' }, el('div', { class: 'field' }, el('label', { for: 'f-ratesel' }, U.qRate), rateSel, el('div', { class: 'err', 'data-for': 'rate' }), el('p', { class: 'hint' }, U.qRateHint)), rateMore,
+      el('div', { class: 'grid2' }, one('store', U.qStore + (LANG === 'en' ? ' (days)' : '（天）'), storeIn), one('until', U.qUntil, untilIn)));
+    const paintRate = () => { rateMore.hidden = rateSel.value !== 'x'; };
+    rateSel.value = myRows.length ? '0' : 'x'; if (!myRows.length) rateSel.hidden = true; rateSel.addEventListener('change', paintRate); paintRate();
+    const readRate = () => {
+      if (rateSel.value !== 'x') return myRows[+rateSel.value].rate;
+      const W2 = /^\d{1,3}(\.\d{1,3})?$/, v = x => x.value.trim(), g = x => Math.round(+v(x) * 1000), vol = v(rV);
+      if (![rF, rS].every(x => W2.test(v(x)) && g(x) > 0) || ![rFP, rSP].every(x => BU.MONEY.test(v(x))) || (vol && !(/^\d{4,5}$/.test(vol) && +vol >= 1000 && +vol <= 20000))) return null;
+      return { channel: rCh.value, first: g(rF), firstPrice: v(rFP), step: g(rS), stepPrice: v(rSP), volume: vol ? +vol : null };
+    };
+    /* 运费单：一个包裹的。实际重量先按入库重量合计带出；运价带体积重的再看箱子尺寸；应收运费按约定运价算好，填进价格 */
+    const pw = inpD('f-pw', parcel ? String(parcel.orders.reduce((a, o) => a + o.weight, 0) / 1000) : ''), dim = [0, 1, 2].map(i => el('input', { class: 'inp', id: 'f-box' + i, inputmode: 'decimal', placeholder: U.pBoxPh[i], 'aria-label': U.pBoxPh[i] }));
+    const pRates = parcel ? parcel.orders.map(o => o.rate).filter(Boolean) : [], today = day(0), lapsed = pRates.some(r => r.until && r.until < today);
+    const vols = pRates.map(r => r.volume).filter(Boolean);
+    const charged = () => {
+      const w = pw.value.trim(); if (!(/^\d{1,4}(\.\d{1,3})?$/.test(w) && +w > 0)) return null;
+      let g = Math.round(+w * 1000); const v = dim.map(x => x.value.trim());
+      if (v.some(Boolean)) { if (!v.every(x => /^\d{1,3}(\.\d)?$/.test(x) && +x > 0)) return null; if (vols.length) g = Math.max(g, Math.ceil(v.reduce((a, x) => a * +x, 1) / Math.min(...vols) * 1000)); }
+      return g;
+    };
+    const dueOf = g => pRates.length && !lapsed ? Math.max(...pRates.map(r => BU.cost(r, g))) : null;
+    const chargeEl = el('p', { class: 'hint', id: 'f-charge' });
+    const paintCharge = fill => { const g = charged(), due = g ? dueOf(g) : null; chargeEl.textContent = g == null ? '' : due == null ? `${AG.weightK} ${BU.kg(g)}${lapsed ? S.sep + U.agreedOff : ''}` : U.pCharge(BU.kg(g), num(BU.usdc(due))); if (fill && due != null) $('#f-price').value = BU.usdc(due); if (fill && g) $('#f-name').value = U.freightName(A.ccName(abroad), BU.kg(g)); };
+    const parcelF = el('div', { class: 'ratebox', id: 'fw-parcel' },
+      parcel ? el('div', { class: 'field' }, el('div', { class: 'lab' }, el('span', {}, U.inside)), el('ul', { class: 'inbox' }, parcel.orders.map(o => el('li', {}, el('span', {}, o.title), el('small', {}, BU.kg(o.weight)))))) : null,
+      el('div', { class: 'grid2' }, one('pw', U.pWeight, pw), vols.length ? el('div', { class: 'field' }, el('label', { for: 'f-box0' }, U.pBox), el('div', { class: 'dims' }, dim), el('div', { class: 'err', 'data-for': 'box' })) : null), chargeEl);
+    [pw, ...dim].forEach(x => x.addEventListener('input', () => paintCharge(true)));
+    const stageLab = el('label', { for: 'f-stage' }, AG.stageL), stageHint = el('p', { class: 'hint' }, AG.abroadSellHint);
     if (abroad) $('#f-source').append(el('div', { id: 'fw-abroad', class: 'srcmore' }, el('div', { class: 'lab' }, el('b', {}, AG.abroadT(A.ccName(abroad)))),
-      el('label', { for: 'f-stage' }, AG.stageL), stageSel, el('div', { class: 'grid2' }, freightF, weightF), dutyF, el('p', { class: 'hint' }, AG.abroadSellHint)));
+      stageLab, stageSel, stageHint, el('div', { class: 'grid2' }, freightF, weightF), goodsF, parcelF, dutyF));
     /* 代购（有来源链接，或寄往海外的运费单）不填交付方式与发货地：货从平台卖家或代购的仓库发出，这一栏换成代购类型。
        自有货源照旧：数字交付没有发货地，这一栏收起，标记块里也不写 ship-from */
     const buyKind = el('input', { class: 'inp', id: 'f-buykind', readonly: true, tabindex: -1 });
@@ -1745,16 +1826,40 @@
     srcIn.addEventListener('change', () => { const { link } = readSource(); if (link) srcIn.value = link; });
     srcIn.addEventListener('input', readSource);
     kindSel.addEventListener('change', () => { srcMore.hidden = kindSel.value !== 'buy'; syncFrom(); });
-    if (quoting) {
-      kindSel.value = 'buy'; srcMore.hidden = false; srcIn.value = qLinks[0].url; readSource();
+    /* 按自己的加价算一遍，写在标价下面 */
+    const feeHint = el('p', { class: 'hint', id: 'f-feehint', hidden: true }); srcPrice.after(feeHint);
+    const paintFee = () => { const f = (mineAg.terms || {}).fee, v = srcPrice.value.trim(), on = !!quoting && !!f && BU.MONEY.test(v); feeHint.hidden = !on; if (on) { const t = BU.cents(v), x = BU.feeOf(f, t); feeHint.textContent = U.byFee(BU.yuan(t), BU.yuan(x), BU.yuan(t + x)); } };
+    srcPrice.addEventListener('input', paintFee);
+    /* 代购的交付说明按放款方式先写好，天数改了跟着改；自己改过的不再动 */
+    let autoDel = '';
+    const paintDel = () => { const ta = $('#f-del'); if (!abroad || (ta.value.trim() && ta.value !== autoDel)) return; autoDel = parcel ? U.freightTerms : stageSel.value === 'goods' ? U.goodsTerms(storeIn.value) : ''; ta.value = autoDel; };
+    storeIn.addEventListener('input', () => { if (/^\d+$/.test(storeIn.value)) { untilIn.value = day(+storeIn.value + 60); if (stageSel.value === 'goods') $('#f-dd').value = +storeIn.value + 60; } paintDel(); });
+    /* 本报价包含哪几件：勾选即改来源链接、名称与说明里的规格 */
+    let autoName = '', autoDesc = '';
+    const coverErr = el('div', { class: 'err', 'data-for': 'cover' });
+    const applyCover = () => {
+      const on = asked.filter((l, i) => chosen.has(i));
+      srcIn.value = on.length ? on[0].url : ''; moreLinks = on.slice(1).map(l => l.url); readSource(); drawMore();
+      const nm = $('#f-name'), ds = $('#f-desc'), words = on.map(l => [A.platName(l.platform), BU.itemWords(l)].filter(Boolean).join(' '));
+      const name = words.join(LANG === 'en' ? '; ' : '；').slice(0, 60), desc = on.map(l => `${l.url}${BU.itemWords(l) ? '\n' + BU.itemWords(l) : ''}`).join('\n\n');
+      if (!nm.value.trim() || nm.value === autoName) nm.value = autoName = name;
+      if (!ds.value.trim() || ds.value === autoDesc) ds.value = autoDesc = desc;
+    };
+    if (quoting && !parcel) {
+      kindSel.value = 'buy'; srcMore.hidden = false; linkField.hidden = true;
+      $('#f-source').prepend(el('div', { class: 'field cover', id: 'fw-cover' }, el('div', { class: 'lab' }, el('span', {}, U.covers)), el('div', { class: 'covers' }, asked.map((l, i) => el('label', { class: 'coverrow' }, el('input', { type: 'checkbox', checked: chosen.has(i), disabled: asked.length === 1, onchange: e => { if (e.target.checked) chosen.add(i); else chosen.delete(i); applyCover(); upd(); } }),
+        BU.reqItems({ links: [l] }), quotedUrls.has(l.url) ? el('span', { class: 'tag ok' }, U.quoted) : null))), coverErr));
+      applyCover();
       const mine = A.session.account && A.session.account.agent; if (mine) $$('input', proofBox).forEach(i => { i.checked = mine.proofs.includes(i.value); });
+    }
+    if (quoting) {
       $('#f-limit').value = 1; $('#f-limit').disabled = true;
-      $('#sellform').prepend(el('div', { class: 'bindrow quoting' }, el('div', {}, el('span', { class: 'tag ok' }, S.ag.quoting), el('small', {}, [abroad ? S.ag.abroadT(A.ccName(abroad)) : null, quoting.spec, quoting.city, quoting.note].filter(Boolean).join(S.sep))),
-        el('button', { type: 'button', class: 'linkbtn', onclick: endQuote }, S.ag.endQuote)));
+      $('#sellform').prepend(el('div', { class: 'bindrow quoting' }, el('div', {}, el('span', { class: 'tag ok' }, parcel ? U.quotingF : S.ag.quoting), el('small', {}, [abroad ? S.ag.abroadT(A.ccName(abroad)) : null, quoting.spec, quoting.city, quoting.note].filter(Boolean).join(S.sep))),
+        el('button', { type: 'button', class: 'linkbtn', onclick: endQuote }, U.endF)));
     }
     syncFrom();
     /* 默认勾 Base；这台服务器不读 Base 时勾第一条链 */
-    const defNet = (CAT.chains.find(c => c.id === 8453) || CAT.chains[0] || {}).id;
+    const defNet = ((parcel && CAT.chains.find(c => c.id === parcel.chain)) || CAT.chains.find(c => c.id === 8453) || CAT.chains[0] || {}).id;
     $('#f-nets').append(A.chainCards(CAT.chains.map(c => c.id), { role: 'seller', multi: true, checked: [defNet] }));
     const tiersHost = $('#tiers');
     const addTier = (pct, when) => { const row = el('div', { class: 'tierrow' }, el('div', { class: 'unit' }, el('input', { class: 'inp', type: 'number', min: 0, max: 100, step: 1, value: pct, 'aria-label': S.tierPct }), el('em', {}, '%')), el('input', { class: 'inp', value: when, placeholder: S.tierWhen, 'aria-label': S.tierWhen }), el('button', { type: 'button', class: 'rm', 'aria-label': S.rmTier, html: ICON.x, onclick: () => { row.remove(); upd(); } })); tiersHost.append(row); };
@@ -1763,15 +1868,16 @@
     /* 报价方式：运费单没有来源链接与平台标价，分类是国际寄送；货款单不写运费、重量与含税 */
     function applyStage() {
       const st = stageSel.value, fr = st === 'freight';
-      kindLab.hidden = kindSel.hidden = fr; kindSel.value = fr ? 'own' : 'buy';
-      srcMore.hidden = false; linkField.hidden = priceField.hidden = fr;
-      freightF.hidden = weightF.hidden = dutyF.hidden = st === 'goods';
-      if (fr) { $('#f-cat').value = 'services/shipping'; if (!$('#f-name').value.trim()) $('#f-name').value = AG.freightTitle(A.ccName(abroad)); $$('input', proofBox).forEach(i => { i.checked = i.value === 'waybill'; }); }
-      syncFrom();
-      $('#f-dd').value = { all: 30, goods: 10, freight: 25 }[st];
+      kindLab.hidden = kindSel.hidden = true; kindSel.value = fr ? 'own' : 'buy';
+      srcMore.hidden = false; linkField.hidden = true; priceField.hidden = fr;
+      freightF.hidden = weightF.hidden = st !== 'all'; dutyF.hidden = st === 'goods';
+      goodsF.hidden = stageHint.hidden = st !== 'goods'; parcelF.hidden = !fr; stageLab.hidden = stageSel.hidden = fr;
+      if (fr) { $('#f-cat').value = 'services/shipping'; paintCharge(true); $$('input', proofBox).forEach(i => { i.checked = i.value === 'waybill'; }); }
+      syncFrom(); paintDel();
+      $('#f-dd').value = { all: 45, goods: +storeIn.value + 60, freight: 45 }[st];
       tiersHost.replaceChildren(); AG.tiersAbroad[st].forEach(t => addTier(...t));
     }
-    if (abroad) { stageSel.value = qLinks.length > 1 ? 'goods' : 'all'; stageSel.addEventListener('change', () => { applyStage(); upd(); }); applyStage(); }
+    if (abroad) { stageSel.value = parcel ? 'freight' : 'goods'; stageSel.addEventListener('change', () => { applyStage(); upd(); }); applyStage(); }
     $('#addtier').onclick = () => { addTier('', ''); upd(); };
     const phHost = $('#phases');
     const addPhase = () => { phHost.append(el('div', { class: 'phaserow' }, el('input', { class: 'inp', placeholder: S.phaseWhat, 'aria-label': S.phaseWhat }), el('div', { class: 'unit' }, el('input', { class: 'inp', type: 'number', min: 0, step: 'any', placeholder: S.phaseAmt, 'aria-label': S.phaseAmt }), el('em', {}, 'USDC')), el('div', { class: 'unit' }, el('input', { class: 'inp', type: 'number', min: 1, step: 1, placeholder: S.phaseDays, 'aria-label': S.phaseDays }), el('em', {}, S.dayU)), el('input', { class: 'inp note', placeholder: S.phaseNote, 'aria-label': S.phaseNote }))); };
@@ -1798,7 +1904,7 @@
         tiers: $$('.tierrow', tiersHost).map(r => ({ pct: +$$('input', r)[0].value, when: $$('input', r)[1].value.trim(), raw: $$('input', r)[0].value })),
         phases, referrer: sel.value, chains: $$('#f-nets input:checked').map(i => +i.value),
         buy: kindSel.value === 'buy', srcLink: A.findLink(srcIn.value), srcPlat: (A.platformOfUrl(A.findLink(srcIn.value) || '') || {}).id || null, srcPrice: srcPrice.value.trim(), proofs: $$('input:checked', proofBox).map(i => i.value),
-        moreLinks: kindSel.value === 'buy' ? moreLinks : [], abroad, stage: abroad ? stageSel.value : null, freight: freightIn.value.trim(), weightKg: weightIn.value.trim(), duty: dutyCk.checked,
+        moreLinks: kindSel.value === 'buy' ? moreLinks : [], abroad, stage: abroad ? stageSel.value : null, freight: freightIn.value.trim(), weightKg: weightIn.value.trim(), duty: dutyCk.checked, rate: abroad ? readRate() : null, until: untilIn.value, store: +storeIn.value, grams: parcel ? charged() : null,
       };
     }
     function check(d) {
@@ -1811,9 +1917,20 @@
       }
       if (d.abroad) {
         if (d.stage === 'freight' && !d.proofs.length) errs.proofs = G.eProof;
-        if (d.stage !== 'goods' && !/^(0|[1-9]\d{0,8})(\.\d{1,2})?$/.test(d.freight)) errs.freight = S.ag.eFreight;
-        if (d.stage !== 'goods' && d.weightKg && !(/^\d{1,4}(\.\d{1,3})?$/.test(d.weightKg) && +d.weightKg > 0)) errs.weight = S.ag.eWeight;
+        if (d.stage === 'all' && !/^(0|[1-9]\d{0,8})(\.\d{1,2})?$/.test(d.freight)) errs.freight = S.ag.eFreight;
+        if (d.stage === 'goods') {
+          if (!d.rate) errs.rate = U.eRate;
+          if (!(Number.isInteger(d.store) && d.store >= 7 && d.store <= 365)) errs.store = U.eStore;
+          else if (!d.until || d.until < day(d.store)) errs.until = U.eUntil;
+        }
+        if (d.stage === 'freight') {
+          if (!(/^\d{1,4}(\.\d{1,3})?$/.test(pw.value.trim()) && +pw.value > 0)) errs.pw = U.ePw;
+          else if (!d.grams) errs.box = U.eBox;
+          else { const due = dueOf(d.grams); if (due != null && BU.cents(d.price) > due) errs.price = U.eOver(num(BU.usdc(due))); }
+        }
+        if (d.stage === 'all' && d.weightKg && !(/^\d{1,4}(\.\d{1,3})?$/.test(d.weightKg) && +d.weightKg > 0)) errs.weight = S.ag.eWeight;
       }
+      if (quoting && !parcel && !chosen.size) { errs.cover = U.ePick; delete errs.src; }
       if (!imgs.length && !quoting) errs.img = S.eImg;
       if (!d.chains.length) errs.nets = S.eNet;
       if (!(d.price > 0)) errs.price = d.phases ? S.ePricePh : S.ePrice;
@@ -1854,12 +1971,14 @@
       const proofs = d.buy || d.stage === 'freight' ? PROOFS.filter(k => d.proofs.includes(k)) : [];
       /* 寄往海外的报价：与服务器读出的 ship 同形，等待面板拿来对照 */
       const goodsOnly = d.stage === 'goods';
-      const ship = d.abroad ? { to: d.abroad, stage: d.stage, freight: goodsOnly ? null : d.freight, weight: goodsOnly || !d.weightKg ? null : Math.round(+d.weightKg * 1000), dutyPaid: !goodsOnly && d.duty } : null;
+      const ship = d.abroad ? { to: d.abroad, stage: d.stage, freight: d.stage === 'all' ? d.freight : null, weight: d.stage === 'freight' ? d.grams : goodsOnly || !d.weightKg ? null : Math.round(+d.weightKg * 1000), dutyPaid: !goodsOnly && d.duty,
+        rate: goodsOnly ? Object.assign({}, d.rate, { until: d.until }) : null, storage: goodsOnly ? d.store : null, parcel: parcel ? parcel.number : null } : null;
       const block = ['```akhuzan.market/1', 'item ' + itemId, 'category ' + d.category + '/' + d.sub, d.shipFrom ? 'ship-from ' + d.shipFrom : null, d.how === 'digital' ? 'delivery digital' : null, 'account ' + acct.address,
         ref ? 'referrer ' + ref.address : null, d.limit > 0 ? 'limit ' + d.limit : null,
         ...(src ? ['source ' + src.platform + ' ' + src.url, ...more.map(m => 'source ' + m.platform + ' ' + m.url), src.price ? 'source-price ' + src.price : null] : []),
         proofs.length ? 'proof ' + proofs.join(' ') : null, quoting ? 'quote ' + quoting.ref : null,
-        ...(ship ? ['ship-to ' + ship.to, 'stage ' + ship.stage, ship.freight ? 'freight ' + ship.freight : null, ship.weight ? 'weight ' + ship.weight : null, ship.dutyPaid ? 'duty paid' : null] : []),
+        ...(ship ? ['ship-to ' + ship.to, 'stage ' + ship.stage, ship.freight ? 'freight ' + ship.freight : null, ship.weight ? 'weight ' + ship.weight : null, ship.dutyPaid ? 'duty paid' : null,
+          ...(ship.rate ? [`rate ${ship.rate.channel} ${ship.rate.first} ${ship.rate.firstPrice} ${ship.rate.step} ${ship.rate.stepPrice}`, 'rate-until ' + ship.rate.until, ship.rate.volume ? 'volume ' + ship.rate.volume : null, 'storage ' + ship.storage] : []), ship.parcel ? 'parcel ' + ship.parcel : null] : []),
         '```'].filter(Boolean).join('\n');
       const files = imgs.map((im, i) => ({ name: `img-${i + 1}.jpg`, sha: im.sha, data: im.u8 }));
       const goodsRefs = '```eravon.goods-refs/1\n' + files.map(x => `image ${x.sha} ${x.name}`).join('\n') + '\n```';
@@ -1905,7 +2024,8 @@
       const rec = { item: itemId, account: b.acct.address, at: Date.now(), zip: name, product: b.watch, conv: quoting ? quoting.conv : null };
       pubAdd(rec);
       const panel = pubWatch(rec);
-      $('#pubwatch').replaceChildren(panel);
+      const rest = asked.length - new Set([...asked.map((l, i) => i).filter(i => chosen.has(i) || quotedUrls.has(asked[i].url))]).size;
+      $('#pubwatch').replaceChildren(panel, rest > 0 ? el('button', { type: 'button', class: 'btn', id: 'quotenext', onclick: () => { const q = Object.assign({}, quoting, { done: [...quotedUrls, ...asked.filter((l, i) => chosen.has(i)).map(l => l.url)] }); try { sessionStorage.setItem('am.quote', JSON.stringify(q)); } catch (e) { } location.reload(); } }, U.next(rest)) : '');
       panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     });
     $('#pk').replaceWith(A.promptKey(() => build(b => A.openPrompt('publish', { zip: store.get('lastzip', 'akhuzan-xxxxxxxx.zip'), guild: LANG === 'en' ? CAT.guild.nameEn : CAT.guild.name, chains: b.d.chains.map(id => ({ id, name: netName(id), pointer: `galeed:guild:${id}:${CAT.guild.address}` })), phases: b.d.phases ? b.d.phases.length : 0 }, { title: S.publishT })), true));

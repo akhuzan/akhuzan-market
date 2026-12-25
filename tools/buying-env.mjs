@@ -1,0 +1,109 @@
+#!/usr/bin/env node
+// 代购流程的本机环境：一条模拟链（JSON-RPC，按真实时间出块）加一台读它的服务器，数据放在临时目录里。
+// 模拟链认得公告板的上架、订单开案与各步事件，够 akhuzan-market 走完整条代购流程；不分叉、不联网、没有真钱真钥。
+//
+//   import { start } from './buying-env.mjs'      验收脚本用（tools/e2e-buying-ui.mjs）
+//   node tools/buying-env.mjs [--port 8758] [--bin <程序>] [--demo]    起着不退，--demo 先放好一套例子，浏览器里看
+import { spawn, execFileSync } from 'node:child_process';
+import { createServer } from 'node:http';
+import { createHash, randomBytes } from 'node:crypto';
+import { mkdtempSync, writeFileSync, mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+export const REPO = dirname(dirname(fileURLToPath(import.meta.url)));
+const BOARD = '0x62d4040839c4d4b9480f0fb60028b257acef6420', LOGIC = '0x63c2c2a4b21ad15d68f2a42e746fedb1d8470875';
+const PCH = '0x9fcd87aa6d3f7b07234d4eba0cd8277506802498b41c377764ef05b3afb5583f';
+const CODE = '0x363d3d373d3d3d363d7363c2c2a4b21ad15d68f2a42e746fedb1d84708755af43d82803e903d91602b57fd5bf3';
+const USDC = '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913', GUILD = '0x86d87a330940576b3d33e09add32542412b45931', CHAIN = 8453;
+export const SELLER = '0x' + 'a1'.repeat(20), BUYER = '0x' + 'b2'.repeat(20);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const keccak = s => execFileSync('cast', ['keccak', s], { encoding: 'utf8' }).trim();
+const sha = b => '0x' + createHash('sha256').update(b).digest('hex');
+const pad = h => String(h).replace(/^0x/, '').toLowerCase().padStart(64, '0'), word = n => pad(BigInt(n).toString(16));
+const canon = o => JSON.stringify(o, (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)) : v);
+
+/* 模拟链：两秒一块，第 1000 块是此刻 */
+function chain() {
+  const T = { posted: keccak('Posted(address,bytes32,bytes32,bytes)'), opened: keccak('Opened(bytes32,address,address,address,uint256,bytes32)'), claimed: null, closed: keccak('Closed(uint8,uint256,uint256,uint256,uint256)') };
+  const t0 = Math.floor(Date.now() / 1000) - 2000, latest = () => Math.floor((Date.now() / 1000 - t0) / 2), timeOf = b => t0 + 2 * b;
+  const logs = [], orders = new Map(); let seq = 0;
+  const status = keccak('status()').slice(0, 10), seatOf = keccak('seatOf(bytes32,uint64)').slice(0, 10), bal = '0x70a08231', alw = '0xdd62ed3e';
+  const push = (address, topics, data) => { const block = latest() + 1, tx = '0x' + pad((++seq).toString(16)); logs.push({ address, topics, data, block, i: logs.filter(l => l.block === block).length, tx }); return tx; };
+  const q = n => '0x' + n.toString(16), many = v => v == null ? null : [].concat(v).map(x => x.toLowerCase());
+  const call = (to, data) => {
+    const o = orders.get(to);
+    if (o && data.startsWith(status)) return '0x' + [1, 1, 0, 0, 0, 0, o.claimed || 0, ...Array(9).fill(0)].map(word).join('');
+    if (o && data.startsWith(seatOf)) return '0x' + [word(32), ...Array.from({ length: 16 }, (_, i) => word(i === 6 ? o.at : i === 15 ? 512 : 0)), word(5), ...[BUYER, SELLER, SELLER, BUYER, SELLER].map(pad)].join('');
+    if (data.startsWith(bal) || data.startsWith(alw)) return '0x' + word(500_000_000);
+    return null;
+  };
+  const rpc = ({ id, method, params: p }) => {
+    const top = latest(), ok = result => ({ jsonrpc: '2.0', id, result });
+    const show = l => ({ address: l.address, topics: l.topics, data: l.data, blockNumber: q(l.block), logIndex: q(l.i), transactionHash: l.tx, blockTimestamp: q(timeOf(l.block)), removed: false });
+    switch (method) {
+      case 'eth_chainId': return ok(q(CHAIN));
+      case 'eth_blockNumber': return ok(q(top));
+      case 'eth_maxPriorityFeePerGas': return ok(q(1_000_000));
+      case 'eth_getBlockByNumber': { const b = p[0] === 'latest' ? top : parseInt(p[0], 16); return ok(b > top ? null : { number: q(b), timestamp: q(timeOf(b)), baseFeePerGas: q(5_000_000) }); }
+      case 'eth_getCode': return ok(orders.has(p[0].toLowerCase()) ? CODE : '0x');
+      case 'eth_getLogs': { const f = p[0], a = many(f.address), t = many((f.topics || [])[0]), from = parseInt(f.fromBlock, 16), to = f.toBlock === 'latest' ? top : parseInt(f.toBlock, 16); return ok(logs.filter(l => l.block >= from && l.block <= Math.min(to, top) && (!a || a.includes(l.address)) && (!t || t.includes(l.topics[0]))).map(show)); }
+      case 'eth_getTransactionReceipt': { const l = logs.filter(x => x.tx === p[0]); return ok(l.length ? { status: '0x1', transactionHash: p[0], logs: l.map(show) } : null); }
+      case 'eth_call': { const r = call(p[0].to.toLowerCase(), p[0].data.toLowerCase()); return r ? ok(r) : { jsonrpc: '2.0', id, error: { code: 3, message: 'execution reverted' } }; }
+      default: return { jsonrpc: '2.0', id, error: { code: -32601, message: 'method not found' } };
+    }
+  };
+  return {
+    T, rpc, latest,
+    /* 商品包 product.json → 条款与上架文档 → 公告板的一条 Posted，与 Eravon 卖家席同形 */
+    publish(p) {
+      const goods = p.name + '\n\n' + p.description + '\n\n' + p.goodsRefs, amount = String(Math.round(p.price * 1e6)), now = Math.floor(Date.now() / 1000), nonce = Date.now() * 1000 + (++seq);
+      const ladder = p.tiers.map(t => ({ buyerBps: Math.round(t.pct * 100), feeBearer: t.pct === 0 ? 0 : 1, note_md: t.when, sellerBps: 10000 - Math.round(t.pct * 100) }));
+      const guilds = [{ amanahHash: sha('amanah'), pointer: `galeed:guild:${CHAIN}:${GUILD}`, quoteHash: sha('quote') }];
+      const order = { amount, buyerMayOpen: false, confirmWindow: p.confirmDays * 86400, deliveryWindow: p.deliveryDays * 86400, expiry: now + 90 * 86400, ladder: ladder.map(({ note_md, ...r }) => r), nonce, openWindow: p.openWindowSeconds, sellerFund: SELLER, sellerKey: SELLER, sellerPayout: SELLER };
+      const { ladder: _, ...plain } = order;
+      const terms = { v: 'eravon.terms/1', chainId: CHAIN, logic: LOGIC, token: USDC, ...plain, goods_md: goods, delivery_md: `${p.deliveryDays} 天内交付 · 交付后 ${p.confirmDays} 天内确认` + (p.deliveryNotes ? '\n\n' + p.deliveryNotes : ''), ladder, judges: [], guilds };
+      const md = '```eravon.terms/1\n' + canon(terms) + '\n```\n', hash = sha(md);
+      const doc = Buffer.from(canon({ v: 'eravon.listing/1', chainId: CHAIN, token: USDC, logic: LOGIC, proxyCodeHash: PCH, terms: { hash, inline_md: md }, order, judges: [], guilds: guilds.map(g => ({ ...g, seq: 1, panelHash: sha('panel'), sig: '0x' })) }));
+      const body = Buffer.alloc(Math.ceil(doc.length / 32) * 32); doc.copy(body);
+      push(BOARD, [T.posted, '0x' + pad(SELLER), hash, sha(doc)], '0x' + word(32) + word(doc.length) + body.toString('hex'));
+      return { termsHash: hash, amount };
+    },
+    /* 买家付款、卖家开案 */
+    open({ termsHash, amount }) {
+      const a = '0x' + randomBytes(20).toString('hex');
+      orders.set(a, { at: Math.floor(Date.now() / 1000) });
+      push(a, [T.opened, '0x' + randomBytes(32).toString('hex'), '0x' + pad(SELLER), '0x' + pad(BUYER)], '0x' + pad('0') + word(amount) + termsHash.slice(2));
+      return a;
+    },
+    close(a, amount) { push(a, [T.closed], '0x' + [1, 0, amount, 0, 0].map(word).join('')); },
+  };
+}
+
+export async function start({ port = 18760, bin = join(REPO, 'target/release/akhuzan-market'), log = false } = {}) {
+  const c = chain(), nodePort = port + 1, dir = mkdtempSync(join(tmpdir(), 'akhuzan-buying-'));
+  const node = createServer((req, res) => {
+    const h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'content-type': 'application/json' };
+    if (req.method === 'OPTIONS') { res.writeHead(204, h); return res.end(); }
+    let b = ''; req.on('data', d => { b += d; }); req.on('end', () => { let v; try { v = JSON.parse(b); } catch (e) { res.writeHead(400, h); return res.end(); } res.writeHead(200, h); res.end(JSON.stringify(Array.isArray(v) ? v.map(c.rpc) : c.rpc(v))); });
+  }).listen(nodePort, '127.0.0.1');
+  mkdirSync(join(dir, 'data'), { mode: 0o700 });
+  const url = `http://127.0.0.1:${nodePort}/`, site = `http://127.0.0.1:${port}`;
+  writeFileSync(join(dir, 'config.toml'), `data_dir = "${dir}/data"\nweb_dir = "${REPO}/web"\nlisten = "127.0.0.1:${port}"\nsite_origin = "${site}"\nsecret = "${randomBytes(32).toString('hex')}"\ntrading = true\nbuyer_proofs = true\neravon_login = true\n
+[chains.base]\nid = ${CHAIN}\nname = "Base"\nname_zh = "Base"\nshort = "Base"\nshort_zh = "Base"\nexplorer = "https://basescan.org"\nusdc = "${USDC}"\nlogs = ["${url}"]\nrpc = ["${url}"]\nbrowser_rpc = ["${url}"]\nboard_from = 1\nlogic_from = 1\nconfirmations = 1\npoll_secs = 1\ntip_poll_ms = 500\nop_stack = true\n`);
+  const srv = spawn(bin, ['--config', join(dir, 'config.toml'), 'run'], { stdio: log ? 'inherit' : ['ignore', 'ignore', 'pipe'] });
+  let said = ''; if (srv.stderr) srv.stderr.on('data', d => { said += d; });
+  const stop = () => { srv.kill(); node.close(); node.closeAllConnections && node.closeAllConnections(); };
+  for (let i = 0; ; i++) { try { if ((await fetch(site + '/api/config')).ok) break; } catch (e) { } if (i > 60 || srv.exitCode != null) { stop(); throw new Error('服务器没起来\n' + said); } await sleep(150); }
+  const cli = (...a) => execFileSync(bin, ['--config', join(dir, 'config.toml'), ...a], { encoding: 'utf8' });
+  return { site, dir, chain: c, cli, stop, said: () => said };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
+  const env = await start({ port: +arg('--port', 8758), bin: arg('--bin'), log: false });
+  console.log(env.site, env.dir);
+  process.on('SIGTERM', () => { env.stop(); process.exit(0); });
+  if (process.argv.includes('--demo')) { const { demo } = await import('./buying-demo.mjs'); console.log(JSON.stringify(await demo(env), null, 1)); }
+}
