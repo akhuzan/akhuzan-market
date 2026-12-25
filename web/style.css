@@ -473,14 +473,6 @@ button.ag:hover,a.ag:hover{box-shadow:var(--shadow);transform:translateY(-2px);b
 .srcmore .field{margin:0}
 .plattag{padding:1px 10px;border-radius:var(--r-pill);background:var(--accent);color:var(--on-accent);font-size:12px;font-weight:600}
 .netcks{display:flex;flex-wrap:wrap;gap:8px}
-.proofs{margin-top:14px;padding:14px 16px;border-radius:var(--r);background:var(--bg2)}
-.proofs h4{margin:0 0 8px;font-size:14px;font-weight:600}
-.proofs ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
-.proofs ul>li{display:grid;grid-template-columns:5.5em minmax(0,1fr) auto;gap:10px;align-items:baseline;font-size:13px;color:var(--ink2)}
-.proofs ul>li b{font-weight:600;color:var(--ink)}
-.proofs .hint{margin-top:10px}
-:lang(en) .proofs ul>li{grid-template-columns:8.5em minmax(0,1fr) auto}
-@media (max-width:640px){.proofs ul>li{grid-template-columns:minmax(0,1fr);gap:2px}}
 .fav{border:0;background:none;padding:5px;margin:-5px -5px -5px 0;border-radius:50%;color:var(--ink3);display:grid;place-items:center;transition:color .15s,transform .15s}
 .fav:hover{color:var(--heart)}
 .fav:active{transform:scale(.85)}
@@ -816,17 +808,30 @@ span.mini{pointer-events:none}
 .dl{display:inline-flex;align-items:center;gap:5px;font-size:13px;color:var(--ink2)}
 .dl.soon{color:var(--warm)}
 .oacts{display:flex;align-items:center;gap:8px;margin-left:auto}
-.otl{border-top:1px solid var(--line);background:var(--bg2);padding:14px 16px;display:flex;flex-direction:column;gap:12px}
-.otl ol{list-style:none;margin:0;padding:0}
-.otl ol li{display:grid;grid-template-columns:14px minmax(0,1fr) auto auto;gap:10px;align-items:center;min-height:32px;position:relative;font-size:13.5px}
-.otl ol li i{width:9px;height:9px;border-radius:50%;background:var(--accent-line);justify-self:center;position:relative;z-index:1}
-.otl ol li:not(:last-child)::before{content:"";position:absolute;left:6px;top:20px;bottom:-12px;width:1.5px;background:var(--line2)}
-.otl ol li:last-child i{box-shadow:0 0 0 4px var(--accent-soft)}
-.otl ol li .t{font-size:12.5px;font-variant-numeric:tabular-nums}
-/* 浅底面板里的记录行：一行一条两头圆的白条，宽度收窄，不再是通栏的方条 */
-.otl .cbox,.docoff .cbox{border:0;background:none;padding:0;display:flex;flex-direction:column;gap:6px;max-width:440px}
-.otl .cbox .crow,.docoff .cbox .crow{min-height:36px;padding:0 6px 0 16px;border:0;border-radius:var(--r-pill);background:var(--bg)}
-.otl .proofs{max-width:560px;background:var(--bg);border-radius:var(--r)}
+.otl{border-top:1px solid var(--line);padding:2px 16px 6px}
+.osec{display:grid;grid-template-columns:112px minmax(0,1fr);gap:4px 20px;padding:18px 0}
+.osec+.osec{border-top:1px solid var(--line)}
+.osec h4{margin:0;font-size:13.5px;font-weight:600;line-height:28px}
+.osec h4 .asr{margin-left:8px}
+.orows{display:flex;flex-direction:column;gap:4px;min-width:0}
+.orow{display:grid;grid-template-columns:84px minmax(0,1fr);gap:16px;align-items:start;font-size:13.5px;line-height:28px}
+.orow .k{color:var(--ink3)}
+.orow .v{display:flex;flex-wrap:wrap;align-items:center;gap:0 6px;min-width:0;overflow-wrap:anywhere}
+.orow .v>:first-child{margin-right:4px}
+.orow .mini{width:28px;height:28px}
+.orow .linkbtn{height:28px;min-height:0;padding:0 2px;line-height:28px}
+.orow time{font-variant-numeric:tabular-nums}
+.orow .good{color:var(--accent-ink)}.orow .warn{color:var(--warn)}.orow .none{color:var(--ink3)}
+.osec .hint{margin-top:4px}
+/* 链上记录：各步前一个圆点，连成一线 */
+.osec.line .orow{position:relative}
+.osec.line .k{padding-left:18px;color:var(--ink)}
+.osec.line .orow::before{content:"";position:absolute;left:0;top:10px;width:8px;height:8px;border-radius:50%;background:var(--accent-line)}
+.osec.line .orow:not(:last-child)::after{content:"";position:absolute;left:3.25px;top:21px;bottom:-11px;width:1.5px;background:var(--line2)}
+:lang(en) .orow{grid-template-columns:112px minmax(0,1fr)}
+@media (max-width:640px){.osec{grid-template-columns:minmax(0,1fr);gap:8px;padding:16px 0}.osec h4{line-height:1.4}}
+.docoff .cbox{border:0;padding:0}
+.docoff .cbox .crow{min-height:32px;padding:0}
 @media (max-width:560px){.oacts{width:100%;justify-content:flex-end}.oitem{grid-template-columns:56px minmax(0,1fr);}.oitem img{width:56px;height:75px}.oitem .price{grid-column:2}}
 
 /* ---------- 我的账户：左边二级菜单，右边内容；窄屏改成目录与分页 ---------- */
@@ -1619,7 +1624,7 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 .ocard.buying .oitem{padding:16px 20px}
 .ocard.buying .oaddr{padding:14px 20px 4px}
 .ocard.buying footer{padding:6px 20px 18px}
-.ocard.buying .otl{padding:18px 20px}
+.ocard.buying .otl{padding:2px 20px 6px}
 .noimg{display:grid;place-items:center;color:var(--ink3)}
 .olist:has(.buying){gap:18px}
 /* 会话里的请求卡脚与报价 */

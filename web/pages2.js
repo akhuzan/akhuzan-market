@@ -125,23 +125,24 @@
           o.nextStage && !A.locked() ? el('a', { class: 'btn sm primary', href: isIOS ? null : A.payHref(o.nextStage.payLink, o.item), onclick: e => { if (CAT.sample) { e.preventDefault(); toast(S.samplePay); } else if (isIOS) { e.preventDefault(); A.openPrompt('buy', { physical: A.needsAddr(it, o.quote), id: o.item, link: o.nextStage.payLink, price: '', chainId: o.chain, chainName: netName(o.chain), guild: LANG === 'en' ? CAT.guild.nameEn : CAT.guild.name }, { title: S.payTitle, refund: true }); } } }, S.payNext(o.nextStage.stage)) : null,
           opened && !isIOS ? null : pkey)),
       open_ ? el('div', { class: 'otl' },
-        el('ol', {}, o.events.map(e => el('li', {}, el('i'), el('span', { class: 'k' }, S.ev[e.k] || e.k), el('span', { class: 'faint t' }, fmtTime(e.at)), e.tx ? el('a', { class: 'mini', href: scan('tx', e.tx, o.chain), target: '_blank', rel: 'noopener', title: S.open, 'aria-label': S.open, html: ICON.ext }) : el('span', { class: 'mini' })))),
-        el('div', { class: 'cbox' }, crow(S.orderAddrK, o.order, { copy: o.order, link: scan('address', o.order, o.chain) }),
-          canRead() && !o.local ? el('div', { class: 'crow' }, el('span', { class: 'k' }, S.chainNow),
-            el('span', { class: 'v' + (seen === false ? ' warn' : seen && same ? ' good' : '') }, seen === undefined ? '' : seen === false ? S.chainNone : same ? `${phaseText(seen)} · ${S.chainSame}` : S.chainAhead(phaseText(seen))),
-            el('span', { class: 'act' }, el('button', { type: 'button', class: 'linkbtn', onclick: check }, S.verify))) : null,
-          o.source ? el('div', { class: 'crow' }, el('span', { class: 'k' }, S.src.k), el('span', { class: 'v' }, `${A.platName(o.source.platform)}${S.sep}${A.hostOf(o.source.url)}`),
-            el('span', { class: 'act' }, el('a', { class: 'mini', href: o.source.url, target: '_blank', rel: 'noopener noreferrer nofollow', title: S.src.k, 'aria-label': S.src.k, html: ICON.ext }))) : null),
+        osec(S.dRec, o.events.map(e => orow(S.ev[e.k] || e.k, el('time', {}, fmtTime(e.at)), e.tx ? openMark(scan('tx', e.tx, o.chain)) : null)), 'line'),
+        osec(S.dInfo, [
+          orow(S.orderAddrK, el('span', { class: 'mono', title: o.order }, short(o.order)), el('button', { type: 'button', class: 'mini', 'aria-label': S.copyV, title: S.copyV, html: ICON.copy, onclick: e => copyText(o.order, e.currentTarget) }), openMark(scan('address', o.order, o.chain))),
+          canRead() && !o.local ? orow(S.chainNow, el('span', { class: seen === undefined ? 'none' : seen === false || !same ? 'warn' : 'good' }, seen === undefined ? S.unread : seen === false ? S.chainNone : same ? `${phaseText(seen)}${S.sep}${S.chainSame}` : S.chainAhead(phaseText(seen))), el('button', { type: 'button', class: 'linkbtn', onclick: check }, S.verify)) : null,
+          o.source ? orow(S.src.k, el('span', {}, `${A.platName(o.source.platform)}${S.sep}${A.hostOf(o.source.url)}`), openMark(o.source.url, S.src.k, 'noopener noreferrer nofollow')) : null]),
         proofsBox(o)) : null);
   }
   /* 这一单承诺的凭证各去哪里核对。凭证本身在 Eravon 的案内消息里，服务器看不到 */
   function proofsBox(o) {
     if (!o.proofs || !o.proofs.length) return null;
-    return el('div', { class: 'proofs' }, el('h4', {}, S.src.check, el('span', { class: 'asr inline asr-' + o.assurance }, S.src.asr[o.assurance])),
-      el('ul', {}, o.proofs.map(k => el('li', {}, el('b', {}, S.src.proof[k]), el('span', {}, S.src.how[k]),
-        k === 'invoice' ? el('a', { class: 'linkbtn', href: 'https://inv-veri.chinatax.gov.cn/', target: '_blank', rel: 'noopener noreferrer' }, S.src.open) : null))),
-      el('p', { class: 'hint' }, S.src.via));
+    return osec(el('span', {}, S.src.check, el('span', { class: 'asr inline asr-' + o.assurance }, S.src.asr[o.assurance])),
+      o.proofs.map(k => orow(S.src.proof[k], el('span', {}, S.src.how[k]), k === 'invoice' ? el('a', { class: 'linkbtn', href: 'https://inv-veri.chinatax.gov.cn/', target: '_blank', rel: 'noopener noreferrer' }, S.src.open) : null))
+        .concat(el('p', { class: 'hint' }, S.src.via)));
   }
+  /* 订单详情里的一节与一行：左边是小节名，右边一行一项，名称对齐成一列，操作紧跟在内容后面 */
+  const osec = (title, rows, cls) => el('section', { class: 'osec' + (cls ? ' ' + cls : '') }, el('h4', {}, title), el('div', { class: 'orows' }, rows));
+  const orow = (k, v, ...acts) => el('div', { class: 'orow' }, el('span', { class: 'k' }, k), el('span', { class: 'v' }, v, acts));
+  const openMark = (href, label, rel) => el('a', { class: 'mini', href, target: '_blank', rel: rel || 'noopener', title: label || S.open, 'aria-label': label || S.open, html: ICON.ext });
   /* 本机记下的待开案订单：链上订单里已经有了就丢掉 */
   function pendingOrders(chainOrders) {
     const have = new Set(chainOrders.map(o => o.order.toLowerCase()));
