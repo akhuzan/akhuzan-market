@@ -216,7 +216,11 @@ html.app{--hh:54px;--sat:0px;--sab:0px;--pad:20px;--r:16px;--r-card:18px;scroll-
 .app .lead,.app .hint,.app .note{text-wrap:pretty}.app #hello .lead,.hellot{text-wrap:balance}
 .app .dg h1{text-wrap:wrap}
 .app .acctup,.app .acctmain>h2,.app .acctnav,.app #nt-kinds~.note{display:none}
-.app .linkbtn{white-space:nowrap;flex:none}
+.app .linkbtn{flex:none}
+/* 一行一项的数据：名称写全，值在余下的宽里折行，靠末端对齐 */
+.app .cbox .crow:not(.longk):has(>.v:not(.mono)){grid-template-columns:fit-content(60%) minmax(0,1fr) auto}
+.app .cbox:not(:has(>.crow .act :is(button,a)))>.crow:not(.longk):has(>.v:not(.mono)){grid-template-columns:fit-content(60%) minmax(0,1fr)}
+.app .cbox .crow:not(.longk)>.v:not(.mono):not(.lines){white-space:normal;overflow-wrap:anywhere;line-height:1.45;padding-block:8px}
 .app .row .v{min-width:0}
 .app .chips{flex-wrap:wrap;overflow:visible;gap:10px}
 .app .chip{height:38px;padding:0 15px;border:0;background:var(--bg2);font-size:14.5px}
