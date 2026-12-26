@@ -21,7 +21,7 @@
   }
   /* 5 有边框或底色的小块：文字贴着边，左右留白差得多 */
   for (const e of all) {
-    if (!e.matches('button,.tag,.addr,.gchip,.chip,.btn,.pk,.lim,.plattag') || e.matches('.ptile,.ag') || e.querySelector('input,svg,img')) continue; const c = getComputedStyle(e);
+    if (!e.matches('button,.tag,.addr,.gchip,.chip,.btn,.pk,.lim,.plattag') || e.matches('.ptile,.ag,.sel') || e.querySelector('input,svg,img')) continue; const c = getComputedStyle(e);
     if (c.backgroundColor === 'rgba(0, 0, 0, 0)' && c.borderTopWidth === '0px') continue; const t = document.createRange(); t.selectNodeContents(e); const a = t.getBoundingClientRect(), b = e.getBoundingClientRect(), l = a.left - b.left, r = b.right - a.right;
     if (a.width > 4 && (Math.min(l, r) < 4 || Math.abs(l - r) > 7) && b.width - a.width < 60) out.push(`贴边 ${name(e)} 左 ${l.toFixed(0)} 右 ${r.toFixed(0)}`);
   }
@@ -32,7 +32,7 @@
   /* 一方所在的整块面板不透明地盖在另一方上面：另一方看不见，也不算 */
   const hid = (x, y) => { for (let p = x; p && !p.contains(y); p = p.parentElement) { const c = getComputedStyle(p); if (/fixed|absolute|sticky/.test(c.position) && !/^rgba\(.*, 0\)$/.test(c.backgroundColor)) return true; } return false; };
   const box = leaf.map(seen);
-  for (let i = 0; i < leaf.length; i++) { const a = box[i]; for (let j = i + 1; j < leaf.length && j < i + 60; j++) { if (leaf[i].contains(leaf[j]) || leaf[j].contains(leaf[i])) continue; const s1 = leaf[i].closest('.sbody'), s2 = leaf[j].closest('.sbody'); if (s1 !== s2) continue; const b = box[j], w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top); if (w > 3 && h > 4 && !hid(leaf[i], leaf[j]) && !hid(leaf[j], leaf[i])) out.push(`重叠 ${name(leaf[i])} 与 ${name(leaf[j])} ${w.toFixed(0)}×${h.toFixed(0)}`); } }
+  for (let i = 0; i < leaf.length; i++) { const a = box[i]; for (let j = i + 1; j < leaf.length && j < i + 60; j++) { if (leaf[i].contains(leaf[j]) || leaf[j].contains(leaf[i])) continue; /* 同一句里先后两段字，后一段折行时外框会包住前一段，不算压住 */ if (leaf[i].parentElement === leaf[j].parentElement && getComputedStyle(leaf[j]).display === 'inline') continue; const s1 = leaf[i].closest('.sbody'), s2 = leaf[j].closest('.sbody'); if (s1 !== s2) continue; const b = box[j], w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top); if (w > 3 && h > 4 && !hid(leaf[i], leaf[j]) && !hid(leaf[j], leaf[i])) out.push(`重叠 ${name(leaf[i])} 与 ${name(leaf[j])} ${w.toFixed(0)}×${h.toFixed(0)}`); } }
   /* 6 一个词比自己那一格宽，压到旁边一格上 */
   for (const e of all) { if (e.children.length || !e.textContent.trim() || !e.nextElementSibling || e.closest('svg')) continue; const g = document.createRange(); g.selectNodeContents(e); const a = g.getBoundingClientRect(), b = e.getBoundingClientRect(), n = e.nextElementSibling.getBoundingClientRect(); if (a.width > b.width + 2 && getComputedStyle(e).overflowX === 'visible' && a.top < n.bottom && a.bottom > n.top && a.right > n.left + 1 && a.left < n.right - 1) out.push(`溢字 ${name(e)} 宽 ${a.width.toFixed(0)} 格宽 ${b.width.toFixed(0)}`); }
   /* 7 文字跑出自己所在的那块底或边框，或贴到屏边。逐行量字本身，不看元素的框：不折行的一句会从两头伸出去，元素的框却还在里面 */
