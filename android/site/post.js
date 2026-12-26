@@ -27,14 +27,23 @@
     const key = el('button', { type: 'button', class: 'rkey', id: 'a-role', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': `${T.role.sw}${LANG === 'zh' ? '：' : ': '}${name}` }, el('span', {}, name), icon('down', 14), dot);
     title.after(key); X.others = u => { const n = { buyer: u.buyer || 0, seller: u.seller || 0 }; X.counts = n; dot.hidden = !Object.keys(n).some(k => k !== cur && n[k] > 0); };
     const close = () => { if (!menu) return; const m = menu; menu = null; m.classList.remove('on'); key.setAttribute('aria-expanded', 'false'); N.menu(false); setTimeout(() => m.remove(), 160); };
-    key.onclick = () => {
-      if (menu) return close(); const at = key.getBoundingClientRect(), n = X.counts || {};
+    const open = () => {
+      const at = key.getBoundingClientRect(), n = X.counts || {};
       const list = el('div', { class: 'rmenu', role: 'menu' }, R.map(([k, t]) => el('button', { type: 'button', role: 'menuitemradio', 'aria-checked': k === cur, class: k === cur ? 'on' : '', 'data-r': k, onclick: () => { close(); if (k !== cur) N.role(k); } }, el('span', {}, t), k !== cur && n[k] ? el('small', {}, n[k]) : null, k === cur ? icon('check', 18) : null)));
       menu = el('div', { class: 'rback' }, list); document.body.append(menu); menu.addEventListener('pointerdown', e => { if (e.target === menu) close(); });
       const w = list.offsetWidth, x = Math.max(12, Math.min(innerWidth - w - 12, document.dir === 'rtl' || root.dir === 'rtl' ? at.right - w : at.left)); list.style.left = x + 'px'; list.style.top = at.bottom + 8 + 'px'; list.style.transformOrigin = `${at.left + at.width / 2 - x}px 0`;
       void list.offsetWidth; menu.classList.add('on'); key.setAttribute('aria-expanded', 'true'); N.menu(true);
     };
     X.shutMenu = close;
+    /* 手指按下就开；不抬手滑到哪一项，那一项就亮，松手即选。点一下松开的，菜单留着再点 */
+    const under = e => { const b = document.elementFromPoint(e.clientX, e.clientY); return b && b.closest && b.closest('.rmenu button'); }; let down = false;
+    const lit = b => menu && $$('.rmenu button', menu).forEach(x => x.classList.toggle('lit', x === b));
+    key.addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); if (menu) return close(); open(); down = true; N.tick(); try { key.setPointerCapture(e.pointerId); } catch (x) { } });
+    key.addEventListener('pointermove', e => { if (down && menu) lit(under(e)); });
+    key.addEventListener('pointerup', e => { if (!down) return; down = false; const b = menu && under(e); lit(null); if (b) b.click(); });
+    key.addEventListener('pointercancel', () => { down = false; lit(null); });
+    /* 键盘与读屏软件走这一条；手指那一下上面已经处理过 */
+    key.onclick = e => { if (e.detail) return; menu ? close() : open(); };
     /* 标题、小键与右边的键同在一行：放不下时标题略收小 */
     const fit = () => { for (const s of ['', '21px', '18.5px', '16.5px']) { title.style.fontSize = s; if (title.scrollWidth <= title.clientWidth + 1) break; } };
     watch(bar, fit); addEventListener('resize', fit);

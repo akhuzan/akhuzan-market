@@ -14,7 +14,7 @@ case "$N" in '') PORT=8770 ;; 2) PORT=8771 ;; 3) PORT=8772 ;; *) echo "which one
 HERE=$(cd "$(dirname "$0")" && pwd)
 NAME=akhuzan-market-campaign$N
 # The files are written for the first; the others are the same with their own names.
-own() { sed -e "s/akhuzan-market-campaign/$NAME/g" -e "s/127\.0\.0\.1:8770/127.0.0.1:$PORT/" -e "s#//campaign\.#//campaign$N.#" "$1"; }
+own() { sed -e "s/akhuzan-market-campaign/$NAME/g" -e "s/127\.0\.0\.1:8770/127.0.0.1:$PORT/" -e "s/127\.0\.0\.1:8780/127.0.0.1:$((PORT + 10))/" -e "s#//campaign\.#//campaign$N.#" "$1"; }
 id $NAME >/dev/null 2>&1 || useradd --system --home-dir /var/lib/$NAME --shell /usr/sbin/nologin $NAME
 install -d -m 0750 -o root -g $NAME /etc/$NAME
 install -d -m 0700 -o $NAME -g $NAME /var/lib/$NAME
@@ -32,11 +32,17 @@ if [ ! -f /etc/$NAME/$NAME.env ]; then
   umask 077
   { echo "AKHUZAN_CAMPAIGN_SECRET=$(random_hex)"; echo "AKHUZAN_CAMPAIGN_TOKEN=$(random_hex)"; } > /etc/$NAME/$NAME.env
 fi
+if ! grep -q '^AKHUZAN_CAMPAIGN_ADMIN=' /etc/$NAME/$NAME.env; then
+  echo "AKHUZAN_CAMPAIGN_ADMIN=$(random_hex)" >> /etc/$NAME/$NAME.env
+fi
 if [ ! -f /etc/$NAME/config.toml ]; then
   own "$HERE/config.toml" > /etc/$NAME/config.toml.new
   chown root:$NAME /etc/$NAME/config.toml.new
   chmod 0640 /etc/$NAME/config.toml.new
   mv /etc/$NAME/config.toml.new /etc/$NAME/config.toml
+fi
+if ! grep -q '^admin_listen' /etc/$NAME/config.toml; then
+  sed -i "s/^secret = \"env:AKHUZAN_CAMPAIGN_SECRET\"\$/&\nadmin_token = \"env:AKHUZAN_CAMPAIGN_ADMIN\"\nadmin_listen = \"127.0.0.1:$((PORT + 10))\"/" /etc/$NAME/config.toml
 fi
 install -m 0755 "$HERE/campaign-site" /usr/local/bin/campaign-site$N
 own "$HERE/akhuzan-market-campaign.service" > /etc/systemd/system/$NAME.service

@@ -119,6 +119,14 @@ class Page(val act: MainActivity, val tab: String?, val side: String? = null) : 
         postDelayed(once, ms)
     }
 
+    /** 刚从看不见变成看得见：等内核把这一帧画出来，至多等 [ms] 毫秒。 */
+    fun whenDrawn(ms: Long, f: () -> Unit) {
+        var done = false
+        val once = { if (!done) { done = true; f() } }
+        web?.postVisualStateCallback(2, object : WebView.VisualStateCallback() { override fun onComplete(id: Long) { postOnAnimation { once() } } })
+        postDelayed(once, ms)
+    }
+
     fun show(on: Boolean) {
         visibility = if (on) VISIBLE else INVISIBLE
         if (shown == on) return

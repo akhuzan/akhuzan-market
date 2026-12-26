@@ -85,32 +85,49 @@ class Stage(private val act: MainActivity) : FrameLayout(act) {
 
     private var shown: Page? = null
 
-    /** 换到哪一边的第几个页签。新的一屏先垫在底下画，画好了再换上来，中间不露白。 */
+    private var swap: ValueAnimator? = null
+    private val quick = PathInterpolator(.22f, .9f, .24f, 1f)
+
+    /**
+     * 换到哪一边的第几个页签。换一边：两屏并排整页滑过去；换页签：新的一屏顺着方向轻轻推上来，盖住旧的。
+     * 备好的一屏当场就动；还没备好的至多等四分之一秒，先动起来再补内容。
+     */
     private fun go(role: String, i: Int) {
+        swap?.end()
         val old = shown?.takeIf { !it.gone }
-        val from = App.ROLES.indexOf(App.role)
         val turned = role != App.role
-        if (turned) { App.role = role; bar.set(side.tabs, i); paintBadge() } else bar.mark(i)
+        val dir = (if (turned) App.ROLES.indexOf(role) - App.ROLES.indexOf(App.role) else i - bar.at).coerceIn(-1, 1) * (if (App.rtl) -1 else 1)
+        if (turned) { App.role = role; bar.set(side.tabs, i, dir); paintBadge() } else bar.mark(i)
         side.at = i
         val p = page(side, i)
         bar.dim(p.holds)
         if (old !== p) old?.let { if (it.menu) it.tell("back") }
         shown = p
         act.syncBack()
-        if (stack.isNotEmpty()) { tidy(); return }
-        if (old == null || old === p) { tidy(); p.alpha = 1f; p.translationX = 0f; return }
-        val dir = if (turned) (App.ROLES.indexOf(role) - from).coerceIn(-1, 1) * (if (App.rtl) -1 else 1) else 0
-        old.animate().cancel(); old.alpha = 1f; old.translationX = 0f
+        if (stack.isNotEmpty() || old == null || old === p || width == 0) { tidy(); return }
+        // 先垫在旧的底下画，画好了再动，中间不露白
         old.bringToFront()
         p.show(true)
-        p.whenReady(600) {
-            if (shown !== p || p.gone) return@whenReady
-            tidy()
-            p.animate().cancel()
-            p.alpha = .3f
-            p.translationX = dir * 36 * resources.displayMetrics.density
-            p.animate().alpha(1f).translationX(0f).setDuration(if (turned) 200 else 140).setInterpolator(out).start()
-        }
+        p.whenReady(250) { p.whenDrawn(90) {
+            if (shown !== p || p.gone || old.gone) return@whenDrawn
+            val far = if (turned) width.toFloat() else 34 * resources.displayMetrics.density
+            p.bringToFront()
+            swap = ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = if (turned) 270 else 190
+                interpolator = quick
+                addUpdateListener {
+                    val f = it.animatedValue as Float
+                    p.translationX = dir * far * (1 - f)
+                    if (turned) old.translationX = -dir * far * f else p.alpha = (f * 1.6f).coerceAtMost(1f)
+                }
+                addListener(object : AnimatorListenerAdapter() { override fun onAnimationEnd(x: Animator) {
+                    swap = null
+                    for (q in listOf(old, p)) { q.translationX = 0f; q.alpha = 1f }
+                    tidy()
+                } })
+                start()
+            }
+        } }
     }
 
     /** 只留该露面的那一屏。 */
@@ -212,6 +229,7 @@ class Stage(private val act: MainActivity) : FrameLayout(act) {
     private val sign get() = if (App.rtl) -1 else 1
 
     private fun push(url: String) {
+        swap?.end()
         moving?.end()
         val under: View = stack.lastOrNull() ?: base
         val p = Page(act, null)
@@ -303,6 +321,7 @@ class Stage(private val act: MainActivity) : FrameLayout(act) {
     }
 
     private fun clear(live: Boolean = false) {
+        swap?.end()
         moving?.end()
         stack.forEach { removeView(it); it.close() }
         stack.clear()

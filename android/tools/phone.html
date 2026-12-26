@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>圣山市场 · 手机样机</title>
+<!-- 电脑上看应用的样机。页签常驻、整页滑动、点进与退回都照外壳（Stage.kt）的样子；返回手势、键盘、通知只有真机上有。
+     /__phone?as=buyer|agent 用演示账号登录；不带 as 是第一次打开。 -->
+<style>
+body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #e9eeeb; font: 14px/1.5 -apple-system, "PingFang SC", sans-serif }
+.ph { width: 392px; height: 830px; border: 10px solid #1c1f1e; border-radius: 46px; overflow: hidden; background: #fff; position: relative; box-shadow: 0 30px 70px rgba(20,40,32,.22) }
+.base, .tabs, iframe { position: absolute; inset: 0 }
+.tabs { bottom: 62px; overflow: hidden }
+iframe { border: 0; width: 100%; height: 100%; background: #fff; visibility: hidden }
+iframe.on { visibility: visible }
+nav { position: absolute; left: 0; right: 0; bottom: 0; height: 62px; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border-top: 1px solid #ebeeed; background: #fff; overflow: hidden }
+nav button { position: relative; border: 0; background: none; font: inherit; font-size: 11px; color: #8f969a; cursor: pointer; display: grid; justify-items: center; align-content: center; gap: 3px; touch-action: manipulation }
+nav button.on, nav button:active { color: #2c6a53 }
+nav button.on { font-weight: 600 }
+nav svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform .18s }
+nav button:active svg { transform: scale(.86) }
+nav i { position: absolute; top: 5px; left: calc(50% + 5px); min-width: 17px; height: 17px; padding: 0 4px; box-sizing: border-box; border-radius: 9px; background: #c8485c; color: #fff; font: 600 10.5px/17px sans-serif; text-align: center }
+nav i[hidden] { display: none }
+.shade { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none }
+</style>
+<div class="ph"><div class="base"><div class="tabs"></div><nav></nav></div></div>
+<script>
+const I = { home: 'M4 10.5 12 4l8 6.5V20H4z', link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1', chat: 'M4.5 5.5h15v11h-8.2L7 20v-3.5H4.5z', orders: 'M5.5 3.5h13v17l-2.6-1.6-2.3 1.6-2.1-1.6-2.1 1.6-2.3-1.6-2.6 1.6zM9 8.5h6M9 12.5h6', me: 'M12 4.7a3.8 3.8 0 1 0 0 7.6a3.8 3.8 0 1 0 0-7.6zM4.8 20.2a7.2 7.2 0 0 1 14.4 0', grid: 'M5 4h5v7H4V5zM14 4h6v7h-6zM4 13h7v7H4zM14 13h6v7h-6z', shop: 'M4 9.5 5.5 4.5h13L20 9.5M4 9.5a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0M5.5 12v7.5h13V12' };
+const SIDES = {
+  buyer: [['index', 'home', '首页'], ['agents', 'link', '代购'], ['messages', 'chat', '消息'], ['orders', 'orders', '订单'], ['me', 'me', '我的']],
+  seller: [['seller', 'grid', '商品'], ['seller-agent', 'link', '代购'], ['seller-messages', 'chat', '消息'], ['seller-orders', 'orders', '订单'], ['seller-shop', 'shop', '店铺']],
+  promote: [['promote', 'link', '推广'], ['me', 'me', '我的']],
+};
+const ROLES = Object.keys(SIDES), EASE = 'cubic-bezier(.22,.9,.24,1)', $ = q => document.querySelector(q), ph = $('.ph'), base = $('.base'), tabs = $('.tabs'), nav = $('nav');
+const frames = new Map(), at = { buyer: 0, seller: 0, promote: 0 }, stack = [], sleep = ms => new Promise(r => setTimeout(r, ms));
+let role = 'buyer', lang = '', shown = null, unread = [0, 0], busy = null;
+const fit = () => { ph.style.zoom = Math.min(1, (innerHeight - 24) / 850); }; fit(); addEventListener('resize', fit);
+
+const ready = f => { try { return f.contentDocument.documentElement.classList.contains('ready'); } catch (e) { return false; } };
+const until = async (f, ms) => { for (let t = 0; t < ms && !ready(f); t += 16) await sleep(16); };
+const make = (host, url, set) => { const f = document.createElement('iframe'); Object.assign(f.dataset, set); f.src = url; host.append(f); return f; };
+const tabUrl = p => `/${lang}${p}.html`;
+const tab = (r, i) => { const k = r + i; if (!frames.has(k)) frames.set(k, make(tabs, tabUrl(SIDES[r][i][0]), { role: r, tab: '1' })); return frames.get(k); };
+const split = u => { const x = new URL(u, location.href), m = /^\/((?:en|es|ar|fr|id)\/)?([a-z0-9-]*?)(?:\.html)?$/.exec(x.pathname) || []; return { x, lang: m[1] || '', page: m[2] || 'index', bare: !x.search && !x.hash }; };
+const sideOf = p => [role, ...ROLES.filter(r => r !== role)].find(r => SIDES[r].some(t => t[0] === p));
+
+function paintNav(dir) {
+  nav.replaceChildren(...SIDES[role].map(([, icon, label], i) => {
+    const b = document.createElement('button'), n = icon === 'chat' ? unread[role === 'seller' ? 1 : 0] : 0, dot = document.createElement('i');
+    b.className = i === at[role] ? 'on' : ''; b.innerHTML = `<svg viewBox="0 0 24 24"><path d="${I[icon]}"/></svg>`; b.append(label, dot); dot.hidden = !n; dot.textContent = n; b.onclick = () => i === at[role] ? shown.contentWindow.scrollTo({ top: 0, behavior: 'smooth' }) : go(role, i);
+    if (dir) b.animate([{ opacity: 0, transform: `translateX(${dir * 22}px)` }, { opacity: 1, transform: 'none' }], { duration: 240, easing: EASE });
+    return b;
+  }));
+}
+/* 换一边：两屏并排整页滑过去；换页签：新的一屏顺着方向轻轻推上来 */
+async function go(r, i) {
+  if (busy) busy.forEach(a => a.finish());
+  const old = shown, turned = r !== role, flip = lang === 'ar/' ? -1 : 1, dir = Math.sign(turned ? ROLES.indexOf(r) - ROLES.indexOf(role) : i - at[role]) * flip, p = tab(r, i);
+  role = r; at[r] = i; shown = p; paintNav(turned ? dir : 0);
+  if (old === p) return p.classList.add('on');
+  await until(p, 250); if (shown !== p) return;
+  for (const f of frames.values()) { f.classList.toggle('on', f === p || f === old); f.style.zIndex = f === p ? 2 : f === old ? 1 : 0; }
+  if (!old) return;
+  const opt = { duration: turned ? 270 : 190, easing: EASE }, w = turned ? '100%' : '34px';
+  busy = [p.animate([{ transform: `translateX(calc(${dir} * ${w}))`, opacity: turned ? 1 : 0 }, { opacity: 1, offset: turned ? 1 : .6 }, { transform: 'none', opacity: 1 }], opt)];
+  if (turned) busy.push(old.animate([{ transform: 'none' }, { transform: `translateX(calc(${-dir} * 100%))` }], opt));
+  await Promise.all(busy.map(a => a.finished)).catch(() => { }); busy = null; if (shown === p) old.classList.remove('on');
+}
+const under = () => stack.length > 1 ? stack[stack.length - 2] : base;
+async function push(url) {
+  const f = make(ph, url, { role }), shade = document.createElement('div'), below = stack.length ? stack[stack.length - 1] : base, flip = lang === 'ar/' ? -1 : 1; shade.className = 'shade'; stack.push(f);
+  await until(f, 450); if (!stack.includes(f)) return; f.before(shade); f.classList.add('on'); const opt = { duration: 260, easing: EASE };
+  below.animate([{ transform: 'none' }, { transform: `translateX(${-22 * flip}%)` }], opt); shade.animate([{ opacity: 0 }, { opacity: .16 }], opt); await f.animate([{ transform: `translateX(${100 * flip}%)` }, { transform: 'none' }], opt).finished; shade.remove();
+}
+async function pop() {
+  const f = stack[stack.length - 1]; if (!f) return; const below = under(), flip = lang === 'ar/' ? -1 : 1, opt = { duration: 220, easing: EASE }; stack.pop();
+  below.animate([{ transform: `translateX(${-22 * flip}%)` }, { transform: 'none' }], opt); await f.animate([{ transform: 'none' }, { transform: `translateX(${100 * flip}%)` }], opt).finished; f.remove();
+}
+const drop = () => { stack.splice(0).forEach(f => f.remove()); };
+function open(url, from) {
+  const u = split(url); if (u.x.origin !== location.origin) return window.open(url, '_blank');
+  if (u.lang !== lang) { lang = u.lang; for (const f of frames.values()) f.remove(); frames.clear(); shown = null; }
+  const r = u.bare && sideOf(u.page); if (r) { drop(); return go(r, SIDES[r].findIndex(t => t[0] === u.page)); }
+  if (role !== 'seller' && (u.page.startsWith('seller') || u.page === 'sell')) go('seller', at.seller);
+  if (from && !from.dataset.tab && from === stack[stack.length - 1] && /^(request|signin|proven|paid)$/.test(split(from.contentWindow.location.href).page)) { from.src = url; return; }
+  push(url);
+}
+/* 页面里的外壳替身（site/pre.js）问到这里来 */
+window.PHONE = {
+  open: (f, u) => open(u, f), replace: (f, u) => { const s = split(u); s.bare && sideOf(s.page) ? open(u) : (f.src = u); }, isTab: f => !!f.dataset.tab,
+  back: () => stack.length ? pop() : go(role, 0), role: (f, r) => r === undefined ? f.dataset.role : (drop(), go(r, at[r])), met: (f, r) => { drop(); go(r, 0); },
+  language: (f, l) => open('/' + (l === 'zh' ? '' : l + '/') + (stack.some(s => /hello/.test(s.src)) ? 'hello' : SIDES[role][at[role]][0]) + '.html'),
+  badge: (f, b, s) => { if (b !== unread[0] || s !== unread[1]) { unread = [b, s]; paintNav(0); } },
+  changed: f => { for (const x of [...frames.values(), ...stack]) if (x !== f) try { x.contentWindow.AMApp.again(); } catch (e) { } },
+};
+(async () => {
+  const as = new URLSearchParams(location.search).get('as');
+  if (as) { const w = await (await fetch('/__who')).json(); localStorage.setItem('am.session', JSON.stringify(w[as].token)); localStorage.setItem('am.buyers', JSON.stringify(['0x' + 'b2'.repeat(20)])); }
+  await go(as === 'agent' ? 'seller' : 'buyer', 0); if (!as) push('/hello.html');
+  await sleep(900); for (const r of ROLES) tab(r, 0); await sleep(500); for (const r of [role, ...ROLES.filter(x => x !== role)]) for (let i = 0; i < SIDES[r].length; i++) { tab(r, i); await sleep(260); }
+})();
+</script>
+</html>

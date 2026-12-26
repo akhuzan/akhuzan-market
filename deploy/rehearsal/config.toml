@@ -7,6 +7,9 @@ data_dir = "/var/lib/akhuzan-market-campaign"
 web_dir = "/usr/local/share/akhuzan-market-campaign/web"
 site_origin = "https://campaign.akhuzanmarket.xyz"
 secret = "env:AKHUZAN_CAMPAIGN_SECRET"
+# The operator's interface, on loopback only: campaign-site referral uses it.
+admin_token = "env:AKHUZAN_CAMPAIGN_ADMIN"
+admin_listen = "127.0.0.1:8780"
 trading = true
 buyer_proofs = true
 eravon_login = true

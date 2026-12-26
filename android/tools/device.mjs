@@ -64,7 +64,15 @@ try {
   adb('shell', 'input', 'tap', '756', '2280'); await until('店铺订单', async () => (await top()).url.includes('seller-orders')); ok(true, '底栏换成卖家的');
   await turn('promote'); await until('推广', async () => (await top()).url.includes('promote.html')); await sleep(500); shot('t-promote'); ok(true, '推广也有这枚键，不用找');
   await turn('seller'); await until('回到店铺订单', async () => (await top()).url.includes('seller-orders')); ok(true, '换回来还停在店铺订单');
-  await turn('buyer'); await until('买家那一边', async () => (await top()).url.endsWith('me.html')); await sleep(400); ok((await pages()).filter(p => p.vis).length === 1, '换回买家的「我的」，只有这一屏露面');
+  /* 整页滑动：把系统动画放慢四十倍，量新的一屏一路走到哪 */
+  adb('shell', 'settings', 'put', 'global', 'animator_duration_scale', '40'); adb('shell', 'am', 'force-stop', PKG); await open('/'); await until('起来', async () => !!(await top())); await sleep(4500);
+  const from = new URL((await top()).url).pathname; await tap('#a-role', from); await sleep(300); await tap('.rmenu [data-r="promote"]', from); const way = []; for (let i = 0; i < 4; i++) { const p = (await pages()).find(q => q.url.includes('promote.html') && q.vis); if (p && (p.d.screenX || way.length)) way.push(p.d.screenX); await sleep(250); } shot('t-slide');
+  adb('shell', 'settings', 'put', 'global', 'animator_duration_scale', '1'); ok(way.length > 1 && way[0] > way.at(-1) && way[0] > 0, '换的时候新的一屏从右边滑进来，不是一闪：' + way.join(' → ')); await until('滑完只剩推广', async () => { const l = (await pages()).filter(p => p.vis); return l.length === 1 && l[0].url.includes('promote.html'); }, 30);
+  /* 按住小键不放，滑到那一项松手 */
+  const spot = async (q, m) => { const r = await ev(m, `(()=>{const r=document.querySelector('${q}').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]})()`); return r.map(v => Math.round(v * scale)); };
+  await tap('#a-role', 'promote.html'); await sleep(300); const to = await spot('.rmenu [data-r="seller"]', 'promote.html'); key(4); await sleep(300); const at0 = await spot('#a-role', 'promote.html');
+  adb('shell', 'input', 'swipe', ...[...at0, ...to].map(String), '500'); await until('松手就换了', async () => (await top()).url.includes('/seller')); ok(true, '按住小键滑到「卖家」，松手就换');
+  await turn('buyer'); await until('买家那一边', async () => (await top()).url.endsWith('index.html')); await sleep(400); ok((await pages()).filter(p => p.vis).length === 1, '换回买家，只有这一屏露面');
 
   console.log('· 退出，再用外部钱包登录');
   adb('shell', 'input', 'tap', '972', '2280'); await until('我的', async () => (await pages()).some(p => p.vis && p.url.endsWith('me.html')));

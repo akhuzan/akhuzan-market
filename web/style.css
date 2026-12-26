@@ -1925,8 +1925,8 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 .gchip .flag{font-size:15px;width:18px}
 
 /* ---------- 世界地图：一种颜色由浅到深，深色界面由暗到亮 ---------- */
-:root{--m0:#e4e9e6;--m1:#89c1a8;--m2:#4f9a7d;--m3:#2c6a53}
-@media (prefers-color-scheme:dark){:root{--m0:#2b302e;--m1:#355e4f;--m2:#5c9a81;--m3:#a5d3bf}}
+:root{--mb:#fbfcfb;--m0:#d5ddd9;--m1:#89c1a8;--m2:#4f9a7d;--m3:#2c6a53}
+@media (prefers-color-scheme:dark){:root{--mb:#171a19;--m0:#363d3a;--m1:#355e4f;--m2:#5c9a81;--m3:#a5d3bf}}
 .wmapbox{display:flex;flex-direction:column;gap:10px;min-width:0}
 .wmap{width:100%;aspect-ratio:1000/502;overflow:hidden;border-radius:16px;background:var(--bg2);direction:ltr}
 .wmap{position:relative}
@@ -1939,9 +1939,12 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 .wzoom button:hover:not(:disabled){background:var(--bg2)}
 .wzoom button:disabled{color:var(--ink3);opacity:.5}
 .wzoom svg{width:16px;height:16px;touch-action:manipulation;cursor:inherit}
-.wmap .land{stroke:var(--bg2);stroke-width:.6;vector-effect:non-scaling-stroke;stroke-linejoin:round}
-.wmap .land.l0{fill:var(--m0)}.wmap .land.l1{fill:var(--m1)}.wmap .land.l2{fill:var(--m2)}.wmap .land.l3{fill:var(--m3)}
-.wmap .land.at,.wmap .land.me{stroke:var(--ink);stroke-width:1.2}
+.wmap .land{fill:currentColor;stroke:currentColor;stroke-width:.4}
+.wmap .borders,.wmap .edge{fill:none;stroke-linejoin:round;stroke-linecap:round;pointer-events:none}
+.wmap .land,.wmap .borders,.wmap .edge{vector-effect:non-scaling-stroke}
+.wmap .borders{stroke:var(--mb);stroke-width:1}
+.wmap .edge{stroke:var(--ink);stroke-width:1.4}
+.wmap .land.l0{color:var(--m0)}.wmap .land.l1{color:var(--m1)}.wmap .land.l2{color:var(--m2)}.wmap .land.l3{color:var(--m3)}
 .wmap .can [data-cc]{cursor:pointer}
 .wcap{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;min-height:32px;font-size:13.5px}
 .wcap .flag{font-size:18px;width:22px}

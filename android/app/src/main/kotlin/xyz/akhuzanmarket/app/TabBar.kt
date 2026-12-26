@@ -33,10 +33,11 @@ class TabBar(ctx: Context, private val pick: (Int) -> Unit) : LinearLayout(ctx) 
         theme()
     }
 
-    fun set(tabs: List<Tab>, cur: Int) {
+    fun set(tabs: List<Tab>, cur: Int, dir: Int = 0) {
         removeAllViews()
         cells = tabs.mapIndexed { i, t -> Cell(context, t) { pick(i) }.also { addView(it, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f)) } }
         mark(cur)
+        if (dir != 0) cells.forEach { it.alpha = 0f; it.translationX = dir * 22 * resources.displayMetrics.density; it.animate().alpha(1f).translationX(0f).setDuration(240).setInterpolator(android.view.animation.PathInterpolator(.22f, .9f, .24f, 1f)).start() }
     }
 
     fun mark(i: Int) { at = i; cells.forEachIndexed { k, c -> c.on(k == i) } }
