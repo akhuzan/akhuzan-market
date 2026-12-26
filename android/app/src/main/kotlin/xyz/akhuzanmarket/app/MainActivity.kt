@@ -48,6 +48,7 @@ class MainActivity : Activity() {
         if (Build.VERSION.SDK_INT >= 29) { window.isNavigationBarContrastEnforced = false; window.isStatusBarContrastEnforced = false }
         window.setBackgroundDrawableResource(R.color.bg)
         stage = Stage(this)
+        if (tooOld()) return
         setContentView(stage)
         bars()
         stage.setOnApplyWindowInsetsListener { _, w ->
@@ -63,6 +64,40 @@ class MainActivity : Activity() {
         Watch.plan(this)
     }
 
+    /** 页面用到的写法要 90 以上的网页内核（2021 年春）。更旧的打不开，说清楚去哪里更新。 */
+    private fun tooOld(): Boolean {
+        val p = WebView.getCurrentWebViewPackage()
+        if (Site.engine >= 90) return false
+        old = true
+        bars()
+        val d = resources.displayMetrics.density
+        fun text(t: String, size: Float, color: Int, bold: Boolean) = android.widget.TextView(this).apply {
+            text = t; textSize = size; setTextColor(getColor(color)); gravity = android.view.Gravity.CENTER
+            if (bold) typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, 650, false) else setLineSpacing(0f, 1.35f)
+        }
+        val col = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            gravity = android.view.Gravity.CENTER
+            setPadding((34 * d).toInt(), 0, (34 * d).toInt(), 0)
+            setBackgroundColor(getColor(R.color.bg))
+        }
+        val go = text(App.w("oldGo"), 17f, R.color.accent_ink, true).apply {
+            background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = 27 * d; setColor(getColor(R.color.accent)) }
+            setOnClickListener {
+                val pkg = p?.packageName ?: "com.google.android.webview"
+                runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$pkg"))) }
+                    .onFailure { Outside.open(this@MainActivity, "https://play.google.com/store/apps/details?id=$pkg") }
+            }
+        }
+        val wide = android.widget.LinearLayout.LayoutParams.MATCH_PARENT
+        col.addView(text(App.w("oldT"), 21f, R.color.ink, true))
+        col.addView(text(App.w("oldS"), 16f, R.color.ink2, false), android.widget.LinearLayout.LayoutParams(wide, -2).apply { topMargin = (14 * d).toInt(); bottomMargin = (28 * d).toInt() })
+        col.addView(go, android.widget.LinearLayout.LayoutParams(wide, (54 * d).toInt()))
+        setContentView(col)
+        return true
+    }
+    private var old = false
+
     fun insetsJson(): String {
         val d = resources.displayMetrics.density
         return JSONObject().put("top", (sysTop / d).toDouble()).put("bottom", (sysBottom / d).toDouble()).toString()
@@ -71,6 +106,7 @@ class MainActivity : Activity() {
     private fun bars() {
         val dark = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
         val both = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+        window.decorView // 安卓 11：先有了它，下面这一样才不是空的
         window.insetsController?.setSystemBarsAppearance(if (dark) 0 else both, both)
     }
 
@@ -117,7 +153,7 @@ class MainActivity : Activity() {
     override fun onNewIntent(i: Intent) {
         super.onNewIntent(i)
         setIntent(i)
-        take(i)
+        if (!old) take(i)
     }
 
     private fun take(i: Intent) {
@@ -211,6 +247,7 @@ class MainActivity : Activity() {
     override fun onStop() { super.onStop(); App.front = false }
     override fun onResume() {
         super.onResume()
+        if (old) return
         Apk.back(this)
         stage.tell("resume")
     }

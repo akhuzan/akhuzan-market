@@ -256,3 +256,16 @@ html.app main.wrap>*,html.app.ready main.wrap>:not(.buybar){animation:none}
 
 .istab .aacts{margin-inline-end:8px}.istab .aacts:has(.akey){margin-inline-end:0}
 .app .sheet{box-shadow:0 -1px 0 var(--line)}
+[dir=rtl] .sel{background-position:left 14px center}[dir=rtl] .sel.sm{background-position:left 8px center}
+.app .pkgout{display:none!important}
+.app #seller .off+*,.app #seller .off+.off+*{margin-top:0!important}
+
+/* ---------- 空着的时候 ---------- */
+.app .empty{padding:56px 14px 40px;text-align:center}
+.app .empty>b{display:block;font-size:19px;font-weight:650}
+.app .empty>p{margin:10px auto 0;max-width:300px;font-size:15px;line-height:1.65;color:var(--ink2);text-wrap:pretty}
+.app .empty .acts{margin-top:24px;gap:12px;justify-content:center}
+.app .empty .btn{min-height:48px;padding-inline:24px}
+.eic{display:grid;place-items:center;width:72px;height:72px;margin:0 auto 18px;border-radius:24px;background:var(--accent-soft);color:var(--accent-ink)}.eic svg{width:32px;height:32px}
+.app .promo #rf-card{width:100%;max-width:none;align-self:stretch}
+.app .previewnote{margin-bottom:14px}

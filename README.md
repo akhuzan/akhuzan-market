@@ -212,6 +212,8 @@ ssh -N -L 18750:127.0.0.1:8750 -L 18751:127.0.0.1:8751 <服务器> &
 node tools/live-check.mjs --site http://127.0.0.1:18750 --admin http://127.0.0.1:18751 --ssh <服务器>
 ```
 
+安卓应用在 [`android/`](android/README.md)，用的是同一份 `web/`。
+
 ## 许可
 
 MIT。`web/vendor/` 下的 noble-secp256k1 与 qrcode-generator 各有其 MIT 许可；bip39-english.txt 是 BIP-39 规范的英文词表。geist-mono.woff2 是 Geist Mono 的半角字符部分，SIL OFL 1.1 许可。`web/world.json` 的国界取自 world-atlas 2.0.2（ISC 许可，Copyright 2013-2019 Michael Bostock），原始数据是公有领域的 Natural Earth。安全问题见 [SECURITY.md](SECURITY.md)。

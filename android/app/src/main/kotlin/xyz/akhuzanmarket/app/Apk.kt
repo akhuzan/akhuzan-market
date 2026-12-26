@@ -42,7 +42,7 @@ object Apk {
     fun stop(id: String) { jobs[id]?.let { it.stop = true; it.state = "none" } }
 
     fun start(act: MainActivity, id: String, url: String, sha: String, size: Long) {
-        if (!Regex("[a-z]{1,20}").matches(id) || !Regex("[0-9a-f]{64}").matches(sha) || Uri.parse(url).scheme != "https") return
+        if (!Regex("[a-z]{1,20}").matches(id) || !Regex("[0-9a-f]{64}").matches(sha) || (Uri.parse(url).scheme != "https" && !BuildConfig.DEBUG)) return
         val was = jobs[id]
         if (was != null && was.sha == sha && was.state in setOf("get", "ask")) return
         if (was != null && was.sha == sha && was.state in setOf("ok", "allow", "no")) return hand(act, id, was)
@@ -96,7 +96,7 @@ object Apk {
                 val code = c.responseCode
                 if (code in 300..399) {
                     val to = URL(URL(at), c.getHeaderField("Location") ?: throw IOException("redirect"))
-                    if (to.protocol != "https") throw IOException("not https")
+                    if (to.protocol != "https" && !BuildConfig.DEBUG) throw IOException("not https")
                     at = to.toString()
                     continue
                 }

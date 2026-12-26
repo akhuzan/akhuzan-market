@@ -21,7 +21,9 @@ writeFileSync(join(out, 'words.json'), JSON.stringify(words));
 const js = f => `/* ${f} */\n` + read(join(web, f)).replace(/\r/g, '') + '\n;\n', own = f => `/* app/${f} */\n` + read(join(app, f)) + '\n;\n';
 const order = ['keys.js', 'verify.js', 'vendor/qrcode.js', 'qr.js', '|lang', '|pre', 'base.js', 'places.js', 'translate.js', 'worldmap.js', '|mid', 'pages.js', 'buying.js', 'goods.js', 'pages2.js', '|post'];
 for (const l of LANGS) put(`app-${l}.js`, order.map(f => f === '|lang' ? (['zh', 'en'].includes(l) ? '' : js(`lang/${l}.js`) + js(`lang/${l}-more.js`)) : f === '|pre' ? own('text.js') + own('pre.js') : f === '|mid' ? own('mid.js') : f === '|post' ? own('post.js') + own('screens.js') : js(f)).join(''));
-put('app.css', read(join(web, 'style.css')) + '\n' + read(join(app, 'app.css')));
+/* 旧一些的网页内核不认 color-mix：另出一份样式，把它换成其中较重的那个颜色；给哪一份由外壳按内核版本定 */
+const plain = v => { for (;;) { const i = v.indexOf('color-mix('); if (i < 0) return v; let d = 0, j = i + 9, parts = [], from = i + 10; for (; j < v.length; j++) { if (v[j] === '(') d++; else if (v[j] === ')') { if (--d === 0) break; } else if (v[j] === ',' && d === 1) { parts.push(v.slice(from, j)); from = j + 1; } } parts.push(v.slice(from, j)); const pc = x => (/\s([\d.]+)%\s*$/.exec(x) || [])[1], bare = x => x.replace(/\s[\d.]+%\s*$/, '').trim(), a = parts[1], b = parts[2], w = pc(a) != null ? +pc(a) : pc(b) != null ? 100 - pc(b) : 50; v = v.slice(0, i) + bare(bare(b) === 'transparent' && w >= 12 ? a : bare(a) === 'transparent' || w < 50 ? b : a) + v.slice(j + 1); } };
+const css = read(join(web, 'style.css')) + '\n' + read(join(app, 'app.css')); put('app.css', css); put('app-old.css', plain(css));
 
 /* 页面 */
 const pages = readdirSync(web).filter(f => f.endsWith('.html') && f !== 'wallet.html');

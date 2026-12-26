@@ -51,15 +51,18 @@ object Site {
     }
 
     private fun asset(name: String): WebResourceResponse? {
-        val s = try { App.it.assets.open("site/$name") } catch (e: Exception) { return null }
+        val s = try { App.it.assets.open("site/" + if (name == "app.css" && engine < 111) "app-old.css" else name) } catch (e: Exception) { return null }
         val head = HashMap<String, String>()
         head["Cache-Control"] = if (name.endsWith(".html")) "no-cache" else "max-age=31536000"
         head["X-Content-Type-Options"] = "nosniff"
         head["Content-Security-Policy"] = if (name == "rank-sandbox.js") "default-src 'none'; script-src 'unsafe-eval'; connect-src 'none'"
-        else "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self'; " +
-            "connect-src 'self' https:; worker-src 'self'; base-uri 'none'; form-action 'self'; frame-src 'none'; object-src 'none'"
+        else "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self'; " +
+            "connect-src 'self' blob: https:; worker-src 'self'; base-uri 'none'; form-action 'self'; frame-src 'none'; object-src 'none'"
         return WebResourceResponse(mime(name), if (text(name)) "utf-8" else null, 200, "OK", head, s)
     }
+
+    /** 系统网页内核的大版本号。 */
+    val engine: Int by lazy { android.webkit.WebView.getCurrentWebViewPackage()?.versionName?.substringBefore('.')?.toIntOrNull() ?: 0 }
 
     private fun text(n: String) = n.substringAfterLast('.') in setOf("html", "js", "css", "json", "svg", "txt", "webmanifest")
     private fun mime(n: String) = when (n.substringAfterLast('.')) {

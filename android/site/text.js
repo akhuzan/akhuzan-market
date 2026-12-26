@@ -1,7 +1,7 @@
 /* 应用自己的文字：网站上没有的那几句。六种语言条目须齐，打包时核对。 */
 window.APPTEXT = {
   zh: {
-    guideEv: '付款时会带你装好 Eravon。打开后设置口令，把 USDC 转入「收款」里的地址。', secs: { decl: '代购声明', rates: '运费表与禁寄' }, orders: { find: '添加买家地址', all: '全部' }, howT: '怎么买',
+    guideEv: '付款时会带你装好 Eravon。打开后设置口令，把 USDC 转入「收款」里的地址。', secs: { decl: '代购声明', rates: '运费表与禁寄' }, orders: { find: '添加买家地址', all: '全部', none: '还没有订单', noneS: '付款之后，订单会自动出现在这里。用 Eravon 登录，以前的订单也会显示。', go: '去买东西' }, howT: '怎么买',
     back: '返回', search: '搜索', searchPh: '商品或店铺', recent: '最近搜索', share: '分享', paste: '粘贴', retry: '重试', cancel: '取消', done: '完成', more: '更多',
     offline: '没有网络 · 显示上次读到的内容',
     role: { t: '我要', buy: '买东西', sell: '卖东西', promote: '推广', buyS: '找代购，买中国的商品', sellS: '接代购单，卖自己的货', promoteS: '介绍卖家，拿分成' },
@@ -16,7 +16,7 @@ window.APPTEXT = {
     updT: '更新应用', sentT: '请求已发出', convs: '全部消息', bye: '回到市场', byeS: '已在钱包里签好，回到圣山市场继续。'
   },
   en: {
-    guideEv: 'You are taken through installing Eravon when you pay. Open it, set a passcode, and send USDC to the address under Receive.', secs: { decl: 'Your declaration', rates: 'Freight and restricted items' }, orders: { find: 'Add a buyer address', all: 'All' }, howT: 'How it works',
+    guideEv: 'You are taken through installing Eravon when you pay. Open it, set a passcode, and send USDC to the address under Receive.', secs: { decl: 'Your declaration', rates: 'Freight and restricted items' }, orders: { find: 'Add a buyer address', all: 'All', none: 'No orders yet', noneS: 'Orders show up here by themselves once you pay. Sign in with Eravon to see earlier ones too.', go: 'Start buying' }, howT: 'How it works',
     back: 'Back', search: 'Search', searchPh: 'Items or shops', recent: 'Recent', share: 'Share', paste: 'Paste', retry: 'Try again', cancel: 'Cancel', done: 'Done', more: 'More',
     offline: 'No connection · showing what was last read',
     role: { t: 'I want to', buy: 'Buy', sell: 'Sell', promote: 'Promote', buyS: 'Find an agent and buy from China', sellS: 'Take buying requests, sell your goods', promoteS: 'Bring sellers, earn a share' },
@@ -31,7 +31,7 @@ window.APPTEXT = {
     updT: 'Update the app', sentT: 'Request sent', convs: 'All messages', bye: 'Back to the market', byeS: 'Signed in your wallet. Go back to Akhuzan Market to carry on.'
   },
   es: {
-    guideEv: 'Al pagar te ayudamos a instalar Eravon. Ábrelo, elige un código y envía USDC a la dirección que aparece en Recibir.', secs: { decl: 'Tu declaración', rates: 'Envíos y restricciones' }, orders: { find: 'Añadir una dirección de comprador', all: 'Todos' }, howT: 'Cómo funciona',
+    guideEv: 'Al pagar te ayudamos a instalar Eravon. Ábrelo, elige un código y envía USDC a la dirección que aparece en Recibir.', secs: { decl: 'Tu declaración', rates: 'Envíos y restricciones' }, orders: { find: 'Añadir una dirección de comprador', all: 'Todos', none: 'Aún no hay pedidos', noneS: 'Tus pedidos aparecen aquí solos después de pagar. Entra con Eravon para ver también los anteriores.', go: 'Empezar a comprar' }, howT: 'Cómo funciona',
     back: 'Volver', search: 'Buscar', searchPh: 'Artículos o tiendas', recent: 'Recientes', share: 'Compartir', paste: 'Pegar', retry: 'Reintentar', cancel: 'Cancelar', done: 'Listo', more: 'Más',
     offline: 'Sin conexión · se muestra lo último leído',
     role: { t: 'Quiero', buy: 'Comprar', sell: 'Vender', promote: 'Promocionar', buyS: 'Encontrar un agente y comprar en China', sellS: 'Recibir encargos y vender lo mío', promoteS: 'Traer vendedores y ganar una parte' },
@@ -46,7 +46,7 @@ window.APPTEXT = {
     updT: 'Actualizar la aplicación', sentT: 'Solicitud enviada', convs: 'Todos los mensajes', bye: 'Volver al mercado', byeS: 'Ya firmaste en tu billetera. Vuelve a Akhuzan Market para seguir.'
   },
   ar: {
-    guideEv: 'عند الدفع نساعدك على تثبيت Eravon. افتحه وحدّد رمزًا وأرسل USDC إلى العنوان الظاهر في «استلام».', secs: { decl: 'إعلانك', rates: 'الشحن والمواد الممنوعة' }, orders: { find: 'إضافة عنوان مشترٍ', all: 'الكل' }, howT: 'كيف يعمل',
+    guideEv: 'عند الدفع نساعدك على تثبيت Eravon. افتحه وحدّد رمزًا وأرسل USDC إلى العنوان الظاهر في «استلام».', secs: { decl: 'إعلانك', rates: 'الشحن والمواد الممنوعة' }, orders: { find: 'إضافة عنوان مشترٍ', all: 'الكل', none: 'لا طلبات بعد', noneS: 'تظهر طلباتك هنا تلقائيًا بعد الدفع. سجّل الدخول عبر Eravon لترى السابقة أيضًا.', go: 'ابدأ الشراء' }, howT: 'كيف يعمل',
     back: 'رجوع', search: 'بحث', searchPh: 'منتجات أو متاجر', recent: 'عمليات بحث سابقة', share: 'مشاركة', paste: 'لصق', retry: 'حاول مجددًا', cancel: 'إلغاء', done: 'تم', more: 'المزيد',
     offline: 'لا اتصال · يظهر آخر ما قُرئ',
     role: { t: 'أريد أن', buy: 'أشتري', sell: 'أبيع', promote: 'أروّج', buyS: 'أجد وكيلًا وأشتري من الصين', sellS: 'أستقبل طلبات الشراء وأبيع بضاعتي', promoteS: 'أحضر بائعين وأكسب حصة' },
@@ -61,7 +61,7 @@ window.APPTEXT = {
     updT: 'تحديث التطبيق', sentT: 'أُرسل الطلب', convs: 'كل الرسائل', bye: 'العودة إلى السوق', byeS: 'وقّعت في محفظتك. ارجع إلى سوق أخوزان للمتابعة.'
   },
   fr: {
-    guideEv: 'Au moment de payer, nous vous aidons à installer Eravon. Ouvrez-le, choisissez un code et envoyez des USDC à l’adresse affichée sous Recevoir.', secs: { decl: 'Votre déclaration', rates: 'Transport et interdictions' }, orders: { find: 'Ajouter une adresse d’acheteur', all: 'Toutes' }, howT: 'Comment ça marche',
+    guideEv: 'Au moment de payer, nous vous aidons à installer Eravon. Ouvrez-le, choisissez un code et envoyez des USDC à l’adresse affichée sous Recevoir.', secs: { decl: 'Votre déclaration', rates: 'Transport et interdictions' }, orders: { find: 'Ajouter une adresse d’acheteur', all: 'Toutes', none: 'Aucune commande', noneS: 'Vos commandes s’affichent ici d’elles-mêmes après le paiement. Connectez-vous avec Eravon pour voir aussi les précédentes.', go: 'Commencer mes achats' }, howT: 'Comment ça marche',
     back: 'Retour', search: 'Rechercher', searchPh: 'Articles ou boutiques', recent: 'Récentes', share: 'Partager', paste: 'Coller', retry: 'Réessayer', cancel: 'Annuler', done: 'Terminé', more: 'Plus',
     offline: 'Hors connexion · dernières données lues',
     role: { t: 'Je veux', buy: 'Acheter', sell: 'Vendre', promote: 'Promouvoir', buyS: 'Trouver un agent et acheter en Chine', sellS: 'Prendre des demandes, vendre mes articles', promoteS: 'Amener des vendeurs, toucher une part' },
@@ -76,7 +76,7 @@ window.APPTEXT = {
     updT: 'Mettre à jour l’application', sentT: 'Demande envoyée', convs: 'Tous les messages', bye: 'Retour au marché', byeS: 'C’est signé dans votre portefeuille. Revenez dans Akhuzan Market pour continuer.'
   },
   id: {
-    guideEv: 'Saat membayar, Anda dibantu memasang Eravon. Buka, buat kode, lalu kirim USDC ke alamat di menu Terima.', secs: { decl: 'Pernyataan Anda', rates: 'Ongkir dan barang terlarang' }, orders: { find: 'Tambah alamat pembeli', all: 'Semua' }, howT: 'Cara kerjanya',
+    guideEv: 'Saat membayar, Anda dibantu memasang Eravon. Buka, buat kode, lalu kirim USDC ke alamat di menu Terima.', secs: { decl: 'Pernyataan Anda', rates: 'Ongkir dan barang terlarang' }, orders: { find: 'Tambah alamat pembeli', all: 'Semua', none: 'Belum ada pesanan', noneS: 'Pesanan muncul di sini sendiri setelah Anda membayar. Masuk dengan Eravon untuk melihat yang lama juga.', go: 'Mulai belanja' }, howT: 'Cara kerjanya',
     back: 'Kembali', search: 'Cari', searchPh: 'Barang atau toko', recent: 'Terakhir dicari', share: 'Bagikan', paste: 'Tempel', retry: 'Coba lagi', cancel: 'Batal', done: 'Selesai', more: 'Lainnya',
     offline: 'Tidak ada koneksi · menampilkan data terakhir',
     role: { t: 'Saya mau', buy: 'Membeli', sell: 'Menjual', promote: 'Promosi', buyS: 'Cari agen dan beli dari Tiongkok', sellS: 'Terima titipan, jual barang sendiri', promoteS: 'Ajak penjual, dapat bagian' },

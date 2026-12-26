@@ -27,9 +27,14 @@
 
   /* ---------- 订单：买家地址平时不用改，收在右上角 ---------- */
   if (PAGE === 'orders') {
-    const root = document.documentElement; root.classList.toggle('addrfold', store.get('buyers', []).length > 0);
+    const root = document.documentElement; root.classList.add('addrfold');
     P.acts.append(P.headKey('plus', T.orders.find, () => { root.classList.toggle('addrfold'); scrollTo({ top: 0, behavior: 'smooth' }); }));
+    /* 一张单也没有时，说清楚订单怎么来，不先摆一个要人填地址的框 */
+    P.watch(main, () => { const pg = $('.opage'), had = $('#ono'); if (!pg) return; const none = !store.get('buyers', []).length && !store.get('pending', []).length; if (!none) return had && had.remove(); if (had) return;
+      const O = T.orders, inn = !!A.session.token; pg.before(el('div', { class: 'empty', id: 'ono' }, el('span', { class: 'eic' }, icon('orders', 30)), el('b', {}, O.none), el('p', {}, O.noneS), el('div', { class: 'acts' }, inn ? null : el('button', { type: 'button', class: 'btn', onclick: () => A.openLogin() }, S.login), el('button', { type: 'button', class: 'btn primary', onclick: () => N.open(abs('index.html')) }, O.go)))); });
   }
+
+  if (PAGE === 'messages') P.watch(main, () => { const e = $('#messages > .empty'); if (e && !$('.eic', e)) e.prepend(el('span', { class: 'eic' }, icon('chat', 30))); });
 
   /* ---------- 做代购：通过之后，声明与运费表收成两条，点开再改 ---------- */
   if (PAGE === 'sagent') {

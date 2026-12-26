@@ -371,6 +371,18 @@ back:<回跳地址原文字节的 SHA-256，小写十六进制>
 
 账号删除时，订阅、绑定与未发的通知一并删去。
 
+### 5.6.1 安卓应用
+
+应用（`android/`，包名 `xyz.akhuzanmarket.app`）用网站同一份页面，付款与签名去 Eravon 或外部钱包，自己不碰钱与钥。
+
+**通知。** 应用不收推送，由系统每隔一刻钟左右叫醒一次，自己来取。`POST /api/me/app` `{lang, was?}`（要登录）给这台设备一把 64 位十六进制的设备号 `{device}`，`was` 是它原来那一把，随即作废；服务器只存设备号的 SHA-256。每个账号至多 5 台，多了挤掉最久没来的；九十天没来的删去。`DELETE /api/me/app` `{device}` 取消。`POST /api/app/notes` `{device, seen}` 不要登录，交回 `{notes: [{id, kind, title, body, url}]}`，按先后至多 20 条；`seen` 及以前的随即删去，没人来取的留三天；设备号不认得答 `404`。设备号只能取这几句提醒，登录不了账号。登记了设备就算开了一个通知渠道，规矩与上面两种相同；`GET /api/me/notify` 里是 `app: {devices}`。
+
+**外部钱包。** 应用里没有注入的钱包。登录时应用现造一把 32 字节的一次性密钥，请钱包在自己的浏览器里打开 `wallet.html?k=<密钥>&l=<语言>`。那一页连接钱包、取登录文字（§5.1）、请人签名，把 `{a, n, g}`（地址、一次性码、签名）用这把密钥以 AES-256-GCM 加密，从 `akhuzanmarket://open/<路径>/signin.html?wallet=1&s=<密钥 SHA-256 的前 32 位十六进制>&e=<nonce 与密文的 base64url>` 送回应用，由应用解开后登录。别的应用登记了同一个地址头也读不出签名，别人做的回跳应用也解不开。绑定地址分两次：先 `op=who` 问是哪个地址，再带 `a` 与 `m`（`/api/proofs/wallet` 的文字）来签；`m` 不是本站那种开头的不签。
+
+**回到应用。** 配置了 `app_certs`（安装包证书的 SHA-256 指纹）时，网站给出 `/.well-known/assetlinks.json`，安卓据它把本站的链接直接交给应用。没认上的手机会先开在浏览器里：`signin.html`、`proven.html` 与 `paid.html` 认不出是自己发起的那一次时，给一枚「在应用中继续」，把整条地址原样带回应用。
+
+**新版。** 应用读 `/app/latest.json` `{code, name, url, sha256, size}`，`code` 比自己大就提示更新；安装包核对过 SHA-256 才交给系统安装。
+
 ### 5.7 代理令牌与 MCP
 
 账号可以给替它办事的程序（例如 AI 代理驱动的 MCP 服务器）发**代理令牌**：`POST /api/me/tokens` `{label}` 交回 `{token, id, tokens}`，令牌是 `amk_` 加 64 位十六进制，只在这一次显示，服务器只存它的 SHA-256；`GET /api/me/tokens` 列出 `[{id, label, createdAt, usedAt, expiresAt}]`（`id` 是哈希的前 8 字节），`DELETE /api/me/tokens/<id>` 吊销。每个账号至多 5 枚，180 天到期，不因使用而延长。这三个接口只认本人登录的会话。

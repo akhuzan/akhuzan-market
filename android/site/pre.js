@@ -2,6 +2,10 @@
    在电脑浏览器里打开时没有外壳，用一个只记录的替身，方便调界面。 */
 (function () {
   'use strict';
+  /* 旧一些的网页内核缺的几样 */
+  const at = function (n) { n = Math.trunc(n) || 0; if (n < 0) n += this.length; return this[n]; }; for (const C of [Array, String]) if (!C.prototype.at) Object.defineProperty(C.prototype, 'at', { value: at, configurable: true, writable: true });
+  if (!Array.prototype.findLast) Object.defineProperty(Array.prototype, 'findLast', { value(f) { for (let i = this.length - 1; i >= 0; i--) if (f(this[i], i, this)) return this[i]; }, configurable: true, writable: true });
+  if (!Object.hasOwn) Object.hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
   const L = ['en', 'es', 'ar', 'fr', 'id'].find(l => document.documentElement.lang.startsWith(l)) || 'zh', calls = [];
   const N = window.AkhuzanApp || new Proxy({ calls }, { get: (t, k) => k === 'calls' ? calls : (...a) => { calls.push([k, ...a]); const q = new URLSearchParams(location.search); return ({ version: '0.1.0', code: 1, insets: '{"top":28,"bottom":14}', role: 'buyer', first: false, isTab: /\/(index|agents|messages|orders|me|seller|seller-[a-z]+)?(\.html)?$/.test(location.pathname) && !location.hash && !q.size, wallets: '[{"id":"metamask","name":"MetaMask"},{"id":"okx","name":"OKX Wallet"}]', installState: '{"s":"none"}', notifyState: '{"allowed":true,"asked":true,"device":null}', shared: '{"text":"","images":[]}', paste: '', save: 'content://x', hasEravon: true, eravon: true, wallet: true })[k]; } });
   if (!window.AkhuzanApp) { window.AkhuzanApp = N; const go = (u, r) => { location[r ? 'replace' : 'assign'](u); }; const get = N; window.AMN = new Proxy(get, { get: (t, k) => k === 'open' ? u => go(u) : k === 'replace' ? u => go(u, true) : k === 'back' ? () => history.back() : k === 'language' ? l => go('/' + (l === 'zh' ? '' : l + '/') + 'me.html') : k === 'role' ? r => r === undefined ? (document.body.dataset.zone || 'buyer') : go(r === 'seller' ? 'seller.html' : 'index.html') : get[k] }); }
