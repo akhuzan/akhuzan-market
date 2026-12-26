@@ -24,7 +24,7 @@ for (const l of LANGS) put(`app-${l}.js`, order.map(f => f === '|lang' ? (['zh',
 put('app.css', read(join(web, 'style.css')) + '\n' + read(join(app, 'app.css')));
 
 /* 页面 */
-const pages = readdirSync(web).filter(f => f.endsWith('.html'));
+const pages = readdirSync(web).filter(f => f.endsWith('.html') && f !== 'wallet.html');
 for (const l of LANGS) for (const f of pages) {
   const src = join(web, l === 'zh' ? '' : l, f); if (!existsSync(src)) throw new Error('缺页：' + src);
   let s = read(src); const root = l === 'zh' ? '' : '../';
@@ -39,6 +39,6 @@ for (const l of LANGS) for (const f of pages) {
 /* 应用自己的两页：帮助与关于、第一次打开时的欢迎。骨架借「我的」那一页 */
 for (const l of LANGS) for (const [f, id] of [['about', 'about'], ['hello', 'hello']]) put((l === 'zh' ? '' : l + '/') + f + '.html', must(read(join(site, l === 'zh' ? '' : l, 'me.html')), /data-page="me"/, `data-page="${id}"`, '页名').replace(/<div id="me"><\/div>/, `<div id="${id}"></div>`).replace(/<title>[^<]*<\/title>/, `<title>${appWords.APPTEXT[l].about.t}</title>`));
 /* 其余照搬：图标、字体、地图、隔离排序的那一份、助记词表 */
-const copy = d => { for (const e of readdirSync(join(web, d), { withFileTypes: true })) { const p = join(d, e.name); if (e.isDirectory()) { if (!LANGS.includes(e.name) && e.name !== 'lang') copy(p); } else if (!/\.html$|llms\.txt$|^(base|pages|pages2|buying|goods|places|translate|worldmap|prompts|keys|verify|qr|sw)\.js$|style\.css$|webmanifest$|og\.png$/.test(p)) { mkdirSync(dirname(join(site, p)), { recursive: true }); copyFileSync(join(web, p), join(site, p)); } } };
+const copy = d => { for (const e of readdirSync(join(web, d), { withFileTypes: true })) { const p = join(d, e.name); if (e.isDirectory()) { if (!LANGS.includes(e.name) && e.name !== 'lang') copy(p); } else if (!/\.html$|llms\.txt$|^(base|pages|pages2|buying|goods|places|translate|worldmap|prompts|keys|verify|qr|sw|wallet)\.js$|style\.css$|webmanifest$|og\.png$/.test(p)) { mkdirSync(dirname(join(site, p)), { recursive: true }); copyFileSync(join(web, p), join(site, p)); } } };
 copy('');
 console.log(`页面做好：${pages.length} 页 × ${LANGS.length} 种语言`);

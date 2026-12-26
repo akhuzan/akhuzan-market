@@ -51,6 +51,7 @@ class Stage(private val act: MainActivity) : FrameLayout(act) {
     /** 重新摆一排：第一次打开、换身份、换语言都走这里。 */
     fun begin(at: Int = 0) {
         clear()
+        removeCallbacks(ahead)
         layoutDirection = if (App.rtl) LAYOUT_DIRECTION_RTL else LAYOUT_DIRECTION_LTR
         set = rows(App.role)
         pages.forEach { it?.close() }
@@ -60,20 +61,34 @@ class Stage(private val act: MainActivity) : FrameLayout(act) {
         paintBadge()
         select(at)
         settle()
+        removeCallbacks(ahead)
+        postDelayed(ahead, 1400)
+    }
+
+    /** 第一屏好了之后，趁闲着把其余页签一个个备好：点过去就是现成的。内存小的手机不备。 */
+    private val ahead = object : Runnable {
+        override fun run() {
+            if (act.isDestroyed || !App.front || act.getSystemService(android.app.ActivityManager::class.java).let { it.isLowRamDevice || it.memoryClass < 192 }) return
+            val i = pages.indices.firstOrNull { pages[it] == null } ?: return
+            if (moving == null) Page(act, set[i].page).also { pages[i] = it; tabs.addView(it, 0, full()); it.visibility = INVISIBLE; it.load(Site.url(set[i].page)) }
+            postDelayed(this, 700)
+        }
     }
 
     private fun select(i: Int) {
         val was = bar.at
         bar.mark(i)
+        bar.dim(pages[i]?.holds == true)
         val p = pages[i] ?: Page(act, set[i].page).also { pages[i] = it; tabs.addView(it, 0, full()); it.load(Site.url(set[i].page)) }
         pages.forEachIndexed { k, q -> if (q != null && k != i) q.show(false) }
         p.show(stack.isEmpty())
-        p.visibility = View.VISIBLE
+        if (stack.isEmpty()) p.visibility = View.VISIBLE
         if (was != i) { p.alpha = .4f; p.animate().alpha(1f).setDuration(140).start() }
         act.syncBack()
     }
 
     private fun tap(i: Int) {
+        if (bar.dimmed) { pages[bar.at]?.tell("back"); return }
         if (i == bar.at) { pages[i]?.tell("top"); return }
         select(i)
     }
@@ -96,6 +111,7 @@ class Stage(private val act: MainActivity) : FrameLayout(act) {
 
     fun top(): Page? = stack.lastOrNull() ?: pages.getOrNull(bar.at)
     fun depth() = stack.size
+    fun held(p: Page) { if (p === pages.getOrNull(bar.at)) bar.dim(p.holds) }
     fun atHome() = stack.isEmpty() && bar.at == 0
     fun home() = select(0)
 
@@ -170,16 +186,18 @@ class Stage(private val act: MainActivity) : FrameLayout(act) {
         moving?.end()
         val under: View = stack.lastOrNull() ?: base
         val p = Page(act, null)
-        p.translationX = width.toFloat() * sign
+        // 先垫在现在这一屏的背后画：停在屏幕外面的话内核不肯画，滑进来就是一张白纸
+        p.translationZ = -10f
         addView(p, full().apply { bottomMargin = keyboard })
         stack.add(p)
-        p.visibility = View.VISIBLE
+        p.show(true)
         p.load(url)
         act.syncBack()
-        // 等页面画好第一屏再滑，至多等一小会儿：手指一点就有动静，也不会滑进来一张白纸
-        p.whenReady(130) {
+        p.whenReady(450) {
             if (p.gone) return@whenReady
             shadeUnder(p)
+            place(p, under, 1f)
+            p.translationZ = 0f
             slide(p, under, 1f, 0f, 260) { settle() }
         }
         if (stack.size > 9) stack.removeAt(0).let { removeView(it); it.close() }
@@ -187,9 +205,13 @@ class Stage(private val act: MainActivity) : FrameLayout(act) {
 
     fun pop() {
         val p = stack.lastOrNull() ?: return
+        // 刚改过东西就退回去：先让下面那一屏动起来，露面时已经在读新的
+        if (source != null) { removeCallbacks(spread); spread.run() }
         moving?.end()
         if (stack.lastOrNull() !== p) return
         stack.removeAt(stack.size - 1)
+        // 还没滑进来就退：悄悄收掉
+        if (p.translationZ < 0) { removeView(p); p.close(); settle(); return }
         reveal()
         val under: View = stack.lastOrNull() ?: base
         shadeUnder(p)
@@ -209,7 +231,7 @@ class Stage(private val act: MainActivity) : FrameLayout(act) {
         val q = stack.lastOrNull()
         base.translationX = 0f
         base.visibility = if (q == null) VISIBLE else INVISIBLE
-        pages.forEachIndexed { k, t -> t?.show(q == null && k == bar.at); if (q == null && k == bar.at) t?.visibility = VISIBLE }
+        pages.forEachIndexed { k, t -> t?.show(q == null && k == bar.at) }
         stack.forEach { it.translationX = 0f; it.show(it === q) }
         act.syncBack()
     }
@@ -241,7 +263,7 @@ class Stage(private val act: MainActivity) : FrameLayout(act) {
     fun drag(f: Float) {
         val p = stack.lastOrNull() ?: return
         if (moving != null) return
-        if (shade.visibility != VISIBLE) { val q = stack.getOrNull(stack.size - 2); if (q != null) { q.visibility = VISIBLE } else { base.visibility = VISIBLE; pages.getOrNull(bar.at)?.visibility = VISIBLE }; shadeUnder(p) }
+        if (shade.visibility != VISIBLE) { val q = stack.getOrNull(stack.size - 2); if (q != null) q.show(true) else { base.visibility = VISIBLE; pages.getOrNull(bar.at)?.show(true) }; shadeUnder(p) }
         place(p, stack.getOrNull(stack.size - 2) ?: base, f * .3f)
     }
 
@@ -264,11 +286,11 @@ class Stage(private val act: MainActivity) : FrameLayout(act) {
     fun changed(from: Page) {
         removeCallbacks(spread)
         source = from
-        postDelayed(spread, 900)
+        postDelayed(spread, 500)
     }
     private var source: Page? = null
     private val spread = Runnable {
-        for (p in pages.filterNotNull() + stack) if (p !== source && !p.gone && !p.keeps) { if (p === top()) p.stale = true else p.reload() }
+        for (p in pages.filterNotNull() + stack) if (p !== source && !p.gone && !p.keeps) p.reload()
         source = null
     }
 

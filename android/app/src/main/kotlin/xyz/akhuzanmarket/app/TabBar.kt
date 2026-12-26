@@ -48,6 +48,17 @@ class TabBar(ctx: Context, private val pick: (Int) -> Unit) : LinearLayout(ctx) 
         cells.forEachIndexed { k, c -> c.on(k == at) }
     }
 
+    /** 页面里开了弹层：底栏一起暗下来，点它等于收弹层。 */
+    private val veil = android.graphics.drawable.ColorDrawable(0xFF0A0C0B.toInt()).apply { alpha = 0 }
+    var dimmed = false
+        private set
+    fun dim(on: Boolean) {
+        if (on == dimmed) return
+        dimmed = on
+        foreground = veil
+        android.animation.ValueAnimator.ofInt(veil.alpha, if (on) 107 else 0).apply { duration = 200; addUpdateListener { veil.alpha = it.animatedValue as Int }; start() }
+    }
+
     override fun onDraw(c: Canvas) {
         super.onDraw(c)
         c.drawRect(0f, 0f, width.toFloat(), resources.displayMetrics.density.coerceAtLeast(1f), line)

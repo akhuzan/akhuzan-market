@@ -64,6 +64,9 @@
     new MutationObserver(() => setTimeout(held, 0)).observe(m, { attributes: true, attributeFilter: ['class'] });
   }
 
+  /* 点开另一屏的那一下：新一屏画好之前，点的这一项保持按下的样子 */
+  document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href],.crow2,.ptile,[role=button]'); if (!a || e.defaultPrevented && !a.matches('.crow2')) return; a.classList.add('going'); setTimeout(() => a.classList.remove('going'), 650); });
+
   /* ---------- 外壳传来的话 ---------- */
   const on = {
     back() { const m = masks().at(-1); if (m) return shut(m); if (wizard && wizard.at > 0) return wizard.go(wizard.at - 1); N.hold(false); N.back(); },
@@ -79,7 +82,7 @@
   const refresh = () => { N.fresh(); N.tick(); window.AMApp.again(); };
 
   /* 画好第一屏：告诉外壳可以滑进来，再回到重读之前的位置 */
-  let told = false; const settled = () => !$('main .sk, main .skl') && main.children.length && main.innerText.trim().length > 1;
+  let told = false; const settled = () => !$('main .sk, main .skl') && main.children.length && main.textContent.trim().length > 1;
   const ready = () => { if (told || !settled()) return; told = true; let y = 0; try { y = +sessionStorage.getItem(spot) || 0; sessionStorage.removeItem(spot); } catch (e) { } if (y) scrollTo(0, y); root.classList.add('ready'); N.ready(); };
   watch(main, ready); setTimeout(() => { N.ready(); }, 700);
 

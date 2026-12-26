@@ -40,6 +40,8 @@ class Page(val act: MainActivity, val tab: String?) : FrameLayout(act) {
         web = w
         addView(w, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         setup(w)
+        // 看不见的那几屏要让内核也知道自己看不见，它才停下轮询与动画
+        if (!shown) { w.visibility = INVISIBLE; w.onPause() }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -83,6 +85,7 @@ class Page(val act: MainActivity, val tab: String?) : FrameLayout(act) {
         url = u
         isReady = false
         holds = false
+        act.stage.held(this)
         keeps = false
         stale = false
         (web ?: make()).loadUrl(u)
@@ -95,11 +98,13 @@ class Page(val act: MainActivity, val tab: String?) : FrameLayout(act) {
         if (!gone && url.isNotEmpty()) load(url)
     }
 
+    /** 页面说内容齐了：等内核把这一帧真的画出来，再告诉等着滑的那一头。 */
     fun ready() {
         if (isReady) return
         isReady = true
-        onReady?.invoke()
-        onReady = null
+        val w = web
+        if (w == null || onReady == null) return
+        w.postVisualStateCallback(1, object : WebView.VisualStateCallback() { override fun onComplete(id: Long) { w.postOnAnimation { onReady?.invoke() } } })
     }
 
     /** 画好了就做，至多等 [ms] 毫秒：滑入不等网络。 */
@@ -115,7 +120,7 @@ class Page(val act: MainActivity, val tab: String?) : FrameLayout(act) {
         visibility = if (on) VISIBLE else INVISIBLE
         if (shown == on) return
         shown = on
-        web?.let { if (on) it.onResume() else it.onPause() }
+        web?.let { it.visibility = if (on) VISIBLE else INVISIBLE; if (on) it.onResume() else it.onPause() }
         if (on && stale) reload()
     }
 

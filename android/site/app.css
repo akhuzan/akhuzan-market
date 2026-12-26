@@ -163,7 +163,7 @@ html.app{--hh:54px;--sat:0px;--sab:0px;--pad:20px;--r:16px;--r-card:18px;scroll-
 .app .optabs a{display:grid;place-items:center;height:42px;border-radius:11px;font-size:15.5px;color:var(--ink2);padding:0;margin:0}
 .app .optabs a::after{display:none}
 .app .optabs a.on{background:var(--bg);color:var(--ink);font-weight:600;box-shadow:var(--shadow-s)}
-.app .olist{gap:16px}.app .ocard{border-radius:20px;padding:20px 18px}
+.app .olist{gap:16px}.app .ocard{border-radius:20px}
 
 /* ---------- 做代购：两条可展开 ---------- */
 .fh{display:flex;align-items:center;justify-content:space-between;min-height:60px;margin:0!important;padding:0 18px;border-radius:var(--r-card);background:var(--bg2);font-size:16.5px!important;cursor:pointer}
@@ -234,3 +234,25 @@ html.app{--hh:54px;--sat:0px;--sab:0px;--pad:20px;--r:16px;--r-card:18px;scroll-
 .app .lrow .lr{gap:10px}
 
 .rolecard .ri svg{width:26px;height:26px}.app .hellog{margin-top:0}
+.istab .msgs{height:auto;min-height:0;border:0;margin-inline:0}
+.app .sendline{bottom:0;margin-inline:calc(-1 * var(--pad));padding:12px var(--pad) calc(12px + var(--sab));background:var(--bg);box-shadow:0 -1px 0 var(--line);border:0;border-radius:0;z-index:20}
+.app .sendline .acts,.app .sendline .btn{width:100%;justify-content:center}
+.app .buybar{padding:12px 16px calc(12px + var(--sab));gap:12px;background:var(--bg)}
+.app body.has-buybar{padding-bottom:calc(92px + var(--sab))}
+
+.app .going{opacity:.55!important}
+/* 网站换页时先藏后显的那一套不用：换页由外壳来演 */
+html.app:not(.ready) body{visibility:visible;animation:none}
+html.app main.wrap>*,html.app.ready main.wrap>:not(.buybar){animation:none}
+.app .gchip{height:36px}
+.app .instate:empty{display:none}
+.app #rulings .more{display:inline-flex;min-height:44px;align-items:center;margin-bottom:8px}
+.app .promo{display:flex;flex-direction:column}.app .promo>.fees{display:contents}.app .promo .lede{order:0;margin:0 0 20px}.app .promo #rf-card{order:1;margin:0 0 28px}.app .promo .fees>:not(.lede){order:2}
+
+.app .row .k{flex:1 1 auto;min-width:0}.app .row .v{flex:0 1 auto}.app .row:has(input.sm,.inp) .v{flex:0 0 auto}
+/* 六步的进度条在这几种文字里写不下六个名字：只写走到的这一步，别的看图标 */
+.app:is(:lang(en),:lang(es),:lang(fr),:lang(id),:lang(ar)) .btrack ol:has(li:nth-child(5)) li:not(.cur):not(.bad) :is(b,small){visibility:hidden;width:0;white-space:nowrap}
+.app .btrack ol:has(li:nth-child(5)) li:is(.cur,.bad) :is(b,small){white-space:nowrap}
+
+.istab .aacts{margin-inline-end:8px}.istab .aacts:has(.akey){margin-inline-end:0}
+.app .sheet{box-shadow:0 -1px 0 var(--line)}

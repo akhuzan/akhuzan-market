@@ -63,15 +63,22 @@
   X.toEravon = toEravon;
 
   /* ---------- 外部钱包：在钱包自己的浏览器里打开本站的签名页，签完带着签名回到这里 ----------
-     签名只回到这台手机上的应用；应用只认自己刚发出去的那个暗号，别人做的回跳链接接不进来 */
+     回跳带的是用这里现造的一次性密钥加密过的结果：半路截走的应用读不出签名，别人做的回跳链接也解不开 */
   const hexR = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join('');
+  const unhex = h => Uint8Array.from(h.match(/../g), x => parseInt(x, 16)), idOf = async k => [...new Uint8Array(await crypto.subtle.digest('SHA-256', unhex(k)))].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
+  /* 解开回跳带来的结果；不是自己刚发出去的那一次、或已过期，交回 null */
+  async function openBack(q) {
+    const w = store.get('wback', null); if (!w || q.get('s') !== w.s || w.x < Date.now()) return null; store.del('wback');
+    try { const u = Uint8Array.from(atob((q.get('e') || '').replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)), k = await crypto.subtle.importKey('raw', unhex(w.k), 'AES-GCM', false, ['decrypt']); return { login: w.login, r: JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u.subarray(0, 12) }, k, u.subarray(12)))) }; } catch (e) { return null; }
+  }
+  X.openBack = openBack;
   let waiting = null;
   function askWallet(extra, G) {
-    return new Promise((ok, no) => {
+    return new Promise(async (ok, no) => {
       const W = T.wl, list = JSON.parse(N.wallets());
       if (!list.length) { sheetOf(W.none, el('p', { class: 'lead' }, W.noneS)); return no({ quiet: true }); }
-      const s = hexR(16), url = `https://${/akhuzanmarket\.xyz$/.test(location.host) ? location.host : 'akhuzanmarket.xyz'}/wallet.html?s=${s}&l=${LANG}${extra || ''}`;
-      store.set('wback', { s, x: Date.now() + 10 * 60e3 });
+      const k = hexR(32), url = `https://${/akhuzanmarket\.xyz$/.test(location.host) ? location.host : 'akhuzanmarket.xyz'}/wallet.html?k=${k}&l=${LANG}${extra || ''}`;
+      const s = await idOf(k); store.set('wback', { s, k, login: !extra, x: Date.now() + 10 * 60e3 });
       const start = w => {
         const again = el('button', { type: 'button', class: 'btn', onclick: () => N.wallet(w.id, url) }, W.open);
         const sh = sheetOf(W.wait, el('div', { class: 'waitbox' }, el('span', { class: 'spin' }), el('p', { class: 'lead', role: 'status' }, W.waitS)), again);
@@ -102,9 +109,8 @@
     let u; try { u = new URL(url); } catch (e) { return false; }
     const q = u.searchParams, page = u.pathname.split('/').pop();
     if (page === 'signin.html' && q.get('wallet')) {
-      const w = waiting, k = store.get('wback', null); if (!w || q.get('s') !== w.s) return false;
-      store.del('wback'); if (k && k.x < Date.now()) return false;
-      w.ok({ a: q.get('a') || '', n: q.get('n') || '', g: q.get('g') || '' }); return true;
+      const w = waiting; if (!w || q.get('s') !== w.s) return false;
+      openBack(q).then(b => b ? w.ok(b.r) : toast(T.wl.bad)); return true;
     }
     if (page === 'signin.html' && q.get('eravon_proof') && ($('#lg-wait') || $('#bind-open'))) {
       A.eravonFinish(q.get('n') || '', q.get('eravon_address') || '', q.get('eravon_proof'), q.get('eravon_seat')).then(poke, e => { const V = S.lg.ev; toast(e.code === 'E_OTHER' ? V.other : e.code === 'E_TAKEN' ? S.prove.taken : e.code === 'E_FORBIDDEN' ? V.sig : e.code === 'E_NOT_FOUND' ? V.stale : S.netErr); });

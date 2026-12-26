@@ -63,13 +63,19 @@
   /* 从别的应用分享进来：文字里有链接的认出来，没有的当作描述；图片直接放进第一件 */
   if (PAGE === 'request' && /shared=/.test(location.search)) (async () => {
     let d; try { d = JSON.parse(N.shared()); } catch (e) { return; } history.replaceState(null, '', location.pathname); if (!d.text && !d.images.length) return;
+    try { await A.loadCatalog(); } catch (e) { }
     const link = A.findLink(d.text || ''), p = link && A.platformOfUrl(link), files = d.images.map((x, i) => new File([Uint8Array.from(atob(x.data), c => c.charCodeAt(0))], `s${i}.jpg`, { type: x.mime }));
     A.draft.set('req', { links: [Object.assign({ spec: link ? '' : (d.text || '').trim().slice(0, 200) }, link ? { link, platform: p ? p.id : 'other' } : {})], country: A.pl.place.get() || undefined });
     if (files.length) X.sharedFiles = files; location.reload(); try { sessionStorage.setItem('am.sharedPics', JSON.stringify(d.images)); } catch (e) { }
   })();
   if (PAGE === 'request') { let l = null; try { l = JSON.parse(sessionStorage.getItem('am.sharedPics') || 'null'); } catch (e) { } if (l) { sessionStorage.removeItem('am.sharedPics'); let done = false; P.watch(main, () => { const i = $('.reqitem input[type=file]'); if (!i || done) return; done = true; const t = new DataTransfer(); l.forEach((x, k) => t.items.add(new File([Uint8Array.from(atob(x.data), c => c.charCodeAt(0))], `s${k}.jpg`, { type: x.mime }))); i.files = t.files; i.dispatchEvent(new Event('change')); }); } }
 
-  /* ---------- 商品：各链的手续费收成一行，点开才看明细 ---------- */
+  /* 去钱包签名时应用被系统收走了：回来落在这一页，接着把登录做完 */
+  if (PAGE === 'signin' && A.qs.get('wallet')) (async () => {
+    const b = await X.openBack(A.qs); history.replaceState(null, '', location.pathname);
+    try { if (!b || !b.login) throw 0; await X.walletLogin(b.r); N.changed(); N.replace(abs('me.html')); } catch (e) { toast(T.wl.bad); }
+  })();
+
   if (PAGE === 'start') { $$('[data-k="agent"],[data-goagent]').forEach(n => n.remove()); const g = $$('.guide[data-k="buyer"] .gstep')[2]; if (g) $('p', g).textContent = T.guideEv; $$('.guide .acts:empty').forEach(n => n.remove()); }
 
   /* ---------- 通知：手机自己的通知排第一 ---------- */
