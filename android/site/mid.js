@@ -101,7 +101,7 @@
     wallet: h => optKey('lg-wallet', async () => { try { h.enter(await walletLogin(await askWallet())); } catch (e) { if (!e.quiet) h.fail(e.code === 'E_RATE' ? S.rate : e.code === 'E_NET' ? S.netErr : T.wl.bad); } }),
     /* 绑定：先认出是哪个地址，再请它签一段写明本账号的话 */
     bindWallet: h => { const b = optKey('bind-wallet', async () => { try {
-      const who = (await askWallet('&op=who')).a.toLowerCase(); if (h.own(who)) return h.done(who);
+      const who = (await askWallet('&op=who')).a.toLowerCase(); if (h.own(who)) return h.done(who, true);
       const q = await A.api('POST', '/proofs/wallet', { address: who }), r = await askWallet(`&a=${who}&m=${btoa(unescape(encodeURIComponent(q.message))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`);
       await A.api('POST', '/proofs', { nonce: q.nonce, signature: r.g }); await A.me(true); h.done(who);
     } catch (e) { if (!e.quiet) h.fail(e); } }); b.querySelector('b').textContent = S.bd.wallet; return b; },
