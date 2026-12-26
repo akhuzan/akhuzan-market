@@ -202,7 +202,7 @@ fn tools() -> Value {
         },
         {
             "name": "verify_item",
-            "description": "Check an item's listing against the chain from this process, through the public nodes the site lists, as the item page's check does: the board's Posted log in the listing's transaction, the document and terms hashes, the catalog's price, windows, tiers, token, deposit fund and guild against the terms, the title and description re-derived, every picture's SHA-256, that it is not revoked or expired, and the deposit available. Each check answers ok, mismatch or unreadable.",
+            "description": "Check an item's listing against the chain from this process, through the public nodes the site lists, as the item page's check does: the board's Posted log in the listing's transaction, the document and terms hashes, the catalog's price, windows, tiers, token, deposit fund and guild against the terms, the title and description re-derived, every picture's SHA-256, that it is not revoked or expired, and the deposit available. Each check answers ok, mismatch (it differs from the chain) or unreadable (it could not be checked; not a pass), with a note when this program may be older than the site.",
             "inputSchema": {"type": "object", "additionalProperties": false, "required": ["id"], "properties": {
                 "id": {"type": "string", "description": "The item id."},
                 "chain": {"type": "integer", "description": "Which chain's listing to check (default: the first the item is listed on)."},
@@ -1104,6 +1104,8 @@ async fn account_tool(site: &Site, name: &str, args: &Map<String, Value>) -> Res
 // ------------------------------------------------------------------ verify_item
 
 const POSTED: &str = "0xca08031897382908b25024f5c37159ed851efd7da524f9c97c2c18aded6a0c50";
+const OLD_PROGRAM: &str =
+    "The listing holds a line this program cannot read: the program may be older than the site. Update the program, then check again. This is not a pass.";
 const CHECKS: [&str; 9] = ["posted", "doc", "terms", "fields", "text", "block", "images", "live", "fund"];
 
 /// Whether the block sells the part of the item the catalog says this listing sells, to the
@@ -1124,13 +1126,41 @@ fn sells(it: &Value, part: Option<&str>, listing: &Value, b: &listing::MarketBlo
 }
 
 /// The title the catalog shows for a goods text: the item's own, when the text is for one of
-/// its combinations.
+/// its combinations or phases.
 fn shown_title(goods: &str, first: &str) -> String {
     listing::market_block(goods)
         .ok()
-        .and_then(|b| b.part)
-        .map(|p| p.title)
+        .map(|b| b.item_title(first).to_string())
         .unwrap_or_else(|| first.to_string())
+}
+
+/// The title and description, then the block, as the goods text says them against the catalog.
+/// None: they differ, or cannot be compared, and the block holds something this version of the
+/// program does not know, so the difference may be the program's age.
+fn said(it: &Value, part: Option<&str>, listing: &Value, goods: Option<&str>) -> (Option<bool>, Option<bool>) {
+    let Some(g) = goods else { return (Some(false), Some(false)) };
+    let differs = if listing::block_readable(g) { Some(false) } else { None };
+    let (title, desc, _) = listing::split_goods(g);
+    let text = if it["description"].as_str() != Some(&desc) {
+        Some(false)
+    } else if it["title"].as_str() == Some(&shown_title(g, &title)) {
+        Some(true)
+    } else {
+        differs
+    };
+    // Category, delivery kind, origin, source and promised proofs as the market block says:
+    // goods sent from somewhere or bought for the buyer are a parcel, anything else digital.
+    let same = listing::market_block(g).is_ok_and(|b| {
+        let kind = if b.physical() { "physical" } else { "digital" };
+        it["category"].as_str() == Some(b.category.as_str())
+            && it["sub"].as_str() == Some(b.sub.as_str())
+            && it["delivery"].as_str() == Some(kind)
+            && it["shipFrom"].as_str() == b.ship_from.as_deref()
+            && it.get("source").cloned().unwrap_or(Value::Null) == b.source_json()
+            && it.get("proofs").cloned().unwrap_or_else(|| json!([])) == json!(b.proofs)
+            && sells(it, part, listing, &b)
+    });
+    (text, if same { Some(true) } else { differs })
 }
 
 /// One JSON-RPC call to one node.
@@ -1209,6 +1239,13 @@ impl Report {
             v["value"] = x;
         }
         self.out.push(v);
+    }
+    /// A check on what the goods text says; one this program cannot read says why.
+    fn said(&mut self, k: &str, ok: Option<bool>) {
+        self.put(k, ok, None);
+        if ok.is_none() {
+            self.out.last_mut().expect("just put")["note"] = json!(OLD_PROGRAM);
+        }
     }
     /// The checks from `from` on, unreadable.
     fn rest(&mut self, from: usize) {
@@ -1361,23 +1398,9 @@ async fn verify_item(site: &Site, args: &Map<String, Value>) -> Result<Value, Fa
     rep.put("fields", Some(fields_ok), None);
     let goods = t.get("goods_md").and_then(Value::as_str);
     let split = goods.map(listing::split_goods);
-    let text_ok = split.as_ref().is_some_and(|(title, desc, _)| {
-        shown_title(goods.unwrap_or_default(), title) == it["title"].as_str().unwrap_or_default() && it["description"].as_str() == Some(desc)
-    });
-    rep.put("text", Some(text_ok), None);
-    // Category, delivery kind, origin, source and promised proofs as the market block says:
-    // goods sent from somewhere or bought for the buyer are a parcel, anything else digital.
-    let block_ok = goods.and_then(|g| listing::market_block(g).ok()).is_some_and(|b| {
-        let kind = if b.physical() { "physical" } else { "digital" };
-        it["category"].as_str() == Some(b.category.as_str())
-            && it["sub"].as_str() == Some(b.sub.as_str())
-            && it["delivery"].as_str() == Some(kind)
-            && it["shipFrom"].as_str() == b.ship_from.as_deref()
-            && it.get("source").cloned().unwrap_or(Value::Null) == b.source_json()
-            && it.get("proofs").cloned().unwrap_or_else(|| json!([])) == json!(b.proofs)
-            && sells(&it, part.as_deref(), &listing, &b)
-    });
-    rep.put("block", Some(block_ok), None);
+    let (text, block) = said(&it, part.as_deref(), &listing, goods);
+    rep.said("text", text);
+    rep.said("block", block);
 
     // Every picture the catalog lists must be among the seller's references, and the bytes the
     // site serves must hash to it.
@@ -1621,6 +1644,37 @@ mod tests {
         let mut v = json!({"payLink": "eravon://x", "item": {"phases": [{"listings": [{"chain": 1, "payLink": "eravon://y"}]}]}, "n": [1, {"payLink": null}]});
         strip_pay_links(&mut v);
         assert_eq!(v, json!({"item": {"phases": [{"listings": [{"chain": 1}]}]}, "n": [1, {}]}));
+    }
+
+    /// What the goods text says against the catalog: a difference is a mismatch only when this
+    /// program reads the whole block; an item in phases goes by its own name.
+    #[test]
+    fn goods_text_is_told_apart_from_a_newer_one() {
+        let goods = |first: &str, body: &str| format!("{first}\n\n说明文字。\n\n```akhuzan.market/1\nitem design-01\ncategory services/design\n{body}```");
+        let it = json!({"title": "样品设计", "description": "说明文字。", "category": "services", "sub": "design", "delivery": "physical", "freight": null, "parts": []});
+        let l = json!({"hash": "0x01"});
+        let on = |it: &Value, g: &str| said(it, None, &l, Some(g));
+        let (yes, no) = (Some(true), Some(false));
+        assert_eq!(on(&it, &goods("样品设计", "")), (yes, yes));
+        assert_eq!(on(&it, &goods("样品设计 · 初稿", "title 样品设计\n")), (yes, yes), "a phase");
+        assert_eq!(on(&it, &goods("别的设计 · 初稿", "title 别的设计\n")), (no, yes), "another item's name");
+        // Really changed.
+        let mut other = it.clone();
+        other["category"] = json!("books");
+        assert_eq!(on(&other, &goods("样品设计", "")), (yes, no));
+        other["description"] = json!("改过的说明");
+        assert_eq!(
+            on(&other, &goods("样品设计", "newer 1\n")).0,
+            no,
+            "the description is read whatever the block holds"
+        );
+        assert_eq!(said(&it, None, &l, None), (no, no));
+        assert_eq!(on(&it, "样品设计\n\n说明文字。"), (yes, no), "no block at all");
+        // A line, or a way of writing one, this program does not know.
+        assert_eq!(on(&it, &goods("样品设计", "newer 1\n")), (yes, yes), "nothing it compares differs");
+        assert_eq!(on(&it, &goods("样品设计 · 初稿", "name 样品设计\n")), (None, yes));
+        assert_eq!(on(&it, &goods("样品设计", "delivery drone\n")), (yes, None));
+        assert_eq!(on(&it, &goods("样品设计", "newer 1\nship-from CN-ZJ\n")), (yes, None));
     }
 
     #[test]

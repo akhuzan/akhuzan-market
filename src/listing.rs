@@ -806,6 +806,58 @@ pub fn item_ok(s: &str) -> bool {
     (8..=32).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
 }
 
+/// Every line the market block may hold, as this version of the program knows them.
+const BLOCK_KEYS: [&str; 30] = [
+    "account",
+    "category",
+    "covers",
+    "delivery",
+    "duty",
+    "elsewhere",
+    "freight",
+    "item",
+    "limit",
+    "option",
+    "parcel",
+    "part",
+    "parts",
+    "pic",
+    "postage",
+    "proof",
+    "quote",
+    "rate",
+    "rate-until",
+    "referrer",
+    "serves",
+    "ship-from",
+    "ship-to",
+    "source",
+    "source-price",
+    "stage",
+    "storage",
+    "title",
+    "volume",
+    "weight",
+];
+
+/// Whether this version of the program reads everything the text's market block says. False when
+/// a line is one it does not know or is written in a way it does not know: a newer version may.
+/// A text with no block at all is read in full.
+pub fn block_readable(goods: &str) -> bool {
+    match market_block(goods) {
+        Err(BlockFault::Missing) => true,
+        Err(_) => false,
+        Ok(_) => {
+            let lines: Vec<&str> = goods.split('\n').collect();
+            let Some((open, Some(close))) = market_span(&lines) else { return false };
+            lines[open + 1..close]
+                .iter()
+                .filter_map(|l| l.split_once(' '))
+                .all(|(k, _)| BLOCK_KEYS.contains(&k))
+        }
+    }
+}
+
 /// The market block of a goods text (spec §二).
 pub fn market_block(goods: &str) -> Result<MarketBlock, BlockFault> {
     let lines: Vec<&str> = goods.split('\n').collect();
@@ -824,7 +876,10 @@ pub fn market_block(goods: &str) -> Result<MarketBlock, BlockFault> {
         }
         kv.push((k, v));
     }
-    let get = |k: &str| kv.iter().find(|(x, _)| *x == k).map(|(_, v)| *v);
+    let get = |k: &str| {
+        debug_assert!(BLOCK_KEYS.contains(&k), "{k} is not in BLOCK_KEYS");
+        kv.iter().find(|(x, _)| *x == k).map(|(_, v)| *v)
+    };
     let item = get("item").filter(|v| item_ok(v)).ok_or(BlockFault::Invalid)?;
     let (category, sub) = get("category").and_then(|v| v.split_once('/')).ok_or(BlockFault::Invalid)?;
     let ship_from = match get("ship-from") {

@@ -1922,7 +1922,7 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 .trpre p{margin:2px 0 0;white-space:pre-wrap}
 .trorig{margin:0;padding:12px 14px;border-radius:14px;background:var(--bg2);white-space:pre-wrap;overflow-wrap:anywhere}
 .pmany{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:32px;font-size:13.5px;color:var(--ink2)}
-.gname{border:0;background:none;color:inherit;font:inherit;padding:0}
+.gchip .gname{border:0;background:none;color:inherit;font:inherit;padding:0}
 .pregs .chip small{margin-inline-start:2px}
 .gchip .gname{width:auto;height:auto;display:inline;color:inherit}
 .gchip .flag{font-size:15px;width:18px}
@@ -2074,10 +2074,11 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 .claimdoc h4{margin:0;font-size:15.5px}
 .claimpick{display:flex;flex-wrap:wrap;gap:8px}
 .claimdoc .acts .pk{height:42px;padding-inline:16px}
-/* 右侧付款卡窄：长语言里提示词键只留图标，付款键可折行 */
+/* 右侧付款卡窄：长语言与分期商品里，提示词键只留图标，付款键可折行 */
 #buycard .pkjoin{display:flex;max-width:100%}
-#buycard .pkjoin .paylink{flex:1;min-width:0;height:auto;padding-block:6px;white-space:normal;line-height:1.25;text-align:center}
-:is(:lang(es),:lang(fr),:lang(id),:lang(ar)) #buycard .pkjoin .pk>span:not(.ic){display:none}
+#buycard .pkjoin .paylink{flex:1;min-width:0;height:auto;min-height:50px;padding-block:6px;white-space:normal;line-height:1.25;text-align:center;text-wrap:balance}
+#buycard .pkjoin.slim .paylink{padding-inline:16px}
+#buycard .pkjoin.slim .pk>span:not(.ic),:is(:lang(es),:lang(fr),:lang(id),:lang(ar)) #buycard .pkjoin .pk>span:not(.ic){display:none}
 @media (max-width:560px){.sheet footer{flex-wrap:wrap}.sheet footer .btn{padding-inline:16px}.sheet footer .btn.ghost.atleft{margin-inline-start:0;padding-inline:4px}}
 /* 附来的译文：上面写明是机器翻译 */
 .msg .b.two>.trby{display:block;margin-bottom:3px;font-size:11.5px;opacity:.72}

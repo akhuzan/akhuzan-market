@@ -333,7 +333,9 @@
     function drawBody() {
       if (!body) return;
       const addrs = store.get('buyers', []), now = Date.now() + skew;
-      const list = pendingOrders(data.orders).concat(data.orders.slice().sort((a, b) => (b.events[0] ? b.events[0].at : '').localeCompare(a.events[0] ? a.events[0].at : '')));
+      /* 还在等开案的排最前；其余不分链上与本机记下的(开案前就撤单、退款的)，一律新的在前 */
+      const at = o => (o.events[0] && o.events[0].at) || '', first = o => o.local && !o.ended ? 1 : 0;
+      const list = pendingOrders(data.orders).concat(data.orders).sort((a, b) => first(b) - first(a) || at(b).localeCompare(at(a)));
       const cnt = k => list.filter(o => o.status === k).length;
       const tabs = [['all', S.ordAll]].concat(KS.map(k => [k, S.st[k]]));
       const shown = list.filter(o => tab === 'all' || o.status === tab);
