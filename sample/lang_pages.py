@@ -1,12 +1,12 @@
-"""买家区各页在西班牙文、阿拉伯文、法文、印尼文里的文字（页面骨架、上手页与常见问题）；没写到的一条用英文。
-脚本里的文字在 web/lang/<语言>.js。"""
+"""页面骨架与买家区各页在西班牙文、阿拉伯文、法文、印尼文里的文字；卖家区与条款在 lang_more.py，没写到的一条用英文。
+脚本里的文字在 web/lang/<语言>.js 与 <语言>-more.js。"""
 
 
 def _cols(help_, guide, faq, ai, dl, rules, cov, fees, promote, rulings, legal, data, stops, rank, files, src, eco, about, repos, right, dev):
-    """页脚各栏：地址与英文版相同，规则与公开数据几页只有英文，直接指到英文版。"""
+    """页脚各栏：次序与地址同英文版。"""
     return [('buyer', help_, [('start.html', guide), ('start.html#faq', faq), ('start.html#agent', ai), ('https://galeed.xyz/download', dl)]),
-            (None, rules, [('{covenant}', cov), ('../en/fees.html', fees), ('../en/promote.html', promote), ('../en/rulings.html', rulings), ('../en/legal.html', legal)]),
-            (None, data, [('../en/data.html#stops', stops), ('../en/data.html#rank', rank), ('../en/data.html#files', files), ('{repo}', src)]),
+            (None, rules, [('{covenant}', cov), ('fees.html', fees), ('promote.html', promote), ('rulings.html', rulings), ('legal.html', legal)]),
+            (None, data, [('data.html#stops', stops), ('data.html#rank', rank), ('data.html#files', files), ('{repo}', src)]),
             (None, eco, [('https://galeed.xyz/', about), ('https://github.com/kaptonia', repos), ('https://kaptonia.github.io/en/', right), ('https://kaptonia.github.io/en/docs/wiki/index.html', 'Wiki'), ('https://kaptonia.github.io/en/docs/dev/index.html', dev)])]
 
 
@@ -16,7 +16,7 @@ L = {
         'acct': 'Mi cuenta', 'agents': 'Agentes', 'goods': 'Artículos', 'goodsH': 'En este sitio', 'allAgents': 'Todos los agentes ›', 'reqT': 'Solicitud de compra', 'cats': 'Categorías', 'start': 'Guía', 'msgs': 'Mensajes', 'orders': 'Pedidos', 'me': 'Yo',
         'tabs': ('Inicio', 'Categorías', 'Mensajes', 'Pedidos', 'Yo'),
         'desc': 'Compra en China con stablecoins. El dinero de cada pedido queda en su propio contrato hasta que recibes la compra.', 'what': 'Compras en USDC con depósito en garantía', 'sub': 'USDC en garantía', 'eco': 'Del gremio The Akhuzan Covenant Guild',
-        'fcols': _cols('Ayuda', 'Guía de compra', 'Preguntas', 'Comprar con un agente de IA', 'Descargar Eravon', 'Normas (en inglés)', 'Normas del juez', 'Comisiones', 'Promocionar', 'Decisiones', 'Condiciones y privacidad', 'Datos abiertos (en inglés)', 'Lista de suspendidos', 'Código de orden', 'Archivos', 'Código fuente', 'Galeed, código abierto (en inglés)', 'Presentación', 'Repositorios', 'Derecho descentralizado', 'Para desarrolladores'),
+        'fcols': _cols('Ayuda', 'Guía de compra', 'Preguntas', 'Comprar con un agente de IA', 'Descargar Eravon', 'Normas', 'Normas del juez', 'Comisiones', 'Promocionar', 'Decisiones', 'Condiciones y privacidad', 'Datos abiertos', 'Lista de suspendidos', 'Código de orden', 'Archivos', 'Código fuente', 'Galeed, código abierto (en inglés)', 'Presentación', 'Repositorios', 'Derecho descentralizado', 'Para desarrolladores'),
         't_item': 'Artículo', 't_shop': 'Tienda', 't_paid': 'Resultado del pago', 't_proven': 'Verificar una dirección de Eravon', 't_signin': 'Entrar', 't_start': 'Guía', 't_cat': 'Categorías', 't_list': 'Artículos', 't_orders': 'Mis pedidos', 't_parcels': 'Mis paquetes', 't_me': 'Mi cuenta', 't_msgs': 'Mensajes', 't_fees': 'Comisiones',
         'tabB': 'Comprar', 'tabA': 'Agente de IA', 'tabQ': 'Preguntas', 'startHB': 'Guía de compra', 'askB': 'Enviar una solicitud', 'dlE': 'Descargar Eravon', 'mkToken': 'Nueva clave', 'useA': 'Usar un agente de IA', 'ordB': 'Ver pedidos', 'copy': 'Copiar',
         'buyer': [('Di qué quieres', 'Elige tu país y pega el enlace de un artículo o añade una foto. Con el precio y el peso verás el total hasta tu puerta con cada agente. Envía la solicitud a los que elijas y espera su cotización.', 'askbtn'),
@@ -47,7 +47,7 @@ L = {
         'acct': 'حسابي', 'agents': 'الوكلاء', 'goods': 'المنتجات', 'goodsH': 'في هذا الموقع', 'allAgents': 'كل الوكلاء', 'reqT': 'طلب شراء', 'cats': 'الأقسام', 'start': 'الدليل', 'msgs': 'الرسائل', 'orders': 'الطلبات', 'me': 'حسابي',
         'tabs': ('الرئيسية', 'الأقسام', 'الرسائل', 'الطلبات', 'حسابي'),
         'desc': 'اشترِ من الصين بالعملات المستقرة. يبقى مال كل طلب في عقده الخاص حتى يصلك ما اشتريت.', 'what': 'سوق تداول مضمون بـ USDC', 'sub': 'تداول مضمون بـ USDC', 'eco': 'من نقابة The Akhuzan Covenant Guild',
-        'fcols': _cols('المساعدة', 'دليل الشراء', 'أسئلة شائعة', 'الشراء عبر وكيل ذكاء اصطناعي', 'تنزيل Eravon', 'القواعد (بالإنجليزية)', 'قواعد القاضي', 'الرسوم', 'الترويج', 'القرارات', 'الشروط والخصوصية', 'بيانات مفتوحة (بالإنجليزية)', 'قائمة الموقوفين', 'شيفرة الترتيب', 'الملفات', 'الشيفرة المصدرية', 'منظومة Galeed المفتوحة (بالإنجليزية)', 'تعريف', 'المستودعات', 'الحق اللامركزي', 'للمطورين'),
+        'fcols': _cols('المساعدة', 'دليل الشراء', 'أسئلة شائعة', 'الشراء عبر وكيل ذكاء اصطناعي', 'تنزيل Eravon', 'القواعد', 'قواعد القاضي', 'الرسوم', 'الترويج', 'القرارات', 'الشروط والخصوصية', 'بيانات مفتوحة', 'قائمة الموقوفين', 'شيفرة الترتيب', 'الملفات', 'الشيفرة المصدرية', 'منظومة Galeed المفتوحة (بالإنجليزية)', 'تعريف', 'المستودعات', 'الحق اللامركزي', 'للمطورين'),
         't_item': 'منتج', 't_shop': 'متجر', 't_paid': 'نتيجة الدفع', 't_proven': 'إثبات عنوان Eravon', 't_signin': 'تسجيل الدخول', 't_start': 'الدليل', 't_cat': 'الأقسام', 't_list': 'المنتجات', 't_orders': 'طلباتي', 't_parcels': 'طرودي', 't_me': 'حسابي', 't_msgs': 'الرسائل', 't_fees': 'الرسوم',
         'tabB': 'الشراء', 'tabA': 'وكيل ذكاء اصطناعي', 'tabQ': 'أسئلة', 'startHB': 'دليل الشراء', 'askB': 'أرسل طلب شراء', 'dlE': 'تنزيل Eravon', 'mkToken': 'رمز جديد', 'useA': 'استخدام وكيل ذكاء اصطناعي', 'ordB': 'عرض الطلبات', 'copy': 'نسخ',
         'buyer': [('قل ما تريد', 'اختر بلدك، ثم الصق رابط منتج أو أضف صورة. وبكتابة السعر والوزن ترى المجموع حتى بابك عند كل وكيل. أرسل الطلب إلى من تختار وانتظر عرض السعر.', 'askbtn'),
@@ -78,7 +78,7 @@ L = {
         'acct': 'Mon compte', 'agents': 'Agents', 'goods': 'Articles', 'goodsH': 'Sur ce site', 'allAgents': 'Tous les agents ›', 'reqT': 'Demande d’achat', 'cats': 'Catégories', 'start': 'Guide', 'msgs': 'Messages', 'orders': 'Commandes', 'me': 'Moi',
         'tabs': ('Accueil', 'Catégories', 'Messages', 'Commandes', 'Moi'),
         'desc': 'Achetez en Chine avec des stablecoins. L’argent de chaque commande reste dans son propre contrat jusqu’à la réception.', 'what': 'Achats en USDC sous séquestre', 'sub': 'USDC sous séquestre', 'eco': 'Par la guilde The Akhuzan Covenant Guild',
-        'fcols': _cols('Aide', 'Guide d’achat', 'Questions', 'Acheter avec un agent IA', 'Télécharger Eravon', 'Règles (en anglais)', 'Règles du juge', 'Frais', 'Promouvoir', 'Décisions', 'Conditions et confidentialité', 'Données ouvertes (en anglais)', 'Liste des suspendus', 'Code de classement', 'Fichiers', 'Code source', 'Galeed, logiciel libre (en anglais)', 'Présentation', 'Dépôts', 'Droit décentralisé', 'Pour les développeurs'),
+        'fcols': _cols('Aide', 'Guide d’achat', 'Questions', 'Acheter avec un agent IA', 'Télécharger Eravon', 'Règles', 'Règles du juge', 'Frais', 'Promouvoir', 'Décisions', 'Conditions et confidentialité', 'Données ouvertes', 'Liste des suspendus', 'Code de classement', 'Fichiers', 'Code source', 'Galeed, logiciel libre (en anglais)', 'Présentation', 'Dépôts', 'Droit décentralisé', 'Pour les développeurs'),
         't_item': 'Article', 't_shop': 'Boutique', 't_paid': 'Résultat du paiement', 't_proven': 'Vérifier une adresse Eravon', 't_signin': 'Connexion', 't_start': 'Guide', 't_cat': 'Catégories', 't_list': 'Articles', 't_orders': 'Mes commandes', 't_parcels': 'Mes colis', 't_me': 'Mon compte', 't_msgs': 'Messages', 't_fees': 'Frais',
         'tabB': 'Acheter', 'tabA': 'Agent IA', 'tabQ': 'Questions', 'startHB': 'Guide d’achat', 'askB': 'Envoyer une demande', 'dlE': 'Télécharger Eravon', 'mkToken': 'Nouveau jeton', 'useA': 'Utiliser un agent IA', 'ordB': 'Voir les commandes', 'copy': 'Copier',
         'buyer': [('Dites ce que vous voulez', 'Choisissez votre pays, puis collez le lien d’un article ou ajoutez une photo. Avec le prix et le poids, vous voyez le total livré chez vous pour chaque agent. Envoyez la demande à ceux que vous choisissez et attendez leur devis.', 'askbtn'),
@@ -109,7 +109,7 @@ L = {
         'acct': 'Akun saya', 'agents': 'Agen', 'goods': 'Barang', 'goodsH': 'Di situs ini', 'allAgents': 'Semua agen ›', 'reqT': 'Permintaan beli', 'cats': 'Kategori', 'start': 'Panduan', 'msgs': 'Pesan', 'orders': 'Pesanan', 'me': 'Saya',
         'tabs': ('Beranda', 'Kategori', 'Pesan', 'Pesanan', 'Saya'),
         'desc': 'Beli dari Tiongkok dengan stablecoin. Uang tiap pesanan tetap di kontraknya sendiri sampai barang Anda terima.', 'what': 'Pasar rekber USDC', 'sub': 'Transaksi rekber USDC', 'eco': 'Dari serikat The Akhuzan Covenant Guild',
-        'fcols': _cols('Bantuan', 'Panduan membeli', 'Pertanyaan', 'Beli lewat agen AI', 'Unduh Eravon', 'Aturan (bahasa Inggris)', 'Aturan hakim', 'Biaya', 'Promosi', 'Putusan', 'Ketentuan dan privasi', 'Data terbuka (bahasa Inggris)', 'Daftar yang dihentikan', 'Kode urutan', 'Berkas', 'Kode sumber', 'Ekosistem terbuka Galeed (bahasa Inggris)', 'Pengantar', 'Repositori', 'Hak terdesentralisasi', 'Untuk pengembang'),
+        'fcols': _cols('Bantuan', 'Panduan membeli', 'Pertanyaan', 'Beli lewat agen AI', 'Unduh Eravon', 'Aturan', 'Aturan hakim', 'Biaya', 'Promosi', 'Putusan', 'Ketentuan dan privasi', 'Data terbuka', 'Daftar yang dihentikan', 'Kode urutan', 'Berkas', 'Kode sumber', 'Ekosistem terbuka Galeed (bahasa Inggris)', 'Pengantar', 'Repositori', 'Hak terdesentralisasi', 'Untuk pengembang'),
         't_item': 'Barang', 't_shop': 'Toko', 't_paid': 'Hasil pembayaran', 't_proven': 'Buktikan alamat Eravon', 't_signin': 'Masuk', 't_start': 'Panduan', 't_cat': 'Kategori', 't_list': 'Barang', 't_orders': 'Pesanan saya', 't_parcels': 'Paket saya', 't_me': 'Akun saya', 't_msgs': 'Pesan', 't_fees': 'Biaya',
         'tabB': 'Membeli', 'tabA': 'Agen AI', 'tabQ': 'Pertanyaan', 'startHB': 'Panduan membeli', 'askB': 'Kirim permintaan', 'dlE': 'Unduh Eravon', 'mkToken': 'Token baru', 'useA': 'Pakai agen AI', 'ordB': 'Lihat pesanan', 'copy': 'Salin',
         'buyer': [('Sebutkan yang Anda mau', 'Pilih negara Anda, lalu tempel tautan barang atau tambah foto. Dengan mengisi harga dan berat, Anda melihat total sampai rumah dari setiap agen. Kirim permintaan ke agen pilihan Anda dan tunggu penawarannya.', 'askbtn'),

@@ -372,7 +372,7 @@ pub fn words(kind: &str, lang: &str) -> (&'static str, &'static str) {
         "ar" => "سوق أخوزان",
         _ => "Akhuzan Market",
     };
-    if let Some(body) = crate::words::buyer(kind, lang) {
+    if let Some(body) = crate::words::reminder(kind, lang) {
         return (title, body);
     }
     let body = match (kind, en) {
@@ -993,7 +993,7 @@ mod tests {
         assert_eq!(words("order", "en"), ("Akhuzan Market", "You have a new order"));
         assert_eq!(crate::consts::page_in("en", "messages.html#c=1"), "/en/messages.html#c=1");
         assert_eq!(crate::consts::page_in("ar", "messages.html#c=1"), "/ar/messages.html#c=1");
-        assert_eq!(crate::consts::page_in("ar", "seller-orders.html"), "/en/seller-orders.html");
+        assert_eq!(crate::consts::page_in("ar", "seller-orders.html"), "/ar/seller-orders.html");
         assert_eq!(crate::consts::page_in("zh", "messages.html#c=1"), "/messages.html#c=1");
     }
 

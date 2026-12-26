@@ -4,7 +4,8 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import lang_pages  # noqa: E402  西班牙文、阿拉伯文、法文的页面文字
+import lang_more  # noqa: E402  那四种语言里卖家区与条款的文字
+import lang_pages  # noqa: E402  西班牙文、阿拉伯文、法文、印尼文的页面文字
 
 ROOT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'web')
 
@@ -184,9 +185,10 @@ L = {
 }
 
 
-# 本站的语言，与各自的叫法。后几种只有买家区；页面上的文字在 sample/lang_pages.py，脚本里的文字在 web/lang/
+# 本站的语言，与各自的叫法。后几种在页面上的文字在 sample/lang_pages.py 与 lang_more.py，脚本里的文字在 web/lang/
 LANGS = [('zh', '中文'), ('en', 'English'), ('es', 'Español'), ('ar', 'العربية'), ('fr', 'Français'), ('id', 'Bahasa Indonesia')]
-ENGLISH_ONLY = {'rulings', 'data', 'fees', 'promote', 'legal'}
+# 这几页与卖家区另载 <语言>-more.js；别的页用不着它
+MORE_WORDS = {'rulings', 'data', 'fees', 'promote', 'legal'}
 
 
 def build(lang):
@@ -207,9 +209,8 @@ def build(lang):
         # 买家｜卖家：两组页面之间的开关。另一边有未读消息时，它那一格上亮一个点
         sw = (f'<div class="zone" role="group" aria-label="{t["zone"]}"><a href="index.html"{" class=\"on\" aria-current=\"true\"" if zone == "buyer" else ""}>{t["zBuyer"]}<i class="zdot" data-z="buyer" hidden></i></a>'
               f'<a href="seller.html"{" class=\"on\" aria-current=\"true\"" if zone == "seller" else ""}>{t["zSeller"]}<i class="zdot" data-z="seller" hidden></i></a></div>')
-        # 语言：一枚地球键，点开是这一页的各种语言。只有中英两种的页，其余几种指到英文
-        langs = LANGS if zone == 'buyer' else LANGS[:2]
-        rows = ''.join(f'<a href="{at(l, fn)}" hreflang="{l}" lang="{l}"{" class=\"on\" aria-current=\"true\"" if l == lang else ""}>{n}</a>' for l, n in langs)
+        # 语言：一枚地球键，点开是这一页的各种语言
+        rows = ''.join(f'<a href="{at(l, fn)}" hreflang="{l}" lang="{l}"{" class=\"on\" aria-current=\"true\"" if l == lang else ""}>{n}</a>' for l, n in LANGS)
         lang_sw = f'<details class="langsw"><summary aria-label="{t["langL"]}">{IC["globe"]}<span>{dict(LANGS)[lang] if lang != "zh" else "中文"}</span></summary><nav aria-label="{t["langL"]}">{rows}</nav></details>'
         if zone == 'seller':
             return f'''<header class="top work"><div class="wrap">
@@ -238,18 +239,10 @@ def build(lang):
     COL = {'agent': ' col', 'sshop': ' col', 'start': ' col', 'legal': ' col', 'rulings': ' col list', 'fees': ' col list', 'seller': ' col list', 'sorders': ' col list',
            'sagent': ' col pair', 'sell': ' col pair', 'promote': ' col pair'}
 
-    def ALT(fn, zone):
-        return ''.join(f'<link rel="alternate" hreflang="{"zh-CN" if l == "zh" else l}" href="{at(l, fn)}">' for l, _ in (LANGS if zone == 'buyer' else LANGS[:2]))
+    def ALT(fn):
+        return ''.join(f'<link rel="alternate" hreflang="{"zh-CN" if l == "zh" else l}" href="{at(l, fn)}">' for l, _ in LANGS)
 
     def page(fn, pid, title, on, body, zone='buyer'):
-        # 西班牙文、阿拉伯文、法文、印尼文只有买家走的那条路上的页；别的页在那几种语言里是一张转到英文版的页
-        if not full and (zone == 'seller' or pid in ENGLISH_ONLY):
-            open(os.path.join(out_dir, fn), 'w', encoding='utf-8').write(f'''<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>{B}</title><meta name="robots" content="noindex">
-<meta http-equiv="refresh" content="0;url=../en/{fn}"><link rel="canonical" href="../en/{fn}">
-</head><body><p><a href="../en/{fn}">{B}</a></p></body></html>
-''')
-            return
         tabs = t['tabs']
         html = f'''<!doctype html>
 <html lang="{t["html"]}"{' dir="rtl"' if lang == "ar" else ""}><head><meta charset="utf-8">
@@ -257,7 +250,7 @@ def build(lang):
 <title>{title}</title><meta name="description" content="{t["desc"]}">
 <script type="speculationrules">{{"prerender":[{{"where":{{"and":[{{"href_matches":"/*"}},{{"not":{{"href_matches":"/api/*"}}}},{{"not":{{"href_matches":"/paid.html*"}}}},{{"not":{{"href_matches":"/*proven.html*"}}}},{{"not":{{"href_matches":"/*signin.html*"}}}},{{"not":{{"selector_matches":"[target=_blank],[download],[rel~=nofollow]"}}}}]}},"eagerness":"moderate"}}]}}</script>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141615" media="(prefers-color-scheme: dark)">
-{ALT(fn, zone)}
+{ALT(fn)}
 <link rel="icon" href="{root}favicon.ico" sizes="48x48"><link rel="icon" type="image/svg+xml" href="{root}icon.svg" sizes="any"><link rel="apple-touch-icon" href="{root}icon-180.png"><link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="{root}style.css">
 </head><body data-page="{pid}" data-zone="{zone}" data-root="{root}" data-t-feed="{tabs[0]}" data-t-cat="{tabs[1]}" data-t-msgs="{tabs[2]}" data-t-orders="{tabs[3]}" data-t-me="{tabs[4]}">
 <div class="sample" hidden></div>
@@ -266,7 +259,7 @@ def build(lang):
 {body}
 </main>
 {foot_of(zone)}
-<script src="{root}prompts.js"></script><script src="{root}keys.js"></script><script src="{root}verify.js"></script><script src="{root}vendor/qrcode.js"></script><script src="{root}qr.js"></script>{f'<script src="{root}lang/{lang}.js"></script>' if not full else ''}<script src="{root}base.js"></script><script src="{root}places.js"></script><script src="{root}translate.js"></script><script src="{root}worldmap.js"></script><script src="{root}pages.js"></script><script src="{root}buying.js"></script><script src="{root}goods.js"></script><script src="{root}pages2.js"></script>
+<script src="{root}prompts.js"></script><script src="{root}keys.js"></script><script src="{root}verify.js"></script><script src="{root}vendor/qrcode.js"></script><script src="{root}qr.js"></script>{'' if full else f'<script src="{root}lang/{lang}.js"></script>' + (f'<script src="{root}lang/{lang}-more.js"></script>' if zone == 'seller' or pid in MORE_WORDS else '')}<script src="{root}base.js"></script><script src="{root}places.js"></script><script src="{root}translate.js"></script><script src="{root}worldmap.js"></script><script src="{root}pages.js"></script><script src="{root}buying.js"></script><script src="{root}goods.js"></script><script src="{root}pages2.js"></script>
 </body></html>
 '''
         open(os.path.join(out_dir, fn), 'w', encoding='utf-8').write(html)
@@ -303,7 +296,7 @@ def build(lang):
     page('data.html', 'data', t['t_data'] + ' · ' + B, 'data', '<div id="data"></div>')
     page('fees.html', 'fees', t['t_fees'] + ' · ' + B, 'fees', '<div id="fees"></div>')
     page('promote.html', 'promote', t['t_promote'] + ' · ' + B, 'promote', '<div id="promote"></div>')
-    page('legal.html', 'legal', t['t_legal'] + ' · ' + B, 'legal', LEGAL.get(lang, ''))
+    page('legal.html', 'legal', t['t_legal'] + ' · ' + B, 'legal', LEGAL[lang])
 
     steps = ''.join(f'<li><b>{i + 1}</b>{s}</li>' for i, s in enumerate(t['steps']))
     page('sell.html', 'sell', t['t_sell'] + ' · ' + B, 'sell', f'''<div class="pagehead"><h1>{t["sellH"]}</h1><ol class="steps">{steps}</ol></div>
@@ -529,7 +522,10 @@ The storefront of The Akhuzan Covenant Guild. Buy and sell in USDC on Ethereum (
 
 # 语言包里没写到的一条用英文
 for lg, words in lang_pages.L.items():
-    L[lg] = {**L['en'], **words}
+    L[lg] = {**L['en'], **words, **lang_more.MORE[lg]}
+    LEGAL[lg] = lang_more.LEGAL[lg]
+    buy, w = L[lg]['fcols'][0], L[lg]
+    L[lg]['fcols'] = [buy, ('seller', buy[1], [('seller-start.html', w['startHS']), ('seller-start.html#faq', buy[2][1][1]), ('seller-start.html#agent', w['sellA']), buy[2][3]]), *L[lg]['fcols'][1:]]
 for lg, _ in LANGS:
     build(lg)
     if lg in LLMS:

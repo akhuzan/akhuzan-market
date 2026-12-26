@@ -1,8 +1,8 @@
-//! What reminders and the Telegram bot say in the languages the shop side is not written in
-//! (spec §5.6). Only what a buyer hears: a reminder about a shop goes out in English.
+//! What reminders and the Telegram bot say in Spanish, Arabic, French and Indonesian (spec §5.6).
+//! Chinese and English are in notify.rs.
 
-/// A buyer's reminder in Spanish, Arabic, French or Indonesian; None for any other kind or language.
-pub fn buyer(kind: &str, lang: &str) -> Option<&'static str> {
+/// A reminder in Spanish, Arabic, French or Indonesian; None for any other kind or language.
+pub fn reminder(kind: &str, lang: &str) -> Option<&'static str> {
     let k = match lang {
         "es" => 0,
         "ar" => 1,
@@ -10,10 +10,10 @@ pub fn buyer(kind: &str, lang: &str) -> Option<&'static str> {
         "id" => 3,
         _ => return None,
     };
-    BUYER.iter().find(|(n, _)| *n == kind).map(|(_, t)| t[k])
+    WORDS.iter().find(|(n, _)| *n == kind).map(|(_, t)| t[k])
 }
 
-const BUYER: [(&str, [&str; 4]); 25] = [
+const WORDS: [(&str, [&str; 4]); 41] = [
     (
         "message",
         [
@@ -239,6 +239,145 @@ const BUYER: [(&str, [&str; 4]); 25] = [
             "Notifikasi sudah aktif",
         ],
     ),
+    (
+        "request",
+        [
+            "Tienes una solicitud de compra",
+            "وصلك طلب شراء",
+            "Vous avez reçu une demande d’achat",
+            "Ada permintaan beli baru",
+        ],
+    ),
+    (
+        "parcel",
+        [
+            "Un comprador pide juntar y enviar",
+            "طلب مشترٍ جمع طرده وإرساله",
+            "Un acheteur demande le regroupement et l’envoi",
+            "Pembeli minta barangnya digabung dan dikirim",
+        ],
+    ),
+    (
+        "order-paid",
+        [
+            "Un comprador pagó · abre el pedido",
+            "دفع أحد المشترين · افتح الطلب",
+            "Un acheteur a payé · ouvrez la commande",
+            "Pembeli sudah membayar · buka pesanannya",
+        ],
+    ),
+    (
+        "order",
+        ["Tienes un pedido nuevo", "لديك طلب جديد", "Vous avez une nouvelle commande", "Ada pesanan baru"],
+    ),
+    (
+        "order-disputed",
+        [
+            "El comprador pidió un reembolso",
+            "طلب المشتري استرداد المال",
+            "L’acheteur demande un remboursement",
+            "Pembeli meminta dana kembali",
+        ],
+    ),
+    (
+        "order-released",
+        [
+            "El comprador confirmó · el dinero ya es tuyo",
+            "أكّد المشتري الاستلام · وصلك المبلغ",
+            "L’acheteur a confirmé · l’argent est versé",
+            "Pembeli mengonfirmasi · uang sudah dibayarkan",
+        ],
+    ),
+    (
+        "order-settled",
+        [
+            "Acuerdo aceptado · pedido cerrado",
+            "تمت التسوية · أُغلق الطلب",
+            "Accord conclu · commande close",
+            "Damai tercapai · pesanan selesai",
+        ],
+    ),
+    (
+        "order-ruled",
+        [
+            "El juez decidió · pedido cerrado",
+            "أصدر القاضي قراره · أُغلق الطلب",
+            "Le juge a tranché · commande close",
+            "Hakim sudah memutus · pesanan selesai",
+        ],
+    ),
+    (
+        "order-refunded",
+        [
+            "Pedido reembolsado y cerrado",
+            "أُعيد المبلغ وأُغلق الطلب",
+            "Commande remboursée et close",
+            "Dana dikembalikan · pesanan selesai",
+        ],
+    ),
+    (
+        "order-resigned",
+        [
+            "El juez renunció · pedido cerrado",
+            "استقال القاضي · أُغلق الطلب",
+            "Le juge s’est retiré · commande close",
+            "Hakim mundur · pesanan selesai",
+        ],
+    ),
+    (
+        "order-lapsed",
+        [
+            "El juez no decidió a tiempo · pedido cerrado",
+            "لم يصدر القاضي قراره في الموعد · أُغلق الطلب",
+            "Le juge n’a pas tranché à temps · commande close",
+            "Hakim tidak memutus tepat waktu · pesanan selesai",
+        ],
+    ),
+    (
+        "expiring",
+        [
+            "Un artículo tuyo está por vencer: renuévalo",
+            "أحد منتجاتك على وشك الانتهاء، فجدّده",
+            "Un de vos articles expire bientôt : renouvelez-le",
+            "Barang Anda hampir kedaluwarsa: perpanjang",
+        ],
+    ),
+    (
+        "listed",
+        [
+            "Tu artículo fue aprobado",
+            "قُبل منتجك",
+            "Votre article est validé",
+            "Barang Anda lolos peninjauan",
+        ],
+    ),
+    (
+        "rejected",
+        [
+            "Tu artículo no fue aprobado",
+            "لم يُقبل منتجك",
+            "Votre article n’a pas été validé",
+            "Barang Anda tidak lolos peninjauan",
+        ],
+    ),
+    (
+        "agent-pass",
+        [
+            "Tu declaración de agente fue aprobada",
+            "قُبل إعلانك كوكيل",
+            "Votre déclaration d’agent est validée",
+            "Pernyataan agen Anda lolos peninjauan",
+        ],
+    ),
+    (
+        "agent-reject",
+        [
+            "Tu declaración de agente no fue aprobada",
+            "لم يُقبل إعلانك كوكيل",
+            "Votre déclaration d’agent n’a pas été validée",
+            "Pernyataan agen Anda tidak lolos peninjauan",
+        ],
+    ),
 ];
 
 /// What the bot answers in Spanish, Arabic, French or Indonesian; None for the other languages.
@@ -265,19 +404,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_buyer_kind_speaks_each_language() {
-        for (k, t) in &BUYER {
+    fn every_kind_speaks_each_language() {
+        for (k, t) in &WORDS {
             for (l, w) in ["es", "ar", "fr", "id"].iter().zip(t) {
-                assert_eq!(buyer(k, l), Some(*w));
+                assert_eq!(reminder(k, l), Some(*w));
                 assert!(!w.is_empty());
             }
-            assert_eq!(buyer(k, "en"), None);
+            assert_eq!(reminder(k, "en"), None);
         }
-        assert_eq!(buyer("order", "es"), None, "a shop's reminder is in English");
-        let mut names: Vec<_> = BUYER.iter().map(|x| x.0).collect();
+        let mut names: Vec<_> = WORDS.iter().map(|x| x.0).collect();
         names.sort();
         names.dedup();
-        assert_eq!(names.len(), BUYER.len());
+        assert_eq!(names.len(), WORDS.len());
         for l in ["es", "ar", "fr", "id"] {
             assert!(["linked", "stopped", "how"].iter().all(|k| bot(k, l).is_some()));
         }

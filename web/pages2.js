@@ -739,7 +739,7 @@
         h3(U.filt, 'ru-filt'),
         el('div', { class: 'box' },
           addrRow(U.hideSellers, I.hideSellers, shopName, 'ru-sellers'),
-          pickRow(U.hideCats, I.hideCategories, CAT.categories.map(c => [c.id, c[LANG]]), 'ru-cats'),
+          pickRow(U.hideCats, I.hideCategories, CAT.categories.map(c => [c.id, c.label]), 'ru-cats'),
           pickRow(U.chains, I.chains, CAT.chains.map(c => [c.id, A.netShort(c.id)]), 'ru-chains'),
           segRow(U.delivery, I, 'delivery', [['', U.any], ['physical', S.physical], ['digital', S.digital]]),
           numRow(U.priceMax, I, 'priceMax', U.unitU, 'ru-price'),
@@ -1357,7 +1357,7 @@
       try { list = (await A.api('GET', '/requests')).filter(r => r.role === 'seller'); } catch (e) { return; }
       const quoteFor = r => A.bu.startQuote(Object.assign({ conv: r.conversation }, r.request, { ref: r.ref }));
       const words = r => A.bu.reqLinks(r.request).map(A.bu.itemTitle).join('；');
-      reqs.replaceChildren(el('h2', {}, G.reqsT), list.length ? el('div', { class: 'box' }, list.map(r => el('div', { class: 'lrow' },
+      reqs.replaceChildren(el('h2', {}, G.reqsT), list.length ? el('div', { class: 'box' }, list.map(r => el('div', { class: 'lrow rq' },
         el('div', { class: 'lt' }, el('b', {}, r.peer.nickname || short(r.peer.address)), el('span', { class: 'clamp' }, words(r)), el('span', { class: 'faint' }, [fmtTime(r.at), r.request && r.request.country !== 'CN' ? A.ccName(r.request.country) : null, r.declined ? U.declinedTag : r.quotes ? U.quotedN(r.quotes) : U.toQuote].filter(Boolean).join(S.sep))),
         el('div', { class: 'lr flat' },
           el('a', { class: 'btn sm', href: 'seller-messages.html#c=' + r.conversation }, G.view),
@@ -1672,7 +1672,7 @@
         sec('site', F.site, el('p', {}, F.siteV)),
         sec('quote', F.quote, el('p', { class: 'faint' }, F.quoteBy),
           dl([[F.standby, F.standbyV(pct(pb))], [F.lit, F.litV(pct(fb))], [F.accept, F.acceptV], [F.ruling, F.rulingV]]),
-          el('a', { class: 'more', href: 'https://akhuzan.xyz/guild.html#g3', target: '_blank', rel: 'noopener' }, F.guild, icon('ext', 13))),
+          el('a', { class: 'more', href: A.GUILD_SITE + 'guild.html#g3', target: '_blank', rel: 'noopener' }, F.guild, icon('ext', 13))),
         sec('deposit', F.deposit, el('p', { class: 'faint' }, F.depositBy), ul([F.d1, F.d2(pct(pb + fb)), F.d3, F.d4, F.d5])),
         sec('dispute', F.dispute, ul([F.s1(pct(fb)), F.s2, F.s3, F.s4])),
         sec('example', F.ex, el('div', { class: 'row famt' }, el('span', { class: 'k' }, F.amount), el('span', { class: 'unit' }, amt, el('em', {}, 'USDC'))), cases),
@@ -1748,7 +1748,7 @@
           dl([[F.share, F.shareV], [F.term, F.termV], [F.from, F.fromV], [F.how, F.howV]]),
           el('ol', { class: 'fsteps' }, F.steps.map(([h, t], i) => el('li', {}, el('i', {}, String(i + 1)), el('div', {}, el('b', {}, h), el('span', {}, t))))),
           el('p', { class: 'fabuse', id: 'rf-abuse' }, F.abuse, ' ', el('a', { class: 'more', href: 'data.html#stops' }, F.stops, icon('right', 14))),
-          el('p', { class: 'fpartner' }, F.partner, ' ', el('a', { class: 'more', href: 'https://akhuzan.xyz/guild.html#g5', target: '_blank', rel: 'noopener' }, F.guild, icon('ext', 13)))),
+          el('p', { class: 'fpartner' }, F.partner, ' ', el('a', { class: 'more', href: A.GUILD_SITE + 'guild.html#g5', target: '_blank', rel: 'noopener' }, F.guild, icon('ext', 13)))),
         card));
     await load(); draw();
     /* 数字随链上的订单变：页面开着时每分钟重读一次，切回来时也读一次；没变就不重画 */
@@ -1936,7 +1936,7 @@
       if (promo) sel.value = '';
     };
     paintRef();
-    $('#f-cat').append(...CAT.categories.map(c => el('optgroup', { label: c[LANG] }, c.subs.map(s => el('option', { value: c.id + '/' + s.id }, s[LANG])))));
+    $('#f-cat').append(...CAT.categories.map(c => el('optgroup', { label: c.label }, c.subs.map(s => el('option', { value: c.id + '/' + s.id }, s.label)))));
     /* 报价：从一条代购请求过来时，带着它的编号、链接与规格；这一版限购一件、不进目录，图片可以不放 */
     const quoting = (() => { const ref = mode ? null : qs.get('quote'), q = ref ? A.draft.get('quote') : null; return q && q.ref === ref && (q.link || q.parcel || (q.links && q.links.length)) ? q : null; })();
     if (!quoting && qs.get('quote')) history.replaceState(null, '', location.pathname);
@@ -2001,7 +2001,7 @@
     const storeIn = el('input', { class: 'inp', id: 'f-store', type: 'number', min: 7, max: 365, step: 1, value: Math.max(7, (mineAg.ship && mineAg.ship.storage) || 30) });
     const untilIn = el('input', { class: 'inp', id: 'f-until', type: 'date', value: day(+storeIn.value + 60) });
     const goodsF = el('div', { class: 'ratebox', id: 'fw-rate' }, el('div', { class: 'field' }, el('label', { for: 'f-ratesel' }, U.qRate), rateSel, el('div', { class: 'err', 'data-for': 'rate' }), el('p', { class: 'hint' }, U.qRateHint)), rateMore,
-      el('div', { class: 'grid2' }, one('store', U.qStore + (EN ? ' (days)' : '（天）'), storeIn), one('until', U.qUntil, untilIn)));
+      el('div', { class: 'grid2' }, one('store', U.qStore + S.inDays, storeIn), one('until', U.qUntil, untilIn)));
     const paintRate = () => { rateMore.hidden = rateSel.value !== 'x'; };
     rateSel.value = myRows.length ? '0' : 'x'; if (!myRows.length) rateSel.hidden = true; rateSel.addEventListener('change', paintRate); paintRate();
     const readRate = () => {
@@ -2062,7 +2062,7 @@
       const u = $('#f-ddu'), un = fast.checked ? 'm' : dig && !$('#f-phased').checked ? 'h' : 'd'; if ((u.dataset.u || 'd') !== un) { u.dataset.u = un; u.textContent = GD.unitWord(un); $('#f-dd').value = { m: 30, h: 24, d: 7 }[un]; $('#f-cd').value = un === 'm' ? 20 : 7; }
       $('#f-cd').nextElementSibling.textContent = fast.checked ? GT.minute : GT.dayU; $('#f-open').nextElementSibling.textContent = fast.checked ? GT.minute : GT.hour;
       $$('.phu').forEach(e => { e.textContent = fast.checked ? GT.minute : S.dayU; }); $('#f-open').placeholder = fast.checked ? 60 : 24;
-      const oh = $('#f-open').closest('.field').querySelector('.hint'); if (!oh.dataset.h) oh.dataset.h = oh.textContent; oh.textContent = ($('#f-phased').checked ? S.phaseOpenHint + (EN ? ' ' : '') : '') + (fast.checked ? oh.dataset.h.replace('24 小时，至多 72 小时', '60 分钟，至多 72 分钟').replace('24 hours, at most 72', '60 minutes, at most 72') : oh.dataset.h);
+      const oh = $('#f-open').closest('.field').querySelector('.hint'); if (!oh.dataset.h) oh.dataset.h = oh.textContent; oh.textContent = ($('#f-phased').checked ? S.phaseOpenHint + (EN ? ' ' : '') : '') + (fast.checked ? oh.dataset.h.replace('24 小时，至多 72 小时', '60 分钟，至多 72 分钟').replace('24 hours, at most 72', '60 minutes, at most 72').replace('24 horas, máximo 72', '60 minutos, máximo 72').replace('24 heures, 72 au plus', '60 minutes, 72 au plus').replace('24 jam, paling lama 72', '60 menit, paling lama 72').replace('24 ساعة، والحد 72', '60 دقيقة، والحد 72') : oh.dataset.h);
       terms.draw();
     }
     $$('input[name=how]', f).forEach(i => i.addEventListener('change', () => { syncFrom(); const c = $('#f-cat'), d = c.value.split('/')[0]; if (how.value === 'digital' && d !== 'digital' && d !== 'services') c.value = 'digital/software'; if (how.value === 'physical' && d === 'digital') c.selectedIndex = 0; upd(); }));
@@ -2113,7 +2113,7 @@
     if (quoting) {
       /* 这一页此刻是报价：标题照写，审核与上架两步、分期与限单都用不上；包含哪几件排在最前 */
       $('.pagehead h1').textContent = parcel ? AG.stageShort.freight : S.ag.quote; $('.pagehead .steps').hidden = true;
-      const imgF = $('#f-img').closest('.field'); $('label', imgF).textContent += EN ? ' (optional)' : '（选填）';
+      const imgF = $('#f-img').closest('.field'); $('label', imgF).textContent += S.optional;
       if (parcel) { imgF.hidden = true; srcMore.before($('#fw-abroad')); } imgF.before($('#f-source'));
       syncVar();
       $('#f-limit').value = 1; $('#f-limit').disabled = true;

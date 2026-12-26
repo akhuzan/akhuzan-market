@@ -44,12 +44,12 @@
   const PAGE = B.page, ROOT = B.root || '';
   /* 两个区：买家区(逛、买、看自己的订单)与卖家区(上架、看店铺的订单与咨询)。一个账号，两组页面，各有各的导航 */
   const ZONE = B.zone === 'seller' ? 'seller' : 'buyer';
-  /* 界面语言：中文、英文，以及买家区另有的西班牙文、阿拉伯文、法文、印尼文。后几种的文字在各自的语言包里（web/lang/<语言>.js，
-     在本文件之前载入），没写到的一条用英文。EN：标点与数字照西文排；DL：商品等数据只有中英两份，读哪一份 */
+  /* 界面语言：中文、英文、西班牙文、阿拉伯文、法文、印尼文。后几种的文字在各自的语言包里（web/lang/<语言>.js；卖家区、费用、
+     公开数据等几页另加 <语言>-more.js，都在本文件之前载入），没写到的一条用英文。EN：标点与数字照西文排；DL：商品等数据只有中英两份，读哪一份 */
   const LANG = ['en', 'es', 'ar', 'fr', 'id'].find(l => document.documentElement.lang.startsWith(l)) || 'zh';
   const EN = LANG !== 'zh', DL = EN ? 'en' : 'zh', LOC = { zh: 'zh-Hans', en: 'en', es: 'es', ar: 'ar-u-nu-latn', fr: 'fr', id: 'id' }[LANG];
-  const PACK = window.AMLANG || {};
   const overlay = (a, b) => { if (!b) return a; const plain = x => x && typeof x === 'object' && !Array.isArray(x), o = Object.assign({}, a); for (const k of Object.keys(b)) o[k] = plain(a[k]) && plain(b[k]) ? overlay(a[k], b[k]) : b[k]; return o; };
+  const PACK = overlay(window.AMLANG || {}, window.AMLANG2);
   /* 一份文字：{zh, en} 里取一份，再盖上语言包里同名的一节 */
   const words = (both, part) => overlay(both[DL], PACK[part]);
 
@@ -275,7 +275,7 @@
       rc: { 'M-BLOCK': '市场标记块缺失或无效', 'M-CATEGORY': '分类无效', 'M-GUILD': '候选判官中未包含圣山契约行会', 'M-IMAGE': '无可用图片', 'M-TEXT': '文字里有控制字符或改变书写方向的字符', 'M-TOKEN': '结算币不是该链的 USDC', 'M-OPEN': '开案期限超过 3 天', 'M-MISMATCH': '图文与实际不符或信息不足', 'M-OTHER': '其他' },
       rcR: c => `约法 ${c} 所列品类`,
       /* 上架 */
-      badImg: '无法读取该图片。请换一张图片。', remove: '移除', rmTier: '删除', tierWhen: '适用情形', tierPct: '退款比例', cover: '封面', uploading: '正在上传图片', uploadErr: '图片上传失败。请重试。',
+      badImg: '无法读取该图片。请换一张图片。', remove: '移除', rmTier: '删除', optional: '（选填）', inDays: '（天）', tierWhen: '适用情形', tierPct: '退款比例', cover: '封面', uploading: '正在上传图片', uploadErr: '图片上传失败。请重试。',
       phaseWhat: '本期名称', phaseAmt: '金额', phaseDays: '交付期限', phaseNote: '本期交付说明', dayU: '天',
       defTiers: [[0, '照商品说明交付'], [30, '轻微瑕疵，不影响使用'], [100, '未交付或货不对板']],
       eName: '名称为空。请填写商品名称。', eImg: '尚未添加图片。请至少添加 1 张。', ePrice: '价格无效。请填写大于 0 的价格。', ePricePh: '分期金额无效。请为每期填写大于 0 的金额。', eNet: '尚未选择网络。请至少选择 1 个。',
@@ -501,7 +501,7 @@
         good: n => `All ${n} checks match`, bad: n => `${n} ${n === 1 ? 'field differs' : 'fields differ'} from the package`, listed: 'Listed', view: 'View item', listSoon: 'Passed · listed once confirmed', listing: 'Passed · being written to the catalog' },
       rc: { 'M-BLOCK': 'Market block missing or invalid', 'M-CATEGORY': 'Invalid category', 'M-GUILD': 'The Akhuzan Covenant Guild is not a candidate judge', 'M-IMAGE': 'No usable image', 'M-TEXT': 'Control or direction-changing characters in the text', 'M-TOKEN': 'Settlement token is not this chain’s USDC', 'M-OPEN': 'Opening window longer than 3 days', 'M-MISMATCH': 'Not as pictured, or too little information', 'M-OTHER': 'Other' },
       rcR: c => `Covenant item ${c}`,
-      badImg: 'Unable to read this image. Please choose another.', remove: 'Remove', rmTier: 'Delete', tierWhen: 'Applies when', tierPct: 'Refund share', cover: 'Cover', uploading: 'Uploading images', uploadErr: 'Image upload failed. Please try again.',
+      badImg: 'Unable to read this image. Please choose another.', remove: 'Remove', rmTier: 'Delete', optional: ' (optional)', inDays: ' (days)', tierWhen: 'Applies when', tierPct: 'Refund share', cover: 'Cover', uploading: 'Uploading images', uploadErr: 'Image upload failed. Please try again.',
       phaseWhat: 'Phase name', phaseAmt: 'Amount', phaseDays: 'Delivery', phaseNote: 'Delivery notes for this phase', dayU: 'days',
       defTiers: [[0, 'Delivered as described'], [30, 'Minor flaw, still usable'], [100, 'Not delivered or not as described']],
       eName: 'Name is empty. Please enter an item name.', eImg: 'No images yet. Please add at least 1.', ePrice: 'Invalid price. Please enter a price above 0.', ePricePh: 'Invalid phase amount. Please enter an amount above 0 for each phase.', eNet: 'No network selected. Please choose at least 1.',
@@ -794,8 +794,9 @@
         getJSON(ROOT + 'api/config', true).catch(() => null), getJSON(ROOT + 'data/stock.json', true).catch(() => null), syncRecords()]);
       STOCK = (stock && stock.stock) || {};
       const photos = cat.sample ? await getJSON(ROOT + 'data/photos.json', true).catch(() => null) : null; /* 样张图片的出处 */
-      /* 分类名：语言包里有的用它 */
-      if (PACK.cats) for (const c of cat.categories) { c[LANG] = PACK.cats[c.id] || c.en; for (const x of c.subs) x[LANG] = PACK.cats[c.id + '/' + x.id] || x.en; }
+      /* 分类名记在 label：语言包里有的用它。不能拿语言代码当字段名，印尼文的代码 id 就是编号那一栏 */
+      const named = (x, key) => { x.label = (PACK.cats && PACK.cats[key]) || x[DL]; };
+      for (const c of cat.categories) { named(c, c.id); for (const x of c.subs) named(x, c.id + '/' + x.id); }
       CAT = cat; PROF = (prof && prof.accounts) || {}; if (state) STATE = state; if (conf) CONF = conf; PHOTOS = (photos && photos.items) || {};
       CAT._items = new Map(CAT.items.map(i => [i.id, i])); CAT._sellers = new Map(CAT.sellers.map(s => [s.address, s]));
       const bar = $('.sample'); if (bar) { bar.textContent = CONF.rehearsal ? S.rehearsal : S.sample; bar.hidden = !CAT.sample && !CONF.rehearsal; }
@@ -892,14 +893,14 @@
     return { address: s ? (bound ? s.account : s.address) : '0x0', nickname: L(p, 'nickname') || (s ? short(s.address) : ''), city: L(p, 'city') || '', bio: L(p, 'bio') || '', avatar: p.avatar ? ROOT + p.avatar.replace(/^\//, '') : null, hasAccount: bound };
   }
   const catOf = id => CAT.categories.find(c => c.id === id);
-  const catName = id => { const c = catOf(id); return c ? c[LANG] : id; };
+  const catName = id => { const c = catOf(id); return c ? c.label : id; };
   const subOf = (c, s) => { const k = catOf(c); return k && k.subs.find(x => x.id === s); };
-  const subName = (c, s) => { const x = subOf(c, s); return x ? x[LANG] : s; };
+  const subName = (c, s) => { const x = subOf(c, s); return x ? x.label : s; };
   const chainOf = id => CAT.chains.find(c => c.id === +id) || CAT.chains[0];
   const netName = id => { const c = chainOf(id); return EN ? c.name : c.nameZh || c.name; };
   /* 来源平台：表在目录数据里（与服务器同一张），按顺序匹配链接的主机名，都不中的归「其他平台」 */
   const platOf = id => (CAT.platforms || []).find(p => p.id === id) || null;
-  const platName = id => { const p = platOf(id); return p ? (EN ? p.en : p.zh) : id; };
+  const platName = id => { const p = platOf(id); return !p ? id : id === 'other' && PACK.base ? S.rp_other : p[DL]; };
   /* 收货地：中国境内是 CN，海外用 ISO 3166-1 两位码；名称取浏览器的地区名，港澳台用短名 */
   const CC_SHORT = { zh: { HK: '香港', MO: '澳门', TW: '台湾' }, en: { HK: 'Hong Kong', MO: 'Macao', TW: 'Taiwan' } };
   const SORT = EN ? LOC : 'zh-Hans-u-co-pinyin';
@@ -1685,8 +1686,8 @@
           el('div', { class: 'sg-chips' }, r.map(x => el('a', { href: 'list.html?q=' + encodeURIComponent(x), class: 'chip' }, x))));
       } else if (CAT) {
         const ql = q.toLowerCase(), subs = [];
-        for (const c of CAT.categories) { if (c[LANG].toLowerCase().includes(ql)) subs.push([c, null]); for (const s of c.subs) if (s[LANG].toLowerCase().includes(ql)) subs.push([c, s]); }
-        subs.slice(0, 3).forEach(([c, s]) => parts.push(el('a', { class: 'sg-row', href: `list.html?c=${c.id}` + (s ? `&s=${s.id}` : '') }, el('span', { class: 'ic', html: catIcon(c.id) }), el('span', {}, s ? `${c[LANG]} › ${s[LANG]}` : c[LANG]))));
+        for (const c of CAT.categories) { if (c.label.toLowerCase().includes(ql)) subs.push([c, null]); for (const s of c.subs) if (s.label.toLowerCase().includes(ql)) subs.push([c, s]); }
+        subs.slice(0, 3).forEach(([c, s]) => parts.push(el('a', { class: 'sg-row', href: `list.html?c=${c.id}` + (s ? `&s=${s.id}` : '') }, el('span', { class: 'ic', html: catIcon(c.id) }), el('span', {}, s ? `${c.label} › ${s.label}` : c.label))));
         CAT.sellers.filter(s => shopOf(s).nickname.toLowerCase().includes(ql)).slice(0, 2).forEach(s => parts.push(el('a', { class: 'sg-row', href: 'shop.html?s=' + s.address }, icon('shop'), el('span', {}, shopOf(s).nickname))));
         /* 商品一段由服务器按搜索词给：停手 0.15 秒再问，问的时候又打了字的那一次作废 */
         const mine = ++sgSeq;
@@ -1854,7 +1855,9 @@
     return `eravon://launch?e=${e}&back=${b64}${n}`;
   }
 
-  window.AM = { $, $$, qs, B, PAGE, ROOT, LANG, EN, DL, LOC, SORT, words, S, ICON, catIcon, el, icon, short, num, toast, store, isAddr, fmtTime, fmtDate, tzOf, sysTz, tzOffset, tzList, dur, isAndroid, isIOS, isMobile, copyText, avatarOf, crow, emptyState, segOf, sheetOf,
+  /* 圣山契约行会的网站，本站的六种语言它都有 */
+  const GUILD_SITE = 'https://akhuzan.xyz/' + (LANG === 'zh' ? '' : LANG + '/');
+  window.AM = { $, $$, qs, B, PAGE, ROOT, LANG, EN, DL, GUILD_SITE, LOC, SORT, words, S, ICON, catIcon, el, icon, short, num, toast, store, isAddr, fmtTime, fmtDate, tzOf, sysTz, tzOffset, tzList, dur, isAndroid, isIOS, isMobile, copyText, avatarOf, crow, emptyState, segOf, sheetOf,
     loadCatalog, get CAT() { return CAT; }, get PROF() { return PROF; }, get STATE() { return STATE; }, get CONF() { return CONF; }, get PHOTOS() { return PHOTOS; },
     locked, previewUrl: () => CONF.previewUrl || '', transcriptSigner: () => CONF.transcriptSigner || '', L, itemOf, sellerOf, shopOf, catOf, catName, subOf, subName, chainOf, netName, netShort, prefChain, scan, netSeg, img, imgSha, staged, fundAvail, depositNeed, depositOk, depositAny, BRAND,
     platOf, platName, platformOfUrl, findLink, hostOf, asrBadge, loadAgents, rankedAgents, ccName, countries, placeName, places, shipText, scopeOf, capText, needsAddr, avatarRow, avatarBlob, chainCards, liveSub, liveOf, feeText, scopeTag, agentCard, agentView, agentHref, agentUrl, copyAgentLink, agentName, agentProfile, agentRecord, openAgent, pasteBox, pastedReq, get AGENTS() { return AGENTS; },

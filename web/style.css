@@ -124,6 +124,10 @@ main.wrap{min-height:60vh}
   :is(:lang(en),:lang(es),:lang(fr),:lang(id),:lang(ar)) .top:not(.work) .nav>a:not(.only){padding:0 7px}
 }
 @media (max-width:1160px){:is(:lang(en),:lang(es),:lang(fr),:lang(id),:lang(ar)) .top.work .nav>.btn{display:none}}
+/* 这几种文字的导航长：窄一些就先收起右边两枚键，再窄收起语言名、店标旁的小字与字距 */
+@media (max-width:1330px){:lang(fr) .top.work .nav>.btn{display:none}}
+@media (max-width:1260px){:is(:lang(es),:lang(id)) .top.work .nav>.btn{display:none}}
+@media (min-width:761px) and (max-width:860px){:is(:lang(es),:lang(fr),:lang(id)) .top.work :is(.brand small,.nav.left>a:last-child){display:none}:is(:lang(es),:lang(fr),:lang(id)) .top.work .nav>a{padding:0 4px;font-size:13.5px}}
 /* 再窄些：「我的账户」只留头像，地方让给搜索框；文字仍给读屏 */
 @media (min-width:761px) and (max-width:900px){.acctwrap>.acct>span:last-child{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
 @media (max-width:760px){
@@ -1408,6 +1412,10 @@ html.ready main.wrap:has(.msgs.open)>*{animation:none}
 .fcase>b{display:block;font-size:14px;margin-bottom:4px}
 .fcase .fdl{border:0;margin:0}
 .fcase .fdl>div{grid-template-columns:3em minmax(0,1fr);gap:12px;padding:8px 0;font-size:13.5px}
+:is(:lang(es),:lang(fr),:lang(id)) .fcase .fdl>div{grid-template-columns:5.4em minmax(0,1fr)}
+:lang(ar) .fcase .fdl>div{grid-template-columns:4em minmax(0,1fr)}
+/* 代购收到的请求：手机上说明占一行，键在下面 */
+@media (max-width:560px){.lrow.rq{flex-direction:column;align-items:stretch;gap:10px}.lrow.rq>:last-child{justify-content:flex-end}}
 .fgas{display:flex;flex-direction:column;gap:12px;margin-top:6px}
 .ccard.plain{cursor:default}
 .fsteps{list-style:none;margin:22px 0 0;padding:0;display:flex;flex-direction:column;gap:14px;max-width:62ch}
@@ -1804,7 +1812,8 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 /* ---------- 从右往左排的语言（阿拉伯文）：左右两侧已经按行首行尾写，只剩指向的图标与几处位移要翻过来；
    地址、哈希、链接与代码照旧从左往右 ---------- */
 [dir=rtl] .ic-right svg,[dir=rtl] .ic-left svg,[dir=rtl] .gnav svg,[dir=rtl] .back svg,[dir=rtl] .ic[data-i=right] svg{transform:scaleX(-1)}
-[dir=rtl] .mono,[dir=rtl] .code,[dir=rtl] code,[dir=rtl] .srclink{direction:ltr;unicode-bidi:isolate}
+[dir=rtl] .mono,[dir=rtl] .code,[dir=rtl] code,[dir=rtl] pre,[dir=rtl] .srclink{direction:ltr;unicode-bidi:isolate}
+[dir=rtl] pre{text-align:left}
 [dir=rtl] .crow .v.mono,[dir=rtl] .row .v .mono{text-align:end}
 [dir=rtl] .switch input:checked+.knob::after{transform:translateX(-16px)}
 [dir=rtl] .switch.sm input:checked+.knob::after{transform:translateX(-14px)}

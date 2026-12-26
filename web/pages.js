@@ -106,7 +106,7 @@
       box.replaceChildren(...top.map(ag => A.agentCard(ag)));
     });
     /* 各分类排在左边三分之二里（放不下就在那里面折行），「全部分类」单独留在右边 */
-    $('#cats').replaceChildren(el('div', { class: 'catlist' }, CAT.categories.map(c => el('a', { class: 'cat', href: `list.html?c=${c.id}` }, c[LANG]))),
+    $('#cats').replaceChildren(el('div', { class: 'catlist' }, CAT.categories.map(c => el('a', { class: 'cat', href: `list.html?c=${c.id}` }, c.label))),
       el('a', { class: 'cat all', href: 'category.html' }, S.allCats));
     let mode = store.get('mode', 'local'); if (!['local', 'latest'].includes(mode)) mode = 'local';
     const head = $('#feedhead');
@@ -130,15 +130,15 @@
     let cur = qs.get('c') && catOf(qs.get('c')) ? qs.get('c') : CAT.categories[0].id;
     const host = el('div', { class: 'feed' });
     const draw = async () => {
-      rail.replaceChildren(...CAT.categories.map(c => el('button', { type: 'button', class: c.id === cur ? 'on' : '', 'aria-current': c.id === cur ? 'true' : null, onclick: () => { cur = c.id; history.replaceState(null, '', '?c=' + c.id); const lg = $('.langsw'); if (lg) lg.href = lg.href.split('?')[0] + '?c=' + c.id; draw(); scrollTo({ top: 0 }); } }, el('span', { class: 'ci', html: catIcon(c.id) }), el('span', {}, c[LANG]))));
+      rail.replaceChildren(...CAT.categories.map(c => el('button', { type: 'button', class: c.id === cur ? 'on' : '', 'aria-current': c.id === cur ? 'true' : null, onclick: () => { cur = c.id; history.replaceState(null, '', '?c=' + c.id); draw(); scrollTo({ top: 0 }); } }, el('span', { class: 'ci', html: catIcon(c.id) }), el('span', {}, c.label))));
       const c = catOf(cur), items = CAT.items.filter(it => it.category === cur);
       pane.replaceChildren(
-        el('div', { class: 'cphead' }, el('h1', {}, c[LANG]), el('a', { class: 'more', href: 'list.html?c=' + cur }, S.seeAll(items.length), icon('right', 14))),
+        el('div', { class: 'cphead' }, el('h1', {}, c.label), el('a', { class: 'more', href: 'list.html?c=' + cur }, S.seeAll(items.length), icon('right', 14))),
         el('div', { class: 'subtiles' }, c.subs.map(s => {
           const its = items.filter(it => it.sub === s.id), cover = its.find(x => x.images[0]);
           return el('a', { class: 'subtile' + (its.length ? '' : ' none'), href: `list.html?c=${cur}&s=${s.id}` },
             el('span', { class: 'th' }, cover ? el('img', { src: img(cover.images[0], 480), alt: '', loading: 'lazy' }) : el('span', { class: 'ci', html: catIcon(c.id) })),
-            el('b', {}, s[LANG]), el('small', {}, S.countN(its.length)));
+            el('b', {}, s.label), el('small', {}, S.countN(its.length)));
         })),
         host);
       feedInto(host, await A.order(items));
@@ -160,13 +160,13 @@
     const sync = () => {
       const p = new URLSearchParams(); for (const k of ['c', 's', 'q', 'min', 'max', 'net', 'src']) if (st[k]) p.set(k, st[k]); if (st.sort !== 'local') p.set('sort', st.sort); if (st.ph) p.set('ph', '1');
       history.replaceState(null, '', '?' + p);
-      document.title = (st.q ? st.q : c ? (st.s ? subName(st.c, st.s) : c[LANG]) : S.all) + ' · ' + BRAND;
+      document.title = (st.q ? st.q : c ? (st.s ? subName(st.c, st.s) : c.label) : S.all) + ' · ' + BRAND;
     };
     if (st.q) { const r = store.get('qs', []).filter(x => x !== st.q); r.unshift(st.q); store.set('qs', r.slice(0, 8)); }
     const base = () => st.c ? CAT.items.filter(it => it.category === st.c) : CAT.items;
     const filtered = items => items.filter(it => (!st.s || it.sub === st.s) && (!st.min || Number(it.price) >= +st.min) && (!st.max || Number(it.price) <= +st.max) && (!st.net || it.chains.includes(+st.net)) && (!st.src || it.assurance === st.src) && (!st.ph || staged(it)));
     const crumb = el('div', { class: 'crumb' }, el('a', { href: 'index.html' }, B.tFeed),
-      c ? [el('span', { class: 'sep' }, '/'), el('a', { href: 'list.html?c=' + st.c }, c[LANG])] : null);
+      c ? [el('span', { class: 'sep' }, '/'), el('a', { href: 'list.html?c=' + st.c }, c.label)] : null);
     const head = el('div', { class: 'lhead' }), subs = el('div', { class: 'chips' }), bar = el('div', { class: 'lbar' }), fpanel = el('div', { class: 'fpanel' });
     let open = false;
     /* 筛选项只建一次：桌面放在排序条里，手机收进面板；两处是同一组控件，按宽度挪位置 */
@@ -200,11 +200,11 @@
       if (mine !== seq) return;
       const active = !!(st.min || st.max || st.net || st.src || st.ph);
       pmin.value = st.min; pmax.value = st.max; netSel.value = st.net; srcSel.value = st.src; phBox.checked = st.ph;
-      head.replaceChildren(el('h1', {}, st.q ? '“' + st.q + '”' : c ? (st.s ? subName(st.c, st.s) : c[LANG]) : S.all), el('span', { class: 'cnt' }, S.countN(n)));
+      head.replaceChildren(el('h1', {}, st.q ? '“' + st.q + '”' : c ? (st.s ? subName(st.c, st.s) : c.label) : S.all), el('span', { class: 'cnt' }, S.countN(n)));
       subs.hidden = !c;
-      if (c) subs.replaceChildren(...[{ id: '', [LANG]: S.all }].concat(c.subs).map(s => {
+      if (c) subs.replaceChildren(...[{ id: '', label: S.all }].concat(c.subs).map(s => {
         const k = matched.filter(it => !s.id || it.sub === s.id).length;
-        return el('button', { type: 'button', class: 'chip' + (st.s === s.id ? ' on' : '') + (k ? '' : ' dim'), onclick: () => { st.s = s.id; draw(); } }, s[LANG], el('small', {}, k));
+        return el('button', { type: 'button', class: 'chip' + (st.s === s.id ? ' on' : '') + (k ? '' : ' dim'), onclick: () => { st.s = s.id; draw(); } }, s.label, el('small', {}, k));
       }));
       const priceKey = st.sort === 'priceDn' ? 'priceDn' : 'priceUp';
       const seg = segOf([['local', S.rec], ['latest', S.latest], [priceKey, S.price]], st.sort, k => { st.sort = (k === st.sort && k.startsWith('price')) ? (k === 'priceUp' ? 'priceDn' : 'priceUp') : k; draw(); });
@@ -214,7 +214,7 @@
       const old = bar.querySelector('.seg'); if (old) old.replaceWith(seg); else bar.prepend(seg, fbtn);
       feedInto(host, items);
       if (!n) host.append(st.q && !matched.length
-        ? emptyState(S.noResult(st.q), S.tryCats, ...CAT.categories.map(k => el('a', { class: 'chip', href: 'list.html?c=' + k.id }, k[LANG])))
+        ? emptyState(S.noResult(st.q), S.tryCats, ...CAT.categories.map(k => el('a', { class: 'chip', href: 'list.html?c=' + k.id }, k.label)))
         : emptyState(S.noMatch, null, active ? el('button', { type: 'button', class: 'btn', onclick: () => { st.min = st.max = st.net = st.src = ''; st.ph = false; draw(); } }, S.resetF) : null));
     }
     Lh.replaceChildren(crumb, head, subs, bar, fpanel, host);
@@ -499,7 +499,7 @@
     const similar = await A.similarTo(it, all.filter(x => x.seller !== it.seller), 10);
     const c = catOf(it.category);
     box.replaceChildren(
-      el('div', { class: 'crumb' }, el('a', { href: 'index.html' }, B.tFeed), el('span', { class: 'sep' }, '/'), el('a', { href: 'list.html?c=' + it.category }, c ? c[LANG] : it.category), el('span', { class: 'sep' }, '/'), el('a', { href: `list.html?c=${it.category}&s=${it.sub}` }, subName(it.category, it.sub))),
+      el('div', { class: 'crumb' }, el('a', { href: 'index.html' }, B.tFeed), el('span', { class: 'sep' }, '/'), el('a', { href: 'list.html?c=' + it.category }, c ? c.label : it.category), el('span', { class: 'sep' }, '/'), el('a', { href: `list.html?c=${it.category}&s=${it.sub}` }, subName(it.category, it.sub))),
       el('div', { class: 'item' }, it.images.length ? gallery(it.images) : el('div', { class: 'gallery' }, el('div', { class: 'main sk' })), info), el('div', { class: 'lowerwrap' }, lower, side),
       el('div', { class: 'strips' }, strip(S.sameShop, shopMore, 'shop.html?s=' + s.address), strip(S.similar, similar, `list.html?c=${it.category}&s=${it.sub}`)));
     document.body.classList.add('has-buybar');
