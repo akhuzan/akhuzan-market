@@ -1,0 +1,16 @@
+#!/usr/bin/env node
+// 调应用用的本机环境：把 build-site.mjs 做好的页面与演示服务器并在一个地址上。
+//   node tools/dev.mjs --site <做好的页面目录> --api http://127.0.0.1:8790 [--port 8791] [--rpc http://127.0.0.1:8792] [--tls <证书> <钥>]
+//   浏览器里直接打开就是应用的样子（外壳的能力由 site/pre.js 的替身顶着）；带 --tls 时给模拟器用，地址写成正式站的。
+import { createServer as http, request } from 'node:http'; import { createServer as https } from 'node:https'; import { readFileSync, existsSync, statSync } from 'node:fs'; import { join, extname } from 'node:path';
+const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; }, site = arg('--site'), api = new URL(arg('--api')), rpc = arg('--rpc') && new URL(arg('--rpc')), tls = process.argv.indexOf('--tls');
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' };
+const pass = (to, req, res, path) => { const r = request({ host: to.hostname, port: to.port, method: req.method, path, headers: { ...req.headers, host: to.host } }, x => { res.writeHead(x.statusCode, x.headers); x.pipe(res); }); r.on('error', () => { res.writeHead(502); res.end(); }); req.pipe(r); };
+const serve = (req, res) => {
+  const u = new URL(req.url, 'http://x'), p = decodeURIComponent(u.pathname);
+  if (p.startsWith('/__rpc') && rpc) return pass(rpc, req, res, '/');
+  if (/^\/(api|data|img)\//.test(p) || !site) return pass(api, req, res, req.url);
+  let f = join(site, p.endsWith('/') ? p + 'index.html' : p); if (!f.startsWith(site) || !existsSync(f) || !statSync(f).isFile()) return pass(api, req, res, req.url);
+  res.writeHead(200, { 'content-type': MIME[extname(f)] || 'text/plain; charset=utf-8', 'cache-control': 'no-store' }); res.end(readFileSync(f));
+};
+(tls > 0 ? https({ cert: readFileSync(process.argv[tls + 1]), key: readFileSync(process.argv[tls + 2]) }, serve) : http(serve)).listen(+arg('--port', 8791), '127.0.0.1');

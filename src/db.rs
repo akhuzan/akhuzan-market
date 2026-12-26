@@ -624,6 +624,26 @@ CREATE TABLE place_wants (
 ) WITHOUT ROWID;
 CREATE INDEX place_wants_country ON place_wants (country);
 "#,
+    r#"
+-- The market's Android app (spec 5.6.1): each device by the SHA-256 of its own key, and the
+-- reminders waiting for it to come and ask.
+CREATE TABLE app_devices (
+  device     BLOB    PRIMARY KEY,
+  account    TEXT    NOT NULL,
+  lang       TEXT    NOT NULL,
+  created_at INTEGER NOT NULL,
+  seen_at    INTEGER NOT NULL
+) WITHOUT ROWID;
+CREATE INDEX app_devices_account ON app_devices (account);
+CREATE TABLE app_notes (
+  id     INTEGER PRIMARY KEY AUTOINCREMENT,
+  device BLOB    NOT NULL,
+  kind   TEXT    NOT NULL,
+  link   TEXT    NOT NULL,
+  at     INTEGER NOT NULL
+);
+CREATE INDEX app_notes_device ON app_notes (device, id);
+"#,
 ];
 
 pub fn now() -> i64 {

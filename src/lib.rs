@@ -31,6 +31,7 @@ pub mod messages;
 pub mod notify;
 pub mod num;
 pub mod parcels;
+pub mod phone;
 pub mod places;
 pub mod preview;
 pub mod proofs;

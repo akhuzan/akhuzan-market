@@ -398,7 +398,7 @@
   /* 等消息的页面顶上的一行：一种通知都没开时，引到「我的 › 通知」 */
   async function notifyBar() {
     const bar = el('div', { class: 'ntbar', hidden: true }, el('span', {}, S.nt.bar), el('a', { class: 'linkbtn', href: 'me.html#notify' }, S.nt.barGo));
-    try { const st = await A.api('GET', '/me/notify'); bar.hidden = st.push.devices > 0 || !!(st.telegram && st.telegram.linked); } catch (e) { }
+    try { const st = await A.api('GET', '/me/notify'); bar.hidden = st.push.devices > 0 || (st.app && st.app.devices > 0) || !!(st.telegram && st.telegram.linked); } catch (e) { }
     return bar;
   }
 
@@ -1769,7 +1769,7 @@
       const me = await A.me();
       /* 登录的不是发起验证的账号：不交，请人登录那一个。服务器那头也照此拒收 */
       if (!me || me.address !== owner) {
-        show(false, P.who, P.notMine, el('button', { type: 'button', class: 'btn', onclick: e => copyText(location.href, e.currentTarget) }, P.copyPage), el('button', { type: 'button', class: 'btn primary', onclick: async () => { if (me) await A.logout(); A.openLogin(send); } }, me ? P.other : S.login));
+        show(false, P.who, P.notMine, el('button', { type: 'button', class: 'btn', onclick: e => copyText(location.href, e.currentTarget) }, P.copyPage), A.appKey() || '', el('button', { type: 'button', class: 'btn primary', onclick: async () => { if (me) await A.logout(); A.openLogin(send); } }, me ? P.other : S.login));
         box2.hidden = false; return;
       }
       try {
@@ -1803,7 +1803,7 @@
         signed(r.acct, r.to);
         if (r.reset || r.acct.askPassword) A.openPassword(r.acct, r.reset, () => { });
       } catch (e) {
-        if (e.code === 'E_OTHER') show(false, V.other, V.otherSub, el('button', { type: 'button', class: 'btn', onclick: ev => copyText(location.href, ev.currentTarget) }, S.prove.copyPage));
+        if (e.code === 'E_OTHER') show(false, V.other, V.otherSub, el('button', { type: 'button', class: 'btn', onclick: ev => copyText(location.href, ev.currentTarget) }, S.prove.copyPage), A.appKey() || '');
         else if (e.code === 'E_TAKEN') show(false, S.prove.bad, S.prove.taken);
         else if (['E_NOT_FOUND', 'E_FORM', 'E_FORBIDDEN'].includes(e.code)) show(false, V.bad, e.code === 'E_FORBIDDEN' ? V.sig : V.stale, again());
         else show(false, V.bad, e.code === 'E_RATE' ? S.rate : S.netErr, el('button', { type: 'button', class: 'btn primary', onclick: send }, S.prove.retry));
@@ -1881,6 +1881,7 @@
       ok && A.needsAddr(it, pm && pm.digital ? 'digital' : !it) ? el('div', { class: 'nextstep', id: 'addrstep' }, el('b', {}, S.addrT), el('p', {}, S.addrNext),
         el('span', { class: 'pkjoin' }, isIOS ? null : el('a', { class: 'btn sm toeravon', href: 'eravon://', onclick: e => { if (A.CAT.sample) { e.preventDefault(); toast(S.sampleOpen); } } }, S.toEravon),
           A.promptKey(() => orderPrompt({ order: batch[0], orders: batch, chain }, ['addr'])))) : null,
+      qs.get('t') !== A.payToken() && A.appKey() ? el('div', { class: 'acts' }, A.appKey()) : null,
       el('div', { class: 'acts' }, restLink && !A.locked() ? el('a', { class: 'btn primary', id: 'payrest', href: A.payHref(restLink, it.id, want - paidN) }, S.payRest(want - paidN)) : null,
         el('a', { class: 'btn' + (restLink && !A.locked() ? '' : ' primary'), href: 'orders.html' }, S.goOrders), el('a', { class: 'btn', href: 'index.html' }, S.goOn))));
   }

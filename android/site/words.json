@@ -1,0 +1,8 @@
+{
+  "zh": {"home": "首页", "agents": "代购", "messages": "消息", "orders": "订单", "me": "我的", "items": "商品", "shop": "店铺", "channel": "订单与消息"},
+  "en": {"home": "Home", "agents": "Agents", "messages": "Messages", "orders": "Orders", "me": "Me", "items": "Items", "shop": "Shop", "channel": "Orders and messages"},
+  "es": {"home": "Inicio", "agents": "Agentes", "messages": "Mensajes", "orders": "Pedidos", "me": "Yo", "items": "Artículos", "shop": "Tienda", "channel": "Pedidos y mensajes"},
+  "ar": {"home": "الرئيسية", "agents": "الوكلاء", "messages": "الرسائل", "orders": "الطلبات", "me": "حسابي", "items": "المنتجات", "shop": "المتجر", "channel": "الطلبات والرسائل"},
+  "fr": {"home": "Accueil", "agents": "Agents", "messages": "Messages", "orders": "Commandes", "me": "Moi", "items": "Articles", "shop": "Boutique", "channel": "Commandes et messages"},
+  "id": {"home": "Beranda", "agents": "Agen", "messages": "Pesan", "orders": "Pesanan", "me": "Saya", "items": "Barang", "shop": "Toko", "channel": "Pesanan dan pesan"}
+}

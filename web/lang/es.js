@@ -6,7 +6,7 @@
       fe: { refGo: 'Ayudar a promocionar' },
       sample: 'Muestra · los artículos, vendedores, pedidos y registros en cadena son ejemplos',
       preview: 'Vista previa. Las compras se abrirán con la actualización 0.1.6 de Eravon.', enterPreview: 'Abrir la vista previa', promoNote: 'Oferta de lanzamiento: trae a un vendedor y recibe el 30 % de los ingresos del juez durante 6 meses', locked: 'Compras aún cerradas',
-      favOn: 'Guardado', favOff: 'Quitado', fav: 'Guardar', close: 'Cerrar', copied: 'Copiado', copy: 'Copiar', share: 'Copiar enlace', linkCopied: 'Enlace copiado', top: 'Volver arriba', cancel: 'Cancelar', ok: 'Aceptar', save: 'Guardar', edit: 'Editar', send: 'Enviar', retry: 'Reintentar',
+      favOn: 'Guardado', favOff: 'Quitado', fav: 'Guardar', close: 'Cerrar', copied: 'Copiado', copy: 'Copiar', share: 'Copiar enlace', linkCopied: 'Enlace copiado', top: 'Volver arriba', cancel: 'Cancelar', inApp: 'Continuar en la aplicación', ok: 'Aceptar', save: 'Guardar', edit: 'Editar', send: 'Enviar', retry: 'Reintentar',
       netErr: 'No se pudo conectar con el servidor. Inténtalo más tarde.', loadErr: 'No se pudo leer el catálogo. Actualiza la página.',
       promptKey: 'Instrucción para IA', refund: 'Dirección de reembolso', refundPh: '0x… (opcional)', addrErr: 'Dirección no válida. Escribe 0x seguido de 40 caracteres hexadecimales.',
       phases: n => s(n, 'fase', 'fases'), priceFrom: 'USDC o más', left: n => n === 1 ? 'Queda 1' : `Quedan ${n}`, soldOut: 'Agotado',

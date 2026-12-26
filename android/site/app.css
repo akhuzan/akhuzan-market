@@ -1,0 +1,236 @@
+
+/* ==================== 圣山市场 · 安卓应用 ====================
+   颜色、字、圆角照网站；这里只管手机应用的骨架与疏密。
+   疏密的尺：屏边 20，卡片内 18，同组之间 12，两组之间 28，标题到内容 14。正文 15.5，次要 13.5，不用更小的字。 */
+html.app{--hh:54px;--sat:0px;--sab:0px;--pad:20px;--r:16px;--r-card:18px;scroll-padding-top:calc(var(--sat) + 70px);-webkit-tap-highlight-color:transparent}
+.app body{padding-bottom:calc(28px + var(--sab));font-size:15.5px;line-height:1.62;overscroll-behavior-y:none;-webkit-user-select:none;user-select:none}
+.app :is(input,textarea,pre,code,.mono,.msg .b,p,h1,h3,.crow .v){-webkit-user-select:text;user-select:text}
+.app main.wrap,.app main.wrap.col,.app main.wrap.pair,.app main.wrap.list{padding:6px var(--pad) 0;margin:0;max-width:none;width:100%}
+.app .totop,.app .langsw{display:none}
+/* 一点就有反应：按下去略沉、略暗，抬手弹回 */
+.app :is(.btn,.card,.ag,.agcard,.cat,.ptile,.opt,.akey,.row[href],a.oshort,.crow2,.subtile,.hit,.filerow,.rolecard,.oitem[href],.chip,.pmore,.seg button,.linkbtn,.gkind,.shoprow){transition:transform .16s cubic-bezier(.2,.8,.2,1),background-color .16s,opacity .16s}
+.app :is(.btn,.chip,.akey,.pmore,.seg button):active{transform:scale(.955)}
+.app :is(.card,.ag,.agcard,.ptile,.rolecard,.subtile,.cat,a.oshort,.gkind):active{transform:scale(.978)}
+.app :is(.opt,.row[href],.crow2,.hit,.filerow,.oitem[href],.shoprow,.linkbtn):active{opacity:.55}
+.app .rise{animation:none}
+
+/* ---------- 标题栏 ---------- */
+.abar{position:sticky;top:0;z-index:45;display:flex;align-items:center;gap:4px;height:calc(54px + var(--sat));padding:var(--sat) 8px 0;background:var(--bg);transition:box-shadow .2s}
+.istab .abar{padding-inline:var(--pad) 8px;height:calc(62px + var(--sat))}
+.abar.up{box-shadow:0 1px 0 var(--line)}
+.abar .at{flex:1;min-width:0;font-size:17.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.istab .abar .at{font-size:25px;font-weight:700;letter-spacing:-.01em;display:flex;align-items:center;gap:9px}
+:is(:lang(zh)).istab .abar .at{letter-spacing:0}
+.abar .seal{display:grid;place-items:center;width:27px;height:27px;color:var(--accent-ink)}
+.abar .seal svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.akey{flex:none;width:44px;height:44px;border:0;border-radius:50%;background:none;display:grid;place-items:center;color:var(--ink);padding:0}
+.akey svg{width:23px;height:23px}
+[dir=rtl] .aback svg{transform:scaleX(-1)}
+.aacts{display:flex;align-items:center;flex:none}
+.aacts .iconbtn{width:44px;height:44px;border:0;background:none;color:var(--ink)}
+.aacts .iconbtn svg{width:21px;height:21px}
+.app .pagehead{margin:0 0 16px;padding:0}
+.app .pagehead h1{display:none}
+.app .pagehead.bare{display:none}
+.app .pagehead.flat{display:flex;justify-content:flex-end}
+.offline{position:sticky;top:calc(54px + var(--sat));z-index:44;padding:9px var(--pad);background:var(--warn-soft);color:var(--warn);font-size:13.5px;text-align:center}
+.istab .offline{top:calc(62px + var(--sat))}
+.pull{position:fixed;top:calc(var(--sat) + 14px);left:50%;z-index:46;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:var(--bg);box-shadow:0 2px 14px rgba(20,40,32,.16);color:var(--accent-ink);opacity:0;transform:translate(-50%,0);transition:transform .22s cubic-bezier(.2,.8,.2,1),opacity .2s;pointer-events:none}
+.pull.live{transition:none}.pull svg{width:20px;height:20px}
+.spin{display:block;width:20px;height:20px;border-radius:50%;border:2.4px solid var(--accent-line);border-inline-end-color:transparent}
+.pull.go svg,.waitbox .spin{animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.asearch{flex:1;min-width:0;display:flex;align-items:center;gap:8px;height:42px;margin-inline-end:8px;padding:0 14px;border-radius:var(--r-pill);background:var(--bg2);color:var(--ink3)}
+.asearch input{flex:1;min-width:0;border:0;background:none;outline:0;font:inherit;font-size:16px;color:var(--ink)}
+.asearch input::-webkit-search-cancel-button{-webkit-appearance:none}
+.hits{padding-top:8px}.hits h2{font-size:14px;font-weight:600;color:var(--ink3);margin:10px 0 12px}
+.hit{display:flex;align-items:center;gap:14px;min-height:54px;color:var(--ink)}
+.hit svg{color:var(--ink3)}.hit span:last-child{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chipset{display:flex;flex-wrap:wrap;gap:10px}
+
+/* ---------- 弹层：从底下上来，顶上一条可以往下拖 ---------- */
+.app .mask{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(10,12,11,calc(.42 * var(--fade,1)));transition:opacity .2s}
+.app .sheet{width:100%;max-height:calc(100vh - var(--sat) - 40px);border-radius:24px 24px 0 0;padding-bottom:max(var(--sab),14px);transform:translateY(100%);transition:transform .28s cubic-bezier(.2,.85,.2,1)}
+.istab .sheet{padding-bottom:14px}
+.app .mask.on .sheet{transform:none}
+.app .sheet header{position:relative;padding:24px 20px 12px}
+.app .sheet header b{font-size:18.5px;font-weight:650;line-height:1.35}
+.app .sheet header .x{width:34px;height:34px}
+.grab{position:absolute;top:9px;left:50%;width:38px;height:4.5px;margin-inline-start:-19px;border-radius:9px;background:var(--line2)}
+.app .sheet .sbody{padding-inline:20px}
+.app .sheet footer{padding:14px 20px 6px;gap:12px}
+.app .sheet footer .btn{min-height:50px;flex:1;justify-content:center;font-size:16px}
+.app .sheet footer .btn.ghost{flex:0 1 auto;min-width:96px}
+.app .btn{min-height:42px}.app .btn.sm{min-height:36px}.app .btn.lg{min-height:52px;font-size:16.5px}
+.app .inp,.app .sel,.app .ta{font-size:16px;min-height:50px}.app .ta{min-height:110px}
+.app .lead{font-size:15.5px;color:var(--ink2);margin:0 0 18px}
+.optlist{display:flex;flex-direction:column}
+.optlist .opt{display:flex;align-items:center;gap:16px;width:100%;min-height:60px;padding:0;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;text-align:start;font-size:16.5px}
+.optlist .opt:last-child{border:0}.optlist .opt b{flex:1;font-weight:500}.optlist .opt svg{width:24px;height:24px;color:var(--ink2)}
+.inbar{height:8px;border-radius:9px;background:var(--bg3);overflow:hidden;margin:4px 0 14px}.inbar i{display:block;height:100%;width:0;border-radius:9px;background:var(--accent-line);transition:width .4s linear}
+.instate{min-height:26px;margin:0 0 6px;color:var(--ink2);font-size:15px}
+.waitbox{display:flex;flex-direction:column;align-items:center;gap:20px;text-align:center;padding:22px 8px 10px}.waitbox .spin{width:34px;height:34px}
+.filelist{display:flex;flex-direction:column;gap:10px;margin-bottom:14px}
+.filerow{display:flex;align-items:center;gap:14px;width:100%;min-height:58px;padding:0 16px;border:0;border-radius:14px;background:var(--bg2);text-align:start;font-size:15px}.filerow span:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere}
+.pinw{position:relative;flex:1;min-width:0;display:flex}.pinw input{flex:1;min-width:0;padding-inline-end:70px!important}
+.pastekey{position:absolute;inset-inline-end:6px;top:50%;transform:translateY(-50%);height:38px;padding:0 14px;border:0;border-radius:var(--r-pill);background:var(--accent-soft);color:var(--accent-ink);font-weight:600;font-size:14.5px}
+
+/* ---------- 会话占一整屏 ---------- */
+.conv .pagehead,.conv .ntbar,.conv .chead,.conv .clist{display:none!important}
+.conv body{padding-bottom:0}
+.conv .msgs.open{position:fixed;inset:calc(54px + var(--sat)) 0 0;padding:0 0 var(--sab);z-index:1}
+
+/* ---------- 应用里没有的 ---------- */
+.app .pk:not(.icon-only),.app #tokens,.app [data-auto],.app .crumb,.app #rc-pk{display:none!important}
+.app .pkjoin>.btn{border-radius:var(--r-pill)!important}
+
+/* ---------- 买、卖、推广 ---------- */
+.roles{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;margin:4px 0 20px;border-radius:16px;background:var(--bg2)}
+.roles button{height:46px;border:0;border-radius:13px;background:none;font-size:15.5px;font-weight:500;color:var(--ink2);transition:background-color .18s,color .18s,transform .16s;padding:0 4px}
+.roles button.on{background:var(--accent);color:var(--on-accent);font-weight:650}
+.roles button:active{transform:scale(.96)}
+.mlist{border-radius:var(--r-card);background:var(--bg2);overflow:hidden}
+.mrow{display:flex;align-items:center;gap:14px;width:100%;min-height:58px;padding:8px 18px;border:0;background:none;text-align:start;font-size:16px;color:var(--ink);position:relative;transition:background-color .15s}
+.mrow+.mrow::before{content:"";position:absolute;top:0;inset-inline:18px 0;height:1px;background:var(--line)}
+.mrow:active{background:var(--bg3)}
+.mrow .k{flex:1;min-width:0}.mrow .v{color:var(--ink3);font-size:14.5px;text-align:end}.mrow .v.hot{color:var(--accent-ink);font-weight:600}
+.mrow>svg:last-child,.mrow>.ic:last-child{color:var(--ink3);flex:none}
+.mrow>.ic:first-child{color:var(--accent-ink)}
+.mgroup{margin-bottom:28px}.mgroup h2{font-size:14px;font-weight:600;color:var(--ink3);margin:0 4px 10px}
+.aver{text-align:center;color:var(--ink3);font-size:13.5px}
+
+/* ---------- 我的 ---------- */
+.app #me .stack{gap:14px}
+.app #me .box,.app .oshort,.app .whocard,.app #sshop .box{border:0;background:var(--bg2);border-radius:var(--r-card)}
+.app .whocard{padding:18px}
+.app #me .box .row{min-height:58px;padding-inline:18px;font-size:16px}
+.app .oshort{padding:18px}
+.app .oshort .og{margin-top:14px}
+.istab #me+.mlist,.istab #sshop+.mlist{margin-top:14px}
+
+/* ---------- 首页 ---------- */
+.app .dg{padding:24px 20px 16px;border-radius:24px;margin:2px 0 30px;background:var(--accent-soft);border:0}
+.app .dg :is(.dgmain,.dgtop){display:block;padding:0;margin:0;background:none;border:0;border-radius:0}
+.app .dg h1{display:block;font-size:26px;line-height:1.32;margin:0 0 10px;letter-spacing:-.01em}
+.app .dg .dgtop p{font-size:15px;color:var(--ink2);margin:0 0 18px;line-height:1.65}
+.app .dg .plats{display:none}
+.app .paste .pin{flex-direction:column;gap:12px;align-items:stretch}
+.app .paste .pinw input,.app .paste .pin>input{height:54px;border-radius:16px;background:var(--bg);font-size:16px;padding-inline-start:18px}
+.app .paste .pin .btn{height:54px;border-radius:16px;font-size:17px;font-weight:650;justify-content:center}
+.app :is(.dg,.agask) .paste .pin .btn{background:color-mix(in srgb,var(--accent-line) 46%,var(--accent))}
+.app .nolink{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;margin:6px 0 0;font-size:15px}
+.app .whereto{margin:0 0 32px;padding:0;border:0}
+.app :is(.whereto h3,.sech h2){font-size:19px;font-weight:650;margin:0 0 14px;line-height:1.35}
+.app .sech{margin:0 0 14px;align-items:baseline}.app .sech h2{margin:0}
+.app .pgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.app .whereto .pgrid>:nth-child(n+7){display:none}
+.app .ptile{min-height:72px;padding:12px 14px;border:0;background:var(--bg2);border-radius:16px;gap:12px}
+.app .ptile b{font-size:15.5px;font-weight:600}.app .ptile small{font-size:13px}
+.app .ptile.on{background:var(--accent)}
+.app .pmore{width:100%;justify-content:center;min-height:48px;margin-top:12px;border:0;border-radius:16px;background:var(--bg2);color:var(--accent-ink);font-weight:600;font-size:15px;display:flex;align-items:center;gap:6px}
+.app #agentsec,.app .howsec{margin:0 0 32px}
+.app .ags{display:flex;flex-direction:column;gap:14px}
+.app .howsec .how3{display:flex;flex-direction:column;gap:20px;margin:0;padding:22px 20px;border-radius:var(--r-card);background:var(--bg2);list-style:none}
+.app .howsec .how3 li{display:flex;gap:16px;font-size:14.5px;line-height:1.6;color:var(--ink2);padding:0;border:0}
+.app .howsec .how3 li b{display:block;font-size:16px;color:var(--ink);margin-bottom:2px}
+.app .howsec .how3 i{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--accent);color:var(--on-accent);font-style:normal;font-weight:650}
+.app .cats .catlist{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.app .cats{display:block;margin:0 0 20px}
+.app .cats .cat{display:grid;place-items:center;min-height:46px;padding:0 6px;border:0;border-radius:14px;background:var(--bg2);font-size:14.5px;text-align:center}
+.app .cats .cat.all{margin-top:10px;color:var(--accent-ink);font-weight:600}
+.app .feedhead .tools{display:none}
+.app .previewnote{border-radius:16px;padding:16px 18px;gap:12px;font-size:15px;line-height:1.55}
+.app main>.previewnote:last-child{margin:26px 0 6px}
+.app .feed{gap:14px}
+
+/* ---------- 代购 ---------- */
+.app .agask{padding:20px;border-radius:24px}
+.app #agentspage .wmapbox{margin:22px 0 6px}
+.app .ag,.app .agcard{padding:18px;border-radius:var(--r-card)}
+
+/* ---------- 订单 ---------- */
+.addrfold .addrbar{display:none}
+.app .addrbar{padding:18px;border-radius:var(--r-card);background:var(--bg2);margin-bottom:20px}
+.app .oside{display:none}
+.app .opage .subnav.static .in{display:flex;flex-wrap:wrap;gap:10px;overflow:visible;border:0;padding:0}
+.app .subnav.static{margin-inline:0;padding-inline:0}
+.app .opage .subnav.static{border:0;margin:0 0 18px;position:static;background:none}
+.app .opage .subnav.static a{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 15px;border-radius:var(--r-pill);background:var(--bg2);font-size:14.5px;color:var(--ink2);border:0}
+.app .opage .subnav.static a::after{display:none}
+.app .opage .subnav.static a.on{background:var(--accent);color:var(--on-accent);font-weight:600}
+.app .optabs{margin:0 0 18px;border:0}
+.app .optabs .in{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:14px;background:var(--bg2);border:0}
+.app .optabs a{display:grid;place-items:center;height:42px;border-radius:11px;font-size:15.5px;color:var(--ink2);padding:0;margin:0}
+.app .optabs a::after{display:none}
+.app .optabs a.on{background:var(--bg);color:var(--ink);font-weight:600;box-shadow:var(--shadow-s)}
+.app .olist{gap:16px}.app .ocard{border-radius:20px;padding:20px 18px}
+
+/* ---------- 做代购：两条可展开 ---------- */
+.fh{display:flex;align-items:center;justify-content:space-between;min-height:60px;margin:0!important;padding:0 18px;border-radius:var(--r-card);background:var(--bg2);font-size:16.5px!important;cursor:pointer}
+.fh .ic{transition:transform .2s;transform:rotate(90deg);color:var(--ink3)}.fold .fh .ic{transform:none}
+[dir=rtl] .fold .fh .ic{transform:scaleX(-1)}
+.fold>:not(.fh){display:none!important}
+.app #sagent section.sec{margin:14px 0 0;padding:0;border:0}
+.app #sagent section.sec:not(.fold)>:not(.fh){margin-top:18px}
+.app #sagent .guide.side{display:none}
+
+/* ---------- 上架分步 ---------- */
+.app .steps{display:none}
+.off{display:none!important}
+.whead{margin:0 0 22px}.wbar{height:5px;border-radius:9px;background:var(--bg3);overflow:hidden}.wbar i{display:block;height:100%;border-radius:9px;background:var(--accent-line);transition:width .28s cubic-bezier(.2,.8,.2,1)}
+.wt{display:flex;align-items:baseline;justify-content:space-between;margin-top:14px}.wt b{font-size:21px;font-weight:650}.wt span{color:var(--ink3);font-size:14px}
+.wfoot{position:fixed;inset:auto 0 0;z-index:40;display:flex;gap:12px;padding:12px 20px calc(12px + var(--sab));background:var(--bg);box-shadow:0 -1px 0 var(--line)}
+.wfoot .btn{flex:1;justify-content:center}.wfoot .btn:not(.primary){flex:0 0 34%}
+.wiz body{padding-bottom:calc(96px + var(--sab))}
+.masked .wfoot{z-index:1}
+.app #sellform .field{margin-bottom:24px}
+.app .grid3.split{display:block}
+.app .sell{display:block}
+
+/* ---------- 第一次打开 ---------- */
+.helloseal{display:grid;place-items:center;width:84px;height:84px;margin:6px auto 22px;border-radius:26px;background:var(--accent-soft);color:var(--accent-ink)}
+.helloseal svg{width:48px;height:48px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.hellot{font-size:25px;line-height:1.35;text-align:center;margin:0 0 12px}.app #hello .lead{text-align:center;margin:0 6px 34px;line-height:1.7}
+.hellog{font-size:14px;color:var(--ink3);margin:0 4px 12px}
+.rolecard{display:flex;align-items:center;gap:16px;width:100%;min-height:88px;padding:16px 18px;margin-bottom:12px;border:0;border-radius:20px;background:var(--bg2);text-align:start}
+.rolecard .ri{display:grid;place-items:center;flex:none;width:50px;height:50px;border-radius:16px;background:var(--accent);color:var(--on-accent)}
+.rolecard .rt{flex:1;min-width:0}.rolecard b{display:block;font-size:18px;font-weight:650}.rolecard small{display:block;font-size:14.5px;color:var(--ink2);margin-top:2px;line-height:1.5}
+.rolecard>.ic:last-child{color:var(--ink3)}
+.langkey{display:flex;align-items:center;gap:7px;height:42px;padding:0 14px;border:0;border-radius:var(--r-pill);background:var(--bg2);font-size:14.5px;color:var(--ink2)}
+
+/* ---------- 商品 ---------- */
+.app .gallery{margin:0 calc(-1 * var(--pad)) 20px;width:auto}
+.app .gallery .main{border-radius:0;aspect-ratio:1;max-height:none;width:100%}
+.app .gallery .main img{border-radius:0}
+.app .info h1{font-size:21px;line-height:1.45}
+.app .list-h1,.app #list>.lhead h1{display:none}
+
+.app .agask .ptile{background:var(--bg)}
+/* ---------- 会话 ---------- */
+.app .composer{padding:10px 14px;gap:10px;align-items:flex-end}
+.app .composer .ta{min-height:48px;height:48px;max-height:132px;padding:12px 16px;border-radius:24px;resize:none;field-sizing:content;line-height:1.45}
+.app .composer .btn{min-height:48px;padding-inline:20px}
+.app .cnote{margin:4px 0;font-size:12.5px}
+.app .log{padding:14px 16px}
+.app .crow2{min-height:76px;padding:12px 4px;border-radius:0}
+.app .crow2 .av.lg{width:50px;height:50px}
+.app .crow2 b{font-size:16.5px}.app .crow2 .meta span{font-size:14.5px}
+
+/* ---------- 收拾 ---------- */
+.app .lead,.app .hint,.app .note{text-wrap:pretty}.app #hello .lead,.hellot{text-wrap:balance}
+.app .dg h1{text-wrap:wrap}
+.app .acctup,.app .acctmain>h2,.app .acctnav,.app #nt-kinds~.note{display:none}
+.app .linkbtn{white-space:nowrap;flex:none}
+.app .row .v{min-width:0}
+.app .chips{flex-wrap:wrap;overflow:visible;gap:10px}
+.app .chip{height:38px;padding:0 15px;border:0;background:var(--bg2);font-size:14.5px}
+.app .chip.on{background:var(--accent);color:var(--on-accent);font-weight:600}
+.app .cats .catlist{width:100%;max-width:none;flex:none}
+.app .subnav.static .in{margin:0!important;max-width:none}
+.app #dl{width:100%;justify-content:center}
+.app .out{display:block}
+.app .aside{margin-top:26px}
+.app .sech{display:flex}
+.app .lrow .lr{gap:10px}
+
+.rolecard .ri svg{width:26px;height:26px}.app .hellog{margin-top:0}

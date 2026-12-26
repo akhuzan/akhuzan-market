@@ -6,7 +6,7 @@
       fe: { refGo: 'Bantu promosi' },
       sample: 'Contoh · barang, penjual, pesanan, dan catatan di rantai hanyalah contoh',
       preview: 'Pratinjau. Pembelian dibuka bersama pembaruan Eravon 0.1.6.', enterPreview: 'Buka pratinjau', promoNote: 'Penawaran pembukaan: ajak penjual dan dapatkan 30% pendapatan hakim selama 6 bulan', locked: 'Pembelian belum dibuka',
-      favOn: 'Tersimpan', favOff: 'Dihapus', fav: 'Simpan', close: 'Tutup', copied: 'Tersalin', copy: 'Salin', share: 'Salin tautan', linkCopied: 'Tautan tersalin', top: 'Kembali ke atas', cancel: 'Batal', ok: 'OK', save: 'Simpan', edit: 'Ubah', send: 'Kirim', retry: 'Coba lagi',
+      favOn: 'Tersimpan', favOff: 'Dihapus', fav: 'Simpan', close: 'Tutup', copied: 'Tersalin', copy: 'Salin', share: 'Salin tautan', linkCopied: 'Tautan tersalin', top: 'Kembali ke atas', cancel: 'Batal', inApp: 'Lanjut di aplikasi', ok: 'OK', save: 'Simpan', edit: 'Ubah', send: 'Kirim', retry: 'Coba lagi',
       netErr: 'Server tidak dapat dihubungi. Coba lagi nanti.', loadErr: 'Katalog tidak dapat dibaca. Muat ulang halaman.',
       promptKey: 'Instruksi AI', refund: 'Alamat pengembalian dana', refundPh: '0x… (opsional)', addrErr: 'Alamat tidak valid. Tulis 0x diikuti 40 karakter heksadesimal.',
       phases: n => `${n} tahap`, priceFrom: 'USDC ke atas', left: n => `Sisa ${n}`, soldOut: 'Habis',

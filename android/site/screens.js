@@ -1,0 +1,115 @@
+/* 应用里的第四段：几页照手机重排。只动摆法与分步，内容、读数与动作都是网站那一份。 */
+(function () {
+  'use strict';
+  const X = window.AMX, A = window.AM, { N, T, abs, tab } = X, P = X.post, { $, $$, el, icon, S, store, toast, sheetOf, LANG, PAGE, ZONE } = A, main = $('main');
+  const row = (k, v, href, f, ic) => el(href ? 'a' : 'button', Object.assign({ class: 'mrow' }, href ? { href } : { type: 'button', onclick: f }), ic ? icon(ic, 22) : null, el('span', { class: 'k' }, k), v ? el('span', { class: 'v' }, v) : null, icon('right', 16));
+
+  /* ---------- 买、卖、推广：一处切换 ---------- */
+  const roles = cur => el('div', { class: 'roles', role: 'group', 'aria-label': T.role.t }, [['buyer', T.role.buy], ['seller', T.role.sell], ['promote', T.role.promote]].map(([k, t]) => el('button', { type: 'button', class: k === cur ? 'on' : '', 'aria-pressed': k === cur, onclick: () => { if (k === cur) return; k === 'promote' ? N.open(abs('promote.html')) : N.role(k); } }, t)));
+  const more = () => el('div', { class: 'mlist' }, row(T.about.t, null, 'about.html', null, 'shield'));
+
+  if (PAGE === 'me' && tab) { $('#me').before(roles('buyer')); $('#me').after(more()); }
+  if (PAGE === 'sshop') { $('#sshop').before(roles('seller')); $('#sshop').after(more()); }
+  /* 标题右边放得下的动作搬上去：上架、接单开关 */
+  P.watch(main, () => { const h = $('.pagehead.flat', main); if (!h) return; const k = [...h.children].filter(n => n.tagName !== 'H1'); if (k.length) P.acts.replaceChildren(...k); h.classList.add('bare'); });
+
+  /* 卖家地址绑好了、又只有一个：商品与订单两页不再重复说，在「店铺」里管 */
+  if (['seller', 'sorders'].includes(PAGE)) P.watch(main, () => { const b = $('#seller .bindrow'), k = $$('#seller .addrs .addr'); const ok = b && b.textContent.includes(S.stLive); if (b) b.classList.toggle('off', ok); const a = $('#seller .addrbar'); if (a) a.classList.toggle('off', ok && k.length === 1 && !$('input', a)); });
+
+  /* ---------- 首页：先说能做什么、直接开始，再选国家，再看代购与商品 ---------- */
+  if (PAGE === 'feed') P.watch($('#dg'), () => {
+    const w = $('#whereto'), how = $('#dg .how3'); if (!w || w.dataset.m) return; w.dataset.m = '1';
+    /* 中文标题在逗号处断行，不把一个词劈开 */
+    const h = $('#dg h1'); if (h && LANG === 'zh' && h.textContent.includes('，')) { const [a, b] = h.textContent.split('，'); h.replaceChildren(a + '，', el('br'), b); }
+    $('#dg').after(w); if (how) { const s = el('section', { class: 'howsec' }, el('div', { class: 'sech' }, el('h2', {}, T.howT)), how); $('#agentsec').after(s); }
+    const n = $('#promonote'); if (n) main.append(n);
+  });
+
+  /* ---------- 订单：买家地址平时不用改，收在右上角 ---------- */
+  if (PAGE === 'orders') {
+    const root = document.documentElement; root.classList.toggle('addrfold', store.get('buyers', []).length > 0);
+    P.acts.append(P.headKey('plus', T.orders.find, () => { root.classList.toggle('addrfold'); scrollTo({ top: 0, behavior: 'smooth' }); }));
+  }
+
+  /* ---------- 做代购：通过之后，声明与运费表收成两条，点开再改 ---------- */
+  if (PAGE === 'sagent') {
+    const open = {};
+    P.watch($('#sagent'), () => {
+      const pg = $('.agpage > div'); if (!pg) return; const secs = [...pg.children].filter(n => n.matches('section.sec') && ($('h2', n) || {}).textContent !== S.ag.reqsT && !$('.lrow.rq', n)), done = !!$('#ag-scope-now');
+      secs.forEach((s, i) => { if (s.dataset.f != null) return; s.dataset.f = i; const h = $('h2', s); if (!h) return; s.classList.toggle('fold', done && !open[i]); if (!done) return; h.classList.add('fh'); h.append(icon('right', 18)); h.onclick = () => { open[i] = !open[i]; s.classList.toggle('fold', !open[i]); N.keep(Object.values(open).some(Boolean)); if (open[i]) P.later(() => h.scrollIntoView({ behavior: 'smooth', block: 'start' })); }; });
+    });
+  }
+
+  /* ---------- 上架：一屏一件事 ---------- */
+  if (PAGE === 'sell') P.watch(main, () => {
+    const f = $('#sellform'); if (!f || f.dataset.w || !$('.netck,.nets label,#f-nets input', f)) return; f.dataset.w = '1'; N.keep(true);
+    const of = q => { const n = $(q, f); return n && (n.closest('.field') || n); }, put = (i, ...qs) => qs.forEach(q => { const n = typeof q === 'string' ? of(q) : q; if (n) n.dataset.step = i; });
+    const kids = [...f.children], g3 = $('.grid3', f), g2 = $('.grid2', f);
+    kids.forEach(k => { k.dataset.step = '4'; });
+    put(0, '#fw-how', '#f-img', '#f-name', '#f-cat', '#f-source'); const src = $('#f-source'); if (src) src.dataset.step = 0;
+    put(1, '#f-price', $('#f-varslot') || $('[id^=gopt]', f), '#f-from', '#fw-from', $('#f-freightslot')); put(2, '#f-desc', '#fw-del', '#f-digslot'); put(3, '#f-dd', '#f-cd', '#f-open', '#f-phased', '#tiers', '#f-termslot');
+    if (g3) g3.dataset.step = '1 3'; if (g2) g2.dataset.step = 4; if (g3) g3.classList.add('split');
+    /* 网站在表里插进来的几块没有编号：跟着它前面那一块走 */
+    let last = '0'; kids.forEach(k => { if (k.dataset.step === '4' && !k.matches('.grid2,.out,.pkgout,#pubwatch,.gnotice') && !$('#f-nets', k)) k.dataset.step = last.split(' ')[0]; else last = k.dataset.step; });
+    const n = T.step.sell.length, head = el('div', { class: 'whead' }, el('div', { class: 'wbar' }, el('i')), el('div', { class: 'wt' }, el('b'), el('span'))), prev = el('button', { type: 'button', class: 'btn lg', onclick: () => w.go(w.at - 1) }, T.step.prev), next = el('button', { type: 'button', class: 'btn primary lg', onclick: () => w.go(w.at + 1) }, T.step.next), foot = el('div', { class: 'wfoot' }, prev, next);
+    f.before(head); document.body.append(foot); document.documentElement.classList.add('wiz');
+    const w = { at: 0, go(i, quiet) { i = Math.max(0, Math.min(n - 1, i)); const fwd = i >= w.at; w.at = i; for (const e of $$('[data-step]', f)) e.classList.toggle('off', !e.dataset.step.split(' ').includes(String(i))); $('.wbar i', head).style.width = (i + 1) / n * 100 + '%'; $('.wt b', head).textContent = T.step.sell[i]; $('.wt span', head).textContent = T.step.of(i + 1, n); prev.hidden = !i; next.hidden = i === n - 1; const as = $('.sell .aside'); if (as) as.classList.toggle('off', i !== n - 1); if (!quiet) { scrollTo(0, 0); f.animate([{ opacity: .3, transform: `translateX(${(fwd ? 1 : -1) * (LANG === 'ar' ? -1 : 1) * 26}px)` }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.2,.8,.2,1)' }); } P.held(); } };
+    P.wizard = w; w.go(0, true);
+    /* 核对时发现哪一格没填好，翻到那一步 */
+    new MutationObserver(() => { const e = $('.err.on', f), s = e && e.closest('[data-step]'); if (!s) return; let k = s, i = NaN; while (k && k !== f) { if (k.dataset.step && !k.dataset.step.includes(' ')) { i = +k.dataset.step; break; } k = k.parentElement; } if (!isNaN(i) && i !== w.at) { w.go(i); P.later(() => e.scrollIntoView({ block: 'center' })); } }).observe(f, { subtree: true, attributes: true, attributeFilter: ['class'] });
+  });
+  if (PAGE === 'request') document.addEventListener('input', () => N.keep(true), { once: true });
+
+  /* 从别的应用分享进来：文字里有链接的认出来，没有的当作描述；图片直接放进第一件 */
+  if (PAGE === 'request' && /shared=/.test(location.search)) (async () => {
+    let d; try { d = JSON.parse(N.shared()); } catch (e) { return; } history.replaceState(null, '', location.pathname); if (!d.text && !d.images.length) return;
+    const link = A.findLink(d.text || ''), p = link && A.platformOfUrl(link), files = d.images.map((x, i) => new File([Uint8Array.from(atob(x.data), c => c.charCodeAt(0))], `s${i}.jpg`, { type: x.mime }));
+    A.draft.set('req', { links: [Object.assign({ spec: link ? '' : (d.text || '').trim().slice(0, 200) }, link ? { link, platform: p ? p.id : 'other' } : {})], country: A.pl.place.get() || undefined });
+    if (files.length) X.sharedFiles = files; location.reload(); try { sessionStorage.setItem('am.sharedPics', JSON.stringify(d.images)); } catch (e) { }
+  })();
+  if (PAGE === 'request') { let l = null; try { l = JSON.parse(sessionStorage.getItem('am.sharedPics') || 'null'); } catch (e) { } if (l) { sessionStorage.removeItem('am.sharedPics'); let done = false; P.watch(main, () => { const i = $('.reqitem input[type=file]'); if (!i || done) return; done = true; const t = new DataTransfer(); l.forEach((x, k) => t.items.add(new File([Uint8Array.from(atob(x.data), c => c.charCodeAt(0))], `s${k}.jpg`, { type: x.mime }))); i.files = t.files; i.dispatchEvent(new Event('change')); }); } }
+
+  /* ---------- 商品：各链的手续费收成一行，点开才看明细 ---------- */
+  if (PAGE === 'start') { $$('[data-k="agent"],[data-goagent]').forEach(n => n.remove()); const g = $$('.guide[data-k="buyer"] .gstep')[2]; if (g) $('p', g).textContent = T.guideEv; $$('.guide .acts:empty').forEach(n => n.remove()); }
+
+  /* ---------- 通知：手机自己的通知排第一 ---------- */
+  if (PAGE === 'me') P.watch(main, () => {
+    const b = $('#nt-box'); if (!b || b.dataset.m) return; b.dataset.m = '1'; const first = $('#nt-push', b); const old = first && first.closest('.row'), V = T.nt; if (!old) return;
+    const val = el('span', { class: 'v' }), r = el('div', { class: 'row' }, el('span', { class: 'k' }, V.t), val), hint = el('p', { class: 'note' }, V.hint); old.replaceWith(r); b.after(hint);
+    const st = () => JSON.parse(N.notifyState());
+    const paint = () => { const s = st(), on = !!s.device && s.allowed; val.replaceChildren(el('span', { class: on ? '' : 'faint' }, on ? V.on : s.device ? V.denied : V.off), el('button', { type: 'button', class: 'btn sm' + (on ? '' : ' primary'), id: 'nt-app', onclick: () => on ? turnOff() : (X.notified = ok => { if (ok) turnOn(); else paint(); }, N.notifyAsk()) }, on ? V.turnOff : s.device ? V.set : V.turnOn)); };
+    const turnOn = async () => { try { const s = st(); const x = await A.api('POST', '/me/app', Object.assign({ lang: LANG }, s.device ? { was: s.device } : {})); N.notifyOn(x.device); } catch (e) { toast(S.netErr); } setTimeout(paint, 60); };
+    const turnOff = async () => { const s = st(); try { await A.api('DELETE', '/me/app', { device: s.device }); } catch (e) { return toast(S.netErr); } N.notifyOff(); setTimeout(paint, 60); };
+    X.notified = ok => { if (ok && st().device) paint(); }; paint();
+  });
+
+  /* ---------- 帮助与关于 ---------- */
+  if (PAGE === 'about') {
+    const B = T.about, K = A.pl.APK, host = $('#about'), sell = N.role() === 'seller', group = (t, ...rows) => el('section', { class: 'mgroup' }, el('h2', {}, t), el('div', { class: 'mlist' }, rows));
+    const ver = el('span', { class: 'v' }), up = el('button', { type: 'button', class: 'mrow', onclick: () => check(true) }, el('span', { class: 'k' }, B.check), ver, icon('right', 16)); let fresh = null;
+    async function check(say) { ver.textContent = ''; try { const r = await (await fetch('/app/latest.json', { cache: 'no-store' })).json(); fresh = r.code > N.code() ? r : null; } catch (e) { if (say) toast(S.netErr); return; } ver.textContent = fresh ? B.fresh(fresh.name) : B.newest; ver.classList.toggle('hot', !!fresh); if (fresh && say) update(fresh); }
+    host.replaceChildren(
+      group(B.help, sell ? null : row(B.guideB, null, 'start.html'), sell ? row(B.guideS, null, 'seller-start.html') : null, row(B.faq, null, sell ? 'seller-start.html#faq' : 'start.html#faq')),
+      group(B.rules, row(B.covenant, null, A.GUILD_SITE + 'covenant.html'), row(B.fees, null, 'fees.html'), row(B.rulings, null, 'rulings.html'), row(B.legal, null, 'legal.html'), row(B.data, null, 'data.html')),
+      group(B.app, row(B.lang, { zh: '简体中文', en: 'English', es: 'Español', ar: 'العربية', fr: 'Français', id: 'Bahasa Indonesia' }[LANG], null, langSheet), el('button', { type: 'button', class: 'mrow', onclick: () => N.hasEravon() ? N.eravon('eravon://') : X.installSheet(null) }, el('span', { class: 'k' }, B.eravon), el('span', { class: 'v' }, N.hasEravon() ? B.installed : B.install), icon('right', 16)), up, row(B.market, 'akhuzanmarket.xyz', 'https://akhuzanmarket.xyz/?web=1', null)),
+      el('p', { class: 'aver' }, `${A.BRAND} ${B.ver(N.version())}`));
+    host.addEventListener('click', e => { const a = e.target.closest('a[href^="https://akhuzanmarket.xyz"]'); if (a) { e.preventDefault(); e.stopPropagation(); N.outside(a.href); } }, true);
+    check(false);
+  }
+  function langSheet() { const sh = sheetOf(T.about.lang, el('div', { class: 'optlist' }, [['zh', '简体中文'], ['en', 'English'], ['es', 'Español'], ['ar', 'العربية'], ['fr', 'Français'], ['id', 'Bahasa Indonesia']].map(([k, t]) => el('button', { type: 'button', class: 'opt', lang: k, onclick: () => { if (k === LANG) return sh.close(); store.set('lang', k); N.language(k); } }, el('b', {}, t), k === LANG ? icon('check', 20) : null)))); }
+  /* 本应用的新版：与装 Eravon 同一条路 */
+  function update(r) {
+    const V = T.ev, say = el('p', { class: 'instate', role: 'status' }), bar = el('i'), box = el('div', {}, el('p', { class: 'lead' }, T.about.fresh(r.name)), el('div', { class: 'inbar', hidden: true }, bar), say), mb = n => Math.max(1, Math.round(n / 1048576));
+    const go = el('button', { type: 'button', class: 'btn primary lg copy', onclick: () => { N.install('self', r.url, r.sha256, String(r.size)); look(); } }, V.get(mb(r.size))), sh = sheetOf(T.updT, box, go);
+    function look() { if (!sh.mask.isConnected) return; const s = JSON.parse(N.installState('self')), busy = s.s === 'get'; $('.inbar', box).hidden = !busy; if (busy) bar.style.width = Math.min(100, s.got / (s.size || 1) * 100) + '%'; say.textContent = busy ? V.dl(mb(s.got), mb(r.size)) : ({ ok: V.chk, allow: V.allow, ask: V.ask, net: V.net, bad: V.bad, no: V.no })[s.s] || ''; go.disabled = busy; if (['net', 'allow', 'no', 'ask'].includes(s.s)) go.textContent = V.again; setTimeout(look, 400); }
+  }
+
+  /* ---------- 第一次打开：选要做什么 ---------- */
+  if (PAGE === 'hello') {
+    const card = (k, ic, t, s) => el('button', { type: 'button', class: 'rolecard', onclick: () => N.met(k) }, el('span', { class: 'ri' }, icon(ic, 26)), el('span', { class: 'rt' }, el('b', {}, t), el('small', {}, s)), icon('right', 18));
+    P.title.textContent = ''; const back = $('.aback'); if (back) back.remove(); P.acts.replaceChildren(el('button', { type: 'button', class: 'langkey', onclick: langSheet }, icon('globe', 18), { zh: '中文', en: 'English', es: 'Español', ar: 'العربية', fr: 'Français', id: 'Indonesia' }[LANG]));
+    $('#hello').replaceChildren(el('div', { class: 'helloseal', html: '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M27.83 22.29A13.4 13.4 0 0 1 19.01 29.06M12.99 29.06A13.4 13.4 0 0 1 4.17 22.29M2.94 12.99A13.4 13.4 0 0 1 12.99 2.94M19.01 2.94A13.4 13.4 0 0 1 29.06 12.99M2.6 18.2L10.6 15L16 8.6L21.4 15L29.4 18.2"/></svg>' }),
+      el('h2', { class: 'hellot' }, T.hello.t), el('p', { class: 'lead' }, T.hello.s), el('p', { class: 'hellog' }, T.hello.go),
+      card('buyer', 'bag', T.role.buy, T.role.buyS), card('seller', 'shop', T.role.sell, T.role.sellS), card('promote', 'link', T.role.promote, T.role.promoteS));
+  }
+})();

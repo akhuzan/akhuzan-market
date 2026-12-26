@@ -1,0 +1,7 @@
+/target
+/.gradle
+/.kotlin
+/local.properties
+*.apk
+*.keystore
+*.jks

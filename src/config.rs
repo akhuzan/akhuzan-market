@@ -41,6 +41,8 @@ struct Raw {
     #[serde(default)]
     preview_url: String,
     #[serde(default)]
+    app_certs: Vec<String>,
+    #[serde(default)]
     guild: Option<RawGuild>,
     /// `[chains.<key>]` tables, kept in file order: the order is the market's chain preference.
     #[serde(default)]
@@ -403,6 +405,8 @@ pub struct Config {
     pub eravon_open: bool,
     /// Where the sample edition of the site runs; the preview notice links to it. Empty: no link.
     pub preview_url: String,
+    /// SHA-256 fingerprints of the certificates the Android app is signed with (`AA:BB:…`).
+    pub app_certs: Vec<String>,
     pub guild: Guild,
     /// In preference order (the order of the config file).
     pub chains: Vec<Chain>,
@@ -443,6 +447,7 @@ impl std::fmt::Debug for Config {
             .field("eravon_login", &self.eravon_login)
             .field("eravon_open", &self.eravon_open)
             .field("preview_url", &self.preview_url)
+            .field("app_certs", &self.app_certs)
             .field("guild", &self.guild)
             .field("chains", &self.chains)
             .field("referrers", &self.referrers)
@@ -598,6 +603,14 @@ impl Config {
         if !preview_url.is_empty() && !(preview_url.starts_with("https://") || preview_url.starts_with("http://")) {
             bail!("preview_url is an http or https address");
         }
+        let print = |c: &String| {
+            c.len() == 95
+                && c.split(':')
+                    .all(|p| p.len() == 2 && p.bytes().all(|b| b.is_ascii_digit() || (b'A'..=b'F').contains(&b)))
+        };
+        if !raw.app_certs.iter().all(print) {
+            bail!("app_certs are SHA-256 fingerprints: 32 upper-case hexadecimal pairs with colons between");
+        }
         Ok(Config {
             listen: resolve(&raw.listen)?,
             data_dir: raw.data_dir,
@@ -614,6 +627,7 @@ impl Config {
             eravon_login: raw.eravon_login,
             eravon_open: raw.eravon_open,
             preview_url,
+            app_certs: raw.app_certs,
             guild,
             chains,
             referrers,

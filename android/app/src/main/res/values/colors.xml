@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 与网站 style.css 的同名颜色一致 -->
+<resources>
+    <color name="bg">#FFFFFF</color>
+    <color name="card">#FFFFFF</color>
+    <color name="ink">#24282B</color>
+    <color name="ink2">#5F666B</color>
+    <color name="ink3">#8F969A</color>
+    <color name="line">#EBEEED</color>
+    <color name="accent">#DCEFE5</color>
+    <color name="accent_ink">#2C6A53</color>
+    <color name="red">#C8485C</color>
+    <color name="ic_launcher_background">#EEF7F2</color>
+</resources>

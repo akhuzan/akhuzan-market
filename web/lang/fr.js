@@ -6,7 +6,7 @@
       fe: { refGo: 'Aider à promouvoir' },
       sample: 'Exemple · les articles, vendeurs, commandes et données de la chaîne sont fictifs',
       preview: 'Aperçu. Les achats ouvriront avec la mise à jour 0.1.6 d’Eravon.', enterPreview: 'Ouvrir l’aperçu', promoNote: 'Offre de lancement : amenez un vendeur et recevez 30 % des revenus du juge pendant 6 mois', locked: 'Achats pas encore ouverts',
-      favOn: 'Enregistré', favOff: 'Retiré', fav: 'Enregistrer', close: 'Fermer', copied: 'Copié', copy: 'Copier', share: 'Copier le lien', linkCopied: 'Lien copié', top: 'Haut de page', cancel: 'Annuler', ok: 'OK', save: 'Enregistrer', edit: 'Modifier', send: 'Envoyer', retry: 'Réessayer',
+      favOn: 'Enregistré', favOff: 'Retiré', fav: 'Enregistrer', close: 'Fermer', copied: 'Copié', copy: 'Copier', share: 'Copier le lien', linkCopied: 'Lien copié', top: 'Haut de page', cancel: 'Annuler', inApp: 'Continuer dans l’application', ok: 'OK', save: 'Enregistrer', edit: 'Modifier', send: 'Envoyer', retry: 'Réessayer',
       netErr: 'Serveur injoignable. Réessayez plus tard.', loadErr: 'Catalogue illisible. Actualisez la page.',
       promptKey: 'Consigne pour IA', refund: 'Adresse de remboursement', refundPh: '0x… (facultatif)', addrErr: 'Adresse invalide. Saisissez 0x suivi de 40 caractères hexadécimaux.',
       phases: n => s(n, 'étape', 'étapes'), priceFrom: 'USDC et plus', left: n => n === 1 ? 'Plus que 1' : `Plus que ${n}`, soldOut: 'Épuisé',
