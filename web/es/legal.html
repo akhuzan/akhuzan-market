@@ -38,7 +38,7 @@
 <li><b>Recibos de pago:</b> tras el pago, el sitio pasa el recibo de Eravon al vendedor, que lo necesita para abrir el pedido. Contiene la dirección del comprador y la de reembolso; se guarda cifrado, solo lo ve la tienda a la que pagaste y se borra al abrirse el pedido, al cancelarse o al vencer el plazo.</li>
 <li>Las direcciones de entrega no pasan por este sitio: después de pagar, envías la tuya cifrada al vendedor en los mensajes del pedido en Eravon.</li>
 <li>El servidor no guarda las direcciones IP. El sitio funciona a través de Cloudflare, que procesa los datos de conexión.</li>
-<li>Los avisos pasan por terceros: los del navegador, por el servicio de su fabricante, cifrados para que no pueda leerlos; los de Telegram, por Telegram, que ve la frase y la dirección de la página. Un aviso dice qué pasó y dónde verlo, nunca el texto de un mensaje, un importe ni una dirección.</li>
+<li>Los avisos pasan por terceros: los del navegador, por el servicio de su fabricante, cifrados para que no pueda leerlos; los de Telegram, por Telegram, que ve la frase y la dirección de la página. Un aviso dice qué pasó y dónde verlo, nunca el texto de un mensaje, un importe ni una dirección. La app de Android recoge sus avisos por sí misma, sin terceros; el servidor solo guarda un hash del identificador de ese dispositivo y su idioma, y los borra cuando desactivas los avisos.</li>
 <li>Los pedidos, las direcciones de las partes y los importes son públicos en cadena. Mostrar pedidos por dirección es leer datos públicos.</li>
 <li>Puedes borrar la cuenta en «Yo › Perfil»: el perfil, la imagen y la sesión se quitan del servidor al momento y las cachés sueltan la imagen en un día; las consultas ya enviadas quedan en poder de la otra parte.</li>
 </ul>
