@@ -206,7 +206,7 @@
 
   /* ---------- 人民币折美元：以太坊上 Chainlink 的 CNY/USD，经服务器读。读不到就只写人民币 ---------- */
   let rate = null;
-  const rateP = () => fetch(A.ROOT + 'api/chains/live', { cache: 'no-store' }).then(r => r.json()).then(r => { const c = r.chains.find(x => x.cnyUsd); rate = c ? Number(c.cnyUsd) : null; return rate; }, () => null);
+  const rateP = () => fetch(A.ROOT + 'api/chains/live', { cache: 'no-store' }).then(r => r.json()).then(r => { const c = r.chains.find(x => x.cnyUsd); rate = c ? Number(c.cnyUsd) : null; return rate; }).catch(() => null);
 
   /* ---------- 安卓：装 Eravon 与付款的衔接 ----------
      点付款时先照常拉起应用。没装的手机上浏览器什么也不做，所以等一会儿：页面还在前台，就打开安装说明；

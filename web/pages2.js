@@ -1560,7 +1560,7 @@
   /* ---------- 判决记录：判官对本站订单作出的每一份裁决，附链上锚定；判决书全文在行会的站上 ---------- */
   async function pageRulings() {
     const box = $('#rulings');
-    let d; try { await A.loadCatalog(); d = await (await fetch(ROOT + 'data/rulings.json', { cache: 'no-cache' })).json(); } catch (e) { return fail(box); }
+    let d; try { await A.loadCatalog(); const r = await fetch(ROOT + 'data/rulings.json', { cache: 'no-cache' }); if (!r.ok) throw r; d = await r.json(); } catch (e) { return fail(box); }
     const guild = /^https:\/\//.test(d.guild || '') ? d.guild : null;
     box.replaceChildren(
       el('div', { class: 'pagehead' }, el('h1', {}, S.rulT)),
