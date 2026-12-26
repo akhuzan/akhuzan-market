@@ -2638,5 +2638,6 @@ async fn the_phone_app_fetches_its_reminders() {
 
     let (st, v) = srv.get("/.well-known/assetlinks.json", None).await;
     assert_eq!((st, v[0]["target"]["package_name"].as_str()), (200, Some("xyz.akhuzanmarket.app")));
+    assert_eq!(srv.get("/api/config", None).await.1["app"], true);
     assert_eq!(start().await.get("/.well-known/assetlinks.json", None).await.0, 404);
 }

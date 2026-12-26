@@ -28,7 +28,7 @@ AKHUZAN_KEYSTORE=<钥库> AKHUZAN_KEYSTORE_PASS=<口令> gradle assembleRelease 
 1. 编出正式包，放到网站上（例如 `web/app/`），算出它的 SHA-256。
 2. 写 `web/app/latest.json`，应用在「帮助与关于」里据它提示更新，并在安装前核对：
    `{"code": 2, "name": "0.1.1", "url": "https://…/akhuzan-market-0.1.1.apk", "sha256": "…", "size": 2419411}`
-3. 第一次发版时，把发版钥证书的 SHA-256 指纹写进服务器配置 `app_certs`（`["AA:BB:…"]`），网站就会给出 `/.well-known/assetlinks.json`，Eravon 签完名、付完款会直接回到应用。没配时先开在浏览器里，页面上有一枚「在应用中继续」。
+3. 第一次发版时，把发版钥证书的 SHA-256 指纹写进服务器配置 `app_certs`（`["AA:BB:…"]`），网站就会给出 `/.well-known/assetlinks.json`，网页上那枚「在应用中继续」也随之出现，Eravon 签完名、付完款会直接回到应用。没配时先开在浏览器里，页面上有一枚「在应用中继续」。
 
 ## 调试与检查
 

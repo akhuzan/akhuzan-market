@@ -199,6 +199,7 @@ python3 tools/e2e-fork.py --keep --no-revoke && node tools/e2e-publish-ui.mjs --
 node tools/e2e-login-ui.mjs      # 本站账号的登录（对着一台在跑的服务器）
 node tools/e2e-goods-ui.mjs      # 自有商品：规格与运费、商品包、改价、单独报价、物流进度、数字商品（同上）
 node tools/ui-tidy.mjs           # 每一页在桌面与手机宽度、各种语言各查一遍毛边：切字、不齐、重叠、出界
+node tools/ui-tidy-sample.mjs <样张站网址> zh,en,es,ar,fr,id 360,390,768,1280  # 同上，查有商品的商品页、店铺页与名单
 node tools/e2e-buying-ui.mjs     # 代购：逐件的请求单、报价、进度、合箱与运费单（自己起一条模拟链与服务器；要 cast）
 node tools/e2e-world-ui.mjs      # 任何国家的买家：选国家、登记等候、没有链接的请求、到手总价、安卓装 Eravon、六种语言（同上）
 node tools/world-map.mjs <countries-50m.json>   # 重做 web/world.json（数据取自 world-atlas 2.0.2，ISC 许可）

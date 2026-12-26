@@ -299,21 +299,10 @@ html.app main.wrap>*,html.app.ready main.wrap>:not(.buybar){animation:none}
 .app .netck{height:auto;min-height:42px;padding-block:8px;line-height:1.4}
 .app .subtiles{grid-template-columns:repeat(3,minmax(0,1fr))}.app .subtile b{max-width:100%;overflow-wrap:break-word;hyphens:auto}
 
-/* ---------- 商品页：几种文字比中文长 ---------- */
-/* 退款档位：西、法、印尼文的「退多少」写在条的上面，别的照旧在左边 */
-.app:is(:lang(es),:lang(fr),:lang(id)) .tier{grid-template-columns:minmax(0,1fr);gap:5px}.app:is(:lang(es),:lang(fr),:lang(id)) .tier .pct{text-align:start}
-.app:is(:lang(es),:lang(fr),:lang(id)) .tiers{gap:14px}
-/* 店铺一行：名字放得下才同一行，放不下时两枚键排到下一行 */
-.app .seller{flex-wrap:wrap;row-gap:12px}.app .seller .sl{flex:1 1 150px;min-width:min(150px,100%)}
-.app .buybar .pk.lg{height:52px}.app .buybar .pk.icon-only{width:52px}
+/* ---------- 商品页：别的随网站，这里只管手机上要大一些的 ---------- */
+.app:is(:lang(es),:lang(fr),:lang(id)) .tiers{row-gap:14px}
+.app .buybar .btn.lg{height:auto;min-height:52px;padding:4px 14px;line-height:1.25}.app .buybar .pk.lg{height:52px}.app .buybar .pk.icon-only{width:52px}
 /* 名称那一格至少容得下最长的一个词 */
 .app .row .k{min-width:min-content}
 .app .gline .pick{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.app .gline .picker{flex:1;min-width:0;max-width:none;width:100%}
 .app .cfee{flex-wrap:wrap}
-/* 付款键的字长时折两行，不顶出键外 */
-.app .buybar .btn.lg{height:auto;min-height:52px;padding:4px 14px;white-space:normal;line-height:1.25;text-align:center;text-wrap:balance}
-/* 店铺的四个数：名称可折行 */
-.app .sh-stats{grid-template-columns:repeat(4,minmax(0,1fr))}.app .sh-stats div{padding-inline:6px}.app .sh-stats span{white-space:normal;text-align:center;line-height:1.3;overflow-wrap:anywhere}
-/* 商品卡：左上角的标签放不下平台名时只留前半；网络与余量一行写不下就折行，余量不被切掉 */
-.app .card .asr{inset-inline-start:8px;top:8px;max-width:calc(100% - 16px);flex-wrap:wrap;row-gap:12px;align-content:flex-start;line-height:24px;overflow:hidden}
-.app .card .terms{white-space:normal;overflow:visible}.app .card .lim{white-space:nowrap}

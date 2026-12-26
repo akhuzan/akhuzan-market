@@ -385,7 +385,7 @@ back:<回跳地址原文字节的 SHA-256，小写十六进制>
 
 **外部钱包。** 应用里没有注入的钱包。登录时应用现造一把 32 字节的一次性密钥，请钱包在自己的浏览器里打开 `wallet.html?k=<密钥>&l=<语言>`。那一页连接钱包、取登录文字（§5.1）、请人签名，把 `{a, n, g}`（地址、一次性码、签名）用这把密钥以 AES-256-GCM 加密，从 `akhuzanmarket://open/<路径>/signin.html?wallet=1&s=<密钥 SHA-256 的前 32 位十六进制>&e=<nonce 与密文的 base64url>` 送回应用，由应用解开后登录。别的应用登记了同一个地址头也读不出签名，别人做的回跳应用也解不开。绑定地址分两次：先 `op=who` 问是哪个地址，再带 `a` 与 `m`（`/api/proofs/wallet` 的文字）来签；`m` 不是本站那种开头的不签。
 
-**回到应用。** 配置了 `app_certs`（安装包证书的 SHA-256 指纹）时，网站给出 `/.well-known/assetlinks.json`，安卓据它把本站的链接直接交给应用。没认上的手机会先开在浏览器里：`signin.html`、`proven.html` 与 `paid.html` 认不出是自己发起的那一次时，给一枚「在应用中继续」，把整条地址原样带回应用。
+**回到应用。** 配置了 `app_certs`（安装包证书的 SHA-256 指纹）时，网站给出 `/.well-known/assetlinks.json`，安卓据它把本站的链接直接交给应用。没认上的手机会先开在浏览器里：`signin.html`、`proven.html` 与 `paid.html` 认不出是自己发起的那一次时，给一枚「在应用中继续」，把整条地址原样带回应用；没有配置 `app_certs`（应用还没发布）时不给，`GET /api/config` 的 `app` 说的就是这一项。
 
 **新版。** 应用读 `/app/latest.json` `{code, name, url, sha256, size}`，`code` 比自己大就提示更新；安装包核对过 SHA-256 才交给系统安装。
 
@@ -657,7 +657,7 @@ JSON 进出。出错：HTTP 状态码加 `{"error":{"code":"E_…","message":"�
 | 方法与路径 | 登录 | 说明 |
 |---|---|---|
 | `GET /api/health` | | `{ok, version, chains:{<链号>:{head, latest, behind, tip}}}`；`head` 是已沉下去并入库的块，`tip` 是链头层读到的最新块（关着或尚未读到时为 `null`） |
-| `GET /api/config` | | `{siteOrigin, sample, trading, buyerProofs, eravonLogin, eravonOpen, eravonUpdate, previewUrl, transcriptSigner, rpc:{<链号>:[网址…]}}`；`rpc` 是供浏览器直接读链的公共节点；`transcriptSigner` 是会话记录的签名地址（§5.3）；`trading` 为 `false` 时本站是预览版（见下）；`buyerProofs` 为 `true` 时可以在 Eravon 中证明买家地址（第七节）；`eravonLogin` 为 `true` 时可以用 Eravon 登录（§5.1）|
+| `GET /api/config` | | `{siteOrigin, sample, trading, buyerProofs, eravonLogin, eravonOpen, eravonUpdate, app, previewUrl, transcriptSigner, rpc:{<链号>:[网址…]}}`；`rpc` 是供浏览器直接读链的公共节点；`transcriptSigner` 是会话记录的签名地址（§5.3）；`trading` 为 `false` 时本站是预览版（见下）；`buyerProofs` 为 `true` 时可以在 Eravon 中证明买家地址（第七节）；`eravonLogin` 为 `true` 时可以用 Eravon 登录（§5.1）|
 | `GET /api/chains/live` | | 各链此刻的读数：各步的费用、出块间隔（5.11）|
 | `POST /api/rank` `{ids?, mode?, query?, lang?}` | 可带 | `{now, day, ids}`：商品的次序（5.12，`spec/rank.md`）|
 | `POST /api/rank/similar` `{id, ids?, n?, lang?}` | 可带 | `{now, day, ids}`：相似商品 |
