@@ -2002,7 +2002,8 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 .regionf{display:grid;gap:8px}
 .regionf .lb{font-size:13px;color:var(--ink2)}
 .regionf .hint{margin:0}
-.gduty{margin-top:4px;justify-content:space-between;width:100%}
-.farhint{margin-top:-6px}
+.gduty{margin-top:8px;justify-content:flex-end;width:100%}
+.gfreight .gduty[hidden]{display:none}
+.farhint{margin:-8px 0 22px}
 /* 手机页头留给搜索；所在地在首页与「我的」里改 */
 @media (max-width:760px){.top .nav>.placesw{display:none}}

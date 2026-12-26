@@ -93,7 +93,7 @@ try {
 
   step('买家：两张货款单，写明签收后放款、运价与仓储；付款开案');
   await B.go('/messages.html#c=' + conv); await B.until('两张报价卡', `document.querySelectorAll('.quote').length === 2`, 20); await B.has('.crow2 .meta', '已报价'); ok(!(await B.text('.crow2 .meta')).includes('未接'), '先不接、后来报了价：列表写已报价');
-  const card = (await B.text('.quote')).replace(/\s+/g, ' '); const lacks = ['货款单', '海外签收后', '首重 0.5 kg 12 USDC', '自入库起 30 天', '禁寄物品 查看清单', '链上手续费以 ETH 支付'].filter(x => !card.includes(x)); ok(!lacks.length, '报价卡各项 ' + lacks.join()); await B.shot('b4-quotes'); await B.shot('b4-quotes', 375, 760);
+  await B.until('押金核过，付款键出来', `document.querySelectorAll('.quote .btn.primary').length === 2`, 20); const card = (await B.text('.quote')).replace(/\s+/g, ' '); const lacks = ['货款单', '海外签收后', '首重 0.5 kg 12 USDC', '自入库起 30 天', '禁寄物品 查看清单', '链上手续费以 ETH 支付'].filter(x => !card.includes(x)); ok(!lacks.length, '报价卡各项 ' + lacks.join()); await B.shot('b4-quotes'); await B.shot('b4-quotes', 375, 760);
   await B.press('.quote .ethnote .linkbtn', '如何准备'); await B.has('.sheet', '免 Gas'); await B.click('.sheet .x');
   for (const o of orders) o.order = env.chain.open(o);
   const mine = f => B.until('代购订单', `fetch('/api/buying', { headers: { authorization: 'Bearer ' + JSON.parse(localStorage.getItem('am.session')) } }).then(r => r.json()).then(d => (${f}))`, 25);
