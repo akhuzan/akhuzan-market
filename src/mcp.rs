@@ -261,7 +261,7 @@ fn tools() -> Value {
         },
         {
             "name": "make_listing_block",
-            "description": "For sellers and buying agents: build the akhuzan.market/1 block that goes at the end of an item's description in Eravon, and check it against the market's rules before anything is published. Publishing itself is done in Eravon (seller-product-new and seller-product-publish).",
+            "description": "For sellers and buying agents: build the akhuzan.market/1 block that goes at the end of an item's description in Eravon, and check it against the market's rules before anything is published. With --token-file the answer also carries the public terms the delivery note starts with. Publishing itself is done in Eravon (seller-product-new and seller-product-publish).",
             "inputSchema": {"type": "object", "additionalProperties": false, "required": ["item", "category"], "properties": {
                 "item": {"type": "string", "description": "The item number: 8 to 32 of a-z, 0-9 and -. Versions with the same number under one seller key are one item."},
                 "category": {"type": "string", "description": "category/subcategory, from market_info (e.g. electronics/audio)."},
@@ -283,7 +283,8 @@ fn tools() -> Value {
                 "volume": {"type": "integer", "description": "The volumetric divisor (cm³ per kg, e.g. 6000), when the larger of actual and volumetric weight is charged."},
                 "storage": {"type": "integer", "minimum": 7, "maximum": 365, "description": "Stage goods needs it: days of free storage from the day the goods reach the warehouse."},
                 "parcel": {"type": "string", "description": "Stage freight needs it: the parcel's number (list_buying, pack_parcel)."},
-                "duty_paid": {"type": "boolean", "description": "True when the agent pays the destination's duties."}
+                "duty_paid": {"type": "boolean", "description": "True when the agent pays the destination's duties."},
+                "lang": {"type": "string", "enum": ["en", "zh"], "description": "The language of the public terms (default en)."}
             }}
         },
         {
@@ -773,6 +774,28 @@ async fn list_rulings(site: &Site, args: &Map<String, Value>) -> Result<Value, F
     let total = all.len();
     let newest: Vec<Value> = all.into_iter().rev().take(limit as usize).collect();
     Ok(json!({"site": site.base, "guild": v["guild"], "total": total, "rulings": newest}))
+}
+
+/// The block, and with a token the public terms its delivery note starts with: what the
+/// account's shop and buying-agent declarations say about this posting.
+async fn listing_block(site: &Site, args: &Map<String, Value>) -> Result<Value, Fault> {
+    let mut args = args.clone();
+    let lang = str_arg(&args, "lang")?.unwrap_or("en").to_string();
+    args.remove("lang");
+    let mut out = make_listing_block(&args)?;
+    if site.token.is_none() {
+        out["delivery_note"] =
+            json!("Without --token-file the public terms cannot be read: write what the shop or the agent has declared into the delivery note by hand.");
+        return Ok(out);
+    }
+    let goods = format!("title\n\n{}", out["block"].as_str().unwrap_or_default());
+    let made = site
+        .act(reqwest::Method::POST, "/api/me/public-terms", Some(json!({"goods": [goods], "lang": lang})))
+        .await?;
+    out["public_terms"] = made["texts"][0].clone();
+    out["own_heading"] = made["own"].clone();
+    out["delivery_note"] = json!("In the Eravon draft, the delivery note is public_terms unchanged, then an empty line, then own_heading on its own line and under it whatever else the seller adds; leave the heading out when there is nothing to add. The description is about the goods only.");
+    Ok(out)
 }
 
 /// Build a market block from its parts and have the market's own parser read it back.
@@ -1430,7 +1453,7 @@ async fn call_tool(site: &Site, name: &str, args: &Map<String, Value>) -> Result
         "get_shop" => get_shop(site, args).await,
         "get_quotes" => get_quotes(site, args).await,
         "list_rulings" => list_rulings(site, args).await,
-        "make_listing_block" => make_listing_block(args),
+        "make_listing_block" => listing_block(site, args).await,
         "send_request" => send_request(site, args).await,
         "read_screenshot" => read_screenshot(site, args).await,
         "hand_in_receipt" => {

@@ -31,11 +31,11 @@ try {
   step('店铺条款：填一次，写进之后发布的每件商品');
   await A.go('/seller-shop.html', `!!document.querySelector('#shopterms')`); await A.has('#shopterms', '尚未填写店铺条款');
   await A.click('#editterms'); await A.set({ '#t-days': '99' }); await A.click('#t-save'); await A.has('.sheet .err.on', '天数为 0 至 90');
-  await A.set({ '#t-days': '7', '#t-freight': 'buyer', '#t-fault': 'seller', '#t-keep': '20', '#t-words': '保修一年，凭订单号联系。' }); await A.has('.sheet .gterms', '签收后 7 天内可无理由退货');
-  await A.shot('s1-terms'); await A.shot('s1-terms', 375, 760); await A.click('#t-save'); await A.has('#shopterms', '低于 20 USDC 的商品不用寄回');
+  await A.set({ '#t-days': '7', '#t-freight': 'buyer', '#t-fault': 'seller', '#t-keep': '20', '#t-words': '保修一年，凭订单号联系。' }); await A.has('.sheet .gterms', '无理由退货：签收后 7 天内，寄回运费由买家承担。');
+  await A.shot('s1-terms'); await A.shot('s1-terms', 375, 760); await A.click('#t-save'); await A.has('#shopterms', '免寄回：价格低于 20 USDC 的商品。');
 
   step('上架：两组规格、两档运费，填错的各说各的');
-  await A.go('/sell.html', `!!document.querySelector('#fw-variants') && !!document.querySelector('#shopterms')`);
+  await A.go('/sell.html', `!!document.querySelector('#fw-variants') && !!document.querySelector('#pubterms')`);
   await A.addImages(['#2b2f33', '#e9e4da']);
   await A.set({ '#f-name': '帆布鞋', '#f-cat': 'apparel/shoes', '#f-desc': '鞋面为 12 安帆布，尺码偏大半码。', '#f-del': '顺丰发货，交付时提供运单号。' });
   await A.click('#f-from'); await A.ev(`document.querySelector('.pickrow[data-v=CN-GD]').click()`);
@@ -56,9 +56,10 @@ try {
   await A.set({ '#f-dd': '20' }); await A.has('#f-far', '采用建议'); await A.click('#f-faruse'); ok((await A.ev(`document.querySelector('#f-dd').value`)) === '25', '改过的随时能换回建议'); await A.set({ '#f-dd': '20' });
   ok(!(await A.ev(`document.querySelector('#fw-duty2').hidden`)), '寄往境外时写明关税谁付'); await A.set({ '#f-post1': '6', '#f-elsewhere': 'ask' });
   await A.shot('s2-sell'); await A.shot('s2-sell', 375, 760);
-  const l1 = keep(await A.packs(), 'variants');
+  await A.has('#pubterms', '寄送：从广东寄往中国大陆，包邮。其他地区先询价。'); await A.has('#pubterms', '寄往香港、日本、韩国，运费 6 USDC 已含在价格内'); await A.has('#pubterms', '其他条款：保修一年，凭订单号联系。'); ok(true, '公开条款随填随变，两档运费各写一行');
+  const l1 = keep(await A.packs(), 'variants'); ok(l1[0].deliveryNote.includes('寄往中国大陆，包邮。') && l1[5].deliveryNote.includes('寄往香港、日本、韩国，运费 6 USDC') && l1[5].deliveryNote.includes('\n进口关税：寄往境外的，由买家承担。\n') && !l1[0].deliveryNote.includes('进口关税'), '每一份只写自己那一档的寄送；只寄本国的不提关税');
   ok(l1.length === 6 && l1[0].name === '帆布鞋 · 黑色 / 41' && l1[5].name === '帆布鞋 · 米白 / 41 · 含运费 6 USDC' && l1[5].price === '34.5', '三个组合乘两档运费，六份草稿，运费已算进价格');
-  ok(l1.every(d => d.deliveryNote.includes('【店铺条款】') && d.deliveryNote.startsWith('顺丰发货') && d.deliveryNote.includes('寄往境外的进口关税由买家承担。') && d.t1 === '20' && d.t2 === '10' && d.maxOrders === 5 && d.buyerMayOpen === false), '条款写进每一份，库存写成限单');
+  ok(l1.every(d => d.deliveryNote.startsWith('【公开条款】\n寄送：从广东寄往') && d.deliveryNote.includes('\n无理由退货：签收后 7 天内') && d.deliveryNote.endsWith('\n\n【补充说明】\n顺丰发货，交付时提供运单号。') && d.t1 === '20' && d.t2 === '10' && d.maxOrders === 5 && d.buyerMayOpen === false), '条款写进每一份，库存写成限单');
   ok(/title 帆布鞋\noption 颜色=黑色\|米白\noption 尺码=41\|42\npart 2.1-2\nparts 1.1-1 1.2-1 2.1-1 1.1-2 1.2-2 2.1-2\npic 2\nserves HK JP KR\npostage 6\nelsewhere ask\nduty buyer\nlimit 5\n/.test(l1[5].description), '标记块写明是哪一份');
   const p1 = l1.map(d => chain.publish(d)); await A.has('.pubwatch', '6/6', 25); await A.has('.pubwatch', '6 条均与商品包一致', 25); await A.shot('s3-watch');
   const id = await A.until('商品号', `fetch('/api/seller/${SELLER}/listings').then(r => r.json()).then(l => l[0] && l[0].item)`);
@@ -157,7 +158,7 @@ try {
   await A.go('/sell.html', `!!document.querySelector('#fw-variants')`); await A.ev(`document.querySelector('input[name=how][value=digital]').click()`); ok(await A.ev(`document.querySelector('#f-freightslot').hidden && document.querySelector('#fw-from').hidden && !document.querySelector('#fw-digital').hidden`), '不问发货地与运费');
   await A.addImages(['#345678']); await A.set({ '#f-name': '水彩笔刷', '#f-cat': 'digital/templates', '#f-desc': '三组水彩笔刷。', '#f-price': '9', '#f-dd': '6' }); await A.click('#dl'); await A.has('[data-for=what]', '请写明买家会收到什么');
   await A.set({ '#f-what': '3 组笔刷，共 48 支', '#f-form': 'ABR、ZIP', '#f-lic': '可商用，不得转售' }); await A.shot('s7-digital'); await A.shot('s7-digital', 375, 760);
-  const [d5] = keep(await A.packs(), 'digital'); ok(d5.t1h === '6' && d5.t1 === '0' && d5.deliveryNote.startsWith('内容：3 组笔刷') && !d5.deliveryNote.includes('退货') && d5.deliveryNote.includes('保修一年') && /delivery digital\n/.test(d5.description), '六小时内交付；只带条款里自己写的那段');
+  const [d5] = keep(await A.packs(), 'digital'); ok(d5.t1h === '6' && d5.t1 === '0' && d5.deliveryNote.startsWith('【公开条款】\n其他条款：保修一年') && d5.deliveryNote.includes('【补充说明】\n内容：3 组笔刷') && !d5.deliveryNote.includes('退货') && d5.deliveryNote.includes('保修一年') && /delivery digital\n/.test(d5.description), '六小时内交付；只带条款里自己写的那段');
   const d5p = chain.publish(d5); await A.has('.pubwatch', '核对无误', 25); const id3 = await A.until('第三件', `fetch('/api/seller/${SELLER}/listings').then(r => r.json()).then(l => (l.find(x => x.title === '水彩笔刷') || {}).item)`); await pass(id3); await catalog('第三件进目录', `it.some(i => i.id === ${J(id3)})`);
   await B.go('/item.html?id=' + id3, `!!document.querySelector('.payslot a')`); ok(!(await B.text('.info')).includes('寄往') && (await B.text('.info')).includes('6 小时'), '商品页写 6 小时交付，不问收货地'); await B.shot('b3-digital');
 

@@ -918,6 +918,7 @@
         el('div', { class: 'q' }, el('span', {}, S.deliver), el('span', {}, dur(q.deliveryWindow))),
         el('div', { class: 'q' }, el('span', {}, S.confirm), el('span', {}, dur(q.confirmWindow))),
         el('div', { class: 'q' }, el('span', {}, G.network), el('span', {}, netName(q.chain))),
+        q.delivery ? Q(A.gd.T.note, el('button', { type: 'button', class: 'linkbtn', 'data-terms': q.termsHash || '', onclick: () => sheetOf(A.gd.T.note, el('pre', { class: 'gterms' }, q.delivery)) }, A.gd.T.full)) : null,
         sh && sh.stage === 'goods' ? el('p', { class: 'hint' }, U.freightPaid + (EN ? ' ' : '') + U.freeLate) : null,
         why ? el('p', { class: 'hint warn' }, why) : null, q.order || q.paid ? el('div', { class: 'acts' }, el('span', { class: 'tag ok' }, icon('check', 13), q.order ? U.paid : S.stLine.pending), el('a', { class: 'btn sm', href: mineAs === 'buyer' ? 'orders.html' : 'seller-orders.html' }, U.seeOrder)) : null,
         pay ? el('div', { class: 'acts' }, pay) : null, pay ? A.bu.ethNote() : null);
@@ -952,15 +953,15 @@
           const files = []; for (const [i, im] of w.images.entries()) { const r = await fetch(imgSha(im.sha256)); if (!r.ok) continue; const u8 = new Uint8Array(await r.arrayBuffer()); if (await sha256(u8) === im.sha256) files.push({ name: `img-${i + 1}.jpg`, sha: im.sha256, data: u8 }); }
           const same = was && JSON.stringify(was.values) === JSON.stringify(values) && String(was.qty) === q && was.price === price && (was.country || '') === (dig ? '' : place) && (was.note || '') === note.value.trim();
           const ref = same ? was.ref : (await A.api('POST', `/conversations/${th.id}/offer`, { values, qty: +q, price, place: dig ? '' : place, note: note.value.trim() })).ref;
-          const item = newItemId(), secs = dd * GD.UNIT[unit], title = GD.partTitle(w.title, values, '0') + (+q > 1 ? ` × ${q}` : ''), terms = GD.termsText(A.session.account.terms, dig), own_ = GD.ownNote(w.delivery);
-          const delivery = [own_, note.value.trim() ? `${O.note}${EN ? ': ' : '：'}${note.value.trim()}` : null, terms].filter(Boolean).join('\n\n');
-          const block = ['```akhuzan.market/1', 'item ' + item, `category ${w.category}/${w.sub}`, w.shipFrom ? 'ship-from ' + w.shipFrom : null, dig ? 'delivery digital' : null, 'account ' + acct.address, dig ? null : 'serves ' + place, 'limit 1', w.source ? `source ${w.source.platform} ${w.source.url}` : null, w.source && w.source.price ? 'source-price ' + w.source.price : null, w.proofs.length ? 'proof ' + w.proofs.join(' ') : null, 'quote ' + ref, '```'].filter(Boolean).join('\n');
+          const item = newItemId(), secs = dd * GD.UNIT[unit], title = GD.partTitle(w.title, values, '0') + (+q > 1 ? ` × ${q}` : ''), own_ = GD.ownNote(w.delivery), duty = !dig && w.duty && GD.landOf(place) !== GD.landOf(w.shipFrom) ? w.duty : null;
+          const block = ['```akhuzan.market/1', 'item ' + item, `category ${w.category}/${w.sub}`, w.shipFrom ? 'ship-from ' + w.shipFrom : null, dig ? 'delivery digital' : null, 'account ' + acct.address, dig ? null : 'serves ' + place, duty ? 'duty ' + duty : null, 'limit 1', w.source ? `source ${w.source.platform} ${w.source.url}` : null, w.source && w.source.price ? 'source-price ' + w.source.price : null, w.proofs.length ? 'proof ' + w.proofs.join(' ') : null, 'quote ' + ref, '```'].filter(Boolean).join('\n');
+          const delivery = GD.noteOf((await GD.publicTerms([title + '\n\n' + block]))[0], [own_, note.value.trim()].filter(Boolean).join('\n'));
           const refs = files.length ? '\n\n```eravon.goods-refs/1\n' + files.map(f => `image ${f.sha} ${f.name}`).join('\n') + '\n```' : '';
           const tiers = w.tiers.slice().sort((a, b) => a.bps - b.bps).map(t => ({ pct: t.bps / 100, when: t.note }));
           const draft = Object.assign({ name: title, description: (w.description ? w.description + '\n\n' : '') + block + refs, price, deliveryNote: delivery, ladder: tiers.map(t => ({ name: t.when, pct: String(t.pct) })), openWindow: w.openWindow, buyerMayOpen: false, limitOrders: true, maxOrders: 1 }, GD.lap('t1', secs), GD.lap('t2', w.confirmWindow));
           const chains = [+net.value], [pack] = await GD.bundles({ drafts: [draft], files, chains });
           const a = el('a', { href: URL.createObjectURL(pack.blob), download: pack.name }); document.body.append(a); a.click(); a.remove(); store.set('lastzip', pack.name);
-          const rec = { item, account: acct.address, at: Date.now(), zip: pack.name, conv: th.id, product: { name: title, description: w.description, deliveryNotes: delivery, images: files.map(f => f.sha), price, deliverySeconds: secs, confirmSeconds: w.confirmWindow, tiers, phases: null, parts: [{ id: '0-1', title, price, serves: dig ? null : [place], postage: dig ? null : '0', limit: 1 }], options: null, category: w.category, sub: w.sub, openWindowSeconds: w.openWindow, buyerMayOpen: false, shipFrom: w.shipFrom || '', deliveryKind: w.how, referrer: '', limit: null, chains, source: w.source, proofs: w.proofs, quote: ref, ship: null } };
+          const rec = { item, account: acct.address, at: Date.now(), zip: pack.name, conv: th.id, product: { name: title, description: w.description, deliveryNotes: delivery, images: files.map(f => f.sha), price, deliverySeconds: secs, confirmSeconds: w.confirmWindow, tiers, phases: null, parts: [{ id: '0-1', title, price, serves: dig ? null : [place], postage: dig ? null : '0', limit: 1 }], options: null, duty, category: w.category, sub: w.sub, openWindowSeconds: w.openWindow, buyerMayOpen: false, shipFrom: w.shipFrom || '', deliveryKind: w.how, referrer: '', limit: null, chains, source: w.source, proofs: w.proofs, quote: ref, ship: null } };
           pubAdd(rec); sh.swap(O.t, el('div', { class: 'form' }, el('p', { class: 'hint' }, O.next), pubWatch(rec))); await poll();
         } catch (e) { go.disabled = false; say(e.code === 'E_RATE' ? S.rate : S.netErr); }
       } }, O.make);
@@ -1079,7 +1080,7 @@
     add(W.name, d.title === name, name, d.title);
     const desc = normText(ph && st > 1 ? '' : P.description);
     add(W.desc, d.goodsOnBoard && normText(d.description) === desc, desc, d.description);
-    const notes = normText(ph ? ph.notes : P.deliveryNotes);
+    const notes = normText(ph ? ph.notes : part && part.notes || P.deliveryNotes);
     if (notes) {
       const t = normText(d.delivery);
       add(W.del, d.deliveryOnBoard ? (t === notes || t.endsWith('\n' + notes)) : (await shaText(notes)) === d.deliverySha256, notes, d.deliveryOnBoard ? d.delivery : d.deliverySha256);
@@ -1516,7 +1517,7 @@
               el('div', { class: 'avrow' }, el('span', { class: 'avslot' }, avatarOf(A.shopProfile(acct), 'xl')), el('label', { class: 'btn sm' }, pick, S.changeAvatar)),
               el('label', { for: 'p-nick' }, S.shopName), nick, el('label', { for: 'p-city' }, S.city), city, el('label', { for: 'p-bio' }, S.bio), bio,
               el('p', { class: 'hint' }, S.shopHint), err, el('div', { class: 'acts' }, save))),
-          el('section', { class: 'sec', id: 'terms' }, el('h2', {}, A.gd.T.t), A.gd.termsBox(() => A.session.account.terms || null, () => false, () => { acct = A.session.account; }).el),
+          el('section', { class: 'sec', id: 'terms' }, el('h2', {}, A.gd.T.t), A.gd.termsBox(() => A.session.account.terms || null, () => { acct = A.session.account; }).el),
           el('section', { class: 'sec' }, el('h2', {}, S.myKeysT),
             keys.length ? el('div', { class: 'cbox' }, keys.map(k => {
               const s_ = A.CAT._sellers.get(k), st = bindState(s_ && s_.account ? [s_.account] : [], acct.address);
@@ -2092,9 +2093,11 @@
     if (A.CONF.rehearsal) { $('#f-dd').closest('.grid3').before(el('div', { class: 'field' }, el('label', { class: 'switch' }, fast, el('span', { class: 'knob', 'aria-hidden': 'true' }), GT.fast))); fast.addEventListener('change', () => { syncFrom(); upd(); }); }
     /* 数字商品的交付内容、规格、寄往与运费、店铺条款 */
     const digital = GD.digitalFields(), variants = GD.variantEditor(imgs, () => { syncVar(); upd(); }), freight = GD.freightEditor(() => { retime(); upd(); }, () => fromPick.value || A.pl.region.get());
-    const terms = GD.termsBox(() => (A.session.account && A.session.account.terms) || null, () => how.value === 'digital', () => upd(), true);
+    /* 交付说明的开头：照这一页填的与公开声明的写。报价时去「做代购」改声明，自己的商品就地改店铺条款 */
+    const terms = GD.pubBox(() => previewGoods(), quoting ? el('a', { class: 'linkbtn', id: 'editterms', href: 'seller-agent.html', target: '_blank' }, GT.tEdit) : el('button', { type: 'button', class: 'linkbtn', id: 'editterms', onclick: () => A.needLogin(() => GD.termsSheet((A.session.account || {}).terms || null, () => { terms.ask(true); upd(); })) }, GT.tEdit));
+    terms.on(() => paintAgain(read()));
     $('#f-digslot').replaceWith(digital.el); $('#f-varslot').append(el('div', { class: 'lab' }, el('span', {}, GT.optT)), variants.el); $('#f-freightslot').append(freight.el); $('#f-termslot').append(terms.el);
-    if (quoting) { $('#f-varslot').hidden = true; $('#f-termslot').hidden = true; }
+    if (quoting) { $('#f-varslot').hidden = true; }
     /* 发货地先填账号所在地。交付与确认期限按发货地到最远收货地的路程给默认值，卖家自己改过的不再动 */
     if (!was && !quoting && A.pl.region.get()) { fromPick.value = A.pl.region.get(); freight.moved(); }
     fromPick.el.addEventListener('change', () => { freight.moved(); retime(); upd(); });
@@ -2130,7 +2133,7 @@
       $('#f-cd').nextElementSibling.textContent = fast.checked ? GT.minute : GT.dayU; $('#f-open').nextElementSibling.textContent = fast.checked ? GT.minute : GT.hour;
       $$('.phu').forEach(e => { e.textContent = fast.checked ? GT.minute : S.dayU; }); $('#f-open').placeholder = fast.checked ? 60 : 24;
       const oh = $('#f-open').closest('.field').querySelector('.hint'); if (!oh.dataset.h) oh.dataset.h = oh.textContent; oh.textContent = ($('#f-phased').checked ? S.phaseOpenHint + (EN ? ' ' : '') : '') + (fast.checked ? oh.dataset.h.replace('24 小时，至多 72 小时', '60 分钟，至多 72 分钟').replace('24 hours, at most 72', '60 minutes, at most 72').replace('24 horas, máximo 72', '60 minutos, máximo 72').replace('24 heures, 72 au plus', '60 minutes, 72 au plus').replace('24 jam, paling lama 72', '60 menit, paling lama 72').replace('24 ساعة، والحد 72', '60 دقيقة، والحد 72') : oh.dataset.h);
-      terms.draw(); retime();
+      retime();
     }
     $$('input[name=how]', f).forEach(i => i.addEventListener('change', () => { syncFrom(); const c = $('#f-cat'), d = c.value.split('/')[0]; if (how.value === 'digital' && d !== 'digital' && d !== 'services') c.value = 'digital/software'; if (how.value === 'physical' && d === 'digital') c.selectedIndex = 0; upd(); }));
     let lastPlat = null;
@@ -2149,10 +2152,7 @@
     const feeHint = el('p', { class: 'hint', id: 'f-feehint', hidden: true }); srcPrice.after(feeHint);
     const paintFee = () => { const f = (mineAg.terms || {}).fee, v = srcPrice.value.trim(), on = !!quoting && !!f && BU.MONEY.test(v); feeHint.hidden = !on; if (on) { const t = BU.cents(v), x = BU.feeOf(f, t); feeHint.textContent = U.byFee(BU.yuan(t), BU.yuan(x), BU.yuan(t + x)); } };
     srcPrice.addEventListener('input', paintFee);
-    /* 代购的交付说明按放款方式先写好，天数改了跟着改；自己改过的不再动 */
-    let autoDel = '';
-    const paintDel = () => { const ta = $('#f-del'); if (!abroad || (ta.value.trim() && ta.value !== autoDel)) return; autoDel = parcel ? U.freightTerms : stageSel.value === 'goods' ? U.goodsTerms(storeIn.value) : ''; ta.value = autoDel; };
-    storeIn.addEventListener('input', () => { if (/^\d+$/.test(storeIn.value)) { untilIn.value = day(+storeIn.value + 60); if (stageSel.value === 'goods' && !ownDays && !fast.checked) $('#f-dd').value = +storeIn.value + 60; } paintDel(); });
+    storeIn.addEventListener('input', () => { if (/^\d+$/.test(storeIn.value)) { untilIn.value = day(+storeIn.value + 60); if (stageSel.value === 'goods' && !ownDays && !fast.checked) $('#f-dd').value = +storeIn.value + 60; } });
     /* 自己填过的交付期限，改仓储天数不再带走它 */
     /* 本报价包含哪几件：勾选即改来源链接、名称与说明里的规格 */
     let autoName = '', autoDesc = '';
@@ -2202,7 +2202,7 @@
       freightF.hidden = weightF.hidden = st !== 'all'; dutyF.hidden = st === 'goods';
       goodsF.hidden = stageHint.hidden = st !== 'goods'; parcelF.hidden = !fr; $('#fw-stage').hidden = fr;
       if (fr) { $('#f-cat').value = 'services/shipping'; paintCharge(true); $$('input', proofBox).forEach(i => { i.checked = i.value === 'waybill'; }); }
-      syncFrom(); paintDel();
+      syncFrom();
       $('#f-dd').value = { all: 45, goods: +storeIn.value + 60, freight: 45 }[st];
       tiersHost.replaceChildren(); AG.tiersAbroad[st].forEach(t => addTier(...t));
     }
@@ -2293,7 +2293,7 @@
       c.removeAttribute('href'); c.classList.remove('rise'); $('.fav', c).remove();
       $('.who b', c).textContent = me_ ? (me_.nickname || short(me_.address)) : S.yourShop;
       $('#preview').replaceChildren(c);
-      paintAgain(d);
+      paintAgain(d); terms.ask();
     }
     f.addEventListener('submit', e => e.preventDefault());
     f.addEventListener('input', upd);
@@ -2329,25 +2329,42 @@
           ...(ship.rate ? [`rate ${ship.rate.channel} ${ship.rate.first} ${ship.rate.firstPrice} ${ship.rate.step} ${ship.rate.stepPrice}`, 'rate-until ' + ship.rate.until, ship.rate.volume ? 'volume ' + ship.rate.volume : null, 'storage ' + ship.storage] : []), ship.parcel ? 'parcel ' + ship.parcel : null] : []),
         '```'].filter(Boolean).join('\n');
       const sorted = d.tiers.slice().sort((a, b) => a.pct - b.pct), lap = GD.lap('t1', d.deliveryDays * d.unit);
-      const termsWords = GD.termsText(d.terms, d.how === 'digital', was ? GD.lawLang(was.delivery) : undefined), dutyWords = GD.dutyText(d.ship2 && d.ship2.duty, was ? GD.lawLang(was.delivery) : undefined), withTerms = t => [t, dutyWords, termsWords].filter(Boolean).join('\n\n');
       const base = { ladder: sorted.map(t => ({ name: t.when, pct: String(t.pct) })), ...GD.lap('t2', d.confirmDays * d.unitC), openWindow: d.openHours * d.unitO };
       const words = (d.description ? d.description + '\n\n' : '');
       let drafts, parts = null;
       if (d.phases) {
         const sid = '0x' + hex(crypto.getRandomValues(new Uint8Array(32))), t = d.ship2 ? d.ship2.tiers[0] : null, blk = blockOf(Object.assign({}, rows[0], { stock: d.limit > 0 ? String(d.limit) : '' }), t, 0);
-        drafts = d.phases.map((p, k) => Object.assign({}, base, { name: `${d.name} · ${p.name}`, key: `${itemId}.p${k + 1}`, group: itemId, description: (k === 0 ? words : '') + blk + (k === 0 ? goodsRefs : ''), price: String(p.price), ...GD.lap('t1', p.days * (d.unitC === 60 ? 60 : 86400)), deliveryNote: withTerms(p.notes), seriesId: sid, stage: String(k + 1), stages: String(d.phases.length) }, k === 0 ? { buyerMayOpen: false } : {}, d.limit > 0 ? { limitOrders: true, maxOrders: d.limit } : {}));
+        drafts = d.phases.map((p, k) => Object.assign({}, base, { name: `${d.name} · ${p.name}`, key: `${itemId}.p${k + 1}`, group: itemId, description: (k === 0 ? words : '') + blk + (k === 0 ? goodsRefs : ''), price: String(p.price), ...GD.lap('t1', p.days * (d.unitC === 60 ? 60 : 86400)), deliveryNote: p.notes, seriesId: sid, stage: String(k + 1), stages: String(d.phases.length) }, k === 0 ? { buyerMayOpen: false } : {}, d.limit > 0 ? { limitOrders: true, maxOrders: d.limit } : {}));
       } else {
         parts = tiers2.flatMap((t, i) => sold.map(r => ({ id: idOf(r, i), title: many ? GD.partTitle(d.name, r.values, t ? t.postage : '0') : d.name, price: t ? GD.plus(r.price, t.postage) : String(r.price), serves: t ? t.serves : null, postage: t ? t.postage : null, limit: r.stock !== '' ? +r.stock + openedOf(r) : null, left: r.stock !== '' ? +r.stock : null, block: blockOf(r, t, i) })));
-        drafts = parts.map(p => Object.assign({}, base, lap, { name: p.title, key: quoting ? itemId : `${itemId}.${p.id}`, group: itemId, ...(d.how === 'digital' ? { digital: true } : {}), description: words + p.block + goodsRefs, price: p.price, deliveryNote: withTerms(d.delivery), buyerMayOpen: false }, p.left != null ? { limitOrders: true, maxOrders: p.left } : {}));
+        drafts = parts.map(p => Object.assign({}, base, lap, { name: p.title, key: quoting ? itemId : `${itemId}.${p.id}`, group: itemId, ...(d.how === 'digital' ? { digital: true } : {}), description: words + p.block + goodsRefs, price: p.price, deliveryNote: d.delivery, buyerMayOpen: false }, p.left != null ? { limitOrders: true, maxOrders: p.left } : {}));
       }
       const description = drafts[0].description;
       /* 等待面板拿来与链上逐项对照的那几项 */
-      const watch = { name: d.name, description: d.description, deliveryNotes: d.phases ? null : withTerms(d.delivery), images: files.map(x => x.sha), price: d.phases ? d.price : (parts[0] || {}).price, deliverySeconds: d.deliveryDays * d.unit, confirmSeconds: d.confirmDays * d.unitC,
-        tiers: sorted.map(t => ({ pct: t.pct, when: t.when })), phases: d.phases ? d.phases.map(p => ({ name: `${d.name} · ${p.name}`, price: p.price, seconds: p.days * (d.unitC === 60 ? 60 : 86400), notes: withTerms(p.notes) })) : null,
+      const watch = { name: d.name, description: d.description, deliveryNotes: d.phases ? null : d.delivery, images: files.map(x => x.sha), price: d.phases ? d.price : (parts[0] || {}).price, deliverySeconds: d.deliveryDays * d.unit, confirmSeconds: d.confirmDays * d.unitC,
+        tiers: sorted.map(t => ({ pct: t.pct, when: t.when })), phases: d.phases ? d.phases.map(p => ({ name: `${d.name} · ${p.name}`, price: p.price, seconds: p.days * (d.unitC === 60 ? 60 : 86400), notes: p.notes })) : null,
         duty: d.ship2 && d.ship2.duty || null, freight: d.phases && d.ship2 ? { serves: d.ship2.tiers[0].serves, postage: d.ship2.tiers[0].postage } : null,
         parts: parts && parts.map(({ block, left, ...p }) => p), all: many ? all : null, options: many ? opts : null,
         category: d.category, sub: d.sub, openWindowSeconds: d.openHours * d.unitO, buyerMayOpen: false, shipFrom: d.shipFrom || '', deliveryKind: d.how, referrer: ref ? ref.address : '', limit: d.phases && d.limit > 0 ? d.limit : null, chains: d.chains, source: src, proofs, quote: quoting ? quoting.ref : null, ship };
       return { d, files, description, acct, watch, drafts };
+    }
+    const noteLang = () => was ? GD.lawLang(was.delivery) : A.DL;
+    /* 每一份草稿的交付说明：公开条款由服务器照它的标记块写，接上卖家自己的补充。等待面板对照的也是这一份 */
+    async function seal(b) {
+      const lang = noteLang(), l = await GD.publicTerms(b.drafts.map(x => GD.goodsOf(x.name, x.description)), lang);
+      b.drafts.forEach((x, i) => { x.deliveryNote = GD.noteOf(l[i], x.deliveryNote, lang); });
+      if (b.watch.phases) b.watch.phases.forEach((x, i) => { x.notes = b.drafts[i].deliveryNote; });
+      else { b.watch.deliveryNotes = b.drafts[0].deliveryNote; b.watch.parts.forEach((x, i) => { x.notes = b.drafts[i].deliveryNote; }); }
+      return b;
+    }
+    /* 预览用：还没填的先用占位的字，写不成一份有效标记块时不问 */
+    function previewGoods() {
+      try {
+        const d = read(), c = CAT.categories[0]; d.name = d.name || 'x'; if (!d.sub) { d.category = c.id; d.sub = c.subs[0].id; }
+        if (d.ship2 && (freight.check() || !d.ship2.tiers.length)) d.ship2 = null; if (d.variants && variants.check(1)) d.variants = null;
+        const seen = new Map(); compose(d, A.session.account).drafts.forEach(x => { const g = GD.goodsOf(x.name, x.description), k = (/\nserves [^\n]*/.exec(g) || [''])[0]; if (!seen.has(k)) seen.set(k, g); });
+        return { goods: [...seen.values()].slice(0, 3), lang: noteLang() };
+      } catch (e) { return null; }
     }
     const out = $('#pkgout'), status = $('#zipname');
     function build(then) {
@@ -2359,7 +2376,7 @@
         try { for (const im of imgs) { if (im.up) continue; const r = await A.api('POST', '/images', im.u8, 'image/jpeg'); if (r.sha256 !== im.sha) throw new A.ApiError('E_FORM', 400); im.up = true; } }
         catch (e) { status.textContent = e.code === 'E_RATE' ? S.rate : S.uploadErr; return; }
         status.textContent = '';
-        const b = compose(d, acct);
+        let b; try { b = await seal(compose(d, acct)); } catch (e) { status.textContent = e.code === 'E_RATE' ? S.rate : S.netErr; return; }
         const pre = el('pre', { class: 'code', tabindex: '0' }, b.description);
         out.replaceChildren(el('div', { class: 'lab' }, el('span', {}, S.pkgText), el('button', { type: 'button', class: 'linkbtn', onclick: e => copyText(b.description, null, pre).then(ok => ok && toast(S.copied)) }, S.pkgCopy)), pre);
         out.hidden = false; upd();
@@ -2384,13 +2401,14 @@
       panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     });
     $('#pk').replaceWith(A.promptKey(() => build(b => A.openPrompt('publish', { zip: store.get('lastzip', 'akhuzan-xxxxxxxx.zip'), guild: EN ? CAT.guild.nameEn : CAT.guild.name, chains: b.d.chains.map(id => ({ id, name: netName(id), pointer: `galeed:guild:${id}:${CAT.guild.address}` })), old: !!was && mode !== 'copy' }, { title: S.publishT })), true));
-    document.addEventListener('am:account', () => { terms.draw(); upd(); });
+    document.addEventListener('am:account', () => { terms.ask(true); upd(); });
     /* 改的只是价格、库存与运费，就不用重新审核；别的一动就要。先说清楚，免得改完才发现商品暂时不展示 */
     function paintAgain(d) {
       const n = $('#f-again'); if (!was || mode === 'copy' || !A.session.account) { n.hidden = true; return; }
+      if (terms.text == null) { n.hidden = true; return; }
       const w = compose(d, A.session.account).watch, same = (a, b) => JSON.stringify(a) === JSON.stringify(b), t = x => normText(x || '');
-      const note = t((was.delivery || '').replace(/^[^\n]*内交付 · 交付后 [^\n]*内确认(\n\n|$)/, ''));
-      const keep = !d.phases && !was.phases.length && w.name === was.title && t(w.description) === t(was.description) && t(w.deliveryNotes) === note && w.category === was.category && w.sub === was.sub && w.deliveryKind === was.how && (w.shipFrom || null) === was.shipFrom
+      const note = t(GD.plainNote(was.delivery)), now = t(GD.plainNote(GD.noteOf(terms.text, d.delivery, noteLang())));
+      const keep = !d.phases && !was.phases.length && w.name === was.title && t(w.description) === t(was.description) && now === note && w.category === was.category && w.sub === was.sub && w.deliveryKind === was.how && (w.shipFrom || null) === was.shipFrom
         && same(w.images, was.images.map(i => i.sha256)) && same(d.variants ? d.variants.options : [], was.options) && w.deliverySeconds === was.deliveryWindow && w.confirmSeconds === was.confirmWindow && w.openWindowSeconds === was.openWindow
         && same(w.tiers.map(x => [Math.round(x.pct * 100), t(x.when)]), was.tiers.map(x => [x.bps, t(x.note)]).sort((a, b) => a[0] - b[0])) && (w.source && w.source.url || null) === (was.source && was.source.url || null) && same(w.proofs, was.proofs) && (w.referrer || null) === was.referrer;
       n.hidden = false; n.classList.toggle('ok', keep); n.textContent = keep ? S.gsl.keep : S.gsl.again;
@@ -2433,7 +2451,7 @@
     if (quoting && quoting.keep) {
       const k = quoting.keep; if (k.fast !== fast.checked) { fast.checked = k.fast; syncFrom(); }
       if (k.nets.length) $$('#f-nets input').forEach(i => { i.checked = k.nets.includes(+i.value); });
-      ['f-store', 'f-until', 'f-dd', 'f-cd', 'f-open'].forEach((id, i) => { const x = $('#' + id); if (x && k.v[i] != null) x.value = k.v[i]; }); ownDays = true; paintDel();
+      ['f-store', 'f-until', 'f-dd', 'f-cd', 'f-open'].forEach((id, i) => { const x = $('#' + id); if (x && k.v[i] != null) x.value = k.v[i]; }); ownDays = true;
     }
     upd();
   }

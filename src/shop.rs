@@ -48,7 +48,7 @@ pub struct Terms {
 }
 
 impl Terms {
-    fn checked(mut self) -> ApiResult<Terms> {
+    pub fn checked(mut self) -> ApiResult<Terms> {
         if self.days > RETURN_DAYS_MAX {
             return Err(ApiError::form(format!("days is 0 to {RETURN_DAYS_MAX}")));
         }
@@ -67,6 +67,15 @@ impl Terms {
 }
 
 /// The account's terms as its owner sees them, or null.
+/// The terms an account's shop has written, if any.
+pub fn terms_of(c: &Connection, account: &str) -> rusqlite::Result<Option<Terms>> {
+    Ok(
+        c.query_row("SELECT body FROM shop_terms WHERE account = ?", [account], |r| r.get::<_, String>(0))
+            .optional()?
+            .and_then(|b| serde_json::from_str(&b).ok()),
+    )
+}
+
 pub fn terms_json(c: &Connection, account: &str) -> rusqlite::Result<Value> {
     Ok(c.query_row("SELECT body, updated_at FROM shop_terms WHERE account = ?", [account], |r| {
         Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))

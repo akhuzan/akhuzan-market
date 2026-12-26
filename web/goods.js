@@ -13,7 +13,7 @@
     duty: { buyer: 'Paid by the buyer', paid: 'Included in the price' }, dutyT: 'Import duties', dutyShort: 'duties paid by you', dutyIn: 'duties included', far: (p, km, d, c) => `${p} is about ${km} km away. Suggested: ${d} days to deliver, ${c} to confirm.`, farAny: (d, c) => `For places anywhere, suggested: ${d} days to deliver, ${c} to confirm.`, farUse: 'Use these', free: 'Free shipping', incl: v => `Includes ${v} USDC freight`, ships: 'Ships to', pickPlace: 'Choose where to ship', pickOpt: 'Choose a variant', notThere: 'Not shipped there', askFirst: 'Ask for a price first', askThere: 'Ask about shipping there', from: 'from', choose: 'Choose variant',
     t: 'Shop terms', tSet: 'Set shop terms', tEdit: 'Edit', tNone: 'No shop terms yet.', tHint: 'Added to the terms of every item you publish. A change applies to items published afterwards.', tInto: 'Added to this item’s terms',
     days: 'Returns without a reason', daysU: 'days', days0: '0 for none', wFreight: 'Return freight, no reason', wFault: 'Return freight, not as described', who: { buyer: 'Buyer pays', seller: 'Seller pays' }, keep: 'No need to send back below', keepPh: 'Optional', words: 'Other terms', wordsPh: 'Warranty, invoices, what cannot be returned', tClear: 'Remove shop terms',
-    eDays: 'Days are 0 to 90.', eKeep: 'Enter an amount in USDC with at most two decimals.',
+    note: 'Delivery terms', pub: 'Public terms', pubHint: 'Made from what you have declared in public. They go into the delivery note, are imported into Eravon with the package, and are written on chain when you publish.', pubWait: 'Shown once you have signed in and filled in the form.', pubNone: 'Nothing declared yet.', full: 'Read in full', eDays: 'Days are 0 to 90.', eKeep: 'Enter an amount in USDC with at most two decimals.',
     
     dT: 'What the buyer receives', dWhat: 'Contents', dWhatPh: '120-page e-book, 3 brush packs', dForm: 'Format', dFormPh: 'PDF, ZIP', dLic: 'Licence', dLicPh: 'Personal use. No resale.', eWhat: 'Describe what the buyer receives.', hour: 'hours', dayU: 'days', minute: 'min', fast: 'Rehearsal: all windows in minutes',
     kindT: 'Type', phys: 'Physical goods', dig: 'Digital goods', physS: 'Shipped to the buyer', digS: 'Sent in Eravon messages',
@@ -26,13 +26,15 @@
     duty: { buyer: '买家自付', paid: '已含在价格内' }, dutyT: '进口关税', dutyShort: '关税自付', dutyIn: '已含关税', far: (p, km, d, c) => `距${p}约 ${km} 公里，建议交付 ${d} 天、确认 ${c} 天。`, farAny: (d, c) => `寄往其余所有地区，建议交付 ${d} 天、确认 ${c} 天。`, farUse: '采用建议', free: '包邮', incl: v => `含运费 ${v} USDC`, ships: '寄往', pickPlace: '选择收货地', pickOpt: '选择规格', notThere: '暂不寄往该地', askFirst: '需先询价', askThere: '询问能否寄送', from: '起', choose: '选择规格',
     t: '店铺条款', tSet: '填写店铺条款', tEdit: '修改', tNone: '尚未填写店铺条款。', tHint: '写入此后发布的每件商品的条款；修改后，只对之后发布的商品生效。', tInto: '写入本商品的条款',
     days: '无理由退货', daysU: '天', days0: '0 为不接受', wFreight: '无理由退货的寄回运费', wFault: '货不对板的寄回运费', who: { buyer: '买家承担', seller: '卖家承担' }, keep: '低于此价格不用寄回', keepPh: '选填', words: '其他条款', wordsPh: '保修、发票、不能退的情况', tClear: '删除店铺条款',
-    eDays: '天数为 0 至 90。', eKeep: '请填写 USDC 金额，最多两位小数。',
+    note: '交付条款', pub: '公开条款', pubHint: '由你公开声明的条款自动生成，写在交付说明的开头，随商品包导入 Eravon，发布时上链。', pubWait: '登录并填好各项后显示。', pubNone: '尚未声明任何条款。', full: '查看全文', eDays: '天数为 0 至 90。', eKeep: '请填写 USDC 金额，最多两位小数。',
     
     dT: '交付内容', dWhat: '内容', dWhatPh: '120 页电子书，附 3 组笔刷', dForm: '格式', dFormPh: 'PDF、ZIP', dLic: '授权范围', dLicPh: '个人使用，不得转售', eWhat: '请写明买家会收到什么。', hour: '小时', dayU: '天', minute: '分钟', fast: '演练：三个期限都按分钟计',
     kindT: '类型', phys: '实物', dig: '数字商品', physS: '寄送给买家', digS: '在 Eravon 消息中交付',
   } }, 'goods');
-  /* 写进条款的几句话，中英各一套：改一件用另一种语言发布过的商品时，照原来的语言写，不算改了内容 */
-  const LAW = { en: { head: '[Shop terms]', duty: { buyer: 'Import duties outside the country of dispatch are paid by the buyer.', paid: 'Import duties are included in the price and paid by the seller.' }, lDays: (d, w) => d ? `Returns: accepted without a reason within ${d} days of delivery. ${w === 'buyer' ? 'The buyer' : 'The seller'} pays the return freight.` : 'Returns: not accepted without a reason.', lFault: w => `Goods not as described: refunded after the buyer sends them back. ${w === 'buyer' ? 'The buyer' : 'The seller'} pays the return freight.`, lKeep: k => `Goods priced below ${k} USDC need not be sent back.`, lAddr: 'The return address is given in case messages.' }, zh: { head: '【店铺条款】', duty: { buyer: '寄往境外的进口关税由买家承担。', paid: '进口关税已含在价格内，由卖家承担。' }, lDays: (d, w) => d ? `退货：签收后 ${d} 天内可无理由退货，寄回运费由${w === 'buyer' ? '买家' : '卖家'}承担。` : '退货：不接受无理由退货。', lFault: w => `货不对板：买家寄回后退款，寄回运费由${w === 'buyer' ? '买家' : '卖家'}承担。`, lKeep: k => `价格低于 ${k} USDC 的商品不用寄回。`, lAddr: '退货地址在案内消息中提供。' } };
+  /* 交付说明的固定格式：先是公开条款（由服务器照标记块与公开声明写，src/pledge.rs），再是卖家自己的补充。
+     中英各一套标题：改一件用另一种语言发布过的商品时，照原来的语言写。old 是从前的写法，只用来认旧商品 */
+  const NOTE = { en: { head: '[Public terms]', own: '[Additional notes]' }, zh: { head: '【公开条款】', own: '【补充说明】' } };
+  const OLD = { en: ['[Shop terms]', 'Import duties outside the country of dispatch are paid by the buyer.', 'Import duties are included in the price and paid by the seller.'], zh: ['【店铺条款】', '寄往境外的进口关税由买家承担。', '进口关税已含在价格内，由卖家承担。'] };
   const MONEY = /^(0|[1-9]\d{0,8})(\.\d{1,2})?$/;
 
   /* ---------- 金额：USDC 的字符串按 6 位小数的整数算，不经浮点 ---------- */
@@ -230,17 +232,27 @@
   }
 
   /* ---------- 店铺条款 ---------- */
-  const termsText = (t, digital, lang = A.DL) => { const W = LAW[lang]; return !t ? '' : [W.head, ...(digital ? [] : [W.lDays(t.days, t.freight), W.lFault(t.fault), t.keep ? W.lKeep(t.keep) : null, W.lAddr]), t.words || null].filter(Boolean).join('\n'); };
+/* 几份上架记录各自的公开条款。goods 是每份的第一行加标记块；shop 是还没存的店铺条款，用来预览 */
+  const publicTerms = async (goods, lang = A.DL, shop) => (await A.api('POST', '/me/public-terms', Object.assign({ goods, lang }, shop ? { shop } : {}))).texts;
+  const noteOf = (pub, own, lang = A.DL) => [pub || null, (own || '').trim() ? NOTE[lang].own + '\n' + own.trim() : null].filter(Boolean).join('\n\n');
+  /* 说明里只取标记块，配上第一行：服务器只看这两样 */
+  const goodsOf = (name, description) => name + '\n\n' + (/```akhuzan\.market\/1\n[\s\S]*?\n```/.exec(description) || [''])[0];
   /* 原先发布时用的是哪一种语言的条款；没有条款的照这一页的 */
-  const lawLang = text => Object.keys(LAW).find(k => [LAW[k].head, ...Object.values(LAW[k].duty)].some(x => (text || '').includes(x))) || A.DL;
-  const HEADS = Object.values(LAW).map(w => w.head), DUTIES = Object.values(LAW).flatMap(w => Object.values(w.duty));
-  const dutyText = (k, lang = A.DL) => k ? LAW[lang].duty[k] : '';
-  /* 链上交付说明里卖家自己写的那一段：去掉 Eravon 写在开头的期限，去掉结尾的店铺条款 */
+  const lawLang = text => Object.keys(NOTE).find(k => [NOTE[k].head, NOTE[k].own, ...OLD[k]].some(x => (text || '').includes(x))) || A.DL;
+  const noLead = text => (text || '').replace(/^[^\n]*内交付 · 交付后 [^\n]*内确认(\n\n|$)/, '');
+  /* 链上交付说明里卖家自己写的那一段：去掉 Eravon 写在开头的期限与公开条款 */
   function ownNote(text) {
-    let s = (text || '').replace(/^[^\n]*内交付 · 交付后 [^\n]*内确认(\n\n|$)/, '');
-    for (const h of HEADS) { const i = s.lastIndexOf(h); if (i === 0 || (i > 0 && s[i - 1] === '\n')) s = s.slice(0, i); }
-    return s.split('\n').filter(l => !DUTIES.includes(l)).join('\n').trim();
+    const s = noLead(text), at = (x, h) => x.startsWith(h) ? 0 : (i => i < 0 ? -1 : i + 1)(x.indexOf('\n' + h));
+    for (const k of Object.keys(NOTE)) { const i = at(s, NOTE[k].own + '\n'); if (i >= 0) return s.slice(i + NOTE[k].own.length + 1).trim(); }
+    if (Object.values(NOTE).some(n => at(s, n.head) >= 0)) return '';
+    let o = s; for (const [h] of Object.values(OLD)) { const i = o.lastIndexOf(h); if (i === 0 || (i > 0 && o[i - 1] === '\n')) o = o.slice(0, i); }
+    return o.split('\n').filter(l => !Object.values(OLD).some(x => x.includes(l))).join('\n').trim();
   }
+  /* 商品的寄送与关税两行照标记块写，改运费时跟着变，不算改了内容（与服务器的审核同一规矩） */
+  const plainNote = text => noLead(text).split('\n').filter(l => !/^(寄送：|进口关税：|Shipping: |Import duties: )/.test(l)).join('\n').trim();
+  /* 只问店铺条款怎么写时用的一份：一件没写寄送的实物 */
+  const shopGoods = () => { const c = A.CAT.categories[0]; return 'x\n\n```akhuzan.market/1\nitem shopterms\ncategory ' + c.id + '/' + c.subs[0].id + '\n```'; };
+  const bodyOf = t => (t || '').split('\n').slice(1).join('\n');
   function termsSheet(cur, done) {
     const t = cur || { days: 7, freight: 'buyer', fault: 'seller', keep: null, words: '' };
     const whoSel = (id, v) => { const s = el('select', { class: 'sel', id }, ['buyer', 'seller'].map(k => el('option', { value: k }, T.who[k]))); s.value = v; return s; };
@@ -248,7 +260,7 @@
     const keep = el('input', { class: 'inp', id: 't-keep', inputmode: 'decimal', value: t.keep || '', placeholder: T.keepPh }), words = el('textarea', { class: 'ta sm', id: 't-words', maxlength: 800, placeholder: T.wordsPh }); words.value = t.words || '';
     const err = el('div', { class: 'err' }), view = el('pre', { class: 'gterms' });
     const read = () => ({ days: +days.value.trim(), freight: fr.value, fault: fa.value, keep: keep.value.trim() || null, words: words.value.trim() });
-    const paint = () => { const v = read(); view.textContent = termsText(v, false); fr.closest('.f').hidden = !(v.days > 0); };
+    let seq = 0, tm; const paint = () => { const v = read(); fr.closest('.f').hidden = !(v.days > 0); clearTimeout(tm); tm = setTimeout(async () => { const n = ++seq; try { const [x] = await publicTerms([shopGoods()], A.DL, v); if (n === seq) view.textContent = bodyOf(x); } catch (e) { } }, 200); };
     const put = async v => { go.disabled = true; try { A.session.account = await A.api('PUT', '/me/terms', { terms: v }); sh.close(); A.toast(S.saved); done(A.session.account.terms); } catch (e) { go.disabled = false; err.textContent = e.code === 'E_RATE' ? S.rate : S.netErr; err.classList.add('on'); } };
     const go = el('button', { type: 'button', class: 'btn primary', id: 't-save', onclick: () => {
       const v = read(), bad = !/^\d{1,2}$/.test(days.value.trim()) || v.days > 90 ? T.eDays : v.keep && (!MONEY.test(v.keep) || v.keep === '0') ? T.eKeep : null;
@@ -261,13 +273,30 @@
     const sh = sheetOf(T.t, body, go); paint();
     return sh;
   }
-  /* 一块：现在的条款与「修改」；上架页与店铺设置共用 */
-  function termsBox(get, digital, onchange, into) {
+  /* 店铺设置里的一块：现在的条款与「修改」 */
+  function termsBox(get, onchange) {
     const host = el('div', { class: 'gtbox', id: 'shopterms' });
-    const draw = () => { const t = get(); host.replaceChildren(el('div', { class: 'lab' }, into ? el('span', {}, T.t) : null, el('button', { type: 'button', class: 'linkbtn', id: 'editterms', onclick: () => A.needLogin(() => termsSheet(get(), () => { draw(); onchange && onchange(); })) }, t ? T.tEdit : T.tSet)),
-      t ? el('pre', { class: 'gterms' }, termsText(t, digital()).split('\n').slice(1).join('\n') || T.tNone) : el('p', { class: 'hint' }, T.tNone), into ? null : el('p', { class: 'hint' }, T.tHint));
-    if (!into) { const b = $('.lab', host); b.classList.add('acts'); b.classList.remove('lab'); $('.linkbtn', b).className = 'btn sm'; host.append(b); } };
+    const draw = async () => {
+      const t = get(), view = t ? el('pre', { class: 'gterms' }) : null;
+      host.replaceChildren(...[view || el('p', { class: 'hint' }, T.tNone), el('p', { class: 'hint' }, T.tHint), el('div', { class: 'acts' }, el('button', { type: 'button', class: 'btn sm', id: 'editterms', onclick: () => A.needLogin(() => termsSheet(get(), () => { draw(); onchange && onchange(); })) }, t ? T.tEdit : T.tSet))]);
+      if (view) try { view.textContent = bodyOf((await publicTerms([shopGoods()]))[0]); } catch (e) { view.textContent = S.netErr; }
+    };
     draw(); return { el: host, draw };
+  }
+  /* 上架页的一块：这一件的公开条款，随填随变。ask 交回每一档运费各一份的 [第一行加标记块]，填不全时交回 null；
+     edit 是去改声明的那枚键。text 是第一份的全文，供「要不要重新审核」对照 */
+  function pubBox(ask, edit) {
+    const view = el('pre', { class: 'gterms', id: 'pubterms' }), hint = el('p', { class: 'hint' }), host = el('div', { class: 'gtbox' }, el('div', { class: 'lab' }, el('span', {}, T.pub), edit), view, hint);
+    let was = '', seq = 0, tm, tell = () => { }; const say = t => { view.hidden = !t; view.textContent = t || ''; hint.textContent = t ? T.pubHint : A.session.account ? T.pubNone : T.pubWait; };
+    say('');
+    const box = { el: host, text: null, on(f) { tell = f; }, ask(force) {
+      const q = A.session.account ? ask() : null, key = JSON.stringify(q); if (!q) return; if (key === was && !force) return; was = key;
+      clearTimeout(tm); tm = setTimeout(async () => { const n = ++seq; try { const l = await publicTerms(q.goods, q.lang); if (n !== seq) return; box.text = l[0];
+        /* 几档运费只有「寄送」与关税不同：合在一处列出 */
+        const head = bodyOf(l[0]).split('\n'), rest = [...new Set(l.slice(1).flatMap(x => bodyOf(x).split('\n')))].filter(y => !head.includes(y)); if (rest.length) head.splice(1, 0, ...rest);
+        say(head.join('\n')); tell(); } catch (e) { } }, 250);
+    } };
+    return box;
   }
 
   /* ---------- 买家：选规格与收货地 ---------- */
@@ -385,5 +414,5 @@
   /* 一份草稿的第一行：名称、规格、含运费 */
   const partTitle = (title, values, postage) => title + (values.length ? ' · ' + values.join(' / ') : '') + (postage !== '0' ? (EN ? ` · incl. freight ${postage} USDC` : ` · 含运费 ${postage} USDC`) : '');
 
-  A.gd = { T, reach, spanAt, nearBy, nearNote, landOf, centersP, windowFor, dutyText, lap, UNIT, unitOf, unitWord, MONEY, units, usdc, plus, EVERY, placeWord, placesWord, fit, placeList, freightEditor, variantEditor, digitalFields, termsText, lawLang, termsSheet, termsBox, ownNote, partsOf, optOf, chooser, freightRows, needsPlace, bundles, updates, partTitle };
+  A.gd = { T, reach, spanAt, nearBy, nearNote, landOf, centersP, windowFor, publicTerms, noteOf, goodsOf, plainNote, pubBox, lap, UNIT, unitOf, unitWord, MONEY, units, usdc, plus, EVERY, placeWord, placesWord, fit, placeList, freightEditor, variantEditor, digitalFields, lawLang, termsSheet, termsBox, ownNote, partsOf, optOf, chooser, freightRows, needsPlace, bundles, updates, partTitle };
 })();
