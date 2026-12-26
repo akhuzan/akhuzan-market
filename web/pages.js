@@ -467,7 +467,7 @@
         brow(S.network, netName(Lg.chain)),
         brow(S.lv.feeK, payFee),
         qtyMax > 1 ? el('div', { class: 'qty' }) : null,
-        el('div', { class: 'bpay' }, isIOS || !canPay() ? payBtn() : el('span', { class: 'pkjoin' }, payBtn(), A.promptKey(buyPrompt))),
+        el('div', { class: 'bpay' }, isIOS || !canPay() ? payBtn() : el('span', { class: 'pkjoin' + (it.phases.length > 1 ? ' slim' : '') }, payBtn(), A.promptKey(buyPrompt))),
         leftN != null && !full ? brow(S.stk.t, S.stk.left(leftN)) : null,
         brow(S.openK, S.openV(dur(ph0.openWindow)), 'two'),
         A.needsAddr(it) ? brow(S.addrK, S.addrV) : null);
