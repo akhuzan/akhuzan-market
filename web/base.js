@@ -58,7 +58,7 @@
     zh: {
       sample: '样张 · 商品、卖家、订单与链上记录均为示例',
       preview: '预览版，将在 Eravon 0.1.6 更新后开放交易', enterPreview: '进入预览', promoNote: '开站期活动：介绍卖家入驻，6 个月内分得市场仲裁收入的 30%', locked: '尚未开放交易',
-      favOn: '已收藏', favOff: '已取消收藏', fav: '收藏', close: '关闭', copied: '已复制', copy: '复制', share: '复制链接', linkCopied: '已复制链接', top: '回到顶部', cancel: '取消', ok: '确定', save: '保存', edit: '编辑', send: '发送', retry: '重试',
+      favOn: '已收藏', favOff: '已取消收藏', fav: '收藏', close: '关闭', copied: '已复制', copy: '复制', share: '复制链接', linkCopied: '已复制链接', top: '回到顶部', cancel: '取消', inApp: '在应用中继续', ok: '确定', save: '保存', edit: '编辑', send: '发送', retry: '重试',
       netErr: '无法连接服务器。请稍后重试。', loadErr: '无法读取目录。请刷新页面。',
       promptKey: '提示词', refund: '退款地址', refundPh: '0x…（选填）', addrErr: '地址格式无效。请填写 0x 开头的 40 位十六进制地址。',
       phases: n => `分 ${n} 期`, priceFrom: 'USDC 起', left: n => n === 1 ? '仅剩 1 件' : `余 ${n} 件`, soldOut: '无货',
@@ -298,7 +298,7 @@
     en: {
       sample: 'Sample · items, sellers, orders and chain records are examples',
       preview: 'Preview. Trading opens after the Eravon 0.1.6 update.', enterPreview: 'Open the preview', promoNote: 'Launch offer: bring in a seller and get 30% of the market’s arbitration income for 6 months', locked: 'Trading not open yet',
-      favOn: 'Saved', favOff: 'Removed', fav: 'Save', close: 'Close', copied: 'Copied', copy: 'Copy', share: 'Copy link', linkCopied: 'Link copied', top: 'Back to top', cancel: 'Cancel', ok: 'OK', save: 'Save', edit: 'Edit', send: 'Send', retry: 'Retry',
+      favOn: 'Saved', favOff: 'Removed', fav: 'Save', close: 'Close', copied: 'Copied', copy: 'Copy', share: 'Copy link', linkCopied: 'Link copied', top: 'Back to top', cancel: 'Cancel', inApp: 'Continue in the app', ok: 'OK', save: 'Save', edit: 'Edit', send: 'Send', retry: 'Retry',
       netErr: 'Unable to reach the server. Please try again later.', loadErr: 'Unable to read the catalog. Please refresh the page.',
       promptKey: 'Prompt', refund: 'Refund address', refundPh: '0x… (optional)', addrErr: 'Invalid address. Please enter 0x followed by 40 hex characters.',
       phases: n => `${n} phases`, priceFrom: 'USDC and up', left: n => n === 1 ? 'Only 1 left' : `${n} left`, soldOut: 'Out of stock',
@@ -630,7 +630,8 @@
     set(k, v) { try { box().setItem('am.' + k, JSON.stringify({ who: owner(), v })); } catch (e) { } },
     del(k) { try { box().removeItem('am.' + k); } catch (e) { } },
   });
-  const draft = owned(() => sessionStorage), kept = owned(() => localStorage);
+  /* 安卓应用里每一页各开一屏，标签页的存储互不相通，草稿改记在本机 */
+  const draft = owned(() => window.AkhuzanApp ? localStorage : sessionStorage), kept = owned(() => localStorage);
   const isAddr = v => /^0x[0-9a-fA-F]{40}$/.test(v);
   /* 显示时区：默认跟随系统，可在「我的 › 账号」里改，只记在这台浏览器上。
      服务器、链上与公开数据文件里的时间一律是 UTC；这里只管显示。期限照旧按「还剩多久」算，与时区无关 */
@@ -1492,7 +1493,8 @@
     const act = (label, f) => { const b = el('button', { type: 'button', class: 'btn primary', onclick: async () => { err.classList.remove('on'); const t = b.textContent; b.disabled = true; b.textContent = G.working; try { await f(); } catch (e) { fail(loginErr(e)); } b.disabled = false; b.textContent = t; } }, label); return b; };
     /* 钱包接连收到「连接」与「签名」两个请求：连接的窗口还没关完时，有的钱包不弹第二个窗口，所以中间隔半秒。
        等钱包答复期间按钮上写「请在钱包中确认」：窗口没弹出来的，用户知道去钱包里找 */
-    const wallet = () => window.ethereum ? el('button', { type: 'button', class: 'opt', id: 'lg-wallet', onclick: async ev => {
+    /* 安卓应用里没有注入的钱包：由应用去外部钱包里取签名（android/site/mid.js） */
+    const wallet = () => window.AMHOOK ? window.AMHOOK.wallet({ enter, fail, reset: () => reset }) : window.ethereum ? el('button', { type: 'button', class: 'opt', id: 'lg-wallet', onclick: async ev => {
       const b = ev.currentTarget, tip = $('small', b);
       err.classList.remove('on'); b.disabled = true; tip.textContent = G.walletWait; tip.classList.add('on');
       try {
@@ -1626,7 +1628,7 @@
       go.click();
     }
     const pick = () => put(CONF.eravonLogin && !isIOS ? opt('bind-eravon', 'Eravon', B.evHint, false, byEravon) : null,
-      opt('bind-wallet', B.wallet, window.ethereum ? G.walletHint : G.noWallet, !window.ethereum, byWallet), el('p', { class: 'hint' }, B.note));
+      window.AMHOOK ? window.AMHOOK.bindWallet({ acct, done, fail, own: a => ownAddrs(acct).includes(a) }) : opt('bind-wallet', B.wallet, window.ethereum ? G.walletHint : G.noWallet, !window.ethereum, byWallet), el('p', { class: 'hint' }, B.note));
     pick();
     const sh = sheetOf(B.t, body);
   }
@@ -1906,6 +1908,9 @@
     return `eravon://launch?e=${e}&back=${b64}${n}`;
   }
 
+  /* 安卓应用发起的登录、证明与付款，回跳却开在了浏览器里（系统没把网站链接交给应用）：给一枚回到应用的键，整条地址原样带过去 */
+  const appKey = () => isAndroid && !window.AkhuzanApp ? el('a', { class: 'btn primary', id: 'to-app', href: `intent://open${location.pathname}${location.search}#Intent;scheme=akhuzanmarket;package=xyz.akhuzanmarket.app;end` }, S.inApp) : null;
+
   /* 圣山契约行会的网站，本站的六种语言它都有 */
   const GUILD_SITE = 'https://akhuzan.xyz/' + (LANG === 'zh' ? '' : LANG + '/');
   window.AM = { $, $$, qs, B, PAGE, ROOT, LANG, EN, DL, GUILD_SITE, LOC, SORT, words, S, ICON, catIcon, el, icon, short, num, toast, store, isAddr, fmtTime, fmtDate, tzOf, sysTz, tzOffset, tzList, dur, isAndroid, isIOS, isMobile, copyText, avatarOf, crow, emptyState, segOf, sheetOf,
@@ -1914,6 +1919,6 @@
     platOf, platName, platformOfUrl, findLink, hostOf, asrBadge, loadAgents, rankedAgents, ccName, countries, placeName, places, shipText, scopeOf, capText, needsAddr, avatarRow, avatarBlob, chainCards, liveSub, liveOf, feeText, scopeTag, agentCard, agentView, agentHref, agentUrl, copyAgentLink, agentName, agentProfile, agentRecord, openAgent, pasteBox, pastedReq, get AGENTS() { return AGENTS; },
     ZONE, session, api, watch, ApiError, say, me, myProfile, shopProfile, buyerProfile, openLogin, openPassword, openBind, ownAddrs, needLogin, logout, eravonFinish, vaultKey, vaultSave, wordsView, openReport, openPrompt, promptKey, paintAccount, paintUnread,
     logEvent, ranked, order, similarTo, sandboxReady, runCustom, card, toggleFav, toggleFollow, syncRecords, dropRecords, rankLocal, setRankLocal, clearHistory, setTz, setRegion, get REC() { return REC; },
-    waitFor, handTo, closeTab, depositFor, freshState, leftOfSet, durUp, priceSpan, tiny, rehearse, draft, kept, RULES_FORMAT, ASSURANCES, cleanRules, rulesOf, rulesOn, rulesPaused, setRules, screen, sellerShort, agentShort, rulesNote, verdictTag, toggleBlock, rulesToLink, rulesFromLink, rulesSummary, itemHidden, feedInto, skeleton, payHref, payToken, stockLeft, optionLeft, soldOut, get STOCK() { return STOCK; }, set STOCK(v) { STOCK = v; } };
+    waitFor, handTo, closeTab, depositFor, freshState, leftOfSet, durUp, priceSpan, tiny, rehearse, draft, kept, RULES_FORMAT, ASSURANCES, cleanRules, rulesOf, rulesOn, rulesPaused, setRules, screen, sellerShort, agentShort, rulesNote, verdictTag, toggleBlock, rulesToLink, rulesFromLink, rulesSummary, itemHidden, feedInto, skeleton, payHref, payToken, appKey, stockLeft, optionLeft, soldOut, get STOCK() { return STOCK; }, set STOCK(v) { STOCK = v; } };
   chrome(); searchBox();
 })();

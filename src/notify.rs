@@ -63,7 +63,8 @@ pub fn vapid(app: &App) -> Vapid {
 
 fn has_channel(c: &Connection, account: &str) -> rusqlite::Result<bool> {
     c.query_row(
-        "SELECT EXISTS (SELECT 1 FROM push_subs WHERE account = ?1) OR EXISTS (SELECT 1 FROM telegram_links WHERE account = ?1)",
+        "SELECT EXISTS (SELECT 1 FROM push_subs WHERE account = ?1) OR EXISTS (SELECT 1 FROM telegram_links WHERE account = ?1)
+           OR EXISTS (SELECT 1 FROM app_devices WHERE account = ?1)",
         [account],
         |r| r.get(0),
     )
@@ -106,7 +107,8 @@ pub fn message(c: &Connection, conversation: i64, to: &str, to_is_seller: bool, 
 /// happened before that is its history, not news for it.
 fn since(c: &Connection, account: &str) -> rusqlite::Result<Option<i64>> {
     c.query_row(
-        "SELECT MIN(t) FROM (SELECT created_at AS t FROM push_subs WHERE account = ?1 UNION ALL SELECT created_at FROM telegram_links WHERE account = ?1)",
+        "SELECT MIN(t) FROM (SELECT created_at AS t FROM push_subs WHERE account = ?1 UNION ALL SELECT created_at FROM telegram_links WHERE account = ?1
+           UNION ALL SELECT created_at FROM app_devices WHERE account = ?1)",
         [account],
         |r| r.get(0),
     )
@@ -466,10 +468,11 @@ pub fn words(kind: &str, lang: &str) -> (&'static str, &'static str) {
 
 async fn status(State(app): State<Arc<App>>, auth: Auth) -> ApiResult<Json<Value>> {
     let account = auth.address.clone();
-    let (devices, linked, off) = app
+    let (devices, phones, linked, off) = app
         .store
         .read(move |c| {
             let devices: i64 = c.query_row("SELECT COUNT(*) FROM push_subs WHERE account = ?", [&account], |r| r.get(0))?;
+            let phones = crate::phone::count(c, &account)?;
             let linked: bool = c
                 .query_row("SELECT 1 FROM telegram_links WHERE account = ?", [&account], |_| Ok(()))
                 .optional()?
@@ -478,12 +481,13 @@ async fn status(State(app): State<Arc<App>>, auth: Auth) -> ApiResult<Json<Value
                 .prepare("SELECT kind FROM notes_off WHERE account = ? ORDER BY kind")?
                 .query_map([&account], |r| r.get(0))?
                 .collect::<rusqlite::Result<_>>()?;
-            Ok::<_, ApiError>((devices, linked, off))
+            Ok::<_, ApiError>((devices, phones, linked, off))
         })
         .await?;
     Ok(Json(json!({
         "kinds": KINDS, "off": off,
         "push": {"key": vapid(&app).public, "devices": devices},
+        "app": {"devices": phones},
         "telegram": app.cfg.notify.telegram.as_ref().map(|t| json!({"bot": t.bot, "linked": linked})),
     })))
 }
@@ -642,7 +646,7 @@ pub fn forget(c: &Connection, account: &str) -> rusqlite::Result<()> {
     for t in ["push_subs", "telegram_links", "telegram_codes", "notes", "notes_off", "place_wants"] {
         c.execute(&format!("DELETE FROM {t} WHERE account = ?"), [account])?;
     }
-    Ok(())
+    crate::phone::forget(c, account)
 }
 
 // ---------------------------------------------------------------- sending
@@ -668,6 +672,7 @@ fn take(c: &mut Connection, now: i64) -> Result<Vec<Due>> {
         if at <= now - STALE {
             continue;
         }
+        crate::phone::leave_note(&tx, &account, &kind, &link, now)?;
         let push: Vec<(String, Keys, &'static str)> = tx
             .prepare("SELECT endpoint, p256dh, auth, lang FROM push_subs WHERE account = ?")?
             .query_map([&account], |r| {
@@ -695,6 +700,7 @@ fn take(c: &mut Connection, now: i64) -> Result<Vec<Due>> {
         });
     }
     tx.execute("DELETE FROM notes WHERE at <= ? AND (key LIKE 'm:%' OR key LIKE 't:%')", [now - KEEP])?;
+    crate::phone::sweep(&tx, now)?;
     tx.commit()?;
     Ok(out)
 }

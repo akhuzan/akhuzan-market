@@ -163,6 +163,7 @@ pub fn router(app: Arc<App>) -> Router {
         .merge(crate::proofs::routes())
         .merge(crate::notify::routes())
         .merge(crate::places::routes())
+        .merge(crate::phone::routes())
         .merge(crate::tokens::routes())
         .merge(crate::stock::routes())
         .merge(crate::fees::routes())
@@ -179,6 +180,7 @@ pub fn router(app: Arc<App>) -> Router {
     let api = api.fallback(api_not_found).method_not_allowed_fallback(api_not_found);
     Router::new()
         .nest("/api", api)
+        .route("/.well-known/assetlinks.json", crate::phone::links_route())
         .fallback(statics::serve)
         // Outermost last: headers on every answer, the visitor's bucket before a slot is taken.
         .layer(axum::middleware::from_fn_with_state(app.clone(), guard))

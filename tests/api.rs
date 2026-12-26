@@ -2576,3 +2576,67 @@ async fn proven_addresses_open_the_account() {
     assert_eq!(srv.get("/api/me", Some(&user.token)).await.0, 200, "the one that asked stays");
     assert_eq!(by_eravon().await.0, address, "from here it is an account of its own");
 }
+
+/// The Android app: a device's own key fetches the account's reminders and nothing else.
+#[tokio::test]
+async fn the_phone_app_fetches_its_reminders() {
+    let srv = start_with(
+        "app_certs = [\"AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99\"]\n",
+        "http",
+    )
+    .await;
+    let u = srv.sign_in(61).await;
+    let t = Some(u.token.as_str());
+    assert_eq!(srv.post("/api/me/app", None, json!({"lang": "es"})).await.0, 401);
+    assert_eq!(srv.post("/api/me/app", t, json!({"lang": "xx"})).await.0, 400);
+    let (st, v) = srv.post("/api/me/app", t, json!({"lang": "es"})).await;
+    let device = v["device"].as_str().unwrap().to_string();
+    assert_eq!((st, device.len()), (200, 64));
+    assert_eq!(srv.get("/api/me/notify", t).await.1["app"]["devices"], 1);
+    assert_eq!(srv.get("/api/me", Some(&device)).await.0, 401, "a device's key signs nobody in");
+
+    let ask = |seen: i64| json!({"device": device, "seen": seen});
+    assert_eq!(srv.post("/api/app/notes", None, ask(0)).await.1["notes"], json!([]));
+    assert_eq!(srv.post("/api/me/notify/test", t, json!({})).await.1["queued"], true);
+    let mut got = Value::Null;
+    for _ in 0..50 {
+        let v = srv.post("/api/app/notes", None, ask(0)).await.1;
+        if !v["notes"].as_array().unwrap().is_empty() {
+            got = v["notes"][0].clone();
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    }
+    assert_eq!(
+        (got["body"].as_str(), got["url"].as_str()),
+        (Some("Las notificaciones están activas"), Some("/es/me.html#notify"))
+    );
+    // What it says it has is not handed over again.
+    assert_eq!(srv.post("/api/app/notes", None, ask(got["id"].as_i64().unwrap())).await.1["notes"], json!([]));
+
+    // A new key takes the old one's place; five devices at most; another account cannot drop one.
+    let (_, v) = srv.post("/api/me/app", t, json!({"lang": "zh", "was": device})).await;
+    let second = v["device"].as_str().unwrap().to_string();
+    assert_eq!(srv.post("/api/app/notes", None, ask(0)).await.0, 404);
+    for _ in 0..6 {
+        srv.post("/api/me/app", t, json!({"lang": "zh"})).await;
+    }
+    assert_eq!(srv.get("/api/me/notify", t).await.1["app"]["devices"], 5);
+    let other = srv.sign_in(62).await;
+    let (_, v) = srv.post("/api/me/app", t, json!({"lang": "zh"})).await;
+    let mine = v["device"].as_str().unwrap().to_string();
+    let drop = |d: &str| Some(json!({"device": d}));
+    srv.call(reqwest::Method::DELETE, "/api/me/app", Some(&other.token), drop(&mine)).await;
+    assert_eq!(srv.post("/api/app/notes", None, json!({"device": mine})).await.0, 200);
+    srv.call(reqwest::Method::DELETE, "/api/me/app", t, drop(&mine)).await;
+    assert_eq!(srv.post("/api/app/notes", None, json!({"device": mine})).await.0, 404);
+    let _ = second;
+    // The account goes, its devices go.
+    assert_eq!(srv.call(reqwest::Method::DELETE, "/api/me", t, None).await.0, 200);
+    let n: i64 = srv.db().query_row("SELECT COUNT(*) FROM app_devices", [], |r| r.get(0)).unwrap();
+    assert_eq!(n, 0);
+
+    let (st, v) = srv.get("/.well-known/assetlinks.json", None).await;
+    assert_eq!((st, v[0]["target"]["package_name"].as_str()), (200, Some("xyz.akhuzanmarket.app")));
+    assert_eq!(start().await.get("/.well-known/assetlinks.json", None).await.0, 404);
+}
