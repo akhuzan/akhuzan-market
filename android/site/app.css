@@ -274,3 +274,4 @@ html.app main.wrap>*,html.app.ready main.wrap>:not(.buybar){animation:none}
 .helloat{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 4px 26px;font-size:15px;color:var(--ink2)}.helloat .pbox{flex:0 1 auto;min-width:0}
 .app .whereto h3{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .atkey{display:inline-flex;align-items:center;gap:5px;min-height:36px;margin:-7px 0;padding:0 12px;border:0;border-radius:18px;background:var(--accent-soft);color:var(--accent-ink);font:inherit;font-size:14px;font-weight:600;min-width:0}.atkey span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.app .farhint{margin:-6px 0 20px}
