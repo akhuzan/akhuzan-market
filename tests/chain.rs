@@ -5678,4 +5678,38 @@ async fn promotion() {
     .await;
     let (st, _) = call(M::PUT, "/api/me/promoter", &newcomer, Some(json!({"address": agreed}))).await;
     assert_eq!(st, 400);
+
+    // A shop that signed in with its seller key and linked nothing by hand is a shop all the
+    // same, and its promoter's client; so is one already on sale from before that rule.
+    let before = call(M::GET, "/api/me/promoter", &p2token, None).await.1["promoter"]["sellers"].as_i64();
+    let (own, otoken) = srv.sign_in(28).await;
+    call(M::PUT, "/api/me/records", &otoken, Some(json!({"referredBy": promoter2}))).await;
+    let pic3 = srv.upload(&otoken, 9).await["sha256"].as_str().unwrap().to_string();
+    let dish = goods(
+        "盘子",
+        "一只。",
+        &format!("item dish0001\ncategory home/tableware\naccount {own}"),
+        &[(&pic3, "盘.jpg")],
+    );
+    post_listing(&a, &spec(ALPHA, &own, &dish), 121);
+    set_latest(&a, 124);
+    srv.indexed(124, 100).await;
+    let k3 = srv.pending_key(&id_of(&own, "dish0001")).await;
+    {
+        let c = rusqlite::Connection::open(srv.data().join("akhuzan-market.db")).unwrap();
+        c.busy_timeout(Duration::from_secs(10)).unwrap();
+        c.execute("DELETE FROM account_sellers WHERE account = ?", [&own]).unwrap();
+    }
+    assert!(srv.cli(&["review", "pass", &k3]).0);
+    wait("the note for a shop that is its own key", || async {
+        notes()
+            .await
+            .iter()
+            .any(|n| n["declaration"] == decl("ac").as_str() && n["client"] == own.as_str() && n["referrer"] == promoter2.as_str())
+    })
+    .await;
+    wait("counted among the promoter's sellers", || async {
+        call(M::GET, "/api/me/promoter", &p2token, None).await.1["promoter"]["sellers"].as_i64() == before.map(|n| n + 1)
+    })
+    .await;
 }
