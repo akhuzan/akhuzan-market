@@ -153,16 +153,6 @@
     return el('dl', { class: 'pfacts' }, [[T.count, num(l.length)], cc === 'CN' ? null : [T.ship, price.length ? T.low(A.bu.usdc(Math.min(...price))) : T.noRate], cc === 'CN' ? null : [T.time, days.length ? A.bu.T.days([Math.min(...days.map(d => d[0])), Math.max(...days.map(d => d[1]))]) : T.noRate]].filter(Boolean).map(([k, v]) => el('div', {}, el('dt', {}, k), el('dd', {}, v))));
   }
 
-  /* 首页最上面一行：这台设备用的是本站有的另一种语言时，用那种语言问一句；选过语言、或关掉过，就不再问 */
-  const SAY = { zh: ['本站有中文版', '切换'], en: ['This site is available in English', 'Switch'], es: ['Este sitio está en español', 'Cambiar'], ar: ['هذا الموقع متاح بالعربية', 'تغيير'], fr: ['Ce site existe en français', 'Changer'], id: ['Situs ini tersedia dalam bahasa Indonesia', 'Ganti'] };
-  function langOffer() {
-    if (store.get('lang', '')) return null;
-    const l = (navigator.languages || []).map(x => x.split('-')[0]).find(x => SAY[x]); if (!l || l === LANG) return null;
-    const a = $(`.langsw nav a[lang="${l}"]`); if (!a) return null;
-    const box = el('div', { class: 'previewnote langoffer', lang: l, dir: l === 'ar' ? 'rtl' : 'ltr' }, el('span', {}, SAY[l][0]), el('span', { class: 'lo' }, el('a', { class: 'btn sm', href: a.getAttribute('href'), onclick: () => store.set('lang', l) }, SAY[l][1]), el('button', { type: 'button', class: 'mini', 'aria-label': S.close, html: ICON.x, onclick: () => { store.set('lang', LANG); box.remove(); } })));
-    return box;
-  }
-
   /* 首页：寄到哪里。选好就去看能寄到那里的代购 */
   function homeEntry(host) {
     /* 第一次选的就是他所在的地方；之后在这里点别的国家，只是这一趟看看 */
@@ -241,5 +231,5 @@
       installSheet(a.getAttribute('href'), !!store.get('eravonHere', 0)); }, 1800);
   });
 
-  A.pl = { T, placeFacts, langOffer, REG, REGS, chunks, coverText, destField, wordOf, region, openRegion, regionField, paintHead, place, openPicker, placeBtn, homeEntry, flag, nameOf, serving, waiting, wantBox, shipRows, tile, guess, known, APK, dlKey, installSheet, rateP, get cnyUsd() { return rate; } };
+  A.pl = { T, placeFacts, REG, REGS, chunks, coverText, destField, wordOf, region, openRegion, regionField, paintHead, place, openPicker, placeBtn, homeEntry, flag, nameOf, serving, waiting, wantBox, shipRows, tile, guess, known, APK, dlKey, installSheet, rateP, get cnyUsd() { return rate; } };
 })();

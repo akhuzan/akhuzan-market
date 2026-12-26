@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 把公开的国界数据（world-atlas 2.0.2 的 countries-50m.json，ISC 许可；原始数据 Natural Earth，公有领域）
-// 压成网站用的一份：Miller 投影，去掉南极洲，相邻国家共用的边一起化简，每个国家或地区一条 SVG 路径，太小的画成一个圆点。
+// 压成网站用的一份：Miller 投影，去掉南极洲，相邻国家共用的边一起化简，每个国家或地区一条 SVG 路径；小到画不出形状的不画，在选择器里选。
 //   node tools/world-map.mjs <countries-50m.json>        写 web/world.json
 import { readFileSync, writeFileSync } from 'node:fs'; import { fileURLToPath } from 'node:url'; import { join, dirname } from 'node:path';
 const web = join(dirname(fileURLToPath(import.meta.url)), '../web'), topo = JSON.parse(readFileSync(process.argv[2], 'utf8'));
@@ -35,8 +35,9 @@ const mid = r => [r.reduce((a, p) => a + p[0], 0) / r.length, r.reduce((a, p) =>
 /* 代码：数字码由 ICU 折成两位码；没有码的几处归到所在的地方。法国、荷兰、挪威的远处属地按位置拆出来 */
 const byName = { Kosovo: 'XK', Somaliland: 'SO', 'N. Cyprus': 'CY' }, skip = new Set(['AQ']);
 const code = g => byName[g.properties.name] || (g.id && new Intl.Locale('und-' + g.id).region) || '';
-const AWAY = { FR: [['GF', -53, 4, 5], ['GP', -61.5, 16.2, 0.9], ['MQ', -61, 14.6, 0.9], ['RE', 55.5, -21.1, 2], ['YT', 45.1, -12.8, 2]], NL: [['BQ', -68.2, 12.2, 1], ['BQ', -63.1, 17.6, 1]], NO: [['SJ', 18, 78.5, 16], ['SJ', -8.5, 71, 3]] };
-const DOTS = { GI: [-5.35, 36.14], CC: [96.83, -12.17], CX: [105.67, -10.49], TK: [-171.8, -9.2], TV: [179.2, -8.5] };
+const AWAY = { FR: [['GF', -53, 4, 5], ['GP', -61.5, 16.2, 0.9], ['MQ', -61, 14.6, 0.9], ['RE', 55.5, -21.1, 2], ['YT', 45.1, -12.8, 2]], NL: [['BQ', -68.2, 12.2, 1], ['BQ', -63.1, 17.6, 1]], NO: [['SJ', 18, 78.5, 6.9], ['SJ', -8.5, 71, 3]] };
+/* 小到在这个尺寸上画不出形状的，地图上不画，选择器里照样能选。名单之外少了哪一个，多半是归错了地方，停下来 */
+const TINY = 'AG AI AS AW BB BH BL BM BQ CC CK CW CX FM GD GG GI JE KI KN KY LC LI MC MF MH MO MP MS MT MV NF NR NU PM PN PW SC SG SH SM ST SX TC TK TO TV VA VC VG VI WF YT'.split(' ');
 const parts = new Map(), add = (c, poly) => { if (!parts.has(c)) parts.set(c, []); parts.get(c).push(poly); };
 for (const g of topo.objects.countries.geometries) {
   const c = code(g); if (skip.has(c)) continue;
@@ -44,16 +45,14 @@ for (const g of topo.objects.countries.geometries) {
     const [lon, lat] = mid(ring(poly[0], arcs)), away = (AWAY[c] || []).find(([, x, y, r]) => Math.abs(lon - x) < r && Math.abs(lat - y) < r); add(away ? away[0] : known.has(c) || c === 'CN' ? c : '', poly);
   }
 }
-const n1 = v => Math.round(v * 10), P = {}, D = {};
+const n1 = v => Math.round(v * 10), P = {};
 const path = polys => { let out = ''; for (const poly of polys) for (const ids of poly) { const f = ring(ids, flat, 1000), r = ring(ids, thin, 1000); if (r.length < 4 || area(f) / grow(mid(f)[1]) < 0.25) continue; if (r.some((p, i) => i && Math.abs(p[0] - r[i - 1][0]) > 500)) throw new Error('有一块陆地跨过了切线'); let [px, py] = r[0].map(n1); out += `M${px} ${py}l`; const seg = []; for (const p of r.slice(1, -1)) { const [x, y] = p.map(n1); if (x === px && y === py) continue; seg.push(`${x - px} ${y - py}`); px = x; py = y; } out += seg.join(' ').replace(/ -/g, '-') + 'z'; } return out; };
 for (const [c, polys] of parts) {
-  const rings = polys.map(p => ring(p[0], flat, 1000)), big = rings.reduce((a, r) => area(r) > area(a) ? r : a), whole = rings.reduce((a, r) => a + area(r), 0), d = path(polys);
-  if (d) P[c || '-'] = d; if (c && whole < 9) D[c] = mid(big).map(n1);
+  const d = path(polys); if (d) P[c || '-'] = d;
 }
-for (const [c, p] of Object.entries(DOTS)) { const [x, y] = xy(...p); D[c] = [(x + 1000) % 1000, y].map(n1); }
 /* 各洲的取景框 */
 const BOX = { la: [-118, 33, -34, -56], me: [24, 43, 64, 11], af: [-27, 38.5, 60, -36], as: [44, 56, 150, -12], eu: [-25, 71.5, 46, 34], na: [-168.3, 78, -52, 23], oc: [110, 16, 188, -48] }, view = { all: [0, 0, 1000, H] };
 for (const [k, [a, b, c, d]] of Object.entries(BOX)) { const pts = []; for (let i = 0; i <= 12; i++) pts.push(xy(a + (c - a) * i / 12, b), xy(a + (c - a) * i / 12, d), xy(a, b + (d - b) * i / 12), xy(c, b + (d - b) * i / 12)); const x = pts.map(p => p[0]), y = pts.map(p => p[1]), x0 = Math.max(0, Math.min(...x)), y0 = Math.max(0, Math.min(...y)); view[k] = [x0, y0, Math.min(1000, Math.max(...x)) - x0, Math.min(H, Math.max(...y)) - y0].map(v => Math.round(v)); }
-const all = new Set([...Object.keys(P), ...Object.keys(D)]), miss = [...known].filter(c => !all.has(c)); if (miss.length) { console.error('缺', miss.join(' ')); process.exit(1); }
-const out = JSON.stringify({ source: 'world-atlas 2.0.2 (ISC); Natural Earth (public domain)', w: 1000, h: H, view, p: P, d: D }); writeFileSync(join(web, 'world.json'), out + '\n');
-console.log(`${Object.keys(P).length} 条路径，${Object.keys(D).length} 个圆点，${(out.length / 1024).toFixed(0)} KB，高 ${H}`, view);
+const miss = [...known].filter(c => !P[c] && !TINY.includes(c)); if (miss.length) { console.error('缺', miss.join(' ')); process.exit(1); }
+const out = JSON.stringify({ source: 'world-atlas 2.0.2 (ISC); Natural Earth (public domain)', w: 1000, h: H, view, p: P }); writeFileSync(join(web, 'world.json'), out + '\n');
+console.log(`${Object.keys(P).length} 条路径，${(out.length / 1024).toFixed(0)} KB，高 ${H}`, view);

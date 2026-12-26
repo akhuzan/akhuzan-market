@@ -61,7 +61,7 @@
       if (!cc) { const v = value(); return cap.replaceChildren(...(count() ? [el('span', { class: 'wlegend' }, T.lv.map((t, i) => el('span', {}, el('i', { class: 'l' + i }), t)))] : [el('b', {}, v.size ? T.covers([...v].filter(c => c !== 'CN').length) : T.none)])); }
       const k = n(cc); cap.replaceChildren(P.flag(cc), el('b', {}, P.nameOf(cc)), el('span', { class: k ? 'ok' : 'faint' }, count() ? (k ? P.T.agents(k) : P.T.no) : k ? T.yes : T.no), touch && act && onpick ? el('button', { type: 'button', class: 'btn sm', onclick: () => onpick(cc) }, T.see) : null);
     }
-    function paint() { if (!d) return; const h = home(); for (const [cc, l] of shapes) for (const e of l) { if (e.classList.contains('hit')) continue; e.setAttribute('class', `${e.dataset.k} l${lvl(cc)}${cc === h ? ' me' : ''}${cc === at ? ' at' : ''}`); } say(); }
+    function paint() { if (!d) return; const h = home(); for (const [cc, l] of shapes) for (const e of l) { e.setAttribute('class', `${e.dataset.k} l${lvl(cc)}${cc === h ? ' me' : ''}${cc === at ? ' at' : ''}`); } say(); }
     const hit = e => { const x = e.target.closest('[data-cc]'); return x ? x.dataset.cc : null; };
     const point = cc => { if (cc === at) return; at = cc; paint(); };
     svg.addEventListener('pointerover', e => { if (e.pointerType === 'mouse' && !on.size) { touch = false; point(hit(e)); } }); svg.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') point(null); });
@@ -69,11 +69,10 @@
     if (onpick) svg.classList.add('can');
     regs.append(...['all', ...P.REGS].map(r => el('button', { type: 'button', class: 'chip', 'data-r': r, onclick: () => view(r, true) }, r === 'all' ? T.world : P.T.r[r])));
     data().then(j => {
-      d = j; frame.style.aspectRatio = `${j.w} / ${j.h}`; const land = s('g', {}), dots = s('g', {});
+      d = j; frame.style.aspectRatio = `${j.w} / ${j.h}`; const land = s('g', {});
       const put = (cc, e, k) => { e.dataset.cc = cc; e.dataset.k = k; if (!shapes.has(cc)) shapes.set(cc, []); shapes.get(cc).push(e); };
       for (const [cc, p] of Object.entries(j.p)) { const e = s('path', { d: p, class: 'land l0' }); if (cc !== '-') put(cc, e, 'land'); land.append(e); }
-      for (const [cc, [x, y]] of Object.entries(j.d)) { const q = `M${x} ${y}h0`, big = s('path', { d: q, class: 'hit' }), e = s('path', { d: q, class: 'dot l0' }); big.dataset.cc = cc; dots.append(big, e); put(cc, e, 'dot'); }
-      svg.append(land, dots); set([0, 0, j.w, j.h]); view(home() ? regionOf(home()) || 'all' : 'all'); paint();
+      svg.append(land); set([0, 0, j.w, j.h]); view(home() ? regionOf(home()) || 'all' : 'all'); paint();
     }, () => { frame.replaceChildren(el('div', { class: 'empty-s' }, S.netErr)); });
     say();
     return { el: box, paint, look: cc => { if (d) view(cc ? regionOf(cc) || 'all' : 'all', true); paint(); } };

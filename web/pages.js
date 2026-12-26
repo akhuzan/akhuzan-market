@@ -98,7 +98,6 @@
     }
     /* 帮助推广：同一个样子的条带，排在预览版那条下面；预览版那条不在时它就是第一条 */
     if (!$('#promonote')) $('#dg').before(el('div', { class: 'previewnote', id: 'promonote' }, el('span', {}, S.promoNote), el('a', { class: 'btn sm', href: 'promote.html' }, S.fe.refGo, icon('right', 14))));
-    const offer = A.pl.langOffer(); if (offer) $('main').prepend(offer);
     dgHero($('#dg'));
     A.loadAgents().then(async () => {
       /* 选过所在地的，只列能寄到那里的，用哪种语言都一样；还没有代购寄到的，可以登记等候 */

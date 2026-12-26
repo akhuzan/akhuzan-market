@@ -637,7 +637,7 @@
           acct ? row(S.buyerNick, el('span', { class: acct.buyerNickname ? '' : 'faint' }, acct.buyerNickname || S.notSet), el('button', { type: 'button', class: 'linkbtn', onclick: () => editProfile(acct, a => { took(a); draw(); }) }, S.edit)) : null,
           acct ? el('div', { class: 'row' }, el('span', { class: 'k' }, S.acctAddr), el('span', { class: 'v' }, el('span', { class: 'mono' }, short(acct.address)), el('button', { type: 'button', class: 'linkbtn', onclick: e => copyText(acct.address, e.currentTarget) }, S.copy)))
             : row(S.sessionK, el('span', { class: 'faint' }, S.notIn), loginBtn()),
-          linkRow(S.lang, '#', S.langV, e => { e.preventDefault(); sheetOf(S.lang, el('div', { class: 'langlist' }, $$('.langsw nav a').map(a => el('a', { href: a.getAttribute('href').split(/[?#]/)[0] + location.search + location.hash, lang: a.lang, class: a.className, onclick: () => store.set('lang', a.lang) }, a.textContent, a.className ? icon('check', 15) : null)))); })),
+          linkRow(S.lang, '#', S.langV, e => { e.preventDefault(); sheetOf(S.lang, el('div', { class: 'langlist' }, $$('.langsw nav a').map(a => el('a', { href: a.getAttribute('href').split(/[?#]/)[0] + location.search + location.hash, lang: a.lang, class: a.className }, a.textContent, a.className ? icon('check', 15) : null)))); })),
         acct ? note(S.avHint) : null,
         el('div', { class: 'box' },
           el('div', { class: 'row col' }, el('span', { class: 'k' }, S.buyerAddr),
