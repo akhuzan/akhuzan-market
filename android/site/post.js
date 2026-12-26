@@ -19,6 +19,25 @@
     if (title.textContent !== t) title.textContent = t;
     if (h) h.parentElement.classList.toggle('bare', h.parentElement.children.length === 1);
   });
+  /* ---------- 买、卖、推广：标题旁的一枚小键，每个页签页都有。点开就在键下面选，不另起一屏 ---------- */
+  let menu = null;
+  if (tab) {
+    const R = [['buyer', T.role.buy], ['seller', T.role.sell], ['promote', T.role.promote]], cur = N.role(), dot = el('i', { class: 'rdot', hidden: true }), name = R.find(r => r[0] === cur)[1];
+    const key = el('button', { type: 'button', class: 'rkey', id: 'a-role', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': `${T.role.sw}${LANG === 'zh' ? '：' : ': '}${name}` }, el('span', {}, name), icon('down', 14), dot);
+    title.after(key); X.others = u => { const n = { buyer: u.buyer || 0, seller: u.seller || 0 }; X.counts = n; dot.hidden = !Object.keys(n).some(k => k !== cur && n[k] > 0); };
+    const close = () => { if (!menu) return; const m = menu; menu = null; m.classList.remove('on'); key.setAttribute('aria-expanded', 'false'); N.menu(false); setTimeout(() => m.remove(), 160); };
+    key.onclick = () => {
+      if (menu) return close(); const at = key.getBoundingClientRect(), n = X.counts || {};
+      const list = el('div', { class: 'rmenu', role: 'menu' }, R.map(([k, t]) => el('button', { type: 'button', role: 'menuitemradio', 'aria-checked': k === cur, class: k === cur ? 'on' : '', 'data-r': k, onclick: () => { close(); if (k !== cur) N.role(k); } }, el('span', {}, t), k !== cur && n[k] ? el('small', {}, n[k]) : null, k === cur ? icon('check', 18) : null)));
+      menu = el('div', { class: 'rback' }, list); document.body.append(menu); menu.addEventListener('pointerdown', e => { if (e.target === menu) close(); });
+      const w = list.offsetWidth, x = Math.max(12, Math.min(innerWidth - w - 12, document.dir === 'rtl' || root.dir === 'rtl' ? at.right - w : at.left)); list.style.left = x + 'px'; list.style.top = at.bottom + 8 + 'px'; list.style.transformOrigin = `${at.left + at.width / 2 - x}px 0`;
+      void list.offsetWidth; menu.classList.add('on'); key.setAttribute('aria-expanded', 'true'); N.menu(true);
+    };
+    X.shutMenu = close;
+    /* 标题、小键与右边的键同在一行：放不下时标题略收小 */
+    const fit = () => { for (const s of ['', '21px', '18.5px', '16.5px']) { title.style.fontSize = s; if (title.scrollWidth <= title.clientWidth + 1) break; } };
+    watch(bar, fit); addEventListener('resize', fit);
+  }
   const search = () => N.open(abs('list.html?find=1'));
   if (['feed', 'category', 'list'].includes(PAGE) && !qs.has('find')) acts.append(headKey('search', T.search, search, 'a-search'));
   if (['item', 'shop', 'agent'].includes(PAGE)) acts.append(headKey('share', T.share, () => X.share(document.title.split(' · ')[0], location.href)));
@@ -69,7 +88,7 @@
 
   /* ---------- 外壳传来的话 ---------- */
   const on = {
-    back() { const m = masks().at(-1); if (m) return shut(m); if (wizard && wizard.at > 0) return wizard.go(wizard.at - 1); N.hold(false); N.back(); },
+    back() { if (menu) return X.shutMenu(); const m = masks().at(-1); if (m) return shut(m); if (wizard && wizard.at > 0) return wizard.go(wizard.at - 1); N.hold(false); N.back(); },
     top() { if (scrollY > 4) scrollTo({ top: 0, behavior: 'smooth' }); else refresh(); },
     insets(i) { X.inset(i); }, resume() { document.dispatchEvent(new Event('visibilitychange')); unread(); offline(); }, needEravon(d) { X.installSheet(d.link); },
     installed() { }, notify(d) { if (X.notified) X.notified(d.allowed); },
@@ -101,7 +120,7 @@
   const offline = () => { off.hidden = navigator.onLine !== false; }; addEventListener('online', offline); addEventListener('offline', offline); addEventListener('app:offline', offline); offline();
 
   /* ---------- 未读：底栏上的数字由外壳画 ---------- */
-  async function unread() { if (!A.session.token) return N.badge(0, 0); try { const u = await A.api('GET', '/unread'); N.badge(u.buyer || 0, u.seller || 0); } catch (e) { } }
+  async function unread() { if (!A.session.token) { N.badge(0, 0); return X.others && X.others({}); } try { const u = await A.api('GET', '/unread'); N.badge(u.buyer || 0, u.seller || 0); if (X.others) X.others(u); } catch (e) { } }
   if (tab) { unread(); setInterval(() => { if (!document.hidden) unread(); }, 30000); }
 
   /* ---------- 选图：先问拍照还是相册 ---------- */

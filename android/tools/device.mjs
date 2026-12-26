@@ -19,6 +19,8 @@ const scale = +/(\d+)\s*$/.exec(adb('shell', 'wm', 'density').trim())[1] / 160, 
 async function tap(q, match = '') { const x = q.startsWith('text=') ? `[...document.querySelectorAll('button,a,b,span,label,summary')].filter(e=>e.offsetParent&&e.textContent.trim()===${JSON.stringify(q.slice(5))}).at(-1)` : `document.querySelector(${JSON.stringify(q)})`; let was = ''; for (let i = 0; i < 60; i++) { const r = await ev(match, `(()=>{const e=${x};if(!e)return null;const b=e.getBoundingClientRect();if(b.top<60||b.bottom>innerHeight-10)e.scrollIntoView({block:'center'});const c=e.getBoundingClientRect();return c.width?[c.left+c.width/2,c.top+c.height/2]:null})()`).catch(() => null); if (r && String(r) !== was) { was = String(r); await sleep(140); continue; } /* 等它停稳 */ if (r) { const p = (await pages()).find(p => p.vis && (!match || p.url.includes(match))); adb('shell', 'input', 'tap', String(Math.round(r[0] * scale + (p.d.screenX || 0))), String(Math.round(r[1] * scale + (p.d.screenY || 0)))); return; } await sleep(150); } throw new Error('没有 ' + q); }
 const shot = n => { if (shots) writeFileSync(join(shots, n + '.png'), raw({}, 'exec-out', 'screencap', '-p')); }, at = (x, y) => adb('shell', 'input', 'tap', String(Math.round(x / 1080 * W)), String(Math.round(H - (2400 - y) / 420 * 160 * scale))), key = k => adb('shell', 'input', 'keyevent', String(k));
 const vis = async q => (await pages()).some(p => p.vis && p.url.includes(q)), top = async () => (await pages()).find(p => p.vis), topApp = () => adb('shell', 'dumpsys activity activities | grep topResumedActivity || true').split('\n')[0], view = u => adb('shell', `am start -a android.intent.action.VIEW -d '${u}' ${PKG}`);
+/* 标题旁的切换：点开，再选一边 */
+const turn = async r => { const here = new URL((await top()).url).pathname; await tap('#a-role', here); await until('菜单', () => ev(here, `!!document.querySelector('.rback.on')`)); await sleep(250); await tap(`.rmenu [data-r="${r}"]`, here); };
 const linkOf = tag => until('替身收到链接', () => { const l = adb('logcat', '-d', '-s', 'STUB:I').split('\n').filter(x => x.includes('LINK ' + tag)); return l.length && l.at(-1).split('LINK ')[1].trim(); });
 const apk = n => n === 'app' ? join(here, '../target/app/outputs/apk/debug/app-debug.apk') : join(here, `stand-ins/${n}/build/outputs/apk/debug/${n}-debug.apk`), install = n => adb('install', '-r', apk(n));
 
@@ -56,12 +58,13 @@ try {
   await tap('#pw-skip', 'me.html'); await sleep(1500);
   ok((await ev('me.html', `document.querySelector('.whocard').innerText`)).includes(me.address.slice(0, 6)), '「我的」已经是这个账号');
 
-  console.log('· 换成卖东西，再换回来');
-  await tap('text=卖东西', 'me.html').catch(() => tap('text=Sell', 'me.html')); await until('卖家那一排', async () => (await top()).url.includes('seller.html')); await sleep(700); shot('t-seller');
-  ok(true, '底栏换成卖家的');
-  adb('shell', 'input', 'tap', '972', '2280'); await until('店铺', async () => (await pages()).some(p => p.vis && p.url.includes('seller-shop')));
-  await tap('.roles button', 'seller-shop'); await until('买家那一排', async () => (await pages()).some(p => p.vis && p.url.endsWith('index.html')));
-  ok(true, '换回买家');
+  console.log('· 标题旁的切换：三边的页签页都有，换过去再换回来，停在原来的地方');
+  await tap('#a-role', 'me.html'); await until('菜单', () => ev('me.html', `!!document.querySelector('.rback.on')`)); await sleep(300); shot('t-role'); key(4); await until('返回键收起菜单', () => ev('me.html', `!document.querySelector('.rback')`)); ok((await top()).url.endsWith('me.html'), '返回键只收菜单，不离开这一页');
+  await turn('seller'); await until('卖家那一边', async () => (await top()).url.includes('/seller.html')); await sleep(500); shot('t-seller');
+  adb('shell', 'input', 'tap', '756', '2280'); await until('店铺订单', async () => (await top()).url.includes('seller-orders')); ok(true, '底栏换成卖家的');
+  await turn('promote'); await until('推广', async () => (await top()).url.includes('promote.html')); await sleep(500); shot('t-promote'); ok(true, '推广也有这枚键，不用找');
+  await turn('seller'); await until('回到店铺订单', async () => (await top()).url.includes('seller-orders')); ok(true, '换回来还停在店铺订单');
+  await turn('buyer'); await until('买家那一边', async () => (await top()).url.endsWith('me.html')); await sleep(400); ok((await pages()).filter(p => p.vis).length === 1, '换回买家的「我的」，只有这一屏露面');
 
   console.log('· 退出，再用外部钱包登录');
   adb('shell', 'input', 'tap', '972', '2280'); await until('我的', async () => (await pages()).some(p => p.vis && p.url.endsWith('me.html')));

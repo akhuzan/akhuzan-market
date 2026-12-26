@@ -11,12 +11,12 @@ html.app{--hh:54px;--sat:0px;--sab:0px;--pad:20px;--r:16px;--r-card:18px;scroll-
 .app :is(.btn,.card,.ag,.agcard,.cat,.ptile,.opt,.akey,.row[href],a.oshort,.crow2,.subtile,.hit,.filerow,.rolecard,.oitem[href],.chip,.pmore,.seg button,.linkbtn,.gkind,.shoprow){transition:transform .16s cubic-bezier(.2,.8,.2,1),background-color .16s,opacity .16s}
 .app :is(.btn,.chip,.akey,.pmore,.seg button):active{transform:scale(.955)}
 .app :is(.card,.ag,.agcard,.ptile,.rolecard,.subtile,.cat,a.oshort,.gkind):active{transform:scale(.978)}
-.app :is(.opt,.row[href],.crow2,.hit,.filerow,.oitem[href],.shoprow,.linkbtn):active{opacity:.55}
+.app :is(.opt,.row[href],.hit,.filerow,.oitem[href],.shoprow,.linkbtn):active{opacity:.55}
 .app .rise{animation:none}
 
 /* ---------- 标题栏 ---------- */
 .abar{position:sticky;top:0;z-index:45;display:flex;align-items:center;gap:4px;height:calc(54px + var(--sat));padding:var(--sat) 8px 0;background:var(--bg);transition:box-shadow .2s}
-.istab .abar{padding-inline:var(--pad) 8px;height:calc(62px + var(--sat))}
+.istab .abar{padding-inline:var(--pad) 8px;height:calc(56px + var(--sat))}
 .abar.up{box-shadow:0 1px 0 var(--line)}
 .abar .at{flex:1;min-width:0;font-size:17.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .istab .abar .at{font-size:25px;font-weight:700;letter-spacing:-.01em;display:flex;align-items:center;gap:9px}
@@ -34,7 +34,7 @@ html.app{--hh:54px;--sat:0px;--sab:0px;--pad:20px;--r:16px;--r-card:18px;scroll-
 .app .pagehead.bare{display:none}
 .app .pagehead.flat{display:flex;justify-content:flex-end}
 .offline{position:sticky;top:calc(54px + var(--sat));z-index:44;padding:9px var(--pad);background:var(--warn-soft);color:var(--warn);font-size:13.5px;text-align:center}
-.istab .offline{top:calc(62px + var(--sat))}
+.istab .offline{top:calc(56px + var(--sat))}
 .pull{position:fixed;top:calc(var(--sat) + 14px);left:50%;z-index:46;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:var(--bg);box-shadow:0 2px 14px rgba(20,40,32,.16);color:var(--accent-ink);opacity:0;transform:translate(-50%,0);transition:transform .22s cubic-bezier(.2,.8,.2,1),opacity .2s;pointer-events:none}
 .pull.live{transition:none}.pull svg{width:20px;height:20px}
 .spin{display:block;width:20px;height:20px;border-radius:50%;border:2.4px solid var(--accent-line);border-inline-end-color:transparent}
@@ -85,10 +85,6 @@ html.app{--hh:54px;--sat:0px;--sab:0px;--pad:20px;--r:16px;--r-card:18px;scroll-
 .app .pkjoin>.btn{border-radius:var(--r-pill)!important}
 
 /* ---------- 买、卖、推广 ---------- */
-.roles{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;margin:4px 0 20px;border-radius:16px;background:var(--bg2)}
-.roles button{height:46px;border:0;border-radius:13px;background:none;font-size:15.5px;font-weight:500;color:var(--ink2);transition:background-color .18s,color .18s,transform .16s;padding:0 4px}
-.roles button.on{background:var(--accent);color:var(--on-accent);font-weight:650}
-.roles button:active{transform:scale(.96)}
 .mlist{border-radius:var(--r-card);background:var(--bg2);overflow:hidden}
 .mrow{display:flex;align-items:center;gap:14px;width:100%;min-height:58px;padding:8px 18px;border:0;background:none;text-align:start;font-size:16px;color:var(--ink);position:relative;transition:background-color .15s}
 .mrow+.mrow::before{content:"";position:absolute;top:0;inset-inline:18px 0;height:1px;background:var(--line)}
@@ -212,7 +208,9 @@ html.app{--hh:54px;--sat:0px;--sab:0px;--pad:20px;--r:16px;--r-card:18px;scroll-
 .app .composer .btn{min-height:48px;padding-inline:20px}
 .app .cnote{margin:4px 0;font-size:12.5px}
 .app .log{padding:14px 16px}
-.app .crow2{min-height:76px;padding:12px 4px;border-radius:0}
+/* 一行会话：按下去是一块圆角的底，左右与屏边、与头像都留够 */
+.app .clist{padding:0;display:grid;gap:4px;align-content:start}.app .crow2{min-height:78px;padding:13px 16px;gap:14px;border-radius:18px}
+.app .crow2:active,.app .crow2.going{background:var(--bg2);opacity:1!important}
 .app .crow2 .av.lg{width:50px;height:50px}
 .app .crow2 b{font-size:16.5px}.app .crow2 .meta span{font-size:14.5px}
 
@@ -275,3 +273,20 @@ html.app main.wrap>*,html.app.ready main.wrap>:not(.buybar){animation:none}
 .app .whereto h3{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .atkey{display:inline-flex;align-items:center;gap:5px;min-height:36px;margin:-7px 0;padding:0 12px;border:0;border-radius:18px;background:var(--accent-soft);color:var(--accent-ink);font:inherit;font-size:14px;font-weight:600;min-width:0}.atkey span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .app .farhint{margin:-6px 0 20px}
+/* 内容短的页刚好一屏，不留可滑的一截 */
+.app main.wrap{min-height:60vh}
+/* 推广卡里的链接框不再套一层边 */
+.app .pcard .lk{border:0;padding:0;background:none;display:grid;gap:10px}.app .pcard .lk .u{min-height:52px;padding-inline:16px;border-radius:14px;background:var(--bg2)}
+
+/* 标题旁的切换 */
+.istab .abar .at{flex:0 1 auto}.istab .aacts{margin-inline-start:auto}
+.rkey{position:relative;flex:none;display:inline-flex;align-items:center;gap:4px;height:34px;margin-inline-start:8px;padding-inline:13px 9px;border:0;border-radius:17px;background:var(--accent-soft);color:var(--accent-ink);font:inherit;font-size:14px;font-weight:600;white-space:nowrap;transition:transform .16s,background-color .16s}
+.rkey::before{content:"";position:absolute;inset:-7px -4px}.rkey:active{transform:scale(.95)}.rkey[aria-expanded=true]{background:var(--accent)}
+.rkey svg{transition:transform .18s}.rkey[aria-expanded=true] svg{transform:rotate(180deg)}
+.rdot{position:absolute;top:0;inset-inline-end:3px;width:10px;height:10px;border-radius:50%;background:var(--red);border:2px solid var(--bg)}
+.rback{position:fixed;inset:0;z-index:70}
+.rmenu{position:fixed;min-width:176px;padding:6px;border-radius:20px;background:var(--card);border:1px solid var(--line);box-shadow:0 12px 36px rgba(20,40,32,.16);opacity:0;transform:scale(.92);transition:opacity .13s,transform .18s cubic-bezier(.2,.9,.25,1)}
+.rback.on .rmenu{opacity:1;transform:none}
+.rmenu button{display:flex;align-items:center;gap:10px;width:100%;min-height:50px;padding:0 14px;border:0;border-radius:14px;background:none;color:var(--ink);font:inherit;font-size:16px;text-align:start}
+.rmenu button>span:first-child{flex:1}.rmenu button.on{color:var(--accent-ink);font-weight:600;background:var(--accent-soft)}.rmenu button:active{background:var(--bg2)}
+.rmenu small{min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--red);color:#fff;font-size:12px;line-height:20px;text-align:center}

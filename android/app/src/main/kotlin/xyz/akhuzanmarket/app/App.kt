@@ -32,7 +32,8 @@ class App : Application() {
             return if (l in LANGS) l else "en"
         }
 
-        /** 买家、卖家：各有一排页签。推广是买家「我的」里的一页，不另立一排。 */
+        /** 三边：买家、卖家、推广，各有自己的页签。 */
+        val ROLES = listOf("buyer", "seller", "promote")
         var role: String
             get() = prefs.getString("role", "buyer")!!
             set(v) = prefs.edit().putString("role", v).apply()

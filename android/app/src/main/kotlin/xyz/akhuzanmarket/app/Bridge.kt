@@ -10,7 +10,7 @@ class Bridge(private val page: Page) {
     @JavascriptInterface fun version() = BuildConfig.VERSION_NAME
     @JavascriptInterface fun code() = BuildConfig.VERSION_CODE
     @JavascriptInterface fun insets() = act.insetsJson()
-    @JavascriptInterface fun role() = App.role
+    @JavascriptInterface fun role() = page.side ?: App.role
     @JavascriptInterface fun isTab() = page.tab != null
     @JavascriptInterface fun first() = !App.prefs.getBoolean("met", false)
 
@@ -21,6 +21,7 @@ class Bridge(private val page: Page) {
     @JavascriptInterface fun back() = ui { act.back() }
     /** 有弹层、或表单走到第几步：返回键先交给页面。 */
     @JavascriptInterface fun hold(on: Boolean) = ui { page.holds = on; act.stage.held(page); act.syncBack() }
+    @JavascriptInterface fun menu(on: Boolean) = ui { page.menu = on; act.syncBack() }
     /** 表单里填了东西：别的页有变动时不重载它。 */
     @JavascriptInterface fun keep(on: Boolean) = ui { page.keeps = on }
     /** 账号、订单、消息有了变动：垫在下面的页趁看不见的时候重读。 */

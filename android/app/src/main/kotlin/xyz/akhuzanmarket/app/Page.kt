@@ -17,12 +17,14 @@ import org.json.JSONObject
 
 /** 一屏：一个网页内核加外壳要记的几样。页签各有一屏常驻，点进去的每一页另开一屏叠在上面，回来时还在原处。 */
 @SuppressLint("ViewConstructor")
-class Page(val act: MainActivity, val tab: String?) : FrameLayout(act) {
+class Page(val act: MainActivity, val tab: String?, val side: String? = null) : FrameLayout(act) {
     private var web: WebView? = null
     var url = ""
         private set
     var holds = false
     var keeps = false
+    /** 标题旁的切换开着：返回键先收它，底栏照常能点。 */
+    var menu = false
     var gone = false
         private set
     var stale = false
@@ -85,6 +87,7 @@ class Page(val act: MainActivity, val tab: String?) : FrameLayout(act) {
         url = u
         isReady = false
         holds = false
+        menu = false
         act.stage.held(this)
         keeps = false
         stale = false

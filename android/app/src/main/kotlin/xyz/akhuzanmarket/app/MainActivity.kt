@@ -123,7 +123,7 @@ class MainActivity : Activity() {
     fun back() {
         val p = stage.top()
         when {
-            p != null && p.holds -> p.tell("back")
+            p != null && (p.holds || p.menu) -> p.tell("back")
             stage.depth() > 0 -> stage.pop()
             !stage.atHome() -> stage.home()
             else -> moveTaskToBack(true)
@@ -133,7 +133,7 @@ class MainActivity : Activity() {
     /** 没有可退的就不接返回键，系统自己演回桌面的动画。 */
     fun syncBack() {
         if (Build.VERSION.SDK_INT < 33) return
-        val want = !stage.atHome() || stage.top()?.holds == true
+        val want = !stage.atHome() || stage.top()?.let { it.holds || it.menu } == true
         if (want == backOn) return
         backOn = want
         val call = backCall ?: (if (Build.VERSION.SDK_INT >= 34) object : OnBackAnimationCallback {

@@ -4,12 +4,10 @@
   const X = window.AMX, A = window.AM, { N, T, abs, tab } = X, P = X.post, { $, $$, el, icon, S, store, toast, sheetOf, LANG, PAGE, ZONE } = A, main = $('main');
   const row = (k, v, href, f, ic) => el(href ? 'a' : 'button', Object.assign({ class: 'mrow' }, href ? { href } : { type: 'button', onclick: f }), ic ? icon(ic, 22) : null, el('span', { class: 'k' }, k), v ? el('span', { class: 'v' }, v) : null, icon('right', 16));
 
-  /* ---------- 买、卖、推广：一处切换 ---------- */
-  const roles = cur => el('div', { class: 'roles', role: 'group', 'aria-label': T.role.t }, [['buyer', T.role.buy], ['seller', T.role.sell], ['promote', T.role.promote]].map(([k, t]) => el('button', { type: 'button', class: k === cur ? 'on' : '', 'aria-pressed': k === cur, onclick: () => { if (k === cur) return; k === 'promote' ? N.open(abs('promote.html')) : N.role(k); } }, t)));
   const more = () => el('div', { class: 'mlist' }, row(T.about.t, null, 'about.html', null, 'shield'));
 
-  if (PAGE === 'me' && tab) { $('#me').before(roles('buyer')); $('#me').after(more()); }
-  if (PAGE === 'sshop') { $('#sshop').before(roles('seller')); $('#sshop').after(more()); }
+  if (PAGE === 'me' && tab) { $('#me').after(more()); }
+  if (PAGE === 'sshop') { $('#sshop').after(more()); }
   /* 标题右边放得下的动作搬上去：上架、接单开关 */
   P.watch(main, () => { const h = $('.pagehead.flat', main); if (!h) return; const k = [...h.children].filter(n => n.tagName !== 'H1'); if (k.length) P.acts.replaceChildren(...k); h.classList.add('bare'); });
 

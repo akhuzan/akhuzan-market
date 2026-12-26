@@ -13,7 +13,8 @@ import android.widget.FrameLayout
 import org.json.JSONObject
 
 /**
- * 整个舞台：最下面一排页签各有一屏，点进去的页从侧面滑进来叠在上面。
+ * 整个舞台：最下面一排是这一边的页签，标题旁的小键切换买家、卖家与推广，点进去的页从侧面滑进来叠在上面。
+ * 三边各有自己的一套页签屏，换过去再换回来，还停在原来那一处。
  * 一条网址往哪里去只在这里定：页签的页切过去，同一页的两半就地换，其余另开一屏，外站交给系统。
  */
 @SuppressLint("ViewConstructor")
@@ -22,7 +23,11 @@ class Stage(private val act: MainActivity) : FrameLayout(act) {
     private val tabs = FrameLayout(act)
     private val shade = View(act).apply { setBackgroundColor(0xFF000000.toInt()); alpha = 0f; visibility = GONE }
     val bar = TabBar(act) { tap(it) }
-    private var pages = arrayOf<Page?>()
+    private class Side(val tabs: List<Tab>) { val pages = arrayOfNulls<Page>(tabs.size); var at = 0 }
+    private var sides = App.ROLES.associateWith { Side(rows(it)) }
+    private val side get() = sides.getValue(App.role)
+    private val pages get() = side.pages
+    private fun all() = sides.values.flatMap { it.pages.filterNotNull() }
     private val stack = ArrayList<Page>()
     private val unread = intArrayOf(0, 0)
     private var moving: ValueAnimator? = null
@@ -39,57 +44,83 @@ class Stage(private val act: MainActivity) : FrameLayout(act) {
 
     // ---- 页签
 
-    private fun rows(role: String) = if (role == "seller") listOf(
+    private fun rows(role: String) = if (role == "promote") listOf(
+        Tab("promote.html", R.drawable.ic_link, App.w("promote")), Tab("me.html", R.drawable.ic_me, App.w("me")),
+    ) else if (role == "seller") listOf(
         Tab("seller.html", R.drawable.ic_grid, App.w("items")), Tab("seller-agent.html", R.drawable.ic_link, App.w("agents")),
         Tab("seller-messages.html", R.drawable.ic_chat, App.w("messages"), true), Tab("seller-orders.html", R.drawable.ic_orders, App.w("orders")), Tab("seller-shop.html", R.drawable.ic_shop, App.w("shop")),
     ) else listOf(
         Tab("index.html", R.drawable.ic_home, App.w("home")), Tab("agents.html", R.drawable.ic_link, App.w("agents")),
         Tab("messages.html", R.drawable.ic_chat, App.w("messages"), true), Tab("orders.html", R.drawable.ic_orders, App.w("orders")), Tab("me.html", R.drawable.ic_me, App.w("me")),
     )
-    private var set = rows(App.role)
 
-    /** 重新摆一排：第一次打开、换身份、换语言都走这里。 */
+    /** 重新摆一遍：第一次打开与换语言走这里。 */
     fun begin(at: Int = 0) {
         clear()
         removeCallbacks(ahead)
         layoutDirection = if (App.rtl) LAYOUT_DIRECTION_RTL else LAYOUT_DIRECTION_LTR
-        set = rows(App.role)
-        pages.forEach { it?.close() }
+        all().forEach { it.close() }
         tabs.removeAllViews()
-        pages = arrayOfNulls(set.size)
-        bar.set(set, at)
+        sides = App.ROLES.associateWith { Side(rows(it)) }
+        bar.set(side.tabs, at)
         paintBadge()
-        select(at)
+        go(App.role, at)
         settle()
-        removeCallbacks(ahead)
         postDelayed(ahead, 1400)
     }
 
-    /** 第一屏好了之后，趁闲着把其余页签一个个备好：点过去就是现成的。内存小的手机不备。 */
+    private fun page(s: Side, i: Int) = s.pages[i] ?: Page(act, s.tabs[i].page, sides.entries.first { it.value === s }.key).also { s.pages[i] = it; tabs.addView(it, 0, full()); it.visibility = INVISIBLE; it.load(Site.url(s.tabs[i].page)) }
+
+    /** 第一屏好了之后，趁闲着备好其余页签，再备好另外两边露面的那一屏：点过去就是现成的。内存小的手机不备。 */
     private val ahead = object : Runnable {
         override fun run() {
             if (act.isDestroyed || !App.front || act.getSystemService(android.app.ActivityManager::class.java).let { it.isLowRamDevice || it.memoryClass < 192 }) return
-            val i = pages.indices.firstOrNull { pages[it] == null } ?: return
-            if (moving == null) Page(act, set[i].page).also { pages[i] = it; tabs.addView(it, 0, full()); it.visibility = INVISIBLE; it.load(Site.url(set[i].page)) }
+            val i = pages.indices.firstOrNull { pages[it] == null }
+            val other = sides.values.firstOrNull { it.pages[it.at] == null }
+            if (i == null && other == null) return
+            if (moving == null) { if (other != null) page(other, other.at) else page(side, i!!) }
             postDelayed(this, 700)
         }
     }
 
-    private fun select(i: Int) {
-        val was = bar.at
-        bar.mark(i)
-        bar.dim(pages[i]?.holds == true)
-        val p = pages[i] ?: Page(act, set[i].page).also { pages[i] = it; tabs.addView(it, 0, full()); it.load(Site.url(set[i].page)) }
-        pages.forEachIndexed { k, q -> if (q != null && k != i) q.show(false) }
-        p.show(stack.isEmpty())
-        if (stack.isEmpty()) p.visibility = View.VISIBLE
-        if (was != i) { p.alpha = .4f; p.animate().alpha(1f).setDuration(140).start() }
+    private var shown: Page? = null
+
+    /** 换到哪一边的第几个页签。新的一屏先垫在底下画，画好了再换上来，中间不露白。 */
+    private fun go(role: String, i: Int) {
+        val old = shown?.takeIf { !it.gone }
+        val from = App.ROLES.indexOf(App.role)
+        val turned = role != App.role
+        if (turned) { App.role = role; bar.set(side.tabs, i); paintBadge() } else bar.mark(i)
+        side.at = i
+        val p = page(side, i)
+        bar.dim(p.holds)
+        if (old !== p) old?.let { if (it.menu) it.tell("back") }
+        shown = p
         act.syncBack()
+        if (stack.isNotEmpty()) { tidy(); return }
+        if (old == null || old === p) { tidy(); p.alpha = 1f; p.translationX = 0f; return }
+        val dir = if (turned) (App.ROLES.indexOf(role) - from).coerceIn(-1, 1) * (if (App.rtl) -1 else 1) else 0
+        old.animate().cancel(); old.alpha = 1f; old.translationX = 0f
+        old.bringToFront()
+        p.show(true)
+        p.whenReady(600) {
+            if (shown !== p || p.gone) return@whenReady
+            tidy()
+            p.animate().cancel()
+            p.alpha = .3f
+            p.translationX = dir * 36 * resources.displayMetrics.density
+            p.animate().alpha(1f).translationX(0f).setDuration(if (turned) 200 else 140).setInterpolator(out).start()
+        }
     }
 
+    /** 只留该露面的那一屏。 */
+    private fun tidy() = all().forEach { it.show(stack.isEmpty() && it === shown) }
+
+    private fun select(i: Int) = go(App.role, i)
+
     private fun tap(i: Int) {
-        if (bar.dimmed) { pages[bar.at]?.tell("back"); return }
-        if (i == bar.at) { pages[i]?.tell("top"); return }
+        if (bar.dimmed) { shown?.tell("back"); return }
+        if (i == bar.at) { shown?.tell("top"); return }
         select(i)
     }
 
@@ -109,9 +140,9 @@ class Stage(private val act: MainActivity) : FrameLayout(act) {
     }
     private var keyboard = 0
 
-    fun top(): Page? = stack.lastOrNull() ?: pages.getOrNull(bar.at)
+    fun top(): Page? = stack.lastOrNull() ?: shown
     fun depth() = stack.size
-    fun held(p: Page) { if (p === pages.getOrNull(bar.at)) bar.dim(p.holds) }
+    fun held(p: Page) { if (p === shown) bar.dim(p.holds) }
     fun atHome() = stack.isEmpty() && bar.at == 0
     fun home() = select(0)
 
@@ -147,11 +178,10 @@ class Stage(private val act: MainActivity) : FrameLayout(act) {
         if (url == lastUrl && now - lastAt < 700) return
         lastUrl = url; lastAt = now
         if (langOf(u) != App.lang) { App.lang = langOf(u); begin(); if (isTab(u) >= 0) return }
-        val seller = name(u).let { it.startsWith("seller") || it == "sell.html" }
-        if (seller && App.role != "seller") { App.role = "seller"; begin() }
-        val i = isTab(u)
-        if (i >= 0) { clear(true); select(i); return }
-        if (App.role == "seller" && isTabOf("buyer", u) >= 0) { App.role = "buyer"; begin(isTabOf("buyer", u)); return }
+        val want = App.ROLES.sortedBy { it != App.role }.firstOrNull { isTabOf(it, u) >= 0 }
+        if (want != null) { clear(true); go(want, isTabOf(want, u)); return }
+        // 卖家的内页：底下那一边也换成卖家的，退回来才对得上
+        if (App.role != "seller" && name(u).let { it.startsWith("seller") || it == "sell.html" }) go("seller", sides.getValue("seller").at)
         if (from != null && !tapped && stack.lastOrNull() == from && name(Uri.parse(from.url)) in PASSING) return replace(url, from)
         push(url)
     }
@@ -167,13 +197,12 @@ class Stage(private val act: MainActivity) : FrameLayout(act) {
         from.load(url)
     }
 
-    fun role(r: String) { if (r in setOf("buyer", "seller") && r != App.role) { App.role = r; begin() } else clear(true) }
-    /** 第一次打开选好了要做什么。推广的先落在买家这一排，再打开推广那一页。 */
+    fun role(r: String) { clear(true); if (r in App.ROLES && r != App.role) go(r, sides.getValue(r).at) }
+    /** 第一次打开选好了要做什么。 */
     fun met(r: String) {
         App.prefs.edit().putBoolean("met", true).apply()
-        App.role = if (r == "seller") "seller" else "buyer"
+        if (r in App.ROLES) App.role = r
         begin()
-        if (r == "promote") push(Site.url("promote.html"))
     }
     fun language(l: String) { if (l in App.LANGS && l != App.lang) { App.lang = l; val met = App.prefs.getBoolean("met", false); begin(bar.at); if (!met) push(Site.url("hello.html")); Watch.channel(act) } }
 
@@ -223,7 +252,7 @@ class Stage(private val act: MainActivity) : FrameLayout(act) {
     /** 让下面那一屏先醒过来，滑开时已经是活的。 */
     private fun reveal() {
         val q = stack.lastOrNull()
-        if (q != null) q.show(true) else { base.visibility = VISIBLE; pages.getOrNull(bar.at)?.show(true) }
+        if (q != null) q.show(true) else { base.visibility = VISIBLE; shown?.show(true) }
     }
 
     private fun settle() {
@@ -231,7 +260,7 @@ class Stage(private val act: MainActivity) : FrameLayout(act) {
         val q = stack.lastOrNull()
         base.translationX = 0f
         base.visibility = if (q == null) VISIBLE else INVISIBLE
-        pages.forEachIndexed { k, t -> t?.show(q == null && k == bar.at) }
+        tidy()
         stack.forEach { it.translationX = 0f; it.show(it === q) }
         act.syncBack()
     }
@@ -263,7 +292,7 @@ class Stage(private val act: MainActivity) : FrameLayout(act) {
     fun drag(f: Float) {
         val p = stack.lastOrNull() ?: return
         if (moving != null) return
-        if (shade.visibility != VISIBLE) { val q = stack.getOrNull(stack.size - 2); if (q != null) q.show(true) else { base.visibility = VISIBLE; pages.getOrNull(bar.at)?.show(true) }; shadeUnder(p) }
+        if (shade.visibility != VISIBLE) { val q = stack.getOrNull(stack.size - 2); if (q != null) q.show(true) else { base.visibility = VISIBLE; shown?.show(true) }; shadeUnder(p) }
         place(p, stack.getOrNull(stack.size - 2) ?: base, f * .3f)
     }
 
@@ -290,20 +319,23 @@ class Stage(private val act: MainActivity) : FrameLayout(act) {
     }
     private var source: Page? = null
     private val spread = Runnable {
-        for (p in pages.filterNotNull() + stack) if (p !== source && !p.gone && !p.keeps) p.reload()
+        val near = pages.filterNotNull() + stack
+        for (p in near) if (p !== source && !p.gone && !p.keeps) p.reload()
+        // 另外两边的先记下，露面时再读，免得十来屏一起动
+        for (p in all()) if (p !in near && p !== source) p.stale = true
         source = null
     }
 
     fun tell(name: String, data: JSONObject = JSONObject()) { top()?.tell(name, data) }
-    fun tellAll(name: String, data: JSONObject = JSONObject()) = (pages.filterNotNull() + stack).forEach { it.tell(name, data) }
-    fun theme() { bar.theme(); (pages.filterNotNull() + stack).forEach { it.theme() } }
+    fun tellAll(name: String, data: JSONObject = JSONObject()) = (all() + stack).forEach { it.tell(name, data) }
+    fun theme() { bar.theme(); (all() + stack).forEach { it.theme() } }
 
     fun badge(b: Int, s: Int) { unread[0] = b; unread[1] = s; paintBadge() }
     private fun paintBadge() = bar.badge(if (App.role == "seller") unread[1] else unread[0])
 
     /** 内存紧张：看不见的页签先放掉，再点时重开。 */
     fun trim() {
-        pages.forEachIndexed { i, p -> if (p != null && i != bar.at && !p.keeps) { tabs.removeView(p); p.close(); pages[i] = null } }
+        for (s in sides.values) s.pages.forEachIndexed { i, p -> if (p != null && p !== shown && !p.keeps) { tabs.removeView(p); p.close(); s.pages[i] = null } }
     }
-    fun close() { (pages.filterNotNull() + stack).forEach { it.close() } }
+    fun close() { (all() + stack).forEach { it.close() } }
 }
