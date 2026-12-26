@@ -56,6 +56,7 @@ class Stage(private val act: MainActivity) : FrameLayout(act) {
 
     /** 重新摆一遍：第一次打开与换语言走这里。 */
     fun begin(at: Int = 0) {
+        came = null
         clear()
         removeCallbacks(ahead)
         layoutDirection = if (App.rtl) LAYOUT_DIRECTION_RTL else LAYOUT_DIRECTION_LTR
@@ -138,6 +139,7 @@ class Stage(private val act: MainActivity) : FrameLayout(act) {
     private fun tap(i: Int) {
         if (bar.dimmed) { shown?.tell("back"); return }
         if (i == bar.at) { shown?.tell("top"); return }
+        came = null
         select(i)
     }
 
@@ -160,8 +162,10 @@ class Stage(private val act: MainActivity) : FrameLayout(act) {
     fun top(): Page? = stack.lastOrNull() ?: shown
     fun depth() = stack.size
     fun held(p: Page) { if (p === shown) bar.dim(p.holds) }
-    fun atHome() = stack.isEmpty() && bar.at == 0
-    fun home() = select(0)
+    /** 点链接换到另一边来的：返回键先回到原来那一边、原来那一页。用小键换的不算，那是人自己要换。 */
+    private var came: String? = null
+    fun atHome() = stack.isEmpty() && bar.at == 0 && came == null
+    fun home() { val c = came; came = null; if (c != null && c != App.role) go(c, sides.getValue(c).at) else select(0) }
 
     // ---- 网址往哪里去
 
@@ -196,7 +200,7 @@ class Stage(private val act: MainActivity) : FrameLayout(act) {
         lastUrl = url; lastAt = now
         if (langOf(u) != App.lang) { App.lang = langOf(u); begin(); if (isTab(u) >= 0) return }
         val want = App.ROLES.sortedBy { it != App.role }.firstOrNull { isTabOf(it, u) >= 0 }
-        if (want != null) { clear(true); go(want, isTabOf(want, u)); return }
+        if (want != null) { val was = App.role; clear(true); if (want != was) came = was; go(want, isTabOf(want, u)); act.syncBack(); return }
         // 卖家的内页：底下那一边也换成卖家的，退回来才对得上
         if (App.role != "seller" && name(u).let { it.startsWith("seller") || it == "sell.html" }) go("seller", sides.getValue("seller").at)
         if (from != null && !tapped && stack.lastOrNull() == from && name(Uri.parse(from.url)) in PASSING) return replace(url, from)
@@ -214,7 +218,7 @@ class Stage(private val act: MainActivity) : FrameLayout(act) {
         from.load(url)
     }
 
-    fun role(r: String) { clear(true); if (r in App.ROLES && r != App.role) go(r, sides.getValue(r).at) }
+    fun role(r: String) { came = null; clear(true); if (r in App.ROLES && r != App.role) go(r, sides.getValue(r).at) }
     /** 第一次打开选好了要做什么。 */
     fun met(r: String) {
         App.prefs.edit().putBoolean("met", true).apply()

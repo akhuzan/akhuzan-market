@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 应用的整机验收：在模拟器里用真的触摸走一遍。登录（Eravon、外部钱包）、换身份、消息与键盘、分享进来、拍照、付款来回、没装 Eravon、通知、上架与存文件。
 // Eravon 与钱包是两个替身应用（stand-ins/），只把收到的链接写进日志，签名在这里算；服务器是本机的演示环境，以正式站的地址出现在模拟器里。
-//   node tools/device.mjs --serial emulator-5580 --bin <服务器> [--shots <目录>]
+//   node tools/device.mjs --serial emulator-5580 --bin <服务器> [--shots <目录>] [--links 只逐个点链接，--say 点一个说一个]
 //   先各编一次：gradle assembleDebug（本目录的上一层）与 stand-ins/ 里的 gradle assembleDebug。模拟器须是可调试的系统镜像（google_apis）。
 import { execFileSync, spawn } from 'node:child_process'; import { createHash } from 'node:crypto'; import { createRequire } from 'node:module'; import { mkdtempSync, writeFileSync, mkdirSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join, dirname } from 'node:path'; import { fileURLToPath } from 'node:url';
 import * as secp from '../../web/vendor/noble-secp256k1.js'; import { start } from '../../tools/buying-env.mjs'; import { demo } from '../../tools/buying-demo.mjs';
@@ -14,7 +14,7 @@ const until = async (m, f, s = 15) => { const t = Date.now(); for (;;) { const v
 /* 应用里各屏的网页，经调试口看与问 */
 const port = 23000 + process.pid % 9000; let fwd = '';
 async function pages() { const id = adb('shell', 'pidof', PKG).trim(); if (fwd !== id) { adb('forward', 'tcp:' + (port + 9), 'localabstract:webview_devtools_remote_' + id); fwd = id; } return (await (await fetch(`http://127.0.0.1:${port + 9}/json/list`)).json()).filter(p => p.type === 'page').map(p => { const d = JSON.parse(p.description || '{}'); return { ...p, d, vis: d.visible }; }); }
-async function ev(match, x) { const l = await pages(), p = l.find(q => match === '' ? q.vis : q.url.includes(match) && q.vis) || l.find(q => q.url.includes(match)); if (!p) throw new Error('没有这一屏 ' + match); const ws = new WebSocket(p.webSocketDebuggerUrl); await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; }); const v = await new Promise(r => { ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id === 1) r(d); }; ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression: x, awaitPromise: true, returnByValue: true, userGesture: true } })); }); ws.close(); if (v.result.exceptionDetails) throw new Error(JSON.stringify(v.result.exceptionDetails).slice(0, 300)); return v.result.result.value; }
+async function ev(match, x) { const l = await pages(), p = l.find(q => match === '' ? q.vis : q.url.includes(match) && q.vis) || l.find(q => q.url.includes(match)); if (!p) throw new Error('没有这一屏 ' + match); const ws = new WebSocket(p.webSocketDebuggerUrl); await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; }); const v = await new Promise((r, j) => { setTimeout(() => j(new Error('这一屏没有答复 ' + match)), 12000); ws.onclose = () => j(new Error('这一屏换掉了 ' + match)); ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id === 1) r(d); }; ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression: x, awaitPromise: true, returnByValue: true, userGesture: true } })); }); ws.close(); if (v.result.exceptionDetails) throw new Error(JSON.stringify(v.result.exceptionDetails).slice(0, 300)); return v.result.result.value; }
 const scale = +/(\d+)\s*$/.exec(adb('shell', 'wm', 'density').trim())[1] / 160, [, W, H] = /(\d+)x(\d+)/.exec(adb('shell', 'wm', 'size')).map(Number);
 async function tap(q, match = '') { const x = q.startsWith('text=') ? `[...document.querySelectorAll('button,a,b,span,label,summary')].filter(e=>e.offsetParent&&e.textContent.trim()===${JSON.stringify(q.slice(5))}).at(-1)` : `document.querySelector(${JSON.stringify(q)})`; let was = ''; for (let i = 0; i < 60; i++) { const r = await ev(match, `(()=>{const e=${x};if(!e)return null;const b=e.getBoundingClientRect();if(b.top<60||b.bottom>innerHeight-10)e.scrollIntoView({block:'center'});const c=e.getBoundingClientRect();return c.width?[c.left+c.width/2,c.top+c.height/2]:null})()`).catch(() => null); if (r && String(r) !== was) { was = String(r); await sleep(140); continue; } /* 等它停稳 */ if (r) { const p = (await pages()).find(p => p.vis && (!match || p.url.includes(match))); adb('shell', 'input', 'tap', String(Math.round(r[0] * scale + (p.d.screenX || 0))), String(Math.round(r[1] * scale + (p.d.screenY || 0)))); return; } await sleep(150); } throw new Error('没有 ' + q); }
 const shot = n => { if (shots) writeFileSync(join(shots, n + '.png'), raw({}, 'exec-out', 'screencap', '-p')); }, at = (x, y) => adb('shell', 'input', 'tap', String(Math.round(x / 1080 * W)), String(Math.round(H - (2400 - y) / 420 * 160 * scale))), key = k => adb('shell', 'input', 'keyevent', String(k));
@@ -31,10 +31,25 @@ const srv = spawn('node', [join(here, 'dev.mjs'), '--api', env.site, '--rpc', `h
 writeFileSync(join(dir, 'f'), `_ --ignore-certificate-errors --host-resolver-rules="MAP akhuzanmarket.xyz 10.0.2.2:${port + 5}"\n`);
 const open = async page => { adb('shell', 'am', 'start', '-W', '-n', PKG + '/.MainActivity'); await until('起来', () => vis(page)); await sleep(1200); };
 const session = async (role, page) => { await ev('', `localStorage.setItem('am.session', ${JSON.stringify(JSON.stringify(who[role].token))}); localStorage.setItem('am.buyers', '["0x${'b2'.repeat(20)}"]')`); await sleep(3500); adb('shell', 'am', 'force-stop', PKG); await open(page); };
+/* 每一页上的站内链接逐个点 */
+const ROW = [[108, 'index'], [324, 'agents'], [540, 'messages'], [756, 'orders'], [972, 'me']];
+const front = () => until("露着的一屏", top);
+const crawl = async tabs => { let n = 0; const wrong = [], pg = x => { const u = new URL(x); return u.pathname + (/(me|messages)\.html$/.test(u.pathname) ? u.hash : ''); };
+  for (const [x, name] of tabs) { at(x, 2280); await until(name, async () => (await top())?.url.endsWith('/' + name + '.html')); await until(name + ' 的内容', () => ev('/' + name + '.html', `document.documentElement.classList.contains('ready') && !document.querySelector('main .sk, main .skl')`)); await sleep(900); const home = (await front()).url, m = new URL(home).pathname;
+    const links = JSON.parse(await ev(m, `JSON.stringify((() => { const seen = new Set(), out = []; [...document.querySelectorAll('main a[href], .aacts a[href]')].forEach((a, k) => { if (!a.checkVisibility()) return; const u = new URL(a.href); if (u.origin !== location.origin || a.hasAttribute('download')) return; const key = u.pathname + u.hash + [...u.searchParams.keys()]; if (seen.has(key)) return; seen.add(key); a.dataset.k = 'k' + k; out.push(['k' + k, u.href]); }); return out; })())`));
+    for (const [k, href] of links) { n++; if (process.argv.includes('--say')) console.log('    ', pg(home), '→', pg(href)); await ev(m, `setTimeout(() => [...document.querySelectorAll('main a[href], .aacts a[href]')].find(a => a.href === ${JSON.stringify(href)} && a.checkVisibility())?.click(), 20), 1`); let now; for (let i = 0; i < 25; i++) { now = await front(); if (now && pg(now.url) === pg(href)) break; await sleep(120); }
+      if (!now || pg(now.url) !== pg(href)) wrong.push(`${pg(home)} → ${pg(href)}，露着的是 ${now && pg(now.url)}`); await sleep(420);
+      /* 换到别的页签或另一半的点回来，点进来的按一次返回；多按会退到桌面 */
+      const here = pg((await front()).url); if (here !== pg(home)) { if (/\/(parcels|index|agents|messages|orders|me)\.html$/.test(here)) { if (/parcels/.test(here)) await ev(here, `setTimeout(() => { location.href = 'orders.html'; }, 30), 1`); else at(x, 2280); } else key(4); }
+      for (let i = 0; i < 25 && pg((await front()).url) !== pg(home); i++) await sleep(160); await sleep(250);
+      if (pg((await front()).url) !== pg(home)) { wrong.push(`${pg(href)} 退不回 ${pg(home)}`); at(x, 2280); await sleep(600); }
+    } }
+  ok(!wrong.length, `点了 ${n} 个` + (wrong.length ? '：' + wrong.join('；') : '')); };
 try {
   adb('push', join(dir, 'f'), '/data/local/tmp/webview-command-line'); adb('shell', 'chmod', '644', '/data/local/tmp/webview-command-line'); adb('reverse', 'tcp:' + port, 'tcp:' + port); adb('shell', 'setprop', 'debug.akhuzan.server', env.site);
   ['app', 'eravon', 'wallet'].forEach(install); adb('shell', 'pm', 'clear', PKG); adb('logcat', '-c');
   console.log('· 第一次打开：选语言与要做什么'); await open('hello.html'); await ev('hello', `AkhuzanApp.language('zh')`).catch(() => { }); await until('中文', () => vis('xyz/hello.html')); await sleep(700); shot('hello'); await tap('.rolecard', 'hello'); await until('首页', () => vis('index.html')); ok(!(await vis('hello')), '选好就到首页'); await sleep(900);
+  if (process.argv.includes('--links')) { await session('buyer', 'index.html'); await crawl(ROW); throw 0; }
 
   console.log('· 所在地：第一次打开时记下的在首页；换一个，别的几屏跟着换');
   ok(await ev('index.html', `AM.pl.region.get() === AM.pl.guess()`), '欢迎页上按时区填好的那一个记下了');
@@ -65,14 +80,14 @@ try {
   await turn('promote'); await until('推广', async () => (await top()).url.includes('promote.html')); await sleep(500); shot('t-promote'); ok(true, '推广也有这枚键，不用找');
   await turn('seller'); await until('回到店铺订单', async () => (await top()).url.includes('seller-orders')); ok(true, '换回来还停在店铺订单');
   /* 整页滑动：把系统动画放慢四十倍，量新的一屏一路走到哪 */
-  adb('shell', 'settings', 'put', 'global', 'animator_duration_scale', '40'); adb('shell', 'am', 'force-stop', PKG); await open('/'); await until('起来', async () => !!(await top())); await sleep(4500);
-  const from = new URL((await top()).url).pathname; await tap('#a-role', from); await sleep(300); await tap('.rmenu [data-r="promote"]', from); const way = []; for (let i = 0; i < 4; i++) { const p = (await pages()).find(q => q.url.includes('promote.html') && q.vis); if (p && (p.d.screenX || way.length)) way.push(p.d.screenX); await sleep(250); } shot('t-slide');
+  await sleep(1500); adb('shell', 'settings', 'put', 'global', 'animator_duration_scale', '40'); adb('shell', 'am', 'force-stop', PKG); await open('/'); await until('起来', async () => !!(await top())); await sleep(4500);
+  const from = new URL((await top()).url).pathname; await tap('#a-role', from); await sleep(300); await tap('.rmenu [data-r="promote"]', from); const way = []; for (let i = 0; i < 7; i++) { const p = (await pages()).find(q => q.url.includes('promote.html') && q.vis); if (p && (p.d.screenX || way.length)) way.push(p.d.screenX); await sleep(250); } shot('t-slide');
   adb('shell', 'settings', 'put', 'global', 'animator_duration_scale', '1'); ok(way.length > 1 && way[0] > way.at(-1) && way[0] > 0, '换的时候新的一屏从右边滑进来，不是一闪：' + way.join(' → ')); await until('滑完只剩推广', async () => { const l = (await pages()).filter(p => p.vis); return l.length === 1 && l[0].url.includes('promote.html'); }, 30);
   /* 按住小键不放，滑到那一项松手 */
   const spot = async (q, m) => { const r = await ev(m, `(()=>{const r=document.querySelector('${q}').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]})()`); return r.map(v => Math.round(v * scale)); };
   await tap('#a-role', 'promote.html'); await sleep(300); const to = await spot('.rmenu [data-r="seller"]', 'promote.html'); key(4); await sleep(300); const at0 = await spot('#a-role', 'promote.html');
   adb('shell', 'input', 'swipe', ...[...at0, ...to].map(String), '500'); await until('松手就换了', async () => (await top()).url.includes('/seller')); ok(true, '按住小键滑到「卖家」，松手就换');
-  await turn('buyer'); await until('买家那一边', async () => (await top()).url.endsWith('index.html')); await sleep(400); ok((await pages()).filter(p => p.vis).length === 1, '换回买家，只有这一屏露面');
+  await turn('buyer'); await until('买家那一边', async () => (await top()).url.endsWith('index.html')); ok(await until('只剩一屏', async () => (await pages()).filter(p => p.vis).length === 1), '换回买家，只有这一屏露面');
 
   console.log('· 退出，再用外部钱包登录');
   adb('shell', 'input', 'tap', '972', '2280'); await until('我的', async () => (await pages()).some(p => p.vis && p.url.endsWith('me.html')));
@@ -106,6 +121,9 @@ try {
   key(4); await sleep(900); ok(await vis('request.html'), '取消后回到请求');
 
   for (let i = 0; i < 5 && await vis('request.html'); i++) { key(4); await sleep(500); }
+  console.log('· 每一页上的站内链接逐个点：点完露着的是要去的那一页，退回来还是原来那一页');
+  await crawl(ROW);
+
   console.log('· 去 Eravon 与付完回来');
   at(756, 2280); await until('订单', () => vis('orders.html')); await until('订单卡', () => ev('orders.html', `!!document.querySelector('.ocard .toeravon,.ocard a[href^="eravon:"]')`)); shot('p1');
   await tap('.ocard a[href^="eravon:"]', 'orders.html'); await sleep(900); ok(topApp().includes('kaptonia.eravon'), '「前往 Eravon 订单」打开 Eravon'); key(4); await sleep(500);
@@ -137,4 +155,4 @@ try {
   const ls = adb('shell', 'ls -la /sdcard/Download/'); ok(/akhuzan-.*\.zip/.test(ls), '商品包在手机的「下载」里：' + (/akhuzan-\S+\.zip/.exec(ls) || [''])[0]);
   adb('shell', 'input', 'keyevent', '4'); await sleep(600); adb('shell', 'input', 'keyevent', '4'); await sleep(500); ok(await ev('sell.html', `AMX.post.wizard.at`) === 3, '返回键先收弹层，再退一步，不丢填好的内容');
   const bad = adb('shell', 'logcat -d | grep -A8 "FATAL EXCEPTION" | grep -A8 akhuzan || true').trim(); ok(!bad, '全程没有崩溃' + (bad ? '\n' + bad.slice(0, 600) : ''));
-} catch (e) { console.error(String(e.message || e)); shot('stuck'); process.exitCode = 1; } finally { adb('shell', 'am', 'force-stop', PKG); srv.kill(); env.stop(); setTimeout(() => process.exit(), 300); }
+} catch (e) { if (e !== 0) { console.error(String(e.message || e)); shot('stuck'); process.exitCode = 1; } } finally { adb('shell', 'am', 'force-stop', PKG); srv.kill(); env.stop(); setTimeout(() => process.exit(), 300); }

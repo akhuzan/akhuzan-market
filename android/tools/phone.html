@@ -8,7 +8,9 @@
 body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #e9eeeb; font: 14px/1.5 -apple-system, "PingFang SC", sans-serif }
 .ph { width: 392px; height: 830px; border: 10px solid #1c1f1e; border-radius: 46px; overflow: hidden; background: #fff; position: relative; box-shadow: 0 30px 70px rgba(20,40,32,.22) }
 .base, .tabs, iframe { position: absolute; inset: 0 }
-.tabs { bottom: 62px; overflow: hidden }
+.base { isolation: isolate; background: #fff }
+.tabs { bottom: 62px; overflow: hidden; isolation: isolate }
+.sub { z-index: 5 }
 iframe { border: 0; width: 100%; height: 100%; background: #fff; visibility: hidden }
 iframe.on { visibility: visible }
 nav { position: absolute; left: 0; right: 0; bottom: 0; height: 62px; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border-top: 1px solid #ebeeed; background: #fff; overflow: hidden }
@@ -31,21 +33,29 @@ const SIDES = {
 };
 const ROLES = Object.keys(SIDES), EASE = 'cubic-bezier(.22,.9,.24,1)', $ = q => document.querySelector(q), ph = $('.ph'), base = $('.base'), tabs = $('.tabs'), nav = $('nav');
 const frames = new Map(), at = { buyer: 0, seller: 0, promote: 0 }, stack = [], sleep = ms => new Promise(r => setTimeout(r, ms));
-let role = 'buyer', lang = '', shown = null, unread = [0, 0], busy = null;
+let came = null, role = 'buyer', lang = '', shown = null, unread = [0, 0], busy = null;
 const fit = () => { ph.style.zoom = Math.min(1, (innerHeight - 24) / 850); }; fit(); addEventListener('resize', fit);
 
 const ready = f => { try { return f.contentDocument.documentElement.classList.contains('ready'); } catch (e) { return false; } };
 const until = async (f, ms) => { for (let t = 0; t < ms && !ready(f); t += 16) await sleep(16); };
-const make = (host, url, set) => { const f = document.createElement('iframe'); Object.assign(f.dataset, set); f.src = url; host.append(f); return f; };
+const make = (host, url, set) => { const f = document.createElement('iframe'); Object.assign(f.dataset, set); f.src = url; f.addEventListener('load', () => moved(f)); host.append(f); return f; };
+/* 同一页的两半：就地换，不另开一屏（与 Stage.kt 的 SIBLINGS 一致） */
+const HALVES = [['orders', 'parcels'], ['seller-orders', 'seller-parcels']], halves = (a, b) => HALVES.some(h => h.includes(a) && h.includes(b));
 const tabUrl = p => `/${lang}${p}.html`;
-const tab = (r, i) => { const k = r + i; if (!frames.has(k)) frames.set(k, make(tabs, tabUrl(SIDES[r][i][0]), { role: r, tab: '1' })); return frames.get(k); };
+const tab = (r, i) => { const k = r + i; if (!frames.has(k)) frames.set(k, make(tabs, tabUrl(SIDES[r][i][0]), { role: r, tab: '1', home: tabUrl(SIDES[r][i][0]) })); return frames.get(k); };
 const split = u => { const x = new URL(u, location.href), m = /^\/((?:en|es|ar|fr|id)\/)?([a-z0-9-]*?)(?:\.html)?$/.exec(x.pathname) || []; return { x, lang: m[1] || '', page: m[2] || 'index', bare: !x.search && !x.hash }; };
 const sideOf = p => [role, ...ROLES.filter(r => r !== role)].find(r => SIDES[r].some(t => t[0] === p));
 
+/* 页面脚本自己换了地址：页签那一屏留在原处，去的那一页照点链接的办法开 */
+function moved(f) {
+  let u; try { u = split(f.contentWindow.location.href); } catch (e) { return; }
+  if (f.dataset.tab) { const home = split(f.dataset.home).page; if (u.page === home || halves(u.page, home)) return; const to = u.x.href; f.contentWindow.location.replace(f.dataset.home); return open(to, f); }
+  if (stack.includes(f) && u.bare && sideOf(u.page)) open(u.x.href);
+}
 function paintNav(dir) {
   nav.replaceChildren(...SIDES[role].map(([, icon, label], i) => {
     const b = document.createElement('button'), n = icon === 'chat' ? unread[role === 'seller' ? 1 : 0] : 0, dot = document.createElement('i');
-    b.className = i === at[role] ? 'on' : ''; b.innerHTML = `<svg viewBox="0 0 24 24"><path d="${I[icon]}"/></svg>`; b.append(label, dot); dot.hidden = !n; dot.textContent = n; b.onclick = () => i === at[role] ? shown.contentWindow.scrollTo({ top: 0, behavior: 'smooth' }) : go(role, i);
+    b.className = i === at[role] ? 'on' : ''; b.innerHTML = `<svg viewBox="0 0 24 24"><path d="${I[icon]}"/></svg>`; b.append(label, dot); dot.hidden = !n; dot.textContent = n; b.onclick = () => i === at[role] ? shown.contentWindow.scrollTo({ top: 0, behavior: 'smooth' }) : (came = null, go(role, i));
     if (dir) b.animate([{ opacity: 0, transform: `translateX(${dir * 22}px)` }, { opacity: 1, transform: 'none' }], { duration: 240, easing: EASE });
     return b;
   }));
@@ -66,7 +76,7 @@ async function go(r, i) {
 }
 const under = () => stack.length > 1 ? stack[stack.length - 2] : base;
 async function push(url) {
-  const f = make(ph, url, { role }), shade = document.createElement('div'), below = stack.length ? stack[stack.length - 1] : base, flip = lang === 'ar/' ? -1 : 1; shade.className = 'shade'; stack.push(f);
+  const f = make(ph, url, { role }); f.className = 'sub'; const shade = document.createElement('div'), below = stack.length ? stack[stack.length - 1] : base, flip = lang === 'ar/' ? -1 : 1; shade.className = 'shade sub'; stack.push(f);
   await until(f, 450); if (!stack.includes(f)) return; f.before(shade); f.classList.add('on'); const opt = { duration: 260, easing: EASE };
   below.animate([{ transform: 'none' }, { transform: `translateX(${-22 * flip}%)` }], opt); shade.animate([{ opacity: 0 }, { opacity: .16 }], opt); await f.animate([{ transform: `translateX(${100 * flip}%)` }, { transform: 'none' }], opt).finished; shade.remove();
 }
@@ -78,7 +88,8 @@ const drop = () => { stack.splice(0).forEach(f => f.remove()); };
 function open(url, from) {
   const u = split(url); if (u.x.origin !== location.origin) return window.open(url, '_blank');
   if (u.lang !== lang) { lang = u.lang; for (const f of frames.values()) f.remove(); frames.clear(); shown = null; }
-  const r = u.bare && sideOf(u.page); if (r) { drop(); return go(r, SIDES[r].findIndex(t => t[0] === u.page)); }
+  if (from && u.lang === lang && halves(u.page, split(from.contentWindow.location.href).page)) { from.contentWindow.location.href = url; return; }
+  const r = u.bare && sideOf(u.page); if (r) { drop(); if (r !== role) came = role; return go(r, SIDES[r].findIndex(t => t[0] === u.page)); }
   if (role !== 'seller' && (u.page.startsWith('seller') || u.page === 'sell')) go('seller', at.seller);
   if (from && !from.dataset.tab && from === stack[stack.length - 1] && /^(request|signin|proven|paid)$/.test(split(from.contentWindow.location.href).page)) { from.src = url; return; }
   push(url);
@@ -86,7 +97,7 @@ function open(url, from) {
 /* 页面里的外壳替身（site/pre.js）问到这里来 */
 window.PHONE = {
   open: (f, u) => open(u, f), replace: (f, u) => { const s = split(u); s.bare && sideOf(s.page) ? open(u) : (f.src = u); }, isTab: f => !!f.dataset.tab,
-  back: () => stack.length ? pop() : go(role, 0), role: (f, r) => r === undefined ? f.dataset.role : (drop(), go(r, at[r])), met: (f, r) => { drop(); go(r, 0); },
+  back: () => { if (stack.length) return pop(); const c = came; came = null; return c ? go(c, at[c]) : go(role, 0); }, role: (f, r) => r === undefined ? f.dataset.role : (came = null, drop(), go(r, at[r])), met: (f, r) => { drop(); go(r, 0); },
   language: (f, l) => open('/' + (l === 'zh' ? '' : l + '/') + (stack.some(s => /hello/.test(s.src)) ? 'hello' : SIDES[role][at[role]][0]) + '.html'),
   badge: (f, b, s) => { if (b !== unread[0] || s !== unread[1]) { unread = [b, s]; paintNav(0); } },
   changed: f => { for (const x of [...frames.values(), ...stack]) if (x !== f) try { x.contentWindow.AMApp.again(); } catch (e) { } },
