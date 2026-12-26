@@ -51,6 +51,8 @@ const PAGES: [&str; 3] = ["start.html", "seller-start.html", "legal.html"];
 pub struct Ai {
     pub key: String,
     pub model: String,
+    /// How hard it thinks before it answers.
+    pub effort: String,
     /// Answers in a day, the help desk's drafts counted.
     pub per_day: i64,
     /// The API's origin.
@@ -62,6 +64,7 @@ impl std::fmt::Debug for Ai {
         f.debug_struct("Ai")
             .field("key", &"set")
             .field("model", &self.model)
+            .field("effort", &self.effort)
             .field("per_day", &self.per_day)
             .field("api", &self.api)
             .finish()
@@ -227,7 +230,7 @@ impl HttpBody for Pieces {
 fn request(ai: &Ai, system: Value, turns: &[Value]) -> Value {
     let mut v = json!({
         "model": ai.model, "max_tokens": MAX_TOKENS, "stream": true, "system": system, "messages": turns,
-        "output_config": {"effort": "low"},
+        "output_config": {"effort": ai.effort},
     });
     if falls_back(&ai.model) {
         v["fallbacks"] = json!("default");

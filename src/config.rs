@@ -108,6 +108,8 @@ struct RawAi {
     key: String,
     #[serde(default = "default_model")]
     model: String,
+    #[serde(default = "default_effort")]
+    effort: String,
     #[serde(default = "default_answers")]
     per_day: i64,
     #[serde(default)]
@@ -121,7 +123,11 @@ impl std::fmt::Debug for RawAi {
 }
 
 fn default_model() -> String {
-    "claude-opus-5-6".into()
+    "claude-sonnet-5-6".into()
+}
+
+fn default_effort() -> String {
+    "medium".into()
 }
 
 fn default_answers() -> i64 {
@@ -441,7 +447,10 @@ fn parse_ai(a: RawAi) -> Result<crate::help::Ai> {
         bail!("ai.key is a key of the Claude API");
     }
     if model.is_empty() || !model.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'.') {
-        bail!("ai.model is a model's id, such as claude-opus-5-6");
+        bail!("ai.model is a model's id, such as claude-sonnet-5-6");
+    }
+    if !["low", "medium", "high"].contains(&a.effort.as_str()) {
+        bail!("ai.effort is low, medium or high");
     }
     if !(1..=1_000_000).contains(&a.per_day) {
         bail!("ai.per_day is 1 to 1000000");
@@ -457,6 +466,7 @@ fn parse_ai(a: RawAi) -> Result<crate::help::Ai> {
     Ok(crate::help::Ai {
         key,
         model,
+        effort: a.effort,
         per_day: a.per_day,
         api,
     })

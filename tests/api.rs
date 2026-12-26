@@ -2931,9 +2931,10 @@ async fn the_ai_and_the_help_desk_s_page() {
     let sent = seen.lock().unwrap().pop().unwrap();
     assert_eq!(
         (&sent["model"], &sent["stream"], &sent["fallbacks"]),
-        (&json!("claude-opus-5-6"), &json!(true), &json!("default"))
+        (&json!("claude-sonnet-5-6"), &json!(true), &json!("default"))
     );
     assert_eq!(sent["messages"].as_array().unwrap().len(), 3);
+    assert_eq!(sent["output_config"], json!({"effort": "medium"}));
     let system = sent["system"][0]["text"].as_str().unwrap();
     assert!(system.contains("PAGE es/legal.html") && system.contains("Trading is open") && !sent.to_string().contains(&user.address));
     assert_eq!(sent["system"][0]["cache_control"]["type"], "ephemeral");
