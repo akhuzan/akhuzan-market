@@ -404,7 +404,7 @@
         el('div', { class: 'box' }, R(S.price, `${num(it.price)}${it.priceTo && it.priceTo !== it.price ? '–' + num(it.priceTo) : ''} USDC`), isStaged ? R(S.phaseT, S.phases(it.phases.length)) : null),
         sameTiers(it) ? null
           : it.phases.map((p, k) => el('div', { class: 'sub-block' }, el('h3', {}, `${S.tiers} · ${S.phaseN(p.stage)}`), tiersView(p, lp(k)))),
-        disputes.length ? el('div', { class: 'sub-block' }, el('h3', {}, S.disputesT), el('div', { class: 'cbox' }, disputes.map(d => crow(A.outcomeText(d), d.order, { copy: d.order, link: scan('address', d.order, d.chain) }))), el('a', { class: 'more', href: 'rulings.html' }, S.rulAll, icon('right', 14))) : null),
+        disputes.length ? el('div', { class: 'sub-block disp' }, el('h3', {}, S.disputesItem), el('div', { class: 'cbox' }, disputes.map(d => crow(A.outcomeText(d), `${S.order} ${short(d.order)}`, { mono: false, full: d.order, copy: d.order, link: scan('address', d.order, d.chain) }))), el('a', { class: 'more', href: 'rulings.html' }, S.rulAll, icon('right', 14))) : null),
       sec('reviews', S.reviews, it.reviews.length ? el('div', { class: 'box' }, it.reviews.map(r => reviewRow(r))) : el('div', { class: 'empty-s' }, S.noReviews)),
       el('section', { class: 'sec', id: 'chain' }, el('h2', {}, el('span', {}, S.chain), window.AMVerify ? verifyBtn : null), verifyOut, el('div', { class: 'chainbody' })));
 
