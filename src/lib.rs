@@ -33,6 +33,7 @@ pub mod num;
 pub mod parcels;
 pub mod phone;
 pub mod places;
+pub mod pledge;
 pub mod preview;
 pub mod proofs;
 pub mod publish;

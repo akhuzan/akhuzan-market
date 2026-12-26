@@ -57,7 +57,7 @@
   const S = words({
     zh: {
       sample: '样张 · 商品、卖家、订单与链上记录均为示例',
-      preview: '预览版，将在 Eravon 0.1.6 更新后开放交易', enterPreview: '进入预览', promoNote: '开站期活动：介绍卖家入驻，6 个月内分得判官收入的 30%', locked: '尚未开放交易',
+      preview: '预览版，将在 Eravon 0.1.6 更新后开放交易', enterPreview: '进入预览', promoNote: '开站期活动：介绍卖家入驻，6 个月内分得市场仲裁收入的 30%', locked: '尚未开放交易',
       favOn: '已收藏', favOff: '已取消收藏', fav: '收藏', close: '关闭', copied: '已复制', copy: '复制', share: '复制链接', linkCopied: '已复制链接', top: '回到顶部', cancel: '取消', inApp: '在应用中继续', ok: '确定', save: '保存', edit: '编辑', send: '发送', retry: '重试',
       netErr: '无法连接服务器。请稍后重试。', loadErr: '无法读取目录。请刷新页面。',
       promptKey: '提示词', refund: '退款地址', refundPh: '0x…（选填）', addrErr: '地址格式无效。请填写 0x 开头的 40 位十六进制地址。',
@@ -145,7 +145,7 @@
         gas: '链上手续费', gasV: '由所在链收取。发布、开案与提交交付由卖家支付，付款与确认收货由买家支付。',
         ref: '推广与中间人', refV: '推广分成、中间人分成与行会会费均出自判官的收入，不向买卖双方另行收取。', refGo: '帮助推广' },
       bd: { t: '绑定地址', evHint: '买家或卖家身份均可', wallet: '外部钱包', waitT: '请在 Eravon 中确认', wait: '选择买家或卖家身份并点「登录」。完成后本页自动继续。不花费 Gas。', note: '绑定后，该地址也可登录本账号。', add: '绑定', done: '已绑定', addr: '绑定的地址', doneSub: '可关闭本页，回到原来的页面。' },
-      rf: { t: '帮助推广', lede: '把卖家或代购介绍到圣山市场。开站期活动：经你的推广链接注册的卖家，自首次上架起 6 个月内每成交一单，圣山契约行会从判官的收入中向你分成 30%。',
+      rf: { t: '帮助推广', lede: '把卖家或代购介绍到圣山市场。开站期活动：经你的推广链接注册的卖家，自首次上架起 6 个月内每成交一单，圣山契约行会从市场仲裁中所得的收入里，向你分成 30%。',
         share: '分成比例', shareV: '卖家首次上架后 6 个月内 30%', term: '开站期活动', termV: '比例与期限如有调整，在本页公布，只适用于此后上架的卖家；已上架的照原来的分成', from: '分成来源', fromV: '判官的待命费与诉讼费，不向买卖双方另行收取',
         how: '结算方式', howV: '行会在链上发布分成声明，由合约自动分账',
         steps: [['绑定收款地址', '绑定钱包或 Eravon，得到推广链接。'], ['分享推广链接', '卖家或代购通过链接注册本站账号。'], ['卖家上架', '该卖家的首件商品通过审核后，行会在链上发布分成声明。'], ['自动分成', '此后 6 个月内，该卖家由本行会仲裁的订单按声明分账。每个卖家地址只计一次。']],
@@ -249,9 +249,9 @@
         freightTitle: c => `国际运费 · 寄往${c}`, abroadSellHint: '货款在海外签收后放款。商品入库、合箱称重后，按下列运价另开运费单。',
         freightK: '国际运费', weightK: '计费重量', dutyK: '关税', dutyBuyer: '买家自付', dutyPaid: '含税，代购代付', kg: g => `${(g / 1000).toLocaleString(undefined, { maximumFractionDigits: 3 })} kg`,
         tiersAbroad: {
-          all: [[0, '照约定送达，凭证核对无误'], [50, '送达时部分破损，或约定的凭证不全'], [100, '未送达、丢件、货不对板、被海关扣留或退运、属目的国禁寄，或货物因购货资金来路不法被追缴']],
-          goods: [[0, '照约定送达，凭证核对无误；或代购已按约定运价开出运费单，买家逾免费仓储期仍未付款'], [50, '送达时部分破损，或约定的凭证不全'], [100, '未送达、丢件、货不对板、被海关扣留或退运、属目的国禁寄，或货物因购货资金来路不法被追缴']],
-          freight: [[0, '照约定寄出并送达'], [50, '送达时部分破损'], [100, '丢件、全损、被海关扣留或退运，或属目的国禁寄']] }, hero: '有稳定币，就能从中国买东西', heroSub: '淘宝、京东、拼多多上的东西，由代购买下并寄到你手上。货款存在订单的合约里，收到之后才放给代购。', noLink: '没有链接？上传图片或写几个字', pastePh: '粘贴商品链接或分享文字', find: '找代购',
+          all: [[0, '照约定送达，凭证核对无误'], [50, '送达时部分破损，或约定的凭证不全'], [100, '未送达、丢件、商品与描述不符、被海关扣留或退运、属目的国禁寄，或货物因购货资金来路不法被追缴']],
+          goods: [[0, '照约定送达，凭证核对无误；或代购已按约定运价开出运费单，买家逾免费仓储期仍未付款'], [50, '送达时部分破损，或约定的凭证不全'], [100, '未送达、丢件、商品与描述不符、被海关扣留或退运、属目的国禁寄，或货物因购货资金来路不法被追缴']],
+          freight: [[0, '照约定寄出并送达'], [50, '送达时部分破损'], [100, '丢件、全损、被海关扣留或退运，或属目的国禁寄']] }, hero: '有 USDC，就能从中国买东西', heroSub: '淘宝、京东、拼多多等中国电商平台上的商品，你支付 USDC，由代购买下并寄到你手上。货款存在订单独立的智能合约里，收到之后经你确认，才放给代购。', noLink: '没有链接？上传图片或写几个字', pastePh: '粘贴商品链接或分享文字', find: '找代购',
         eLink: '无法识别链接。请粘贴以 http 或 https 开头的商品链接。', takes: '支持', any: '以及其他平台',
         how: [['说要买什么', '选国家，发链接或图片，先看到手总价'], ['付款', '代购报价后付款，货款存在订单的合约里'], ['收货', '收到后确认，货款才放给代购；没收到可以退款']],
         listT: '代购', page: '代购页', copyLink: '复制链接', askAgent: '发送给该代购', noAgent: '未找到该代购', noAgentSub: '声明可能已撤回或停用。', notTaken: p => `该代购不接${p}的链接。请更换代购或链接。`, agentLede: '', agentRv: '买家评价', myPage: '你的代购页', all: '全部代购', goods: '本站商品', rule: '加价', capK: '每单上限', capV: v => `${v} 元`, capNone: '不限', proofs: '交付凭证', platsK: '接单平台', none: '暂无代购', noneFor: p => `暂无接${p}的代购`, found: p => `已识别 · ${p}`, anyPlat: '全部平台',
@@ -259,7 +259,7 @@
         reqT: '代购请求', reqLede: '', linkK: '链接', spec: '规格与数量', specPh: '黑色 256GB，1 件', city: '收货城市', cityPh: '成都', note: '补充说明', notePh: '要官方店发货，开电子发票',
         pick: '选择代购', send: n => n ? `发给 ${n} 位代购` : '发出请求', pickMax: '已选满 5 位代购。请先取消一位。', ePick: '尚未选择代购。请至少选择 1 位。', eSend: '发送失败。请稍后重试。', change: '更换链接', toAgent: '向该代购发送请求',
         quote: '报价', quoting: '正在为一条代购请求报价', platPrice: p => `${p}标价`, quotePrice: '报价', noQuote: '等待代购报价', quoteOff: '已失效 · 不能付款', quoteStopped: '该代购已停用 · 不能付款', quoteBad: '格式无效 · 不能付款',
-        endQuote: '不予报价', tiers: [[0, '照约定交付，凭证核对无误'], [50, '货已到，约定的凭证不全'], [100, '未交付、货不对板、凭证校验未通过，或货物因购货资金来路不法被追缴']], reqsT: '收到的请求', noReqs: '暂无请求', view: '查看', quoteReady: '已上链 · 买家可在会话里付款', backConv: '返回会话', network: '网络',
+        endQuote: '不予报价', tiers: [[0, '照约定交付，凭证核对无误'], [50, '货已到，约定的凭证不全'], [100, '未交付、商品与描述不符、凭证校验未通过，或货物因购货资金来路不法被追缴']], reqsT: '收到的请求', noReqs: '暂无请求', view: '查看', quoteReady: '已上链 · 买家可在会话里付款', backConv: '返回会话', network: '网络',
         sT: '做代购', sLede: '', declT: '代购声明', declHint: '声明通过审核后显示在代购名单中。',
         platsL: '接单平台', ruleL: '加价说明', rulePh: '大件与高价值商品另议', capL: '每单金额上限（人民币元，选填）', capPh: '留空为不限', capHint: '按单笔订单的平台标价合计，不含加价与运费。', eCap: '每单金额上限无效。请填 1 至 9,999,999 的整数，或留空。', proofsL: '交付凭证', save: '提交声明', saved: '已提交', withdraw: '撤回声明', withdrawn: '已撤回',
         st: { pending: '待审核 · 通过后出现在代购名单', pass: '已通过 · 已在代购名单', reject: '已驳回' }, stopped: '已停用 · 本站不再展示', ePlat: '尚未选择平台。请至少选择 1 个。', eRule: '尚未填写加价说明。请用一句话写明怎么加价。',
@@ -280,7 +280,7 @@
       /* 上架 */
       badImg: '无法读取该图片。请换一张图片。', remove: '移除', rmTier: '删除', optional: '（选填）', inDays: '（天）', tierWhen: '适用情形', tierPct: '退款比例', cover: '封面', uploading: '正在上传图片', uploadErr: '图片上传失败。请重试。',
       phaseWhat: '本期名称', phaseAmt: '金额', phaseDays: '交付期限', phaseNote: '本期交付说明', dayU: '天',
-      defTiers: [[0, '照商品说明交付'], [30, '轻微瑕疵，不影响使用'], [100, '未交付或货不对板']],
+      defTiers: [[0, '照商品说明交付'], [30, '轻微瑕疵，不影响使用'], [100, '未交付或商品与描述不符']],
       eName: '名称为空。请填写商品名称。', eImg: '尚未添加图片。请至少添加 1 张。', ePrice: '价格无效。请填写大于 0 的价格。', ePricePh: '分期金额无效。请为每期填写大于 0 的金额。', eNet: '尚未选择网络。请至少选择 1 个。',
       eDd: '交付期限无效。请填写至少 1 天。', eCd: '确认期限无效。请填写至少 1 天。', eT2: '退款档位不足。请至少设置 2 档。', eT: '退款档位不完整。请为每档填写 0 至 100 的比例与适用情形。', eTdup: '退款比例重复。请为每档设置不同的比例。', eTends: '退款档位须从 0% 起、到 100% 止。请补上这两档。', ePh: '分期信息不完整。请为每期填写名称、金额与期限。',
       of: { btn: '报价', t: '单独报价', opt: '规格', qty: '件数', total: '总价', to: '寄往', days: '交付期限', note: '备注', notePh: '选填', make: '生成商品包', next: '商品包已下载。请在 Eravon 中导入并发布，买家随即可以在会话里付款。', eOpt: '请选择规格', eQty: '件数为 1 至 99 的整数', ePrice: '请填写大于 0 的总价，最多两位小数', eTo: '请选择收货地', net: '网络',
@@ -294,7 +294,7 @@
     },
     en: {
       sample: 'Sample · items, sellers, orders and chain records are examples',
-      preview: 'Preview. Trading opens after the Eravon 0.1.6 update.', enterPreview: 'Open the preview', promoNote: 'Launch offer: bring in a seller and get 30% of the judge’s income for 6 months', locked: 'Trading not open yet',
+      preview: 'Preview. Trading opens after the Eravon 0.1.6 update.', enterPreview: 'Open the preview', promoNote: 'Launch offer: bring in a seller and get 30% of the market’s arbitration income for 6 months', locked: 'Trading not open yet',
       favOn: 'Saved', favOff: 'Removed', fav: 'Save', close: 'Close', copied: 'Copied', copy: 'Copy', share: 'Copy link', linkCopied: 'Link copied', top: 'Back to top', cancel: 'Cancel', inApp: 'Continue in the app', ok: 'OK', save: 'Save', edit: 'Edit', send: 'Send', retry: 'Retry',
       netErr: 'Unable to reach the server. Please try again later.', loadErr: 'Unable to read the catalog. Please refresh the page.',
       promptKey: 'Prompt', refund: 'Refund address', refundPh: '0x… (optional)', addrErr: 'Invalid address. Please enter 0x followed by 40 hex characters.',
@@ -378,7 +378,7 @@
         gas: 'Chain fees', gasV: 'Charged by the chain. The seller pays to publish, open and submit delivery; the buyer pays to pay and confirm receipt.',
         ref: 'Promotion and referrers', refV: 'Promotion shares, referrer shares and guild dues all come out of the judge’s income and cost buyers and sellers nothing more.', refGo: 'Help promote' },
       bd: { t: 'Link an address', evHint: 'A buyer or seller identity', wallet: 'External wallet', waitT: 'Confirm in Eravon', wait: 'Choose a buyer or seller identity and press “Sign in”. This page then goes on by itself. It costs no gas.', note: 'Once linked, the address can also sign in to this account.', add: 'Link', done: 'Linked', addr: 'Linked address', doneSub: 'You can close this page and go back to the other one.' },
-      rf: { t: 'Help promote', lede: 'Bring sellers and buying agents to Akhuzan Market. Launch offer: for 6 months from a seller’s first listing, The Akhuzan Covenant Guild shares 30% of the judge’s income with you on every order of a seller who signed up through your link.',
+      rf: { t: 'Help promote', lede: 'Bring sellers and buying agents to Akhuzan Market. Launch offer: for 6 months from a seller’s first listing, The Akhuzan Covenant Guild shares with you 30% of what it earns from market arbitration on every order of a seller who signed up through your link.',
         share: 'Share', shareV: '30% for 6 months after the seller’s first listing', term: 'Launch offer', termV: 'Any change to the share or the period is announced here and applies only to sellers who list after it; sellers already listed keep theirs', from: 'Paid from', fromV: 'The judge’s standby and litigation fees, at no extra cost to buyers or sellers',
         how: 'Settlement', howV: 'The guild posts a share declaration on chain and a contract divides the money',
         steps: [['Link your address', 'Link a wallet or Eravon and get your link.'], ['Share your link', 'Sellers and buying agents sign up for this site through it.'], ['The seller lists', 'Once the seller’s first item passes review, the guild posts the share declaration on chain.'], ['Shares follow by themselves', 'For the next 6 months a contract divides every order of that seller that this guild arbitrates. Each seller address counts once.']],
@@ -481,7 +481,7 @@
         tiersAbroad: {
           all: [[0, 'Delivered as agreed, proofs check out'], [50, 'Partly damaged on arrival, or the agreed proofs incomplete'], [100, 'Not delivered, lost, not as described, held or returned by customs, barred at the destination, or seized because of how the goods were paid for']],
           goods: [[0, 'Delivered as agreed, proofs check out; or the freight order was opened at the agreed rate and the buyer left it unpaid past the free storage'], [50, 'Partly damaged on arrival, or the agreed proofs incomplete'], [100, 'Not delivered, lost, not as described, held or returned by customs, barred at the destination, or seized because of how the goods were paid for']],
-          freight: [[0, 'Sent and delivered as agreed'], [50, 'Partly damaged on arrival'], [100, 'Lost, destroyed, held or returned by customs, or barred at the destination']] }, hero: 'Buy from China with stablecoins', heroSub: 'An agent buys what you want on Taobao, JD or Pinduoduo and sends it to you. Your payment stays in the order’s own contract until you have the goods.', noLink: 'No link? Add a picture or describe it', pastePh: 'Paste a link', find: 'Find an agent',
+          freight: [[0, 'Sent and delivered as agreed'], [50, 'Partly damaged on arrival'], [100, 'Lost, destroyed, held or returned by customs, or barred at the destination']] }, hero: 'Buy from China with USDC', heroSub: 'Pay in USDC, and an agent buys what you want on Taobao, JD, Pinduoduo and other Chinese shopping sites and sends it to you. Your payment stays in the order’s own smart contract, and goes to the agent only after the goods arrive and you confirm.', noLink: 'No link? Add a picture or describe it', pastePh: 'Paste a link', find: 'Find an agent',
         eLink: 'No link found. Please paste an item link that starts with http or https.', takes: 'Works with', any: 'and other platforms',
         how: [['Say what you want', 'Choose your country, send a link or a picture, and see the total to your door'], ['Pay', 'Pay the agent’s quote. The money stays in the order’s contract'], ['Receive', 'Confirm once you have it; only then is the agent paid. If it never comes, ask for a refund']],
         listT: 'Buying agents', page: 'Agent page', copyLink: 'Copy link', askAgent: 'Send to this agent', noAgent: 'Agent not found', noAgentSub: 'The declaration may have been withdrawn or stopped.', notTaken: p => `This agent does not take ${p} links. Please choose another agent or link.`, agentLede: '', agentRv: 'Buyer reviews', myPage: 'Your agent page', all: 'All agents', goods: 'On this market', rule: 'Markup', capK: 'Most per order', capV: v => `¥${v}`, capNone: 'No cap', proofs: 'Proofs handed over', platsK: 'Platforms', none: 'No agents yet', noneFor: p => `No agents for ${p} yet`, found: p => `Recognised · ${p}`, anyPlat: 'All platforms',
@@ -1126,7 +1126,7 @@
     store.set('hist', []); store.set('seen', []);
   }
   /* 所在地：代购与商品先按它筛。登录后存在账号上，只有本人读得到；空的是没选 */
-  function setRegion(v) { v ? store.set('region', v) : store.del('region'); store.del('place'); return session.token ? api('PUT', '/me/records', { place: v }).then(applyRecords, () => toast(S.netErr)) : Promise.resolve(); }
+  function setRegion(v) { v ? store.set('region', v) : store.del('region'); store.del('place'); const q = draft.get('req'); if (q && q.country) { delete q.country; draft.set('req', q); } /* 没发出的请求也跟着换成新选的国家 */ return session.token ? api('PUT', '/me/records', { place: v }).then(applyRecords, () => toast(S.netErr)) : Promise.resolve(); }
   function setTz(v) { store.set('tz', v); if (session.token) api('PUT', '/me/records', { tz: v }).then(applyRecords, () => toast(S.netErr)); }
   /* 关注或取消关注一家店铺；交回现在是否关注 */
   function toggleFollow(address, after) {

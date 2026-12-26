@@ -20,7 +20,7 @@
   window.fetch = async function (...a) {
     const m = ((a[1] && a[1].method) || 'GET').toUpperCase(), u = String((a[0] && a[0].url) || a[0]);
     let r; try { r = await raw.apply(this, a); } catch (e) { if (/(^|\/)api\//.test(u) && !navigator.onLine) dispatchEvent(new Event('app:offline')); throw e; }
-    if (r.ok && m !== 'GET' && Date.now() - touched < 30000 && /(^|\/)api\//.test(u) && !/api\/(rank|me\/records|auth\/(challenge|eravon\/link|vault\/open)|proofs\/(link|wallet)$|receipts|shots|images|app\/)/.test(u)) window.AMN.changed();
+    if (r.ok && m !== 'GET' && Date.now() - touched < 30000 && /(^|\/)api\//.test(u) && !/api\/(rank|me\/records|me\/public-terms|auth\/(challenge|eravon\/link|vault\/open)|proofs\/(link|wallet)$|receipts|shots|images|app\/)/.test(u)) window.AMN.changed();
     return r;
   };
   /* 去 Eravon 的键：这一条要排在网站自己那条之前，所以在这里先登记，做什么在 mid.js */

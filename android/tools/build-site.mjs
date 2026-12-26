@@ -18,7 +18,7 @@ for (const src of [words, appWords.APPTEXT]) { const flat = (o, at = '') => Obje
 writeFileSync(join(out, 'words.json'), JSON.stringify(words));
 
 /* 脚本：网站各份照原来的次序，前后与中间插上应用的三份 */
-const js = f => `/* ${f} */\n` + read(join(web, f)).replace(/\r/g, '') + '\n;\n', own = f => `/* app/${f} */\n` + read(join(app, f)) + '\n;\n';
+const js = f => `/* ${f} */\n` + read(join(web, f)).replace(/\r/g, '') + '\n;\n', own = f => `/* app/${f} */\n` + read(join(app, f)).replace('__WORDMARK__', () => read(join(app, 'wordmark.svg')).trim()) + '\n;\n';
 const order = ['keys.js', 'verify.js', 'vendor/qrcode.js', 'qr.js', '|lang', '|pre', 'base.js', 'places.js', 'translate.js', 'worldmap.js', '|mid', 'pages.js', 'buying.js', 'goods.js', 'pages2.js', '|post'];
 for (const l of LANGS) put(`app-${l}.js`, order.map(f => f === '|lang' ? (['zh', 'en'].includes(l) ? '' : js(`lang/${l}.js`) + js(`lang/${l}-more.js`)) : f === '|pre' ? own('text.js') + own('pre.js') : f === '|mid' ? own('mid.js') : f === '|post' ? own('post.js') + own('screens.js') : js(f)).join(''));
 /* 旧一些的网页内核不认 color-mix：另出一份样式，把它换成其中较重的那个颜色；给哪一份由外壳按内核版本定 */
@@ -32,7 +32,8 @@ for (const l of LANGS) for (const f of pages) {
   let s = read(src); const root = l === 'zh' ? '' : '../';
   s = must(s, /<script type="speculationrules">[\s\S]*?<\/script>\n?/, '', '预渲染规则'); s = s.replace(/<link rel="alternate"[^>]*>/g, '').replace(/<link rel="(icon|apple-touch-icon|manifest)"[^>]*>/g, '');
   s = must(s, /<link rel="stylesheet" href="[^"]*style\.css">/, `<link rel="stylesheet" href="${root}app.css">`, '样式');
-  s = must(s, /<header class="top[\s\S]*?<\/header>/, '<header class="abar" id="abar"></header>', '顶栏');
+  const tag = (/<a class="brand"[^>]*><b>[^<]*<\/b><small>([^<]*)<\/small>/.exec(s) || [])[1]; if (!tag) throw new Error('页头里没找到字标下的小字：' + src);
+  s = must(s, /<header class="top[\s\S]*?<\/header>/, `<header class="abar" id="abar" data-tag="${tag}"></header>`, '顶栏');
   s = must(s, /<footer class="foot">[\s\S]*?<\/footer>\n?/, '', '页脚'); s = must(s, /<nav class="tabbar"[^>]*><\/nav>\n?/, '', '页签');
   s = must(s, /(<script src="[^"]*"><\/script>)+/, `<script src="${root}app-${l}.js"></script>`, '脚本');
   s = must(s, /<html lang="([^"]*)"/, '<html class="app" lang="$1"', 'html');

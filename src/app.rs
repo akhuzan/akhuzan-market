@@ -152,6 +152,7 @@ pub fn router(app: Arc<App>) -> Router {
         .merge(crate::agents::routes())
         .merge(crate::desk::routes())
         .merge(crate::shop::routes())
+        .merge(crate::pledge::routes())
         .merge(crate::parcels::routes())
         .merge(crate::receipts::routes())
         .merge(crate::shots::routes())

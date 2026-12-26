@@ -33,8 +33,6 @@
     covers: 'This quote covers', quoted: 'Quoted', next: n => `Quote the next item (${n} left)`, ePick: 'Nothing chosen. Please choose at least 1 item.', byFee: (a, b, c) => `By your markup: ${a} + ${b} = ¥${c}`,
     qRate: 'Freight rate', qRateHint: 'The freight order is priced at this rate.', qUntil: 'Rate valid until', qStore: 'Free storage', eUntil: 'The date is invalid. Please choose a day after free storage ends.', eStore: 'Free storage is invalid. Please enter 7 to 365 days.', fromTable: 'From your rates', custom: 'Enter by hand',
     pWeight: 'Actual weight (kg)', pBox: 'Box size (cm, optional)', pBoxPh: ['Length', 'Width', 'Height'], pCharge: (w, p) => `Chargeable weight ${w} · freight by the agreed rate ${p} USDC`, ePw: 'The weight is invalid. Please enter kilograms.', eBox: 'The box size is invalid. Please fill in length, width and height.', eOver: p => `The price is above the agreed rate. Please enter no more than ${p} USDC.`, quotingF: 'Quoting the freight of a parcel', endF: 'Leave', freightName: (c, w) => `International freight · to ${c} · ${w}`, inside: 'In this parcel',
-    goodsTerms: d => `The price is released after delivery abroad. Goods in the warehouse have ${d} days of free storage; the buyer asks for them to be packed, and the freight order is priced at the rate in this quote. If the buyer leaves a freight order opened at that rate unpaid past the free storage, arrival in the warehouse counts as delivery.`,
-    freightTerms: 'Sent after packing; the tracking number is given in the case messages. Delivery is submitted once the parcel is signed for.',
   }, zh: {
     channel: { post: '邮政小包与 EMS', express: '国际快递', line: '专线与集运' },
     fee: (p, m) => `标价的 ${p}%${m ? `，每单至少 ${m} 元` : ''}`, feeMin: m => `每单 ${m} 元`,
@@ -63,8 +61,6 @@
     covers: '本报价包含', quoted: '已报价', next: n => `继续报下一件（剩 ${n} 件）`, ePick: '尚未选择商品。请至少选择 1 件。', byFee: (a, b, c) => `按你的加价：${a} + ${b} = ${c} 元`,
     qRate: '运价', qRateHint: '合箱后按此运价开运费单。', qUntil: '运价有效至', qStore: '免费仓储', eUntil: '日期无效。请选择免费仓储期满之后的日期。', eStore: '免费仓储天数无效。请填写 7 至 365。', fromTable: '取自运费表', custom: '手动填写',
     pWeight: '实际重量（千克）', pBox: '箱子尺寸（厘米，选填）', pBoxPh: ['长', '宽', '高'], pCharge: (w, p) => `计费重量 ${w} · 按约定运价 ${p} USDC`, ePw: '重量无效。请填写千克数。', eBox: '箱子尺寸无效。请填写长、宽、高。', eOver: p => `价格高于约定运价。请填写不超过 ${p} USDC 的价格。`, quotingF: '正在为一个包裹开运费单', endF: '离开', freightName: (c, w) => `国际运费 · 寄往${c} · ${w}`, inside: '箱内商品',
-    goodsTerms: d => `货款在海外签收后结清。商品入库后享 ${d} 天免费仓储，买家申请合箱后按本报价所列运价开运费单。代购已按该运价开出运费单，买家逾免费仓储期仍未付款的，按入库视为交付。`,
-    freightTerms: '合箱后寄出，运单号在案内消息中提供。包裹签收后提交交付。',
   } }, 'buying');
   const kg = g => `${(g / 1000).toLocaleString('en', { maximumFractionDigits: 3 })} kg`;
   const yuan = c => num((c / 100).toFixed(2).replace(/\.00$/, ''));

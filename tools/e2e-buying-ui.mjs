@@ -82,8 +82,8 @@ try {
   ok((await A.ev(`[...document.querySelectorAll('.coverrow input')].map(i => i.checked).join()`)) === 'true,false', '两件里先勾第一件');
   ok((await A.ev(`document.getElementById('f-stage').value + '|' + document.getElementById('f-store').value + '|' + document.getElementById('f-dd').value`)) === 'goods|30|90', '默认货款单，免费仓储 30 天，交付期限 90 天');
   ok((await A.text('#fw-rate')).includes('运价') && (await A.ev(`document.getElementById('f-ratesel').selectedOptions[0].textContent`)).includes('体积重 ÷ 6000'), '运价取自运费表');
-  await A.set({ '#f-srcprice': '1000' }); await A.has('#f-feehint', '1,000 + 80 = 1,080 元'); ok((await A.ev(`document.getElementById('f-del').value`)).includes('享 30 天免费仓储'), '交付说明写好放款与仓储');
-  await A.set({ '#f-store': '45' }); ok((await A.ev(`document.getElementById('f-del').value + document.getElementById('f-dd').value`)).includes('享 45 天免费仓储') && (await A.ev(`document.getElementById('f-dd').value`)) === '105', '天数改了，说明与交付期限跟着改'); await A.set({ '#f-store': '30' });
+  await A.set({ '#f-srcprice': '1000' }); await A.has('#f-feehint', '1,000 + 80 = 1,080 元'); await A.has('#pubterms', '享 30 天免费仓储'); ok(!(await A.ev(`document.getElementById('f-del').value`)), '公开条款写好放款与仓储，补充说明留给代购自己写');
+  await A.set({ '#f-store': '45' }); await A.has('#pubterms', '享 45 天免费仓储'); ok((await A.ev(`document.getElementById('f-dd').value`)) === '105', '天数改了，条款与交付期限跟着改'); await A.set({ '#f-store': '30' });
   await A.shot('a5-quote'); await A.shot('a5-quote', 375, 760);
   const p1 = await quote(0, '152', '1000'); ok(/rate express 500 12 500 4\.5\nrate-until \d{4}-\d\d-\d\d\nvolume 6000\nstorage 30/.test(p1.description) && p1.source.url.includes('jd.com') && !p1.source.more, '标记块写着运价、有效期、体积重与仓储，只含第一件');
   await A.go(await A.ev(`location.pathname + location.search`), `!!document.querySelector('#fw-cover')`); ok((await A.text('.pagehead h1')) === '报价' && (await A.ev(`[...document.querySelectorAll('.coverrow input')].map(i => i.checked).join()`)) === 'false,true', '下完包刷新，仍是这条请求的报价，接着报余下的一件'); const lone = await A.ev(`(() => { const u = new URL(location.href); return u.pathname + '?quote=' + 'z'.repeat(20); })()`);
@@ -93,7 +93,8 @@ try {
 
   step('买家：两张货款单，写明签收后放款、运价与仓储；付款开案');
   await B.go('/messages.html#c=' + conv); await B.until('两张报价卡', `document.querySelectorAll('.quote').length === 2`, 20); await B.has('.crow2 .meta', '已报价'); ok(!(await B.text('.crow2 .meta')).includes('未接'), '先不接、后来报了价：列表写已报价');
-  await B.until('押金核过，付款键出来', `document.querySelectorAll('.quote .btn.primary').length === 2`, 20); const card = (await B.text('.quote')).replace(/\s+/g, ' '); const lacks = ['货款单', '海外签收后', '首重 0.5 kg 12 USDC', '自入库起 30 天', '禁寄物品 查看清单', '链上手续费以 ETH 支付'].filter(x => !card.includes(x)); ok(!lacks.length, '报价卡各项 ' + lacks.join()); await B.shot('b4-quotes'); await B.shot('b4-quotes', 375, 760);
+  await B.until('押金核过，付款键出来', `document.querySelectorAll('.quote .btn.primary').length === 2`, 20); const card = (await B.text('.quote')).replace(/\s+/g, ' '); const lacks = ['货款单', '海外签收后', '首重 0.5 kg 12 USDC', '自入库起 30 天', '禁寄物品 查看清单', '链上手续费以 ETH 支付'].filter(x => !card.includes(x)); ok(!lacks.length, '报价卡各项 ' + lacks.join());
+  await B.click('.quote [data-terms]'); await B.has('.sheet pre.gterms', '【公开条款】'); const said = await B.text('.sheet pre.gterms'); ok(['放款与仓储：货款在海外签收后结清。', '按入库视为交付。', '约定运价：', '禁寄物品：', '交付凭证：运单号'].every(x => said.includes(x)), '付款前看得到上链的全文：放款、运价、禁寄、凭证 ' + said.slice(0, 400)); await B.shot('b4-terms'); await B.shot('b4-terms', 375, 760); await B.click('.sheet .x'); await B.shot('b4-quotes'); await B.shot('b4-quotes', 375, 760);
   await B.press('.quote .ethnote .linkbtn', '如何准备'); await B.has('.sheet', '免 Gas'); await B.click('.sheet .x');
   for (const o of orders) o.order = env.chain.open(o);
   const mine = f => B.until('代购订单', `fetch('/api/buying', { headers: { authorization: 'Bearer ' + JSON.parse(localStorage.getItem('am.session')) } }).then(r => r.json()).then(d => (${f}))`, 25);

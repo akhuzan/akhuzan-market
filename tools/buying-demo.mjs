@@ -22,7 +22,7 @@ export async function demo({ site, chain, cli, seller: SELLER }) {
   let seq = 0;
   const quote = (r, i, { stage, lines = [], price, days = 90, title, notes = '' }) => {
     const plat = i && (i.url.includes('jd.com') ? 'jd' : i.url.includes('taobao') ? 'taobao' : 'xiaohongshu'), block = ['```akhuzan.market/1', `item demo${String(++seq).padStart(5, '0')}`, 'category ' + (i ? i.cat : 'services/shipping'), 'account ' + agent.address, 'limit 1', ...(i ? [`source ${plat} ${i.url}`, `source-price ${i.yuan}`] : []), 'proof waybill', 'quote ' + r.ref, ...(r.country === 'CN' ? [] : ['ship-to ' + r.country, 'stage ' + stage, ...lines]), '```'].join('\n');
-    const goods = stage === 'goods', tiers = goods ? [[0, '照约定送达，凭证核对无误；或代购已按约定运价开出运费单，买家逾免费仓储期仍未付款'], [50, '送达时部分破损，或约定的凭证不全'], [100, '未送达、丢件、货不对板、被海关扣留或退运、属目的国禁寄']] : [[0, '照约定交付'], [50, '约定的凭证不全'], [100, '未交付、丢件或货不对板']];
+    const goods = stage === 'goods', tiers = goods ? [[0, '照约定送达，凭证核对无误；或代购已按约定运价开出运费单，买家逾免费仓储期仍未付款'], [50, '送达时部分破损，或约定的凭证不全'], [100, '未送达、丢件、商品与描述不符、被海关扣留或退运、属目的国禁寄']] : [[0, '照约定交付'], [50, '约定的凭证不全'], [100, '未交付、丢件或商品与描述不符']];
     return chain.publish({ name: title, description: (i ? `${i.spec} × ${i.qty}\n\n` : '') + block, goodsRefs: '```eravon.goods-refs/1\n```', price, deliveryDays: days, confirmDays: 7, openWindowSeconds: 86400, deliveryNotes: notes, tiers: tiers.map(([pct, when]) => ({ pct, when })) });
   };
   const goodsLines = ['rate express 500 12 500 4.5', 'rate-until ' + until, 'volume 6000', 'storage 30'];

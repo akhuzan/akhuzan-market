@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Publicar artículo · Akhuzan Market</title><meta name="description" content="Compra en China con stablecoins. El dinero de cada pedido queda en su propio contrato hasta que recibes la compra.">
+<title>Publicar artículo · Akhuzan Market</title><meta name="description" content="Compra en China con USDC. El dinero de cada pedido queda en su propio contrato hasta que recibes la compra.">
 <script type="speculationrules">{"prerender":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/api/*"}},{"not":{"href_matches":"/paid.html*"}},{"not":{"href_matches":"/*proven.html*"}},{"not":{"href_matches":"/*signin.html*"}},{"not":{"selector_matches":"[target=_blank],[download],[rel~=nofollow]"}}]},"eagerness":"moderate"}]}</script>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141615" media="(prefers-color-scheme: dark)">
 <link rel="alternate" hreflang="zh-CN" href="../sell.html"><link rel="alternate" hreflang="en" href="../en/sell.html"><link rel="alternate" hreflang="es" href="../es/sell.html"><link rel="alternate" hreflang="ar" href="../ar/sell.html"><link rel="alternate" hreflang="fr" href="../fr/sell.html"><link rel="alternate" hreflang="id" href="../id/sell.html">
@@ -26,7 +26,6 @@
   <div class="field" id="f-source"></div>
   <div class="field"><label for="f-desc">Descripción</label><textarea class="ta" id="f-desc" placeholder="Estado, características y embalaje"></textarea></div>
   <div id="f-digslot"></div>
-  <div class="field" id="fw-del"><label for="f-del">Notas de entrega</label><textarea class="ta sm" id="f-del" placeholder="Cómo se envía, qué prueba la entrega y cómo se acepta"></textarea></div>
   <div class="field" id="f-varslot"></div>
   <div class="field"><div class="lab"><span>Redes</span></div><div class="nets" id="f-nets"></div><p class="hint">Comisiones calculadas con el precio actual de la red; las cobra la red, no este sitio. El vendedor paga por publicar, abrir y marcar la entrega; el comprador, por pagar y confirmar.</p><div class="err" data-for="nets"></div></div>
   <div class="grid3">
@@ -41,6 +40,7 @@
     <div id="phasebox" hidden><div id="phases"></div><button type="button" class="linkbtn" id="addphase">＋ Añadir fase</button><div class="err" data-for="phases"></div></div></div>
   <div class="field"><div class="lab"><span>Niveles de reembolso</span></div><div id="tiers"></div><button type="button" class="linkbtn" id="addtier">＋ Añadir nivel</button><div class="err" data-for="tiers"></div></div>
   <div class="field" id="f-termslot"></div>
+  <div class="field" id="fw-del"><label for="f-del">Notas adicionales (opcional)</label><textarea class="ta sm" id="f-del" placeholder="Lo que no cubren los términos públicos, como el embalaje o la aceptación"></textarea></div>
   <div class="grid2">
     <div class="field"><label for="f-ref">Intermediario</label><select class="sel" id="f-ref"><option value="">Ninguno</option></select></div>
     <div class="field"><label for="f-limit">Límite de pedidos (opcional)</label><input class="inp" id="f-limit" type="number" min="0" step="1" placeholder="Sin límite"><div class="err" data-for="limit"></div></div>

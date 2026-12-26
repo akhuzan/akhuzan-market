@@ -3919,9 +3919,17 @@ async fn requests_abroad() {
                 "write_review",
                 json!({"chain": ALPHA, "order": format!("0x{}", "ab".repeat(20)), "text": "好"}),
             ),
+            call_tool(
+                8,
+                "make_listing_block",
+                json!({"item": "quote-9002", "category": "electronics/audio", "sources": [jd], "proofs": ["waybill"], "quote": number, "lang": "en"}),
+            ),
         ],
     )
     .await;
+    let built = tool_json(&got[8]);
+    assert_eq!(built["public_terms"], "[Public terms]\nProof handed over: waybill number.", "{built}");
+    assert_eq!(built["own_heading"], "[Additional notes]");
     assert!(got[0]["result"]["instructions"].as_str().unwrap().contains("An agent token is loaded"));
     assert_eq!(tool_json(&got[1])["address"], buyer.as_str());
     let sent = tool_json(&got[2]);
@@ -4048,6 +4056,47 @@ async fn parcels_and_progress() {
             .0,
         400
     );
+    // What was declared, as the delivery note of a quote carries it: only what bears on it.
+    let terms = json!({"terms": {"days": 0, "freight": "buyer", "fault": "seller", "keep": null, "words": "保修一年"}});
+    assert_eq!(by_agent("PUT", "/api/me/terms", terms).await.0, 200);
+    let quote = |rest: &str| {
+        format!("耳机\n\n```akhuzan.market/1\nitem quote-9001\ncategory electronics/audio\nsource jd https://item.jd.com/1.html\nproof waybill\nquote 0123456789abcdef\n{rest}\n```")
+    };
+    let ask = |goods: Vec<String>, lang: &str| json!({"goods": goods, "lang": lang});
+    let abroad = quote("ship-to US\nstage goods\nrate express 500 17 500 6.5\nrate-until 2099-12-31\nstorage 30");
+    let (st, v) = by_agent("POST", "/api/me/public-terms", ask(vec![abroad.clone(), quote("limit 1")], "zh")).await;
+    let texts: Vec<String> = serde_json::from_value(v["texts"].clone()).unwrap();
+    assert_eq!(
+        (st, v["head"].as_str(), v["own"].as_str(), texts.len()),
+        (200, Some("【公开条款】"), Some("【补充说明】"), 2),
+        "{v}"
+    );
+    for line in [
+        "代购加价：平台标价的 7%。",
+        "时效：寄出后国际快递约 5 至 9 天。",
+        "禁寄物品：电池与液体。",
+        "交付凭证：运单号。",
+        "无理由退货：不接受。",
+        "其他条款：保修一年。",
+    ] {
+        assert!(texts[0].lines().any(|l| l == line), "{line}\n{}", texts[0]);
+    }
+    assert!(
+        !texts[0].contains("肉制品") && !texts[1].contains("禁寄物品") && texts[1].contains("代购加价"),
+        "{texts:?}"
+    );
+    let (st, v) = by_agent("POST", "/api/me/public-terms", ask(vec![abroad], "en")).await;
+    assert!(
+        st == 200
+            && v["texts"][0]
+                .as_str()
+                .unwrap()
+                .starts_with("[Public terms]\nAgent’s markup: 7% of the platform’s price."),
+        "{v}"
+    );
+    for bad in [ask(vec!["no block".into()], "zh"), ask(vec![], "zh"), ask(vec![quote("limit 1")], "fr")] {
+        assert_eq!(by_agent("POST", "/api/me/public-terms", bad).await.0, 400);
+    }
     assert_eq!(by_agent("PUT", &format!("/api/me/sellers/{seller}"), Value::Null).await.0, 200);
     let public = || serde_json::from_slice::<Value>(&std::fs::read(srv.data().join("public/agents.json")).unwrap_or_default()).unwrap_or(Value::Null);
     wait("the agent's figures in public", || async {

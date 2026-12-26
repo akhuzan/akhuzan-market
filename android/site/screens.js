@@ -52,7 +52,7 @@
     const kids = [...f.children], g3 = $('.grid3', f), g2 = $('.grid2', f);
     kids.forEach(k => { k.dataset.step = '4'; });
     put(0, '#fw-how', '#f-img', '#f-name', '#f-cat', '#f-source'); const src = $('#f-source'); if (src) src.dataset.step = 0;
-    put(1, '#f-price', $('#f-varslot') || $('[id^=gopt]', f), '#f-from', '#fw-from', $('#f-freightslot')); put(2, '#f-desc', '#fw-del', '#f-digslot'); put(3, '#f-dd', '#f-cd', '#f-far', '#f-open', '#f-phased', '#tiers', '#f-termslot');
+    put(1, '#f-price', $('#f-varslot') || $('[id^=gopt]', f), '#f-from', '#fw-from', $('#f-freightslot')); put(2, '#f-desc', '#f-termslot', '#fw-del', '#f-del', '#f-digslot'); put(3, '#f-dd', '#f-cd', '#f-far', '#f-open', '#f-phased', '#tiers');
     if (g3) g3.dataset.step = '1 3'; if (g2) g2.dataset.step = 4; if (g3) g3.classList.add('split');
     /* 网站在表里插进来的几块没有编号：跟着它前面那一块走 */
     let last = '0'; kids.forEach(k => { if (k.dataset.step === '4' && !k.matches('.grid2,.out,.pkgout,#pubwatch,.gnotice') && !$('#f-nets', k)) k.dataset.step = last.split(' ')[0]; else last = k.dataset.step; });
@@ -123,7 +123,7 @@
     const card = (k, ic, t, s) => el('button', { type: 'button', class: 'rolecard', onclick: () => met(k) }, el('span', { class: 'ri' }, icon(ic, 26)), el('span', { class: 'rt' }, el('b', {}, t), el('small', {}, s)), icon('right', 18));
     P.title.textContent = ''; const back = $('.aback'); if (back) back.remove(); P.acts.replaceChildren(el('button', { type: 'button', class: 'langkey', onclick: langSheet }, icon('globe', 18), { zh: '中文', en: 'English', es: 'Español', ar: 'العربية', fr: 'Français', id: 'Indonesia' }[LANG]));
     $('#hello').replaceChildren(el('div', { class: 'helloseal', html: '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M27.83 22.29A13.4 13.4 0 0 1 19.01 29.06M12.99 29.06A13.4 13.4 0 0 1 4.17 22.29M2.94 12.99A13.4 13.4 0 0 1 12.99 2.94M19.01 2.94A13.4 13.4 0 0 1 29.06 12.99M2.6 18.2L10.6 15L16 8.6L21.4 15L29.4 18.2"/></svg>' }),
-      el('h2', { class: 'hellot' }, T.hello.t), el('p', { class: 'lead' }, T.hello.s), el('div', { class: 'helloat' }, el('span', {}, A.pl.T.mine), place), el('p', { class: 'hellog' }, T.hello.go),
+      el('h2', { class: 'hellot' }, S.ag.hero), el('p', { class: 'lead' }, T.hello.s), el('div', { class: 'helloat' }, el('span', {}, A.pl.T.mine), place), el('p', { class: 'hellog' }, T.hello.go),
       card('buyer', 'bag', T.role.buy, T.role.buyS), card('seller', 'shop', T.role.sell, T.role.sellS), card('promote', 'link', T.role.promote, T.role.promoteS));
   }
 })();

@@ -21,8 +21,6 @@ html.app{--hh:54px;--sat:0px;--sab:0px;--pad:20px;--r:16px;--r-card:18px;scroll-
 .abar .at{flex:1;min-width:0;font-size:17.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .istab .abar .at{font-size:25px;font-weight:700;letter-spacing:-.01em;display:flex;align-items:center;gap:9px}
 :is(:lang(zh)).istab .abar .at{letter-spacing:0}
-.abar .seal{display:grid;place-items:center;width:27px;height:27px;color:var(--accent-ink)}
-.abar .seal svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 .akey{flex:none;width:44px;height:44px;border:0;border-radius:50%;background:none;display:grid;place-items:center;color:var(--ink);padding:0}
 .akey svg{width:23px;height:23px}
 [dir=rtl] .aback svg{transform:scaleX(-1)}
@@ -114,7 +112,7 @@ html.app{--hh:54px;--sat:0px;--sab:0px;--pad:20px;--r:16px;--r-card:18px;scroll-
 .app .paste .pinw input,.app .paste .pin>input{height:54px;border-radius:16px;background:var(--bg);font-size:16px;padding-inline-start:18px}
 .app .paste .pin .btn{height:54px;border-radius:16px;font-size:17px;font-weight:650;justify-content:center}
 .app :is(.dg,.agask) .paste .pin .btn{background:color-mix(in srgb,var(--accent-line) 46%,var(--accent))}
-.app .nolink{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;margin:6px 0 0;font-size:15px}
+.app .nolink{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;margin:6px 0 0;font-size:15px;white-space:normal;text-align:center;line-height:1.4;text-wrap:balance}.app .nolink .ic,.app .nolink>svg{flex:none}
 .app .whereto{margin:0 0 32px;padding:0;border:0}
 .app :is(.whereto h3,.sech h2){font-size:19px;font-weight:650;margin:0 0 14px;line-height:1.35}
 .app .sech{margin:0 0 14px;align-items:baseline}.app .sech h2{margin:0}
@@ -290,3 +288,13 @@ html.app main.wrap>*,html.app.ready main.wrap>:not(.buybar){animation:none}
 .rmenu button{display:flex;align-items:center;gap:10px;width:100%;min-height:50px;padding:0 14px;border:0;border-radius:14px;background:none;color:var(--ink);font:inherit;font-size:16px;text-align:start}
 .rmenu button>span:first-child{flex:1}.rmenu button.on{color:var(--accent-ink);font-weight:600;background:var(--accent-soft)}.rmenu button:active{background:var(--bg2)}
 .rmenu small{min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--red);color:#fff;font-size:12px;line-height:20px;text-align:center}
+
+/* 首页的字标：与网站页头同一写法 */
+.istab .abar.mark .at{display:flex;flex-direction:column;align-items:flex-start;gap:6px;line-height:1;letter-spacing:0;overflow:visible}
+.wm{font-weight:300;font-size:20px;color:var(--ink2);white-space:nowrap}.wm svg{display:block;height:21px;width:auto;fill:currentColor}
+.abar .at small{font-size:11px;font-weight:600;letter-spacing:calc(.21em * var(--cjk));color:var(--ink);white-space:nowrap}
+/* 一整句话的链接要能折行，别的短链接不折 */
+.app .linkbtn.nolink{display:block;width:100%;max-width:100%;flex:0 1 auto;padding:11px 0;text-align:center;white-space:normal}.app .nolink :is(.ic,svg){display:inline-block;vertical-align:-3px;margin-inline-end:7px}.app .nolink .ic svg{margin:0;vertical-align:0}
+/* 长句子的勾选框可以折成几行，框跟着长高 */
+.app .netck{height:auto;min-height:42px;padding-block:8px;line-height:1.4}
+.app .subtiles{grid-template-columns:repeat(3,minmax(0,1fr))}.app .subtile b{max-width:100%;overflow-wrap:break-word;hyphens:auto}

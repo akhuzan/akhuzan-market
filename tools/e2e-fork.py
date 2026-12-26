@@ -167,7 +167,7 @@ poll_secs = 2
         goods = ('验收用马克杯 350 毫升\n\n高温釉，可进洗碗机。\n\n```akhuzan.market/1\n' f'item {item}\ncategory home/tableware\nship-from CN-ZJ\naccount {account}\nreferrer {referrer}\nlimit 5\n```\n\n'
                  '```eravon.goods-refs/1\n' f'image {img} img-1.jpg\n```')
         ladder = [{'buyerBps': 0, 'feeBearer': 0, 'note_md': '照商品说明交付', 'sellerBps': 10000}, {'buyerBps': 3000, 'feeBearer': 1, 'note_md': '轻微瑕疵', 'sellerBps': 7000},
-                  {'buyerBps': 10000, 'feeBearer': 1, 'note_md': '未交付或货不对板', 'sellerBps': 0}]
+                  {'buyerBps': 10000, 'feeBearer': 1, 'note_md': '未交付或商品与描述不符', 'sellerBps': 0}]
         guilds = [{'amanahHash': sha(b'amanah'), 'pointer': f'galeed:guild:{CHAIN}:{GUILD}', 'quoteHash': sha(b'quote')}]
         order = {'amount': '12500000', 'buyerMayOpen': False, 'confirmWindow': 432000, 'deliveryWindow': 518400, 'expiry': int(time.time()) + 90 * 86400, 'ladder': [{k: r[k] for k in ('buyerBps', 'feeBearer', 'sellerBps')} for r in ladder],
                  'nonce': int(time.time()), 'openWindow': 259200, 'sellerFund': seller, 'sellerKey': seller, 'sellerPayout': seller}

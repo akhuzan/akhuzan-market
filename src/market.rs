@@ -1158,6 +1158,8 @@ async fn quotes(State(app): State<Arc<App>>, headers: HeaderMap, RawQuery(q): Ra
         j["settling"] = json!(settling.is_some_and(|s| s.contains(&(v.chain, v.terms_hash.clone()))));
         j["price"] = json!(num::price(&l.amount, consts::DECIMALS));
         j["amount"] = json!(l.amount);
+        // The delivery terms as they stand on chain, for the buyer to read before paying.
+        j["delivery"] = json!(l.delivery);
         j["deliveryWindow"] = json!(l.delivery_window);
         j["confirmWindow"] = json!(l.confirm_window);
         j["expiry"] = json!(iso(l.expiry as i64));

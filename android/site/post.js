@@ -11,7 +11,8 @@
   const headKey = (ic, label, f, id) => el('button', { type: 'button', class: 'akey', 'aria-label': label, title: label, id, onclick: f }, icon(ic, 22));
   const back = el('button', { type: 'button', class: 'akey aback', 'aria-label': T.back, onclick: () => N.back() }, icon('left', 24));
   bar.append(...(tab ? [] : [back]), title, acts);
-  if (PAGE === 'feed') title.replaceChildren(el('span', { class: 'seal', html: '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M27.83 22.29A13.4 13.4 0 0 1 19.01 29.06M12.99 29.06A13.4 13.4 0 0 1 4.17 22.29M2.94 12.99A13.4 13.4 0 0 1 12.99 2.94M19.01 2.94A13.4 13.4 0 0 1 29.06 12.99M2.6 18.2L10.6 15L16 8.6L21.4 15L29.4 18.2"/></svg>' }), A.BRAND);
+  /* 首页用网站的字标：细字的名字，下面一行小字。安卓自带的中文字体没有细体，四个字用图形（取自 Noto Sans CJK，SIL OFL 1.1） */
+  if (PAGE === 'feed') { bar.classList.add('mark'); title.replaceChildren(LANG === 'zh' ? el('span', { class: 'wm', html: '__WORDMARK__' }) : el('span', { class: 'wm' }, A.BRAND), el('small', {}, bar.dataset.tag)); }
   else watch(main, () => {
     const h = $('.pagehead h1', main); let t = h ? h.textContent : document.title.split(' · ')[0];
     if (conv) t = ($('.chead b') || {}).textContent || S.msgs;

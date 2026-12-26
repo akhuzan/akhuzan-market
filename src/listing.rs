@@ -427,6 +427,10 @@ pub fn digest_with_quotes(terms: &Map<String, Value>, chain: u64) -> String {
     for k in ["chainId", "token", "nonce", "expiry", "amount"] {
         t.remove(k);
     }
+    let block = t.get("goods_md").and_then(Value::as_str).and_then(|g| market_block(g).ok());
+    if let (Some(b), Some(Value::String(d))) = (&block, t.get_mut("delivery_md")) {
+        *d = crate::pledge::plain_delivery(d, b);
+    }
     if let Some(Value::String(g)) = t.get_mut("goods_md") {
         *g = plain_goods(g);
     }
