@@ -145,7 +145,7 @@
     const note = el('textarea', { class: 'ta sm', id: 'rq-note', maxlength: 500, placeholder: G.notePh, oninput: e => { req.note = e.target.value; save(); } }); note.value = (req && req.note) || '';
     /* 收货地：这次请求里写的，其次是上次选的 */
     let to = (req && req.country) || A.pl.place.get() || '';
-    const dest = A.pl.placeBtn({ id: 'rq-dest', value: () => to, home: true, onpick: c => { to = c; A.pl.place.set(c); if (req) { req.country = c; save(); } paintDest(); refresh(); } });
+    const dest = A.pl.placeBtn({ id: 'rq-dest', value: () => to, home: true, onpick: c => { to = c; A.pl.place.set(c); if (req) { req.country = c; save(); } if (req && req.links && req.links.length) { paintDest(); refresh(); } } });
     const weight = el('input', { class: 'inp', id: 'rq-weight', inputmode: 'decimal', placeholder: '1.5', value: (req && req.weight) || '', oninput: e => { req.weight = e.target.value.trim(); save(); drawPick(); } });
     const weightF = el('div', { class: 'field2' }, el('label', { for: 'rq-weight' }, T.weight), weight, el('p', { class: 'hint' }, T.weightRef + (EN ? ' ' : '') + T.weightNote));
     const destHint = el('p', { class: 'hint desthint' }, G.destHint);
@@ -199,7 +199,7 @@
     }
     sendBtn.onclick = () => {
       err.classList.remove('on');
-      if (!to) { fail_(T.eWhere); return dest.click(); }
+      if (!to) { fail_(T.eWhere); return dest.open(); }
       for (const l of req.links) {
         if (!l.link && !(l.spec || '').trim() && !(pics.get(l.k) || []).length) return fail_(T.eWhat);
         if (l.qty !== undefined && l.qty !== '' && !/^[1-9]\d{0,2}$/.test(String(l.qty))) return fail_(T.eQty);

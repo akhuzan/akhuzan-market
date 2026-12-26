@@ -1923,7 +1923,16 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 @media (prefers-color-scheme:dark){:root{--m0:#2b302e;--m1:#355e4f;--m2:#5c9a81;--m3:#a5d3bf}}
 .wmapbox{display:flex;flex-direction:column;gap:10px;min-width:0}
 .wmap{width:100%;aspect-ratio:1000/502;overflow:hidden;border-radius:16px;background:var(--bg2);direction:ltr}
-.wmap svg{display:block;width:100%;height:100%;touch-action:manipulation}
+.wmap{position:relative}
+.wmap svg{display:block;width:100%;height:100%;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+.wmap.zoomed svg{touch-action:none;cursor:grab}
+.wmap.drag svg,.wmap.drag svg [data-cc]{cursor:grabbing}
+.wzoom{position:absolute;right:10px;bottom:10px;display:flex;flex-direction:column;border-radius:12px;overflow:hidden;background:var(--bg);border:1px solid var(--line2);box-shadow:var(--shadow-s)}
+.wzoom button{width:36px;height:36px;border:0;background:none;color:var(--ink);display:grid;place-items:center;padding:0}
+.wzoom button+button{border-top:1px solid var(--line)}
+.wzoom button:hover:not(:disabled){background:var(--bg2)}
+.wzoom button:disabled{color:var(--ink3);opacity:.5}
+.wzoom svg{width:16px;height:16px;touch-action:manipulation;cursor:inherit}
 .wmap .land{stroke:var(--bg2);stroke-width:.6;vector-effect:non-scaling-stroke;stroke-linejoin:round}
 .wmap .dot{fill:none;stroke-width:6;stroke-linecap:round;vector-effect:non-scaling-stroke;paint-order:stroke}
 .wmap .hit{fill:none;stroke:transparent;stroke-width:16;stroke-linecap:round;vector-effect:non-scaling-stroke;pointer-events:stroke}
@@ -1947,3 +1956,12 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 .agtop{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(28px,4vw,56px);align-items:center;margin-bottom:22px}
 .covermap{display:flex;flex-direction:column;gap:8px}
 @media (max-width:900px){.agtop{grid-template-columns:minmax(0,1fr);gap:20px}}
+
+/* 已选的国家旁有一枚「取消选择」，与按钮连成一条 */
+.pbox{position:relative;display:inline-flex;max-width:100%}
+.pbox .px{position:absolute;inset-inline-end:7px;top:50%;width:34px;height:34px;margin-top:-17px;border:0;border-radius:50%;background:var(--bg2);color:var(--ink2);display:grid;place-items:center;padding:0}
+.pbox .px[hidden]{display:none}
+.pbox .px:hover{background:var(--bg3);color:var(--ink)}
+.pbox .px svg{width:13px;height:13px}
+.pbox:has(.px:not([hidden])) .pbtn{padding-inline-end:50px}
+@media (max-width:760px){.pbox{flex:1}}

@@ -8,7 +8,7 @@
     where: 'Where should it go?', pick: 'Choose your country', all: 'All countries and regions', any: 'All agents', find: 'Search countries and regions', none: 'No such country or region.',
     agents: n => n === 1 ? '1 agent' : `${n} agents`, no: 'No agent yet', home: 'Within China', noneT: c => `No agent ships to ${c} yet`, noneS: 'Leave your request here and you will be notified once one does.',
     want: 'Notify me', wanted: 'You are on the list. You will be notified once an agent ships there.', unwant: 'Leave the list', wantN: n => `${n} waiting`, waitN: n => `${n} buyers waiting`,
-    whole: r => `All of ${r}`, pickAll: r => `Select all of ${r}`, dropAll: r => `Clear ${r}`, some: (r, n) => `${r} · ${n}`, more: n => ` and ${n} more`, add: 'Choose destinations', picked: n => n === 1 ? '1 destination' : `${n} destinations`, ok: 'Done',
+    whole: r => `All of ${r}`, pickAll: r => `Select all of ${r}`, dropAll: r => `Clear ${r}`, some: (r, n) => `${r} · ${n}`, more: n => ` and ${n} more`, add: 'Choose destinations', picked: n => n === 1 ? '1 destination' : `${n} destinations`, ok: 'Done', clear: 'Clear selection', chosen: c => `Selected: ${c}`,
     r: { top: 'Common', la: 'Latin America', me: 'Middle East', af: 'Africa', as: 'Asia', eu: 'Europe', na: 'North America', oc: 'Oceania' },
     kg: v => `about ${v} USDC for 1 kg`, freight: 'Freight', time: 'Transit', noRate: 'Asked in the quote',
     appT: 'Install Eravon', appS: 'Paying and confirming receipt happen in Eravon. Until you have the goods, your money stays in the order’s own contract.', app: [['Download Eravon', 'Android 11 or later.'], ['Install it', 'Open the downloaded file. If the phone asks, allow this browser to install apps.'], ['Create a wallet', 'Open Eravon, choose a passcode, then add USDC to the address under Receive.'], ['Come back here', 'Return to this page and go on. Your place is kept.']],
@@ -17,7 +17,7 @@
     where: '寄到哪里？', pick: '选择国家或地区', all: '全部国家和地区', any: '全部代购', find: '搜索国家或地区', none: '没有这个国家或地区。',
     agents: n => `${n} 位代购`, no: '暂无代购', home: '中国境内', noneT: c => `暂无代购寄往${c}`, noneS: '登记后，有代购可以寄到时会通知你。',
     want: '有代购时通知我', wanted: '已登记。有代购可以寄到时会通知你。', unwant: '取消登记', wantN: n => `${n} 人在等`, waitN: n => `${n} 位买家在等`,
-    whole: r => `${r}全部`, pickAll: r => `全选${r}`, dropAll: r => `取消${r}`, some: (r, n) => `${r} ${n} 地`, more: n => ` 等 ${n} 地`, add: '选择寄送地', picked: n => `已选 ${n} 地`, ok: '完成',
+    whole: r => `${r}全部`, pickAll: r => `全选${r}`, dropAll: r => `取消${r}`, some: (r, n) => `${r} ${n} 地`, more: n => ` 等 ${n} 地`, add: '选择寄送地', picked: n => `已选 ${n} 地`, ok: '完成', clear: '取消选择', chosen: c => `已选 ${c}`,
     r: { top: '常用', la: '拉丁美洲', me: '中东', af: '非洲', as: '亚洲', eu: '欧洲', na: '北美', oc: '大洋洲' },
     kg: v => `1 kg 约 ${v} USDC`, freight: '国际运费', time: '时效', noRate: '以报价为准',
     appT: '安装 Eravon', appS: '付款与确认收货都在 Eravon 中进行。收到商品之前，货款一直在该订单的合约里。', app: [['下载 Eravon', '需要安卓 11 或更高版本。'], ['安装', '打开下载的文件。手机询问时，允许本浏览器安装应用。'], ['创建钱包', '打开 Eravon，设置口令，再把 USDC 转入「收款」里的地址。'], ['回到本页', '继续刚才的操作，进度会保留。']],
@@ -76,7 +76,7 @@
   }
 
   /* 选国家的弹层：搜索、按洲翻、一格一国。value 是已选的（multi 时是一组），home 为真时有「中国境内」，notes 给每格另写的小字 */
-  function openPicker({ value, onpick, home, multi, notes, title, only, region, onmany }) {
+  function openPicker({ value, onpick, home, multi, notes, title, only, region, onmany, onclear }) {
     const m = serving(), cur = () => typeof value === 'function' ? value() : value, has = c => multi ? cur().includes(c) : cur() === c;
     const allow = c => !only || only.includes(c), inReg = r => REG[r].filter(allow), regs = REGS.filter(r => inReg(r).length);
     let reg = region || (only ? regs[0] : 'top');
@@ -100,7 +100,8 @@
     q.addEventListener('input', draw);
     q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const f = $('.ptile', grid); if (f && q.value.trim()) f.click(); } });
     draw();
-    sh = sheetOf(title || T.pick, el('div', { class: 'ppick' }, q, tabs, multi ? many : null, grid), multi ? el('button', { type: 'button', class: 'btn primary copy', onclick: () => sh.close() }, T.ok) : null);
+    if (!multi && onclear && cur()) many.replaceChildren(el('span', {}, T.chosen(nameOf(cur()))), el('button', { type: 'button', class: 'btn sm', id: 'pl-clear', onclick: () => { onclear(); sh.close(); } }, T.clear));
+    sh = sheetOf(title || T.pick, el('div', { class: 'ppick' }, q, tabs, many.childNodes.length ? many : null, grid), multi ? el('button', { type: 'button', class: 'btn primary copy', onclick: () => sh.close() }, T.ok) : null);
     sh.mask.classList.add('wide');
     if (!A.isMobile) requestAnimationFrame(() => q.focus({ preventScroll: true }));
     return sh;
@@ -125,10 +126,11 @@
   }
   /* 一枚写着已选国家的大按钮，点开就是上面那张 */
   function placeBtn({ id, value, onpick, home, any }) {
-    const b = el('button', { type: 'button', class: 'pbtn', id, 'aria-haspopup': 'dialog' });
-    const paint = () => { const v = value(); b.replaceChildren(v ? flag(v) : el('span', { class: 'flag globe', html: ICON.globe || ICON.grid }), el('span', { class: 'pn' }, v ? nameOf(v) : any || T.pick), icon('down', 14)); b.dataset.v = v || ''; };
-    b.onclick = () => openPicker({ value, home, onpick: c => { onpick(c); paint(); } });
-    paint(); b.paint = paint; return b;
+    const b = el('button', { type: 'button', class: 'pbtn', id, 'aria-haspopup': 'dialog' }), x = el('button', { type: 'button', class: 'px', 'aria-label': T.clear, title: T.clear, html: ICON.x }), box = el('span', { class: 'pbox' }, b, x);
+    const paint = () => { const v = value(); b.replaceChildren(v ? flag(v) : el('span', { class: 'flag globe', html: ICON.globe }), el('span', { class: 'pn' }, v ? nameOf(v) : any || T.pick), icon('down', 14)); b.dataset.v = v || ''; x.hidden = !v; };
+    const pick = c => { onpick(c); paint(); };
+    b.onclick = () => openPicker({ value, home, onpick: pick, onclear: () => pick('') }); x.onclick = () => { pick(''); b.focus(); };
+    paint(); box.paint = paint; box.open = () => b.click(); return box;
   }
 
   /* 首页最上面一行：这台设备用的是本站有的另一种语言时，用那种语言问一句；选过语言、或关掉过，就不再问 */
@@ -147,7 +149,10 @@
     const draw = () => { const m = serving(), l = common(8), cur = place.get();
       host.replaceChildren(el('h3', {}, T.where), el('div', { class: 'pgrid' }, l.map(c => tile(c, m.get(c) || 0, c === cur, go))),
         el('button', { type: 'button', class: 'pmore', id: 'allplaces', onclick: () => openPicker({ value: place.get(), onpick: go, home: true }) }, T.all, icon('right', 14))); };
-    draw(); A.loadAgents().then(draw);
+    /* 回到首页就从头选：清掉上次选的国家。浏览器提前在后台打开首页时先不动，等人真的到了这一页 */
+    const reset = () => { place.set(''); const r = A.draft.get('req'); if (r && r.country) { delete r.country; A.draft.set('req', r); } draw(); };
+    if (document.prerendering) { document.addEventListener('prerenderingchange', reset, { once: true }); draw(); } else reset();
+    addEventListener('pageshow', e => { if (e.persisted) reset(); }); A.loadAgents().then(draw);
   }
 
   /* 寄到一个国家：最低的运价折成一公斤多少，连同时效写在代购卡上 */

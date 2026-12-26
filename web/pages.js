@@ -44,7 +44,7 @@
       box.replaceChildren(
         el('div', { class: 'pagehead' }, el('h1', {}, G.listT)),
         el('div', { class: 'agtop' }, el('div', { class: 'agask' },
-        el('div', { class: 'whereline' }, el('span', { class: 'wl' }, A.pl.T.where), where, to ? el('button', { type: 'button', class: 'linkbtn', id: 'ag-any', onclick: () => { setTo(''); map.look(''); } }, A.pl.T.any) : null),
+        el('div', { class: 'whereline' }, el('span', { class: 'wl' }, A.pl.T.where), where),
         nobody ? null : A.pasteBox((link, p) => { plat = p; keepUrl(); draw(); }),
         nobody ? null : el('a', { class: 'linkbtn nolink', href: 'request.html#describe' }, icon('pic', 16), G.noLink)),
           map.el),
