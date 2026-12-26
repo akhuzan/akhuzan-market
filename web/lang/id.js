@@ -3,6 +3,7 @@
   const kg = g => `${(g / 1000).toLocaleString('en', { maximumFractionDigits: 3 })} kg`;
   window.AMLANG = {
     base: {
+      payWait: 'Menunggu pembayaran', payCheck: 'Memeriksa pembayaran', payPart: (a, b) => `${a} USDC diterima, kurang ${b} USDC`, cancelOnly: 'Selesai · dibatalkan pembeli', payAgainN: n => `Bayar lagi tahap ${n}`, nextBackN: n => `Dana tahap ${n} sudah kembali dan bisa dibayar lagi`, readingList: 'Membaca', depChecking: 'Memeriksa deposit', depNoPay: 'Deposit penjual kurang', depNoPayHint: 'Deposit penjual di jaringan ini tidak cukup untuk membuka pesanan. Pilih jaringan lain atau tanya penjual.', depNoQuote: 'Deposit penjual kurang; belum bisa dibayar', tabDone: 'Selesai. Halaman ini boleh ditutup.', tabDoneSub: 'Halaman sebelumnya sudah melanjutkan.',
       fe: { refGo: 'Bantu promosi' },
       sample: 'Contoh · barang, penjual, pesanan, dan catatan di rantai hanyalah contoh',
       preview: 'Pratinjau. Pembelian dibuka bersama pembaruan Eravon 0.1.6.', enterPreview: 'Buka pratinjau', promoNote: 'Penawaran pembukaan: ajak penjual dan dapatkan 30% pendapatan hakim selama 6 bulan', locked: 'Pembelian belum dibuka',

@@ -39,6 +39,8 @@ struct Raw {
     #[serde(default)]
     eravon_open: bool,
     #[serde(default)]
+    eravon_update: bool,
+    #[serde(default)]
     preview_url: String,
     #[serde(default)]
     guild: Option<RawGuild>,
@@ -401,6 +403,9 @@ pub struct Config {
     /// Offer `eravon://receipt` links beside the receipts of paid orders: on once the Eravon
     /// most sellers have reads them (spec §5.8).
     pub eravon_open: bool,
+    /// Write product packages in the form `eravon.goods.bundle/2`, whose drafts are numbered so
+    /// that importing one again updates the item: on once the Eravon most sellers have reads it.
+    pub eravon_update: bool,
     /// Where the sample edition of the site runs; the preview notice links to it. Empty: no link.
     pub preview_url: String,
     pub guild: Guild,
@@ -442,6 +447,7 @@ impl std::fmt::Debug for Config {
             .field("buyer_proofs", &self.buyer_proofs)
             .field("eravon_login", &self.eravon_login)
             .field("eravon_open", &self.eravon_open)
+            .field("eravon_update", &self.eravon_update)
             .field("preview_url", &self.preview_url)
             .field("guild", &self.guild)
             .field("chains", &self.chains)
@@ -613,6 +619,7 @@ impl Config {
             buyer_proofs: raw.buyer_proofs,
             eravon_login: raw.eravon_login,
             eravon_open: raw.eravon_open,
+            eravon_update: raw.eravon_update,
             preview_url,
             guild,
             chains,

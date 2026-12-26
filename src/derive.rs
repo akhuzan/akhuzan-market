@@ -611,6 +611,11 @@ struct Offered {
     json: Value,
 }
 
+/// An order that came off: paid out, settled or ruled, and not all of it sent back.
+pub fn done_deal(o: &Order) -> bool {
+    matches!(o.outcome, Some("released" | "settled" | "ruled")) && o.refund_bps != Some(10_000)
+}
+
 /// The combinations an item is sold in now, in the order its newest posting lists them: each
 /// at its price on the first chain that has it, with its listing on every chain. One whose
 /// order limit is used up and that Eravon has taken down stays, without a payment link.
@@ -966,6 +971,7 @@ pub fn derive(cfg: &Config, inp: &Inputs) -> Snapshot {
         for stage in 1..=stages {
             let Some(rep) = shown_on(stage, first) else { continue };
             let p = &recs[rep].l;
+            let phase = recs[rep].block.as_ref().map(|b| b.phase_title(&p.title)).unwrap_or(&p.title);
             total = num::dec_add(&total, &p.amount);
             let mut listings: Vec<&Rec> = chains.iter().filter_map(|c| shown_on(stage, *c)).map(|i| &recs[i]).collect();
             listings.sort_by_key(|x| x.l.chain);
@@ -985,7 +991,7 @@ pub fn derive(cfg: &Config, inp: &Inputs) -> Snapshot {
                 .map(|t| json!({"buyerBps": t.buyer_bps, "feeBearer": t.fee_bearer, "note": t.note}))
                 .collect();
             phases.push(json!({
-                "stage": stage, "title": p.title, "price": num::price(&p.amount, consts::DECIMALS), "amount": p.amount,
+                "stage": stage, "title": phase, "price": num::price(&p.amount, consts::DECIMALS), "amount": p.amount,
                 "deliveryWindow": p.delivery_window, "confirmWindow": p.confirm_window, "openWindow": p.open_window,
                 "buyerMayOpen": p.buyer_may_open,
                 "delivery": {"onBoard": p.delivery.is_some(), "sha256": p.delivery_sha, "text": p.delivery},
@@ -1017,17 +1023,18 @@ pub fn derive(cfg: &Config, inp: &Inputs) -> Snapshot {
             })
             .unwrap_or_default();
         reviews.sort_by(|a, b| a["at"].as_str().cmp(&b["at"].as_str()));
+        let title = r.block.as_ref().map(|b| b.item_title(&r.l.title)).unwrap_or(&r.l.title).to_string();
         item_rows.push(ItemRow {
             id: r.id.clone(),
             seller: seller.clone(),
             account,
-            title: shape.as_ref().map(|p| p.title.clone()).unwrap_or_else(|| r.l.title.clone()),
+            title: title.clone(),
             image_sha: images.first().and_then(|i| i["sha256"].as_str()).map(str::to_string),
         });
         items.push(json!({
             "id": r.id, "seller": seller, "item": r.item, "category": category, "sub": sub,
             // Goods sent from somewhere or bought for the buyer are a parcel; anything else, a digital delivery.
-            "title": shape.as_ref().map(|p| p.title.as_str()).unwrap_or(&r.l.title), "description": r.l.description, "delivery": if physical { "physical" } else { "digital" },
+            "title": title, "description": r.l.description, "delivery": if physical { "physical" } else { "digital" },
             "shipFrom": ship_from, "source": source, "proofs": proofs, "assurance": assurance,
             "opened": item_opened, "soldOut": sold_out,
             "price": num::price(&total, consts::DECIMALS), "currency": consts::CURRENCY,
@@ -1061,7 +1068,7 @@ pub fn derive(cfg: &Config, inp: &Inputs) -> Snapshot {
             .filter(|a| listed_referrers.iter().any(|x| &x.address == a));
         let since = mine.iter().map(|r| r.l.time).min().unwrap_or(0);
         let my_orders: Vec<&Order> = orders.iter().filter(|o| &o.seller == seller).collect();
-        let completed = my_orders.iter().filter(|o| matches!(o.outcome, Some("released" | "settled" | "ruled"))).count();
+        let completed = my_orders.iter().filter(|o| done_deal(o)).count();
         let mut funds = Map::new();
         for c in &cfg.chains {
             let ids: BTreeSet<&str> = public_by_seller[seller].iter().map(|&i| recs[i].item.as_str()).collect();
@@ -1140,12 +1147,7 @@ pub fn derive(cfg: &Config, inp: &Inputs) -> Snapshot {
             amount: r.l.amount.clone(),
             digital: r.block.as_ref().is_some_and(|b| b.digital),
             part: part_id(r).map(str::to_string),
-            item_title: r
-                .block
-                .as_ref()
-                .and_then(|b| b.part.as_ref())
-                .map(|p| p.title.clone())
-                .unwrap_or_else(|| r.l.title.clone()),
+            item_title: r.block.as_ref().map(|b| b.item_title(&r.l.title)).unwrap_or(&r.l.title).to_string(),
             image: present_images(inp, &r.l).first().and_then(|i| i["sha256"].as_str()).map(str::to_string),
         });
     }

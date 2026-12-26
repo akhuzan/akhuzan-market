@@ -3,6 +3,7 @@
   const s = (n, one, many) => `${n} ${n === 1 ? one : many}`, kg = g => `${(g / 1000).toLocaleString('en', { maximumFractionDigits: 3 })} kg`;
   window.AMLANG = {
     base: {
+      payWait: 'Esperando el pago', payCheck: 'Comprobando el pago', payPart: (a, b) => `${a} USDC recibidos, faltan ${b} USDC`, cancelOnly: 'Cerrado · cancelado por el comprador', payAgainN: n => `Pagar otra vez la fase ${n}`, nextBackN: n => `La fase ${n} se reembolsó y se puede pagar de nuevo`, readingList: 'Leyendo', depChecking: 'Comprobando el depósito', depNoPay: 'Depósito insuficiente', depNoPayHint: 'El depósito del vendedor en esta red no alcanza para abrir un pedido. Elige otra red o pregunta al vendedor.', depNoQuote: 'El depósito del vendedor no alcanza; ahora no se puede pagar', tabDone: 'Listo. Puedes cerrar esta página.', tabDoneSub: 'La página anterior ya siguió adelante.',
       fe: { refGo: 'Ayudar a promocionar' },
       sample: 'Muestra · los artículos, vendedores, pedidos y registros en cadena son ejemplos',
       preview: 'Vista previa. Las compras se abrirán con la actualización 0.1.6 de Eravon.', enterPreview: 'Abrir la vista previa', promoNote: 'Oferta de lanzamiento: trae a un vendedor y recibe el 30 % de los ingresos del juez durante 6 meses', locked: 'Compras aún cerradas',

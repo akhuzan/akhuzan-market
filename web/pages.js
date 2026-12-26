@@ -301,17 +301,20 @@
     document.title = L(it, 'title') + ' · ' + BRAND;
     A.logEvent(it, 1);
     const listingFor = id => ph0.listings.find(l => l.chain === id) || ph0.listings[0];
-    let Lg = listingFor(prefChain());
+    /* 卖家在这条链上的押金够不够开这一单：够了才给付款键。偏好的链不够而别的链够，就先选别的 */
+    const depOf = l => CAT.sample ? true : A.depositOk(it, l.chain, l);
+    const bestNet = () => { const l = listingFor(prefChain()); return depOf(l) === true ? l : ph0.listings.find(x => depOf(x) === true) || l; };
+    let Lg = bestNet();
     const pp = {};
     const setPP = () => Object.assign(pp, { physical: A.needsAddr(it), id: it.id, link: Lg.payLink, price: it.parts && it.parts.length ? priceNow() : ph0.price, count: qty, chainId: Lg.chain, chainName: netName(Lg.chain), guild: EN ? CAT.guild.nameEn : CAT.guild.name });
     setPP();
     const buyPrompt = () => A.openPrompt('buy', pp, { title: S.payTitle, refund: true });
     const shut = A.locked();
-    const mainLabel = () => full ? S.soldOut : V.need ? A.gd.T[V.need === 'place' ? 'pickPlace' : 'pickOpt'] : V.refused ? (V.ask ? A.gd.T.askThere : A.gd.T.notThere) : shut ? S.locked : isIOS ? S.payAgent : isStaged ? S.payStage(1) : S.pay;
+    const mainLabel = () => full ? S.soldOut : V.need ? A.gd.T[V.need === 'place' ? 'pickPlace' : 'pickOpt'] : V.refused ? (V.ask ? A.gd.T.askThere : A.gd.T.notThere) : shut ? S.locked : depOf(Lg) === false ? S.depNoPay : depOf(Lg) == null ? S.depChecking : isIOS ? S.payAgent : isStaged ? S.payStage(1) : S.pay;
     const payBtn = () => {
       if (!full && V.need) return el('button', { class: 'btn primary lg', type: 'button', 'data-need': V.need, onclick: () => pickr.focus() }, mainLabel());
       if (!full && V.refused) return el('button', { class: 'btn primary lg', type: 'button', disabled: !V.ask || !sp.hasAccount, onclick: () => openAsk(it) }, mainLabel());
-      if (full || shut) return el('button', { class: 'btn primary lg', type: 'button', disabled: true }, mainLabel());
+      if (full || shut || depOf(Lg) !== true) return el('button', { class: 'btn primary lg', type: 'button', disabled: true }, mainLabel());
       if (isIOS) return el('button', { class: 'btn primary lg', type: 'button', onclick: buyPrompt }, mainLabel());
       return el('a', { class: 'btn primary lg paylink', href: A.payHref(Lg.payLink, it.id, qty), onclick: e => { if (CAT.sample) { e.preventDefault(); toast(S.samplePay); } else store.set('paying', { item: it.id, count: qty, price: priceNow(), part: (V.part && V.part.id) || null, title: V.part && V.part.id ? V.part.title : null }); } }, mainLabel());
     };
@@ -321,7 +324,7 @@
       b.onclick = () => { A.toggleFav(it, null); set(); }; requestAnimationFrame(set); return b;
     };
     const askBtn = cls => sp.hasAccount ? el('button', { class: cls, type: 'button', 'aria-label': S.ask, title: S.ask, onclick: () => openAsk(it) }, icon('chat'), cls.includes('icon-only') ? null : el('span', {}, S.ask)) : null;
-    const canPay = () => !full && !shut && !V.need && !V.refused;
+    const canPay = () => !full && !shut && !V.need && !V.refused && depOf(Lg) === true;
     const qrBtn = () => (!isMobile && canPay() && window.AMQR) ? el('button', { class: 'pk lg icon-only', type: 'button', 'aria-label': S.payQr, title: S.payQr, html: ICON.qr, onclick: () => CAT.sample ? toast(S.samplePay) : openQr(Lg.payLink) }) : null;
     const R = (k, v) => el('div', { class: 'row' }, el('span', { class: 'k' }, k), el('span', { class: 'v' + (String(v).includes('\n') ? ' two' : '') }, v));
     const disputes = s.disputes.filter(d => d.item === it.id);
@@ -344,6 +347,7 @@
         el('p', { class: 'hint' }, S.lv.buyHint)),
       el('div', { class: 'qty', id: 'qty' }),
       el('div', { class: 'actions' }, el('span', { class: 'payslot' }), el('span', { class: 'payalso' }), favBtn(), shareBtn('pk lg icon-only')),
+      el('p', { class: 'hint warn', id: 'dephint', hidden: true }, S.depNoPayHint),
       full || shut ? null : A.bu.ethNote(),
       it.delivery === 'digital' && !full && !shut ? el('p', { class: 'digpay' }, icon('chat', 15), el('span', {}, S.digPay)) : null,
       el('dl', { class: 'keyfacts' },
@@ -459,7 +463,7 @@
         leftN != null && !full ? brow(S.stk.t, S.stk.left(leftN)) : null,
         brow(S.openK, S.openV(dur(ph0.openWindow)), 'two'),
         A.needsAddr(it) ? brow(S.addrK, S.addrV) : null);
-      const ok = A.depositOk(it, Lg.chain);
+      const ok = A.depositOk(it, Lg.chain, Lg);
       shopCard.replaceChildren(
         el('a', { class: 'sl', href: 'shop.html?s=' + s.address }, avatarOf(sp), el('div', { class: 'meta' }, el('b', {}, sp.nickname), el('div', {}, [S.completedV(s.completed), S.disputes(s.disputes.length)].join(' · ')))),
         brow(S.depK, ok == null ? '—' : ok ? S.depEnough : S.depLack, ok === false ? 'warn' : ''),
@@ -473,7 +477,8 @@
       lr.hidden = lt.hidden; $('dd', lr).className = full ? 'warn' : ''; $('dd', lr).textContent = full ? S.stk.out : leftN != null ? S.stk.left(leftN) : '';
       $('.payalso', info).replaceChildren(...[isIOS || !canPay() ? null : A.promptKey(buyPrompt, true), qrBtn()].filter(Boolean));
       $('.settle', info).textContent = 'USDC · ' + netName(Lg.chain);
-      const ok = A.depositOk(it, Lg.chain), dep = $('.dep', info);
+      const ok = A.depositOk(it, Lg.chain, Lg), dep = $('.dep', info);
+      $('#dephint', info).hidden = full || shut || !!V.need || V.refused || depOf(Lg) !== false;
       dep.textContent = ok == null ? '—' : ok ? S.depEnough : S.depLack; dep.classList.toggle('warn', ok === false);
       $('.payslot', info).replaceWith(el('span', { class: 'payslot' }, payBtn()));
       $('.chainbody', lower).replaceChildren(chainBody());
@@ -507,9 +512,11 @@
     pickr.on(v => {
       V = v; ph0.listings = v.listings; full = staticFull || v.out; leftN = v.left != null ? v.left : A.stockLeft(it); qtyMax = maxOf(); qty = Math.min(qty, qtyMax);
       if (v.part && !v.need && (it.parts || []).some(p => p.pic)) { const b = $$('.thumbs button')[(v.pic || 1) - 1]; if (b) b.click(); }
-      setNet(prefChain());
+      setNet(bestNet().chain);
     });
     setNet(Lg.chain);
+    /* 押金没读到或不够时隔几秒再看：读到了、补足了，付款键自己出来 */
+    if (!CAT.sample && !shut) setInterval(async () => { if (document.hidden || depOf(Lg) === true) return; const was = depOf(Lg); await A.freshState(); if (depOf(Lg) !== was) setNet(Lg.chain); }, 8000);
     /* 小节导航：滚到哪一节，哪一项亮 */
     const links = $$('.subnav a');
     const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) links.forEach(a => a.classList.toggle('on', a.dataset.id === e.target.id)); }), { rootMargin: '-40% 0px -55% 0px' });

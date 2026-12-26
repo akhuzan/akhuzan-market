@@ -326,12 +326,14 @@
   /* 规范写法：成员按字节序、无空格、整数 */
   const canon = o => JSON.stringify(o, (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a < b ? -1 : 1)) : v);
   const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
-  const PACK = 16;
-  /* 几份草稿装成几个包：一个包至多 16 份 */
-  async function bundles({ drafts, files, chains }) {
+  /* 包的两种写法。新写法给每份草稿带编号，Eravon 再导入时认得是同一件，发新版后把旧版下架；按站开关，配得上的 Eravon 发出后才打开 */
+  const updates = () => !!A.CONF.eravonUpdate, packSize = () => updates() ? 64 : 16;
+  /* 几份草稿装成几个包：旧写法一个包至多 16 份，新写法 64 份。whole：这几份就是这件商品现有的全部 */
+  async function bundles({ drafts, files, chains, whole }) {
+    const PACK = packSize(), two = updates(); if (!two) drafts = drafts.map(({ key, group, digital, ...d }) => d);
     const CAT = A.CAT, origin = A.CONF.siteOrigin || location.origin, url = /^https:\/\//.test(origin) ? origin : 'https://akhuzanmarket.xyz', out = [];
     for (let i = 0; i < drafts.length; i += PACK) {
-      const doc = { v: 'eravon.goods.bundle/1', from: { name: EN ? 'Akhuzan Market' : '圣山市场', url }, chains: chains.slice().sort((a, b) => a - b), token: 'USDC',
+      const doc = { v: two ? 'eravon.goods.bundle/2' : 'eravon.goods.bundle/1', ...(two && whole && drafts.length <= PACK ? { whole: true } : {}), from: { name: EN ? 'Akhuzan Market' : '圣山市场', url }, chains: chains.slice().sort((a, b) => a - b), token: 'USDC',
         candidates: [{ kind: 'guild', address: CAT.guild.address.toLowerCase(), label: (EN ? CAT.guild.nameEn : CAT.guild.name).slice(0, 40) }],
         drafts: drafts.slice(i, i + PACK), files: files.map(f => ({ path: 'images/' + f.name, sha256: f.sha, bytes: f.data.length })) };
       const json = new TextEncoder().encode(canon(doc)), print = hex(await crypto.subtle.digest('SHA-256', json));
@@ -342,5 +344,5 @@
   /* 一份草稿的第一行：名称、规格、含运费 */
   const partTitle = (title, values, postage) => title + (values.length ? ' · ' + values.join(' / ') : '') + (postage !== '0' ? (EN ? ` · incl. freight ${postage} USDC` : ` · 含运费 ${postage} USDC`) : '');
 
-  A.gd = { T, lap, UNIT, unitOf, unitWord, MONEY, units, usdc, plus, EVERY, placeWord, placesWord, fit, placeList, freightEditor, variantEditor, digitalFields, termsText, lawLang, termsSheet, termsBox, ownNote, partsOf, optOf, chooser, freightRows, needsPlace, bundles, partTitle, PACK };
+  A.gd = { T, lap, UNIT, unitOf, unitWord, MONEY, units, usdc, plus, EVERY, placeWord, placesWord, fit, placeList, freightEditor, variantEditor, digitalFields, termsText, lawLang, termsSheet, termsBox, ownNote, partsOf, optOf, chooser, freightRows, needsPlace, bundles, updates, partTitle };
 })();

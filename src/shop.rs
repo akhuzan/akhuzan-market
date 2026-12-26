@@ -166,7 +166,7 @@ pub fn content(snap: &Snapshot, id: &str) -> Option<Value> {
     let total = opened(&|_| true);
     Some(json!({
         "id": id, "seller": l.seller, "item": newest.item, "category": b.category, "sub": b.sub,
-        "title": shape.as_ref().map(|p| p.title.as_str()).unwrap_or(&l.title), "description": l.description,
+        "title": b.item_title(&l.title), "description": l.description,
         "how": if b.physical() { "physical" } else { "digital" }, "shipFrom": b.ship_from, "quote": b.quote,
         "source": b.source_json(), "proofs": b.proofs, "referrer": b.referrer,
         "images": l.refs.images.iter().map(|i| json!({"sha256": i.sha256, "name": i.name})).collect::<Vec<_>>(),
@@ -183,7 +183,7 @@ pub fn content(snap: &Snapshot, id: &str) -> Option<Value> {
         }).collect::<Vec<_>>(),
         "phases": if l.stages() > 1 {
             phases.values().map(|r| json!({
-                "stage": r.l.stage(), "title": r.l.title, "price": price(r), "deliveryWindow": r.l.delivery_window, "delivery": r.l.delivery,
+                "stage": r.l.stage(), "title": r.block.as_ref().map(|b| b.phase_title(&r.l.title)).unwrap_or(&r.l.title), "price": price(r), "deliveryWindow": r.l.delivery_window, "delivery": r.l.delivery,
             })).collect::<Vec<_>>()
         } else { Vec::new() },
         "delivery": l.delivery, "deliveryWindow": l.delivery_window, "confirmWindow": l.confirm_window, "openWindow": l.open_window,
