@@ -323,6 +323,8 @@ back:<回跳地址原文字节的 SHA-256，小写十六进制>
 
 **翻译。** 会话里对方写的、看不出是自己语言的消息下有「翻译」键，用浏览器自带的翻译（`Translator`、`LanguageDetector`，电脑版 Chrome 与 Edge 有），在这台设备上译，文字不发给任何人；点一次，这个会话里对方的消息都译，之后来的也译，「只看原文」收回。原文永远在，译文写明是机器翻译。没有这项功能的浏览器（手机）上，这枚键打开那条消息的全文供复制。能译的一方回复时可以附上对方语言的译文（默认开着，发出前看得到）：消息写成原文、空一行、一行 `[machine translation: <语言>]`、译文，对方打开时先看到译文，原文在下；它是消息的一部分，照样算进 2000 字，也照样导出为证据。
 
+**客服。** 运营方在配置里给出一个本站账号（`[support] account`）与一个邮箱（`email`），两样都可以不给；`GET /api/config` 的 `support` 是 `{chat, email}`。`support.html` 列出这两条路，页脚与「我的」都通到那里。`POST /api/support` 交回登录账号与客服账号的会话 `{id}`，一个账号只有一个；会话里 `support` 为 `true`，买家那边对方一律写作「客服」。行会同时是判官，所以客服只答使用问题：这种会话不能发报价，也不能导出为证据，页面写明争议中的案情请在 Eravon 的案内消息里说。
+
 ### 5.4 代购声明与停用名单
 
 **代购声明。** 账号可以声明自己替买家在别的平台代买：`platforms`（接哪些平台的链接，取自第二节的平台表，至少一个）、`fee`（加价的数字：`{bps, min}`，标价的万分比 0 至 10000 与每单至少多少元；可空）与 `rule`（加价的补充说明，至多 60 字），两样至少写一样；价格由代购自己定，本站不设标准加价、`proofs`（交付哪些凭证，取自 `waybill`、`invoice`、`serial`、`record`）、`home`（做不做国内代购，即收货地在境内的订单，缺省 `true`）、`ship`（做跨境代购时写，不做为 `null`；`home` 为 `false` 时须有它，两样至少做一样：`to` 可寄往的国家或地区，ISO 3166-1 两位大写、不含 `CN`、1 至 250 个、按字母排；`channels` 渠道，取自 `post`（邮政小包与 EMS）、`express`（国际快递）、`line`（专线与集运），至少一个；`forwarder` 合作的转运公司或集运仓，至多 40 字，可空；`merge` 能否把几单合成一箱；`storage` 免费仓储天数，0 至 365）。`cap`（每单金额上限，可不写或为 `null`：这一单商品在平台上的标价合计至多多少，人民币元，1 至 9,999,999 的整数，不含加价与运费；它是代购自己公布的接单范围，买家照它选人，本站不拿它拦报价）。验货照片经开案后的案内消息交给买家，本站不另设一项。声明经运营方审核通过才出现在代购名单里；审核按声明的内容定键（SHA-256(`akhuzan.market.agent/1`、账号、平台、凭证、加价说明，换行分开；有 `ship` 时再加一行它的 JSON，只做跨境时再加一行 `abroad only`，有 `cap` 时再加一行 `cap <元>`)），改了内容就重新待审，内容没变则沿用原结论。`fee` 不在键里：它只有数字，改了立即生效。命令行：`akhuzan-market agent list|pass|reject`。
@@ -369,14 +371,15 @@ back:<回跳地址原文字节的 SHA-256，小写十六进制>
 
 - **浏览器推送（Web Push）。** 浏览器向它自己的推送服务订阅（`applicationServerKey` 是服务器的推送公钥），把订阅的地址与两把钥交给服务器：`POST /api/me/push` `{endpoint, p256dh, auth, lang}`，`DELETE /api/me/push` `{endpoint}` 取消。服务器按 RFC 8291 把通知加密给这个订阅，按 RFC 8292（VAPID）给请求签名，推送服务转交时读不到内容。`endpoint` 只收几家浏览器的推送服务（Chrome 与 Edge 的 FCM、Firefox、Safari、Windows），别的地址一律拒收：它是服务器要去发请求的地址。每个账号至多 5 个订阅，多了挤掉最早的；推送服务答复订阅已失效（404、410）时，服务器删掉它。服务器的推送钥由 `secret` 派生，不另存。
 - **Telegram。** 运营方在配置里给出自己的机器人（`[telegram]`）后才有。`POST /api/me/telegram` `{lang}` 交回一条一次性的链接 `https://t.me/<机器人>?start=<32 位十六进制>`，十分钟内有效；账号在 Telegram 里打开它、点「开始」，机器人收到 `/start <码>`，把那个聊天与账号绑在一起并答复。`DELETE /api/me/telegram` 或在聊天里发 `/stop` 解除。一个账号一个聊天，一个聊天一个账号；只认私聊。
+- **邮箱。** 运营方配置了发信服务（`[mail]`，SMTP，自始至终走 TLS）后才有。`POST /api/me/email` `{email, lang}` 往这个邮箱发一个六位验证码，发信服务收下才答 `{sent, expiresAt}`，不收这个地址的当场答 `E_FORM`；`POST /api/me/email/confirm` `{code}` 填对了才绑定，交回 `{address}`（只露头两个字）。验证码十分钟内有效，填错五次作废；一个账号、一个邮箱每天各至多五个。`DELETE /api/me/email` 解除绑定。邮箱加密存放，只用来发通知，不能登录，也不能找回账号。每封通知信末尾有一条关闭链接（`mail-off.html#t=<钥>`），信头带 RFC 8058 的一键退订；两样都只是 `POST /api/mail/off?t=<钥>`，不用登录，关闭即删去邮箱，预先打开链接的程序碰不到它。同一个会话的消息一小时至多一封，一个账号一天至多三十封；全站一天的封数由 `per_day` 定，留五分之一给验证码。
 
-`GET /api/me/notify` 交回 `{kinds, off, push:{key, devices}, telegram:{bot, linked} | null}`；`PUT /api/me/notify` `{off:[…]}` 关掉其中几样，`kinds` 是可以单独关的：`shop-new`（关注的店铺上新）、`price-drop`（收藏的商品降价）、`restock`（收藏的商品补货）、`expiring`（自己的商品即将到期）；`POST /api/me/notify/test` 给自己发一条测试通知（三十秒一条）。
+`GET /api/me/notify` 交回 `{kinds, off, push:{key, devices}, telegram:{bot, linked} | null, email:{address | null} | null}`；`PUT /api/me/notify` `{off:[…]}` 关掉其中几样，`kinds` 是可以单独关的：`shop-new`（关注的店铺上新）、`price-drop`（收藏的商品降价）、`restock`（收藏的商品补货）、`expiring`（自己的商品即将到期）；`POST /api/me/notify/test` 给自己发一条测试通知（三十秒一条）。
 
 通知只有一句话与要打开的页面，**不带消息内容、金额与地址**：浏览器推送的明文是 `{title, body, url, tag}`，Telegram 的是那句话加页面地址。语言照开启时页面的语言。
 
 每件事只通知一次。发现事件的地方（发消息的接口、读链的一趟、运营方的命令行）往 `notes` 表写一行，键是事件本身（如 `q:<链号>:<条款哈希>`），同一个键写不进第二行；服务器里一个循环每两秒把没发的发出去，一行只试一次。消息的通知每个会话每分钟至多一条。链上来的事件（报价、订单、审核结果）在所在的块沉下去之后才通知，并且只通知账号开启通知之后发生的：之前的是它的历史。账号一个渠道都没开时不写行。
 
-账号删除时，订阅、绑定与未发的通知一并删去。
+账号删除时，订阅、绑定、邮箱与未发的通知一并删去。
 
 ### 5.6.1 安卓应用
 
@@ -663,7 +666,7 @@ JSON 进出。出错：HTTP 状态码加 `{"error":{"code":"E_…","message":"�
 | 方法与路径 | 登录 | 说明 |
 |---|---|---|
 | `GET /api/health` | | `{ok, version, chains:{<链号>:{head, latest, behind, tip}}}`；`head` 是已沉下去并入库的块，`tip` 是链头层读到的最新块（关着或尚未读到时为 `null`） |
-| `GET /api/config` | | `{siteOrigin, sample, trading, buyerProofs, eravonLogin, eravonOpen, eravonUpdate, app, previewUrl, transcriptSigner, rpc:{<链号>:[网址…]}}`；`rpc` 是供浏览器直接读链的公共节点；`transcriptSigner` 是会话记录的签名地址（§5.3）；`trading` 为 `false` 时本站是预览版（见下）；`buyerProofs` 为 `true` 时可以在 Eravon 中证明买家地址（第七节）；`eravonLogin` 为 `true` 时可以用 Eravon 登录（§5.1）|
+| `GET /api/config` | | `{siteOrigin, sample, trading, buyerProofs, eravonLogin, eravonOpen, eravonUpdate, app, previewUrl, transcriptSigner, support:{chat, email}, rpc:{<链号>:[网址…]}}`；`rpc` 是供浏览器直接读链的公共节点；`transcriptSigner` 是会话记录的签名地址（§5.3）；`trading` 为 `false` 时本站是预览版（见下）；`buyerProofs` 为 `true` 时可以在 Eravon 中证明买家地址（第七节）；`eravonLogin` 为 `true` 时可以用 Eravon 登录（§5.1）|
 | `GET /api/chains/live` | | 各链此刻的读数：各步的费用、出块间隔（5.11）|
 | `POST /api/rank` `{ids?, mode?, query?, lang?}` | 可带 | `{now, day, ids}`：商品的次序（5.12，`spec/rank.md`）|
 | `POST /api/rank/similar` `{id, ids?, n?, lang?}` | 可带 | `{now, day, ids}`：相似商品 |
@@ -698,6 +701,9 @@ JSON 进出。出错：HTTP 状态码加 `{"error":{"code":"E_…","message":"�
 | `GET /api/me/notify`、`POST /api/me/notify/test` | 是 | 通知的状态；给自己发一条测试通知（5.6） |
 | `POST /api/me/push` `{endpoint, p256dh, auth, lang}`、`DELETE /api/me/push` `{endpoint}` | 是 | 登记、取消一个浏览器推送订阅 |
 | `POST /api/me/telegram` `{lang}`、`DELETE /api/me/telegram` | 是 | 取一条绑定链接；解除绑定 |
+| `POST /api/me/email` `{email, lang}`、`POST /api/me/email/confirm` `{code}`、`DELETE /api/me/email` | 是 | 发验证码；绑定；解除绑定（5.6） |
+| `POST /api/mail/off?t=<钥>` | | 从通知信里关闭邮箱通知 `{off:true}`；钥不认得答 `E_NOT_FOUND` |
+| `POST /api/support` | 是 | 与客服的会话 `{id}`（5.3） |
 | `DELETE /api/me` | 是 | 删除账号：资料、头像与全部会话令牌即刻删除；已发出的咨询消息保留给对方（对方看到的是地址）。`{ok:true}` |
 | `GET /api/accounts/<地址>` | | 公开资料 `{address, nickname, bio, city, avatar}`；没有账号时 404 |
 | `POST /api/images`（JPEG 字节） | 是 | `{sha256, w, h, bytes, url, variants:{"480":…, "960":…}}`；已有同样字节时照旧交回 |

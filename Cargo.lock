@@ -76,11 +76,13 @@ dependencies = [
  "tempfile",
  "tiny-keccak",
  "tokio",
+ "tokio-rustls",
  "toml",
  "tracing",
  "tracing-subscriber",
  "unicode-normalization",
  "webp",
+ "webpki-roots",
  "zstd",
 ]
 

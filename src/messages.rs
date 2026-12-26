@@ -43,6 +43,8 @@ const DECLINE_MAX: usize = 200;
 /// Opens a conversation's `item` when it is with a buying agent and about no catalog item: the
 /// agent's account follows. A buyer and an agent have one, with all their requests in it.
 const AGENT_ITEM: &str = "agent:";
+/// The same for one with the market's help desk: the account that answers there follows.
+const SUPPORT_ITEM: &str = "support:";
 /// Requests one account may send in 24 hours, one to each agent counted.
 pub const DAILY_REQUESTS: i64 = 30;
 
@@ -85,6 +87,7 @@ pub fn request_agent(c: &Connection, number: &str) -> rusqlite::Result<Option<St
 pub fn routes() -> Router<Arc<App>> {
     Router::new()
         .route("/conversations", get(list).post(open))
+        .route("/support", post(support))
         .route("/requests", get(requests).post(request))
         .route("/requests/{number}/decline", post(decline))
         .route("/conversations/{id}", get(read))
@@ -105,6 +108,10 @@ impl Conversation {
     /// The buying agent it is with, when it is about buying requests.
     pub(crate) fn agent(&self) -> Option<&str> {
         self.item.strip_prefix(AGENT_ITEM)
+    }
+    /// Whether it is with the market's help desk.
+    pub(crate) fn support(&self) -> bool {
+        self.item.starts_with(SUPPORT_ITEM)
     }
     fn role(&self, me: &str) -> &'static str {
         if self.buyer == me {
@@ -230,6 +237,33 @@ async fn open(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): Js
                 params![req.item, me, shop, now, now],
             )?;
             Ok(c.last_insert_rowid())
+        })
+        .await?;
+    Ok(Json(json!({"id": id})))
+}
+
+/// The account's conversation with the help desk, opened by the first question: one for good.
+async fn support(State(app): State<Arc<App>>, Actor(auth): Actor) -> ApiResult<Json<Value>> {
+    let Some(desk) = app.cfg.support.account.clone() else {
+        return Err(ApiError::not_found("this site has no help desk to message"));
+    };
+    let me = auth.address;
+    if desk == me {
+        return Err(ApiError::forbidden("this account is the help desk"));
+    }
+    let id = app
+        .store
+        .write(move |c| {
+            let (item, now) = (format!("{SUPPORT_ITEM}{desk}"), db::now());
+            c.execute(
+                "INSERT OR IGNORE INTO conversations (item, buyer, seller, created_at, last_at) VALUES (?,?,?,?,?)",
+                params![item, me, desk, now, now],
+            )?;
+            Ok::<_, ApiError>(
+                c.query_row("SELECT id FROM conversations WHERE item = ? AND buyer = ?", params![item, me], |r| {
+                    r.get::<_, i64>(0)
+                })?,
+            )
         })
         .await?;
     Ok(Json(json!({"id": id})))
@@ -491,7 +525,7 @@ async fn offer(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): Path<S
     app.store
         .write(move |c| {
             let conv = load_for(c, id, &me)?;
-            if conv.role(&me) != "seller" || conv.agent().is_some() {
+            if conv.role(&me) != "seller" || conv.agent().is_some() || conv.support() {
                 return Err(ApiError::forbidden("only the shop makes an offer in a conversation about its item"));
             }
             let now = db::now();
@@ -655,6 +689,7 @@ async fn list(State(app): State<Arc<App>>, Actor(auth): Actor) -> ApiResult<Json
                     "id": conv.id,
                     "item": conv.item,
                     "agent": conv.agent(),
+                    "support": conv.support(),
                     "declined": declined && quoted.is_none(),
                     "quoted": quoted.is_some(),
                     "itemTitle": title,
@@ -729,6 +764,7 @@ async fn read(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): Path<St
                 "id": conv.id,
                 "item": conv.item,
                 "agent": conv.agent(),
+                "support": conv.support(),
                 "peer": peer_json(c, conv.peer(&m), conv.role(&m) == "seller")?,
                 "role": conv.role(&m),
                 "messages": messages,

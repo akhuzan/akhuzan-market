@@ -293,7 +293,7 @@
     async function loadWatch() {
       const a = await A.me();
       watched = a ? (a.buyers || []) : null;
-      if (a) { try { const st = await A.api('GET', '/me/notify'); channel = st.push.devices > 0 || !!(st.telegram && st.telegram.linked); } catch (e) { channel = null; } }
+      if (a) { try { const st = await A.api('GET', '/me/notify'); channel = notified(st); } catch (e) { channel = null; } }
       draw();
     }
     async function setWatch(addr, on) {
@@ -384,6 +384,8 @@
   const pushSub = async () => { if (!pushable()) return null; const r = await swReg(false); try { return r ? await r.pushManager.getSubscription() : null; } catch (e) { return null; } };
   const b64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
   const pushSave = async sub => { const j = sub.toJSON(); return A.api('POST', '/me/push', { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, lang: LANG }); };
+  /* 至少开了一种通知 */
+  const notified = st => st.push.devices > 0 || !!(st.app && st.app.devices > 0) || !!(st.telegram && st.telegram.linked) || !!(st.email && st.email.address);
   async function notifyBox(host) {
     const N = S.nt, row = (k, ...v) => el('div', { class: 'row' }, el('span', { class: 'k' }, k), el('span', { class: 'v' }, ...v));
     let st; try { st = await A.api('GET', '/me/notify'); } catch (e) { host.replaceChildren(el('p', { class: 'note' }, S.netErr)); return; }
@@ -410,10 +412,36 @@
       draw();
     };
     const unlink = async () => { try { await A.api('DELETE', '/me/telegram'); st.telegram.linked = false; tgLink = null; } catch (e) { toast(S.netErr); } draw(); };
+    /* 绑定邮箱：先发验证码，填对了才绑定。两步在同一个弹窗里 */
+    const mailSheet = () => {
+      const M = N.ml, fail = (e, m) => { e.textContent = m; e.classList.add('on'); };
+      const field = (id, label, inp, e, ...more) => el('div', { class: 'form' }, el('div', { class: 'field' }, el('label', { for: id }, label), inp, e), ...more);
+      const step = (label, inp, run) => { const b = el('button', { type: 'button', class: 'btn primary', onclick: async () => { b.disabled = true; try { await run(); } finally { b.disabled = false; } } }, label); inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && !b.disabled) { e.preventDefault(); b.click(); } }); return b; };
+      const mail = el('input', { class: 'inp', id: 'ml-addr', type: 'email', inputmode: 'email', autocomplete: 'email', maxlength: 254, placeholder: 'name@example.com', spellcheck: 'false', dir: 'ltr' }), e1 = errBox();
+      const ask = async e => {
+        e.classList.remove('on'); const v = mail.value.trim();
+        if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]{2,}$/.test(v)) { fail(e, M.eAddr); return false; }
+        try { await A.api('POST', '/me/email', { email: v, lang: LANG }); return true; }
+        catch (x) { fail(e, x.code === 'E_FORM' ? M.eTake : x.code === 'E_RATE' ? M.eDay : M.eSend); return false; }
+      };
+      const second = () => {
+        const code = el('input', { class: 'inp', id: 'ml-code', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 6, placeholder: '000000', dir: 'ltr' }), e2 = errBox();
+        const again = el('button', { type: 'button', class: 'linkbtn', id: 'ml-again', onclick: async () => { again.disabled = true; if (await ask(e2)) { code.value = ''; code.focus(); toast(N.testSent); } again.disabled = false; } }, M.again);
+        const ok = step(M.ok, code, async () => {
+          e2.classList.remove('on');
+          try { st.email.address = (await A.api('POST', '/me/email/confirm', { code: code.value.trim() })).address; sh2.close(); toast(M.done); draw(); }
+          catch (x) { fail(e2, x.code === 'E_FORM' ? M.eCode : x.code === 'E_NOT_FOUND' ? M.eOld : x.code === 'E_RATE' ? S.rate : S.netErr); }
+        });
+        sh.close(); const sh2 = sheetOf(M.t, el('div', { class: 'form' }, el('p', { class: 'hint' }, M.sent(mail.value.trim())), field('ml-code', M.code, code, e2), again), ok); code.focus();
+      };
+      const sh = sheetOf(M.t, field('ml-addr', M.addr, mail, e1, el('p', { class: 'hint' }, M.only)), step(M.send, mail, async () => { if (await ask(e1)) second(); }));
+      mail.focus();
+    };
+    const mailOff = async () => { try { await A.api('DELETE', '/me/email'); st.email.address = null; } catch (e) { toast(S.netErr); } draw(); };
     const test = async () => { try { const r = await A.api('POST', '/me/notify/test', {}); toast(r.queued ? N.testSent : N.testNone); } catch (e) { toast(e.code === 'E_RATE' ? S.rate : S.netErr); } };
     function draw() {
       const denied = pushable() && Notification.permission === 'denied';
-      const any = st.push.devices > 0 || (st.telegram && st.telegram.linked);
+      const any = notified(st);
       host.replaceChildren(
         el('div', { class: 'box', id: 'nt-box' },
           row(N.push, el('span', { class: sub ? '' : 'faint', id: 'nt-push' }, !pushable() ? N.pushNo : denied ? N.pushDenied : sub ? N.pushOn : N.pushOff, st.push.devices > 0 ? el('small', { class: 'faint' }, S.sep + N.devices(st.push.devices)) : null),
@@ -422,6 +450,8 @@
             st.telegram.linked ? el('button', { type: 'button', class: 'btn sm', id: 'nt-tg-btn', onclick: unlink }, N.tgUnlink)
               : tgLink ? el('a', { class: 'btn sm primary', id: 'nt-tg-open', href: tgLink, target: '_blank', rel: 'noopener noreferrer' }, N.tgOpen)
                 : el('button', { type: 'button', class: 'btn sm primary', id: 'nt-tg-btn', onclick: link }, N.tgLink)) : null,
+          st.email ? row(N.ml.k, el('span', { class: st.email.address ? '' : 'faint', id: 'nt-mail', dir: st.email.address ? 'ltr' : null }, st.email.address || N.tgOff),
+            el('button', { type: 'button', class: 'btn sm' + (st.email.address ? '' : ' primary'), id: 'nt-mail-btn', onclick: st.email.address ? mailOff : mailSheet }, st.email.address ? N.tgUnlink : N.tgLink)) : null,
           any ? row(N.test, el('span'), el('button', { type: 'button', class: 'linkbtn', id: 'nt-test', onclick: test }, N.test)) : null,
           row(S.bw.k, el('span', { class: 'addrs', id: 'nt-buyers' }, buyers.length ? buyers.map(b => el('span', { class: 'addr' }, el('span', { class: 'mono' }, short(b)),
             el('button', { type: 'button', 'aria-label': S.bw.turnOff, title: S.bw.turnOff, html: ICON.x, onclick: async () => { try { buyers = (await A.api('DELETE', '/me/buyers/' + b)).buyers || []; } catch (e) { toast(S.netErr); } draw(); } })))
@@ -438,7 +468,7 @@
   /* 等消息的页面顶上的一行：一种通知都没开时，引到「我的 › 通知」 */
   async function notifyBar() {
     const bar = el('div', { class: 'ntbar', hidden: true }, el('span', {}, S.nt.bar), el('a', { class: 'linkbtn', href: 'me.html#notify' }, S.nt.barGo));
-    try { const st = await A.api('GET', '/me/notify'); bar.hidden = st.push.devices > 0 || (st.app && st.app.devices > 0) || !!(st.telegram && st.telegram.linked); } catch (e) { }
+    try { const st = await A.api('GET', '/me/notify'); bar.hidden = notified(st); } catch (e) { }
     return bar;
   }
 
@@ -616,7 +646,7 @@
           el('div', { class: 'og' }, ['pending', 'opened', 'delivered', 'disputed'].map(k => el('span', {}, el('b', {}, counts[k] || 0), el('small', {}, S.st[k]))))),
         el('div', { class: 'box mine3' },
           secRow('fav', S.favT, String(fav.length)), secRow('seen', S.seenT, String(seen.length)), secRow('follow', S.followT, String(follow.length)),
-          linkRow(S.msgs, 'messages.html')),
+          linkRow(S.msgs, 'messages.html'), linkRow(S.sup.t, 'support.html')),
         el('div', { class: 'box setlist' }, SETS.map(([k, t]) => secRow(k, t))));
     }
     function saved(which) {
@@ -861,11 +891,11 @@
     const listEl = el('div', { class: 'clist' }), paneEl = el('div', { class: 'cpane' });
     const wrap = el('div', { class: 'msgs' }, listEl, paneEl);
     /* 对方没有在本站填资料时，退到目录附带的店铺资料(样张)；再没有就用地址 */
-    const peerProf = p => { const q = mineAs === 'buyer' ? A.PROF[p.address] || {} : {}; return { address: p.address, nickname: p.nickname || L(q, 'nickname') || short(p.address), avatar: p.avatar ? ROOT + p.avatar.replace(/^\//, '') : null }; };
+    const peerProf = (p, sup) => { if (sup && mineAs === 'buyer') return { address: p.address, nickname: S.sup.desk, avatar: null }; const q = mineAs === 'buyer' ? A.PROF[p.address] || {} : {}; return { address: p.address, nickname: p.nickname || L(q, 'nickname') || short(p.address), avatar: p.avatar ? ROOT + p.avatar.replace(/^\//, '') : null }; };
     const idOfHash = () => { const m = /c=(\d+)/.exec(location.hash); return m ? +m[1] : null; };
     function drawList() {
-      listEl.replaceChildren(...(convs.length ? convs.map(c => { const p = peerProf(c.peer); return el('a', { class: 'crow2' + (c.id === cur ? ' on' : ''), href: '#c=' + c.id },
-        avatarOf(p, 'lg'), el('div', { class: 'meta' }, el('b', {}, p.nickname), el('span', { dir: 'auto' }, c.quoted ? U.quoted : c.lastText ? A.tr.plain(c.lastText) : c.itemTitle || (c.declined ? U.declinedTag : c.agent ? G.reqT : ''))),
+      listEl.replaceChildren(...(convs.length ? convs.map(c => { const p = peerProf(c.peer, c.support); return el('a', { class: 'crow2' + (c.id === cur ? ' on' : ''), href: '#c=' + c.id },
+        avatarOf(p, 'lg'), el('div', { class: 'meta' }, el('b', {}, p.nickname), el('span', { dir: 'auto' }, c.quoted ? U.quoted : c.lastText ? A.tr.plain(c.lastText) : c.itemTitle || (c.support ? S.sup.ask : c.declined ? U.declinedTag : c.agent ? G.reqT : ''))),
         el('div', { class: 'side' }, el('small', {}, c.lastAt ? fmtTime(c.lastAt).slice(5) : ''), c.unread ? el('i', { class: 'unread', 'data-own': '' }, c.unread > 99 ? '99+' : c.unread) : null)); })
         : [el('div', { class: 'empty-s' }, mineAs === 'seller' ? S.noConvSeller : S.noConvBuyer)]));
     }
@@ -1006,7 +1036,7 @@
       try { thread = await A.api('GET', '/conversations/' + id); } catch (e) { paneEl.replaceChildren(emptyState(e.code === 'E_NOT_FOUND' || e.code === 'E_FORBIDDEN' ? S.noMsgs : S.netErr)); return; }
       lastId = thread.messages.reduce((a, m) => Math.max(a, m.id), 0);
       tr = A.tr.session(id, hintLang);
-      const p = peerProf(thread.peer), it = A.itemOf(thread.item), cv = convs.find(c => c.id === id);
+      const p = peerProf(thread.peer, thread.support), it = A.itemOf(thread.item), cv = convs.find(c => c.id === id);
       const log = el('div', { class: 'log' }, thread.messages.map(bubble));
       const ta = el('textarea', { class: 'ta', rows: 1, maxlength: 2000, placeholder: S.msgPh, 'aria-label': S.msgPh });
       const send = async () => {
@@ -1055,13 +1085,13 @@
       };
       paneEl.replaceChildren(...[
         el('header', { class: 'chead' }, el('a', { class: 'back iconbtn', href: '#', 'aria-label': S.msgs, html: ICON.left }), avatarOf(p), el('b', {}, p.nickname),
-          el('button', { type: 'button', class: 'iconbtn', id: 'exportconv', 'aria-label': S.tr.exportT, title: S.tr.exportT, html: ICON.save, onclick: exportConv }),
-          el('button', { type: 'button', class: 'iconbtn', 'aria-label': S.report, title: S.report, html: ICON.flag, onclick: () => { const m = lastPeer(); if (m) A.openReport('message', `${id}:${m.id}`); else A.openReport('shop', thread.peer.address); } })),
+          thread.support ? null : el('button', { type: 'button', class: 'iconbtn', id: 'exportconv', 'aria-label': S.tr.exportT, title: S.tr.exportT, html: ICON.save, onclick: exportConv }),
+          thread.support ? null : el('button', { type: 'button', class: 'iconbtn', 'aria-label': S.report, title: S.report, html: ICON.flag, onclick: () => { const m = lastPeer(); if (m) A.openReport('message', `${id}:${m.id}`); else A.openReport('shop', thread.peer.address); } })),
         it || (cv && cv.itemTitle) ? el(it ? 'a' : 'div', { class: 'citem', href: it ? 'item.html?id=' + it.id : null }, (it && it.images[0]) ? el('img', { src: A.img(it.images[0], 480), alt: '' }) : (cv && cv.itemImage ? el('img', { src: ROOT + cv.itemImage.replace(/^\//, ''), alt: '' }) : null),
           el('span', {}, it ? L(it, 'title') : cv.itemTitle), it ? el('span', { class: 'price' }, el('b', {}, num(it.price)), el('small', {}, 'USDC')) : null) : null,
         log,
-        el('p', { class: 'hint cnote' }, S.msgNote), attach ? attach.el : null,
-        el('div', { class: 'composer' }, ta, mineAs === 'seller' && !thread.agent ? el('button', { type: 'button', class: 'btn', id: 'offer', onclick: () => openOffer(thread) }, S.of.btn) : null, sendBtn)].filter(Boolean));
+        el('p', { class: 'hint cnote' }, thread.support ? S.sup.note : S.msgNote), attach ? attach.el : null,
+        el('div', { class: 'composer' }, ta, mineAs === 'seller' && !thread.agent && !thread.support ? el('button', { type: 'button', class: 'btn', id: 'offer', onclick: () => openOffer(thread) }, S.of.btn) : null, sendBtn)].filter(Boolean));
       log.scrollTop = log.scrollHeight;
       /* 正看着最新一条时，译文多出几行、或下面的预览撑开，都跟着留在最底下 */
       let atEnd = true; log.addEventListener('scroll', () => { atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 40; }, { passive: true });
@@ -1818,6 +1848,34 @@
   }
 
   /* ---------- Eravon 带回地址证明的那一页：登录着发起验证的那个账号，才把签名交给服务器 ---------- */
+  /* 联系客服：登录的在站内发消息，也可以写信。没配站内客服的站只写邮箱 */
+  async function pageSupport() {
+    const box = $('#support'), U = S.sup;
+    try { await A.loadCatalog(); } catch (e) { return fail(box); }
+    const C = A.CONF.support || {}, mail = C.email || 'kaptonia@tuta.io';
+    const chat = async () => {
+      try { location.href = 'messages.html#c=' + (await A.api('POST', '/support', {})).id; }
+      catch (e) { if (e.code === 'E_AUTH') return A.openLogin(chat); if (e.code === 'E_FORBIDDEN') return void (location.href = 'seller-messages.html'); toast(e.code === 'E_RATE' ? S.rate : S.netErr); }
+    };
+    const row = (k, ...v) => el('div', { class: 'row' }, el('span', { class: 'k' }, k), el('span', { class: 'v' }, ...v));
+    box.replaceChildren(el('div', { class: 'pagehead' }, el('h1', {}, U.t)), el('div', { class: 'stack' }, el('p', {}, U.lede),
+      el('div', { class: 'box' }, C.chat ? row(U.chat, el('button', { type: 'button', class: 'btn sm primary', id: 'sup-chat', onclick: () => A.session.token ? chat() : A.openLogin(chat) }, U.send)) : null,
+        row(U.mail, el('a', { href: 'mailto:' + mail, dir: 'ltr', id: 'sup-mail' }, mail), el('button', { type: 'button', class: 'mini', 'aria-label': S.copyV, title: S.copyV, html: ICON.copy, onclick: e => copyText(mail, e.currentTarget) }))),
+      el('p', { class: 'note' }, U.judge), el('p', { class: 'note' }, U.safe)));
+  }
+  /* 从信末的链接来关闭邮箱通知：不用登录，凭链接里的钥。点了才关，预先打开链接的程序碰不到 */
+  async function pageMailOff() {
+    const box = $('#mailoff'), M = S.nt.ml, key = (/t=([0-9a-f]{40})/.exec(location.hash) || [])[1];
+    const show = (good, t, p, ...btns) => box.replaceChildren(el('div', { class: 'paid' }, el('div', { class: 'pmark' + (good ? ' ok' : ''), html: good ? ICON.check : ICON.clock }), el('h1', {}, t), el('p', { class: 'hint center' }, p), el('div', { class: 'acts' }, btns)));
+    const home = () => el('a', { class: 'btn', href: 'me.html#notify' }, S.nt.k);
+    if (!key) return show(false, M.offStale, M.offStaleP, home());
+    const off = el('button', { type: 'button', class: 'btn primary', id: 'mail-off', onclick: async () => {
+      off.disabled = true;
+      try { await A.api('POST', '/mail/off?t=' + key, {}); show(true, M.offDone, M.offAgain, home()); }
+      catch (e) { off.disabled = false; if (e.code === 'E_NOT_FOUND') show(false, M.offStale, M.offStaleP, home()); else toast(e.code === 'E_RATE' ? S.rate : S.netErr); }
+    } }, M.offT);
+    show(false, M.offT, M.offP, off);
+  }
   async function pageProven() {
     const box = $('#proven'), P = S.prove, nonce = qs.get('n') || '', signature = qs.get('eravon_proof') || '', owner = (qs.get('u') || '').toLowerCase();
     const mark = el('div', { class: 'pmark' }), head = el('h1', {}), note = el('p', { class: 'hint center' }), acts = el('div', { class: 'acts' }), box2 = el('div', { class: 'cbox', hidden: true }, isAddr(owner) ? crow(P.acct, owner, { copy: owner }) : null);
@@ -2501,6 +2559,6 @@
   }
 
   A.notifyBar = notifyBar;
-  A.pages = Object.assign(A.pages || {}, { orders: pageOrders, me: pageMe, messages: pageMessages, seller: pageSeller, sorders: pageSeller, sshop: pageSellerShop, sagent: pageSellerAgent, rulings: pageRulings, data: pageData, fees: pageFees, promote: pagePromote, paid: pagePaid, proven: pageProven, signin: pageSignin, sell: pageSell, start: pageStart, legal: () => { A.loadCatalog().catch(() => { }); } });
+  A.pages = Object.assign(A.pages || {}, { orders: pageOrders, me: pageMe, messages: pageMessages, seller: pageSeller, sorders: pageSeller, sshop: pageSellerShop, sagent: pageSellerAgent, rulings: pageRulings, data: pageData, fees: pageFees, promote: pagePromote, paid: pagePaid, proven: pageProven, support: pageSupport, mailoff: pageMailOff, signin: pageSignin, sell: pageSell, start: pageStart, legal: () => { A.loadCatalog().catch(() => { }); } });
   (A.pages[PAGE] || (() => { }))();
 })();

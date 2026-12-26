@@ -262,6 +262,9 @@ pub async fn export(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): P
             Ok::<_, ApiError>((conv, timeline, named, numbers))
         })
         .await?;
+    if conv.support() {
+        return Err(ApiError::form("a conversation with the help desk is no evidence in a case and is not exported"));
+    }
     let about = match conv.agent() {
         Some(a) => About {
             kind: "agent".into(),

@@ -806,7 +806,7 @@ async fn start_sample(app: &Arc<App>, s: &Sample) -> Result<()> {
 async fn config(State(app): State<Arc<App>>) -> Json<Value> {
     let rpc: Map<String, Value> = app.cfg.chains.iter().map(|c| (c.id.to_string(), json!(c.browser_rpc))).collect();
     Json(
-        json!({"siteOrigin": app.cfg.site_origin, "sample": app.cfg.sample, "trading": app.cfg.trading, "buyerProofs": app.cfg.buyer_proofs && !app.cfg.sample, "eravonLogin": app.cfg.eravon_login && !app.cfg.sample, "eravonOpen": app.cfg.eravon_open && !app.cfg.sample, "eravonUpdate": app.cfg.eravon_update && !app.cfg.sample, "previewUrl": app.cfg.preview_url, "transcriptSigner": app.signer.address, "app": !app.cfg.app_certs.is_empty(), "rehearsal": app.cfg.rehearsal.is_some(), "rpc": rpc}),
+        json!({"siteOrigin": app.cfg.site_origin, "sample": app.cfg.sample, "trading": app.cfg.trading, "buyerProofs": app.cfg.buyer_proofs && !app.cfg.sample, "eravonLogin": app.cfg.eravon_login && !app.cfg.sample, "eravonOpen": app.cfg.eravon_open && !app.cfg.sample, "eravonUpdate": app.cfg.eravon_update && !app.cfg.sample, "previewUrl": app.cfg.preview_url, "transcriptSigner": app.signer.address, "app": !app.cfg.app_certs.is_empty(), "rehearsal": app.cfg.rehearsal.is_some(), "support": {"chat": app.cfg.support.account.is_some() && !app.cfg.sample, "email": app.cfg.support.email}, "rpc": rpc}),
     )
 }
 

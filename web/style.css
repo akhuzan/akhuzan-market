@@ -1699,7 +1699,7 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 .grm:hover{background:var(--bg3);color:var(--ink)}
 .grm svg{width:13px;height:13px}
 .gvar,.gfreight{display:flex;flex-direction:column;gap:10px;align-items:stretch}
-.gvar>.linkbtn,.gfoot .linkbtn{align-self:flex-start}
+.gvar>.linkbtn,.gfoot .linkbtn,.form>.linkbtn{align-self:flex-start;justify-self:start}
 .gopt{display:grid;grid-template-columns:112px minmax(0,1fr) 34px;gap:10px;align-items:start}
 .gopt .grm{margin-top:6px}
 .gvals{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-height:46px;padding:7px;border:1px solid var(--line2);border-radius:var(--r-s);background:var(--bg)}

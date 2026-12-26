@@ -24,13 +24,13 @@ L = {
         'tabs': ('首页', '分类', '消息', '订单', '我的'),
         'desc': '用 USDC 购买，货款存入每笔订单的合约，争议按约法裁决。',
         'tag': 'USDC · Ethereum · OP · Base', 'what': 'USDC 担保交易站', 'sub': 'USDC 担保交易', 'eco': '圣山契约行会的担保生态', 'guildHost': 'akhuzan.xyz',
-        'fcols': [('buyer', '帮助', [('start.html', '买家上手'), ('start.html#faq', '常见问题'), ('start.html#agent', '用 AI 代理购买'), ('https://galeed.xyz/download', '下载 Eravon')]),
-                  ('seller', '帮助', [('seller-start.html', '卖家上手'), ('seller-start.html#faq', '常见问题'), ('seller-start.html#agent', '用 AI 代理出售'), ('https://galeed.xyz/download', '下载 Eravon')]),
+        'fcols': [('buyer', '帮助', [('start.html', '买家上手'), ('start.html#faq', '常见问题'), ('start.html#agent', '用 AI 代理购买'), ('https://galeed.xyz/download', '下载 Eravon'), ('support.html', '联系客服')]),
+                  ('seller', '帮助', [('seller-start.html', '卖家上手'), ('seller-start.html#faq', '常见问题'), ('seller-start.html#agent', '用 AI 代理出售'), ('https://galeed.xyz/download', '下载 Eravon'), ('support.html', '联系客服')]),
                   (None, '规则', [('{covenant}', '约法'), ('fees.html', '费用'), ('promote.html', '帮助推广'), ('rulings.html', '判决记录'), ('legal.html', '条款与隐私')]),
                   (None, '公开数据', [('data.html#stops', '停用名单'), ('data.html#rank', '排序代码'), ('data.html#files', '原始文件'), ('{repo}', '源代码')]),
                   (None, 'Galeed 开源生态', [('https://galeed.xyz/', '系统介绍'), ('https://github.com/kaptonia', '源码仓库'), ('https://kaptonia.github.io/', '去中心化法权'), ('https://kaptonia.github.io/docs/wiki/index.html', 'Wiki'), ('https://kaptonia.github.io/docs/dev/index.html', '开发者说明')])],
         'covenant': 'https://akhuzan.xyz/covenant.html', 'guild': 'https://akhuzan.xyz/',
-        't_item': '商品', 't_shop': '店铺', 't_paid': '付款结果', 't_proven': '验证 Eravon 地址', 't_signin': '登录', 't_sell': '上架商品', 't_start': '上手', 't_cat': '分类', 't_list': '商品', 't_orders': '我的订单', 't_parcels': '我的包裹', 't_sparcels': '包裹', 't_me': '我的账户', 't_msgs': '消息', 't_seller': '卖家区', 't_rulings': '判决记录', 't_data': '公开数据', 't_fees': '费用', 't_promote': '帮助推广', 'how': '商品类型', 'howPhys': '实物', 'howDig': '数字商品', 'howPhysS': '寄送给买家', 'howDigS': '在 Eravon 消息中交付', 't_legal': '条款与隐私', 'limit': '限单（选填）', 'limitP': '不限',
+        't_item': '商品', 't_shop': '店铺', 't_paid': '付款结果', 't_proven': '验证 Eravon 地址', 't_signin': '登录', 't_support': '联系客服', 't_mailoff': '关闭邮箱通知', 't_sell': '上架商品', 't_start': '上手', 't_cat': '分类', 't_list': '商品', 't_orders': '我的订单', 't_parcels': '我的包裹', 't_sparcels': '包裹', 't_me': '我的账户', 't_msgs': '消息', 't_seller': '卖家区', 't_rulings': '判决记录', 't_data': '公开数据', 't_fees': '费用', 't_promote': '帮助推广', 'how': '商品类型', 'howPhys': '实物', 'howDig': '数字商品', 'howPhysS': '寄送给买家', 'howDigS': '在 Eravon 消息中交付', 't_legal': '条款与隐私', 'limit': '限单（选填）', 'limitP': '不限',
         'sellH': '上架商品', 'steps': ('填写商品', '在 Eravon 中发布', '审核', '上架'),
         'img': '图片', 'name': '商品名称', 'nameP': '降噪耳机 国行全新', 'cat': '分类', 'from': '发货地（选填）', 'openL': '开案期限（选填）', 'hourU': '小时', 'openHint': '不填为 24 小时，至多 72 小时。逾期未开案，买家可全额取回；开案前买家可随时撤单。请在 Eravon 中保持「见款自动开案」开启；本站商品不允许买家自行开案。', 'descL': '商品说明', 'descP': '成色、规格与包装', 'delL': '补充说明（选填）', 'delP': '公开条款以外的事，例如包装方式与验收标准',
         'nets': '发布网络', 'netsHint': '手续费按当前链上价格估算，由所在链收取。发布、开案与提交交付由卖家支付，付款与确认收货由买家支付。', 'price': '价格', 'dd': '交付期限', 'cd': '确认期限', 'day': '天', 'phased': '分期交付', 'addPhase': '添加一期', 'tiers': '退款档位', 'addTier': '添加一档', 'ref': '中间人', 'refNone': '不登记',
@@ -108,13 +108,13 @@ L = {
         'tabs': ('Home', 'Categories', 'Messages', 'Orders', 'Me'),
         'desc': 'Pay in USDC. Each order’s money sits in its own contract, and disputes are decided under a published covenant.',
         'tag': 'USDC · Ethereum · OP · Base', 'what': 'USDC escrow marketplace', 'sub': 'USDC escrow trade', 'eco': 'The Akhuzan Covenant Guild’s escrow ecosystem', 'guildHost': 'akhuzan.xyz/en',
-        'fcols': [('buyer', 'Help', [('start.html', 'Buyer guide'), ('start.html#faq', 'Questions'), ('start.html#agent', 'Buy with an AI agent'), ('https://galeed.xyz/download', 'Download Eravon')]),
-                  ('seller', 'Help', [('seller-start.html', 'Seller guide'), ('seller-start.html#faq', 'Questions'), ('seller-start.html#agent', 'Sell with an AI agent'), ('https://galeed.xyz/download', 'Download Eravon')]),
+        'fcols': [('buyer', 'Help', [('start.html', 'Buyer guide'), ('start.html#faq', 'Questions'), ('start.html#agent', 'Buy with an AI agent'), ('https://galeed.xyz/download', 'Download Eravon'), ('support.html', 'Contact support')]),
+                  ('seller', 'Help', [('seller-start.html', 'Seller guide'), ('seller-start.html#faq', 'Questions'), ('seller-start.html#agent', 'Sell with an AI agent'), ('https://galeed.xyz/download', 'Download Eravon'), ('support.html', 'Contact support')]),
                   (None, 'Rules', [('{covenant}', 'Covenant'), ('fees.html', 'Fees'), ('promote.html', 'Help promote'), ('rulings.html', 'Rulings'), ('legal.html', 'Terms and privacy')]),
                   (None, 'Open data', [('data.html#stops', 'Stop list'), ('data.html#rank', 'Ranking code'), ('data.html#files', 'Raw files'), ('{repo}', 'Source code')]),
                   (None, 'Galeed open ecosystem', [('https://galeed.xyz/', 'Overview'), ('https://github.com/kaptonia', 'Source repositories'), ('https://kaptonia.github.io/en/', 'Decentralized right'), ('https://kaptonia.github.io/en/docs/wiki/index.html', 'Wiki'), ('https://kaptonia.github.io/en/docs/dev/index.html', 'Developer guide')])],
         'covenant': 'https://akhuzan.xyz/en/covenant.html', 'guild': 'https://akhuzan.xyz/en/',
-        't_item': 'Item', 't_shop': 'Shop', 't_paid': 'Payment result', 't_proven': 'Verify an Eravon address', 't_signin': 'Sign in', 't_sell': 'Sell an item', 't_start': 'Guide', 't_cat': 'Categories', 't_list': 'Items', 't_orders': 'My orders', 't_parcels': 'My parcels', 't_sparcels': 'Parcels', 't_me': 'My account', 't_msgs': 'Messages', 't_seller': 'Seller side', 't_rulings': 'Rulings', 't_data': 'Open data', 't_fees': 'Fees', 't_promote': 'Help promote', 'how': 'Type', 'howPhys': 'Physical goods', 'howDig': 'Digital goods', 'howPhysS': 'Shipped to the buyer', 'howDigS': 'Sent in Eravon messages', 't_legal': 'Terms and privacy', 'limit': 'Order limit (optional)', 'limitP': 'No limit',
+        't_item': 'Item', 't_shop': 'Shop', 't_paid': 'Payment result', 't_proven': 'Verify an Eravon address', 't_signin': 'Sign in', 't_support': 'Contact support', 't_mailoff': 'Turn off email notifications', 't_sell': 'Sell an item', 't_start': 'Guide', 't_cat': 'Categories', 't_list': 'Items', 't_orders': 'My orders', 't_parcels': 'My parcels', 't_sparcels': 'Parcels', 't_me': 'My account', 't_msgs': 'Messages', 't_seller': 'Seller side', 't_rulings': 'Rulings', 't_data': 'Open data', 't_fees': 'Fees', 't_promote': 'Help promote', 'how': 'Type', 'howPhys': 'Physical goods', 'howDig': 'Digital goods', 'howPhysS': 'Shipped to the buyer', 'howDigS': 'Sent in Eravon messages', 't_legal': 'Terms and privacy', 'limit': 'Order limit (optional)', 'limitP': 'No limit',
         'sellH': 'Sell an item', 'steps': ('Fill in', 'Publish in Eravon', 'Review', 'Listed'),
         'img': 'Images', 'name': 'Item name', 'nameP': 'Noise-cancelling headphones, new', 'cat': 'Category', 'from': 'Ships from (optional)', 'openL': 'Opening window (optional)', 'hourU': 'hours', 'openHint': 'Set per item; left empty it is 24 hours, at most 72. If the case has not opened by then, the buyer can take the money back in full; before it opens, the buyer can cancel at any time. Keep “open on payment” on in Eravon; items here do not let the buyer open the case.', 'descL': 'Description', 'descP': 'Condition, specs and packaging', 'delL': 'Additional notes (optional)', 'delP': 'What the public terms do not cover, such as packing and acceptance',
         'nets': 'Networks', 'netsHint': 'Fees are estimated at the chain’s price right now and go to the chain, not to this site. The seller pays to publish, open a case and submit delivery; the buyer pays to pay and to confirm receipt.', 'price': 'Price', 'dd': 'Delivery', 'cd': 'Confirmation', 'day': 'days', 'phased': 'Deliver in phases', 'addPhase': 'Add phase', 'tiers': 'Refund tiers', 'addTier': 'Add tier', 'ref': 'Referrer', 'refNone': 'None',
@@ -240,7 +240,7 @@ def build(lang):
 <nav class="tabbar" aria-label="{t["brand"]}"></nav>'''
 
     # 版心：没有侧栏的页整栏居中（col 读与填的，col list 一条条列的），表单带小侧栏的整组居中（col pair），其余占满
-    COL = {'agent': ' col', 'sshop': ' col', 'start': ' col', 'legal': ' col', 'rulings': ' col list', 'fees': ' col list', 'seller': ' col list', 'sorders': ' col list',
+    COL = {'agent': ' col', 'sshop': ' col', 'start': ' col', 'legal': ' col', 'support': ' col', 'rulings': ' col list', 'fees': ' col list', 'seller': ' col list', 'sorders': ' col list',
            'sagent': ' col pair', 'sell': ' col pair', 'promote': ' col pair'}
 
     def ALT(fn):
@@ -286,6 +286,8 @@ def build(lang):
     page('paid.html', 'paid', t['t_paid'] + ' · ' + B, 'paid', '<div id="paid"></div>')
     page('proven.html', 'proven', t['t_proven'] + ' · ' + B, 'orders', '<div id="proven"></div>')
     page('signin.html', 'signin', t['t_signin'] + ' · ' + B, 'me', '<div id="signin"></div>')
+    page('support.html', 'support', t['t_support'] + ' · ' + B, 'support', '<div id="support"></div>')
+    page('mail-off.html', 'mailoff', t['t_mailoff'] + ' · ' + B, 'me', '<div id="mailoff"></div>')
     page('orders.html', 'orders', t['t_orders'] + ' · ' + B, 'orders', '<div id="orders"></div>')
     page('parcels.html', 'parcels', t['t_parcels'] + ' · ' + B, 'orders', '<div id="parcels"></div>')
     page('me.html', 'me', t['t_me'] + ' · ' + B, 'me', '<div id="me"></div>')
@@ -402,9 +404,10 @@ LEGAL = {
 <li><b>存在服务器上的：</b>账号地址；本站账号的用户名，以及用你的密码加密过的助记词（服务器无法解密，密码与助记词的明文均不经过服务器）；代购声明（公开）、登记等候代购的国家（只公布各国人数）与发出的代购请求与请求里的截图、代购填写的订单进度（与咨询消息同样加密存储，只有双方可读）；店铺的店名、头像、简介与所在地（公开）；买家头像与买家昵称（只给你咨询过的店铺看）；咨询消息（加密存储，会话双方可读；运营方为处理举报可以查阅）；上传的商品图片（公开）；评价与评价里的图片（公开）；你建的 AI 代理令牌（只存哈希）；你开启通知时登记的浏览器推送地址与钥、绑定的 Telegram 聊天号（只用来发通知，关闭或解除即删）；你选择开订单通知的买家地址（只用来发通知，关掉即删；不开则不登记）；你绑定的钱包与 Eravon 地址（用来登录你的账号、确认你能评价哪些订单、收取推广分成；不公开，移除或删账号时删除）；你登记推广用的收款地址（本站不公开显示；行会为它发布的分成声明在链上公开）；带你来到本站的推广人地址（只在你的上架页显示）；举报。</li>
 <li>会话的任何一方都可以把整段会话导出为证据文件，文件里有双方的账号地址与全部消息。导出的文件服务器不留存。</li>
 <li><b>付款回执：</b>付款后，Eravon 的回执经本站转交卖家，供其开案。回执里有买家地址与退款地址，加密存放，只给收款的店铺；开案、撤单或过了开案期限即删除。</li>
+<li>你与客服的站内消息由客服阅读；写给客服邮箱的邮件经 Cloudflare 转交到运营方的邮箱。</li>
 <li>收货地址不经本站：付款后在 Eravon 的案内消息里加密发给卖家。</li>
 <li>服务器不保存访问者的 IP 地址。本站经 Cloudflare 提供服务，Cloudflare 会处理连接信息。</li>
-<li>通知经第三方转交：浏览器推送经你的浏览器厂商的推送服务，内容加密，推送服务无法读取；Telegram 的通知经 Telegram 转交，Telegram 可见通知文字与页面地址。通知只说发生了什么、去哪里看，不带消息内容、金额与地址。安卓应用的通知由应用自己定时来取，不经第三方；服务器只存这台手机设备号的哈希与所用语言，关闭通知即删除。</li>
+<li>通知经第三方转交：浏览器推送经你的浏览器厂商的推送服务，内容加密，推送服务无法读取；Telegram 的通知经 Telegram 转交，Telegram 可见通知文字与页面地址；邮件经发信服务 Resend 转交，Resend 可见你的邮箱、通知文字与页面地址。邮箱由你自愿绑定，加密存放，只用于发送通知，解除绑定即删除。通知只说发生了什么、去哪里看，不带消息内容、金额与地址。安卓应用的通知由应用自己定时来取，不经第三方；服务器只存这台手机设备号的哈希与所用语言，关闭通知即删除。</li>
 <li>订单、买卖双方的地址与金额在链上本来就是公开的。本站按地址展示订单，读的是公开数据。</li>
 <li>你可以在「我的 › 资料」里删除账号：资料、头像与登录状态随即从服务器删除，缓存里的头像至多再留一天；已经发出的咨询消息仍保留给对方。</li>
 </ul>
@@ -438,9 +441,10 @@ LEGAL = {
 <li><b>Kept on the server:</b> account address; the user name of an account made here, and its recovery words encrypted with your password (the server cannot open them, and neither the password nor the words pass through it in the clear); a buying agent’s declaration (public); the countries where you wait for an agent (only the count per country is public); the buying requests you send with their screenshots, and the progress an agent reports on an order (stored encrypted like enquiries, readable by the two parties); the shop’s name, picture, about text and location (public); your buyer picture and buyer name (seen only by shops you have written to); enquiries (stored encrypted, readable by the two parties; the operator may read them to handle reports); uploaded item images (public); reviews and their pictures (public); the agent tokens you make (only their hashes); the browser push address and keys you register when you turn notifications on, and the Telegram chat you link (used only to send notifications, deleted when you turn them off or unlink); the buyer addresses you choose to get order notifications for (used only for those, deleted when you turn them off, and not recorded unless you turn them on); the wallet and Eravon addresses you link (used to sign in to your account, to tell which orders you can review and to receive promotion shares; never public, deleted when you remove them or delete the account); the address you register for promotion shares (not shown on this site; the share declaration the guild posts for it is public on chain); the promoter whose link brought you here (shown only on your own listing page); reports.</li>
 <li>Either side of a conversation can export all of it as an evidence file; the file holds both account addresses and every message. The server keeps no copy of an export.</li>
 <li><b>Payment receipts:</b> after you pay, the site passes Eravon’s receipt to the seller, who needs it to open the case. It holds the buyer address and the refund address; it is stored encrypted, shown only to the shop you paid, and deleted once the case opens, the order is cancelled or the time to open has passed.</li>
+<li>Messages you send to support on the site are read by support; mail to the support address is passed by Cloudflare to the operator’s mailbox.</li>
 <li>Delivery addresses never pass through this site: after paying, you send yours to the seller, encrypted, in Eravon’s case messages.</li>
 <li>The server does not store visitors’ IP addresses. The site is served through Cloudflare, which processes connection data.</li>
-<li>Notifications travel through third parties: browser push goes through your browser vendor’s push service, encrypted so that it cannot read them; Telegram notifications go through Telegram, which sees the one sentence and the page address. A notification says what happened and where to look, never what a message says, an amount or an address. The Android app fetches its notifications itself, with no third party; the server keeps only a hash of that phone’s device number and its language, deleted when you turn them off.</li>
+<li>Notifications travel through third parties: browser push goes through your browser vendor’s push service, encrypted so that it cannot read them; Telegram notifications go through Telegram, which sees the one sentence and the page address; emails go through the mail service Resend, which sees your email address, the sentence and the page address. Linking an email address is your choice; it is stored encrypted, used for notifications only, and deleted when you unlink it. A notification says what happened and where to look, never what a message says, an amount or an address. The Android app fetches its notifications itself, with no third party; the server keeps only a hash of that phone’s device number and its language, deleted when you turn them off.</li>
 <li>Orders, the parties’ addresses and amounts are public on chain. Showing orders by address reads public data.</li>
 <li>You can delete your account under “Me › Profile”: profile, picture and sign-in state are removed from the server at once, and caches let go of the picture within a day; enquiries you already sent remain with the other party.</li>
 </ul>
@@ -535,7 +539,7 @@ for lg, words in lang_pages.L.items():
     L[lg] = {**L['en'], **words, **lang_more.MORE[lg]}
     LEGAL[lg] = lang_more.LEGAL[lg]
     buy, w = L[lg]['fcols'][0], L[lg]
-    L[lg]['fcols'] = [buy, ('seller', buy[1], [('seller-start.html', w['startHS']), ('seller-start.html#faq', buy[2][1][1]), ('seller-start.html#agent', w['sellA']), buy[2][3]]), *L[lg]['fcols'][1:]]
+    L[lg]['fcols'] = [buy, ('seller', buy[1], [('seller-start.html', w['startHS']), ('seller-start.html#faq', buy[2][1][1]), ('seller-start.html#agent', w['sellA']), *buy[2][3:]]), *L[lg]['fcols'][1:]]
 for lg, _ in LANGS:
     build(lg)
     if lg in LLMS:

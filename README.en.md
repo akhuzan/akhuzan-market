@@ -192,6 +192,7 @@ Item names, descriptions, delivery notes, tier notes and shop profiles are writt
 cargo test                       # the server's unit and integration tests
 node tools/keys-test.mjs         # account keys, recovery words and the two password keys
 node tools/verify-test.mjs       # the item page's check against the chain
+node tools/e2e-mail-ui.mjs       # e-mail notifications and the help desk, through the pages (needs a local Chrome; sends nothing out)
 python3 tools/e2e-fork.py        # the whole path on a local Sepolia fork (needs Foundry and node)
 # the sell page's waiting-and-checking panel, driven through the page (needs a local Chrome):
 python3 tools/e2e-fork.py --keep --no-revoke && node tools/e2e-publish-ui.mjs --work <the kept directory it prints>

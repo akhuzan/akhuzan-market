@@ -58,6 +58,10 @@ struct Raw {
     #[serde(default)]
     telegram: Option<RawTelegram>,
     #[serde(default)]
+    mail: Option<RawMail>,
+    #[serde(default)]
+    support: RawSupport,
+    #[serde(default)]
     test: RawTest,
     #[serde(default)]
     rehearsal: Option<RawRehearsal>,
@@ -70,6 +74,40 @@ struct RawNotify {
     contact: String,
     #[serde(default)]
     push_hosts: Vec<String>,
+}
+
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawMail {
+    smtp: String,
+    user: String,
+    password: String,
+    from: String,
+    #[serde(default = "default_per_day")]
+    per_day: i64,
+}
+
+impl std::fmt::Debug for RawMail {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RawMail")
+            .field("smtp", &self.smtp)
+            .field("from", &self.from)
+            .finish_non_exhaustive()
+    }
+}
+
+fn default_per_day() -> i64 {
+    100
+}
+
+/// `[support]`: whom a user may write to about using the site.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawSupport {
+    #[serde(default)]
+    account: String,
+    #[serde(default)]
+    email: String,
 }
 
 #[derive(Clone, Deserialize)]
@@ -348,6 +386,65 @@ fn parse_notify(n: RawNotify, t: Option<RawTelegram>, site_origin: &str) -> Resu
     Ok(Notify { contact, push_hosts, telegram })
 }
 
+/// The help desk (`[support]`; spec §5.3): the account that answers on the site, and the address
+/// for those who have no account. Either may be left out.
+#[derive(Clone, Debug, Default)]
+pub struct Support {
+    pub account: Option<String>,
+    pub email: Option<String>,
+}
+
+fn parse_support(s: RawSupport) -> Result<Support> {
+    let account = match resolve(&s.account)?.trim() {
+        "" => None,
+        a => Some(crate::eth::parse_address(a).ok_or_else(|| anyhow!("support.account is not an address"))?),
+    };
+    let email = match resolve(&s.email)?.trim() {
+        "" => None,
+        e if crate::mail::address_ok(e) => Some(e.to_string()),
+        _ => bail!("support.email is not an e-mail address"),
+    };
+    Ok(Support { account, email })
+}
+
+fn parse_mail(m: RawMail) -> Result<crate::mail::Mail> {
+    let smtp = resolve(&m.smtp)?.trim().to_string();
+    let (tls, rest) = match (smtp.strip_prefix("smtps://"), smtp.strip_prefix("smtp://")) {
+        (Some(r), _) => (true, r),
+        (_, Some(r)) => (false, r),
+        _ => bail!("mail.smtp is smtps://<host>:<port>"),
+    };
+    let (host, port) = rest.split_once(':').unwrap_or((rest, "465"));
+    let port: u16 = port.parse().context("mail.smtp: the port")?;
+    if host.is_empty() || !host.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'-') {
+        bail!("mail.smtp is smtps://<host>:<port>");
+    }
+    // The password and the letters never cross a network in the clear.
+    if !tls && host != "127.0.0.1" {
+        bail!("mail.smtp without TLS is only for a server on 127.0.0.1; write smtps://");
+    }
+    let from = resolve(&m.from)?.trim().to_string();
+    if !crate::mail::address_ok(&from) {
+        bail!("mail.from is not an e-mail address");
+    }
+    let (user, password) = (resolve(&m.user)?.trim().to_string(), resolve(&m.password)?.trim().to_string());
+    if user.is_empty() || password.is_empty() {
+        bail!("mail.user and mail.password sign in to the mail service");
+    }
+    if !(5..=1_000_000).contains(&m.per_day) {
+        bail!("mail.per_day is 5 to 1000000");
+    }
+    Ok(crate::mail::Mail {
+        host: host.to_string(),
+        port,
+        tls,
+        user,
+        password,
+        from,
+        per_day: m.per_day,
+    })
+}
+
 /// Backups (`[backup]`): a key to encrypt them with, how often, how many to keep.
 #[derive(Clone)]
 pub struct Backup {
@@ -418,6 +515,9 @@ pub struct Config {
     pub referrers: Vec<Referrer>,
     pub backup: Backup,
     pub notify: Notify,
+    /// The service reminders by mail go through; None: the site sends no mail.
+    pub mail: Option<crate::mail::Mail>,
+    pub support: Support,
     /// TEST FACILITY: take postings without the market block or the guild as listings.
     pub admit_unmarked: bool,
     /// A site for rehearsals on test networks (spec §十五); None on every other site.
@@ -459,6 +559,8 @@ impl std::fmt::Debug for Config {
             .field("referrers", &self.referrers)
             .field("backup", &self.backup)
             .field("notify", &self.notify)
+            .field("mail", &self.mail)
+            .field("support", &self.support)
             .field("admit_unmarked", &self.admit_unmarked)
             .field("rehearsal", &self.rehearsal.is_some())
             .finish_non_exhaustive()
@@ -513,6 +615,8 @@ impl Config {
         }
         let backup = parse_backup(raw.backup, &secret).context("backup")?;
         let notify = parse_notify(raw.notify, raw.telegram, &site_origin)?;
+        let mail = raw.mail.map(parse_mail).transpose()?;
+        let support = parse_support(raw.support)?;
         let mut connect_src = Vec::new();
         for s in &raw.connect_src {
             connect_src.push(parse_source(&resolve(s)?).with_context(|| format!("connect_src {s}"))?);
@@ -640,6 +744,8 @@ impl Config {
             referrers,
             backup,
             notify,
+            mail,
+            support,
             admit_unmarked,
             rehearsal,
         })

@@ -87,7 +87,8 @@ every_hours = 168
 keep = 8
 
 # Reminders (spec §5.6): a new message, a buying request, a quote on chain, a new order, a
-# review decided. An account turns them on itself: Web Push to a browser, or a Telegram chat.
+# review decided. An account turns them on itself: Web Push to a browser, a Telegram chat, or
+# an e-mail address.
 #
 # Web Push needs nothing here: the server's push key is derived from `secret`
 # (`akhuzan-market notify key` prints its public half).
@@ -102,6 +103,24 @@ keep = 8
 # [telegram]
 # bot = "your_market_bot"
 # token = "env:AKHUZAN_MARKET_TELEGRAM_TOKEN"
+#
+# E-mail goes out through a mail service over SMTP with TLS from the first byte: Resend,
+# Cloudflare Email Service, or any other. Without this table the site offers no e-mail.
+#   smtp      smtps://<host>:<port>
+#   from      the address the letters come from; its domain must be verified at the service
+#   per_day   letters the service takes in a day (default 100). A fifth is kept for codes.
+# `akhuzan-market mail check` signs in there and sends nothing.
+# [mail]
+# smtp = "smtps://smtp.resend.com:465"
+# user = "resend"
+# password = "env:AKHUZAN_MARKET_MAIL_PASSWORD"
+# from = "noreply@example.org"
+
+# The help desk (spec §5.3). account: an account of this site that answers what users write
+# from the support page. email: the address shown there. Either may be left out.
+# [support]
+# account = "0x…"
+# email = "support@example.org"
 
 # The guild every listing must name among its candidates (spec §3.1 rule 8).
 [guild]

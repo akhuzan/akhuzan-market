@@ -28,11 +28,13 @@ sha2 = "0.10"
 tar = { version = "0.4", default-features = false }
 tiny-keccak = { version = "2", features = ["keccak"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync", "signal", "fs", "net", "io-std", "io-util"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
 toml = { version = "0.8", features = ["preserve_order"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 unicode-normalization = "0.1"
 webp = { version = "0.3", default-features = false }
+webpki-roots = "1"
 zstd = { version = "0.13", default-features = false }
 
 [dev-dependencies]

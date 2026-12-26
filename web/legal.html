@@ -36,9 +36,10 @@
 <li><b>存在服务器上的：</b>账号地址；本站账号的用户名，以及用你的密码加密过的助记词（服务器无法解密，密码与助记词的明文均不经过服务器）；代购声明（公开）、登记等候代购的国家（只公布各国人数）与发出的代购请求与请求里的截图、代购填写的订单进度（与咨询消息同样加密存储，只有双方可读）；店铺的店名、头像、简介与所在地（公开）；买家头像与买家昵称（只给你咨询过的店铺看）；咨询消息（加密存储，会话双方可读；运营方为处理举报可以查阅）；上传的商品图片（公开）；评价与评价里的图片（公开）；你建的 AI 代理令牌（只存哈希）；你开启通知时登记的浏览器推送地址与钥、绑定的 Telegram 聊天号（只用来发通知，关闭或解除即删）；你选择开订单通知的买家地址（只用来发通知，关掉即删；不开则不登记）；你绑定的钱包与 Eravon 地址（用来登录你的账号、确认你能评价哪些订单、收取推广分成；不公开，移除或删账号时删除）；你登记推广用的收款地址（本站不公开显示；行会为它发布的分成声明在链上公开）；带你来到本站的推广人地址（只在你的上架页显示）；举报。</li>
 <li>会话的任何一方都可以把整段会话导出为证据文件，文件里有双方的账号地址与全部消息。导出的文件服务器不留存。</li>
 <li><b>付款回执：</b>付款后，Eravon 的回执经本站转交卖家，供其开案。回执里有买家地址与退款地址，加密存放，只给收款的店铺；开案、撤单或过了开案期限即删除。</li>
+<li>你与客服的站内消息由客服阅读；写给客服邮箱的邮件经 Cloudflare 转交到运营方的邮箱。</li>
 <li>收货地址不经本站：付款后在 Eravon 的案内消息里加密发给卖家。</li>
 <li>服务器不保存访问者的 IP 地址。本站经 Cloudflare 提供服务，Cloudflare 会处理连接信息。</li>
-<li>通知经第三方转交：浏览器推送经你的浏览器厂商的推送服务，内容加密，推送服务无法读取；Telegram 的通知经 Telegram 转交，Telegram 可见通知文字与页面地址。通知只说发生了什么、去哪里看，不带消息内容、金额与地址。安卓应用的通知由应用自己定时来取，不经第三方；服务器只存这台手机设备号的哈希与所用语言，关闭通知即删除。</li>
+<li>通知经第三方转交：浏览器推送经你的浏览器厂商的推送服务，内容加密，推送服务无法读取；Telegram 的通知经 Telegram 转交，Telegram 可见通知文字与页面地址；邮件经发信服务 Resend 转交，Resend 可见你的邮箱、通知文字与页面地址。邮箱由你自愿绑定，加密存放，只用于发送通知，解除绑定即删除。通知只说发生了什么、去哪里看，不带消息内容、金额与地址。安卓应用的通知由应用自己定时来取，不经第三方；服务器只存这台手机设备号的哈希与所用语言，关闭通知即删除。</li>
 <li>订单、买卖双方的地址与金额在链上本来就是公开的。本站按地址展示订单，读的是公开数据。</li>
 <li>你可以在「我的 › 资料」里删除账号：资料、头像与登录状态随即从服务器删除，缓存里的头像至多再留一天；已经发出的咨询消息仍保留给对方。</li>
 </ul>
@@ -53,7 +54,7 @@
 </main>
 <footer class="foot"><div class="wrap">
 <div class="fbrand"><b>圣山市场 - USDC 担保交易站</b><span>圣山契约行会的担保生态</span><a href="https://akhuzan.xyz/">akhuzan.xyz</a></div>
-<div class="fcols"><div><h4>帮助</h4><a href="start.html">买家上手</a><a href="start.html#faq">常见问题</a><a href="start.html#agent">用 AI 代理购买</a><a href="https://galeed.xyz/download">下载 Eravon</a></div><div><h4>规则</h4><a href="https://akhuzan.xyz/covenant.html">约法</a><a href="fees.html">费用</a><a href="promote.html">帮助推广</a><a href="rulings.html">判决记录</a><a href="legal.html">条款与隐私</a></div><div><h4>公开数据</h4><a href="data.html#stops">停用名单</a><a href="data.html#rank">排序代码</a><a href="data.html#files">原始文件</a><a href="https://github.com/akhuzan/akhuzan-market">源代码</a></div><div><h4>Galeed 开源生态</h4><a href="https://galeed.xyz/">系统介绍</a><a href="https://github.com/kaptonia">源码仓库</a><a href="https://kaptonia.github.io/">去中心化法权</a><a href="https://kaptonia.github.io/docs/wiki/index.html">Wiki</a><a href="https://kaptonia.github.io/docs/dev/index.html">开发者说明</a></div></div>
+<div class="fcols"><div><h4>帮助</h4><a href="start.html">买家上手</a><a href="start.html#faq">常见问题</a><a href="start.html#agent">用 AI 代理购买</a><a href="https://galeed.xyz/download">下载 Eravon</a><a href="support.html">联系客服</a></div><div><h4>规则</h4><a href="https://akhuzan.xyz/covenant.html">约法</a><a href="fees.html">费用</a><a href="promote.html">帮助推广</a><a href="rulings.html">判决记录</a><a href="legal.html">条款与隐私</a></div><div><h4>公开数据</h4><a href="data.html#stops">停用名单</a><a href="data.html#rank">排序代码</a><a href="data.html#files">原始文件</a><a href="https://github.com/akhuzan/akhuzan-market">源代码</a></div><div><h4>Galeed 开源生态</h4><a href="https://galeed.xyz/">系统介绍</a><a href="https://github.com/kaptonia">源码仓库</a><a href="https://kaptonia.github.io/">去中心化法权</a><a href="https://kaptonia.github.io/docs/wiki/index.html">Wiki</a><a href="https://kaptonia.github.io/docs/dev/index.html">开发者说明</a></div></div>
 </div></footer>
 <nav class="tabbar" aria-label="圣山市场"></nav>
 <script src="prompts.js"></script><script src="keys.js"></script><script src="verify.js"></script><script src="vendor/qrcode.js"></script><script src="qr.js"></script><script src="base.js"></script><script src="places.js"></script><script src="translate.js"></script><script src="worldmap.js"></script><script src="pages.js"></script><script src="buying.js"></script><script src="goods.js"></script><script src="pages2.js"></script>

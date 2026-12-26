@@ -657,6 +657,35 @@ CREATE TRIGGER account_keys_keep AFTER INSERT ON account_sellers BEGIN
   INSERT OR IGNORE INTO account_keys (account, seller) VALUES (NEW.account, NEW.seller);
 END;
 "#,
+    r#"
+-- The address an account chose for reminders by mail (sealed), once its code came back.
+CREATE TABLE emails (
+  account    TEXT    PRIMARY KEY,
+  nonce      BLOB    NOT NULL,
+  body       BLOB    NOT NULL,
+  lang       TEXT    NOT NULL,
+  off        BLOB    NOT NULL UNIQUE,
+  created_at INTEGER NOT NULL
+) WITHOUT ROWID;
+CREATE TABLE email_codes (
+  account    TEXT    PRIMARY KEY,
+  nonce      BLOB    NOT NULL,
+  body       BLOB    NOT NULL,
+  code       BLOB    NOT NULL,
+  lang       TEXT    NOT NULL,
+  tries      INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL
+) WITHOUT ROWID;
+-- One row a letter, for a day: the limits count them. `tag` stands for an address asked to prove.
+CREATE TABLE mail_log (
+  at      INTEGER NOT NULL,
+  account TEXT    NOT NULL,
+  what    TEXT    NOT NULL,
+  tag     TEXT    NOT NULL
+);
+CREATE INDEX mail_log_at ON mail_log (at);
+CREATE INDEX mail_log_account ON mail_log (account, at);
+"#,
 ];
 
 pub fn now() -> i64 {

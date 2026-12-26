@@ -25,6 +25,7 @@ pub mod fees;
 pub mod images;
 pub mod index;
 pub mod listing;
+pub mod mail;
 pub mod market;
 pub mod mcp;
 pub mod messages;
