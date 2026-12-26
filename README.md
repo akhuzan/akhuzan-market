@@ -201,6 +201,7 @@ node tools/e2e-goods-ui.mjs      # 自有商品：规格与运费、商品包、
 node tools/ui-tidy.mjs           # 每一页在桌面与手机宽度、各种语言各查一遍毛边：切字、不齐、重叠、出界
 node tools/e2e-buying-ui.mjs     # 代购：逐件的请求单、报价、进度、合箱与运费单（自己起一条模拟链与服务器；要 cast）
 node tools/e2e-world-ui.mjs      # 任何国家的买家：选国家、登记等候、没有链接的请求、到手总价、安卓装 Eravon、六种语言（同上）
+node tools/world-map.mjs <countries-50m.json>   # 重做 web/world.json（数据取自 world-atlas 2.0.2，ISC 许可）
 node tools/lang-check.mjs        # 西班牙文、阿拉伯文、法文、印尼文四份语言包齐不齐
 node tools/e2e-password-ui.mjs   # 用 Eravon 或钱包登录的账号设用户名和密码（自己起服务器，--bin 指给它程序）
 node tools/e2e-promote-ui.mjs    # 帮助推广：绑定收款地址、得到链接、更换与撤回
@@ -212,4 +213,4 @@ node tools/live-check.mjs --site http://127.0.0.1:18750 --admin http://127.0.0.1
 
 ## 许可
 
-MIT。`web/vendor/` 下的 noble-secp256k1 与 qrcode-generator 各有其 MIT 许可；bip39-english.txt 是 BIP-39 规范的英文词表。geist-mono.woff2 是 Geist Mono 的半角字符部分，SIL OFL 1.1 许可。安全问题见 [SECURITY.md](SECURITY.md)。
+MIT。`web/vendor/` 下的 noble-secp256k1 与 qrcode-generator 各有其 MIT 许可；bip39-english.txt 是 BIP-39 规范的英文词表。geist-mono.woff2 是 Geist Mono 的半角字符部分，SIL OFL 1.1 许可。`web/world.json` 的国界取自 world-atlas 2.0.2（ISC 许可，Copyright 2013-2019 Michael Bostock），原始数据是公有领域的 Natural Earth。安全问题见 [SECURITY.md](SECURITY.md)。

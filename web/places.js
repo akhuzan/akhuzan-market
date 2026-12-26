@@ -121,7 +121,7 @@
       host.replaceChildren(...(to.length || !none ? chunks(to).map(x => el('span', { class: 'gchip' }, x.c ? flag(x.c) : null, x.r ? el('button', { type: 'button', class: 'gname', onclick: () => open(x.r) }, x.t) : x.t, el('button', { type: 'button', 'aria-label': S.remove, html: ICON.x, onclick: () => { to = to.filter(c => !x.l.includes(c)); fire(); } }))) : [el('span', { class: 'gchip' }, none)]), el('button', { type: 'button', class: 'btn sm adddest', onclick: () => open() }, '＋ ' + T.add));
     }
     paint(); if (notes) waiting().then(m => { wants = m; });
-    return { el: host, get value() { return to.slice().sort(); } };
+    return { el: host, get value() { return to.slice().sort(); }, toggle(c) { to = to.includes(c) ? to.filter(x => x !== c) : to.concat(c); fire(); } };
   }
   /* 一枚写着已选国家的大按钮，点开就是上面那张 */
   function placeBtn({ id, value, onpick, home, any }) {

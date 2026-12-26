@@ -30,7 +30,9 @@
     const taken = new Set((A.AGENTS || []).flatMap(a => a.platforms));
     const setTo = c => { to = c; A.pl.place.set(c); keepUrl(); draw(); };
     const keepUrl = () => history.replaceState(null, '', location.pathname + (to ? '?to=' + to : '') + (plat ? '#' + plat : ''));
-    const where = A.pl.placeBtn({ id: 'ag-to', value: () => to, home: true, any: A.pl.T.any, onpick: setTo });
+    const where = A.pl.placeBtn({ id: 'ag-to', value: () => to, home: true, any: A.pl.T.any, onpick: c => { setTo(c); map.look(c); } });
+    /* 各国有几位代购：点一个国家就只看能寄到那里的 */
+    const map = A.map.worldMap({ value: () => { const m = new Map(A.pl.serving()); return m; }, focus: () => to, act: true, onpick: c => { if (c === 'CN' || A.pl.known.has(c)) { setTo(c); map.look(c); } } });
     let seq = 0;
     async function draw() {
       const mine = ++seq, list = await A.rankedAgents(plat, to || null);
@@ -38,12 +40,14 @@
       const req = A.pastedReq();
       const chips = [['', G.anyPlat]].concat(ids().filter(p => taken.has(p) || p === plat).map(p => [p, A.platName(p)]));
       const nobody = to && to !== 'CN' && !A.pl.serving().get(to);
-      where.paint();
+      where.paint(); map.paint();
       box.replaceChildren(
         el('div', { class: 'pagehead' }, el('h1', {}, G.listT)),
-        el('div', { class: 'whereline' }, el('span', { class: 'wl' }, A.pl.T.where), where, to ? el('button', { type: 'button', class: 'linkbtn', id: 'ag-any', onclick: () => setTo('') }, A.pl.T.any) : null),
+        el('div', { class: 'agtop' }, el('div', { class: 'agask' },
+        el('div', { class: 'whereline' }, el('span', { class: 'wl' }, A.pl.T.where), where, to ? el('button', { type: 'button', class: 'linkbtn', id: 'ag-any', onclick: () => { setTo(''); map.look(''); } }, A.pl.T.any) : null),
         nobody ? null : A.pasteBox((link, p) => { plat = p; keepUrl(); draw(); }),
-        nobody ? null : el('a', { class: 'linkbtn nolink', href: 'request.html#describe' }, icon('pic', 16), G.noLink),
+        nobody ? null : el('a', { class: 'linkbtn nolink', href: 'request.html#describe' }, icon('pic', 16), G.noLink)),
+          map.el),
         req && req.link && req.platform === plat ? el('p', { class: 'found' }, el('span', { class: 'plattag' }, G.found(A.platName(plat))), el('span', { class: 'mono faint' }, A.hostOf(req.link))) : null,
         nobody ? null : el('div', { class: 'chips' }, chips.map(([k, t]) => el('button', { type: 'button', class: 'chip' + (k === plat ? ' on' : ''), onclick: () => { plat = k; keepUrl(); draw(); } }, t))),
         A.rulesNote(list.hidden || 0, true),

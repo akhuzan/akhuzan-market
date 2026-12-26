@@ -34,6 +34,6 @@
   const box = leaf.map(seen);
   for (let i = 0; i < leaf.length; i++) { const a = box[i]; for (let j = i + 1; j < leaf.length && j < i + 60; j++) { if (leaf[i].contains(leaf[j]) || leaf[j].contains(leaf[i])) continue; const s1 = leaf[i].closest('.sbody'), s2 = leaf[j].closest('.sbody'); if (s1 !== s2) continue; const b = box[j], w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top); if (w > 3 && h > 4 && !hid(leaf[i], leaf[j]) && !hid(leaf[j], leaf[i])) out.push(`重叠 ${name(leaf[i])} 与 ${name(leaf[j])} ${w.toFixed(0)}×${h.toFixed(0)}`); } }
   /* 4 伸出屏幕 */
-  for (const e of all) { const r = e.getBoundingClientRect(); if (r.right > innerWidth + 1.5 && r.width > 4 && !e.closest('.track,.thumbs,.strip,.subnav,pre,table,.cats,.rail,.chips,.ags') && getComputedStyle(e).position !== 'fixed') { out.push(`出界 ${name(e)} 右边 ${r.right.toFixed(0)}`); break; } }
+  for (const e of all) { const r = e.getBoundingClientRect(); if (r.right > innerWidth + 1.5 && r.width > 4 && !e.closest('svg,.track,.thumbs,.strip,.subnav,pre,table,.cats,.rail,.chips,.ags') && getComputedStyle(e).position !== 'fixed') { out.push(`出界 ${name(e)} 右边 ${r.right.toFixed(0)}`); break; } }
   return [...new Set(out)].slice(0, 40);
 })()

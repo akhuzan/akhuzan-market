@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'; import vm from 'node:vm'; import { fileU
 const web = join(dirname(fileURLToPath(import.meta.url)), '../web'), read = f => readFileSync(join(web, f), 'utf8');
 /* 从源码里取出 words({...}, '名') 的那一份对象 */
 const cut = (f, part) => { const s = read(f), b = s.indexOf(`}, '${part}')`), a = Math.max(s.lastIndexOf('words({', b), s.lastIndexOf('A.words({', b)); return vm.runInNewContext('const kg=String,num=String;(' + s.slice(s.indexOf('{', a), b + 1) + ')'); };
-const EN = { base: cut('base.js', 'base').en, buying: cut('buying.js', 'buying').en, goods: cut('goods.js', 'goods').en, places: cut('places.js', 'places').en, translate: cut('translate.js', 'translate').en };
+const EN = { base: cut('base.js', 'base').en, buying: cut('buying.js', 'buying').en, goods: cut('goods.js', 'goods').en, places: cut('places.js', 'places').en, translate: cut('translate.js', 'translate').en, map: cut('worldmap.js', 'map').en };
 const packs = {}; for (const l of ['es', 'ar', 'fr', 'id']) { const w = {}; vm.runInNewContext(read(`lang/${l}.js`), { window: w }); packs[l] = w.AMLANG; }
 const bad = [], keys = {}, kind = v => Array.isArray(v) ? 'array' : typeof v;
 const walk = (l, a, b, at, out) => { for (const k of Object.keys(b)) { const p = at + '.' + k; if (!(k in a)) { bad.push(`${l} ${p}：英文里没有`); continue; } if (kind(a[k]) !== kind(b[k])) { bad.push(`${l} ${p}：${kind(a[k])} 写成了 ${kind(b[k])}`); continue; }

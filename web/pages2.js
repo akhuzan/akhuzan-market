@@ -1381,12 +1381,15 @@
       const homeOn = el('input', { type: 'checkbox', id: 'ag-home', checked: d ? d.home !== false : true });
       const abroadOn = el('input', { type: 'checkbox', id: 'ag-abroad', checked: !!sh });
       const dest = A.pl.destField({ id: 'ag-dests', value: sh ? sh.to : [], title: G.destPick, notes: true }), dests = dest.el;
+      /* 寄送范围的预览：选了哪些国家，哪些就亮起来；点地图也能加上或去掉 */
+      const cover = A.map.worldMap({ value: () => new Set([...(homeOn.checked ? ['CN'] : []), ...dest.value]), onpick: c => { if (c !== 'CN' && A.pl.known.has(c)) dest.toggle(c); } });
+      dests.addEventListener('change', cover.paint); homeOn.addEventListener('change', cover.paint);
       const chans = el('div', { class: 'netcks', id: 'ag-chans' }, ['post', 'express', 'line'].map(k => el('label', { class: 'netck' }, el('input', { type: 'checkbox', value: k, checked: sh ? sh.channels.includes(k) : k === 'express' }), G.ch[k])));
       const fwd = el('input', { class: 'inp', id: 'ag-fwd', maxlength: 40, placeholder: G.forwarderPh, value: sh ? sh.forwarder : '' });
       const merge = el('input', { type: 'checkbox', id: 'ag-merge', checked: sh ? sh.merge : true });
       const storage = el('input', { class: 'inp', id: 'ag-storage', type: 'number', min: 0, max: 365, step: 1, value: sh ? sh.storage : 30 });
       const abroadMore = el('div', { class: 'srcmore', hidden: !sh },
-        el('div', { class: 'lab' }, el('b', {}, G.abroadL)), el('label', {}, G.destPick), dests, el('label', {}, G.channelsK), chans,
+        el('div', { class: 'lab' }, el('b', {}, G.abroadL)), el('label', {}, G.destPick), dests, el('div', { class: 'covermap' }, cover.el, el('p', { class: 'hint' }, A.map.T.hint)), el('label', {}, G.channelsK), chans,
         el('label', { for: 'ag-fwd' }, G.forwarderK), fwd, el('label', { class: 'netck' }, merge, G.mergeL),
         el('label', { for: 'ag-storage' }, G.storageL), storage, el('p', { class: 'hint' }, G.abroadHint));
       abroadOn.addEventListener('change', () => { abroadMore.hidden = !abroadOn.checked; });

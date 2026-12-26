@@ -865,7 +865,8 @@
         ag.ship && ag.ship.storage ? crow(G.storageK, G.storageN(ag.ship.storage), { mono: false }) : null,
         crow(G.recK, agentRecord(ag).join(S.sep), { mono: false }), ag.reply ? crow(U.T.replyK, U.T.reply[ag.reply], { mono: false }) : null,
         (why => why == null ? null : crow(S.ru.stdK, why.length ? why.join(S.sep) : S.ru.pass, { mono: false, wrap: true }))(agentShort(ag))),
-      ag.paused ? el('p', { class: 'hint warn' }, U.T.pausedHint) : null, U.serviceView(ag),
+      ag.paused ? el('p', { class: 'hint warn' }, U.T.pausedHint) : null,
+      ag.ship ? el('section', { class: 'svc covermap' }, el('h3', {}, window.AM.map.T.label), window.AM.map.worldMap({ value: () => window.AM.map.coverOf(ag), focus: () => { const c = window.AM.pl.place.get(); return c && c !== 'CN' && ag.ship.to.includes(c) ? c : ''; } }).el) : null, U.serviceView(ag),
       shops.length ? el('a', { class: 'linkbtn', href: 'shop.html?s=' + shops[0] }, G.viewShop) : null);
   }
   /* 粘贴链接的框：认出链接与平台后交给 go。链接只记在这个标签页里，不进网址 */
