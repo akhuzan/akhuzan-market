@@ -408,7 +408,7 @@ pub fn agents_json(c: &Connection, snap: &Snapshot) -> Result<Value> {
             continue;
         }
         let mine: Vec<&crate::derive::Order> = snap.orders.iter().filter(|o| sellers.contains(&o.seller.as_str())).collect();
-        let completed = mine.iter().filter(|o| matches!(o.outcome, Some("released" | "settled" | "ruled"))).count();
+        let completed = mine.iter().filter(|o| crate::derive::done_deal(o)).count();
         let disputes = mine.iter().filter(|o| o.disputed && o.status == "closed" && o.refund_bps.is_some()).count();
         // The deposit fund of the newest version on sale, by chain.
         let mut funds: BTreeMap<u64, (&crate::listing::Listing, &str)> = BTreeMap::new();

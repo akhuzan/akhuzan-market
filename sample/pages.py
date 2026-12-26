@@ -44,7 +44,7 @@ L = {
                   ('确认收货', '收货无误后确认收货，货款此时才放给卖家。没收到或有问题，请在确认期限内申请退款，按退款档位裁决。', 'ordbtn')],
         'seller': [('建立卖家身份', '安装 Eravon，在卖家席建立身份，收款地址填写自己的钱包。', 'dlbtn'),
                    ('绑定卖家地址', '登录后在卖家区绑定 Eravon 卖家地址，只需一次。上架页生成的标记块会写明本账号，商品上链后店铺资料与咨询随即生效。', None),
-                   ('准备押金', '每笔订单开案时从金库划出押金，结案后退回。押金不足时无法开案。', None),
+                   ('准备押金', '每笔订单开案时从金库划出押金，结案后退回。按圣山契约行会现行报价，押金是售价的 7.5%：卖 100 USDC 的商品，备 7.5 USDC。同时出售几单，就备几份。另备少量 ETH 支付手续费。押金不足时无法开案。', None),
                    ('上架', '填写商品、选择发布网络并下载商品包，在 Eravon 中发布。页面每秒读取链上记录，读取到后与商品包逐项核对；审核通过后自动上架。', 'sellbtn'),
                    ('开通消息', '在 Eravon「设置 › 消息与通知」中打开「接收案内消息」。开案后，买家在消息中发送收货地址，交付凭证也在消息中提供。', None),
                    ('接单与开案', '本站默认见款自动开案，开案期限 24 小时，买家不可自行开案。买家付款后，订单出现在本站「订单」页的「待开案」：复制回执，在 Eravon 的「订单」页点「粘贴回执」，随即开案。逾期未开案，买家可全额取回。', None),
@@ -126,7 +126,7 @@ L = {
                   ('Confirm receipt', 'Confirm once the goods are right; only then is the seller paid. If they never came or something is wrong, ask for a refund within the confirmation window; it is decided by the refund tiers.', 'ordbtn')],
         'seller': [('Set up a seller identity', 'Install Eravon, create an identity in the seller seat and set your own wallet as the payout address.', 'dlbtn'),
                    ('Link your seller address', 'Sign in and link your Eravon seller address on the selling side, once. The block the sell page makes names this account, so your shop profile and enquiries take effect as soon as an item is on chain.', None),
-                   ('Fund your deposit', 'Each order takes a deposit from your vault when the case opens and returns it at closing. Cases cannot open without enough deposit.', None),
+                   ('Fund your deposit', 'Each order takes a deposit from your vault when the case opens and returns it at closing. At the guild’s current quote it is 7.5% of the price: 7.5 USDC for a 100 USDC item, for each order open at the same time. Keep a little ETH for network fees too. Cases cannot open without enough deposit.', None),
                    ('List an item', 'Fill in the item, choose its networks, download the package and publish it in Eravon. The page reads the chain every second and checks the posting against the package; it is listed once review passes.', 'sellbtn'),
                    ('Set up messages', 'In Eravon, turn on “Receive case messages” under Settings › Messages and notifications. Once the case opens the buyer sends the delivery address in the messages, and you hand over the proofs there too.', None),
                    ('Taking orders and opening cases', 'The market’s default: open on payment, an opening window of 24 hours, and the buyer may not open the case. Once a buyer has paid, the order appears under To open on your Orders page here: copy its receipt, choose Paste receipt on the Orders page in Eravon, and the case opens at once. If the case has not opened within the window, the buyer can take the money back in full.', None),
@@ -221,7 +221,7 @@ def build(lang):
         return f'''<header class="top"><div class="wrap">
 <a class="brand" href="index.html"><b>{t["brand"]}</b><small>{t["sub"]}</small></a>
 <form class="search" role="search" action="list.html" autocomplete="off">{IC["search"]}<input name="q" type="search" placeholder="{t["search"]}" aria-label="{t["searchL"]}" enterkeyhint="search"><button class="sbtn" type="submit">{t["searchB"]}</button><div class="suggest" role="listbox" hidden></div></form>
-<nav class="nav">{a("agents.html", t["agents"], "agents")}{a("category.html", t["goods"], "category")}{a("start.html", t["start"], "start")}<a href="messages.html" class="only{' on' if on == 'messages' else ''}" aria-label="{t["msgs"]}" title="{t["msgs"]}"><span class="ti">{IC["chat"]}<i class="unread dot" hidden></i></span></a><div class="acctwrap"><a href="me.html" class="acct{' on' if on in ('me', 'orders') else ''}" aria-haspopup="true">{IC["me"]}<span>{t["acct"]}</span></a><div class="acctmenu"></div></div>{lang_sw}{sw}</nav>
+<nav class="nav">{a("agents.html", t["agents"], "agents")}{a("category.html", t["goods"], "category")}{a("start.html", t["start"], "start")}<a href="messages.html" class="only{' on' if on == 'messages' else ''}" aria-label="{t["msgs"]}" title="{t["msgs"]}"><span class="ti">{IC["chat"]}<i class="unread dot" hidden></i></span></a><div class="acctwrap"><a href="me.html" class="acct{' on' if on in ('me', 'orders') else ''}" aria-haspopup="true">{IC["me"]}<span>{t["acct"]}</span></a><div class="acctmenu"></div></div><button type="button" class="placesw" aria-haspopup="dialog"></button>{lang_sw}{sw}</nav>
 </div></header>'''
 
     def fcol(h, links):
@@ -384,6 +384,7 @@ LEGAL = {
 <li>买卖合同在买家与卖家之间成立。货款存入该订单自己的 Eravon 合约，本站不经手资金，也不保管任何一方的钥。</li>
 <li>争议由订单条款所选的判官按其约法裁决。本站目录里的商品都把圣山契约行会列为候选判官。</li>
 <li>商品须经审核才进入目录。约法第七节 R1 至 R10 所列品类不收；礼品卡与点卡按 R1 处理。本站可以随时停止展示任一商品或店铺；停止展示不影响链上已经成立的订单。</li>
+<li>判官不受理位于美国或欧盟全面制裁地区的订单（约法第七节 R8），本站也不提供发往或发自这些地区的商品与代购：古巴、伊朗、朝鲜，以及乌克兰的克里米亚、顿涅茨克与卢甘斯克的被占领区。</li>
 <li>滥用推广规则的（例如反复更换卖家地址以重复取得分成，或虚构交易），本站将停用相关卖家地址，并在<a href="data.html#stops">停用名单</a>中公示。</li>
 <li id="fees">本站不向买卖双方收取上架费、展示费或成交佣金，不出售展示位。判官的待命费与诉讼费按约法与报价，由订单合约结算，详见<a href="fees.html">费用</a>。</li>
 <li>目录数据由链上记录推导，可能滞后或有误。以链上记录与你在 Eravon 中看到的核验结果为准。</li>
@@ -392,9 +393,9 @@ LEGAL = {
 </ul>
 <h2 id="privacy">隐私</h2>
 <ul>
-<li><b>存在你浏览器里的：</b>买家地址列表、退款地址、登录状态、自定义排序代码；没登录时还有显示时区、浏览与收藏记录、关注的店铺（登录时并入账号）。查看订单时，买家地址或订单地址发给服务器查询，查询不带登录身份，服务器不留记录。在「我的」里可以清除。</li>
-<li><b>账号的记录：</b>登录后，你的浏览记录（看过哪一类、哪一家的商品，最近 200 条）、最近看过的商品、收藏、关注的店铺、显示时区与你设的规则存在服务器上，各设备一致。这些记录加密存放（数据库与备份里是密文，运行中的服务器为排序会解开），只用来排序，不给第三方，删账号时一并删除。在「我的 › 我的规则」中可以清除浏览记录、导出全部记录，也可以改用自定义排序：浏览记录随即只保存在你的设备上，服务器上已存的同时删除。</li>
-<li><b>存在服务器上的：</b>账号地址；本站账号的用户名，以及用你的密码加密过的助记词（服务器无法解密，密码与助记词的明文均不经过服务器）；代购声明（公开）与发出的代购请求与请求里的截图、代购填写的订单进度（与咨询消息同样加密存储，只有双方可读）；店铺的店名、头像、简介与所在地（公开）；买家头像与买家昵称（只给你咨询过的店铺看）；咨询消息（加密存储，会话双方可读；运营方为处理举报可以查阅）；上传的商品图片（公开）；评价与评价里的图片（公开）；你建的 AI 代理令牌（只存哈希）；你开启通知时登记的浏览器推送地址与钥、绑定的 Telegram 聊天号（只用来发通知，关闭或解除即删）；你选择开订单通知的买家地址（只用来发通知，关掉即删；不开则不登记）；你绑定的钱包与 Eravon 地址（用来登录你的账号、确认你能评价哪些订单、收取推广分成；不公开，移除或删账号时删除）；你登记推广用的收款地址（本站不公开显示；行会为它发布的分成声明在链上公开）；带你来到本站的推广人地址（只在你的上架页显示）；举报。</li>
+<li><b>存在你浏览器里的：</b>买家地址列表、退款地址、登录状态、自定义排序代码；没登录时还有所在国家或地区、显示时区、浏览与收藏记录、关注的店铺（登录时并入账号）。查看订单时，买家地址或订单地址发给服务器查询，查询不带登录身份，服务器不留记录。在「我的」里可以清除。</li>
+<li><b>账号的记录：</b>登录后，你的浏览记录（看过哪一类、哪一家的商品，最近 200 条）、最近看过的商品、收藏、关注的店铺、所在国家或地区（用来先列出寄得到的）、显示时区与你设的规则存在服务器上，各设备一致。这些记录加密存放（数据库与备份里是密文，运行中的服务器为排序会解开），只用来排序，不给第三方，删账号时一并删除。在「我的 › 我的规则」中可以清除浏览记录、导出全部记录，也可以改用自定义排序：浏览记录随即只保存在你的设备上，服务器上已存的同时删除。</li>
+<li><b>存在服务器上的：</b>账号地址；本站账号的用户名，以及用你的密码加密过的助记词（服务器无法解密，密码与助记词的明文均不经过服务器）；代购声明（公开）、登记等候代购的国家（只公布各国人数）与发出的代购请求与请求里的截图、代购填写的订单进度（与咨询消息同样加密存储，只有双方可读）；店铺的店名、头像、简介与所在地（公开）；买家头像与买家昵称（只给你咨询过的店铺看）；咨询消息（加密存储，会话双方可读；运营方为处理举报可以查阅）；上传的商品图片（公开）；评价与评价里的图片（公开）；你建的 AI 代理令牌（只存哈希）；你开启通知时登记的浏览器推送地址与钥、绑定的 Telegram 聊天号（只用来发通知，关闭或解除即删）；你选择开订单通知的买家地址（只用来发通知，关掉即删；不开则不登记）；你绑定的钱包与 Eravon 地址（用来登录你的账号、确认你能评价哪些订单、收取推广分成；不公开，移除或删账号时删除）；你登记推广用的收款地址（本站不公开显示；行会为它发布的分成声明在链上公开）；带你来到本站的推广人地址（只在你的上架页显示）；举报。</li>
 <li>会话的任何一方都可以把整段会话导出为证据文件，文件里有双方的账号地址与全部消息。导出的文件服务器不留存。</li>
 <li><b>付款回执：</b>付款后，Eravon 的回执经本站转交卖家，供其开案。回执里有买家地址与退款地址，加密存放，只给收款的店铺；开案、撤单或过了开案期限即删除。</li>
 <li>收货地址不经本站：付款后在 Eravon 的案内消息里加密发给卖家。</li>
@@ -419,6 +420,7 @@ LEGAL = {
 <li>The contract of sale is between buyer and seller. The money sits in the order’s own Eravon contract; this site never holds funds or anyone’s keys.</li>
 <li>Disputes are decided by the judge chosen in the order’s terms, under that judge’s covenant. Every item in this catalog lists The Akhuzan Covenant Guild as a candidate judge.</li>
 <li>Items enter the catalog after review. Categories R1 to R10 in section 7 of the covenant are not accepted; gift cards and game credits fall under R1. The site may stop showing any item or shop at any time; that does not affect orders already made on chain.</li>
+<li>The judges take no order located in a place under a comprehensive United States or European Union embargo (section 7, R8 of the covenant), and this site offers no goods or agents to or from them: Cuba, Iran, North Korea, and the occupied parts of Crimea, Donetsk and Luhansk in Ukraine.</li>
 <li>Where the promotion rules are abused (for example by changing seller addresses to collect the share again, or by made-up orders), this site stops the seller addresses involved and names them on the <a href="data.html#stops">stop list</a>.</li>
 <li id="fees">The site charges buyers and sellers no listing fee, placement fee or sales commission, and sells no placement. The judge’s standby fee and litigation fee follow the covenant and its quote and are settled by the order contract; see <a href="fees.html">Fees</a>.</li>
 <li>Catalog data is derived from chain records and may lag or be wrong. The chain record and the verification you see in Eravon prevail.</li>
@@ -427,9 +429,9 @@ LEGAL = {
 </ul>
 <h2 id="privacy">Privacy</h2>
 <ul>
-<li><b>Kept in your browser:</b> your list of buyer addresses, refund address, sign-in state, custom ranking code; while signed out also your display time zone, browsing and saved items and followed shops (folded into the account when you sign in). When you view orders, your buyer addresses or order addresses are sent to the server for the lookup, without your sign-in, and the server keeps no record of it. You can clear them under “Me”.</li>
-<li><b>Your account’s records:</b> once signed in, your browsing record (which categories and sellers you looked at, the latest 200 entries), the items you last viewed, saved items, followed shops, display time zone and the rules you set are kept on the server, the same on every device. They are stored encrypted (ciphertext in the database and in backups; the running server opens them to rank), used for ranking only, given to no third party, and deleted with the account. Under “Me › My rules” you can clear the browsing record, export all records, or switch to your own ranking code: the browsing record then stays on your device and what the server holds is deleted at once.</li>
-<li><b>Kept on the server:</b> account address; the user name of an account made here, and its recovery words encrypted with your password (the server cannot open them, and neither the password nor the words pass through it in the clear); a buying agent’s declaration (public) and the buying requests you send with their screenshots, and the progress an agent reports on an order (stored encrypted like enquiries, readable by the two parties); the shop’s name, picture, about text and location (public); your buyer picture and buyer name (seen only by shops you have written to); enquiries (stored encrypted, readable by the two parties; the operator may read them to handle reports); uploaded item images (public); reviews and their pictures (public); the agent tokens you make (only their hashes); the browser push address and keys you register when you turn notifications on, and the Telegram chat you link (used only to send notifications, deleted when you turn them off or unlink); the buyer addresses you choose to get order notifications for (used only for those, deleted when you turn them off, and not recorded unless you turn them on); the wallet and Eravon addresses you link (used to sign in to your account, to tell which orders you can review and to receive promotion shares; never public, deleted when you remove them or delete the account); the address you register for promotion shares (not shown on this site; the share declaration the guild posts for it is public on chain); the promoter whose link brought you here (shown only on your own listing page); reports.</li>
+<li><b>Kept in your browser:</b> your list of buyer addresses, refund address, sign-in state, custom ranking code; while signed out also your country or region, display time zone, browsing and saved items and followed shops (folded into the account when you sign in). When you view orders, your buyer addresses or order addresses are sent to the server for the lookup, without your sign-in, and the server keeps no record of it. You can clear them under “Me”.</li>
+<li><b>Your account’s records:</b> once signed in, your browsing record (which categories and sellers you looked at, the latest 200 entries), the items you last viewed, saved items, followed shops, your country or region (to show first what ships there), display time zone and the rules you set are kept on the server, the same on every device. They are stored encrypted (ciphertext in the database and in backups; the running server opens them to rank), used for ranking only, given to no third party, and deleted with the account. Under “Me › My rules” you can clear the browsing record, export all records, or switch to your own ranking code: the browsing record then stays on your device and what the server holds is deleted at once.</li>
+<li><b>Kept on the server:</b> account address; the user name of an account made here, and its recovery words encrypted with your password (the server cannot open them, and neither the password nor the words pass through it in the clear); a buying agent’s declaration (public); the countries where you wait for an agent (only the count per country is public); the buying requests you send with their screenshots, and the progress an agent reports on an order (stored encrypted like enquiries, readable by the two parties); the shop’s name, picture, about text and location (public); your buyer picture and buyer name (seen only by shops you have written to); enquiries (stored encrypted, readable by the two parties; the operator may read them to handle reports); uploaded item images (public); reviews and their pictures (public); the agent tokens you make (only their hashes); the browser push address and keys you register when you turn notifications on, and the Telegram chat you link (used only to send notifications, deleted when you turn them off or unlink); the buyer addresses you choose to get order notifications for (used only for those, deleted when you turn them off, and not recorded unless you turn them on); the wallet and Eravon addresses you link (used to sign in to your account, to tell which orders you can review and to receive promotion shares; never public, deleted when you remove them or delete the account); the address you register for promotion shares (not shown on this site; the share declaration the guild posts for it is public on chain); the promoter whose link brought you here (shown only on your own listing page); reports.</li>
 <li>Either side of a conversation can export all of it as an evidence file; the file holds both account addresses and every message. The server keeps no copy of an export.</li>
 <li><b>Payment receipts:</b> after you pay, the site passes Eravon’s receipt to the seller, who needs it to open the case. It holds the buyer address and the refund address; it is stored encrypted, shown only to the shop you paid, and deleted once the case opens, the order is cancelled or the time to open has passed.</li>
 <li>Delivery addresses never pass through this site: after paying, you send yours to the seller, encrypted, in Eravon’s case messages.</li>
@@ -456,6 +458,7 @@ LLMS = {
 ## 数据（格式见源代码仓库的 spec/market.md）
 - data/catalog.json：公开目录（akhuzan.market.catalog/1）。全部商品、两级分类、店铺、中间人、各链的上架记录与付款链接。只由链上数据与审核结论决定，可用 akhuzan-market verify 从链上重建后逐字节比对。
 - data/items/<商品号>.json：单件商品，连同它的店铺。
+- data/stock.json：卖家另报的余量，按商品号（有规格的加 #规格）。与目录里的 limit 不同时，以它为准：此刻剩余 = left −（现在的 opened − 当时的 opened）。
 - data/search.json：搜索索引，每件一行。
 - data/rulings.json：判官对本站订单的全部裁决与链上锚定（判决书全文在圣山契约行会的站上）；
 - data/reviews.json：审核结论；data/profiles.json：店铺账号的公开资料；data/state.json：押金等随时变动的读数。
@@ -491,6 +494,7 @@ The storefront of The Akhuzan Covenant Guild. Buy and sell in USDC on Ethereum (
 ## Data (formats: spec/market.md in the source repository)
 - ../data/catalog.json: the public catalog (akhuzan.market.catalog/1). Every item, the two-level categories, shops, referrers, and each chain’s listing with its payment link. It is determined only by chain data and review results; `akhuzan-market verify` rebuilds it from chain and compares byte for byte.
 - ../data/items/<item id>.json: one item with its shop.
+- ../data/stock.json: what sellers say is left, by item id (`#option` added for a variant). Where it differs from the catalog's limit it is the one that counts: left now = left − (opened now − opened then).
 - ../data/search.json: the search index, one row per item.
 - ../data/reviews.json: review results; ../data/profiles.json: shop accounts’ public profiles; ../data/state.json: live readings such as deposits.
 - ../api/orders?buyer=<address>: that buyer address’s orders and their states.

@@ -2093,7 +2093,7 @@ async fn records_and_ranking() {
     assert_eq!(st, 200, "{v}");
     assert_eq!(
         v,
-        json!({"account": u.address, "hist": [], "seen": [], "fav": [], "follow": [], "tz": "", "local": false, "rules": null, "referredBy": ""})
+        json!({"account": u.address, "hist": [], "seen": [], "fav": [], "follow": [], "tz": "", "place": "", "local": false, "rules": null, "referredBy": ""})
     );
     assert_eq!(srv.get("/api/me/records", None).await.0, 401);
     let (st, v) = srv.post("/api/me/records/event", t, json!({"id": id(first), "w": 1})).await;
@@ -2180,7 +2180,9 @@ async fn records_and_ranking() {
     assert_eq!(res.status().as_u16(), 304);
 
     // Ranking on its own devices: the server drops what the account looked at and keeps no more of it.
-    let (st, v) = srv.put("/api/me/records", t, json!({"local": true, "tz": "Asia/Shanghai"})).await;
+    let (st, v) = srv
+        .put("/api/me/records", t, json!({"local": true, "tz": "Asia/Shanghai", "place": "VE"}))
+        .await;
     assert_eq!(st, 200, "{v}");
     assert_eq!(
         (v["local"].as_bool(), v["hist"].as_array().unwrap().len(), v["seen"].as_array().unwrap().len()),
@@ -2202,6 +2204,10 @@ async fn records_and_ranking() {
         rank_cli(&["--catalog", &cat, "--profiles", &prof, "--now", &now6]),
         "nothing personal is left to rank by"
     );
+    for place in ["IR", "ve", "CN-GD", "VEN"] {
+        let (st, v) = srv.put("/api/me/records", t, json!({"place": place})).await;
+        assert_eq!((st, code(&v)), (400, "E_FORM"), "{place}");
+    }
     let (st, v) = srv.put("/api/me/records", t, json!({"tz": "no such/zone!"})).await;
     assert_eq!((st, code(&v)), (400, "E_FORM"), "{v}");
 
@@ -2213,7 +2219,7 @@ async fn records_and_ranking() {
             "/api/me/records/merge",
             t,
             json!({
-                "fav": [id(other), id(&items[2]), "gone"], "follow": [SELLER, "bad"], "seen": [id(&items[3]), "gone"], "tz": "Europe/Paris",
+                "fav": [id(other), id(&items[2]), "gone"], "follow": [SELLER, "bad"], "seen": [id(&items[3]), "gone"], "tz": "Europe/Paris", "place": "FR",
                 "hist": [{"c": "books", "b": "book", "s": SELLER, "t": t_ms, "w": 1}, {"c": "books", "b": "", "s": "nobody", "t": t_ms, "w": 1},
                          {"c": "b ad", "b": "", "s": SELLER, "t": t_ms, "w": 1}, {"c": "books", "b": "", "s": SELLER, "t": t_ms * 2, "w": 3},
                          {"c": "food", "b": "", "s": SELLER, "t": t_ms + 180_000, "w": 3}]
@@ -2230,7 +2236,11 @@ async fn records_and_ranking() {
     // A device clock a little ahead: the record counts, dated no later than the server's now.
     assert_eq!((h[1]["c"].as_str(), h[1]["w"].as_f64()), (Some("food"), Some(3.0)));
     assert!(h[1]["t"].as_i64().unwrap() > t_ms && h[1]["t"].as_i64().unwrap() < t_ms + 180_000, "{v}");
-    assert_eq!(v["tz"], "Asia/Shanghai", "the account's own setting stays");
+    assert_eq!(
+        (&v["tz"], &v["place"]),
+        (&json!("Asia/Shanghai"), &json!("VE")),
+        "the account's own settings stay"
+    );
     let (_, v) = srv.call(reqwest::Method::DELETE, &format!("/api/me/fav/{}", id(other)), t, None).await;
     assert_eq!(strs(&v["fav"]), vec![id(first), id(&items[2])]);
     let (_, v) = srv.call(reqwest::Method::DELETE, &format!("/api/me/follow/{shop}"), t, None).await;

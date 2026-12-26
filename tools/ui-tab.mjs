@@ -13,7 +13,9 @@ const TIDY = readFileSync(new URL('./ui-tidy.js', import.meta.url), 'utf8');
 
 export function browser(SITE, SHOTS) {
   const rough = [];
-  const cp = 9000 + process.pid % 900, chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${cp}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), 'bk-'))}`, '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', 'about:blank'], { stdio: 'ignore' });
+  const cp = 9000 + process.pid % 900, chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${cp}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), 'bk-'))}`, '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', '--disable-features=BackForwardCache', 'about:blank'], { stdio: 'ignore' });
+  /* 中途被掐掉也把浏览器关掉 */
+  process.on('exit', () => chrome.kill()); for (const s of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(s, () => process.exit(1));
   async function tab() {
     let t; for (let i = 0; i < 60 && !t; i++) { try { t = await (await fetch(`http://127.0.0.1:${cp}/json/version`)).json(); } catch (e) { await sleep(150); } }
     const ws = new WebSocket(t.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r);

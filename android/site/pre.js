@@ -27,5 +27,8 @@
   document.addEventListener('click', e => { if (window.AMX.onEravonLink) window.AMX.onEravonLink(e); });
   /* 应用里没有提示词：手机上直接用 Eravon */
   window.PROMPTS = { make: () => '' };
+  /* 「看全部」在网站上记在标签页里；应用里各屏各有一份，改由几屏共用，过一小时自己失效 */
+  const WIDE = 'am.app.wide'; try { const at = +localStorage.getItem(WIDE) || 0; at && Date.now() - at < 3600e3 ? sessionStorage.setItem('am.wide', '1') : sessionStorage.removeItem('am.wide'); } catch (e) { }
+  document.addEventListener('click', e => { if (!e.target.closest || !e.target.closest('#nearnote button')) return; let on = false; try { on = sessionStorage.getItem('am.wide') === '1'; on ? localStorage.setItem(WIDE, String(Date.now())) : localStorage.removeItem(WIDE); } catch (x) { } window.AMN.changed(); });
   window.AMX = { L, T, N: window.AMN, tab, inset, touched: () => touched };
 })();

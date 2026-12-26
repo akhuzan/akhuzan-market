@@ -11,7 +11,7 @@ Anyone can run a store of their own with this code: put in your own guild addres
 | Part | What it does |
 |---|---|
 | Server (Rust, one binary) | Reads Eravon's board and order logs on three chains and derives the catalog and order states; handles accounts, enquiries, buying agents and requests, pictures, review, buyer reviews, reports, notifications, link previews, the queue of referral notes, backups; and carries an MCP server |
-| Front end (`web/`, static pages, no third-party scripts) | Home, the agent list and agent pages, categories, search, item, shop, orders, messages, account, seller centre, the buying-agent page, sell, guide; Chinese and English |
+| Front end (`web/`, static pages, no third-party scripts) | Home, the agent list and agent pages, categories, search, item, shop, orders, messages, account, seller centre, the buying-agent page, sell, guide; six languages |
 | Specification (`spec/`) | Data formats, the rules that derive the catalog from chain, the interface, the ranking algorithm, the format of a user’s own rules, where each field comes from, JSON Schemas |
 | Tools (`tools/`) | The local signer for referral notes, the backup puller, end-to-end acceptance scripts (forked chain, publishing, buying agents, sign-in, account), the generator of the share picture and icons |
 

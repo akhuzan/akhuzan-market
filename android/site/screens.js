@@ -16,12 +16,14 @@
   /* 卖家地址绑好了、又只有一个：商品与订单两页不再重复说，在「店铺」里管 */
   if (['seller', 'sorders'].includes(PAGE)) P.watch(main, () => { const b = $('#seller .bindrow'), k = $$('#seller .addrs .addr'); const ok = b && b.textContent.includes(S.stLive); if (b) b.classList.toggle('off', ok); const a = $('#seller .addrbar'); if (a) a.classList.toggle('off', ok && k.length === 1 && !$('input', a)); });
 
+  /* 「寄到哪里」右边写着所在地，点开就换；没选过时不写，点一个国家就记下了 */
+  function homeAt(w) { const h = $('h3', w), v = A.pl.region.get(); if (!h || $('.atkey', w)) return; if (v) h.append(el('button', { type: 'button', class: 'atkey', id: 'home-at', onclick: () => A.pl.openRegion() }, icon('pin', 15), el('span', {}, A.pl.nameOf(v)))); P.watch(w, () => homeAt(w)); }
   /* ---------- 首页：先说能做什么、直接开始，再选国家，再看代购与商品 ---------- */
   if (PAGE === 'feed') P.watch($('#dg'), () => {
     const w = $('#whereto'), how = $('#dg .how3'); if (!w || w.dataset.m) return; w.dataset.m = '1';
     /* 中文标题在逗号处断行，不把一个词劈开 */
     const h = $('#dg h1'); if (h && LANG === 'zh' && h.textContent.includes('，')) { const [a, b] = h.textContent.split('，'); h.replaceChildren(a + '，', el('br'), b); }
-    $('#dg').after(w); if (how) { const s = el('section', { class: 'howsec' }, el('div', { class: 'sech' }, el('h2', {}, T.howT)), how); $('#agentsec').after(s); }
+    $('#dg').after(w); homeAt(w); if (how) { const s = el('section', { class: 'howsec' }, el('div', { class: 'sech' }, el('h2', {}, T.howT)), how); $('#agentsec').after(s); }
     const n = $('#promonote'); if (n) main.append(n);
   });
 
@@ -52,7 +54,7 @@
     const kids = [...f.children], g3 = $('.grid3', f), g2 = $('.grid2', f);
     kids.forEach(k => { k.dataset.step = '4'; });
     put(0, '#fw-how', '#f-img', '#f-name', '#f-cat', '#f-source'); const src = $('#f-source'); if (src) src.dataset.step = 0;
-    put(1, '#f-price', $('#f-varslot') || $('[id^=gopt]', f), '#f-from', '#fw-from', $('#f-freightslot')); put(2, '#f-desc', '#fw-del', '#f-digslot'); put(3, '#f-dd', '#f-cd', '#f-open', '#f-phased', '#tiers', '#f-termslot');
+    put(1, '#f-price', $('#f-varslot') || $('[id^=gopt]', f), '#f-from', '#fw-from', $('#f-freightslot')); put(2, '#f-desc', '#fw-del', '#f-digslot'); put(3, '#f-dd', '#f-cd', '#f-far', '#f-open', '#f-phased', '#tiers', '#f-termslot');
     if (g3) g3.dataset.step = '1 3'; if (g2) g2.dataset.step = 4; if (g3) g3.classList.add('split');
     /* 网站在表里插进来的几块没有编号：跟着它前面那一块走 */
     let last = '0'; kids.forEach(k => { if (k.dataset.step === '4' && !k.matches('.grid2,.out,.pkgout,#pubwatch,.gnotice') && !$('#f-nets', k)) k.dataset.step = last.split(' ')[0]; else last = k.dataset.step; });
@@ -117,10 +119,13 @@
 
   /* ---------- 第一次打开：选要做什么 ---------- */
   if (PAGE === 'hello') {
-    const card = (k, ic, t, s) => el('button', { type: 'button', class: 'rolecard', onclick: () => N.met(k) }, el('span', { class: 'ri' }, icon(ic, 26)), el('span', { class: 'rt' }, el('b', {}, t), el('small', {}, s)), icon('right', 18));
+    /* 所在地先按手机的时区猜好，不对就点开改；选了要做什么才记下 */
+    let at = A.pl.region.get() || A.pl.guess(); const place = A.pl.placeBtn({ id: 'hello-at', value: () => at, home: true, onpick: c => { at = c; } });
+    const met = async k => { if (at !== A.pl.region.get()) await A.pl.region.set(at); N.met(k); };
+    const card = (k, ic, t, s) => el('button', { type: 'button', class: 'rolecard', onclick: () => met(k) }, el('span', { class: 'ri' }, icon(ic, 26)), el('span', { class: 'rt' }, el('b', {}, t), el('small', {}, s)), icon('right', 18));
     P.title.textContent = ''; const back = $('.aback'); if (back) back.remove(); P.acts.replaceChildren(el('button', { type: 'button', class: 'langkey', onclick: langSheet }, icon('globe', 18), { zh: '中文', en: 'English', es: 'Español', ar: 'العربية', fr: 'Français', id: 'Indonesia' }[LANG]));
     $('#hello').replaceChildren(el('div', { class: 'helloseal', html: '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M27.83 22.29A13.4 13.4 0 0 1 19.01 29.06M12.99 29.06A13.4 13.4 0 0 1 4.17 22.29M2.94 12.99A13.4 13.4 0 0 1 12.99 2.94M19.01 2.94A13.4 13.4 0 0 1 29.06 12.99M2.6 18.2L10.6 15L16 8.6L21.4 15L29.4 18.2"/></svg>' }),
-      el('h2', { class: 'hellot' }, T.hello.t), el('p', { class: 'lead' }, T.hello.s), el('p', { class: 'hellog' }, T.hello.go),
+      el('h2', { class: 'hellot' }, T.hello.t), el('p', { class: 'lead' }, T.hello.s), el('div', { class: 'helloat' }, el('span', {}, A.pl.T.mine), place), el('p', { class: 'hellog' }, T.hello.go),
       card('buyer', 'bag', T.role.buy, T.role.buyS), card('seller', 'shop', T.role.sell, T.role.sellS), card('promote', 'link', T.role.promote, T.role.promoteS));
   }
 })();

@@ -34,6 +34,13 @@ try {
   ['app', 'eravon', 'wallet'].forEach(install); adb('shell', 'pm', 'clear', PKG); adb('logcat', '-c');
   console.log('· 第一次打开：选语言与要做什么'); await open('hello.html'); await ev('hello', `AkhuzanApp.language('zh')`).catch(() => { }); await until('中文', () => vis('xyz/hello.html')); await sleep(700); shot('hello'); await tap('.rolecard', 'hello'); await until('首页', () => vis('index.html')); ok(!(await vis('hello')), '选好就到首页'); await sleep(900);
 
+  console.log('· 所在地：第一次打开时记下的在首页；换一个，别的几屏跟着换');
+  ok(await ev('index.html', `AM.pl.region.get() === AM.pl.guess()`), '欢迎页上按时区填好的那一个记下了');
+  await tap('#home-at', 'index.html'); await until('国家表', () => ev('index.html', `!!document.querySelector('.mask.on [data-cc="NG"], .mask.on input')`)); await sleep(500);
+  await ev('index.html', `(()=>{const i=document.querySelector('.mask.on input');i.value='Nigeria';i.dispatchEvent(new Event('input',{bubbles:true}))})()`); await sleep(400); await tap('.mask.on [data-cc="NG"]', 'index.html');
+  await until('首页换了', () => ev('index.html', `document.querySelector('#home-at').textContent.length && AM.pl.region.get() === 'NG' && !document.querySelector('.mask.on')`)); await sleep(1500); shot('t-place');
+  adb('shell', 'input', 'tap', '324', '2280'); await until('代购页', () => vis('agents.html')); ok(await until('代购页跟着换', () => ev('agents.html', `AM.pl.place.get() === 'NG' && document.querySelector('.pbtn').dataset.v === 'NG'`)), '代购页已经是新的国家'); shot('t-place2');
+
   console.log('· 用 Eravon 登录：点一下跳过去，签完回来接着做，不另开一页');
   const me = await K.generate();
   adb('shell', 'input', 'tap', '972', '2280'); await until('我的', async () => (await top()).url.endsWith('me.html'));
@@ -42,10 +49,9 @@ try {
   ok(back.startsWith('https://akhuzanmarket.xyz/') && back.includes('signin.html?n='), '链接交给了 Eravon，回跳到本站');
   ok(adb('shell', 'dumpsys activity activities | grep -m1 topResumedActivity').includes('com.kaptonia.eravon.app'), 'Eravon 在最前');
   const text = ['eravon.login/1', 'site:akhuzanmarket.xyz', 'address:' + me.address, 'nonce:' + nonce, 'expires:' + l.searchParams.get('x'), 'back:' + createHash('sha256').update(back).digest('hex')].join('\n');
-  const depth = (await pages()).length;
   view(`${back}&eravon_status=login&eravon_address=${me.address}&eravon_seat=buyer&eravon_proof=${await K.signPersonal(me.priv, text)}`);
   await until('登录成功', () => ev('me.html', `!!AM.session.token`)); await sleep(900); shot('t-login');
-  ok((await pages()).length === depth, '没有多开一页');
+  const now = (await pages()).map(p => p.url); ok(!now.some(u => u.includes('signin.html')) && now.filter(u => u.includes('/me.html')).length === 1, '没有多开一页');
   ok(await ev('me.html', `!!document.querySelector('#pw-form')`), '接着问一次用户名和密码');
   await tap('#pw-skip', 'me.html'); await sleep(1500);
   ok((await ev('me.html', `document.querySelector('.whocard').innerText`)).includes(me.address.slice(0, 6)), '「我的」已经是这个账号');

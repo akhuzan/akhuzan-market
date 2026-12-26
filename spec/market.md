@@ -58,6 +58,7 @@ proof waybill invoice serial
 - `serves`：这个价格寄往哪里，可无，空格分开、不重复。每一项是地点码（写法同 `ship-from`），`CN` 是中国大陆，`*` 是没有另外写明的其余所有地区。不写即卖家没有说明。数字交付与带 `ship-to` 的不写。
 - `postage`：价格里所含的运费，单位 USDC，可无，须有 `serves`。至多两位小数、不补零；不写或写 `0` 是包邮。
 - `elsewhere`：不在 `serves` 里的地方怎么办，值只有 `ask`（先询价），可无，须有 `serves`；不写是不寄。
+- `duty`：寄往发货国以外时，目的地的进口关税由谁付。值是 `buyer`（买家自付）或 `paid`（已含在价格内，由卖家承担），可无，须有 `serves`；不写即卖家没有说明。报价里的 `duty` 另见下面 `ship-to` 一段。上架页在寄送范围超出发货国时写这一行，并在交付说明里写同一句话。
 - 一件商品有几种规格或几档运费时，**一种组合发一条上架记录**，商品号相同，各条另写下面几行（报价不写）：
   - `title`：商品本身的名称，必有，至多 60 字。
   - `option`：一组规格，`规格名=选项|选项|…`，可无，至多两行，次序即选择的次序。规格名至多 12 字，每组 1 至 20 个选项、每个至多 24 字，不含 `|` 与 `=`。
@@ -65,6 +66,7 @@ proof waybill invoice serial
   - `parts`：这件商品现在出售的全部组合，空格分开、不重复，至多 64 个，须包含本条的 `part`。
   - `pic`：这种组合的图是图片引用块里的第几张，1 至 20，可无。
   - 说明的第一行须恰为 `title`，加上本条的选项（` · 黑色 / 41`），再加上运费（价格里含运费的，` · 含运费 6 USDC` 或 ` · incl. freight 6 USDC`）。多写一个字整块作废：审核看的是 `title`，第一行不能藏别的话。
+- 分期商品也写 `title`：整件商品的名称。各期说明的第一行是 `<title> · <这一期的名称>`，对不上整块作废。目录、搜索与订单里的商品名取 `title`，各期写自己的名称；没写 `title` 的，商品名取第 1 期的第一行。报价不写。
 - `source`：货源，可无，`平台 链接`。没有这一行是卖家自己的货或服务；有这一行是卖家替买家在别的平台买。平台取自下面的平台表；链接以 `http://` 或 `https://` 开头，只含可见的 ASCII 字符，至多 300 字节；链接的主机名须属于所写的平台（表里各平台都不认的主机名写 `other`）。带 `quote` 的报价可以写至多 10 行 `source`，一行一条链接，第一行在前（一单代买几件）。
 - `source-price`：那个平台上的标价，单位元，可无，须有 `source`；几条链接时是合计。至多九位整数、至多两位小数，不补零。
 - `proof`：卖家承诺随货交付的凭证，可无，须有 `source`（运费单除外，见下）。空格分开、不重复，取自 `waybill`（运单号）、`invoice`（发票）、`serial`（序列号）、`record`（留证记录）。目录里按这个次序列出。
@@ -98,7 +100,7 @@ other 其他平台（任何别的主机名，个人）
 
 ### 商品包
 
-上架页交给卖家的是 Eravon 的商品包（`eravon.goods.bundle/1`，格式以 Eravon 的手册为准）：一个 zip，里面是 `bundle.json` 与 `images/`。一条上架记录是一份草稿：名称、说明（正文、市场标记块、图片引用块）、价格、各期限、交付说明、退款档位、限单数；候选判官是本店面的行会。卖家在 Eravon 的「商品」页点「导入商品包」，或让 AI 代理运行 `seller-product-import`。一个包至多 16 份草稿，组合再多就分成几个包。分期商品一期一份草稿，共用一个系列号，不与规格并用。
+上架页交给卖家的是 Eravon 的商品包（`eravon.goods.bundle/1`，格式以 Eravon 的手册为准）：一个 zip，里面是 `bundle.json` 与 `images/`。一条上架记录是一份草稿：名称、说明（正文、市场标记块、图片引用块）、价格、各期限、交付说明、退款档位、限单数；候选判官是本店面的行会。卖家在 Eravon 的「商品」页点「导入商品包」，或让 AI 代理运行 `seller-product-import`。一个包至多 16 份草稿，组合再多就分成几个包。分期商品一期一份草稿，共用一个系列号，不与规格并用。配置 `eravon_update` 打开后写新一式 `eravon.goods.bundle/2`：每份草稿带 `key`（商品号加组合或期数）与 `group`（商品号），数字商品带 `digital`，包列全整件商品的写 `whole`，一个包至多 64 份；Eravon 据此认出是同一件，更新它并下架旧版，不再另添一件。认不得新一式的 Eravon 会拒收，所以按站开关。
 
 ## 三、从链上推导商品
 
@@ -163,6 +165,10 @@ other 其他平台（任何别的主机名，个人）
 期限：`deliverBy`、`confirmBy` 由服务器对未结案的订单调实例的只读视图算出（判官接案时刻加交付期限；交付时刻加确认期限），读不到时不给。
 
 还没开案的已付款订单链上没有日志。买家从 Eravon 回跳到 `paid.html` 时，页面把带回的订单地址、链号、商品号记在本机（回跳地址里带一个只存在本机的随机数，对不上的回跳不记）。付款结果页与订单页对这样的订单由浏览器直接读链：读订单地址上实例的 `status()`（第一个值是阶段：1 已开案、2 已交付、3 争议中、4 退款、5 放款、6 和解、7 裁决、8 判官辞任、9 逾期未判；地址上还没有合约时答空）与该地址的 USDC 余额。页面显示的是读到的结果，不是回跳链接自称的状态；`Opened` 出现后并入链上订单。没开过案就了结的单不会有 `Opened`，由浏览器从 `status()` 认出并记在本机：席位数与名册指纹都是 0 的，阶段 4 是买家撤单，阶段 0、实例已在而 USDC 余额为 0（连着三次读到）是过了开案期限、货款已退；订单页把它们列作已结案。
+
+订单照链上读到的余额写：付齐了（或卖家已收到回执）才写「已付款」，只到了一部分写已到多少、还差多少，一分没到写「等待付款」。付款结果页写这一批各单的规格、期数与合计，取自 `POST /api/receipts` 的答复。分期商品的下一期已付、正在走时不再给付款键；付过又全额退回的，写明并给「重新支付」。
+
+**回跳的标签。** Eravon 办完登录、绑定、验证或付款，总在浏览器里新开一个标签。原来那一页还在等时，回跳页经同源的 `BroadcastChannel` 告诉它「好了」（付款的另带要去的本站网址，不带回执），由它接着往下走，自己随即关掉；关不掉的写明可以关。没有原页在等的，照旧在这一页做完。
 
 ### 4.1 链头层
 
@@ -330,7 +336,7 @@ back:<回跳地址原文字节的 SHA-256，小写十六进制>
 
 `agents.json`（`akhuzan.market.agents/1`）公布通过了审核、未被停用的声明：`agents:[{account, nickname, bio, city, avatar, platforms, rule, proofs, home, ship, cap, scope, paused, fee, rates, banned, reply, sellers, since, completed, disputes, funds, reviewedAt, reviews}]`。`reviews` 是这位代购的报价订单收到的买家评价（形同目录里的 `reviews`）：报价不进目录，评价就列在代购页上。`scope` 由 `home` 与 `ship` 得出：`home`（只做国内代购）、`abroad`（只做跨境代购）、`both`。`sellers` 是与这个账号互认的卖家钥（卖家钥的上架记录写了这个账号，账号也绑定了这把卖家钥）；`since`、`completed`、`disputes`、`funds` 由这些卖家钥在链上的记录与订单数出，没有卖家钥时为空或 0。名单的次序由服务器照公开的排序代码给（`POST /api/rank/agents`：请求的几条链接所在的平台都要接；收货地在境内时只留做国内代购的，在海外时只留 `ship.to` 有那里的），成交数、争议数、押金与加价高低都不参与（`spec/rank.md`）。
 
-**寄到哪里。** 买家先选自己在哪个国家或地区，名单随即只留能寄到那里的代购，卡上写每千克约多少运费（该地最低的一行运价按 1 千克算）与时效。选择记在这台设备上，按钮旁的叉与选择器里的「取消选择」清掉它，回到首页也自动清掉；没选过时按设备自己的时区与语言猜一个排在前面，不问服务器。每种语言先列说那种语言的国家与地区，再列其他的。还没有代购寄往的地方，登录的账号可以登记等候：`PUT /api/me/places` `{country}`（海外的两位码，一个账号至多 5 处），`DELETE` 取消，`GET` 列出自己登记的，三者都交回 `{waiting:[…]}`。有通过审核、未停用、没有暂停接单的代购寄往那里时，发一条 `place` 通知（§5.6），登记随即删去；没有开通知的账号登记留着。`GET /api/places` 公布各地有几个账号在等：`{places:[{country, waiting}]}`，代购填可寄往的地方时看得到，不公布是谁。
+**寄到哪里。** 买家先选自己在哪个国家或地区，名单随即只留能寄到那里的代购，卡上写每千克约多少运费（该地最低的一行运价按 1 千克算）与时效。他所在的地方长期记着：没登录时记在这台设备上，登录后存进账号（§5.12 的 `place`）；第一次在首页选的国家就是它，注册时、页头那枚旗与「我的 › 资料」都能改。之后在首页与名单页点别的国家只是临时看看，回到首页就恢复成所在地；按钮旁的叉与选择器里的「取消选择」是临时看全部。没选过时按设备自己的时区与语言猜一个排在前面，不问服务器。每种语言先列说那种语言的国家与地区，再列其他的。还没有代购寄往的地方，登录的账号可以登记等候：`PUT /api/me/places` `{country}`（海外的两位码，一个账号至多 5 处），`DELETE` 取消，`GET` 列出自己登记的，三者都交回 `{waiting:[…]}`。有通过审核、未停用、没有暂停接单的代购寄往那里时，发一条 `place` 通知（§5.6），登记随即删去；没有开通知的账号登记留着。`GET /api/places` 公布各地有几个账号在等：`{places:[{country, waiting}]}`，代购填可寄往的地方时看得到，不公布是谁。
 
 名单页上有一张世界地图，颜色由浅到深写各国有几位代购（没有、1 位、2 位、3 位及以上，暂停接单的不算），点一个国家就只看能寄到那里的；代购页与代购弹层里有这一位的寄送范围；代购填声明时地图随选随变，也可以直接点地图增减。地图可以拖动与缩放：两枚键、双指、双击海面，或在地图上点过、拖过之后用滚轮（Ctrl、⌘ 加滚轮随时可以）；没放大时，手机上一根手指照旧滚动页面。形状在 `web/world.json`，由 `tools/world-map.mjs` 从公开的 world-atlas（ISC）与 Natural Earth（公有领域）生成，国界照该数据的画法；太小的国家与地区画成圆点。地图上的内容在国家选择器里都逐国列着。
 
@@ -395,7 +401,9 @@ back:<回跳地址原文字节的 SHA-256，小写十六进制>
 
 **库存。** 链上只知道一件商品开了几单，不知道卖家手里有几件；那个数在卖家的 Eravon 里（限单的「还剩几单」），卖家也可以在本站卖家区设一个：`PUT /api/me/stock` `{item, option, left}`（`item` 是目录里的商品 id，`option` 是哪一种规格，如 `2.1`，没有规格的不写；`left` 为 0 至 100000，`null` 为不再单独设）。只有与这件商品的卖家钥互认的账号可以设（代理令牌可用）。服务器记下这个数与当时的已开案数，公布在 `stock.json`（`akhuzan.market.stock/1`）：`stock:{<商品 id>:{left, opened, at}}`，有规格的键是 `<商品 id>#<规格>`。卖家之后又发布了带 `limit` 的新版的，以新版的 `limit` 为准。它不进 `catalog.json`：目录里只有任何人能从链上重新推导的东西。
 
-页面上的剩余件数 = `stock.left − (目录里现在的 opened − stock.opened)`，不小于 0；没设库存的用 `limit.left`；两样都没有即不限。剩余为 0 或 `soldOut` 为真时显示「无货」，不能下单。本站与 Eravon 各记各的数，都随这件商品新开的案递减，起点相同就一直对得上；改数时两边都要改，卖家区的改库存面板要卖家确认 Eravon 里已改成同一个数才提交。两边之间没有自动同步。
+页面上的剩余件数 = `stock.left − (目录里现在的 opened − stock.opened)`，不小于 0；没设库存的用 `limit.left`；两样都没有即不限。剩余为 0 或 `soldOut` 为真时显示「无货」，不能下单。目录只写链上算得出的数，读目录的程序要连 `stock.json` 一起读；MCP 的 `get_item` 与 `search_items` 已经合好，给出 `left` 与 `soldOut`。本站与 Eravon 各记各的数，都随这件商品新开的案递减，起点相同就一直对得上；改数时两边都要改，卖家区的改库存面板要卖家确认 Eravon 里已改成同一个数才提交。两边之间没有自动同步。
+
+**押金。** 付款键只在读到卖家的可用押金够开这一单时才给：按所选网络、这一种组合的价格与它的金库算。不够写「卖家押金不足」，还没读到写「正在核对押金」，隔几秒再看；所选网络不够而别的网络够的，先选够的那个。报价卡与「支付第 n 期」同样判。
 
 **数量。** 一次买 n 件，是对同一条上架记录下 n 笔各自独立的订单，各有合约、押金与开案期限。商品页的数量上限是剩余件数，至多 10；分期商品一次一件。付款链接用 Eravon 的调起形并带件数：`eravon://launch?e=<…>[&back=<…>]&n=<件数>`；认件数的 Eravon 在应用里挨个下单，付完回跳时带回 `eravon_orders`（这一批各单的地址，逗号分开）与 `eravon_count`；不认的旧版只下一单，付款结果页给「继续付余下 n 单」。AI 代理的付款提示词写明下几单。
 
@@ -417,6 +425,12 @@ back:<回跳地址原文字节的 SHA-256，小写十六进制>
 
 本站不收收货地址。实物订单（商品没有 `delivery digital` 行的，以及一切代购报价）的买家开案后在 Eravon 案内消息的「全体」线上把收货地址发给卖家；消息端到端加密，只有这一单的卖家与在席判官读得到，起了争议可以作为证据。页面在三处写明这一点：商品页（关键信息、交付一节、右栏购买卡）、付款结果页的「下一步」、订单页里尚未交付的实物订单。买家「付款」「发收货地址」与卖家「看收货地址」三份提示词让 AI 应用代办，发出的文字先给本人看、得到确认才发。
 
+**商品也按所在地筛。** 首页、分类、列表与搜索只列寄得到所在地的商品，寄不到的收起来，写明有几件，点「看全部」全列（只在这个标签页里）。`serves` 含该地、含该地的省份或含 `*` 的算寄得到；`elsewhere` 为 `ask` 的照列，卡上写「需先询价」；没写 `serves` 的，本国的照列，别国发货的写「需先询价」；数字交付照常列出。有几档运费时，卡上的价格取寄到那里的一档。店铺页不筛。
+
+**不提供的地方。** 受美国或欧盟全面制裁的古巴（`CU`）、伊朗（`IR`）与朝鲜（`KP`）不在任何一处名单里，`ship-from`、`serves` 与 `ship-to` 写了它们的标记块作废（约法 R8）。
+
+**上架页的默认值。** 发货地先填账号所在地，寄送先填发货国。交付与确认期限按发货地到最远一处收货地的距离（两国中心点之间的球面距离，`web/centers.json`）给出：本国之内 7 天与 7 天；2,500 公里内 15 与 10，5,000 内 25 与 10，9,000 内 35 与 10，12,500 内 45 与 14，更远或含 `*` 的 60 与 14。都可以随意改，改过的不再动。
+
 ### 5.10 时间与时区
 
 服务器、链上与公开数据文件里的时间一律是 UTC（接口与文件里写成带 `Z` 的 ISO 8601）。页面按**显示时区**显示：默认跟随访问者系统的时区，可在「我的 › 账号」里改成任何一个 IANA 时区；登录的账号这个选择随账号的记录存在服务器上（§5.12），各设备一致，没登录时只记在浏览器里。期限照「还剩多久」显示，由服务器给的当前时间与截止时间相减得出，与显示时区无关。
@@ -435,15 +449,15 @@ back:<回跳地址原文字节的 SHA-256，小写十六进制>
 
 ### 5.12 账号的记录与排序
 
-**记录。** 登录的账号有一份记录，存在服务器上，各设备一致：`hist`（看过与收藏过的商品各一条 `{c 分类, b 小类, s 卖家, t 毫秒时间, w 权重}`，看过 1、收藏 3，只留最近 200 条）、`seen`（最近看过的商品号，至多 60）、`fav`（收藏的商品号，至多 500）、`follow`（关注的店铺地址，至多 200）、`tz`（显示时区，空为跟随设备）、`local`（是否改用自定义排序）、`rules`（账号自己的规则，`spec/rules.md`；没设时为 `null`）、`referredBy`（带这个账号来的推广人或中间人的地址，只记第一个，空为没有；记在账号上，不在封存的记录里；第十二节）。一个账号一行，用服务器密钥派生的钥（AES-256-GCM，关联数据是账号地址）封存：数据库与备份里是密文，运行中的服务器为排序解开。记录只供排序与这个账号自己的页面读，删账号时一并删除。
+**记录。** 登录的账号有一份记录，存在服务器上，各设备一致：`hist`（看过与收藏过的商品各一条 `{c 分类, b 小类, s 卖家, t 毫秒时间, w 权重}`，看过 1、收藏 3，只留最近 200 条）、`seen`（最近看过的商品号，至多 60）、`fav`（收藏的商品号，至多 500）、`follow`（关注的店铺地址，至多 200）、`tz`（显示时区，空为跟随设备）、`place`（所在国家或地区，两位码，含 `CN`，空为没选；只有本人读得到）、`local`（是否改用自定义排序）、`rules`（账号自己的规则，`spec/rules.md`；没设时为 `null`）、`referredBy`（带这个账号来的推广人或中间人的地址，只记第一个，空为没有；记在账号上，不在封存的记录里；第十二节）。一个账号一行，用服务器密钥派生的钥（AES-256-GCM，关联数据是账号地址）封存：数据库与备份里是密文，运行中的服务器为排序解开。记录只供排序与这个账号自己的页面读，删账号时一并删除。
 
-- `GET /api/me/records` → `{account, hist, seen, fav, follow, tz, local, rules}`。
+- `GET /api/me/records` → `{account, hist, seen, fav, follow, tz, place, local, rules}`。
 - `PUT /api/me/rules`（请求体是一套规则）→ `{rules}`：检查后存成规范形，不成形的拒收（`E_FORM`）；`DELETE /api/me/rules` 恢复默认。
 - `POST /api/me/records/event` `{id, w}`：看过（1）或收藏（3）了目录里的这件商品；分类、小类与卖家由服务器从目录读，不取自请求。交回 `{seen}`。账号在自定义排序时拒绝（`E_FORBIDDEN`）。
 - `PUT /api/me/fav/<商品号>`、`DELETE` 同址 → `{fav}`。收藏时服务器另记一条权重 3 的记录（自定义排序时不记）。`PUT /api/me/follow/<地址>`、`DELETE` 同址 → `{follow}`。
-- `PUT /api/me/records` `{tz?, local?, referredBy?}` → 记录。`referredBy` 只在账号还没有时记下。`local` 改为 `true` 时，服务器删去这个账号的 `hist` 与 `seen`，此后不再写。
+- `PUT /api/me/records` `{tz?, place?, local?, referredBy?}` → 记录。`referredBy` 只在账号还没有时记下。`local` 改为 `true` 时，服务器删去这个账号的 `hist` 与 `seen`，此后不再写。
 - `DELETE /api/me/records/hist`：清空 `hist` 与 `seen`。
-- `POST /api/me/records/merge` `{hist, seen, fav, follow, tz, rules}`（设备上的规则只在账号还没有规则时并入）：把一台设备在登录前攒下的记录并入账号，账号已有的在前，设备的接在后面；核不过的条目（目录里没有的商品号、不成形的地址、日期在将来的记录）留在外面。设备的钟比服务器快十分钟以内的记录照收，时间记为服务器的此刻。
+- `POST /api/me/records/merge` `{hist, seen, fav, follow, tz, place, rules}`（设备上的规则只在账号还没有规则时并入）：把一台设备在登录前攒下的记录并入账号，账号已有的在前，设备的接在后面；核不过的条目（目录里没有的商品号、不成形的地址、日期在将来的记录）留在外面。设备的钟比服务器快十分钟以内的记录照收，时间记为服务器的此刻。
 
 没登录的访问者的收藏、关注与浏览记录只存在浏览器里，登录时由页面调上面的合并接口并入账号；退出登录时，页面删去本机留的那份副本。
 
@@ -566,7 +580,7 @@ services    服务       Services                 dev 开发 Development · desi
     "account": "0x…" | null,     // 市场标记块里写的账号
     "referrer": "0x…" | null,
     "since": "2026-10-03T…Z",    // 最早一条有效上架记录的时间
-    "completed": 12,             // 市场商品名下已结案且结果为 released、settled、ruled 的订单数
+    "completed": 12,             // 市场商品名下已结案且结果为 released、settled、ruled 的订单数，货款全退给买家的不算
     "funds": { "8453": "0x…" },  // 各链在售版本的押金金库地址
     "disputes": [ { "chain": 1, "order": "0x…", "item": "…", "outcome": "ruled", "refundBps": 3000, "lapseCause": null, "tx": "0x…" } ]
   } ],
@@ -626,13 +640,13 @@ JSON 进出。出错：HTTP 状态码加 `{"error":{"code":"E_…","message":"�
 | 方法与路径 | 登录 | 说明 |
 |---|---|---|
 | `GET /api/health` | | `{ok, version, chains:{<链号>:{head, latest, behind, tip}}}`；`head` 是已沉下去并入库的块，`tip` 是链头层读到的最新块（关着或尚未读到时为 `null`） |
-| `GET /api/config` | | `{siteOrigin, sample, trading, buyerProofs, eravonLogin, eravonOpen, previewUrl, transcriptSigner, rpc:{<链号>:[网址…]}}`；`rpc` 是供浏览器直接读链的公共节点；`transcriptSigner` 是会话记录的签名地址（§5.3）；`trading` 为 `false` 时本站是预览版（见下）；`buyerProofs` 为 `true` 时可以在 Eravon 中证明买家地址（第七节）；`eravonLogin` 为 `true` 时可以用 Eravon 登录（§5.1）|
+| `GET /api/config` | | `{siteOrigin, sample, trading, buyerProofs, eravonLogin, eravonOpen, eravonUpdate, previewUrl, transcriptSigner, rpc:{<链号>:[网址…]}}`；`rpc` 是供浏览器直接读链的公共节点；`transcriptSigner` 是会话记录的签名地址（§5.3）；`trading` 为 `false` 时本站是预览版（见下）；`buyerProofs` 为 `true` 时可以在 Eravon 中证明买家地址（第七节）；`eravonLogin` 为 `true` 时可以用 Eravon 登录（§5.1）|
 | `GET /api/chains/live` | | 各链此刻的读数：各步的费用、出块间隔（5.11）|
 | `POST /api/rank` `{ids?, mode?, query?, lang?}` | 可带 | `{now, day, ids}`：商品的次序（5.12，`spec/rank.md`）|
 | `POST /api/rank/similar` `{id, ids?, n?, lang?}` | 可带 | `{now, day, ids}`：相似商品 |
 | `POST /api/rank/agents` `{platforms?, country?, scope?}` | 可带 | `{now, day, accounts}`：代购名单的次序 |
 | `GET /api/rank/source` | | 排序源码的全文 |
-| `GET /api/me/records`、`PUT /api/me/records` `{tz?, local?}` | 是 | 账号的记录（5.12）|
+| `GET /api/me/records`、`PUT /api/me/records` `{tz?, place?, local?}` | 是 | 账号的记录（5.12）|
 | `POST /api/me/records/event` `{id, w}`、`POST /api/me/records/merge`、`DELETE /api/me/records/hist` | 是 | 记一条、并入一台设备攒下的、清空浏览记录 |
 | `PUT`、`DELETE /api/me/fav/<商品号>`，`PUT`、`DELETE /api/me/follow/<地址>` | 是 | 收藏与关注 |
 | `PUT /api/me/rules`、`DELETE /api/me/rules` | 是 | 账号自己的规则（`spec/rules.md`）|
@@ -663,7 +677,7 @@ JSON 进出。出错：HTTP 状态码加 `{"error":{"code":"E_…","message":"�
 | `DELETE /api/me` | 是 | 删除账号：资料、头像与全部会话令牌即刻删除；已发出的咨询消息保留给对方（对方看到的是地址）。`{ok:true}` |
 | `GET /api/accounts/<地址>` | | 公开资料 `{address, nickname, bio, city, avatar}`；没有账号时 404 |
 | `POST /api/images`（JPEG 字节） | 是 | `{sha256, w, h, bytes, url, variants:{"480":…, "960":…}}`；已有同样字节时照旧交回 |
-| `GET /api/conversations` | 是 | `[{id, item, itemTitle, itemImage, peer:{address,nickname,avatar}, role:"buyer"|"seller", lastAt, lastText, unread}]`，按 `lastAt` 倒序。`peer` 是店铺时给店铺资料；是买家时 `nickname` 给买家昵称、`avatar` 为 `null` |
+| `GET /api/conversations` | 是 | `[{id, item, itemTitle, itemImage, peer:{address,nickname,avatar}, role:"buyer"|"seller", lastAt, lastText, quoted, declined, unread}]`，按 `lastAt` 倒序。最后一条消息之后链上有了报价的，`quoted` 为真、`lastAt` 是报价上链的时刻，此前的「不接」不再算数。`peer` 是店铺时给店铺资料；是买家时 `nickname` 给买家昵称、`avatar` 为 `null` |
 | `POST /api/conversations` `{item}` | 是 | 就该商品向店铺账号开会话（已有则交回原来的）`{id}`；店铺没有账号、或账号没绑定这个卖家地址时 `E_FORM`，自己的店铺 `E_FORBIDDEN` |
 | `GET /api/conversations/<id>?after=<消息号>` | 是 | `{id, item, peer, role, messages:[{id, from, text, at}]}`；读即记为已读 |
 | `POST /api/conversations/<id>/messages` `{text}` | 是 | `{id, at}` |

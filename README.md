@@ -11,7 +11,7 @@ akhuzan-market 是「圣山市场」的全部代码：一家判官行会自己�
 | 部分 | 内容 |
 |---|---|
 | 服务器（Rust，一个可执行文件） | 读三条链上 Eravon 公告板与订单的日志，推导出商品目录与订单状态；管账号、咨询消息、代购声明与请求、图片、审核、评价、举报、通知、分享预览、中间人注记队列、备份；另带一个 MCP 服务器 |
-| 前端（`web/`，静态页面，没有第三方脚本） | 首页、代购名单与代购页、分类、搜索、商品、店铺、订单、消息、我的、卖家中心、做代购、上架、上手，中英两套 |
+| 前端（`web/`，静态页面，没有第三方脚本） | 首页、代购名单与代购页、分类、搜索、商品、店铺、订单、消息、我的、卖家中心、做代购、上架、上手，六种语言 |
 | 规范（`spec/`） | 数据格式、从链上推导目录的规则、接口、排序算法、「我的规则」的格式、字段出处、JSON Schema |
 | 工具（`tools/`） | 中间人注记的本机签发脚本、备份拉取脚本、全流程验收脚本（分叉链、上架、代购、登录、账号）、分享图与图标的生成脚本 |
 
@@ -202,6 +202,7 @@ node tools/ui-tidy.mjs           # 每一页在桌面与手机宽度、各种语
 node tools/e2e-buying-ui.mjs     # 代购：逐件的请求单、报价、进度、合箱与运费单（自己起一条模拟链与服务器；要 cast）
 node tools/e2e-world-ui.mjs      # 任何国家的买家：选国家、登记等候、没有链接的请求、到手总价、安卓装 Eravon、六种语言（同上）
 node tools/world-map.mjs <countries-50m.json>   # 重做 web/world.json（数据取自 world-atlas 2.0.2，ISC 许可）
+node tools/centers.mjs <countries-50m.json>     # 重做 web/centers.json：各国中心点，上架页据此估算路程
 node tools/lang-check.mjs        # 西班牙文、阿拉伯文、法文、印尼文四份语言包齐不齐
 node tools/lang-left.mjs         # 每一页在英文与那四种语言里各开一次，列出还没译的字
 node tools/e2e-password-ui.mjs   # 用 Eravon 或钱包登录的账号设用户名和密码（自己起服务器，--bin 指给它程序）

@@ -5,6 +5,10 @@
   const X = window.AMX, A = window.AM, { N, T } = X, { $, $$, el, icon, S, store, toast, sheetOf, LANG, copyText } = A;
   const abs = u => new URL(u, location.href).href;
   X.abs = abs;
+  /* 网站上 Eravon 办完事会新开一个标签，那一页把结果交给原来那一页再关掉。应用里只有一叠屏，结果直接在这一屏接着走 */
+  A.handTo = async () => false;
+  /* 所在地换了：别的几屏照新的地方重读 */
+  const setRegion = A.setRegion; A.setRegion = async v => { const r = await setRegion(v); N.changed(); return r; };
   A.promptKey = () => el('span', { hidden: true }); A.openPrompt = () => { };
   A.ICON.share = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14.5V4M8 7.6 12 3.6l4 4M6.5 11H5v9h14v-9h-1.5"/></svg>';
   A.ICON.refresh = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.2-5.1M19 4v4h-4"/></svg>';

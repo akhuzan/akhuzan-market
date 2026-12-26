@@ -44,6 +44,9 @@ pub struct Records {
     pub follow: Vec<String>,
     /// The time zone times are shown in; empty for each device's own.
     pub tz: String,
+    /// The country or region the account's user is in, which agents and goods are first shown
+    /// for; empty for unsaid. Only the account itself reads it.
+    pub place: String,
     /// The account ranks on its own devices with its own code: no `hist`, no `seen` here.
     pub local: bool,
     /// The account's own rules (spec/rules.md), when it has set any.
@@ -56,7 +59,7 @@ pub struct Records {
 
 impl Records {
     fn json(&self, account: &str) -> Value {
-        json!({ "account": account, "hist": self.hist, "seen": self.seen, "fav": self.fav, "follow": self.follow, "tz": self.tz, "local": self.local, "rules": self.rules, "referredBy": self.referred_by })
+        json!({ "account": account, "hist": self.hist, "seen": self.seen, "fav": self.fav, "follow": self.follow, "tz": self.tz, "place": self.place, "local": self.local, "rules": self.rules, "referredBy": self.referred_by })
     }
 
     /// Add one record of an item looked at (`w` 1) or saved (`w` 3).
@@ -171,18 +174,22 @@ fn tz_ok(tz: &str) -> bool {
 #[serde(deny_unknown_fields)]
 struct SetReq {
     tz: Option<String>,
+    place: Option<String>,
     local: Option<bool>,
     #[serde(rename = "referredBy")]
     referred_by: Option<String>,
 }
 
-/// `{tz?, local?, referredBy?}`. Turning `local` on drops what the server holds of what the
+/// `{tz?, place?, local?, referredBy?}`. Turning `local` on drops what the server holds of what the
 /// account looked at; `referredBy` is kept only when the account has none yet.
 async fn set(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody<SetReq>) -> ApiResult<Json<Value>> {
     if let Some(tz) = &req.tz {
         if !tz_ok(tz) {
             return Err(ApiError::form("tz is an IANA time zone name, or empty for the device's own"));
         }
+    }
+    if req.place.as_deref().is_some_and(|p| !crate::consts::home_ok(p)) {
+        return Err(ApiError::form("place is a country or region of ISO 3166-1 the market serves, or empty"));
     }
     let referred_by = match &req.referred_by {
         Some(a) => Some(eth::parse_address(a).ok_or_else(|| ApiError::form("referredBy must be 0x and 40 hexadecimal digits"))?),
@@ -197,6 +204,9 @@ async fn set(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody<Se
         }
         if let Some(tz) = req.tz {
             r.tz = tz;
+        }
+        if let Some(place) = req.place {
+            r.place = place;
         }
         if let Some(local) = req.local {
             r.local = local;
@@ -328,6 +338,7 @@ struct MergeReq {
     fav: Vec<String>,
     follow: Vec<String>,
     tz: String,
+    place: String,
     rules: Option<Rules>,
     #[serde(rename = "referredBy")]
     referred_by: String,
@@ -341,7 +352,13 @@ fn label_ok(s: &str) -> bool {
 /// own entries stay first, the device's are added behind them. Entries that do not check out
 /// are left behind.
 async fn merge(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody<MergeReq>) -> ApiResult<Json<Value>> {
-    if req.hist.len() > HIST_MAX || req.seen.len() > SEEN_MAX || req.fav.len() > FAV_MAX || req.follow.len() > FOLLOW_MAX || !tz_ok(&req.tz) {
+    if req.hist.len() > HIST_MAX
+        || req.seen.len() > SEEN_MAX
+        || req.fav.len() > FAV_MAX
+        || req.follow.len() > FOLLOW_MAX
+        || !tz_ok(&req.tz)
+        || !crate::consts::home_ok(&req.place)
+    {
         return Err(ApiError::form("too many records to merge"));
     }
     // A device's rules are taken up only when the account has none of its own.
@@ -381,6 +398,9 @@ async fn merge(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody<
         }
         if r.tz.is_empty() {
             r.tz = req.tz;
+        }
+        if r.place.is_empty() {
+            r.place = req.place;
         }
         if r.rules.is_none() {
             r.rules = rules;

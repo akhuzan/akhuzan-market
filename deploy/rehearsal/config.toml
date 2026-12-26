@@ -10,6 +10,8 @@ secret = "env:AKHUZAN_CAMPAIGN_SECRET"
 trading = true
 buyer_proofs = true
 eravon_login = true
+# The rehearsal machines run an Eravon that reads the numbered packages (eravon.goods.bundle/2).
+eravon_update = true
 
 # No scheduled backup: nothing here is meant to last.
 [backup]

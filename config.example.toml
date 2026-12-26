@@ -65,6 +65,10 @@ eravon_login = false
 # link. Turn it on once a version of Eravon that reads these links is out.
 eravon_open = false
 
+# Write product packages as eravon.goods.bundle/2, which updates an item already in Eravon
+# instead of adding a second one. Turn it on once a version of Eravon that reads it is out.
+eravon_update = false
+
 # Where the sample edition of the site runs (another instance with sample = true); while
 # trading is false the home page notice links to it. Empty: no link.
 preview_url = ""

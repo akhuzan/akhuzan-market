@@ -195,7 +195,7 @@ fn tools() -> Value {
         },
         {
             "name": "get_item",
-            "description": "One catalog item with its shop: phases, prices, listings on each chain with their Eravon payment links, delivery text, refund tiers, buyer reviews.",
+            "description": "One catalog item with its shop: phases, prices, listings on each chain with their Eravon payment links, delivery text, refund tiers, buyer reviews. `left` is how many pieces are left now, of the item or of each variant (null: no count is kept); buy nothing whose `soldOut` is true.",
             "inputSchema": {"type": "object", "additionalProperties": false, "required": ["id"], "properties": {
                 "id": {"type": "string", "description": "The item id, e.g. e204ed08-k3f9x2ab."}
             }}
@@ -529,11 +529,12 @@ async fn search_items(site: &Site, args: &Map<String, Value>) -> Result<Value, F
         return Err(Fault::Params(format!("limit is 1 to {SEARCH_MAX}")));
     }
     let index = site.json("/data/search.json").await?;
-    let catalog = site.json("/data/catalog.json").await?;
+    let (catalog, stock) = tokio::join!(async { site.json("/data/catalog.json").await }, stock_of(site));
+    let catalog = catalog?;
     let mut chains_of: std::collections::HashMap<&str, &Value> = std::collections::HashMap::new();
     for it in catalog["items"].as_array().map(Vec::as_slice).unwrap_or(&[]) {
         if let Some(id) = it["id"].as_str() {
-            chains_of.insert(id, &it["chains"]);
+            chains_of.insert(id, it);
         }
     }
     let mut hits = Vec::new();
@@ -552,7 +553,8 @@ async fn search_items(site: &Site, args: &Map<String, Value>) -> Result<Value, F
                 continue;
             }
         }
-        let chains = chains_of.get(s("id")).map(|v| (*v).clone()).unwrap_or(json!([]));
+        let item = chains_of.get(s("id")).copied().unwrap_or(&Value::Null);
+        let chains = if item["chains"].is_array() { item["chains"].clone() } else { json!([]) };
         if let Some(c) = chain {
             if !chains.as_array().is_some_and(|a| a.iter().any(|x| x.as_u64() == Some(c))) {
                 continue;
@@ -568,7 +570,7 @@ async fn search_items(site: &Site, args: &Map<String, Value>) -> Result<Value, F
         if hits.len() < limit as usize {
             hits.push(json!({
                 "id": it["id"], "title": it["title"], "category": it["category"], "sub": it["sub"], "price": it["price"],
-                "currency": consts::CURRENCY, "seller": it["seller"], "shop": it["shop"], "chains": chains,
+                "currency": consts::CURRENCY, "seller": it["seller"], "shop": it["shop"], "chains": chains, "soldOut": crate::stock::sold_out(item, &stock),
                 "page": format!("{}/item.html?id={}", site.base, s("id")),
             }));
         }
@@ -576,11 +578,44 @@ async fn search_items(site: &Site, args: &Map<String, Value>) -> Result<Value, F
     Ok(json!({"site": site.base, "matches": total, "items": hits}))
 }
 
+/// The numbers sellers keep of what is left, beside the catalog; none when unreadable.
+async fn stock_of(site: &Site) -> Value {
+    site.json("/data/stock.json").await.unwrap_or_default()
+}
+
+/// Write into a catalog item what its page shows: the pieces left (`left`, null when no count
+/// is kept) of the item or of each variant, and whether it is out of stock now.
+fn counted(it: &mut Value, stock: &Value) {
+    let single = it["options"].as_array().is_none_or(Vec::is_empty);
+    let of: Vec<Option<u64>> = it["parts"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|p| crate::stock::left_of(it, p["option"].as_str().filter(|_| !single), stock))
+        .collect();
+    let (left, out) = (crate::stock::left_of(it, None, stock), crate::stock::sold_out(it, stock));
+    if let Some(ps) = it["parts"].as_array_mut() {
+        for (p, n) in ps.iter_mut().zip(of) {
+            p["left"] = json!(n);
+            if n == Some(0) {
+                p["soldOut"] = json!(true);
+            }
+        }
+    }
+    if single {
+        it["left"] = json!(left);
+    }
+    it["soldOut"] = json!(out);
+}
+
 async fn get_item(site: &Site, args: &Map<String, Value>) -> Result<Value, Fault> {
     check_keys(args, &["id"])?;
     let id = item_id(str_arg(args, "id")?.ok_or_else(|| Fault::Params("id is required".into()))?)?;
-    let v = site.json(&format!("/data/items/{id}.json")).await?;
-    Ok(json!({"site": site.base, "item": v["item"], "seller": v["seller"]}))
+    let (v, stock) = tokio::join!(async { site.json(&format!("/data/items/{id}.json")).await }, stock_of(site));
+    let mut v = v?;
+    let mut it = v["item"].take();
+    counted(&mut it, &stock);
+    Ok(json!({"site": site.base, "item": it, "seller": v["seller"]}))
 }
 
 async fn list_orders(site: &Site, args: &Map<String, Value>) -> Result<Value, Fault> {

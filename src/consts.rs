@@ -437,8 +437,18 @@ pub const PROVINCES: [&str; 31] = [
 pub fn place_ok(s: &str) -> bool {
     match s.strip_prefix("CN-") {
         Some(p) => PROVINCES.contains(&p),
-        None => s.len() == 2 && s.bytes().all(|b| b.is_ascii_uppercase()),
+        None => s.len() == 2 && s.bytes().all(|b| b.is_ascii_uppercase()) && !BARRED.contains(&s),
     }
+}
+
+/// Countries under a comprehensive embargo of the United States or the European Union: Cuba,
+/// Iran and North Korea. The guild's judges take no case there (covenant R8), so nothing is
+/// listed from or to them.
+pub const BARRED: [&str; 3] = ["CU", "IR", "KP"];
+
+/// Where an account's user is: a country or region of ISO 3166-1, CN included; empty for unsaid.
+pub fn home_ok(s: &str) -> bool {
+    s.is_empty() || s == "CN" || country_ok(s)
 }
 
 /// The languages the site is written in. The shop side is in the first two; the pages a buyer
@@ -458,9 +468,9 @@ pub fn page_in(lang: &str, page: &str) -> String {
     }
 }
 
-/// A destination abroad: two upper-case letters of ISO 3166-1, other than CN.
+/// A destination abroad: two upper-case letters of ISO 3166-1, other than CN and `BARRED`.
 pub fn country_ok(s: &str) -> bool {
-    s.len() == 2 && s.bytes().all(|b| b.is_ascii_uppercase()) && s != "CN"
+    s.len() == 2 && s.bytes().all(|b| b.is_ascii_uppercase()) && s != "CN" && !BARRED.contains(&s)
 }
 
 /// The host of an http(s) link, lower case, without port; None when it is no such link.

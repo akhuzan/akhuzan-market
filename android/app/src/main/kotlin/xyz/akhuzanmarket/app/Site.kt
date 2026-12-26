@@ -21,6 +21,8 @@ object Site {
     const val HOST = "akhuzanmarket.xyz"
     const val ORIGIN = "https://$HOST"
     private const val FRESH = 45_000L
+    /** 押金与余量决定能不能付款：页面隔几秒看一次，存底不能比它旧太多。 */
+    private const val LIVE = 4_000L
     private const val WAIT = 6_000
 
     private val pool = Executors.newFixedThreadPool(3)
@@ -81,7 +83,7 @@ object Site {
         val f = box(path)
         val now = System.currentTimeMillis()
         if (f.exists() && f.lastModified() >= strict) {
-            if (now - f.lastModified() > FRESH) refresh(path)
+            if (now - f.lastModified() > (if (path.endsWith("/state.json") || path.endsWith("/stock.json")) LIVE else FRESH)) refresh(path)
             return json(f.readBytes())
         }
         val b = fetch(path) ?: if (f.exists()) f.readBytes() else return null
