@@ -61,7 +61,8 @@
       if (!cc) { const v = value(); return cap.replaceChildren(...(count() ? [el('span', { class: 'wlegend' }, T.lv.map((t, i) => el('span', {}, el('i', { class: 'l' + i }), t)))] : [el('b', {}, v.size ? T.covers([...v].filter(c => c !== 'CN').length) : T.none)])); }
       const k = n(cc); cap.replaceChildren(P.flag(cc), el('b', {}, P.nameOf(cc)), el('span', { class: k ? 'ok' : 'faint' }, count() ? (k ? P.T.agents(k) : P.T.no) : k ? T.yes : T.no), touch && act && onpick ? el('button', { type: 'button', class: 'btn sm', onclick: () => onpick(cc) }, T.see) : null);
     }
-    function paint() { if (!d) return; const h = home(); for (const [cc, l] of shapes) for (const e of l) { e.setAttribute('class', `${e.dataset.k} l${lvl(cc)}${cc === h ? ' me' : ''}${cc === at ? ' at' : ''}`); } say(); }
+    let edge = null;
+    function paint() { if (!d) return; const h = home(); for (const [cc, l] of shapes) for (const e of l) e.setAttribute('class', `land l${lvl(cc)}${cc === h ? ' me' : ''}${cc === at ? ' at' : ''}`); for (const [k, cc] of [['me', h], ['at', at]]) edge[k].setAttribute('d', (cc && d.p[cc]) || ''); say(); }
     const hit = e => { const x = e.target.closest('[data-cc]'); return x ? x.dataset.cc : null; };
     const point = cc => { if (cc === at) return; at = cc; paint(); };
     svg.addEventListener('pointerover', e => { if (e.pointerType === 'mouse' && !on.size) { touch = false; point(hit(e)); } }); svg.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') point(null); });
@@ -70,9 +71,10 @@
     regs.append(...['all', ...P.REGS].map(r => el('button', { type: 'button', class: 'chip', 'data-r': r, onclick: () => view(r, true) }, r === 'all' ? T.world : P.T.r[r])));
     data().then(j => {
       d = j; frame.style.aspectRatio = `${j.w} / ${j.h}`; const land = s('g', {});
-      const put = (cc, e, k) => { e.dataset.cc = cc; e.dataset.k = k; if (!shapes.has(cc)) shapes.set(cc, []); shapes.get(cc).push(e); };
-      for (const [cc, p] of Object.entries(j.p)) { const e = s('path', { d: p, class: 'land l0' }); if (cc !== '-') put(cc, e, 'land'); land.append(e); }
-      svg.append(land); set([0, 0, j.w, j.h]); view(home() ? regionOf(home()) || 'all' : 'all'); paint();
+      const put = (cc, e) => { e.dataset.cc = cc; if (!shapes.has(cc)) shapes.set(cc, []); shapes.get(cc).push(e); };
+      for (const [cc, p] of Object.entries(j.p)) { const e = s('path', { d: p, class: 'land l0' }); if (cc !== '-') put(cc, e); land.append(e); }
+      /* 各国只填色；国界是单独的一层，每条线只画一次。自己的国家与指着的国家，轮廓描在最上面，不会被邻国盖住 */
+      edge = { me: s('path', { class: 'edge me' }), at: s('path', { class: 'edge at' }) }; svg.append(land, s('path', { d: j.b, class: 'borders' }), edge.me, edge.at); set([0, 0, j.w, j.h]); view(home() ? regionOf(home()) || 'all' : 'all'); paint();
     }, () => { frame.replaceChildren(el('div', { class: 'empty-s' }, S.netErr)); });
     say();
     return { el: box, paint, look: cc => { if (d) view(cc ? regionOf(cc) || 'all' : 'all', true); paint(); } };
