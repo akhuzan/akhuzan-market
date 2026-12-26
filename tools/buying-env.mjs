@@ -26,7 +26,7 @@ const canon = o => JSON.stringify(o, (k, v) => v && typeof v === 'object' && !Ar
 
 /* 模拟链：两秒一块，第 1000 块是此刻 */
 function chain() {
-  const T = { posted: keccak('Posted(address,bytes32,bytes32,bytes)'), opened: keccak('Opened(bytes32,address,address,address,uint256,bytes32)'), claimed: null, revoked: keccak('Revoked(address,bytes32)'), closed: keccak('Closed(uint8,uint256,uint256,uint256,uint256)') };
+  const T = { posted: keccak('Posted(address,bytes32,bytes32,bytes)'), opened: keccak('Opened(bytes32,address,address,address,uint256,bytes32)'), claimed: keccak('DeliveryClaimed(bytes32)'), revoked: keccak('Revoked(address,bytes32)'), closed: keccak('Closed(uint8,uint256,uint256,uint256,uint256)') };
   const t0 = Math.floor(Date.now() / 1000) - 2000, latest = () => Math.floor((Date.now() / 1000 - t0) / 2), timeOf = b => t0 + 2 * b;
   const logs = [], orders = new Map(), gone = new Set(), ended = new Map(), stagesOf = new Map(), held = new Map(); let seq = 0, allowed = 500_000_000;
   const status = keccak('status()').slice(0, 10), seatOf = keccak('seatOf(bytes32,uint64)').slice(0, 10), bal = '0x70a08231', alw = '0xdd62ed3e';
@@ -91,6 +91,8 @@ function chain() {
       return a;
     },
     revoke(termsHash) { gone.add(termsHash); push(LOGIC, [T.revoked, '0x' + pad(SELLER), termsHash], '0x'); },
+    /* 卖家提交交付 */
+    deliver(a) { push(a, [T.claimed], '0x' + randomBytes(32).toString('hex')); },
     close(a, amount) { push(a, [T.closed], '0x' + [1, 0, amount, 0, 0].map(word).join('')); },
     /* 卖家全额退款 */
     refund(a, amount) { push(a, [T.closed], '0x' + [0, amount, 0, 0, 0].map(word).join('')); },

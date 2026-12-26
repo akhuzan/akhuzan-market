@@ -2059,3 +2059,20 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
   .sh-stats span{white-space:normal;text-align:center;line-height:1.3;overflow-wrap:anywhere}
   .card .asr{flex-wrap:wrap;row-gap:12px;align-content:flex-start;line-height:24px;inset-inline-start:8px;top:8px;max-width:calc(100% - 16px)}
 }
+/* 申请退款时要押多少；退款与协商 */
+.claimfacts{margin:0;padding:0;list-style:none;display:grid;gap:7px;font-size:14px;line-height:1.7}
+.claimfacts li{position:relative;padding-inline-start:16px}
+.claimfacts li::before{content:"";position:absolute;inset-inline-start:2px;top:.72em;width:5px;height:5px;border-radius:50%;background:var(--accent-line)}
+.claimdoc{display:grid;gap:18px}
+.claimdoc p{margin:0;font-size:14px;line-height:1.7}
+.claimdoc .dl{display:flex;gap:7px;align-items:flex-start}.claimdoc .dl svg{flex:none;margin-top:5px}
+.claimdoc section{display:grid;gap:12px;justify-items:start}
+.claimdoc section+section{border-top:1px solid var(--line);padding-top:18px}
+.claimdoc h4{margin:0;font-size:15.5px}
+.claimpick{display:flex;flex-wrap:wrap;gap:8px}
+.claimdoc .acts .pk{height:42px;padding-inline:16px}
+/* 右侧付款卡窄：长语言里提示词键只留图标，付款键可折行 */
+#buycard .pkjoin{display:flex;max-width:100%}
+#buycard .pkjoin .paylink{flex:1;min-width:0;height:auto;padding-block:6px;white-space:normal;line-height:1.25;text-align:center}
+:is(:lang(es),:lang(fr),:lang(id),:lang(ar)) #buycard .pkjoin .pk>span:not(.ic){display:none}
+@media (max-width:560px){.sheet footer{flex-wrap:wrap}.sheet footer .btn{padding-inline:16px}.sheet footer .btn.ghost.atleft{margin-inline-start:0;padding-inline:4px}}

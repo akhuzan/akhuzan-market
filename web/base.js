@@ -73,6 +73,9 @@
         t: { goods: '商品说明原文', delivery: '交付说明原文', terms: '条款原文' },
         what: { goods: '商品名、正文、供网站识别的标记，以及每张图片的 SHA-256。换一张图，摘要就变。', delivery: '交付与确认期限、公开条款、卖家的补充说明，三段合在一起。', terms: '商品说明与交付说明全文，加上价格、各项期限、退款档位、判官与收款地址。买家付款认的是这一份，Eravon 中称为条款哈希。' } }, terms: '条款', tiers: '退款档位', refundPct: p => `退 ${p}%`, phaseT: '分期', phaseN: i => `第 ${i} 期`,
       enter: '进入店铺', completedV: n => `已完成 ${n} 单`, ask: '咨询', askOff: '该店铺未开通咨询',
+      fd: { t: '申请退款时', k: '退款与协商', both: v => `双方各押 ${v} USDC，谁理亏谁出。`, own: '卖家的一份开案时已押下。你申请退款时押同样的数：判给你退款的，由卖家补还；判不退的，由你承担。', tier: '卖家的一份开案时已押下。你申请退款时押同样的数，由谁承担按判定的退款档位约定。',
+        late: '卖家逾期没有提交交付的，可全额取回货款，不用押。', keep: v => `请在钱包里留 ${v} USDC 与少量 ETH 备用。`, talk: '先和卖家协商', ask: '希望退多少', deal: '谈妥后，卖家在 Eravon 中退款或发出和解要约，你签名即结案，不用押诉讼费。', go: '去和卖家说', off: '这家店未开通咨询，请在 Eravon 的案内消息中协商。',
+        clock: t => `确认期限剩 ${t}。协商不延长期限，谈不拢的请在期限内申请退款。`, claim: '申请退款', need: v => `申请时钱包里要有 ${v} USDC 与少量 ETH。`, past: '确认期限已过，不能再申请退款。卖家还没有结清货款的，仍可协商。', say: (o, t, p) => `订单 ${o}「${t}」：收到的商品有问题，希望退款 ${p}%。情况如下：` },
       disputesT: '争议', disputesItem: '本商品以往的争议', reviews: '评价', reviewsN: n => `评价 ${n}`, buyerOk: '订单买家', order: '订单',
       noReviews: '暂无评价', chain: '链上记录', boardTx: '公告板交易', termsHash: '条款哈希', listingHash: '上架文档哈希', sellerKey: '卖家地址', catalog: '目录数据', expiry: '链接有效至',
       settle: '结算', g_item: '商品', g_seller: '卖家', g_contracts: '合约', g_review: '审核', g_images: '图片', network: '网络', block: '区块', postedAt: '发布时间', vault: '押金金库', fundAvail: '可用押金', usdc: 'USDC 代币', boardC: '公告板', deployer: '公共部署器', standard: 'Eravon 标准合约', verifierC: '验证器', pass: '通过', imageN: i => `图 ${i}`, open: '在区块浏览器中打开', copyV: '复制', photoSrc: '图片出处', openSrc: '打开出处页', openImg: '打开原图',
@@ -313,6 +316,9 @@
         t: { goods: 'Description as hashed', delivery: 'Delivery notes as hashed', terms: 'Terms as hashed' },
         what: { goods: 'The name, the text, the block this site reads, and the SHA-256 of every picture. Change a picture and the hash changes.', delivery: 'The delivery and confirmation windows, the public terms and the seller’s additional notes, all in one.', terms: 'The full description and delivery notes with the price, the windows, the refund tiers, the judges and the payout address. This is what a buyer agrees to by paying; Eravon calls it the terms hash.' } }, terms: 'Terms', tiers: 'Refund tiers', refundPct: p => `${p}% refund`, phaseT: 'Phases', phaseN: i => `Phase ${i}`,
       enter: 'Visit shop', completedV: n => `${n} orders completed`, ask: 'Ask', askOff: 'This shop does not take enquiries',
+      fd: { t: 'If you ask for a refund', k: 'Refund or settle', both: v => `Each side puts up ${v} USDC; whoever is in the wrong pays.`, own: 'The seller’s share was put up when the case opened. You put up the same amount when you ask: if a refund is ruled, the seller pays it back to you; if not, it is yours to bear.', tier: 'The seller’s share was put up when the case opened. You put up the same amount when you ask; the refund tier that is ruled says who bears it.',
+        late: 'If the seller misses the delivery deadline, you can take back the full price and put up nothing.', keep: v => `Keep ${v} USDC and a little ETH in your wallet for this.`, talk: 'Settle with the seller first', ask: 'Refund you want', deal: 'Once you agree, the seller refunds you or offers a settlement in Eravon; your signature closes the order, and you put up nothing.', go: 'Write to the seller', off: 'This shop takes no messages here. Please settle in the order’s messages in Eravon.',
+        clock: t => `${t} left to confirm. Talking does not extend it; if you cannot agree, ask for the refund in time.`, claim: 'Ask for a refund', need: v => `You need ${v} USDC and a little ETH in your wallet to ask.`, past: 'The time to confirm has passed, so a refund can no longer be requested. You can still settle while the seller has not collected the payment.', say: (o, t, p) => `Order ${o}, “${t}”: there is a problem with what I received. I would like a ${p}% refund. Details: ` },
       disputesT: 'Disputes', disputesItem: 'Past disputes over this item', reviews: 'Reviews', reviewsN: n => `Reviews ${n}`, buyerOk: 'Order’s buyer', order: 'Order',
       noReviews: 'No reviews yet', chain: 'On-chain records', boardTx: 'Board transaction', termsHash: 'Terms hash', listingHash: 'Listing hash', sellerKey: 'Seller address', catalog: 'Catalog data', expiry: 'Link valid until',
       settle: 'Settlement', g_item: 'Item', g_seller: 'Seller', g_contracts: 'Contracts', g_review: 'Review', g_images: 'Images', network: 'Network', block: 'Block', postedAt: 'Posted', vault: 'Deposit vault', fundAvail: 'Deposit available', usdc: 'USDC token', boardC: 'Board', deployer: 'Public deployer', standard: 'Eravon standard', verifierC: 'Verifier', pass: 'Passed', imageN: i => `Image ${i}`, open: 'Open in block explorer', copyV: 'Copy', photoSrc: 'Photo source', openSrc: 'Open source page', openImg: 'Open original',
@@ -1026,13 +1032,17 @@
   const fundAvail = (chain, fund) => { const f = STATE.funds && STATE.funds[chain] && STATE.funds[chain][fund]; return f ? Number(f.available) / 1e6 : null; };
   /* 开一个案，卖家的押金要盖住待命费与诉讼费(行会的报价，随 state.json 给出)：amount 是最小单位的十进制串，交回同单位的 BigInt；没有报价时交回 null */
   function depositNeed(amount) {
+    const d = STATE.deposit, fee = litigationFee(amount); return fee == null ? null : BigInt(amount) * BigInt(d.premiumBps || 0) / 10000n + fee;
+  }
+  /* 诉讼费：卖家开案时押一份，买家申请退款时押同样的一份 */
+  function litigationFee(amount) {
     const d = STATE.deposit; if (!d) return null;
     try {
       const a = BigInt(amount), big = v => BigInt(v || 0);
       let fee = big(d.feeFixed) + a * BigInt(d.feeBps || 0) / 10000n;
       if (big(d.feeMin) > 0n && fee < big(d.feeMin)) fee = big(d.feeMin);
       if (big(d.feeMax) > 0n && fee > big(d.feeMax)) fee = big(d.feeMax);
-      return a * BigInt(d.premiumBps || 0) / 10000n + fee;
+      return fee;
     } catch (e) { return null; }
   }
   /* 某条链上这件商品的押金够不够开一个案：true、false；读数或报价缺着时 null */
@@ -1925,6 +1935,6 @@
     platOf, platName, platformOfUrl, findLink, hostOf, asrBadge, loadAgents, rankedAgents, ccName, countries, placeName, places, shipText, scopeOf, capText, needsAddr, avatarRow, avatarBlob, chainCards, liveSub, liveOf, feeText, scopeTag, agentCard, agentView, agentHref, agentUrl, copyAgentLink, agentName, agentProfile, agentRecord, openAgent, pasteBox, pastedReq, get AGENTS() { return AGENTS; },
     ZONE, session, api, watch, ApiError, say, me, myProfile, shopProfile, buyerProfile, openLogin, openPassword, openBind, ownAddrs, needLogin, logout, eravonFinish, vaultKey, vaultSave, wordsView, openReport, openPrompt, promptKey, paintAccount, paintUnread,
     logEvent, ranked, order, similarTo, sandboxReady, runCustom, card, toggleFav, toggleFollow, syncRecords, dropRecords, rankLocal, setRankLocal, clearHistory, setTz, setRegion, get REC() { return REC; },
-    waitFor, handTo, closeTab, depositFor, freshState, leftOfSet, durUp, priceSpan, tiny, rehearse, draft, kept, RULES_FORMAT, ASSURANCES, cleanRules, rulesOf, rulesOn, rulesPaused, setRules, screen, sellerShort, agentShort, rulesNote, verdictTag, toggleBlock, rulesToLink, rulesFromLink, rulesSummary, itemHidden, feedInto, skeleton, payHref, payToken, appKey, stockLeft, optionLeft, soldOut, get STOCK() { return STOCK; }, set STOCK(v) { STOCK = v; } };
+    waitFor, handTo, closeTab, depositFor, litigationFee, freshState, leftOfSet, durUp, priceSpan, tiny, rehearse, draft, kept, RULES_FORMAT, ASSURANCES, cleanRules, rulesOf, rulesOn, rulesPaused, setRules, screen, sellerShort, agentShort, rulesNote, verdictTag, toggleBlock, rulesToLink, rulesFromLink, rulesSummary, itemHidden, feedInto, skeleton, payHref, payToken, appKey, stockLeft, optionLeft, soldOut, get STOCK() { return STOCK; }, set STOCK(v) { STOCK = v; } };
   chrome(); searchBox();
 })();

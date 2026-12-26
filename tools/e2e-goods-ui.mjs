@@ -248,5 +248,11 @@ try {
   step('英文与窄屏');
   await B.go('/en/item.html?id=' + id, `!!document.querySelector('#choose')`); await B.has('.payslot', 'Choose a variant'); await A.go('/en/sell.html?edit=' + id, `document.querySelectorAll('#drop .thumb').length === 2`); await A.has('#f-again', 'No new review'); await A.shot('e1-sell-en', 375, 760);
   for (const w of [375, 1280]) { await A.cdp('Emulation.setDeviceMetricsOverride', { width: w, height: 900, deviceScaleFactor: 1, mobile: w < 500 }); ok(await A.ev(`document.documentElement.scrollWidth <= innerWidth`), `${w} 宽不出横滚`); }
+  step('退款与协商：付款前写明双方各押多少；交付后先协商，再申请退款');
+  await B.go('/item.html?id=' + id, `!!document.querySelector('#claimbox')`); await B.has('#claimbox', '双方各押'); await B.has('#claimbox', '判给你退款的，由卖家补还');
+  chain.deliver(o); await B.ev(`localStorage.setItem('am.buyers', JSON.stringify([${J(BUYER)}]))`); await B.go('/orders.html', `!!document.querySelector('[data-claim="${o}"]')`); await B.click(`[data-claim="${o}"]`);
+  await B.has('.claimdoc', '申请时钱包里要有'); ok(!(await B.text('.claimdoc')).includes('逾期没有提交交付'), '已交付的单不提逾期未交付'); await B.shot('p9-claim'); await B.shot('p9-claim', 375, 760);
+  await B.ev(`[...document.querySelectorAll('.claimpick .chip')].at(-1).click()`); await B.click('#claim-say'); await B.until('到了和卖家的会话，替买家起了头', `location.pathname === '/messages.html' && !!document.querySelector('.ta') && /希望退款 100%/.test(document.querySelector('.ta').value)`); ok(true, '起头的话写着订单与比例，由买家补完再发');
+
   ok(!A.errs.length && !B.errs.length, '页面没有报错 ' + [...A.errs, ...B.errs].join('\n')); code = 0; console.log('全检通过');
 } catch (e) { console.error(String(e && e.stack || e)); } finally { kill(); env.stop(); process.exit(code); }

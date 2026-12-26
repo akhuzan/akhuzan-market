@@ -6,7 +6,7 @@
 品类是店面的固定枚举，由店面翻译。
 """
 import shutil
-import hashlib, json, os
+import datetime, hashlib, json, os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PHOTOS = os.path.join(HERE, 'photos')        # 裁好的样张照片 <商品号>-<序号>.jpg 与出处 sources.json
@@ -385,6 +385,10 @@ def pay_link(chain, hash_, tx):
     return 'eravon://open?e=' + b64url(doc.encode())
 
 
+# 样张里等着确认收货的那一单：从生成这一天起还有六天
+SOON = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=6)).strftime('%Y-%m-%dT%H:00:00Z')
+
+
 def sha(s):
     return '0x' + hashlib.sha256(s.encode()).hexdigest()
 
@@ -478,14 +482,14 @@ def main():
                 'stage': k + 1, 'title': name_zh, 'price': str(p), 'amount': str(p * 10**6),
                 'deliveryWindow': days * 86400, 'confirmWindow': cd * 86400, 'openWindow': 86400, 'buyerMayOpen': False,
                 'delivery': {'onBoard': on_board, 'sha256': d_sha, 'text': d_zh},
-                'tiers': [{'buyerBps': t[0] * 100, 'feeBearer': 0, 'note': t[1]} for t in tiers],
+                'tiers': [{'buyerBps': t[0] * 100, 'feeBearer': 1 if t[0] else 0, 'note': t[1]} for t in tiers],
                 'listings': [],
             }
             for j, cid in enumerate(chains):
                 hash_, tx = h(f'listing:{iid}:{k}:{cid}'), h(f'board:{iid}:{k}:{cid}')
                 terms = {'v': 'eravon.terms/1', 'chainId': cid, 'amount': ph['amount'], 'deliveryWindow': ph['deliveryWindow'], 'confirmWindow': ph['confirmWindow'], 'openWindow': ph['openWindow'], 'buyerMayOpen': False,
                          'token': next(x['usdc'] for x in CHAINS if x['id'] == cid).lower(), 'sellerKey': key[sid], 'sellerFund': fund[sid], 'sellerPayout': addr('payout:' + sid), 'expiry': 1805068800, 'nonce': 1,
-                         'goods_md': g_text, **({'delivery_md': d_text} if on_board else {'deliveryHash': d_sha}), 'ladder': [{'buyerBps': t[0] * 100, 'sellerBps': 10000 - t[0] * 100, 'feeBearer': 0, 'note_md': t[1]} for t in tiers]}
+                         'goods_md': g_text, **({'delivery_md': d_text} if on_board else {'deliveryHash': d_sha}), 'ladder': [{'buyerBps': t[0] * 100, 'sellerBps': 10000 - t[0] * 100, 'feeBearer': 1 if t[0] else 0, 'note_md': t[1]} for t in tiers]}
                 terms_md = '```eravon.terms/1\n' + json.dumps(terms, ensure_ascii=False, separators=(',', ':'), sort_keys=True) + '\n```\n'
                 texts[f'{cid}:{sha(terms_md)}'] = {'goods': g_text, 'delivery': d_text if on_board else None, 'terms': terms_md}
                 ph['listings'].append({'chain': cid, 'termsHash': sha(terms_md), 'docs': {'goods': sha(g_text), 'delivery': d_sha}, 'hash': hash_, 'tx': tx,
@@ -624,7 +628,7 @@ def main():
              'l10n': {'en': {'title': it['l10n']['en']['title']}}}
         o.update(extra); return o
     orders = [
-        order('i01', 1, 'delivered', [('opened', ts(8, 15, 40)), ('delivered', ts(13, 11, 5))], confirmBy=ts(20, 11, 5)),
+        order('i01', 1, 'delivered', [('opened', ts(8, 15, 40)), ('delivered', ts(13, 11, 5))], confirmBy=SOON),
         order('i13', 2, 'opened', [('opened', ts(15, 9, 20))], deliverBy='2027-01-05T09:20:00Z'),
         order('i13', 1, 'closed', [('opened', ts(1, 18, 30)), ('delivered', ts(12, 16, 0)), ('confirmed', ts(14, 9, 20)), ('closed', ts(14, 9, 20))], outcome='released', refundBps=0),
         order('i17', 1, 'opened', [('opened', ts(16, 20, 41))], deliverBy=ts(22, 20, 41)),

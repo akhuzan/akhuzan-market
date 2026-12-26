@@ -366,6 +366,7 @@
         el('div', {}, el('dt', {}, S.settle), el('dd', { class: 'settle' })),
         el('div', {}, el('dt', {}, S.depK), el('dd', { class: 'dep' }))),
       sameTiers(it) ? el('div', { class: 'first' }, el('h3', {}, S.tiers), tiersView(ph0, lp(0))) : null,
+      el('div', { class: 'first', id: 'claimbox' }, el('h3', {}, S.fd.t), A.gd.claimFacts(Lg.amount || ph0.amount, ph0.tiers)),
       noteText ? el('div', { class: 'first' }, el('h3', {}, S.ownT), el('p', { class: 'excerpt' }, noteText), el('a', { class: 'more', href: '#delivery' }, S.fullText, icon('right', 14))) : null,
       el('a', { class: 'more', href: '#terms' }, S.viewTerms, icon('right', 14)),
       el('div', { class: 'seller' }, el('a', { class: 'sl', href: 'shop.html?s=' + s.address }, avatarOf(sp), el('div', { class: 'meta' }, el('b', {}, sp.nickname), el('div', {}, [sp.city, S.completedV(s.completed), S.disputes(s.disputes.length)].filter(Boolean).join(' · ')))),
@@ -495,7 +496,7 @@
       $('#dephint', info).hidden = full || shut || !!V.need || V.refused || depOf(Lg) !== false;
       dep.textContent = ok == null ? '—' : ok ? S.depEnough : S.depLack; dep.classList.toggle('warn', ok === false);
       $('.payslot', info).replaceWith(el('span', { class: 'payslot' }, payBtn()));
-      $('.chainbody', lower).replaceChildren(chainBody()); paintNote();
+      $('.chainbody', lower).replaceChildren(chainBody()); paintNote(); $('#claimbox .claimfacts', info).replaceWith(A.gd.claimFacts(Lg.amount || ph0.amount, ph0.tiers));
       verifyOut.hidden = true;
       const bb = $('#buybar'); if (bb) bb.replaceChildren(...[favBtn(), askBtn('pk lg icon-only'), isIOS || !canPay() ? null : A.promptKey(buyPrompt, true), payBtn()].filter(Boolean));
     };

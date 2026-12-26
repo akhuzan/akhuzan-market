@@ -181,6 +181,23 @@
     if (!line.dataset.at) line.dataset.at = o.order;
     return line.dataset.at === o.order ? line : null;
   }
+  /* 已交付、还没确认的单：先和卖家协商退多少，谈不拢再申请退款。要押的钱、谁出、还剩多久都写在这里 */
+  async function openClaim(o, now, conv, item) {
+    const D = S.fd; let l = []; try { l = await A.gd.ladderOf(o); } catch (e) { }
+    if (!l.length && item) l = item.phases[(o.stage || 1) - 1].tiers;
+    const steps = [...new Set((l.length ? l.map(t => t.buyerBps) : [3000, 5000, 10000]).filter(b => b > 0))].sort((a, z) => a - z); let pick = steps[0];
+    const seg = el('div', { class: 'claimpick', role: 'radiogroup', 'aria-label': D.ask }), paint = () => seg.replaceChildren(...steps.map(b => el('button', { type: 'button', class: 'chip' + (b === pick ? ' on' : ''), role: 'radio', 'aria-checked': b === pick, onclick: () => { pick = b; paint(); } }, S.refundPct(b / 100)))); paint();
+    const say = () => A.needLogin(async () => {
+      let id = conv; if (!id) try { id = (await A.api('POST', '/conversations', { item: o.item })).id; } catch (e) { return toast(e.code === 'E_FORM' || e.code === 'E_FORBIDDEN' || e.code === 'E_NOT_FOUND' ? D.off : e.code === 'E_RATE' ? S.rate : S.netErr); }
+      A.draft.set('say', { id, text: D.say(short(o.order), L(o, 'title') || '', pick / 100) }); location.href = 'messages.html#c=' + id;
+    });
+    const past = o.confirmBy && Date.parse(o.confirmBy) <= now, can = conv || item && shopOf(sellerOf(o.seller) || { address: o.seller }).hasAccount;
+    const sh = sheetOf(D.k, el('div', { class: 'claimdoc' },
+      o.confirmBy ? el('p', { class: 'dl soon' }, icon('clock', 14), past ? D.past : D.clock(leftDur(Math.floor((Date.parse(o.confirmBy) - now) / 1000)))) : null,
+      el('section', {}, el('h4', {}, D.talk), can ? [el('p', { class: 'hint' }, D.ask), seg, el('p', {}, D.deal), el('button', { type: 'button', class: 'btn primary', id: 'claim-say', onclick: say }, D.go)] : el('p', {}, D.off)),
+      past ? null : el('section', {}, el('h4', {}, D.claim), A.gd.claimFacts(o.amount || String(Math.round(Number(o.price) * 1e6)), l, true),
+        el('div', { class: 'acts' }, isIOS ? null : el('a', { class: 'btn toeravon', id: 'claim-go', href: 'eravon://', onclick: e => { if (A.CAT.sample) { e.preventDefault(); toast(S.sampleOpen); } } }, S.toEravon), A.promptKey(() => { sh.close(); orderPrompt(o, ['dispute', 'show']); })))));
+  }
   function orderCard(o, now, openSet, redraw, more, all) {
     /* 代购的单（带会话对方的）与自有商品的单，进度各画各的 */
     const bought = more && more.o.kind !== 'own' && more.o.kind !== 'digital' ? more : null;
@@ -229,6 +246,7 @@
           o.events.length ? el('button', { type: 'button', class: 'btn sm ghost', 'aria-expanded': open_, onclick: () => { open_ ? openSet.delete(o.order) : openSet.add(o.order); redraw(); } }, open_ ? S.hide : S.timeline, icon(open_ ? 'upc' : 'down', 14)) : null,
           !opened && it && sp.hasAccount ? el('button', { type: 'button', class: 'btn sm', onclick: () => A.openAsk(it) }, S.ask) : null,
           opened && !isIOS ? el('span', { class: 'pkjoin' }, el('a', { class: 'btn sm toeravon', href: 'eravon://', onclick: e => { if (CAT.sample) { e.preventDefault(); toast(S.sampleOpen); } } }, S.toEravon), pkey) : null,
+          opened && o.status === 'delivered' ? el('button', { type: 'button', class: 'btn sm', 'data-claim': o.order, onclick: () => openClaim(o, now, more && more.o.conversation, it) }, S.fd.k) : null,
           canReview ? el('button', { type: 'button', class: 'btn sm', onclick: () => openReview(o, redraw.reload) }, S.writeReview) : null,
           bought && bought.o.kind === 'goods' && !bought.o.parcel && bought.o.steps.some(s => s.step === 'stored') && o.status !== 'closed' ? el('a', { class: 'btn sm primary', href: 'parcels.html' }, A.bu.T.goPack) : null,
           bought && bought.o.kind !== 'freight' ? el('button', { type: 'button', class: 'btn sm', 'data-again': o.order, onclick: () => A.bu.buyAgain(bought.o) }, A.bu.T.again) : null,
@@ -921,7 +939,7 @@
         q.delivery ? Q(A.gd.T.note, el('button', { type: 'button', class: 'linkbtn', 'data-terms': q.termsHash || '', onclick: () => sheetOf(A.gd.T.note, el('pre', { class: 'gterms' }, q.delivery)) }, A.gd.T.full)) : null,
         sh && sh.stage === 'goods' ? el('p', { class: 'hint' }, U.freightPaid + (EN ? ' ' : '') + U.freeLate) : null,
         why ? el('p', { class: 'hint warn' }, why) : null, q.order || q.paid ? el('div', { class: 'acts' }, el('span', { class: 'tag ok' }, icon('check', 13), q.order ? U.paid : S.stLine.pending), el('a', { class: 'btn sm', href: mineAs === 'buyer' ? 'orders.html' : 'seller-orders.html' }, U.seeOrder)) : null,
-        pay ? el('div', { class: 'acts' }, pay) : null, pay ? A.bu.ethNote() : null);
+        pay ? el('div', { class: 'acts' }, pay) : null, pay ? A.bu.ethNote() : null, pay ? el('p', { class: 'hint' }, el('button', { type: 'button', class: 'linkbtn', 'data-claim': '', onclick: async () => { let l = []; try { l = await A.gd.ladderOf(q); } catch (e) { } sheetOf(S.fd.t, A.gd.claimFacts(q.amount, l)); } }, S.fd.t)) : null);
     }
     let quoteWatch = null, depTimer = null;
     /* 单独报价：选规格、件数、总价与收货地，发到会话里，再生成一份只给这位买家的商品包 */
@@ -1000,6 +1018,8 @@
       ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
       ta.addEventListener('input', () => { ta.style.height = ''; ta.style.height = Math.min(140, ta.scrollHeight) + 'px'; });
       const attach = A.tr.composer(peerLang, ta);
+      /* 从订单的「退款与协商」过来的：替买家起个头，由他补完再发 */
+      const said = A.draft.get('say'); if (said && said.id === id) { A.draft.del('say'); ta.value = said.text; requestAnimationFrame(() => { ta.dispatchEvent(new Event('input')); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }); }
       const lastPeer = () => [...thread.messages].reverse().find(m => m.from !== acct.address);
       /* 每两秒看一次这些请求与报价在链上有没有新的一条 */
       {
