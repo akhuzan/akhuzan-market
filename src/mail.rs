@@ -433,7 +433,10 @@ fn code_letter(code: &str, lang: &'static str, to: &str) -> Letter {
         to: to.to_string(),
         lang,
         subject: w.code_subject.to_string(),
-        lines: vec![w.code.to_string(), format!("{} {}", w.code_life, w.code_not_you)],
+        lines: vec![
+            w.code.to_string(),
+            format!("{}{}{}", w.code_life, if lang == "zh" { "" } else { " " }, w.code_not_you),
+        ],
         big: Some(code.to_string()),
         go: None,
         off: None,

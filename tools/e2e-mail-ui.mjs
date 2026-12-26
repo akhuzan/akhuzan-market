@@ -31,8 +31,9 @@ try {
   await A.set({ '#ml-addr': 'someone@mail.example' }); await A.press('.sheet .btn', '发送验证码'); await A.until('填验证码', `!!document.querySelector('#ml-code')`); await A.has('.sheet .hint', 'someone@mail.example'); await A.until('只剩一张弹窗', `document.querySelectorAll('.mask').length === 1`);
   const c = await letter('验证码', 0), num = /^\d{6}$/m.exec(c.text)[0]; ok(c.to === 'someone@mail.example' && c.subject === '圣山市场邮箱验证码' && c.html.includes(num), '验证码发到了这个邮箱');
   await A.shot('ml3-code'); await A.shot('ml3-code', 375, 812);
-  await A.set({ '#ml-code': num === '000000' ? '111111' : '000000' }); await A.press('.sheet .btn', '确认绑定'); await A.has('.sheet .err.on', '验证码不正确');
-  await A.set({ '#ml-code': num }); await A.press('.sheet .btn', '确认绑定'); await A.has('#nt-mail', 'so•••@mail.example'); await A.has('#nt-mail-btn', '解除绑定'); await A.shot('ml4-bound');
+  await A.press('.sheet .btn', '确认绑定'); await A.has('.sheet .err.on', '验证码不正确'); await A.set({ '#ml-code': num === '000000' ? '111111' : '000000' }); await A.until('不对的清空重填', `document.querySelector('#ml-code').value === '' && !!document.querySelector('.sheet .err.on')`);
+  await A.set({ '#ml-code': '12a3' }); ok(await A.ev(`[...document.querySelectorAll('.otp i')].map(i => i.textContent).join('|') === '1|2|3|||'`), '只留数字，逐格显示'); await A.shot('ml3-typing'); await A.shot('ml3-typing', 344, 780);
+  await A.ev(`(() => { const d = new DataTransfer(); d.setData('text', '验证码 ${num.slice(0, 3)} ${num.slice(3)}'); document.querySelector('#ml-code').dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); })()`); await A.has('#nt-mail', 'so•••@mail.example'); await A.has('#nt-mail-btn', '解除绑定'); await A.shot('ml4-bound');
   await A.click('#nt-test'); const t = await letter('测试通知', 1); ok(t.subject === '通知已开启' && t.text.includes('/me.html#notify'), '测试通知走邮箱');
 
   step('联系客服：页脚与「我的」都进得来；站内一问一答，回复有信通知');

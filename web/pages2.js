@@ -386,6 +386,18 @@
   const pushSave = async sub => { const j = sub.toJSON(); return A.api('POST', '/me/push', { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, lang: LANG }); };
   /* 至少开了一种通知 */
   const notified = st => st.push.devices > 0 || !!(st.app && st.app.devices > 0) || !!(st.telegram && st.telegram.linked) || !!(st.email && st.email.address);
+  /* 验证码：看着是六个方格，底下是一个输入框，所以整段粘贴、手机自动填入与退格都照常。填满即 done */
+  function codeBoxes(id, label, done) {
+    const cells = Array.from({ length: 6 }, () => el('i', {})), input = el('input', { id, type: 'text', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 6, 'aria-label': label });
+    const paint = () => { const v = input.value; cells.forEach((c, i) => { c.textContent = v[i] || ''; c.className = i === Math.min(v.length, 5) ? 'at' : ''; }); };
+    const end = () => input.setSelectionRange(input.value.length, input.value.length);
+    /* 粘贴来的可能带空格或整句话：只留数字。maxlength 会先截断，所以粘贴自己接 */
+    input.addEventListener('paste', e => { e.preventDefault(); input.value = (e.clipboardData.getData('text').match(/\d/g) || []).join('').slice(0, 6); input.dispatchEvent(new Event('input')); });
+    input.addEventListener('input', () => { input.value = input.value.replace(/\D/g, '').slice(0, 6); paint(); if (input.value.length === 6) done(); });
+    for (const k of ['focus', 'click', 'keyup']) input.addEventListener(k, end);
+    paint();
+    return { el: el('div', { class: 'otp', dir: 'ltr' }, cells, input), input, clear: () => { input.value = ''; paint(); input.focus(); } };
+  }
   async function notifyBox(host) {
     const N = S.nt, row = (k, ...v) => el('div', { class: 'row' }, el('span', { class: 'k' }, k), el('span', { class: 'v' }, ...v));
     let st; try { st = await A.api('GET', '/me/notify'); } catch (e) { host.replaceChildren(el('p', { class: 'note' }, S.netErr)); return; }
@@ -425,14 +437,14 @@
         catch (x) { fail(e, x.code === 'E_FORM' ? M.eTake : x.code === 'E_RATE' ? M.eDay : M.eSend); return false; }
       };
       const second = () => {
-        const code = el('input', { class: 'inp', id: 'ml-code', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 6, placeholder: '000000', dir: 'ltr' }), e2 = errBox();
-        const again = el('button', { type: 'button', class: 'linkbtn', id: 'ml-again', onclick: async () => { again.disabled = true; if (await ask(e2)) { code.value = ''; code.focus(); toast(N.testSent); } again.disabled = false; } }, M.again);
+        const { el: boxes, input: code, clear } = codeBoxes('ml-code', M.code, () => ok.click()), e2 = errBox(); code.addEventListener('input', () => { if (code.value.length < 6) e2.classList.remove('on'); });
+        const again = el('button', { type: 'button', class: 'linkbtn', id: 'ml-again', onclick: async () => { again.disabled = true; if (await ask(e2)) { clear(); toast(N.testSent); } again.disabled = false; } }, M.again);
         const ok = step(M.ok, code, async () => {
-          e2.classList.remove('on');
+          e2.classList.remove('on'); if (code.value.length < 6) { code.focus(); return fail(e2, M.eCode); }
           try { st.email.address = (await A.api('POST', '/me/email/confirm', { code: code.value.trim() })).address; sh2.close(); toast(M.done); draw(); }
-          catch (x) { fail(e2, x.code === 'E_FORM' ? M.eCode : x.code === 'E_NOT_FOUND' ? M.eOld : x.code === 'E_RATE' ? S.rate : S.netErr); }
+          catch (x) { clear(); fail(e2, x.code === 'E_FORM' ? M.eCode : x.code === 'E_NOT_FOUND' ? M.eOld : x.code === 'E_RATE' ? S.rate : S.netErr); }
         });
-        sh.close(); const sh2 = sheetOf(M.t, el('div', { class: 'form' }, el('p', { class: 'hint' }, M.sent(mail.value.trim())), field('ml-code', M.code, code, e2), again), ok); code.focus();
+        sh.close(); const sh2 = sheetOf(M.t, el('div', { class: 'otpform' }, el('p', { class: 'hint' }, M.sent(mail.value.trim())), boxes, e2, again), ok); code.focus();
       };
       const sh = sheetOf(M.t, field('ml-addr', M.addr, mail, e1, el('p', { class: 'hint' }, M.only)), step(M.send, mail, async () => { if (await ask(e1)) second(); }));
       mail.focus();
