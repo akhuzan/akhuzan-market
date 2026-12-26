@@ -51,9 +51,9 @@ try {
   const p = await tab(); await p.go('/');
   const E = await p.ev(`AMKeys.generate().then(k => ({ priv: k.priv, address: k.address }))`);
   // 照 Eravon 的做法：读登录链接，签名，在另一个标签页打开回跳地址
-  const eravon = async (from, ready) => { const link = await from.until('Eravon 链接', `document.querySelector('#lg-open')?.href`), q = new URLSearchParams(link.split('?')[1]), back = Buffer.from(q.get('back'), 'base64url').toString();
-    const said = `eravon.login/1\nsite:localhost\naddress:${E.address}\nnonce:${q.get('n')}\nexpires:${q.get('x')}\nback:${createHash('sha256').update(back).digest('hex')}`, sig = await from.ev(`AMKeys.signPersonal(${J(E.priv)}, ${J(said)})`), t = await tab(from.ctx);
-    await t.go(`${back}&eravon_proof=${sig}&eravon_address=${E.address}&eravon_seat=buyer`, ready); return t; };
+  const eravon = async (from, ready, who = E, at = '#lg-open') => { const link = await from.until('Eravon 链接', `document.querySelector('${at}')?.href`), q = new URLSearchParams(link.split('?')[1]), back = Buffer.from(q.get('back'), 'base64url').toString();
+    const said = `eravon.login/1\nsite:localhost\naddress:${who.address}\nnonce:${q.get('n')}\nexpires:${q.get('x')}\nback:${createHash('sha256').update(back).digest('hex')}`, sig = await from.ev(`AMKeys.signPersonal(${J(who.priv)}, ${J(said)})`), t = await tab(from.ctx);
+    await t.go(`${back}&eravon_proof=${sig}&eravon_address=${who.address}&eravon_seat=buyer`, ready); return t; };
   const login = async t => { await t.fresh(); await t.ev(`AM.openLogin()`); await t.until('登录框', `!!document.querySelector('.sheet .form input')`); }, FORM = `!!document.querySelector('#pw-form')`, title = t => t.text('.mask:last-of-type .sheet header b');
   const byPass = async (t, u, w) => { await login(t); await t.fill([u, w]); await t.ev(`[...document.querySelectorAll('.sheet .btn.primary')].at(-1).click()`); };
 
@@ -98,6 +98,13 @@ try {
   await login(w); await w.click('#lg-wallet'); await w.until('钱包登录后问', FORM); await w.ev(`document.querySelector('.sheet header .x').click()`); await w.until('用叉离开也已登录', `!document.querySelector('.mask.on') && !!window.AM`); ok((await w.me()).askPassword === true, '没答，下次再问');
   await w.ev('AM.logout()'); await w.go('/'); await login(w); await w.click('#lg-wallet'); await w.until('又问', FORM); await w.click('#pw-skip'); await w.until('收起', `!document.querySelector('.mask.on') && !!window.AM`); ok((await w.me()).askPassword === false, '记住了');
   await w.ev('AM.logout()'); await w.go('/'); await login(w); await w.click('#lg-wallet'); for (let i = 0; i < 50 && !(await w.me()); i++) await sleep(100); await w.until('直接登录', `!document.querySelector('.mask.on') && !!window.AM`); ok((await w.me()) && !await w.ev(FORM), '不再问');
+
+  step('绑定新地址：不替他预选旧的；选到绑过的写明没有新增，选新的才算');
+  const fresh = await p.ev(`AMKeys.generate()`);
+  await p.go('/me.html#security', `!!document.querySelector('#linked-add')`); const n0 = await p.ev(`document.querySelectorAll('#linked .addr').length`); await p.click('#linked-add'); await p.until('选项', `!!document.querySelector('#bind-eravon')`); await p.click('#bind-eravon');
+  ok(!/[?&]a=/.test(await p.until('链接', `document.querySelector('#bind-open')?.getAttribute('href')`)), '链接不点名上次的地址');
+  const b1 = await eravon(p, `!!document.querySelector('#signin h1')`, E, '#bind-open'); await p.until('原页写明没有新增', `document.querySelector('#bind .err.on')?.textContent.includes('本次未新增地址')`, 20); ok(await p.ev(`!!document.querySelector('#bind-eravon')`), '回到选择，可以再来'); await p.shot('bind-again'); await b1.close?.();
+  await p.click('#bind-eravon'); const b2 = await eravon(p, `!!document.querySelector('#signin h1')`, fresh, '#bind-open'); await p.until('多了一个', `!document.querySelector('.mask.on') && document.querySelectorAll('#linked .addr').length === ${n0 + 1}`, 20); ok(true, '新地址绑好'); await b2.close?.();
 
   step('英文');
   await p.go('/en/me.html#security', `!!document.querySelector('#pw-set')`); await p.click('#pw-set'); await p.until('表单', FORM); ok(await title(p) === 'Set a user name and password', '标题'); await p.shot('en'); await p.shot('en', 320, 640);

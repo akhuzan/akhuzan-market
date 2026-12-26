@@ -1750,7 +1750,7 @@
     const load = async () => { if (!acct) { mine = null; return; } try { mine = (await A.api('GET', '/me/promoter')).promoter; } catch (e) { /* 读不到时留着上一次的 */ } };
     const failReg = e => toast(e.code === 'E_FORM' ? (mine && mine.declarations.length ? F.eFixed : F.eTaken) : e.code === 'E_RATE' ? S.rate : S.netErr);
     const register = async (a, said) => { try { mine = (await A.api('PUT', '/me/promoter', { address: a })).promoter; toast(said); } catch (e) { failReg(e); } acct = A.session.account || acct; draw(); };
-    const bind = () => A.openBind(a => register(a, F.registered));
+    const bind = () => A.openBind(a => register(a, F.registered), true);
     const big = (id, text, onclick, ic) => el('button', { type: 'button', class: 'btn primary', id, onclick }, ic ? icon(ic, 19) : null, el('span', {}, text));
     const shut = (text, b) => el('div', { class: 'lk' }, el('div', { class: 'u off' }, icon('lock', 18), el('span', {}, text)), b);
     const nums = m => [
@@ -1773,7 +1773,7 @@
       } }, F.withdraw);
       const sh = sheetOf(F.addr, el('div', { class: 'login', id: 'rf-change' }, A.ownAddrs(acct).map(a => el('button', { type: 'button', class: 'opt', 'aria-pressed': String(a === mine.address), onclick: () => { sh.close(); if (a !== mine.address) register(a, F.changed); } },
         el('span', { class: 'mono', title: a }, short(a)), a === mine.address ? icon('check', 16) : null)),
-      el('button', { type: 'button', class: 'opt', id: 'rf-other', onclick: () => { sh.close(); A.openBind(a => register(a, F.changed)); } }, el('span', {}, F.other), icon('right', 16)),
+      el('button', { type: 'button', class: 'opt', id: 'rf-other', onclick: () => { sh.close(); A.openBind(a => register(a, F.changed), true); } }, el('span', {}, F.other), icon('right', 16)),
       el('div', { class: 'acts' }, wd, el('span', {}))));
     }
     function draw() {
@@ -1859,7 +1859,7 @@
         const r = await A.eravonFinish(nonce, address, signature, qs.get('eravon_seat'));
         history.replaceState(null, '', location.pathname); /* 签名不留在地址栏里 */
         if (await A.handTo('sign:' + nonce)) return A.closeTab(() => box.replaceChildren(tabDone()));
-        if (r.bound) { show(true, S.bd.done, S.bd.doneSub, el('a', { class: 'btn primary', href: r.to }, S.goOn)); who.replaceChildren(crow(S.bd.addr, r.bound, { copy: r.bound })); who.hidden = false; return; }
+        if (r.bound) { show(!r.had, r.had ? S.bd.hadT : S.bd.done, r.had ? S.bd.had : S.bd.doneSub, el('a', { class: 'btn primary', href: r.to }, S.goOn)); who.replaceChildren(crow(S.bd.addr, r.bound, { copy: r.bound })); who.hidden = false; return; }
         signed(r.acct, r.to);
         if (r.reset || r.acct.askPassword) A.openPassword(r.acct, r.reset, () => { });
       } catch (e) {

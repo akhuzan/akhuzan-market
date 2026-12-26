@@ -150,7 +150,7 @@
         pays: v => `支付货款 ${v}`, gets: v => `收到货款 ${v}`, back: v => `收回货款 ${v}`, noCost: '不承担费用', costP: v => `承担待命费 ${v}`, costL: v => `承担诉讼费 ${v}`, costPL: v => `承担待命费与诉讼费 ${v}`, getP: v => `收到待命费 ${v}`, getPL: v => `收到待命费与诉讼费 ${v}`,
         gas: '链上手续费', gasV: '由所在链收取。发布、开案与提交交付由卖家支付，付款与确认收货由买家支付。',
         ref: '推广与中间人', refV: '推广分成、中间人分成与行会会费均出自判官的收入，不向买卖双方另行收取。', refGo: '帮助推广' },
-      bd: { t: '绑定地址', evHint: '买家或卖家身份均可', wallet: '外部钱包', waitT: '请在 Eravon 中确认', wait: '选择买家或卖家身份并点「登录」。完成后本页自动继续。不花费 Gas。', note: '绑定后，该地址也可登录本账号。', add: '绑定', done: '已绑定', addr: '绑定的地址', doneSub: '可关闭本页，回到原来的页面。' },
+      bd: { t: '绑定地址', evHint: '买家或卖家身份均可', wallet: '外部钱包', waitT: '请在 Eravon 中确认', wait: '选择买家或卖家身份并点「登录」。完成后本页自动继续。不花费 Gas。', note: '绑定后，该地址也可登录本账号。', add: '绑定', done: '已绑定', addr: '绑定的地址', doneSub: '可关闭本页，回到原来的页面。', hadT: '该地址此前已绑定', had: '该地址此前已绑定到本账号，本次未新增地址。请重试，并选择要绑定的新地址。' },
       rf: { t: '帮助推广', lede: '把卖家或代购介绍到圣山市场。开站期活动：经你的推广链接注册的卖家，自首次上架起 6 个月内每成交一单，圣山契约行会从市场仲裁中所得的收入里，向你分成 30%。',
         share: '分成比例', shareV: '卖家首次上架后 6 个月内 30%', term: '开站期活动', termV: '比例与期限如有调整，在本页公布，只适用于此后上架的卖家；已上架的照原来的分成', from: '分成来源', fromV: '判官的待命费与诉讼费，不向买卖双方另行收取',
         how: '结算方式', howV: '行会在链上发布分成声明，由合约自动分账',
@@ -389,7 +389,7 @@
         pays: v => `pays the price, ${v}`, gets: v => `receives the price, ${v}`, back: v => `gets the price back, ${v}`, noCost: 'bears no fee', costP: v => `bears the standby fee, ${v}`, costL: v => `bears the litigation fee, ${v}`, costPL: v => `bears both fees, ${v}`, getP: v => `receives the standby fee, ${v}`, getPL: v => `receives both fees, ${v}`,
         gas: 'Chain fees', gasV: 'Charged by the chain. The seller pays to publish, open and submit delivery; the buyer pays to pay and confirm receipt.',
         ref: 'Promotion and referrers', refV: 'Promotion shares, referrer shares and guild dues all come out of the judge’s income and cost buyers and sellers nothing more.', refGo: 'Help promote' },
-      bd: { t: 'Link an address', evHint: 'A buyer or seller identity', wallet: 'External wallet', waitT: 'Confirm in Eravon', wait: 'Choose a buyer or seller identity and press “Sign in”. This page then goes on by itself. It costs no gas.', note: 'Once linked, the address can also sign in to this account.', add: 'Link', done: 'Linked', addr: 'Linked address', doneSub: 'You can close this page and go back to the other one.' },
+      bd: { t: 'Link an address', evHint: 'A buyer or seller identity', wallet: 'External wallet', waitT: 'Confirm in Eravon', wait: 'Choose a buyer or seller identity and press “Sign in”. This page then goes on by itself. It costs no gas.', note: 'Once linked, the address can also sign in to this account.', add: 'Link', done: 'Linked', addr: 'Linked address', doneSub: 'You can close this page and go back to the other one.', hadT: 'Already linked', had: 'This address was already linked to this account, so nothing was added. Please try again and choose the new address.' },
       rf: { t: 'Help promote', lede: 'Bring sellers and buying agents to Akhuzan Market. Launch offer: for 6 months from a seller’s first listing, The Akhuzan Covenant Guild shares with you 30% of what it earns from market arbitration on every order of a seller who signed up through your link.',
         share: 'Share', shareV: '30% for 6 months after the seller’s first listing', term: 'Launch offer', termV: 'Any change to the share or the period is announced here and applies only to sellers who list after it; sellers already listed keep theirs', from: 'Paid from', fromV: 'The judge’s standby and litigation fees, at no extra cost to buyers or sellers',
         how: 'Settlement', howV: 'The guild posts a share declaration on chain and a contract divides the money',
@@ -1444,7 +1444,7 @@
   const eLogins = () => { const all = store.get('elogin', {}), now = Date.now(); return Object.fromEntries(Object.entries(all).filter(([, e]) => e && e.x > now).slice(-4)); };
   async function eravonLogin(bind, reset) {
     const K = window.AMKeys, secret = K.hex(crypto.getRandomValues(new Uint8Array(32)));
-    const challenge = K.hex(new Uint8Array(await crypto.subtle.digest('SHA-256', K.unhex(secret)))), last = store.get('eaddr', '');
+    const challenge = K.hex(new Uint8Array(await crypto.subtle.digest('SHA-256', K.unhex(secret)))), last = bind ? '' : store.get('eaddr', ''); /* 绑定是要添一个新的：不替他预选上次那个 */
     const r = await api('POST', '/auth/eravon/link', Object.assign({ challenge, lang: LANG }, isAddr(last) ? { address: last } : {}));
     store.set('elogin', Object.assign(eLogins(), { [r.nonce]: { s: secret, x: Date.parse(r.expiresAt), to: location.href, bind, reset } }));
     return r;
@@ -1454,20 +1454,20 @@
     if (!mine) throw new ApiError('E_OTHER', 0);
     const drop = () => { delete all[nonce]; store.set('elogin', all); };
     const a = address.toLowerCase(), body = { nonce, secret: mine.s, address, signature };
-    let acct;
+    let acct, had = false;
     try {
       /* 发起时登录着的账号要绑定这个身份：绑进去，不换登录 */
       if (mine.bind) {
         const now = await me(); if (!now || now.address !== mine.bind) throw new ApiError('E_OTHER', 0);
-        await api('POST', '/proofs/eravon', body); acct = await me(true);
+        had = ownAddrs(now).includes(a); await api('POST', '/proofs/eravon', body); acct = await me(true);
       } else acct = took(await api('POST', '/auth/eravon', body));
     } catch (e) { if (['E_NOT_FOUND', 'E_FORBIDDEN', 'E_TAKEN'].includes(e.code)) drop(); throw e; }
-    store.set('eaddr', a);
+    store.set('eaddr', a); if (mine.bind) store.set('ebind', { n: nonce, a, had });
     if (seat === 'buyer' && !store.get('buyers', []).some(x => x.toLowerCase() === a)) store.set('buyers', store.get('buyers', []).concat(a));
     if (seat === 'seller') store.set('eseller', { account: acct.address, address: a });
     if (!mine.bind) await syncRecords(true);
     drop();
-    return { acct, to: mine.to, bound: mine.bind ? a : null, reset: !!mine.reset };
+    return { acct, to: mine.to, bound: mine.bind ? a : null, had, reset: !!mine.reset };
   }
   /* 登录框与「安全」共用的几格 */
   const field = (label, attrs) => { const i = el('input', Object.assign({ class: 'inp', spellcheck: 'false', autocapitalize: 'off' }, attrs)); return [el('label', {}, label, i), i]; };
@@ -1602,12 +1602,13 @@
   /* 归本账号的地址：登录用的钱包或 Eravon 身份，加上绑定过的。本站页面造的钥（用户名账号）不算 */
   const ownAddrs = a => a ? (a.made ? [] : [a.address]).concat(a.proven || []) : [];
   /* 绑定一个地址：在 Eravon 里选一个身份，或用浏览器钱包签名。then(地址) */
-  async function openBind(then) {
+  /* any：选到本来就绑着的地址也行（登记推广收款地址用）；别处要的是新添一个，选到旧的就写明并让他重选 */
+  async function openBind(then, any) {
     if (!CAT) try { CONF = Object.assign({}, CONF, await api('GET', '/config')); } catch (e) { }
-    const acct = await me(); if (!acct) return openLogin(() => openBind(then));
+    const acct = await me(); if (!acct) return openLogin(() => openBind(then, any));
     const G = S.lg, B = S.bd, body = el('div', { class: 'login', id: 'bind' }), err = el('div', { class: 'err' });
     const fail = e => { err.textContent = e.userMsg || (e.code === 'E_TAKEN' ? S.prove.taken : e.code === 'E_RATE' ? S.rate : e.code === 'E_FORBIDDEN' ? S.sigErr : S.netErr); err.classList.add('on'); };
-    const done = a => { sh.close(); toast(B.done); then(a); };
+    const done = (a, had) => { if (had && !any) { pick(); return fail({ userMsg: B.had }); } sh.close(); toast(B.done); then(a); };
     const put = (...kids) => { err.classList.remove('on'); body.replaceChildren(...kids.filter(Boolean), err); };
     const opt = (id, k, hint, off, f) => el('button', { type: 'button', class: 'opt', id, disabled: off, onclick: f }, el('span', {}, el('b', {}, k), el('small', {}, hint)), off ? null : icon('right', 16));
     async function byWallet(ev) {
@@ -1616,13 +1617,14 @@
       try {
         let accts; try { accts = await window.ethereum.request({ method: 'eth_requestAccounts' }); } catch (e) { throw { userMsg: S.walletDenied }; }
         const a = accts[0].toLowerCase();
-        if (!ownAddrs(acct).includes(a)) {
+        const had = ownAddrs(acct).includes(a); if (!had) {
           const q = await api('POST', '/proofs/wallet', { address: a });
           await new Promise(r => setTimeout(r, 500));
           let signature; try { signature = await window.ethereum.request({ method: 'personal_sign', params: ['0x' + [...new TextEncoder().encode(q.message)].map(x => x.toString(16).padStart(2, '0')).join(''), a] }); } catch (e) { throw { userMsg: S.walletDenied }; }
           await api('POST', '/proofs', { nonce: q.nonce, signature }); await me(true);
         }
-        return done(a);
+        if (had && !any) { tip.textContent = G.walletHint; tip.classList.remove('on'); }
+        return done(a, had);
       } catch (e) { fail(e); }
       b.disabled = false; tip.textContent = G.walletHint; tip.classList.remove('on');
     }
@@ -1634,8 +1636,8 @@
       const look = async () => {
         if (!sh.mask.isConnected || !go.isConnected) return stop();
         if (eLogins()[r.nonce]) return;
-        const a = store.get('eaddr', ''), now = await me(true);
-        if (go.isConnected && ownAddrs(now).includes(a)) { stop(); gone = true; done(a); }
+        const w = store.get('ebind', null), a = w && w.n === r.nonce ? w.a : '', now = await me(true);
+        if (go.isConnected && ownAddrs(now).includes(a)) { stop(); gone = true; done(a, w.had); }
       };
       let gone = false; waitFor('sign:' + r.nonce, () => look(), () => gone || (sh.mask.isConnected && go.isConnected));
       window.addEventListener('storage', look); document.addEventListener('visibilitychange', look);
