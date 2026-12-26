@@ -431,6 +431,19 @@ pub struct Snapshot {
     pub referrers: Vec<crate::config::Referrer>,
 }
 
+impl Snapshot {
+    /// The account a seller key names in the newest of its postings that name one, on sale or
+    /// not: the half of a shop that only the key's owner can write.
+    pub fn named_by(&self, seller: &str) -> Option<&str> {
+        self.records
+            .iter()
+            .filter(|r| r.l.seller == seller)
+            .filter_map(|r| Some((&r.l, r.block.as_ref()?.account.as_deref()?)))
+            .max_by(|(a, _), (b, _)| newer(a, b))
+            .map(|(_, account)| account)
+    }
+}
+
 /// `a` is newer than `b` among versions of one item (spec §3.3): later posting time; at the
 /// same time the smaller chain id; on one chain the later log.
 fn newer(a: &Listing, b: &Listing) -> Ordering {

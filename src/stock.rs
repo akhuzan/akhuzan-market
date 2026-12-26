@@ -133,10 +133,11 @@ async fn set(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): Jso
     };
     let (account, item, now) = (auth.address.clone(), key, db::now());
     let left = req.left;
+    let named = snap.named_by(&seller).map(str::to_string);
     app.store
         .write(move |c| {
             // Only the account that this seller key and it name each other may speak for it.
-            if !crate::accounts::bound(c, &account, &seller)? {
+            if !crate::accounts::speaks_for(c, named.as_deref(), &account, &seller)? {
                 return Err(ApiError::forbidden("this item is not sold by a seller address your account has linked"));
             }
             match left {

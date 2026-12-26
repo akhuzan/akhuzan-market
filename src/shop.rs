@@ -128,8 +128,12 @@ async fn item(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): Path<St
     };
     let none = || ApiError::not_found("no such item of yours");
     let seller = snap.records.iter().find(|r| r.id == id).map(|r| r.l.seller.clone()).ok_or_else(none)?;
-    let me = auth.address.clone();
-    if !app.store.read(move |c| Ok::<_, ApiError>(crate::accounts::bound(c, &me, &seller)?)).await? {
+    let (me, named) = (auth.address.clone(), snap.named_by(&seller).map(str::to_string));
+    if !app
+        .store
+        .read(move |c| Ok::<_, ApiError>(crate::accounts::speaks_for(c, named.as_deref(), &me, &seller)?))
+        .await?
+    {
         return Err(none());
     }
     content(snap, &id).map(Json).ok_or_else(none)

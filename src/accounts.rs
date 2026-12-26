@@ -137,12 +137,20 @@ pub fn sellers_of(c: &Connection, account: &str) -> rusqlite::Result<Vec<String>
         .collect()
 }
 
-/// Whether the account names the seller key as its own: half of what makes the two a shop
-/// (the other half is the key naming the account in its listing on chain).
+/// Whether the account names the seller key as its own. Anyone may name any key: this is half
+/// of what makes the two a shop, and opens nothing by itself. Use it beside a posting of that
+/// key that names the account; to let an account act for a key, ask `speaks_for`.
 pub fn bound(c: &Connection, account: &str, seller: &str) -> rusqlite::Result<bool> {
     c.query_row("SELECT 1 FROM account_sellers WHERE account = ? AND seller = ?", [account, seller], |_| Ok(()))
         .optional()
         .map(|x| x.is_some())
+}
+
+/// Whether the account may act as the shop of this seller key: it names the key, and the key
+/// names it back on chain (`named`, from `Snapshot::named_by`), or is the very key it signed in
+/// with.
+pub fn speaks_for(c: &Connection, named: Option<&str>, account: &str, seller: &str) -> rusqlite::Result<bool> {
+    Ok((account == seller || named == Some(account)) && bound(c, account, seller)?)
 }
 
 /// Whether the account names the seller key, or did before it was unlinked.

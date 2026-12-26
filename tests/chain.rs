@@ -5243,7 +5243,7 @@ async fn stock_and_sold_out() {
     let (_b, b_url) = start_mock(BETA, true).await;
     let srv = start(&a_url, &b_url).await;
     let (account, token) = srv.sign_in(91).await;
-    let (_, stranger) = srv.sign_in(92).await;
+    let (nosy, stranger) = srv.sign_in(92).await;
     let seller = format!("0x{}", "9a".repeat(20));
     let pic = srv.upload(&token, 41).await["sha256"].as_str().unwrap().to_string();
     let block = |item: &str, limit: u64| format!("item {item}\ncategory home/tableware\naccount {account}\nlimit {limit}");
@@ -5296,6 +5296,24 @@ async fn stock_and_sold_out() {
         200
     );
     assert_eq!(put(&stranger, json!({"item": pot_id, "left": 5})).await.0, 403);
+    // Saying that somebody else's key is one's own takes no proof, and opens nothing: not the
+    // stock, not what the seller wrote, not word of the shop's orders.
+    let claim = srv.http.put(format!("{}/api/me/sellers/{seller}", srv.base)).bearer_auth(&stranger);
+    assert_eq!(claim.send().await.unwrap().status(), 200);
+    assert_eq!(put(&stranger, json!({"item": pot_id, "left": 99})).await.0, 403);
+    assert_eq!(srv.get_as(&format!("/api/me/items/{pot_id}"), &stranger).await.0, 404);
+    assert_eq!(srv.get_as(&format!("/api/me/items/{pot_id}"), &token).await.0, 200);
+    {
+        let c = rusqlite::Connection::open(srv.data().join("akhuzan-market.db")).unwrap();
+        c.busy_timeout(Duration::from_secs(10)).unwrap();
+        for (who, chat) in [(&account, 961), (&nosy, 962)] {
+            c.execute(
+                "INSERT INTO telegram_links (account, chat, lang, created_at) VALUES (?, ?, 'zh', 1)",
+                rusqlite::params![who, chat],
+            )
+            .unwrap();
+        }
+    }
     assert_eq!(put(&token, json!({"item": "nope", "left": 5})).await.0, 404);
     assert_eq!(put(&token, json!({"item": pot_id, "left": 100_001})).await.0, 400);
     let (st, v) = put(&token, json!({"item": pot_id, "left": 5})).await;
@@ -5382,6 +5400,15 @@ async fn stock_and_sold_out() {
     let codes = ls.as_array().unwrap().iter().find(|x| x["termsHash"] == slow.terms_hash.as_str()).unwrap()["review"]["codes"].clone();
     assert_eq!(codes, json!(["M-OPEN"]));
     assert_eq!(result_of(fine.terms_hash.clone()).await.as_deref(), Some("pending"));
+    // The shop heard of its orders; the one that only claimed its key did not.
+    let told = |who: &str| -> i64 {
+        let c = rusqlite::Connection::open(srv.data().join("akhuzan-market.db")).unwrap();
+        c.busy_timeout(Duration::from_secs(10)).unwrap();
+        c.query_row("SELECT COUNT(*) FROM notes WHERE account = ? AND kind LIKE 'order%'", [who], |r| r.get(0))
+            .unwrap()
+    };
+    wait("the shop told of an order", || async { told(&account) > 0 }).await;
+    assert_eq!(told(&nosy), 0);
 }
 
 /// Promotion: anyone registers as a promoter and gets a link; accounts that arrive by it keep
