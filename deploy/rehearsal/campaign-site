@@ -10,6 +10,9 @@
 #   campaign-site admin review list --status pending
 #                                                 the operator's commands, on this site's data
 #   campaign-site log [lines]                     the service's own log
+#   campaign-site referral list [all]             client notes waiting to be put on chain, or all
+#   campaign-site referral done <id> <tx>         one of them is on chain in this transaction
+#   campaign-site restart                         restart the service and wait until it answers
 set -eu
 [ "$(id -u)" -eq 0 ] || { echo "run as root" >&2; exit 1; }
 case "${0##*/}" in campaign-site) N= ;; campaign-site2) N=2 ;; campaign-site3) N=3 ;; *) echo "run it as campaign-site, campaign-site2 or campaign-site3" >&2; exit 1 ;; esac
@@ -18,6 +21,7 @@ CONF=/etc/$NAME/config.toml
 DATA=/var/lib/$NAME
 BIN=/usr/local/share/$NAME/akhuzan-market
 SITE=http://$(sed -n 's/^listen = "\(.*\)"$/\1/p' "$CONF")
+ADMIN=http://$(sed -n 's/^admin_listen = "\(.*\)"$/\1/p' "$CONF")
 set -a
 . /etc/$NAME/$NAME.env
 set +a
@@ -25,6 +29,14 @@ set +a
 api() { # method path [body]
   curl -sS -X "$1" -H "authorization: Bearer $AKHUZAN_CAMPAIGN_TOKEN" -H 'content-type: application/json' ${3:+--data "$3"} "$SITE$2"
   echo
+}
+
+admin_api() { # method path [body]: the operator's interface, on loopback only
+  why=0
+  curl -sS --fail-with-body -X "$1" -H "authorization: Bearer ${AKHUZAN_CAMPAIGN_ADMIN:?the operator interface is not set up: run install.sh}" -H 'content-type: application/json' ${3:+--data "$3"} "$ADMIN$2" || why=$?
+  echo
+  [ $why -ne 7 ] || echo "the operator interface does not answer; it opens with the next restart: ${0##*/} restart" >&2
+  return $why
 }
 
 ready() {
@@ -83,11 +95,28 @@ P
     shift
     exec setpriv --reuid=$NAME --regid=$NAME --clear-groups "$BIN" --config "$CONF" "$@"
     ;;
+  referral)
+    case "${2:-}" in
+      list)
+        case "${3:-queued}" in queued | done | failed | all) admin_api GET "/admin/referrals?status=${3:-queued}" ;; *) echo "queued, done, failed or all" >&2; exit 1 ;; esac
+        ;;
+      done)
+        echo "${3:-}" | grep -qE '^[1-9][0-9]*$' || { echo "id: a number from referral list" >&2; exit 1; }
+        echo "${4:-}" | grep -qiE '^0x[0-9a-f]{64}$' || { echo "tx: 0x and 64 hexadecimal digits" >&2; exit 1; }
+        admin_api POST "/admin/referrals/$3" "{\"tx\":\"$4\"}"
+        ;;
+      *) echo "referral list [all] or referral done <id> <tx>" >&2; exit 1 ;;
+    esac
+    ;;
+  restart)
+    systemctl restart $NAME
+    ready
+    ;;
   log)
     journalctl -u $NAME -n "${2:-60}" --no-pager
     ;;
   *)
-    sed -n '5,12p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '5,15p' "$0" | sed 's/^# \{0,1\}//'
     exit 1
     ;;
 esac
