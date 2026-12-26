@@ -1908,8 +1908,14 @@
     return `eravon://launch?e=${e}&back=${b64}${n}`;
   }
 
-  /* 安卓应用发起的登录、证明与付款，回跳却开在了浏览器里（系统没把网站链接交给应用）：给一枚回到应用的键，整条地址原样带过去 */
-  const appKey = () => isAndroid && !window.AkhuzanApp ? el('a', { class: 'btn primary', id: 'to-app', href: `intent://open${location.pathname}${location.search}#Intent;scheme=akhuzanmarket;package=xyz.akhuzanmarket.app;end` }, S.inApp) : null;
+  /* 安卓应用发起的登录、证明与付款，回跳却开在了浏览器里（系统没把网站链接交给应用）：给一枚回到应用的键，整条地址原样带过去。
+     应用发布之前（服务器没配证书指纹）不给：点了没有去处 */
+  const appKey = () => {
+    if (!isAndroid || window.AkhuzanApp) return null;
+    const a = el('a', { class: 'btn primary', id: 'to-app', hidden: !CONF.app, href: `intent://open${location.pathname}${location.search}#Intent;scheme=akhuzanmarket;package=xyz.akhuzanmarket.app;end` }, S.inApp);
+    if (CONF.app === undefined) api('GET', '/config').then(c => { CONF = Object.assign({}, CONF, c); a.hidden = !CONF.app; }, () => { });
+    return a;
+  };
 
   /* 圣山契约行会的网站，本站的六种语言它都有 */
   const GUILD_SITE = 'https://akhuzan.xyz/' + (LANG === 'zh' ? '' : LANG + '/');

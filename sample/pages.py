@@ -400,7 +400,7 @@ LEGAL = {
 <li><b>付款回执：</b>付款后，Eravon 的回执经本站转交卖家，供其开案。回执里有买家地址与退款地址，加密存放，只给收款的店铺；开案、撤单或过了开案期限即删除。</li>
 <li>收货地址不经本站：付款后在 Eravon 的案内消息里加密发给卖家。</li>
 <li>服务器不保存访问者的 IP 地址。本站经 Cloudflare 提供服务，Cloudflare 会处理连接信息。</li>
-<li>通知经第三方转交：浏览器推送经你的浏览器厂商的推送服务，内容加密，推送服务无法读取；Telegram 的通知经 Telegram 转交，Telegram 可见通知文字与页面地址。通知只说发生了什么、去哪里看，不带消息内容、金额与地址。安卓应用的通知由应用自己定时来取，不经第三方；服务器只存这台手机设备号的哈希与所用语言，关闭通知即删除。</li>
+<li>通知经第三方转交：浏览器推送经你的浏览器厂商的推送服务，内容加密，推送服务无法读取；Telegram 的通知经 Telegram 转交，Telegram 可见通知文字与页面地址。通知只说发生了什么、去哪里看，不带消息内容、金额与地址。</li>
 <li>订单、买卖双方的地址与金额在链上本来就是公开的。本站按地址展示订单，读的是公开数据。</li>
 <li>你可以在「我的 › 资料」里删除账号：资料、头像与登录状态随即从服务器删除，缓存里的头像至多再留一天；已经发出的咨询消息仍保留给对方。</li>
 </ul>
@@ -436,7 +436,7 @@ LEGAL = {
 <li><b>Payment receipts:</b> after you pay, the site passes Eravon’s receipt to the seller, who needs it to open the case. It holds the buyer address and the refund address; it is stored encrypted, shown only to the shop you paid, and deleted once the case opens, the order is cancelled or the time to open has passed.</li>
 <li>Delivery addresses never pass through this site: after paying, you send yours to the seller, encrypted, in Eravon’s case messages.</li>
 <li>The server does not store visitors’ IP addresses. The site is served through Cloudflare, which processes connection data.</li>
-<li>Notifications travel through third parties: browser push goes through your browser vendor’s push service, encrypted so that it cannot read them; Telegram notifications go through Telegram, which sees the one sentence and the page address. A notification says what happened and where to look, never what a message says, an amount or an address. The Android app fetches its notifications itself, with no third party; the server keeps only a hash of that phone’s device number and its language, deleted when you turn them off.</li>
+<li>Notifications travel through third parties: browser push goes through your browser vendor’s push service, encrypted so that it cannot read them; Telegram notifications go through Telegram, which sees the one sentence and the page address. A notification says what happened and where to look, never what a message says, an amount or an address.</li>
 <li>Orders, the parties’ addresses and amounts are public on chain. Showing orders by address reads public data.</li>
 <li>You can delete your account under “Me › Profile”: profile, picture and sign-in state are removed from the server at once, and caches let go of the picture within a day; enquiries you already sent remain with the other party.</li>
 </ul>
