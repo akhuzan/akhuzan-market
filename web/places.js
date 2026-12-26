@@ -211,7 +211,7 @@
   /* ---------- 安卓：装 Eravon 与付款的衔接 ----------
      点付款时先照常拉起应用。没装的手机上浏览器什么也不做，所以等一会儿：页面还在前台，就打开安装说明；
      装好回来，同一枚键接着付。安装包直接从 Eravon 的发布页下载，不必跳转 */
-  const APK = { v: '0.1.5.2', mb: 88, url: 'https://github.com/kaptonia/eravon/releases/download/v0.1.5.2/ERAVON-0.1.5.2-android-arm64.apk', sha: '2aa84911da4554753f4c24a7a411a0df25aaacfc2f225f310e0a1f48ebf67be6' };
+  const APK = { v: '0.1.6', mb: 92, url: 'https://github.com/kaptonia/eravon/releases/download/v0.1.6/ERAVON-0.1.6-android-arm64.apk', sha: 'df450bf4fec7f6c6d87c60e6d200157b198821eb3a970c62f0f42ad354f872b9' };
   const dlKey = cls => el('a', { class: 'btn ' + (cls || ''), href: APK.url, rel: 'noopener', 'data-apk': APK.v, onclick: () => toast(T.dling) }, icon('dl', 15), T.dl(APK.mb));
   function installSheet(href, failed) {
     if ($('.appsheet')) return;
