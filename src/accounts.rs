@@ -145,6 +145,13 @@ pub fn bound(c: &Connection, account: &str, seller: &str) -> rusqlite::Result<bo
         .map(|x| x.is_some())
 }
 
+/// Whether the account names the seller key, or did before it was unlinked.
+pub fn once_bound(c: &Connection, account: &str, seller: &str) -> rusqlite::Result<bool> {
+    c.query_row("SELECT 1 FROM account_keys WHERE account = ? AND seller = ?", [account, seller], |_| Ok(()))
+        .optional()
+        .map(|x| x.is_some())
+}
+
 /// Characters that reorder or hide the text around them when shown: bidirectional
 /// embeddings, overrides and isolates, and invisible separators. Shown beside an address or
 /// a price they can make one string read as another.
@@ -378,6 +385,7 @@ async fn delete_me(State(app): State<Arc<App>>, auth: Auth) -> ApiResult<Json<Va
             tx.execute("DELETE FROM accounts WHERE address = ?", [&address])?;
             tx.execute("DELETE FROM sessions WHERE address = ?", [&address])?;
             tx.execute("DELETE FROM account_sellers WHERE account = ?", [&address])?;
+            tx.execute("DELETE FROM account_keys WHERE account = ?", [&address])?;
             tx.execute("DELETE FROM account_buyers WHERE account = ?", [&address])?;
             tx.execute("DELETE FROM agents WHERE account = ?", [&address])?;
             tx.execute("DELETE FROM agent_terms WHERE account = ?", [&address])?;

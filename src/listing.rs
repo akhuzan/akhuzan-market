@@ -73,6 +73,9 @@ pub struct MarketBlock {
     pub proofs: Vec<String>,
     /// The request this posting answers: a quote for one buyer, kept out of the catalog.
     pub quote: Option<String>,
+    /// Which lines of the request a quote answers, counted from 1 (`covers 1 3`); None when it
+    /// does not say.
+    pub covers: Option<Vec<u32>>,
     /// Where a quote sends the goods abroad, and what it covers.
     pub ship: Option<Ship>,
     /// Which of an item's variants and freight tiers this posting sells; None for an item
@@ -853,6 +856,21 @@ pub fn market_block(goods: &str) -> Result<MarketBlock, BlockFault> {
         Some(v) if (16..=32).contains(&v.len()) && v.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit()) => Some(v.to_string()),
         Some(_) => return Err(BlockFault::Invalid),
     };
+    let covers = match get("covers") {
+        None => None,
+        Some(v) => {
+            let l: Vec<u32> = v
+                .split(' ')
+                .map(|n| n.parse().ok().filter(|x: &u32| x.to_string() == n))
+                .collect::<Option<_>>()
+                .ok_or(BlockFault::Invalid)?;
+            let ok = quote.is_some() && l.iter().all(|n| (1..=consts::SOURCES_MAX as u32).contains(n)) && l.windows(2).all(|w| w[0] < w[1]);
+            if !ok {
+                return Err(BlockFault::Invalid);
+            }
+            Some(l)
+        }
+    };
     // Links of printable ASCII to the platform named, at most 300 bytes each; more than one
     // only in a quote.
     let mut links = Vec::new();
@@ -1026,6 +1044,7 @@ pub fn market_block(goods: &str) -> Result<MarketBlock, BlockFault> {
         },
         proofs,
         quote,
+        covers,
         ship,
         part,
         name,
@@ -1383,6 +1402,21 @@ pub(crate) mod tests {
         ))
         .unwrap();
         assert!(b.physical() && b.ship_from.is_none());
+        // Which lines of the request a quote answers.
+        let covers = |v: &str, q: &str| {
+            market_block(&block(&format!(
+                "item abcdefgh\ncategory electronics/audio\nproof waybill\nsource jd https://item.jd.com/1.html\n{q}covers {v}"
+            )))
+        };
+        assert_eq!(covers("1 3", "quote 0123456789abcdef\n").unwrap().covers, Some(vec![1, 3]));
+        for (v, q) in [
+            ("0", "quote 0123456789abcdef\n"),
+            ("2 1", "quote 0123456789abcdef\n"),
+            ("11", "quote 0123456789abcdef\n"),
+            ("1", ""),
+        ] {
+            assert_eq!(covers(v, q), Err(BlockFault::Invalid), "{v}");
+        }
         // Bought for the buyer or sent abroad: no origin line.
         for body in [
             "item abcdefgh\ncategory electronics/audio\nship-from CN-ZJ\nsource jd https://item.jd.com/1.html\nproof waybill",

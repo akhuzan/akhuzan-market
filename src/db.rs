@@ -644,6 +644,19 @@ CREATE TABLE app_notes (
 );
 CREATE INDEX app_notes_device ON app_notes (device, id);
 "#,
+    r#"
+-- Every seller key an account has ever named, kept when it is unlinked: a shop that changes its
+-- key keeps its orders and disputes (spec 十). Filled by whatever links a key.
+CREATE TABLE account_keys (
+  account TEXT NOT NULL,
+  seller  TEXT NOT NULL,
+  PRIMARY KEY (account, seller)
+) WITHOUT ROWID;
+INSERT OR IGNORE INTO account_keys (account, seller) SELECT account, seller FROM account_sellers;
+CREATE TRIGGER account_keys_keep AFTER INSERT ON account_sellers BEGIN
+  INSERT OR IGNORE INTO account_keys (account, seller) VALUES (NEW.account, NEW.seller);
+END;
+"#,
 ];
 
 pub fn now() -> i64 {

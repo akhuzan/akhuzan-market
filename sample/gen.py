@@ -529,7 +529,7 @@ def main():
         disputes = [{'chain': 8453, 'order': addr('order:i04:d'), 'item': by_iid['i04']['id'], 'outcome': 'settled', 'refundBps': 3000, 'tx': h('dispute:i04')}] if sid == 'chashi' else []
         disputes += [{'chain': r['chain'], 'order': r['order'], 'item': r['item'], 'outcome': 'ruled', 'refundBps': r['refundBps'], 'tx': r['tx']} for r in rulings if r['seller'] == key[sid]]
         sellers.append({'address': key[sid], 'account': acct[sid], 'referrer': ref_addr.get(SELLER_REF.get(sid)), 'since': s['since'] + '-03T09:00:00Z',
-                        'completed': s['completed'], 'funds': {str(c): fund[sid] for c in sorted(seller_chains[sid])}, 'disputes': disputes})
+                        'keys': [key[sid]], 'completed': s['completed'], 'funds': {str(c): fund[sid] for c in sorted(seller_chains[sid])}, 'disputes': disputes})
     chains_pub = [{'id': c['id'], 'key': c['key'], 'name': c['name'], 'nameZh': c['nameL']['zh'], 'short': c['short']['en'], 'shortZh': c['short']['zh'], 'explorer': c['explorer'], 'usdc': c['usdc'].lower()} for c in CHAINS]
     referrers = [{'address': ref_addr[r['id']], 'name': r['w']['zh']['name'], 'l10n': {'en': {'name': r['w']['en']['name']}},
                   'declarations': [{'chain': c, 'id': h(f'decl:{r["id"]}:{c}:{bps}'), 'bps': bps, 'clientDays': days, 'from': '2026-11-01T00:00:00Z', 'until': r['until'] + 'T00:00:00Z'}

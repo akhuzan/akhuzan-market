@@ -314,14 +314,14 @@
      edit 是去改声明的那枚键。text 是第一份的全文，供「要不要重新审核」对照 */
   function pubBox(ask, edit) {
     const view = el('pre', { class: 'gterms', id: 'pubterms' }), hint = el('p', { class: 'hint' }), host = el('div', { class: 'gtbox' }, el('div', { class: 'lab' }, el('span', {}, T.pub), edit), view, hint);
-    let was = '', seq = 0, tm, tell = () => { }; const say = t => { view.hidden = !t; view.textContent = t || ''; hint.textContent = t ? T.pubHint : A.session.account ? T.pubNone : T.pubWait; };
+    let was = '', seq = 0, tm, tell = () => { }; const say = (t, none) => { view.hidden = !t; view.textContent = t || ''; hint.textContent = t ? T.pubHint : none ? T.pubNone : T.pubWait; };
     say('');
     const box = { el: host, text: null, on(f) { tell = f; }, ask(force) {
       const q = A.session.account ? ask() : null, key = JSON.stringify(q); if (!q) return; if (key === was && !force) return; was = key;
       clearTimeout(tm); tm = setTimeout(async () => { const n = ++seq; try { const l = await publicTerms(q.goods, q.lang); if (n !== seq) return; box.text = l[0];
         /* 几档运费只有「寄送」与关税不同：合在一处列出 */
         const head = bodyOf(l[0]).split('\n'), rest = [...new Set(l.slice(1).flatMap(x => bodyOf(x).split('\n')))].filter(y => !head.includes(y)); if (rest.length) head.splice(1, 0, ...rest);
-        say(head.join('\n')); tell(); } catch (e) { } }, 250);
+        say(head.join('\n'), true); tell(); } catch (e) { } }, 250);
     } };
     return box;
   }
@@ -391,7 +391,7 @@
       draw(); if (at >= 0) $('.gopts', rows[row_]).children[at].focus({ preventScroll: true }); tell(view());
     }
     draw();
-    return { el: host, any: options.length > 0 || place, view, place, on(f) { tell = f; }, focus() { const v = view(); const t = v.need === 'place' ? placeBtn : $('.gopts button:not(:disabled)', rows[st.picks.findIndex(x => !x)] || host); if (t) { t.scrollIntoView({ behavior: 'smooth', block: 'center' }); t.focus({ preventScroll: true }); host.classList.remove('call'); void host.offsetWidth; host.classList.add('call'); } } };
+    return { el: host, any: options.length > 0 || place, view, place, on(f) { tell = f; }, focus() { const v = view(); const t = v.need === 'place' ? placeBtn : $('.gopts button:not(:disabled)', rows[st.picks.findIndex(x => !x)] || host); if (t) { t.scrollIntoView({ behavior: 'smooth', block: 'center' }); t.focus({ preventScroll: true }); host.classList.remove('call'); void host.offsetWidth; host.classList.add('call'); if (t === placeBtn) setTimeout(() => { if (placeBtn.getAttribute('aria-expanded') !== 'true') placeBtn.click(); }); /* 等这一次点击走完：选单见到外面的点击会收起 */ } } };
   }
   /* 寄往哪里、运费多少：商品页「交付」一节的几行 */
   function freightRows(it) {

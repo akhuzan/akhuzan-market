@@ -74,7 +74,7 @@
   /* 各国有几位代购：从公开的代购名单数出，暂停接单的不算 */
   const serving = () => { const m = new Map(); for (const a of A.AGENTS || []) { if (a.paused) continue; if (a.home !== false) m.set('CN', (m.get('CN') || 0) + 1); for (const c of (a.ship && a.ship.to) || []) m.set(c, (m.get(c) || 0) + 1); } return m; };
   /* 一格：旗、名字、有几位代购。small 是另写的一行小字 */
-  const tile = (cc, n, on, onpick, small) => el('button', { type: 'button', class: 'ptile' + (on ? ' on' : '') + (n ? '' : ' none'), 'data-cc': cc, 'aria-pressed': !!on, onclick: () => onpick(cc) }, flag(cc), el('span', {}, el('b', {}, wordOf(cc)), small === null ? null : el('small', {}, small || (n ? T.agents(n) : T.no))));
+  const tile = (cc, n, on, onpick, small) => el('button', { type: 'button', class: 'ptile' + (on ? ' on' : '') + (n ? '' : ' none'), 'data-cc': cc, 'aria-pressed': !!on, onclick: () => onpick(cc) }, flag(cc), el('span', {}, el('b', {}, wordOf(cc)), small === null || (!small && n == null) ? null : el('small', {}, small || (n ? T.agents(n) : T.no))));
   const byName = l => l.slice().sort((a, b) => wordOf(a).localeCompare(wordOf(b), A.SORT));
   /* 常用一栏：已选的在最前；然后是说这种语言的（自己所在的先，有代购的先），再是其他有代购的，不够再补几个。
      「中国境内」只有中文版列在这里面，已选了它的各语言都列 */
@@ -88,7 +88,7 @@
   const PROVS = () => A.places().provinces.map(o => o.v);
   const wordOf = c => c === '*' ? T.every : c.startsWith('CN-') ? A.placeName(c) : nameOf(c);
   function openPicker({ value, onpick, home, multi, notes, title, only, region, onmany, onclear, every, provs }) {
-    const m = serving(), cur = () => typeof value === 'function' ? value() : value, has = c => multi ? cur().includes(c) : cur() === c;
+    let m = serving(); const cur = () => typeof value === 'function' ? value() : value, has = c => multi ? cur().includes(c) : cur() === c;
     const allow = c => !only || only.includes(c), inReg = r => r === 'cn' ? PROVS() : REG[r].filter(allow), regs = REGS.filter(r => inReg(r).length).concat(provs ? ['cn'] : []);
     let reg = region || (only ? regs[0] : 'top');
     const many = el('div', { class: 'pmany' });
@@ -107,11 +107,11 @@
       if (home && ((!k && reg === 'top') || (k && (T.home + ' china 中国 cn').toLowerCase().includes(k)))) l = ['CN', ...l.filter(c => c !== 'CN')];
       if (!home) l = l.filter(c => c !== 'CN');
       if (every && !k && reg === 'top') l = ['*', ...l.filter(c => c !== '*')];
-      grid.replaceChildren(...(l.length ? l.map(c => tile(c, m.get(c) || 0, has(c), choose, notes ? notes(c) : undefined)) : [el('div', { class: 'empty-s' }, T.none)]));
+      grid.replaceChildren(...(l.length ? l.map(c => tile(c, A.AGENTS ? m.get(c) || 0 : null, has(c), choose, notes ? notes(c) : undefined)) : [el('div', { class: 'empty-s' }, T.none)]));
     }
     q.addEventListener('input', draw);
     q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const f = $('.ptile', grid); if (f && q.value.trim()) f.click(); } });
-    draw();
+    draw(); if (!A.AGENTS) A.loadAgents().then(() => { if (A.AGENTS && grid.isConnected) { m = serving(); draw(); } });
     if (!multi && onclear && cur()) many.replaceChildren(el('span', {}, T.chosen(nameOf(cur()))), el('button', { type: 'button', class: 'btn sm', id: 'pl-clear', onclick: () => { onclear(); sh.close(); } }, T.clear));
     sh = sheetOf(title || T.pick, el('div', { class: 'ppick' }, q, tabs, many.childNodes.length ? many : null, grid), multi ? el('button', { type: 'button', class: 'btn primary copy', onclick: () => sh.close() }, T.ok) : null);
     sh.mask.classList.add('wide');

@@ -72,6 +72,8 @@ try {
   await B.go('/request.html#describe', `!!document.querySelector('.reqitem')`); ok((await B.ev(`document.getElementById('rq-dest').dataset.v`)) === 'VE', '国家沿用刚才选的');
   await B.click('#request .btn.lg'); await B.has('#request .err.on', '尚未说明要买什么');
   await B.set({ '#rq-spec-0': '黑色双肩包，40 升', '#rq-qty-0': '2', '#rq-price-0': '100', '#rq-weight': '1.2' });
+  await B.click('#request .nolink'); await B.until('多了一件', `!!document.querySelector('#rq-spec-1')`); await B.set({ '#rq-spec-1': '另一件' }); await B.has('#request .agest', '另有 1 件未填单价'); await B.has('#request .agest', '约 33 USDC'); ok(!(await B.ev(`!!document.querySelector('#request .agtotal')`)), '缺单价的写明缺几件，填了的照估，不给不全的合计');
+  await B.ev(`[...document.querySelectorAll('.reqitem')].at(-1).querySelector('.linkbtn').click()`); await B.until('去掉那一件', `!document.querySelector('#rq-spec-1')`);
   await B.has('#request .agest', '约 33 USDC'); await B.has('#request .agtotal', '约 63 USDC'); ok(true, '两件合成一张单：200 + 20 元 = 33 USDC，运费 30 USDC');
   await B.shot('w3-request'); await B.shot('w3-request', 375, 760); await B.click('#request .ag'); await B.click('#request .btn.lg'); await B.until('进入会话', `/messages\\.html#c=\\d+/.test(location.href)`); await B.has('#messages .reqcard', '无链接'); await B.has('#messages .reqcard', '黑色双肩包，40 升 × 2');
 
@@ -82,12 +84,19 @@ try {
   env.chain.publish(p); await A.has('.pubwatch', '核对无误', 20); await A.go('/seller-agent.html', `!!document.querySelector('[data-quote]')`); await A.click('[data-quote]'); await A.has('#fw-cover', '已报价', 20); ok(true, '没有链接的那件也认得出已报过');
   await B.until('报价卡', `!!document.querySelector('.quote a.btn.primary[href^="eravon://"]')`, 20); await B.has('.quote', '淘宝');
 
+  step('两件都没有链接：先报第二件，「已报价」标在第二件上');
+  const two = (await B.api('POST', '/requests', { agents: [agent], links: [{ spec: '红色围巾' }, { spec: '蓝色手套' }], country: 'VE' })), r2 = two.body[0]; ok(two.status === 200, J(two.body).slice(0, 200));
+  await A.go('/seller-agent.html', `!!document.querySelector('[data-quote="${r2.ref}"]')`); await A.click(`[data-quote="${r2.ref}"]`); await A.until('报价页', `!!document.querySelector('#fw-cover')`); await A.ev(`(() => { const [a, b] = document.querySelectorAll('.coverrow input'); b.click(); a.click(); })()`);
+  await A.set({ '#f-cat': 'apparel/accessories', '#f-price': '9', '#f-srcprice': '50' }); await A.set({ '#f-src': '' }); await A.click('#dl'); await A.has('.err.on[data-for=src]', '尚未填写来源链接'); await A.set({ '#f-src': 'https://item.taobao.com/item.htm?id=77' });
+  const pt = await A.pack(); ok(/\ncovers 2\n/.test(pt.description) && pt.description.includes('蓝色手套'), '标记块写明答的是第 2 件'); env.chain.publish(pt); await A.has('.pubwatch', '核对无误', 20);
+  await A.go('/seller-agent.html', `!!document.querySelector('[data-quote="${r2.ref}"]')`); await A.click(`[data-quote="${r2.ref}"]`); await A.until('第二件标了已报价，勾的是第一件', `(l => l.length === 2 && !/已报价/.test(l[0].textContent) && /已报价/.test(l[1].textContent) && l[0].querySelector('input').checked && !l[1].querySelector('input').checked)([...document.querySelectorAll('.coverrow')])`, 20); ok(true, '报过的那件认得准');
+
   step('聊天：代购看得懂买家写的，回复附上译文；买家先看到自己的语言');
   const TR = `(() => { const D = { '¿Cuánto tarda el envío a Caracas?': '寄到加拉加斯要多久？', '大约十五天，走专线。': 'Unos quince días, por línea directa.' }; self.LanguageDetector = { create: async () => ({ detect: async t => [{ detectedLanguage: /[¿áéíóúñ]/.test(t) ? 'es' : 'en', confidence: 0.99 }] }) }; self.Translator = { availability: async () => 'available', create: async o => ({ translate: async t => D[t] || '[' + o.sourceLanguage + '>' + o.targetLanguage + '] ' + t }) }; })()`;
   await A.cdp('Page.addScriptToEvaluateOnNewDocument', { source: TR }); const cid = +(await B.ev('location.hash')).match(/\d+/)[0]; await B.api('POST', '/conversations/' + cid + '/messages', { text: '¿Cuánto tarda el envío a Caracas?' });
   await A.go('/seller-messages.html#c=' + cid, `!!document.querySelector('.log .trkey')`); await A.ev(`[...document.querySelectorAll('.log .trkey')].at(-1).click()`); await A.has('.log', '寄到加拉加斯要多久？'); await A.has('.log', '机器翻译'); ok((await A.text('.log')).includes('¿Cuánto tarda'), '原文还在');
   await A.has('.trsend', '附上西班牙语译文'); await A.set({ '.composer .ta': '大约十五天，走专线。' }); await A.has('.trpre', 'Unos quince días'); await A.until('预览撑开后，最新一条与它的译文仍看得见', `(() => { const l = document.querySelector('.log'), t = [...document.querySelectorAll('.log .trout')].at(-1).getBoundingClientRect(), b = l.getBoundingClientRect(); return t.bottom <= b.bottom + 1 && t.top >= b.top; })()`); await A.shot('w6-chat'); await A.press('.composer .btn', '发送'); await A.until('发出', `document.querySelector('.composer .ta').value === ''`);
-  await B.go('/es/messages.html#c=' + cid, `!!document.querySelector('.log .trpart')`); const got = await B.text('.log .msg:last-of-type .b.two, .log .b.two'); ok(got.indexOf('Unos quince días') === 0 && got.includes('大约十五天'), '买家先看到西班牙文，原文在下'); await B.shot('w6-chat-buyer', 375, 760);
+  await B.go('/es/messages.html#c=' + cid, `!!document.querySelector('.log .trpart')`); const got = await B.text('.log .msg:last-of-type .b.two, .log .b.two'); ok(/^Traducción automática\s*Unos quince días/i.test(got) && got.includes('大约十五天'), '买家先看到西班牙文，写明是机器翻译，原文在下'); await B.shot('w6-chat-buyer', 375, 760);
   await B.ev(`[...document.querySelectorAll('.log .trkey')].length`); await B.api('POST', '/conversations/' + cid + '/messages', { text: 'ok' }); await A.api('POST', '/conversations/' + cid + '/messages', { text: '好的，明天下单。' }); await B.go('/es/messages.html#c=' + cid, `!!document.querySelector('.log .trkey')`); if (!(await B.ev(`'Translator' in self`))) { await B.ev(`[...document.querySelectorAll('.log .trkey')].at(-1).click()`); await B.has('.sheet', 'Copiar el mensaje'); await B.click('.sheet .x'); } ok(true, '没有自带翻译的浏览器给全文供复制');
   await B.go('/messages.html#c=' + cid, `!!document.querySelector('.quote a.btn.primary')`);
 

@@ -261,12 +261,23 @@ pub async fn run(cfg: &Config, catalog_src: &str, check_images: bool) -> Result<
         .collect();
     let c2 = cfg.clone();
     let pics = pictures.clone();
+    let given_sellers = catalog["sellers"].clone();
     let snap = store
         .read(move |c| {
             let mut inp = derive::load(c)?;
             inp.images = pics;
             inp.buyer_reviews = buyer_reviews;
             inp.referrers = listed;
+            // Which keys are one account's is the operator's word too: the link is made on the
+            // site. What each key sold, and how it ended, is derived and compared.
+            for s in given_sellers.as_array().map(Vec::as_slice).unwrap_or(&[]) {
+                if let Some(a) = s["account"].as_str() {
+                    let keys = s["keys"].as_array().map(Vec::as_slice).unwrap_or(&[]).iter().filter_map(Value::as_str);
+                    if s["keys"].as_array().is_some_and(|l| l.len() > 1) {
+                        inp.keys.entry(a.to_string()).or_default().extend(keys.map(str::to_string));
+                    }
+                }
+            }
             Ok::<_, anyhow::Error>(derive::derive(&c2, &inp))
         })
         .await?;

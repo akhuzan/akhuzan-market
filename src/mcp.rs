@@ -274,6 +274,7 @@ fn tools() -> Value {
                 "source_price": {"type": "string", "description": "The platform's price in yuan (the total of the links), e.g. 1899 or 59.9."},
                 "proofs": {"type": "array", "items": {"type": "string", "enum": ["waybill", "invoice", "serial", "record"]}, "description": "The proofs promised with the goods."},
                 "quote": {"type": "string", "description": "The reference of the buying request this posting answers; it then stays out of the catalog."},
+                "covers": {"type": "array", "items": {"type": "string"}, "description": "In a quote: which lines of the request it answers, counted from 1, in order ([\"2\"]). Give it whenever the request has more than one line."},
                 "ship_to": {"type": "string", "description": "In a quote sent abroad: the destination, two upper-case letters (US)."},
                 "stage": {"type": "string", "enum": ["all", "goods", "freight"], "description": "all: goods and freight at one price; goods: the goods, released on delivery abroad, with the freight ordered later at the rate given here; freight: the freight of one parcel, whose price is the freight itself."},
                 "freight": {"type": "string", "description": "Stage all: the international freight in yuan inside the price."},
@@ -814,6 +815,7 @@ fn make_listing_block(args: &Map<String, Value>) -> Result<Value, Fault> {
             "source_price",
             "proofs",
             "quote",
+            "covers",
             "ship_to",
             "stage",
             "freight",
@@ -877,6 +879,10 @@ fn make_listing_block(args: &Map<String, Value>) -> Result<Value, Fault> {
         if let Some(v) = str_arg(args, k)? {
             lines.push(format!("{line} {}", one(k, v)?));
         }
+    }
+    let covers = strs_arg(args, "covers")?;
+    if !covers.is_empty() {
+        lines.push(format!("covers {}", one("covers", &covers.join(" "))?));
     }
     for k in ["weight", "volume", "storage"] {
         if let Some(n) = int_arg(args, k)? {

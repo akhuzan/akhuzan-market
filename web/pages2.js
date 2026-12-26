@@ -34,7 +34,7 @@
      到链上核过货款，才转给卖家。交回各单的状态：told 已转给卖家，unpaid 链上还没见到款，opened 已开案，refunded 没开案、货款已退回，late 已过开案期限 */
   const RC = S.rcp;
   const handIn = text => A.api('POST', '/receipts', { receipt: text }).then(d => d.orders);
-  const worst = l => ['unpaid', 'late', 'told', 'opened', 'refunded'].find(k => l.some(o => o.state === k));
+  const worst = l => ['unpaid', 'lapsed', 'late', 'told', 'opened', 'refunded'].find(k => l.some(o => o.state === k));
   /* 几张单的回执合成一段，Eravon 一次收下，至多 10 张 */
   const joinReceipts = list => { const raw = t => JSON.parse(atob(t.slice(t.indexOf(':') + 1).replace(/-/g, '+').replace(/_/g, '/'))); return list.length === 1 ? list[0] : 'eravon-receipts:' + btoa(JSON.stringify({ base: {}, each: list.map(raw), v: 'eravon.receipts/1' })).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
   const copyKey = (text, label) => el('button', { type: 'button', class: 'linkbtn', onclick: e => copyText(text, e.currentTarget) }, label || RC.copy);
@@ -52,7 +52,7 @@
       const st = worst(l); if (done) done(l, st);
       if (st === 'told') return show('ok', RC.told);
       if (st === 'opened' || st === 'refunded') return void (box.hidden = true);
-      if (st === 'late') return show('bad', RC.late);
+      if (st === 'late' || st === 'lapsed') return show('bad', RC[st]);
       if (++n < 24) { show('', RC.wait); setTimeout(send, 5000); return; }
       show('bad', RC.fail, el('button', { type: 'button', class: 'linkbtn', onclick: again }, RC.retry), copyKey(text));
     };
@@ -79,7 +79,7 @@
     for (const o of l) {
       const was = p.find(x => x.order.toLowerCase() === o.order), it = A.itemOf(o.item);
       p = p.filter(x => x !== was);
-      p.unshift(Object.assign({ order: o.order, chain: o.chain, item: o.item, title: o.title, image: it && it.images[0] ? it.images[0].sha256 : null, seller: o.seller, price: o.price, quote: !it, at: new Date().toISOString() }, was, { receipt: text, told: o.state === 'told' }));
+      p.unshift(Object.assign({ order: o.order, chain: o.chain, item: o.item, title: o.title, seller: o.seller, quote: !it, at: new Date().toISOString() }, was, { title: o.title, price: o.price, image: o.image || (it && it.images[0] ? it.images[0].sha256 : null), stage: o.stage, stages: o.stages, receipt: text, told: o.state === 'told' }));
     }
     store.set('pending', p.slice(0, 50));
   }
@@ -90,7 +90,7 @@
       const say = m => { err.textContent = m; err.classList.add('on'); }, text = ta.value.trim();
       try {
         const l = await handIn(text), st = worst(l); notePending(l, text);
-        if (st === 'unpaid') say(RC.unpaid); else if (st === 'late') say(RC.late); else { sh.close(); toast(st === 'told' ? RC.told : st === 'refunded' ? S.outShort.refunded : S.stLine.opened); if (done) done(); }
+        if (st === 'unpaid') say(RC.unpaid); else if (st === 'late' || st === 'lapsed') say(RC[st]); else { sh.close(); toast(st === 'told' ? RC.told : st === 'refunded' ? S.outShort.refunded : S.stLine.opened); if (done) done(); }
       } catch (e) { say(e.code === 'E_FORM' ? RC.bad : e.code === 'E_NOT_FOUND' ? RC.none : e.code === 'E_RATE' ? S.rate : S.netErr); }
       go.disabled = false;
     } }, RC.go);
@@ -230,11 +230,11 @@
     /* 提示词键：开案后贴在「前往 Eravon 订单」右边（它就是那一步的提示词），开案前单独排在末尾 */
     const pkey = acts ? el('button', { type: 'button', class: 'pk', title: S.promptKey, onclick: () => orderPrompt(o, acts) }, icon('term'), el('span', {}, S.promptKey)) : null;
     return el('article', { class: 'ocard' + (bought ? ' buying' : '') },
-      el('header', {}, bought ? el('a', { class: 'oshop', href: 'agent.html?a=' + bought.o.peer.address }, avatarOf(A.bu.prof(bought.o.peer)), el('b', {}, A.bu.prof(bought.o.peer).nickname), icon('right', 13)) : el('a', { class: 'oshop', href: 'shop.html?s=' + o.seller }, avatarOf(sp), el('b', {}, sp.nickname), icon('right', 13)), el('span', { class: 'ohead-r' }, o.settling ? el('span', { class: 'tag settling' }, S.settling) : null, el('span', { class: 'ost st-' + o.status }, statusLine(o)))),
+      el('header', {}, bought ? el('a', { class: 'oshop', href: 'agent.html?a=' + bought.o.peer.address }, avatarOf(A.bu.prof(bought.o.peer)), el('b', {}, A.bu.prof(bought.o.peer).nickname), icon('right', 13)) : el('a', { class: 'oshop', href: 'shop.html?s=' + o.seller }, avatarOf(sp), el('b', { dir: 'auto' }, sp.nickname), icon('right', 13)), el('span', { class: 'ohead-r' }, o.settling ? el('span', { class: 'tag settling' }, S.settling) : null, el('span', { class: 'ost st-' + o.status }, statusLine(o)))),
       el(it ? 'a' : 'div', { class: 'oitem', href: it ? 'item.html?id=' + it.id : null }, o.image ? el('img', { src: imgSha(o.image, 480), alt: '' }) : el('span', { class: 'noimg' }, icon(o.ship && o.ship.stage === 'freight' ? 'plane' : 'box', 24)),
         el('div', { class: 'ot' }, el('b', {}, L(o, 'title') || short(o.order)), el('span', { class: 'faint' }, [netName(o.chain), o.stages > 1 ? S.stageOf(o.stage, o.stages) : null].filter(Boolean).join(' · '))),
         el('div', { class: 'price' }, el('b', {}, num(o.price)), el('small', {}, 'USDC'))),
-      o.ended ? null : bought ? el('div', { class: 'otrack' }, A.bu.track(bought.o, bought.d)) : o.stages > 1 || (o.source && o.quote) ? null : el('div', { class: 'otrack' }, A.bu.ownTrack(o.pay ? Object.assign({}, o, { events: [] }) : o, digital, more && more.o),
+      o.ended ? null : bought ? (t => t && el('div', { class: 'otrack' }, t))(A.bu.track(bought.o, bought.d)) : o.stages > 1 || (o.source && o.quote) ? null : el('div', { class: 'otrack' }, A.bu.ownTrack(o.pay ? Object.assign({}, o, { events: [] }) : o, digital, more && more.o),
         !more && (o.steps || []).some(s => s.step === 'shipped') ? el('p', { class: 'hint prove' }, A.bu.T.proveHint, ' ', el('a', { class: 'linkbtn', href: 'me.html#security' }, A.bu.T.proveGo)) : null),
       digital && (o.status === 'pending' || o.status === 'opened') ? el('p', { class: 'oaddr' }, icon('chat', 14), el('span', {}, S.digNote)) : null,
       physical && (o.status === 'pending' || o.status === 'opened') ? el('p', { class: 'oaddr' }, icon('pin', 14), el('span', {}, S.addrNote)) : null,
@@ -250,7 +250,7 @@
           canReview ? el('button', { type: 'button', class: 'btn sm', onclick: () => openReview(o, redraw.reload) }, S.writeReview) : null,
           bought && bought.o.kind === 'goods' && !bought.o.parcel && bought.o.steps.some(s => s.step === 'stored') && o.status !== 'closed' ? el('a', { class: 'btn sm primary', href: 'parcels.html' }, A.bu.T.goPack) : null,
           bought && bought.o.kind !== 'freight' ? el('button', { type: 'button', class: 'btn sm', 'data-again': o.order, onclick: () => A.bu.buyAgain(bought.o) }, A.bu.T.again) : null,
-          next && !A.locked() && nextDep === false ? el('button', { type: 'button', class: 'btn sm', disabled: true }, S.depNoPay) : next && !A.locked() ? el('a', { class: 'btn sm primary', href: isIOS ? null : A.payHref(next.payLink, o.item), onclick: e => { const ph = it && it.phases[next.stage - 1]; store.set('paying', { item: o.item, count: 1, price: ph ? ph.price : '', title: ph ? ph.title : null, stage: next.stage, stages: o.stages }); if (CAT.sample) { e.preventDefault(); toast(S.samplePay); } else if (isIOS) { e.preventDefault(); A.openPrompt('buy', { physical: A.needsAddr(it, o.quote), id: o.item, link: next.payLink, price: '', chainId: o.chain, chainName: netName(o.chain), guild: EN ? CAT.guild.nameEn : CAT.guild.name }, { title: S.payTitle, refund: true }); } } }, (next.again ? S.payAgainN : S.payNext)(next.stage)) : null,
+          next && !A.locked() && nextDep === false ? el('button', { type: 'button', class: 'btn sm', disabled: true }, S.depNoPay) : next && !A.locked() ? Object.assign(el('a', { class: 'btn sm primary', href: isIOS ? null : A.payHref(next.payLink, o.item), onclick: e => { if (CAT.sample) { e.preventDefault(); toast(S.samplePay); } else if (isIOS) { e.preventDefault(); A.openPrompt('buy', { physical: A.needsAddr(it, o.quote), id: o.item, link: next.payLink, price: '', chainId: o.chain, chainName: netName(o.chain), guild: EN ? CAT.guild.nameEn : CAT.guild.name }, { title: S.payTitle, refund: true }); } } }, (next.again ? S.payAgainN : S.payNext)(next.stage)), { onpay: () => { const ph = it && it.phases[next.stage - 1]; store.set('paying', { item: o.item, count: 1, price: ph ? ph.price : '', title: ph ? ph.title : null, stage: next.stage, stages: o.stages }); } }) : null,
           opened && !isIOS ? null : pkey)),
       open_ ? el('div', { class: 'otl' },
         osec(S.dRec, o.events.map(e => orow(S.ev[e.k] || e.k, el('time', {}, fmtTime(e.at)), e.tx ? openMark(scan('tx', e.tx, o.chain)) : null)), 'line'),
@@ -917,7 +917,7 @@
       const buy = () => A.openPrompt('buy', { physical: !q.digital, id: q.item, link: q.payLink, price: q.price, chainId: q.chain, chainName: netName(q.chain), guild: EN ? A.CAT.guild.nameEn : A.CAT.guild.name }, { title: S.payTitle, refund: true });
       const pay = !q.payLink || mineAs !== 'buyer' || A.locked() || dep !== true ? null : [
         isIOS ? el('button', { type: 'button', class: 'btn primary', onclick: buy }, S.pay)
-          : el('a', { class: 'btn primary', href: A.payHref(q.payLink, q.item), onclick: () => store.set('paying', { item: q.item, title: q.title, price: q.price, seller: q.seller, digital: q.digital }) }, S.pay),
+          : Object.assign(el('a', { class: 'btn primary', href: A.payHref(q.payLink, q.item) }, S.pay), { onpay: () => store.set('paying', { item: q.item, title: q.title, price: q.price, seller: q.seller, digital: q.digital }) }),
         isIOS ? null : A.promptKey(buy)];
       return el('div', { class: 'quote' + (q.payLink || q.order || q.paid ? '' : ' off') },
         el('h4', {}, q.title, q.ship || q.source ? el('span', { class: 'sctag sc-' + (q.ship ? 'abroad' : 'home') }, G.sc[q.ship ? 'abroad' : 'home']) : null, q.ship ? el('span', { class: 'tag' }, G.stageShort[q.ship.stage]) : null, q.settling ? el('span', { class: 'tag settling' }, S.settling) : null),
@@ -1332,7 +1332,7 @@
       const s_ = A.CAT._sellers.get(addr), named = s_ && s_.account ? [s_.account] : [...new Set(listings.map(l => l.account).filter(Boolean))];
       const st = bindState(named, A.session.account.address);
       return el('div', { class: 'bindrow' }, el('div', {}, el('span', { class: 'tag ' + st.cls }, st.text), st.hint ? el('small', {}, st.hint) : null),
-        el('button', { type: 'button', class: 'linkbtn', onclick: unbind }, S.unbind));
+        addr === A.session.account.address ? null : el('button', { type: 'button', class: 'linkbtn', onclick: unbind }, S.unbind));
     }
     /* 一件商品一行：在售的读目录，其余的读上架记录。哪一步卡住就写哪一步，下面是能做的事 */
     function goodsList() {
@@ -1542,7 +1542,7 @@
             keys.length ? el('div', { class: 'cbox' }, keys.map(k => {
               const s_ = A.CAT._sellers.get(k), st = bindState(s_ && s_.account ? [s_.account] : [], acct.address);
               return el('div', { class: 'keyrow' }, el('div', { class: 'kv' }, el('span', { class: 'mono', title: k }, short(k)), el('span', { class: 'tag ' + st.cls }, st.text)),
-                el('div', { class: 'act' }, s_ ? el('a', { class: 'linkbtn', href: 'shop.html?s=' + k }, S.viewShop) : null, A.ownAddrs(acct).includes(k) ? null : el('button', { type: 'button', class: 'linkbtn', 'data-keylogin': k, onclick: () => A.openBind(() => { acct = A.session.account; draw(); }) }, S.keyLogin), el('button', { type: 'button', class: 'linkbtn', onclick: () => unbind(k) }, S.unbind)));
+                el('div', { class: 'act' }, s_ ? el('a', { class: 'linkbtn', href: 'shop.html?s=' + k }, S.viewShop) : null, A.ownAddrs(acct).includes(k) ? null : el('button', { type: 'button', class: 'linkbtn', 'data-keylogin': k, onclick: () => A.openBind(() => { acct = A.session.account; draw(); }) }, S.keyLogin), k === acct.address ? null : el('button', { type: 'button', class: 'linkbtn', onclick: () => unbind(k) }, S.unbind)));
             })) : null,
             keys.some(k => !A.ownAddrs(acct).includes(k)) ? el('p', { class: 'hint', id: 'keylogin' }, S.keyLoginHint) : null,
             adding || !keys.length ? bindForm(() => { adding = false; acct = A.session.account; draw(); }, { title: false }) : el('div', { class: 'acts' }, el('button', { type: 'button', class: 'btn sm', onclick: () => { adding = true; draw(); } }, S.addKey))),
@@ -1938,7 +1938,7 @@
     const told = l => {
       const by = batch.map(o => l.find(x => x.order === o)).filter(Boolean);
       if (by.length) { sold = by.concat(sold.filter(x => !by.some(y => y.order === x.order))); drawWhat(); }
-      if (by.length && !it && !pm && qs.get('t') === A.payToken()) notePending(l, receipt);
+      if (by.length && (mine || !it && !pm && qs.get('t') === A.payToken())) notePending(by, receipt);
       markTold(l.filter(x => x.state === 'told').map(x => x.order));
     };
     drawWhat();
@@ -2020,11 +2020,11 @@
     const BU = A.bu, U = BU.T, parcel = quoting && quoting.parcel ? quoting.parcel : null;
     const asked = quoting && !parcel ? BU.reqLinks(quoting) : [];
     /* 这张报价包含请求里的哪几件：已经报过的不再勾。寄往海外的先勾一件，一件一张货款单，之后合箱寄 */
-    const quotedUrls = new Set((quoting && quoting.done) || []);
-    if (quoting && !parcel) { try { const r = await A.api('GET', '/quotes?ref=' + quoting.ref); r.quotes.filter(q => q.onSale && q.source).forEach(q => [q.source.url, ...(q.source.more || []).map(m => m.url)].forEach(u => quotedUrls.add(u))); } catch (e) { } }
+    const quotedUrls = new Set((quoting && quoting.done) || []), covered = new Set();
+    if (quoting && !parcel) { try { const r = await A.api('GET', '/quotes?ref=' + quoting.ref), up = r.quotes.filter(q => q.onSale || q.order || q.paid); up.forEach(q => (q.covers || []).forEach(n => covered.add(n - 1))); up.filter(q => q.source && !q.covers).forEach(q => [q.source.url, ...(q.source.more || []).map(m => m.url)].forEach(u => quotedUrls.add(u))); } catch (e) { } }
     /* 没有链接的几件：报过价的来源链接里，不属于请求里任何一条的，就是替它们找到的 */
-    let foundN = [...quotedUrls].filter(u => !asked.some(l => l.url === u)).length;
-    const quotedItem = new Map(asked.map((l, i) => [i, l.url ? quotedUrls.has(l.url) : foundN > 0 && !!foundN--]));
+    let foundN = covered.size ? 0 : [...quotedUrls].filter(u => !asked.some(l => l.url === u)).length;
+    const quotedItem = new Map(asked.map((l, i) => [i, covered.has(i) || (l.url ? quotedUrls.has(l.url) : foundN > 0 && !!foundN--)]));
     const chosen = new Set(); { const todo = asked.map((l, i) => i).filter(i => !quotedItem.get(i)); const from = todo.length ? todo : asked.map((l, i) => i); (quoting && quoting.country && quoting.country !== 'CN' ? from.slice(0, 1) : from).forEach(i => chosen.add(i)); }
     const qLinks = asked.filter((l, i) => chosen.has(i));
     const abroad = quoting && quoting.country && quoting.country !== 'CN' ? quoting.country : null;
@@ -2262,7 +2262,7 @@
       if (!d.name) errs.name = S.eName;
       if (!d.sub) errs.cat = S.gsl.eCat;
       if (d.buy) {
-        if (!d.srcLink || d.srcLink.length > 300) errs.src = G.eLink;
+        if (!d.srcLink || d.srcLink.length > 300) errs.src = $('#f-src') && $('#f-src').value.trim() || !$('#f-src') ? G.eLink : G.eLinkNone;
         if (d.srcPrice && !/^(0|[1-9]\d{0,8})(\.\d{1,2})?$/.test(d.srcPrice)) errs.srcprice = G.ePrice;
         if (!d.proofs.length) errs.proofs = G.eProof;
       }
@@ -2345,7 +2345,7 @@
         ...(t ? ['serves ' + t.serves.join(' '), t.postage !== '0' ? 'postage ' + t.postage : null, d.ship2.ask ? 'elsewhere ask' : null, d.ship2.duty ? 'duty ' + d.ship2.duty : null] : []),
         r.stock !== '' ? 'limit ' + (+r.stock + openedOf(r)) : null,
         ...(src ? ['source ' + src.platform + ' ' + src.url, ...more.map(m => 'source ' + m.platform + ' ' + m.url), src.price ? 'source-price ' + src.price : null] : []),
-        proofs.length ? 'proof ' + proofs.join(' ') : null, quoting ? 'quote ' + quoting.ref : null,
+        proofs.length ? 'proof ' + proofs.join(' ') : null, quoting ? 'quote ' + quoting.ref : null, quoting && !parcel && asked.length > 1 ? 'covers ' + [...chosen].sort((x, y) => x - y).map(i => i + 1).join(' ') : null,
         ...(ship ? ['ship-to ' + ship.to, 'stage ' + ship.stage, ship.freight ? 'freight ' + ship.freight : null, ship.weight ? 'weight ' + ship.weight : null, ship.dutyPaid ? 'duty paid' : null,
           ...(ship.rate ? [`rate ${ship.rate.channel} ${ship.rate.first} ${ship.rate.firstPrice} ${ship.rate.step} ${ship.rate.stepPrice}`, 'rate-until ' + ship.rate.until, ship.rate.volume ? 'volume ' + ship.rate.volume : null, 'storage ' + ship.storage] : []), ship.parcel ? 'parcel ' + ship.parcel : null] : []),
         '```'].filter(Boolean).join('\n');

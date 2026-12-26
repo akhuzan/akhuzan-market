@@ -41,10 +41,11 @@
 |---|---|---|
 | `address` | 卖家钥，即 `Posted` 的发出者 | 同上 |
 | `account` | 最新一版标记块里的 `account`（卖家钥单方写的） | 读条款 |
-| `since` | 最早一条有效上架记录所在块的时间 | 取该卖家的全部 `Posted` 日志 |
+| `keys[]` | 这家店铺用过的卖家钥：在上架记录里写了这个账号、账号也确认过（解绑后照留）的，含 `address` | 前一半读条款；账号确认是链下的，按本站自述看待 |
+| `since` | `keys` 名下最早一条有效上架记录所在块的时间 | 取这些钥的全部 `Posted` 日志 |
 | `funds` | 各链在售版本条款的 `sellerFund` | 读条款 |
 | 可用押金（`state.json`） | `min(USDC.balanceOf(金库), USDC.allowance(金库, 标准合约))` | 两次 `eth_call` |
-| `completed` | 市场商品名下 `Closed` 日志里 `terminal` 为 1（放款）、2（和解）、3（裁决）的订单数 | 取各订单实例的日志 |
+| `completed` | `keys` 各把钥在市场商品名下 `Closed` 日志里 `terminal` 为 1（放款）、2（和解）、3（裁决）的订单数 | 取各订单实例的日志 |
 | `disputes[]` | 有 `Disputed` 日志的订单及其 `Closed` 结果 | 同上 |
 | 昵称、头像、简介、`sellers`（`profiles.json`） | 链下：店铺账号在本站填的资料，以及它绑定的卖家地址（卖家钥）。卖家钥写了账号、账号也确认了卖家钥，才显示为该店铺 | 不可核，按卖家自述看待 |
 

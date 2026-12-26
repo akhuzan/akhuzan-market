@@ -15,6 +15,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use crate::app::App;
+use crate::auth::Auth;
 use crate::auth::{account_of, Actor};
 use crate::db::{self, iso};
 use crate::derive::{Rec, Snapshot};
@@ -92,11 +93,13 @@ pub fn terms_json(c: &Connection, account: &str) -> rusqlite::Result<Value> {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SaveReq {
-    /// The whole of the terms; null takes them away.
+    /// The whole of the terms; null takes them away. A body without the field is refused.
+    #[serde(deserialize_with = "Option::deserialize")]
     terms: Option<Terms>,
 }
 
-async fn save(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): JsonBody<SaveReq>) -> ApiResult<Json<Value>> {
+/// For the signed-in account alone: the terms go on chain with everything published after.
+async fn save(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody<SaveReq>) -> ApiResult<Json<Value>> {
     let terms = req.terms.map(Terms::checked).transpose()?;
     let me = auth.address.clone();
     app.store

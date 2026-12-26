@@ -81,6 +81,8 @@ pub struct Inputs {
     /// Registered referrers the guild has declared for (spec §十二); the configured ones are
     /// in the config.
     pub referrers: Vec<crate::config::Referrer>,
+    /// Every seller key each account has ever named, by account.
+    pub keys: HashMap<String, BTreeSet<String>>,
 }
 
 /// Buyer reviews by item id (spec §七), in the catalog's shape, oldest first. Reviews the
@@ -209,6 +211,11 @@ pub fn load(c: &Connection) -> Result<Inputs> {
     inp.buyer_reviews = load_buyer_reviews(c)?;
     inp.stops = crate::agents::stops(c)?;
     inp.referrers = crate::referrers::listed(c)?;
+    let mut st = c.prepare("SELECT account, seller FROM account_keys")?;
+    for r in st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))? {
+        let (account, seller) = r?;
+        inp.keys.entry(account).or_default().insert(seller);
+    }
     Ok(inp)
 }
 
@@ -1073,8 +1080,20 @@ pub fn derive(cfg: &Config, inp: &Inputs) -> Snapshot {
         let referrer = marked
             .and_then(|r| r.block.as_ref().and_then(|b| b.referrer.clone()))
             .filter(|a| listed_referrers.iter().any(|x| &x.address == a));
-        let since = mine.iter().map(|r| r.l.time).min().unwrap_or(0);
-        let my_orders: Vec<&Order> = orders.iter().filter(|o| &o.seller == seller).collect();
+        // The shop's record is its account's, over every key it has sold with: a key counts when
+        // it named the account in a posting and the account named it back, now or before.
+        let named = |k: &str, a: &str| {
+            recs.iter()
+                .any(|r| r.l.seller == k && r.block.as_ref().is_some_and(|b| b.account.as_deref() == Some(a)))
+        };
+        let mut keys: BTreeSet<&str> = BTreeSet::from([seller.as_str()]);
+        if let Some((a, all)) = account.as_deref().and_then(|a| Some((a, inp.keys.get(a)?))) {
+            if all.contains(seller) {
+                keys.extend(all.iter().map(String::as_str).filter(|k| named(k, a)));
+            }
+        }
+        let since = recs.iter().filter(|r| keys.contains(r.l.seller.as_str())).map(|r| r.l.time).min().unwrap_or(0);
+        let my_orders: Vec<&Order> = orders.iter().filter(|o| keys.contains(o.seller.as_str())).collect();
         let completed = my_orders.iter().filter(|o| done_deal(o)).count();
         let mut funds = Map::new();
         for c in &cfg.chains {
@@ -1098,7 +1117,7 @@ pub fn derive(cfg: &Config, inp: &Inputs) -> Snapshot {
             .map(|o| json!({"chain": o.chain, "order": o.instance, "item": o.item, "outcome": o.outcome, "refundBps": o.refund_bps, "lapseCause": o.lapse_cause, "tx": o.closed_tx}))
             .collect();
         sellers.push(json!({
-            "address": seller, "account": account, "referrer": referrer, "since": iso(since),
+            "address": seller, "account": account, "keys": keys, "referrer": referrer, "since": iso(since),
             "completed": completed, "funds": funds, "disputes": disputes,
         }));
     }

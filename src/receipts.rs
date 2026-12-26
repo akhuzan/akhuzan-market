@@ -313,7 +313,8 @@ struct HandReq {
 /// `POST /api/receipts`: each order's address and how it stands. `told`: the shop has it now;
 /// `unpaid`: the price is not at the address (yet); `opened`: the case is open, the receipt is
 /// not needed; `refunded`: the order was never opened and the money went back; `late`: the time
-/// to open has passed.
+/// to open has passed and the price is still there to take back; `lapsed`: it has passed and
+/// nothing was paid.
 async fn hand_in(State(app): State<Arc<App>>, JsonBody(req): JsonBody<HandReq>) -> ApiResult<Json<Value>> {
     if app.cfg.sample {
         return Err(ApiError::forbidden("the sample site has no orders"));
@@ -332,7 +333,8 @@ async fn hand_in(State(app): State<Arc<App>>, JsonBody(req): JsonBody<HandReq>) 
             match held(&app, s.chain, &order, &s.amount).await {
                 Ok(Held::Opened) => "opened",
                 Ok(Held::Back) => "refunded",
-                _ if r.open_by as i64 <= now => "late",
+                Ok(Held::Paid) if r.open_by as i64 <= now => "late",
+                Ok(Held::Short) if r.open_by as i64 <= now => "lapsed",
                 Ok(Held::Short) => "unpaid",
                 Ok(Held::Paid) => {
                     keep(&app, &r, &s, &order, now).await?;
