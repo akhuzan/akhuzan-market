@@ -26,7 +26,7 @@
     let plat = ids().includes(location.hash.slice(1)) ? location.hash.slice(1) : '';
     /* 寄到哪里：网址里写了的先用，其次是上次选的。选了就只列能寄到那里的 */
     let to = qs.has('to') ? qs.get('to') : A.pl.place.get(); if (to !== 'CN' && !A.pl.known.has(to)) to = '';
-    if (to) A.pl.place.set(to);
+    A.pl.place.set(to);
     const taken = new Set((A.AGENTS || []).flatMap(a => a.platforms));
     const setTo = c => { to = c; A.pl.place.set(c); keepUrl(); draw(); };
     const keepUrl = () => history.replaceState(null, '', location.pathname + (to ? '?to=' + to : '') + (plat ? '#' + plat : ''));
@@ -44,15 +44,14 @@
       box.replaceChildren(
         el('div', { class: 'pagehead' }, el('h1', {}, G.listT)),
         el('div', { class: 'agtop' }, el('div', { class: 'agask' },
-        el('div', { class: 'whereline' }, el('span', { class: 'wl' }, A.pl.T.where), where),
-        nobody ? null : A.pasteBox((link, p) => { plat = p; keepUrl(); draw(); }),
-        nobody ? null : el('a', { class: 'linkbtn nolink', href: 'request.html#describe' }, icon('pic', 16), G.noLink)),
+          el('section', {}, el('div', { class: 'askhead' }, el('h2', {}, A.pl.T.where), where), nobody ? null : A.pl.placeFacts(to, c => { setTo(c); map.look(c); })),
+          nobody ? A.pl.wantBox(to) : el('section', {}, el('h2', {}, A.pl.T.what), A.pasteBox((link, p) => { plat = p; keepUrl(); draw(); }), el('a', { class: 'linkbtn nolink', href: 'request.html#describe' }, icon('pic', 16), G.noLink))),
           map.el),
         req && req.link && req.platform === plat ? el('p', { class: 'found' }, el('span', { class: 'plattag' }, G.found(A.platName(plat))), el('span', { class: 'mono faint' }, A.hostOf(req.link))) : null,
         nobody ? null : el('div', { class: 'chips' }, chips.map(([k, t]) => el('button', { type: 'button', class: 'chip' + (k === plat ? ' on' : ''), onclick: () => { plat = k; keepUrl(); draw(); } }, t))),
         A.rulesNote(list.hidden || 0, true),
         list.length ? el('div', { class: 'ags' }, list.map(ag => A.agentCard(ag, { tag: 'div', to, ban: to && to !== 'CN' ? A.bu.banLink(ag, to) : A.bu.banAll(ag), attrs: { role: 'button', tabindex: 0, onkeydown: e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } } } })))
-          : nobody ? A.pl.wantBox(to) : emptyState(to && to !== 'CN' ? G.noneForDest(plat ? A.platName(plat) : G.anyPlat, A.ccName(to)) : plat ? G.noneFor(A.platName(plat)) : G.none));
+          : nobody ? null : emptyState(to && to !== 'CN' ? G.noneForDest(plat ? A.platName(plat) : G.anyPlat, A.ccName(to)) : plat ? G.noneFor(A.platName(plat)) : G.none));
     }
     addEventListener('hashchange', () => { const k = location.hash.slice(1); if (ids().includes(k) && k !== plat) { plat = k; draw(); } });
     draw();

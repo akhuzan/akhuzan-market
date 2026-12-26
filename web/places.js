@@ -5,7 +5,7 @@
   const A = window.AM;
   const { $, $$, el, icon, ICON, S, LANG, store, sheetOf, toast, api, num } = A;
   const T = A.words({ en: {
-    where: 'Where should it go?', pick: 'Choose your country', all: 'All countries and regions', any: 'All agents', find: 'Search countries and regions', none: 'No such country or region.',
+    where: 'Where should it go?', what: 'What do you want?', ship: 'Freight for 1 kg', low: v => `from ${v} USDC`, count: 'Agents', pick: 'Choose your country', all: 'All countries and regions', any: 'All agents', find: 'Search countries and regions', none: 'No such country or region.',
     agents: n => n === 1 ? '1 agent' : `${n} agents`, no: 'No agent yet', home: 'Within China', noneT: c => `No agent ships to ${c} yet`, noneS: 'Leave your request here and you will be notified once one does.',
     want: 'Notify me', wanted: 'You are on the list. You will be notified once an agent ships there.', unwant: 'Leave the list', wantN: n => `${n} waiting`, waitN: n => `${n} buyers waiting`,
     whole: r => `All of ${r}`, pickAll: r => `Select all of ${r}`, dropAll: r => `Clear ${r}`, some: (r, n) => `${r} · ${n}`, more: n => ` and ${n} more`, add: 'Choose destinations', picked: n => n === 1 ? '1 destination' : `${n} destinations`, ok: 'Done', clear: 'Clear selection', chosen: c => `Selected: ${c}`,
@@ -14,7 +14,7 @@
     appT: 'Install Eravon', appS: 'Paying and confirming receipt happen in Eravon. Until you have the goods, your money stays in the order’s own contract.', app: [['Download Eravon', 'Android 11 or later.'], ['Install it', 'Open the downloaded file. If the phone asks, allow this browser to install apps.'], ['Create a wallet', 'Open Eravon, choose a passcode, then add USDC to the address under Receive.'], ['Come back here', 'Return to this page and go on. Your place is kept.']],
     dl: mb => `Download for Android · ${mb} MB`, sha: 'File check (SHA-256)', pay: 'Open Eravon', nothing: 'Eravon did not open. Please install it first, then come back to this page.', dling: 'Downloading. Open the file from the notification bar when it is done.',
   }, zh: {
-    where: '寄到哪里？', pick: '选择国家或地区', all: '全部国家和地区', any: '全部代购', find: '搜索国家或地区', none: '没有这个国家或地区。',
+    where: '寄到哪里？', what: '要买什么？', ship: '1 kg 国际运费', low: v => `${v} USDC 起`, count: '代购', pick: '选择国家或地区', all: '全部国家和地区', any: '全部代购', find: '搜索国家或地区', none: '没有这个国家或地区。',
     agents: n => `${n} 位代购`, no: '暂无代购', home: '中国境内', noneT: c => `暂无代购寄往${c}`, noneS: '登记后，有代购可以寄到时会通知你。',
     want: '有代购时通知我', wanted: '已登记。有代购可以寄到时会通知你。', unwant: '取消登记', wantN: n => `${n} 人在等`, waitN: n => `${n} 位买家在等`,
     whole: r => `${r}全部`, pickAll: r => `全选${r}`, dropAll: r => `取消${r}`, some: (r, n) => `${r} ${n} 地`, more: n => ` 等 ${n} 地`, add: '选择寄送地', picked: n => `已选 ${n} 地`, ok: '完成', clear: '取消选择', chosen: c => `已选 ${c}`,
@@ -133,6 +133,13 @@
     paint(); box.paint = paint; box.open = () => b.click(); return box;
   }
 
+  /* 选好国家之后的一行数：几位代购、一公斤最低多少、多少天；没选时给几个常用国家，一点就选 */
+  function placeFacts(cc, onpick) {
+    if (!cc) { const m = serving(); return el('div', { class: 'pgrid pquick' }, common(4).map(c => tile(c, m.get(c) || 0, false, onpick))); }
+    const l = (A.AGENTS || []).filter(a => !a.paused && (cc === 'CN' ? a.home !== false : a.ship && a.ship.to.includes(cc))), rows = cc === 'CN' ? [] : l.flatMap(a => A.bu.ratesFor(a, cc)), price = rows.map(r => A.bu.cost(r.rate, 1000)), days = rows.map(r => r.days).filter(Boolean);
+    return el('dl', { class: 'pfacts' }, [[T.count, num(l.length)], cc === 'CN' ? null : [T.ship, price.length ? T.low(A.bu.usdc(Math.min(...price))) : T.noRate], cc === 'CN' ? null : [T.time, days.length ? A.bu.T.days([Math.min(...days.map(d => d[0])), Math.max(...days.map(d => d[1]))]) : T.noRate]].filter(Boolean).map(([k, v]) => el('div', {}, el('dt', {}, k), el('dd', {}, v))));
+  }
+
   /* 首页最上面一行：这台设备用的是本站有的另一种语言时，用那种语言问一句；选过语言、或关掉过，就不再问 */
   const SAY = { zh: ['本站有中文版', '切换'], en: ['This site is available in English', 'Switch'], es: ['Este sitio está en español', 'Cambiar'], ar: ['هذا الموقع متاح بالعربية', 'تغيير'], fr: ['Ce site existe en français', 'Changer'], id: ['Situs ini tersedia dalam bahasa Indonesia', 'Ganti'] };
   function langOffer() {
@@ -204,5 +211,5 @@
       installSheet(a.getAttribute('href'), !!store.get('eravonHere', 0)); }, 1800);
   });
 
-  A.pl = { T, langOffer, REG, REGS, chunks, coverText, destField, place, openPicker, placeBtn, homeEntry, flag, nameOf, serving, waiting, wantBox, shipRows, tile, guess, known, APK, dlKey, installSheet, rateP, get cnyUsd() { return rate; } };
+  A.pl = { T, placeFacts, langOffer, REG, REGS, chunks, coverText, destField, place, openPicker, placeBtn, homeEntry, flag, nameOf, serving, waiting, wantBox, shipRows, tile, guess, known, APK, dlKey, installSheet, rateP, get cnyUsd() { return rate; } };
 })();

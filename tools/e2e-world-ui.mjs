@@ -55,7 +55,7 @@ try {
   await tap(B, 'VE'); await B.until('点地图选了国家', `location.search === '?to=VE' && document.getElementById('ag-to').dataset.v === 'VE'`); await B.has('.wcap', '委内瑞拉 1 位代购'); ok(await B.ev(`document.querySelector('.wregs .on').dataset.r === 'la' && ${spot('VE')}.classList.contains('me')`), '镜头移到拉丁美洲，自己的国家描了边');
   await B.go('/agent.html?a=' + agent, `!!${spot('VE')}`); await B.has('.covermap .wcap', '寄往 2 个国家和地区'); ok(true, '代购页有他的寄送范围');
   await A.go('/seller-agent.html', `!!${spot('PE')}`); await tap(A, 'PE'); await A.has('#ag-dests', '秘鲁'); await A.ev(`document.querySelector('.wmap svg').dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }))`); await A.has('.covermap .wcap', '寄往 3 个国家和地区'); await tap(A, 'PE'); ok(!(await A.text('#ag-dests')).includes('秘鲁'), '声明里点地图加上，再点去掉'); await A.shot('w1-cover', 1280);
-  await B.go('/agents.html?to=VE', `!!document.querySelector('.ag')`); await B.has('.ag', '1 kg 约 23 USDC'); await B.has('.ag', '15 至 28 天'); ok((await B.ev(`document.getElementById('ag-to').innerText`)).includes('委内瑞拉'), '只列能寄到委内瑞拉的'); await B.shot('w2-agents'); await B.shot('w2-agents', 375, 760);
+  await B.go('/agents.html?to=VE', `!!document.querySelector('.ag')`); await B.has('.ag', '1 kg 约 23 USDC'); await B.has('.ag', '15 至 28 天'); await B.has('.pfacts', '1 kg 国际运费 23 USDC 起'); await B.has('.pfacts', '15 至 28 天'); ok((await B.ev(`document.getElementById('ag-to').innerText`)).includes('委内瑞拉'), '只列能寄到委内瑞拉的'); await B.shot('w2-agents'); await B.shot('w2-agents', 375, 760);
 
   step('请求：没有链接，写几个字；到手总价照加价与运费表算');
   await B.go('/request.html#describe', `!!document.querySelector('.reqitem')`); ok((await B.ev(`document.getElementById('rq-dest').dataset.v`)) === 'VE', '国家沿用刚才选的');

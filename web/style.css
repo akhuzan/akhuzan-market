@@ -1953,7 +1953,24 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 .wlegend .l0{background:var(--m0)}.wlegend .l1{background:var(--m1)}.wlegend .l2{background:var(--m2)}.wlegend .l3{background:var(--m3)}
 .wregs{display:flex;flex-wrap:wrap;gap:6px}
 .wregs .chip{height:30px;padding:0 12px;font-size:13px}
-.agtop{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(28px,4vw,56px);align-items:center;margin-bottom:22px}
+.agtop{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(20px,2.4vw,32px);align-items:stretch;margin-bottom:24px}
+.agask{display:flex;flex-direction:column;justify-content:space-evenly;gap:22px;min-width:0;padding:26px 28px;border-radius:20px;background:var(--accent-soft)}
+.agask h2{margin:0;font-size:16px;font-weight:600}
+.agask section{display:flex;flex-direction:column;gap:14px;min-width:0}
+.agask section+section{padding-top:22px;border-top:1px solid color-mix(in srgb,var(--accent-line) 28%,transparent)}
+.askhead{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 16px}
+.agask .paste .pin input,.agask .paste .btn{height:50px}
+#agentspage .agask .paste .pin input{height:50px;border-radius:var(--r-pill);background:var(--card);padding-inline:20px}
+.agask .paste .btn{background:var(--accent-h);padding-inline:24px}
+.agask .nolink{margin-top:-2px;align-self:flex-start}
+.pquick{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+.pquick .ptile{flex-direction:column;align-items:flex-start;gap:4px;padding:10px 12px}
+.pfacts{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:10px 20px;margin:0}
+.pfacts div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.pfacts dt{font-size:12.5px;color:var(--ink2)}
+.pfacts dd{margin:0;font-size:19px;font-weight:650;color:var(--accent-ink);font-variant-numeric:tabular-nums}
+.agask .wantbox{padding:6px 0 0}
+@media (max-width:760px){.agask{padding:20px 16px;gap:18px;border-radius:18px}.agask section+section{padding-top:18px}.pquick{grid-template-columns:repeat(2,minmax(0,1fr))!important}.pfacts dd{font-size:16px}.askhead h2{flex:none}}
 .covermap{display:flex;flex-direction:column;gap:8px}
 @media (max-width:900px){.agtop{grid-template-columns:minmax(0,1fr);gap:20px}}
 
