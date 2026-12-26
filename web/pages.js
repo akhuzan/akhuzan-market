@@ -203,7 +203,7 @@
       head.replaceChildren(el('h1', {}, st.q ? '“' + st.q + '”' : c ? (st.s ? subName(st.c, st.s) : c.label) : S.all), el('span', { class: 'cnt' }, S.countN(n)));
       subs.hidden = !c;
       if (c) subs.replaceChildren(...[{ id: '', label: S.all }].concat(c.subs).map(s => {
-        const k = matched.filter(it => !s.id || it.sub === s.id).length;
+        const k = A.gd.nearBy(matched).keep.filter(it => !s.id || it.sub === s.id).length;
         return el('button', { type: 'button', class: 'chip' + (st.s === s.id ? ' on' : '') + (k ? '' : ' dim'), onclick: () => { st.s = s.id; draw(); } }, s.label, el('small', {}, k));
       }));
       const priceKey = st.sort === 'priceDn' ? 'priceDn' : 'priceUp';
@@ -356,6 +356,7 @@
         el('div', {}, el('dt', {}, S.openK), el('dd', { class: 'two' }, S.openV(dur(ph0.openWindow)), ph0.buyerMayOpen ? el('span', { class: 'faint' }, S.sep + S.buyerOpen) : null)),
         el('div', { id: 'leftrow' }, el('dt', {}, S.stk.t), el('dd', {})),
         A.gd.freightRows(it).list.length ? el('div', {}, el('dt', {}, A.gd.T.ships), el('dd', { class: 'two' }, A.gd.freightRows(it).list.map(([p, f], i) => el('span', { class: 'gfr' }, `${p}${S.sep}${f}`)))) : null,
+        it.duty ? el('div', {}, el('dt', {}, A.gd.T.dutyT), el('dd', {}, A.gd.T.duty[it.duty])) : null,
         el('div', {}, el('dt', {}, S.howK), el('dd', {}, how)),
         A.needsAddr(it) ? el('div', {}, el('dt', {}, S.addrK), el('dd', {}, S.addrV)) : null,
         el('div', {}, el('dt', {}, S.src.k), el('dd', {}, it.source ? [el('a', { class: 'srclink', href: it.source.url, target: '_blank', rel: 'noopener noreferrer nofollow' }, A.platName(it.source.platform), icon('ext', 13)), it.source.price ? el('span', { class: 'faint' }, `${S.sep}${S.src.price} ${S.src.yuan(num(it.source.price))}`) : null] : S.src.own)),
@@ -389,7 +390,7 @@
         el('div', { class: 'detail-imgs' }, it.images.map(im => el('img', { src: img(im, 960), alt: '', loading: 'lazy', width: im.w, height: im.h })))),
       sec('delivery', S.delivery,
         el('div', { class: 'box' }, isStaged ? null : R(S.deliver, S.deliverV(dur(ph0.deliveryWindow))), R(S.confirm, S.confirmV(dur(ph0.confirmWindow))), R(S.openK, S.openV(dur(ph0.openWindow)) + (ph0.buyerMayOpen ? S.sep + S.buyerOpen : '')), R(S.howK, how), A.needsAddr(it) ? R(S.addrK, S.addrV) : null,
-          ...A.gd.freightRows(it).list.map(([p, f]) => R(`${A.gd.T.ships} ${p}`, f)), A.gd.freightRows(it).other ? R(A.gd.T.other, A.gd.freightRows(it).other) : null),
+          ...A.gd.freightRows(it).list.map(([p, f]) => R(`${A.gd.T.ships} ${p}`, f)), A.gd.freightRows(it).other ? R(A.gd.T.other, A.gd.freightRows(it).other) : null, it.duty ? R(A.gd.T.dutyT, A.gd.T.duty[it.duty]) : null),
         el('div', { class: 'sub-block' }, docHead(S.deliveryT, isStaged ? null : ph0.delivery), isStaged ? phases : deliveryOf(ph0, 0))),
       sec('terms', S.terms,
         el('div', { class: 'box' }, R(S.price, `${num(it.price)}${it.priceTo && it.priceTo !== it.price ? '–' + num(it.priceTo) : ''} USDC`), isStaged ? R(S.phaseT, S.phases(it.phases.length)) : null),

@@ -916,8 +916,8 @@
     if (CC_SHORT[LANG] && CC_SHORT[LANG][cc]) return CC_SHORT[LANG][cc];
     try { ccNames = ccNames || new Intl.DisplayNames([LOC], { type: 'region' }); return ccNames.of(cc) || cc; } catch (e) { return cc; }
   };
-  /* 发货地：国家或地区（ISO 3166-1 全表），或国内省份（CN- 加 ISO 3166-2 码）。名称两种语言都算进搜索词 */
-  const ALL_CC = 'AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW'.split(' ');
+  /* 发货地：国家或地区（ISO 3166-1，去掉受美国或欧盟全面制裁的古巴、伊朗与朝鲜），或国内省份（CN- 加 ISO 3166-2 码）。名称两种语言都算进搜索词 */
+  const ALL_CC = 'AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IS IT JE JM JO JP KE KG KH KI KM KN KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW'.split(' ');
   const PROV = { BJ: ['北京', 'Beijing'], TJ: ['天津', 'Tianjin'], HE: ['河北', 'Hebei'], SX: ['山西', 'Shanxi'], NM: ['内蒙古', 'Inner Mongolia'], LN: ['辽宁', 'Liaoning'], JL: ['吉林', 'Jilin'], HL: ['黑龙江', 'Heilongjiang'], SH: ['上海', 'Shanghai'], JS: ['江苏', 'Jiangsu'], ZJ: ['浙江', 'Zhejiang'], AH: ['安徽', 'Anhui'], FJ: ['福建', 'Fujian'], JX: ['江西', 'Jiangxi'], SD: ['山东', 'Shandong'], HA: ['河南', 'Henan'], HB: ['湖北', 'Hubei'], HN: ['湖南', 'Hunan'], GD: ['广东', 'Guangdong'], GX: ['广西', 'Guangxi'], HI: ['海南', 'Hainan'], CQ: ['重庆', 'Chongqing'], SC: ['四川', 'Sichuan'], GZ: ['贵州', 'Guizhou'], YN: ['云南', 'Yunnan'], XZ: ['西藏', 'Tibet'], SN: ['陕西', 'Shaanxi'], GS: ['甘肃', 'Gansu'], QH: ['青海', 'Qinghai'], NX: ['宁夏', 'Ningxia'], XJ: ['新疆', 'Xinjiang'] };
   let ccBoth = null;
   const regionName = (cc, lang) => {
@@ -1076,11 +1076,12 @@
     store.set('fav', r.fav); store.set('follow', r.follow);
     if (!r.local) { store.set('seen', r.seen); store.del('hist'); }
     if (r.tz !== store.get('tz', '')) store.set('tz', r.tz);
+    if (r.place && r.place !== store.get('region', '')) { store.set('region', r.place); window.AM.pl.paintHead(); }
     r.rules ? store.set('rules', r.rules) : store.del('rules');
     if (r.referredBy) store.set('ref', r.referredBy);
     return r;
   }
-  const deviceRecords = local => ({ fav: store.get('fav', []).slice(0, 500), follow: store.get('follow', []).slice(0, 200), seen: local ? [] : store.get('seen', []).slice(0, 60), tz: store.get('tz', ''), rules: store.get('rules', null) ? rulesOf() : null,
+  const deviceRecords = local => ({ fav: store.get('fav', []).slice(0, 500), follow: store.get('follow', []).slice(0, 200), seen: local ? [] : store.get('seen', []).slice(0, 60), tz: store.get('tz', ''), place: store.get('region', ''), rules: store.get('rules', null) ? rulesOf() : null,
     hist: local ? [] : store.get('hist', []).slice(-200).map(e => ({ c: String(e.c || ''), b: String(e.b || ''), s: String(e.s || ''), t: Number(e.t) || 0, w: e.w === 3 ? 3 : 1 })) });
   function syncRecords(force) {
     if (!session.token) { REC = null; recP = null; return Promise.resolve(null); }
@@ -1091,12 +1092,15 @@
         if (!owner) {
           /* 这台设备在登录前攒下的记录：并入账号 */
           const mine = deviceRecords(r.local);
-          if (mine.fav.length || mine.follow.length || mine.seen.length || mine.hist.length || mine.tz || mine.rules) { try { r = await api('POST', '/me/records/merge', mine); } catch (e) { } }
+          if (mine.fav.length || mine.follow.length || mine.seen.length || mine.hist.length || mine.tz || mine.place || mine.rules) { try { r = await api('POST', '/me/records/merge', mine); } catch (e) { } }
         } else { store.del('hist'); store.del('seen'); } /* 上一个账号留在本机的 */
       }
       /* 本机记着推广人而账号还没有：记到账号上（只记第一个） */
       const ref = store.get('ref', '');
       if (!r.referredBy && isAddr(ref)) { try { r = await api('PUT', '/me/records', { referredBy: ref }); } catch (e) { } }
+      /* 登录前在这台设备上选过所在地而账号还没有：记到账号上 */
+      const at = store.get('region', '');
+      if (!r.place && at) { try { r = await api('PUT', '/me/records', { place: at }); } catch (e) { } }
       return applyRecords(r);
     })();
     return recP;
@@ -1105,7 +1109,7 @@
   function dropRecords() {
     draft.del('req'); draft.del('quote');
     const local = !!(REC && REC.local);
-    store.del('fav'); store.del('follow'); store.del('rules');
+    store.del('fav'); store.del('follow'); store.del('rules'); store.del('region'); store.del('place');
     if (!local) { store.del('seen'); store.del('hist'); store.del('recOwner'); }
     REC = null; recP = null;
   }
@@ -1120,6 +1124,8 @@
     if (session.token && !rankLocal()) applyRecords(await api('DELETE', '/me/records/hist'));
     store.set('hist', []); store.set('seen', []);
   }
+  /* 所在地：代购与商品先按它筛。登录后存在账号上，只有本人读得到；空的是没选 */
+  function setRegion(v) { v ? store.set('region', v) : store.del('region'); store.del('place'); return session.token ? api('PUT', '/me/records', { place: v }).then(applyRecords, () => toast(S.netErr)) : Promise.resolve(); }
   function setTz(v) { store.set('tz', v); if (session.token) api('PUT', '/me/records', { tz: v }).then(applyRecords, () => toast(S.netErr)); }
   /* 关注或取消关注一家店铺；交回现在是否关注 */
   function toggleFollow(address, after) {
@@ -1446,7 +1452,7 @@
   /* 设置用户名和密码的一张：[标题, 内容, 离开时做的事]。again 为真是重新设置（左下「取消」），否则是登录后问的那一次（左下「暂不设置」，以后不再问）。
      Eravon 登录会开出第二个标签页，两边都摆着这张表：一边设好或跳过，另一边随即接着做 */
   function passForm(acct, again, then) {
-    const P = S.lg.pw, u = userField(), p = passPair(true), err = el('div', { class: 'err' }), was = store.get('pw', 0), name = $('input', u.nodes[0]);
+    const P = S.lg.pw, u = userField(), p = passPair(true), home = window.AM.pl.regionField(), err = el('div', { class: 'err' }), was = store.get('pw', 0), name = $('input', u.nodes[0]);
     if (acct.username) name.value = acct.username;
     let over = false; const end = a => { if (over) return; over = true; window.removeEventListener('storage', look); document.removeEventListener('visibilitychange', look); then(a); };
     const look = async () => { if (!over && store.get('pw', 0) !== was) end(await me(true) || acct); };
@@ -1454,11 +1460,11 @@
     const skip = async () => { if (!again) try { await api('POST', '/auth/vault/skip', {}); acct.askPassword = false; store.set('pw', Date.now()); } catch (e) { } end(acct); };
     const go = el('button', { type: 'button', class: 'btn primary', id: 'pw-save', onclick: async () => {
       err.classList.remove('on'); go.disabled = true; go.textContent = S.lg.working;
-      try { const had = acct.username, a = await passSave(u.value(), p.value()); toast(had ? P.saved2 : P.saved); return end(a); }
+      try { const had = acct.username, a = await passSave(u.value(), p.value()); await home.save(); toast(had ? P.saved2 : P.saved); return end(a); }
       catch (e) { err.textContent = loginErr(e); err.classList.add('on'); }
       go.disabled = false; go.textContent = S.save;
     } }, S.save);
-    const box = el('div', { class: 'login', id: 'pw-form' }, el('div', { class: 'form' }, el('p', { class: 'hint' }, P.hint), u.nodes, p.nodes, err,
+    const box = el('div', { class: 'login', id: 'pw-form' }, el('div', { class: 'form' }, el('p', { class: 'hint' }, P.hint), u.nodes, p.nodes, again ? null : home.el, err,
       el('div', { class: 'acts' }, el('button', { type: 'button', class: 'btn', id: 'pw-skip', onclick: skip }, again ? S.cancel : P.skip), go)));
     box.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); go.click(); } });
     return [acct.username ? P.t2 : P.t, box, () => end(acct)];
@@ -1541,9 +1547,9 @@
         wi.focus();
       };
       const step3 = () => {
-        const u = userField(), p = passPair();
-        put(el('div', { class: 'form' }, el('b', {}, G.create), u.nodes, p.nodes,
-          el('div', { class: 'acts' }, act(G.create, async () => { const name = u.value(), pw = p.value(); const key = await K.keyFromWords(words.join(' ')); done(await vaultSave('create', key, name, pw)); }))));
+        const u = userField(), p = passPair(), home = window.AM.pl.regionField();
+        put(el('div', { class: 'form' }, el('b', {}, G.create), u.nodes, p.nodes, home.el,
+          el('div', { class: 'acts' }, act(G.create, async () => { const name = u.value(), pw = p.value(); const key = await K.keyFromWords(words.join(' ')); await home.save(); done(await vaultSave('create', key, name, pw)); }))));
       };
       const step1 = () => put(el('div', { class: 'form' }, el('b', {}, G.create), el('p', { class: 'hint' }, G.wordsHint), view,
         el('div', { class: 'acts' }, el('button', { type: 'button', class: 'btn', onclick: () => show('in') }, G.back), el('button', { type: 'button', class: 'btn primary', onclick: step2 }, G.wrote))));
@@ -1798,8 +1804,10 @@
   async function order(items, o = {}) {
     /* 先过我的规则（o.all 时不过：正在看的就是某一家店铺），藏起来几件记在交回的那一列上，画的时候说明 */
     const sc = o.all ? { keep: items, hidden: 0 } : screen(items);
-    const out = await orderOf(sc.keep, o);
-    out.hidden = sc.hidden;
+    if (!o.all && session.token) await syncRecords(); /* 所在地以账号里的为准 */
+    const at = o.all ? { keep: sc.keep, far: 0 } : window.AM.gd.nearBy(sc.keep);
+    const out = await orderOf(at.keep, o);
+    out.hidden = sc.hidden; out.far = at.far;
     return out;
   }
   async function orderOf(items, o) {
@@ -1818,10 +1826,11 @@
 
   /* ---------- 商品卡片：图在上、占得不多，下面几行字说价格、交付、发货、网络与店铺的底子。一次画一批，滚到底再画下一批 ---------- */
   function card(it) {
-    const s_ = sellerOf(it), sp = shopOf(s_), im = it.images[0], favs = store.get('fav', []), ph = it.phases[0], span = priceSpan(it);
+    const s_ = sellerOf(it), sp = shopOf(s_), im = it.images[0], favs = store.get('fav', []), ph = it.phases[0], at = window.AM.pl.region.get(), span = (at && window.AM.gd.spanAt(it, at)) || priceSpan(it);
     const fav = el('button', { class: 'fav' + (favs.includes(it.id) ? ' on' : ''), type: 'button', 'aria-label': S.fav, 'aria-pressed': favs.includes(it.id), html: ICON.heart, onclick: e => { e.preventDefault(); e.stopPropagation(); toggleFav(it, fav); } });
     const left_ = stockLeft(it), lim = soldOut(it) ? el('span', { class: 'lim out' }, S.soldOut) : left_ != null && left_ <= 5 ? el('span', { class: 'lim' }, S.left(left_)) : null;
     const how = [staged(it) ? `${S.phases(it.phases.length)}${S.sep}${S.firstIn(dur(ph.deliveryWindow))}` : ph.deliveryWindow ? S.deliverIn(dur(ph.deliveryWindow)) : null,
+      at && window.AM.gd.reach(it, at) === 'ask' ? window.AM.gd.T.askFirst : null,
       it.delivery === 'digital' ? S.digital : it.ship ? S.ag.sc.abroad : it.source ? S.ag.sc.home : it.shipFrom ? S.fromCity(placeName(it.shipFrom)) : null].filter(Boolean);
     const nets = (it.chains || []).map(netShort).join(S.comma);
     const dep = it.chains ? depositAny(it) : null, nd = s_ && s_.disputes ? s_.disputes.length : 0;
@@ -1861,8 +1870,8 @@
       host._shown = to;
       if (host._sent) host._sent.hidden = to >= items.length;
     };
-    const note = rulesNote(items.hidden || 0);
-    host.replaceChildren(...(note ? [note] : []));
+    const note = rulesNote(items.hidden || 0), near = window.AM.gd.nearNote(items.far || 0);
+    host.replaceChildren(...[near, note].filter(Boolean));
     host._more();
   }
   function skeleton(host, n = 10) {
@@ -1897,7 +1906,7 @@
     locked, previewUrl: () => CONF.previewUrl || '', transcriptSigner: () => CONF.transcriptSigner || '', L, itemOf, sellerOf, shopOf, catOf, catName, subOf, subName, chainOf, netName, netShort, prefChain, scan, netSeg, img, imgSha, staged, fundAvail, depositNeed, depositOk, depositAny, BRAND,
     platOf, platName, platformOfUrl, findLink, hostOf, asrBadge, loadAgents, rankedAgents, ccName, countries, placeName, places, shipText, scopeOf, capText, needsAddr, avatarRow, avatarBlob, chainCards, liveSub, liveOf, feeText, scopeTag, agentCard, agentView, agentHref, agentUrl, copyAgentLink, agentName, agentProfile, agentRecord, openAgent, pasteBox, pastedReq, get AGENTS() { return AGENTS; },
     ZONE, session, api, watch, ApiError, say, me, myProfile, shopProfile, buyerProfile, openLogin, openPassword, openBind, ownAddrs, needLogin, logout, eravonFinish, vaultKey, vaultSave, wordsView, openReport, openPrompt, promptKey, paintAccount, paintUnread,
-    logEvent, ranked, order, similarTo, sandboxReady, runCustom, card, toggleFav, toggleFollow, syncRecords, dropRecords, rankLocal, setRankLocal, clearHistory, setTz, get REC() { return REC; },
+    logEvent, ranked, order, similarTo, sandboxReady, runCustom, card, toggleFav, toggleFollow, syncRecords, dropRecords, rankLocal, setRankLocal, clearHistory, setTz, setRegion, get REC() { return REC; },
     waitFor, handTo, closeTab, depositFor, freshState, leftOfSet, durUp, priceSpan, tiny, rehearse, draft, kept, RULES_FORMAT, ASSURANCES, cleanRules, rulesOf, rulesOn, rulesPaused, setRules, screen, sellerShort, agentShort, rulesNote, verdictTag, toggleBlock, rulesToLink, rulesFromLink, rulesSummary, itemHidden, feedInto, skeleton, payHref, payToken, stockLeft, optionLeft, soldOut, get STOCK() { return STOCK; }, set STOCK(v) { STOCK = v; } };
   chrome(); searchBox();
 })();

@@ -47,15 +47,19 @@ try {
   await A.set({ '[data-fill=price]': '30', '[data-fill=stock]': '5' }); await A.set({ '[data-combo="米白 / 41"] [data-k=price]': '28.5' });
   await A.ev(`document.querySelector('[data-combo="米白 / 42"] input[role=switch]').click()`);
   await A.ev(`document.querySelector('[data-combo="米白 / 41"] .gpic').click()`); await A.ev(`document.querySelectorAll('.gpics button')[1].click()`);
-  await A.click('#f-addserve'); ok((await A.text('[data-tier="1"] .gplaces')).includes('其余所有地区'), '第二档默认其余所有地区'); await A.click('#dl'); await A.has('[data-for=freight2]', '请填写每一档的运费');
+  await A.click('#f-addserve'); ok((await A.text('[data-tier="1"] .dests')).includes('其余所有地区'), '第二档默认其余所有地区'); await A.click('#dl'); await A.has('[data-for=freight2]', '请填写每一档的运费');
   await A.ev(`document.querySelector('[data-tier="1"] .gchip button').click()`); await A.click('#dl'); await A.has('[data-for=freight2]', '请为每一档选择寄往的地区');
-  await A.click('#f-serve1'); for (const c of ['HK', 'JP', 'KR']) await A.ev(`document.querySelector('.pickpop:not([hidden]) .pickrow[data-v=${c}]').click()`);
-  await A.ev(`document.body.click()`); await A.set({ '#f-post1': '6', '#f-elsewhere': 'ask' });
+  ok(await A.ev(`document.querySelector('#fw-duty2').hidden`), '只寄本国时不问关税');
+  await A.click('#f-serve1-add'); await A.click('.pregs [data-r=as]'); await A.click('#pl-all'); await A.press('.sheet footer .btn', '完成'); await A.until('选择器收起', `!document.querySelector('.ppick')`); await A.has('[data-tier="1"] .dests', '亚洲全部'); ok(!(await A.ev(`document.querySelector('.ppick [data-cc=KP]')`)), '受制裁的国家不在里面');
+  await A.click('[data-tier="1"] .dests .gchip > button:last-child'); await A.click('#f-serve1-add'); for (const c of ['HK', 'JP', 'KR']) { await A.set({ '#pl-q': c.toLowerCase() }); await A.click(`.ppick [data-cc=${c}]`); } await A.press('.sheet footer .btn', '完成'); await A.until('选择器收起', `!document.querySelector('.ppick')`);
+  await A.has('#f-far', '距日本约 3,000 公里，建议交付 25 天、确认 10 天'); ok((await A.ev(`[document.querySelector('#f-dd').value, document.querySelector('#f-cd').value].join()`)) === '25,10', '期限按最远一处的路程给默认值');
+  await A.set({ '#f-dd': '20' }); await A.has('#f-far', '采用建议'); await A.click('#f-faruse'); ok((await A.ev(`document.querySelector('#f-dd').value`)) === '25', '改过的随时能换回建议'); await A.set({ '#f-dd': '20' });
+  ok(!(await A.ev(`document.querySelector('#fw-duty2').hidden`)), '寄往境外时写明关税谁付'); await A.set({ '#f-post1': '6', '#f-elsewhere': 'ask' });
   await A.shot('s2-sell'); await A.shot('s2-sell', 375, 760);
   const l1 = keep(await A.packs(), 'variants');
   ok(l1.length === 6 && l1[0].name === '帆布鞋 · 黑色 / 41' && l1[5].name === '帆布鞋 · 米白 / 41 · 含运费 6 USDC' && l1[5].price === '34.5', '三个组合乘两档运费，六份草稿，运费已算进价格');
-  ok(l1.every(d => d.deliveryNote.includes('【店铺条款】') && d.deliveryNote.startsWith('顺丰发货') && d.maxOrders === 5 && d.buyerMayOpen === false), '条款写进每一份，库存写成限单');
-  ok(/title 帆布鞋\noption 颜色=黑色\|米白\noption 尺码=41\|42\npart 2.1-2\nparts 1.1-1 1.2-1 2.1-1 1.1-2 1.2-2 2.1-2\npic 2\nserves HK JP KR\npostage 6\nelsewhere ask\nlimit 5\n/.test(l1[5].description), '标记块写明是哪一份');
+  ok(l1.every(d => d.deliveryNote.includes('【店铺条款】') && d.deliveryNote.startsWith('顺丰发货') && d.deliveryNote.includes('寄往境外的进口关税由买家承担。') && d.t1 === '20' && d.t2 === '10' && d.maxOrders === 5 && d.buyerMayOpen === false), '条款写进每一份，库存写成限单');
+  ok(/title 帆布鞋\noption 颜色=黑色\|米白\noption 尺码=41\|42\npart 2.1-2\nparts 1.1-1 1.2-1 2.1-1 1.1-2 1.2-2 2.1-2\npic 2\nserves HK JP KR\npostage 6\nelsewhere ask\nduty buyer\nlimit 5\n/.test(l1[5].description), '标记块写明是哪一份');
   const p1 = l1.map(d => chain.publish(d)); await A.has('.pubwatch', '6/6', 25); await A.has('.pubwatch', '6 条均与商品包一致', 25); await A.shot('s3-watch');
   const id = await A.until('商品号', `fetch('/api/seller/${SELLER}/listings').then(r => r.json()).then(l => l[0] && l[0].item)`);
   await pass(id); await catalog('进目录', `it.some(i => i.id === ${J(id)} && i.parts.length === 6)`); ok(!pending().length, '六条只审一次'); await A.has('.pubwatch', '已上架', 25);
@@ -69,10 +73,16 @@ try {
   await priced('28.5USDC', '寄往浙江：包邮'); await B.has('.gfnote', '包邮');
   const href = () => B.ev(`(document.querySelector('.payslot a') || {}).href || ''`), h1 = await href(); ok(h1.startsWith('eravon://'), '付款键是这一份的链接');
   await B.click('#c-place'); await B.ev(`document.querySelector('.pickpop:not([hidden]) .pickrow[data-v=JP]').click()`);
-  await priced('34.5USDC', '寄往日本：含运费'); ok((await href()) !== h1, '换成另一条链接'); await B.has('.gfnote', '含运费 6 USDC');
+  await priced('34.5USDC', '寄往日本：含运费'); ok((await href()) !== h1, '换成另一条链接'); await B.has('.gfnote', '含运费 6 USDC · 关税自付');
   await B.has('.payslot', '付款'); await B.shot('b2-chosen'); await B.shot('b2-chosen', 375, 760);
   await B.ev(`[...document.querySelectorAll('#chain h2 button')][0].click()`); await B.until('核对', `document.querySelectorAll('.vrow.ok').length === 9 && !document.querySelector('.vrow.bad')`, 15).catch(async e => { console.error(await B.text('.vout')); throw e; }); ok(true, '浏览器直接读链，九项都相符');
   await B.click('#c-place'); await B.ev(`document.querySelector('.pickpop:not([hidden]) .pickrow[data-v=BR]').click()`); await B.has('.payslot', '询问能否寄送'); ok(!(await href()), '不寄的地方没有付款键');
+
+  step('所在地：商品按它筛，价格写寄到那里的；寄不到的收起来，点一下看全部');
+  const live = async r => { await B.api('PUT', '/me/records', { place: r }); await B.ev(`localStorage.removeItem('am.place')`); }, list = () => B.go('/list.html', `!!document.querySelector('.lhead h1')`), cardOf = `document.querySelector('.card[href$="${id}"]')`;
+  await live('JP'); await list(); await B.until('写寄到日本的最低价', `${cardOf} && ${cardOf}.querySelector('.price b').textContent === '34.5'`); await live('BR'); await list(); await B.has('.card', '需先询价'); await B.shot('b3-ask');
+
+  await live('CN');
 
   step('卖出一件：只扣这一种规格的库存');
   const o = chain.open(p1[5]); await catalog('订单计入', `it.find(i => i.id === ${J(id)}).opened === 1`);
@@ -85,7 +95,10 @@ try {
   await A.has('#f-again', '无需重新审核'); await A.set({ '[data-combo="米白 / 41"] [data-k=price]': '25' }); await A.has('#f-again', '无需重新审核');
   await A.set({ '#f-desc': '鞋面为 12 安帆布，尺码偏大一码。' }); await A.has('#f-again', '需重新审核'); await A.set({ '#f-desc': '鞋面为 12 安帆布，尺码偏大半码。' });
   await A.shot('s5-edit'); const l2 = keep(await A.packs(), 'edited'); ok(/item [a-z0-9]{10}\n/.exec(l2[0].description)[0] === /item [a-z0-9]{10}\n/.exec(l1[0].description)[0] && l2[2].price === '25' && /limit 5\n/.test(l2[2].description) && l2[2].maxOrders === 4, '商品号不变；限单数是已卖一件加还能卖四件');
-  l2.forEach(d => chain.publish(d)); await catalog('新价', `it.find(i => i.id === ${J(id)}).price === '25'`); ok(!pending().length, '没有新的待审'); await A.has('.pubwatch', '已上架', 25);
+  l2.forEach(d => chain.publish(d)); await catalog('新价', `it.find(i => i.id === ${J(id)}).price === '25'`);
+  await live('BR'); await list(); await B.ev(`(async () => { AM.CAT.items.forEach(i => { i.elsewhere = 'no'; }); AM.feedInto(document.querySelector('.feed') || document.querySelector('main'), await AM.order(AM.CAT.items, {})); })()`); await B.has('#nearnote', '可寄到巴西的商品，另有 1 件寄不到');
+  await B.press('#nearnote .linkbtn', '看全部'); await B.until('看全部', `!!document.querySelector('.card') && document.querySelector('#nearnote') && document.querySelector('#nearnote').innerText.includes('正在显示全部商品')`); await B.press('#nearnote .linkbtn', '只看可寄到巴西的'); await B.until('换回来', `!sessionStorage.getItem('am.wide') && !!document.querySelector('.lhead h1')`); await live('CN');
+  ok(!pending().length, '没有新的待审'); await A.has('.pubwatch', '已上架', 25);
 
   step('普通订单的进度：付款与开案从链上读，发货由卖家填；没验证地址的只看得到日期');
   await A.go('/seller-orders.html', `!!document.querySelector('[data-upd]')`); await A.has('#seller', '已开案'); await A.shot('o1-seller-orders'); await A.click('[data-upd]'); await A.shot('o2-update');

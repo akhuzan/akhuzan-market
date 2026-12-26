@@ -1043,6 +1043,7 @@ pub fn derive(cfg: &Config, inp: &Inputs) -> Snapshot {
             "parts": parts.iter().map(|p| p.json.clone()).collect::<Vec<_>>(),
             "freight": r.block.as_ref().and_then(|b| b.freight.as_ref()).filter(|_| shape.is_none()).map(|f| f.json()),
             "elsewhere": r.block.as_ref().and_then(|b| b.freight.as_ref()).map(|f| if f.ask { "ask" } else { "no" }),
+            "duty": r.block.as_ref().and_then(|b| b.freight.as_ref()).and_then(|f| f.duty.as_deref()),
             "images": images, "page": r.l.refs.page, "docs": {"goods": {"onBoard": true, "sha256": r.l.goods_sha}},
             "limit": limit, "postedAt": iso(r.l.time), "phases": phases, "chains": chains,
             "review": {"result": "pass", "at": iso(review)}, "reviews": reviews,

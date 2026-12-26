@@ -202,6 +202,7 @@ node tools/ui-tidy.mjs           # 每一页在桌面与手机宽度、各种语
 node tools/e2e-buying-ui.mjs     # 代购：逐件的请求单、报价、进度、合箱与运费单（自己起一条模拟链与服务器；要 cast）
 node tools/e2e-world-ui.mjs      # 任何国家的买家：选国家、登记等候、没有链接的请求、到手总价、安卓装 Eravon、六种语言（同上）
 node tools/world-map.mjs <countries-50m.json>   # 重做 web/world.json（数据取自 world-atlas 2.0.2，ISC 许可）
+node tools/centers.mjs <countries-50m.json>     # 重做 web/centers.json：各国中心点，上架页据此估算路程
 node tools/lang-check.mjs        # 西班牙文、阿拉伯文、法文、印尼文四份语言包齐不齐
 node tools/lang-left.mjs         # 每一页在英文与那四种语言里各开一次，列出还没译的字
 node tools/e2e-password-ui.mjs   # 用 Eravon 或钱包登录的账号设用户名和密码（自己起服务器，--bin 指给它程序）

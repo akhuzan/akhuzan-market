@@ -648,7 +648,9 @@
           refund()),
         el('div', { class: 'box', id: 'tzbox' },
           row(S.tz.k, el('span', { id: 'tz-now' }, store.get('tz', '') ? `${A.tzOf()} · ${A.tzOffset()}` : `${S.tz.sys} · ${A.sysTz()} · ${A.tzOffset()}`),
-            el('button', { type: 'button', class: 'linkbtn', id: 'tz-edit', onclick: () => tzSheet(draw) }, S.edit))),
+            el('button', { type: 'button', class: 'linkbtn', id: 'tz-edit', onclick: () => tzSheet(draw) }, S.edit)),
+          row(A.pl.T.mine, el('span', { id: 'rg-now' }, A.pl.region.get() ? A.pl.wordOf(A.pl.region.get()) : A.pl.T.mineNone),
+            el('button', { type: 'button', class: 'linkbtn', id: 'rg-edit', onclick: () => A.pl.openRegion() }, S.edit))),
         null);
     }
     /* 绑定的地址：都能登录本账号。移除时别处的登录一并退出 */
@@ -1102,6 +1104,7 @@
     if (P.options || b.part) add(A.gd.T.optT, !!b.part && JSON.stringify(P.options || []) === JSON.stringify(b.part.options) && JSON.stringify(P.all || P.parts.map(x => x.id)) === JSON.stringify(b.part.all), ...[[P.options, P.all || P.parts.map(x => x.id)], b.part ? [b.part.options, b.part.all] : [[], []]].map(([o, l]) => (o || []).map(x => `${x.name} ${x.values.join('/')}`).join(S.sep) + `（${l.length}）`));
     const fw = ph ? P.freight || null : part && part.serves ? { serves: part.serves, postage: part.postage } : null, fs = f => f ? `${A.gd.placesWord(f.serves)}${S.sep}${f.postage} USDC` : '';
     if (fw || b.freight) add(A.gd.T.frT, (fw ? fw.serves.join(' ') + '|' + fw.postage : '') === (b.freight ? b.freight.serves.join(' ') + '|' + b.freight.postage : ''), fs(fw), fs(b.freight));
+    if (P.duty || b.duty) add(A.gd.T.dutyT, (P.duty || null) === (b.duty || null), A.gd.T.duty[P.duty], A.gd.T.duty[b.duty]);
     const ps = P.source || null, bs = b.source || null;
     if (ps || bs || (P.proofs || []).length || (b.proofs || []).length) {
       if (ps || bs) add(S.src.link, !!ps && !!bs && ps.url === bs.url && ps.platform === bs.platform, ps && ps.url, bs && bs.url);
@@ -2088,10 +2091,25 @@
     const fast = el('input', { type: 'checkbox', role: 'switch', id: 'f-fast' });
     if (A.CONF.rehearsal) { $('#f-dd').closest('.grid3').before(el('div', { class: 'field' }, el('label', { class: 'switch' }, fast, el('span', { class: 'knob', 'aria-hidden': 'true' }), GT.fast))); fast.addEventListener('change', () => { syncFrom(); upd(); }); }
     /* 数字商品的交付内容、规格、寄往与运费、店铺条款 */
-    const digital = GD.digitalFields(), variants = GD.variantEditor(imgs, () => { syncVar(); upd(); }), freight = GD.freightEditor(() => upd());
+    const digital = GD.digitalFields(), variants = GD.variantEditor(imgs, () => { syncVar(); upd(); }), freight = GD.freightEditor(() => { retime(); upd(); }, () => fromPick.value || A.pl.region.get());
     const terms = GD.termsBox(() => (A.session.account && A.session.account.terms) || null, () => how.value === 'digital', () => upd(), true);
     $('#f-digslot').replaceWith(digital.el); $('#f-varslot').append(el('div', { class: 'lab' }, el('span', {}, GT.optT)), variants.el); $('#f-freightslot').append(freight.el); $('#f-termslot').append(terms.el);
     if (quoting) { $('#f-varslot').hidden = true; $('#f-termslot').hidden = true; }
+    /* 发货地先填账号所在地。交付与确认期限按发货地到最远收货地的路程给默认值，卖家自己改过的不再动 */
+    if (!was && !quoting && A.pl.region.get()) { fromPick.value = A.pl.region.get(); freight.moved(); }
+    fromPick.el.addEventListener('change', () => { freight.moved(); retime(); upd(); });
+    let ownDays = !!was, ownConf = !!was;
+    const farHint = el('p', { class: 'hint farhint', id: 'f-far', hidden: true }); $('#f-dd').closest('.grid3').after(farHint);
+    function retime() {
+      const off = quoting || bought() || how.value === 'digital' || fast.checked || $('#f-phased').checked, dd = $('#f-dd'), cd = $('#f-cd'); if (off) { farHint.hidden = true; return; }
+      const w = GD.windowFor(fromPick.value || A.pl.region.get() || 'CN', freight.value.tiers.flatMap(t => t.serves));
+      if (!ownDays) dd.value = w.days; if (!ownConf) cd.value = w.confirm;
+      farHint.hidden = w.days === 7; if (farHint.hidden) return;
+      const same = +dd.value === w.days && +cd.value === w.confirm;
+      farHint.replaceChildren(w.any ? GT.farAny(w.days, w.confirm) : GT.far(A.pl.wordOf(w.to), num(w.km), w.days, w.confirm), ...(same ? [] : [' ', el('button', { type: 'button', class: 'linkbtn', id: 'f-faruse', onclick: () => { ownDays = ownConf = false; retime(); upd(); } }, GT.farUse)]));
+    }
+    GD.centersP().then(() => { retime(); upd(); });
+    $('#f-dd').addEventListener('input', () => { ownDays = true; retime(); }); $('#f-cd').addEventListener('input', () => { ownConf = true; retime(); });
     /* 有规格时，价格与限单在规格表里填；分期商品不分规格 */
     function syncVar() {
       const on = variants.on, ph = $('#f-phased').checked;
@@ -2112,7 +2130,7 @@
       $('#f-cd').nextElementSibling.textContent = fast.checked ? GT.minute : GT.dayU; $('#f-open').nextElementSibling.textContent = fast.checked ? GT.minute : GT.hour;
       $$('.phu').forEach(e => { e.textContent = fast.checked ? GT.minute : S.dayU; }); $('#f-open').placeholder = fast.checked ? 60 : 24;
       const oh = $('#f-open').closest('.field').querySelector('.hint'); if (!oh.dataset.h) oh.dataset.h = oh.textContent; oh.textContent = ($('#f-phased').checked ? S.phaseOpenHint + (EN ? ' ' : '') : '') + (fast.checked ? oh.dataset.h.replace('24 小时，至多 72 小时', '60 分钟，至多 72 分钟').replace('24 hours, at most 72', '60 minutes, at most 72').replace('24 horas, máximo 72', '60 minutos, máximo 72').replace('24 heures, 72 au plus', '60 minutes, 72 au plus').replace('24 jam, paling lama 72', '60 menit, paling lama 72').replace('24 ساعة، والحد 72', '60 دقيقة، والحد 72') : oh.dataset.h);
-      terms.draw();
+      terms.draw(); retime();
     }
     $$('input[name=how]', f).forEach(i => i.addEventListener('change', () => { syncFrom(); const c = $('#f-cat'), d = c.value.split('/')[0]; if (how.value === 'digital' && d !== 'digital' && d !== 'services') c.value = 'digital/software'; if (how.value === 'physical' && d === 'digital') c.selectedIndex = 0; upd(); }));
     let lastPlat = null;
@@ -2136,7 +2154,6 @@
     const paintDel = () => { const ta = $('#f-del'); if (!abroad || (ta.value.trim() && ta.value !== autoDel)) return; autoDel = parcel ? U.freightTerms : stageSel.value === 'goods' ? U.goodsTerms(storeIn.value) : ''; ta.value = autoDel; };
     storeIn.addEventListener('input', () => { if (/^\d+$/.test(storeIn.value)) { untilIn.value = day(+storeIn.value + 60); if (stageSel.value === 'goods' && !ownDays && !fast.checked) $('#f-dd').value = +storeIn.value + 60; } paintDel(); });
     /* 自己填过的交付期限，改仓储天数不再带走它 */
-    let ownDays = false; $('#f-dd').addEventListener('input', () => { ownDays = true; });
     /* 本报价包含哪几件：勾选即改来源链接、名称与说明里的规格 */
     let autoName = '', autoDesc = '';
     const coverErr = el('div', { class: 'err', 'data-for': 'cover' });
@@ -2304,7 +2321,7 @@
       const blockOf = (r, t, i) => ['```akhuzan.market/1', 'item ' + itemId, 'category ' + d.category + '/' + d.sub, d.shipFrom ? 'ship-from ' + d.shipFrom : null, d.how === 'digital' ? 'delivery digital' : null, 'account ' + acct.address,
         ref ? 'referrer ' + ref.address : null,
         ...(d.phases ? ['title ' + d.name] : many ? ['title ' + d.name, ...opts.map(o => `option ${o.name}=${o.values.join('|')}`), 'part ' + idOf(r, i), 'parts ' + all.join(' '), r.pic ? 'pic ' + (r.pic + 1) : null] : []),
-        ...(t ? ['serves ' + t.serves.join(' '), t.postage !== '0' ? 'postage ' + t.postage : null, d.ship2.ask ? 'elsewhere ask' : null] : []),
+        ...(t ? ['serves ' + t.serves.join(' '), t.postage !== '0' ? 'postage ' + t.postage : null, d.ship2.ask ? 'elsewhere ask' : null, d.ship2.duty ? 'duty ' + d.ship2.duty : null] : []),
         r.stock !== '' ? 'limit ' + (+r.stock + openedOf(r)) : null,
         ...(src ? ['source ' + src.platform + ' ' + src.url, ...more.map(m => 'source ' + m.platform + ' ' + m.url), src.price ? 'source-price ' + src.price : null] : []),
         proofs.length ? 'proof ' + proofs.join(' ') : null, quoting ? 'quote ' + quoting.ref : null,
@@ -2312,7 +2329,7 @@
           ...(ship.rate ? [`rate ${ship.rate.channel} ${ship.rate.first} ${ship.rate.firstPrice} ${ship.rate.step} ${ship.rate.stepPrice}`, 'rate-until ' + ship.rate.until, ship.rate.volume ? 'volume ' + ship.rate.volume : null, 'storage ' + ship.storage] : []), ship.parcel ? 'parcel ' + ship.parcel : null] : []),
         '```'].filter(Boolean).join('\n');
       const sorted = d.tiers.slice().sort((a, b) => a.pct - b.pct), lap = GD.lap('t1', d.deliveryDays * d.unit);
-      const termsWords = GD.termsText(d.terms, d.how === 'digital', was ? GD.lawLang(was.delivery) : undefined), withTerms = t => [t, termsWords].filter(Boolean).join('\n\n');
+      const termsWords = GD.termsText(d.terms, d.how === 'digital', was ? GD.lawLang(was.delivery) : undefined), dutyWords = GD.dutyText(d.ship2 && d.ship2.duty, was ? GD.lawLang(was.delivery) : undefined), withTerms = t => [t, dutyWords, termsWords].filter(Boolean).join('\n\n');
       const base = { ladder: sorted.map(t => ({ name: t.when, pct: String(t.pct) })), ...GD.lap('t2', d.confirmDays * d.unitC), openWindow: d.openHours * d.unitO };
       const words = (d.description ? d.description + '\n\n' : '');
       let drafts, parts = null;
@@ -2327,7 +2344,7 @@
       /* 等待面板拿来与链上逐项对照的那几项 */
       const watch = { name: d.name, description: d.description, deliveryNotes: d.phases ? null : withTerms(d.delivery), images: files.map(x => x.sha), price: d.phases ? d.price : (parts[0] || {}).price, deliverySeconds: d.deliveryDays * d.unit, confirmSeconds: d.confirmDays * d.unitC,
         tiers: sorted.map(t => ({ pct: t.pct, when: t.when })), phases: d.phases ? d.phases.map(p => ({ name: `${d.name} · ${p.name}`, price: p.price, seconds: p.days * (d.unitC === 60 ? 60 : 86400), notes: withTerms(p.notes) })) : null,
-        freight: d.phases && d.ship2 ? { serves: d.ship2.tiers[0].serves, postage: d.ship2.tiers[0].postage } : null,
+        duty: d.ship2 && d.ship2.duty || null, freight: d.phases && d.ship2 ? { serves: d.ship2.tiers[0].serves, postage: d.ship2.tiers[0].postage } : null,
         parts: parts && parts.map(({ block, left, ...p }) => p), all: many ? all : null, options: many ? opts : null,
         category: d.category, sub: d.sub, openWindowSeconds: d.openHours * d.unitO, buyerMayOpen: false, shipFrom: d.shipFrom || '', deliveryKind: d.how, referrer: ref ? ref.address : '', limit: d.phases && d.limit > 0 ? d.limit : null, chains: d.chains, source: src, proofs, quote: quoting ? quoting.ref : null, ship };
       return { d, files, description, acct, watch, drafts };
@@ -2397,15 +2414,15 @@
       };
       if (w.phases.length) {
         $('#f-phased').checked = true; $('#f-phased').onchange({ target: $('#f-phased') }); phHost.replaceChildren(); w.phases.forEach(() => addPhase());
-        $$('.phaserow', phHost).forEach((r, i) => { const p = w.phases[i], v = $$('input', r); v[0].value = p.title; v[1].value = p.price; v[2].value = big(p.deliveryWindow); v[3].value = GD.ownNote(p.delivery); }); $('#f-limit').value = left([w]); if (w.freight) freight.value = { tiers: [w.freight], ask: w.elsewhere === 'ask' };
+        $$('.phaserow', phHost).forEach((r, i) => { const p = w.phases[i], v = $$('input', r); v[0].value = p.title; v[1].value = p.price; v[2].value = big(p.deliveryWindow); v[3].value = GD.ownNote(p.delivery); }); $('#f-limit').value = left([w]); if (w.freight) freight.value = { tiers: [w.freight], ask: w.elsewhere === 'ask', duty: w.duty };
       } else if (w.parts.length) {
         const base = p => p.freight ? GD.usdc(GD.units(p.price) - GD.units(p.freight.postage)) : p.price, tiers = new Map(); w.parts.forEach(p => { if (p.freight) tiers.set(p.tier, p.freight); });
-        if (tiers.size) freight.value = { tiers: [...tiers.entries()].sort((a, b) => a[0] - b[0]).map(e => e[1]), ask: w.elsewhere === 'ask' };
+        if (tiers.size) freight.value = { tiers: [...tiers.entries()].sort((a, b) => a[0] - b[0]).map(e => e[1]), ask: w.elsewhere === 'ask', duty: w.duty };
         if (w.options.length) {
           const by = new Map(w.parts.map(p => [p.option, p])), combos = w.options.reduce((l, o) => l.flatMap(a => o.values.map((v, i) => [...a, i + 1])), [[]]);
           variants.value = { options: w.options, rows: combos.map(pk => { const p = by.get(pk.join('.')), stock = p ? left(w.parts.filter(x => x.option === p.option), p.option) : ''; return { values: pk.map((n, i) => w.options[i].values[n - 1]), price: p ? base(p) : '', stock, out: mode !== 'copy' && stock === '0', pic: p && p.pic ? p.pic - 1 : null, on: !!p && !(mode === 'copy' && stock === '0') }; /* 复制时，卖完的那一种先关着，件数写 0：要卖得自己填 */ }) };
         } else { $('#f-price').value = base(w.parts[0]); $('#f-limit').value = left(w.parts); }
-      } else { $('#f-price').value = w.freight ? GD.usdc(GD.units(w.price) - GD.units(w.freight.postage)) : w.price; $('#f-limit').value = left([w]); if (w.freight) freight.value = { tiers: [w.freight], ask: w.elsewhere === 'ask' }; }
+      } else { $('#f-price').value = w.freight ? GD.usdc(GD.units(w.price) - GD.units(w.freight.postage)) : w.price; $('#f-limit').value = left([w]); if (w.freight) freight.value = { tiers: [w.freight], ask: w.elsewhere === 'ask', duty: w.duty }; }
       /* 图片本站都存着：取回原字节，哈希不变 */
       for (const im of w.images) { try { const r = await fetch(imgSha(im.sha256)); if (!r.ok) continue; const u8 = new Uint8Array(await r.arrayBuffer()); if (await sha256(u8) !== im.sha256) continue; imgs.push({ u8, sha: im.sha256, url: URL.createObjectURL(new Blob([u8], { type: 'image/jpeg' })), up: true }); } catch (e) { } }
       syncVar(); drawThumbs();

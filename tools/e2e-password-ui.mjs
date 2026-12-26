@@ -63,7 +63,9 @@ try {
   await p.fill(['ab', 'password-1', 'password-1']); await p.click('#pw-save'); await p.until('用户名太短', `document.querySelector('#pw-form .err.on')?.innerText.includes('用户名格式无效')`);
   await p.fill(['Eve_1', 'short', 'short']); await p.click('#pw-save'); await p.until('密码太短', `document.querySelector('#pw-form .err.on')?.innerText.includes('密码太短')`);
   await p.fill(['Eve_1', 'password-1', 'password-2']); await p.click('#pw-save'); await p.until('两遍不同', `document.querySelector('#pw-form .err.on')?.innerText.includes('不一致')`);
+  const guessed = await p.ev(`document.querySelector('#lg-place').dataset.v`); ok(guessed === (await p.ev(`AM.pl.guess()`)), '所在地先按时区填好');
   await p.fill(['Eve_1', 'password-1', 'password-1']); await p.click('#pw-save'); await p.until('设好', `!document.querySelector('.mask.on')`, 20);
+  await p.until('所在地随之记下', `fetch('/api/me/records', { headers: { authorization: 'Bearer ' + JSON.parse(localStorage.getItem('am.session')) } }).then(r => r.json()).then(r => r.place === ${JSON.stringify(guessed)})`);
   let m = await p.me(); ok(m.username === 'eve_1' && m.address === E.address && !m.made, '账号仍是这个 Eravon 地址，多了用户名'); await p.until('原来的一页接着做', `!document.querySelector('.mask.on') && !!window.AM`);
   ok(!/"am\.key"/.test(await p.ev('JSON.stringify(localStorage)')), '本机没有留下钥'); 
 

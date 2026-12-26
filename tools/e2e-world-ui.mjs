@@ -30,9 +30,15 @@ try {
 
   step('取消选择：按钮旁的叉、选择器里的「取消选择」；回到首页自动清掉');
   const chosen = () => B.ev(`document.getElementById('ag-to').dataset.v + '|' + JSON.parse(localStorage.getItem('am.place') || '""') + '|' + location.search`);
-  await B.click('.pbox .px'); await B.until('回到全部代购', `!!document.querySelector('#agentspage .ag')`); ok((await chosen()) === '||', '点叉：回到全部代购，网址里也没有了'); ok(await B.ev(`document.querySelector('.pbox .px').hidden && document.querySelector('.wregs .on').dataset.r === 'all'`), '叉收起，地图回到全球');
+  await B.click('.pbox .px'); await B.until('回到全部代购', `!!document.querySelector('#agentspage .ag')`); ok((await chosen()) === '|*|', '点叉：回到全部代购，网址里也没有了'); ok(await B.ev(`document.querySelector('.pbox .px').hidden && document.querySelector('.wregs .on').dataset.r === 'all'`), '叉收起，地图回到全球');
   await B.pick('#ag-to', 'JP'); ok((await chosen()) === 'JP|JP|?to=JP', '再选日本'); await B.click('#ag-to'); await B.has('.ppick', '已选 日本'); await B.click('#pl-clear'); await B.until('清掉', `document.getElementById('ag-to').dataset.v === ''`); await B.pick('#ag-to', 'JP');
-  await B.go('/', `document.querySelectorAll('#whereto .ptile').length === 8`); ok(await B.ev(`!document.querySelector('#whereto .ptile.on') && !JSON.parse(localStorage.getItem('am.place') || '""')`), '回到首页：没有选中的国家'); await B.go('/agents.html', `!!document.querySelector('#agentspage .ag')`); ok((await chosen()) === '||', '再进名单页是全部代购');
+  await B.go('/', `document.querySelectorAll('#whereto .ptile').length === 8`); ok(await B.ev(`document.querySelector('#whereto .ptile.on').dataset.cc === 'VE' && !localStorage.getItem('am.place')`), '回到首页：恢复成所在地，临时看的日本清掉了');
+  await B.go('/agents.html', `!!document.querySelector('.wantbox')`); ok((await chosen()) === 'VE||', '再进名单页按所在地筛'); ok((await B.api('GET', '/me/records')).body.place === 'VE', '第一次选的国家存进了账号');
+
+  step('所在地：页头那枚旗与「我的 › 资料」都能改；换台设备登录也认得');
+  await B.click('.placesw'); await B.has('.sheet header', '所在国家或地区'); await B.click('.ppick [data-cc=JP]'); await B.until('换成日本', `document.querySelector('.placesw') && document.querySelector('.placesw').dataset.v === 'JP' && !!document.querySelector('#agentspage .ag')`);
+  await B.go('/me.html#account', `!!document.querySelector('#rg-now')`); await B.has('#rg-now', '日本'); await B.shot('w1-me', 1280); await B.ev(`localStorage.removeItem('am.region')`); await B.go('/list.html', `!!document.querySelector('.lhead h1')`); await B.until('从账号读回', `localStorage.getItem('am.region') === '"JP"'`);
+  await B.api('PUT', '/me/records', { place: 'VE' }); await B.go('/list.html', `localStorage.getItem('am.region') === '"VE"'`);
 
   step('代购：选国家时看得到有几位买家在等；加上委内瑞拉，写运价');
   await A.go('/seller-agent.html', `!!document.querySelector('#ag-dests .adddest')`); await A.click('#ag-dests .adddest'); await A.set({ '#pl-q': '委内' }); await A.has('.ppick [data-cc=VE]', '1 位买家在等'); await A.set({ '#pl-q': '' }); await A.click('.pregs [data-r=af]'); await A.click('#pl-all'); await A.has('.pregs [data-r=af]', '非洲 58'); await A.click('.ppick [data-cc=EG]'); await A.has('.pregs [data-r=af]', '57'); await A.click('.pregs [data-r=la]'); await A.click('#pl-all'); await A.shot('w1-dests', 1280); await A.shot('w1-dests', 375, 760); await A.click('.sheet footer .btn.primary'); await A.until('收起', `!document.querySelector('.ppick')`);

@@ -120,12 +120,14 @@ impl Part {
 }
 
 /// `serves`, `postage` and `elsewhere`: the places a price sends to, the freight inside it in
-/// USDC, and whether a buyer elsewhere may ask.
+/// USDC, and whether a buyer elsewhere may ask; with `duty`, who pays the destination's import
+/// duties: `paid` by the seller, inside the price, or by the `buyer`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Freight {
     pub serves: Vec<String>,
     pub postage: String,
     pub ask: bool,
+    pub duty: Option<String>,
 }
 
 impl Freight {
@@ -437,7 +439,17 @@ pub fn digest_with_quotes(terms: &Map<String, Value>, chain: u64) -> String {
 
 /// The market block's lines that hold figures or name one combination: price beside the
 /// goods, places sent to, freight, pieces.
-const FIGURES: [&str; 8] = ["part ", "parts ", "pic ", "serves ", "postage ", "elsewhere ", "limit ", "source-price "];
+const FIGURES: [&str; 9] = [
+    "part ",
+    "parts ",
+    "pic ",
+    "serves ",
+    "postage ",
+    "elsewhere ",
+    "duty ",
+    "limit ",
+    "source-price ",
+];
 
 /// The goods text a review reads: the item's title on the first line, the block without its
 /// figures. The options stay, so a new variant is reviewed.
@@ -866,7 +878,7 @@ pub fn market_block(goods: &str) -> Result<MarketBlock, BlockFault> {
     // alone (`goods`), with the rate its freight will be charged at, or the freight of a parcel
     // once it is packed (`freight`), whose price is the freight itself.
     let ship = match get("ship-to") {
-        None if ["stage", "freight", "weight", "duty", "rate", "rate-until", "volume", "storage", "parcel"]
+        None if ["stage", "freight", "weight", "rate", "rate-until", "volume", "storage", "parcel"]
             .iter()
             .any(|k| get(k).is_some()) =>
         {
@@ -1041,7 +1053,8 @@ fn first_line(goods: &str) -> &str {
 /// The lines that say where a price sends to (spec §二).
 fn freight_of<'a>(get: &impl Fn(&str) -> Option<&'a str>) -> Result<Option<Freight>, BlockFault> {
     let Some(serves) = get("serves") else {
-        return if get("postage").is_some() || get("elsewhere").is_some() {
+        let duty = get("duty").is_some() && get("ship-to").is_none();
+        return if get("postage").is_some() || get("elsewhere").is_some() || duty {
             Err(BlockFault::Invalid)
         } else {
             Ok(None)
@@ -1058,13 +1071,14 @@ fn freight_of<'a>(get: &impl Fn(&str) -> Option<&'a str>) -> Result<Option<Freig
         Some("ask") => true,
         Some(_) => return Err(BlockFault::Invalid),
     };
-    if !yuan_ok(postage) {
+    if !yuan_ok(postage) || get("duty").is_some_and(|v| !["paid", "buyer"].contains(&v)) {
         return Err(BlockFault::Invalid);
     }
     Ok(Some(Freight {
         serves: list,
         postage: postage.to_string(),
         ask,
+        duty: get("duty").map(str::to_string),
     }))
 }
 
@@ -1220,11 +1234,16 @@ pub(crate) mod tests {
             Some(Freight {
                 serves: vec!["CN".into(), "HK".into()],
                 postage: "0".into(),
-                ask: true
+                ask: true,
+                duty: None
             })
         );
-        let two = goods("帆布鞋 · 黑色 / 41 · 含运费 6 USDC", &format!("{shape}\npart 1.1-2\nserves JP *\npostage 6"));
-        assert_eq!(market_block(&two).unwrap().freight.unwrap().postage, "6");
+        let two = goods(
+            "帆布鞋 · 黑色 / 41 · 含运费 6 USDC",
+            &format!("{shape}\npart 1.1-2\nserves JP *\npostage 6\nduty paid"),
+        );
+        let f = market_block(&two).unwrap().freight.unwrap();
+        assert_eq!((f.postage.as_str(), f.duty.as_deref()), ("6", Some("paid")));
         assert!(market_block(&goods(
             "帆布鞋 · 黑色 / 41 · incl. freight 6 USDC",
             &format!("{shape}\npart 1.1-2\nserves JP *\npostage 6")
@@ -1247,6 +1266,9 @@ pub(crate) mod tests {
             ("帆布鞋", "postage 6".to_string()),
             ("帆布鞋", "serves CN\npostage 6.001".to_string()),
             ("帆布鞋", "serves CN\nelsewhere yes".to_string()),
+            ("帆布鞋", "serves CN VE\nduty yes".to_string()),
+            ("帆布鞋", "duty buyer".to_string()),
+            ("帆布鞋", "serves CN IR".to_string()),
         ] {
             assert_eq!(market_block(&goods(first, &body)), Err(BlockFault::Invalid), "{first} {body}");
         }

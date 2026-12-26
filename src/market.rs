@@ -1201,6 +1201,7 @@ fn carried(l: &listing::Listing) -> Value {
                 "id": p.id, "all": p.all, "pic": p.pic,
             })),
             "freight": b.freight.as_ref().map(|f| f.json()), "elsewhere": b.freight.as_ref().map(|f| if f.ask { "ask" } else { "no" }),
+            "duty": b.freight.as_ref().and_then(|f| f.duty.as_deref()),
         })
     });
     json!({

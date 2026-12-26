@@ -173,6 +173,7 @@ pub fn content(snap: &Snapshot, id: &str) -> Option<Value> {
         "price": price(newest), "limit": limit(newest), "opened": total, "postedAt": posted(newest),
         "freight": if shape.is_none() { freight(newest) } else { None },
         "elsewhere": b.freight.as_ref().map(|f| if f.ask { "ask" } else { "no" }),
+        "duty": b.freight.as_ref().and_then(|f| f.duty.as_deref()),
         "options": shape.as_ref().map(|p| p.options.iter().map(|(n, v)| json!({"name": n, "values": v})).collect::<Vec<_>>()).unwrap_or_default(),
         "parts": parts.values().map(|r| {
             let p = part_of(r).unwrap_or_else(|| unreachable!("only records with a part are kept"));

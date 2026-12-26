@@ -10,7 +10,7 @@
     eOpt: 'Name each variant and give it at least one option.', eRow: 'Give each combination for sale a price above 0.', eNoRow: 'Put at least one combination on sale.', eStock: 'Stock is a whole number from 1. Switch off what you no longer sell.', eLimit: 'A whole number from 1. Leave it empty for no limit.', eOut: 'Out of stock. Enter the number of pieces after restocking.', eMany: n => `${n} combinations with freight tiers; at most 64.`, eName: 'Names and options cannot contain | or =.',
     frT: 'Shipping', to: 'Ships to', postage: 'Freight', postagePh: '0 for free', addTier: 'Add a freight tier', other: 'Other places', otherNo: 'Not shipped', otherAsk: 'Ask first', mainland: 'Mainland China', every: 'Everywhere else', addPlace: 'Add places', find: 'Search', noPlace: 'No results', placeN: (l, n) => `${l} and ${n} more`,
     eServe: 'Choose at least one place for each tier.', eTwice: p => `${p} is in two tiers.`, ePost: 'Enter the freight of each tier with at most two decimals; 0 for free.',
-    free: 'Free shipping', incl: v => `Includes ${v} USDC freight`, ships: 'Ships to', pickPlace: 'Choose where to ship', pickOpt: 'Choose a variant', notThere: 'Not shipped there', askFirst: 'Ask for a price first', askThere: 'Ask about shipping there', from: 'from', choose: 'Choose variant',
+    duty: { buyer: 'Paid by the buyer', paid: 'Included in the price' }, dutyT: 'Import duties', dutyShort: 'duties paid by you', dutyIn: 'duties included', far: (p, km, d, c) => `${p} is about ${km} km away. Suggested: ${d} days to deliver, ${c} to confirm.`, farAny: (d, c) => `For places anywhere, suggested: ${d} days to deliver, ${c} to confirm.`, farUse: 'Use these', free: 'Free shipping', incl: v => `Includes ${v} USDC freight`, ships: 'Ships to', pickPlace: 'Choose where to ship', pickOpt: 'Choose a variant', notThere: 'Not shipped there', askFirst: 'Ask for a price first', askThere: 'Ask about shipping there', from: 'from', choose: 'Choose variant',
     t: 'Shop terms', tSet: 'Set shop terms', tEdit: 'Edit', tNone: 'No shop terms yet.', tHint: 'Added to the terms of every item you publish. A change applies to items published afterwards.', tInto: 'Added to this item’s terms',
     days: 'Returns without a reason', daysU: 'days', days0: '0 for none', wFreight: 'Return freight, no reason', wFault: 'Return freight, not as described', who: { buyer: 'Buyer pays', seller: 'Seller pays' }, keep: 'No need to send back below', keepPh: 'Optional', words: 'Other terms', wordsPh: 'Warranty, invoices, what cannot be returned', tClear: 'Remove shop terms',
     eDays: 'Days are 0 to 90.', eKeep: 'Enter an amount in USDC with at most two decimals.',
@@ -23,7 +23,7 @@
     eOpt: '请填写规格名，并至少添加一个选项。', eRow: '请为出售的每个组合填写大于 0 的价格。', eNoRow: '请至少出售一个组合。', eStock: '库存须为不小于 1 的整数。不再出售的规格请关闭「出售」。', eLimit: '件数须为不小于 1 的整数。不限请留空。', eOut: '已无货。请填写补货后的件数。', eMany: n => `规格与运费共 ${n} 个组合，最多 64 个。`, eName: '规格名与选项不能含有 | 或 =。',
     frT: '寄送', to: '寄往', postage: '运费', postagePh: '0 为包邮', addTier: '添加一档运费', other: '其他地区', otherNo: '不寄', otherAsk: '先询价', mainland: '中国大陆', every: '其余所有地区', addPlace: '添加地区', find: '搜索', noPlace: '没有结果', placeN: (l, n) => `${l}等 ${n} 处`,
     eServe: '请为每一档选择寄往的地区。', eTwice: p => `${p}出现在两档里。`, ePost: '请填写每一档的运费，最多两位小数；包邮填 0。',
-    free: '包邮', incl: v => `含运费 ${v} USDC`, ships: '寄往', pickPlace: '选择收货地', pickOpt: '选择规格', notThere: '暂不寄往该地', askFirst: '需先询价', askThere: '询问能否寄送', from: '起', choose: '选择规格',
+    duty: { buyer: '买家自付', paid: '已含在价格内' }, dutyT: '进口关税', dutyShort: '关税自付', dutyIn: '已含关税', far: (p, km, d, c) => `距${p}约 ${km} 公里，建议交付 ${d} 天、确认 ${c} 天。`, farAny: (d, c) => `寄往其余所有地区，建议交付 ${d} 天、确认 ${c} 天。`, farUse: '采用建议', free: '包邮', incl: v => `含运费 ${v} USDC`, ships: '寄往', pickPlace: '选择收货地', pickOpt: '选择规格', notThere: '暂不寄往该地', askFirst: '需先询价', askThere: '询问能否寄送', from: '起', choose: '选择规格',
     t: '店铺条款', tSet: '填写店铺条款', tEdit: '修改', tNone: '尚未填写店铺条款。', tHint: '写入此后发布的每件商品的条款；修改后，只对之后发布的商品生效。', tInto: '写入本商品的条款',
     days: '无理由退货', daysU: '天', days0: '0 为不接受', wFreight: '无理由退货的寄回运费', wFault: '货不对板的寄回运费', who: { buyer: '买家承担', seller: '卖家承担' }, keep: '低于此价格不用寄回', keepPh: '选填', words: '其他条款', wordsPh: '保修、发票、不能退的情况', tClear: '删除店铺条款',
     eDays: '天数为 0 至 90。', eKeep: '请填写 USDC 金额，最多两位小数。',
@@ -32,7 +32,7 @@
     kindT: '类型', phys: '实物', dig: '数字商品', physS: '寄送给买家', digS: '在 Eravon 消息中交付',
   } }, 'goods');
   /* 写进条款的几句话，中英各一套：改一件用另一种语言发布过的商品时，照原来的语言写，不算改了内容 */
-  const LAW = { en: { head: '[Shop terms]', lDays: (d, w) => d ? `Returns: accepted without a reason within ${d} days of delivery. ${w === 'buyer' ? 'The buyer' : 'The seller'} pays the return freight.` : 'Returns: not accepted without a reason.', lFault: w => `Goods not as described: refunded after the buyer sends them back. ${w === 'buyer' ? 'The buyer' : 'The seller'} pays the return freight.`, lKeep: k => `Goods priced below ${k} USDC need not be sent back.`, lAddr: 'The return address is given in case messages.' }, zh: { head: '【店铺条款】', lDays: (d, w) => d ? `退货：签收后 ${d} 天内可无理由退货，寄回运费由${w === 'buyer' ? '买家' : '卖家'}承担。` : '退货：不接受无理由退货。', lFault: w => `货不对板：买家寄回后退款，寄回运费由${w === 'buyer' ? '买家' : '卖家'}承担。`, lKeep: k => `价格低于 ${k} USDC 的商品不用寄回。`, lAddr: '退货地址在案内消息中提供。' } };
+  const LAW = { en: { head: '[Shop terms]', duty: { buyer: 'Import duties outside the country of dispatch are paid by the buyer.', paid: 'Import duties are included in the price and paid by the seller.' }, lDays: (d, w) => d ? `Returns: accepted without a reason within ${d} days of delivery. ${w === 'buyer' ? 'The buyer' : 'The seller'} pays the return freight.` : 'Returns: not accepted without a reason.', lFault: w => `Goods not as described: refunded after the buyer sends them back. ${w === 'buyer' ? 'The buyer' : 'The seller'} pays the return freight.`, lKeep: k => `Goods priced below ${k} USDC need not be sent back.`, lAddr: 'The return address is given in case messages.' }, zh: { head: '【店铺条款】', duty: { buyer: '寄往境外的进口关税由买家承担。', paid: '进口关税已含在价格内，由卖家承担。' }, lDays: (d, w) => d ? `退货：签收后 ${d} 天内可无理由退货，寄回运费由${w === 'buyer' ? '买家' : '卖家'}承担。` : '退货：不接受无理由退货。', lFault: w => `货不对板：买家寄回后退款，寄回运费由${w === 'buyer' ? '买家' : '卖家'}承担。`, lKeep: k => `价格低于 ${k} USDC 的商品不用寄回。`, lAddr: '退货地址在案内消息中提供。' } };
   const MONEY = /^(0|[1-9]\d{0,8})(\.\d{1,2})?$/;
 
   /* ---------- 金额：USDC 的字符串按 6 位小数的整数算，不经浮点 ---------- */
@@ -47,7 +47,9 @@
   /* ---------- 地区 ---------- */
   const EVERY = '*';
   const placeWord = c => c === EVERY ? T.every : c === 'CN' ? T.mainland : A.placeName(c);
-  const placesWord = (l, max = 3) => l.length > max ? T.placeN(l.slice(0, max).map(placeWord).join(S.comma || '、'), EN ? l.length - max : l.length) : l.map(placeWord).join(S.comma || '、');
+  /* 一串地区写成一句：凑满一洲的写「非洲全部」，其余逐个写，太多时只写前几个 */
+  const placesWord = (l, max = 3) => l.length > max ? A.pl.coverText(l, max) : l.map(placeWord).join(S.comma || '、');
+  const landOf = c => (c || '').startsWith('CN-') ? 'CN' : c;
   /* 一档运费对某个收货地：写了这个地方的最贴切，其次写了中国大陆的，再次其余所有地区；0 是不寄 */
   const fit = (serves, code) => serves.includes(code) ? 3 : code.startsWith('CN-') && serves.includes('CN') ? 2 : serves.includes(EVERY) ? 1 : 0;
 
@@ -92,42 +94,60 @@
   }
 
   /* ---------- 上架：寄往哪里、运费多少 ---------- */
-  function freightEditor(onchange) {
-    let tiers = [{ serves: ['CN'], postage: '0' }], ask = false;
+  /* 几档，每档一组地区一个运费。地区按大洲或逐个国家选；中国卖家还能按省选 */
+  function freightEditor(onchange, start) {
+    const first = () => [{ serves: start && start() ? [landOf(start())] : LANG === 'zh' ? ['CN'] : [], postage: '0' }];
+    let tiers = first(), ask = false, duty = 'buyer', own = false, fields = [];
     const host = el('div', { class: 'gfreight', id: 'fw-freight' });
-    const set = () => { draw(); onchange(); };
+    const set = () => { own = true; draw(); onchange(); };
+    const read = () => { fields.forEach((f, i) => { if (tiers[i]) tiers[i].serves = f.value; }); };
+    const abroad = () => { const from = landOf(start && start()) || 'CN'; return tiers.some(t => t.serves.some(c => c === EVERY || landOf(c) !== from)); };
     function draw() {
-      const others = i => tiers.flatMap((t, k) => k === i ? [] : t.serves);
       const other = el('select', { class: 'sel', id: 'f-elsewhere', onchange: e => { ask = e.target.value === 'ask'; onchange(); } }, el('option', { value: 'no' }, T.otherNo), el('option', { value: 'ask' }, T.otherAsk));
       other.value = ask ? 'ask' : 'no';
+      fields = tiers.map((t, i) => {
+        const f = A.pl.destField({ id: 'f-serve' + i, value: t.serves, title: T.addPlace, home: true, every: true, provs: true }); f.el.classList.add('gplaces');
+        /* 一个地方只在一档里：在这一档选上，就从别的档里拿掉 */
+        f.el.addEventListener('change', e => { e.stopPropagation(); own = true; fields.forEach((x, k) => { if (k !== i) x.drop(f.value); }); read(); paintDuty(); onchange(); });
+        return f;
+      });
       host.replaceChildren(el('div', { class: 'lab' }, el('span', {}, T.frT)),
         ...tiers.map((t, i) => {
-          const add = el('button', { type: 'button', class: 'gadd', id: 'f-serve' + i }, icon('plus', 13), T.addPlace);
           const pay = el('input', { class: 'inp', id: 'f-post' + i, inputmode: 'decimal', value: t.postage, placeholder: T.postagePh, 'aria-label': T.postage, oninput: e => { t.postage = e.target.value.trim(); } });
-          return el('div', { class: 'gtier', 'data-tier': i },
-            el('div', { class: 'gplaces' }, t.serves.map(c => el('span', { class: 'gchip' }, placeWord(c), el('button', { type: 'button', 'aria-label': T.rmVal(placeWord(c)), html: ICON.x, onclick: () => { t.serves = t.serves.filter(x => x !== c); set(); } }))),
-              placeList({ id: 'f-serve' + i, value: () => t.serves, specials: ['CN', EVERY], multi: true, btn: add, onpick: v => {
-                t.serves = t.serves.includes(v) ? t.serves.filter(x => x !== v) : [...t.serves, v];
-                /* 一个地方只在一档里：在这一档选上，就从别的档里拿掉 */
-                tiers.forEach((x, k) => { if (k !== i) x.serves = x.serves.filter(c => c !== v); });
-                paintChips(i); onchange();
-              } })),
+          return el('div', { class: 'gtier', 'data-tier': i }, fields[i].el,
             el('div', { class: 'gpost' }, el('span', {}, T.postage), el('div', { class: 'unit' }, pay, el('em', {}, 'USDC'))),
-            tiers.length > 1 ? el('button', { type: 'button', class: 'grm', 'aria-label': S.remove, html: ICON.x, onclick: () => { tiers.splice(i, 1); set(); } }) : null);
+            tiers.length > 1 ? el('button', { type: 'button', class: 'grm', 'aria-label': S.remove, html: ICON.x, onclick: () => { read(); tiers.splice(i, 1); set(); } }) : null);
         }),
-        el('div', { class: 'gfoot' }, tiers.length < 3 ? el('button', { type: 'button', class: 'linkbtn', id: 'f-addserve', onclick: () => { tiers.push({ serves: others(-1).includes(EVERY) ? [] : [EVERY], postage: '' }); set(); } }, '＋ ' + T.addTier) : el('span', {}),
+        el('div', { class: 'gfoot' }, tiers.length < 3 ? el('button', { type: 'button', class: 'linkbtn', id: 'f-addserve', onclick: () => { read(); tiers.push({ serves: tiers.some(t => t.serves.includes(EVERY)) ? [] : [EVERY], postage: '' }); set(); } }, '＋ ' + T.addTier) : el('span', {}),
           el('label', { class: 'gother' }, el('span', {}, T.other), other)),
+        el('label', { class: 'gother gduty', id: 'fw-duty2' }, el('span', {}, T.dutyT), el('select', { class: 'sel', id: 'f-duty2', onchange: e => { duty = e.target.value; onchange(); } }, ['buyer', 'paid'].map(k => el('option', { value: k, selected: k === duty }, T.duty[k])))),
         el('div', { class: 'err', 'data-for': 'freight2' }));
+      paintDuty();
     }
-    /* 列表开着时只重画各档的地区，不动列表 */
-    function paintChips() {
-      $$('.gtier', host).forEach((row, k) => { const box = $('.gplaces', row), pick = $('.picker', box); $$('.gchip', box).forEach(n => n.remove());
-        tiers[k].serves.forEach(c => pick.before(el('span', { class: 'gchip' }, placeWord(c), el('button', { type: 'button', 'aria-label': T.rmVal(placeWord(c)), html: ICON.x, onclick: () => { tiers[k].serves = tiers[k].serves.filter(x => x !== c); set(); } })))); });
-    }
+    /* 只寄本国时不涉及关税 */
+    function paintDuty() { $('#fw-duty2', host).hidden = !abroad(); }
     draw();
-    return { el: host, get value() { return { tiers: tiers.map(t => ({ serves: t.serves.slice(), postage: t.postage })), ask }; },
-      set value(v) { tiers = v.tiers.length ? v.tiers.map(t => ({ serves: t.serves.slice(), postage: t.postage })) : [{ serves: ['CN'], postage: '0' }]; ask = !!v.ask; draw(); },
+    return { el: host, get value() { read(); return { tiers: tiers.map(t => ({ serves: t.serves.slice(), postage: t.postage })), ask, duty: abroad() ? duty : null }; },
+      set value(v) { own = true; tiers = v.tiers.length ? v.tiers.map(t => ({ serves: t.serves.slice(), postage: t.postage })) : first(); ask = !!v.ask; duty = v.duty || 'buyer'; draw(); },
+      /* 发货地换了：卖家自己还没动过寄送的，跟着改成新的所在国 */
+      moved() { if (!own) tiers = first(); else read(); draw(); },
       check() { const v = this.value, seen = new Set(); for (const t of v.tiers) { if (!t.serves.length) return T.eServe; if (!MONEY.test(t.postage)) return T.ePost; for (const c of t.serves) { if (seen.has(c)) return T.eTwice(placeWord(c)); seen.add(c); } } return null; } };
+  }
+
+  /* ---------- 上架：按路程给期限的默认值 ----------
+     发货地到最远一处收货地的球面距离（两国中心点之间），折成交付与确认的天数；本国之内用 7 天。都只是默认值，可以随意改 */
+  let centers = null; const centersP = () => centers ? Promise.resolve(centers) : fetch(A.ROOT + 'centers.json').then(r => r.json()).then(c => (centers = c), () => null);
+  function km(a, b) {
+    const p = centers && centers[a], q = centers && centers[b]; if (!p || !q) return null;
+    const r = Math.PI / 180, h = Math.sin((q[0] - p[0]) * r / 2) ** 2 + Math.cos(p[0] * r) * Math.cos(q[0] * r) * Math.sin((q[1] - p[1]) * r / 2) ** 2; return 6371 * 2 * Math.asin(Math.sqrt(h));
+  }
+  const WAY = [[2500, 15, 10], [5000, 25, 10], [9000, 35, 10], [12500, 45, 14], [Infinity, 60, 14]];
+  function windowFor(from, serves) {
+    const a = landOf(from), l = serves.filter(c => c !== EVERY && landOf(c) !== a), any = serves.includes(EVERY);
+    if (!a || (!l.length && !any)) return { days: 7, confirm: 7 };
+    if (any) return { days: 60, confirm: 14, any: true };
+    const far = l.map(c => [km(a, c), c]).filter(x => x[0] != null).sort((x, y) => y[0] - x[0])[0]; if (!far) return { days: 45, confirm: 14, any: true };
+    const w = WAY.find(x => far[0] < x[0]); return { days: w[1], confirm: w[2], to: far[1], km: Math.round(far[0] / 100) * 100 };
   }
 
   /* ---------- 上架：规格 ---------- */
@@ -212,13 +232,14 @@
   /* ---------- 店铺条款 ---------- */
   const termsText = (t, digital, lang = A.DL) => { const W = LAW[lang]; return !t ? '' : [W.head, ...(digital ? [] : [W.lDays(t.days, t.freight), W.lFault(t.fault), t.keep ? W.lKeep(t.keep) : null, W.lAddr]), t.words || null].filter(Boolean).join('\n'); };
   /* 原先发布时用的是哪一种语言的条款；没有条款的照这一页的 */
-  const lawLang = text => Object.keys(LAW).find(k => (text || '').includes(LAW[k].head)) || A.DL;
-  const HEADS = Object.values(LAW).map(w => w.head);
+  const lawLang = text => Object.keys(LAW).find(k => [LAW[k].head, ...Object.values(LAW[k].duty)].some(x => (text || '').includes(x))) || A.DL;
+  const HEADS = Object.values(LAW).map(w => w.head), DUTIES = Object.values(LAW).flatMap(w => Object.values(w.duty));
+  const dutyText = (k, lang = A.DL) => k ? LAW[lang].duty[k] : '';
   /* 链上交付说明里卖家自己写的那一段：去掉 Eravon 写在开头的期限，去掉结尾的店铺条款 */
   function ownNote(text) {
     let s = (text || '').replace(/^[^\n]*内交付 · 交付后 [^\n]*内确认(\n\n|$)/, '');
     for (const h of HEADS) { const i = s.lastIndexOf(h); if (i === 0 || (i > 0 && s[i - 1] === '\n')) s = s.slice(0, i); }
-    return s.trim();
+    return s.split('\n').filter(l => !DUTIES.includes(l)).join('\n').trim();
   }
   function termsSheet(cur, done) {
     const t = cur || { days: 7, freight: 'buyer', fault: 'seller', keep: null, words: '' };
@@ -254,9 +275,29 @@
   /* 目录里的一件商品拆成可买的几份；只有一种卖法的也按同一形状给出 */
   const partsOf = it => it.parts && it.parts.length ? it.parts : null;
   const needsPlace = it => { const l = (partsOf(it) || [it]).map(p => p.freight).filter(Boolean); if (!l.length) return false; const seen = new Set(l.map(f => f.serves.join(' ') + '|' + f.postage)); return seen.size > 1 || !l[0].serves.includes(EVERY); };
+  /* 一件商品寄不寄得到一个国家：1 寄到，'ask' 先询价，0 寄不到。数字商品与没写寄送的照常列出 */
+  function reach(it, cc) {
+    if (it.delivery === 'digital') return 1; const l = (partsOf(it) || [it]).map(p => p.freight).filter(Boolean);
+    /* 没写寄送范围的：本国的照常列，别国的要先问 */
+    if (!l.length) return !it.shipFrom || landOf(it.shipFrom) === cc ? 1 : 'ask';
+    if (l.some(f => f.serves.some(c => c === EVERY || landOf(c) === cc))) return 1; return it.elsewhere === 'ask' ? 'ask' : 0;
+  }
+  /* 寄到那里的价格从多少起：每种规格取寄得到那里的一档。分不出差别的交回 null，照目录的价写 */
+  function spanAt(it, cc) {
+    const l = partsOf(it); if (!l || !l.some(p => p.freight) || reach(it, cc) !== 1) return null; const best = new Map();
+    for (const p of l) { if (p.soldOut || A.optionLeft(it, optOf(p)) === 0 || !p.freight) continue; const k = fit(p.freight.serves, cc) || (p.freight.serves.some(c => landOf(c) === cc) ? 1 : 0), was = best.get(optOf(p)); if (k && (!was || k > was[0] || (k === was[0] && +p.price < +was[1]))) best.set(optOf(p), [k, p.price]); }
+    const v = [...best.values()].map(x => x[1]).sort((a, b) => a - b); return v.length ? { from: v[0], to: v[v.length - 1] } : null;
+  }
+  /* 商品列表按所在地筛：寄不到的收起来，写明有几件，点一下看全部（只在这个标签页里、直到关掉） */
+  const wide = () => { try { return sessionStorage.getItem('am.wide') === '1'; } catch (e) { return false; } };
+  function nearBy(items) { const cc = A.pl.region.get(); if (!cc || wide()) return { keep: items, far: 0 }; const keep = items.filter(it => reach(it, cc)); return { keep, far: items.length - keep.length }; }
+  function nearNote(far) {
+    const cc = A.pl.region.get(), w = wide(), P = A.pl.T; if (!cc || (!far && !w)) return null; const name = A.pl.wordOf(cc);
+    return el('div', { class: 'rnote', id: 'nearnote' }, el('span', {}, w ? P.all_ : P.only(name, far)), el('button', { type: 'button', class: 'linkbtn', onclick: () => { try { w ? sessionStorage.removeItem('am.wide') : sessionStorage.setItem('am.wide', '1'); } catch (e) { } location.reload(); } }, w ? P.showNear(name) : P.showAll));
+  }
   function chooser(it, start) {
     const parts = partsOf(it), options = it.options || [], place = needsPlace(it);
-    const st = { picks: options.map(o => o.values.length === 1 ? 1 : 0), place: store.get('place', '') || '' };
+    const st = { picks: options.map(o => o.values.length === 1 ? 1 : 0), place: A.pl.place.any() };
     if (start && parts) { const p = parts.find(x => x.id === start); if (p) st.picks = p.picks.slice(); }
     const outOf = p => p.soldOut || A.optionLeft(it, optOf(p)) === 0;
     /* 不看某一项时，其余各项选定下还有哪几份 */
@@ -286,7 +327,7 @@
       })));
       if (place) {
         placeBtn.textContent = st.place ? A.placeName(st.place) : T.pickPlace; placeBtn.classList.toggle('unset', !st.place);
-        note.textContent = !st.place ? '' : v.refused ? (v.ask ? T.askFirst : T.notThere) : v.freight ? (v.freight.postage === '0' ? T.free : T.incl(num(v.freight.postage))) : ''; note.classList.toggle('no', v.refused);
+        note.textContent = !st.place ? '' : v.refused ? (v.ask ? T.askFirst : T.notThere) : v.freight ? [v.freight.postage === '0' ? T.free : T.incl(num(v.freight.postage)), it.duty && landOf(st.place) !== landOf(it.shipFrom) ? (it.duty === 'paid' ? T.dutyIn : T.dutyShort) : null].filter(Boolean).join(S.sep) : ''; note.classList.toggle('no', v.refused);
       }
     }
     function go() {
@@ -344,5 +385,5 @@
   /* 一份草稿的第一行：名称、规格、含运费 */
   const partTitle = (title, values, postage) => title + (values.length ? ' · ' + values.join(' / ') : '') + (postage !== '0' ? (EN ? ` · incl. freight ${postage} USDC` : ` · 含运费 ${postage} USDC`) : '');
 
-  A.gd = { T, lap, UNIT, unitOf, unitWord, MONEY, units, usdc, plus, EVERY, placeWord, placesWord, fit, placeList, freightEditor, variantEditor, digitalFields, termsText, lawLang, termsSheet, termsBox, ownNote, partsOf, optOf, chooser, freightRows, needsPlace, bundles, updates, partTitle };
+  A.gd = { T, reach, spanAt, nearBy, nearNote, landOf, centersP, windowFor, dutyText, lap, UNIT, unitOf, unitWord, MONEY, units, usdc, plus, EVERY, placeWord, placesWord, fit, placeList, freightEditor, variantEditor, digitalFields, termsText, lawLang, termsSheet, termsBox, ownNote, partsOf, optOf, chooser, freightRows, needsPlace, bundles, updates, partTitle };
 })();

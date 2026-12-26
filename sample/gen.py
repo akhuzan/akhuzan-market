@@ -441,7 +441,10 @@ def main():
         digital = (c, sub) in DIGITAL  # 数字交付：没有发货地
         nofrom = digital or iid in SOURCES  # 代购的也不写发货地
         prov = {'上海': 'CN-SH', '福建 武夷山': 'CN-FJ', '杭州': 'CN-ZJ', '北京': 'CN-BJ', '成都': 'CN-SC', '厦门': 'CN-FJ', '广州': 'CN-GD'}[sw['zh']['city']]
+        # 寄送：几件只寄境内，几件全球都寄，几件寄境内与邻近几国、别处先询价
+        way = None if nofrom else [(['CN'], 'no', None), (['CN', '*'], 'no', 'paid'), (['CN', 'HK', 'ID', 'JP', 'MY', 'SG', 'VE'], 'ask', 'buyer')][n % 3]
         items.append({
+            'freight': {'serves': way[0], 'postage': '0'} if way else None, 'elsewhere': way[1] if way else None, 'duty': way[2] if way else None,
             'id': gid, 'seller': key[sid], 'item': f'sample-{iid}', 'category': c, 'sub': sub,
             'title': zh[0], 'description': desc_zh, 'delivery': 'digital' if digital else 'physical', 'shipFrom': None if nofrom else prov,
             'source': ({'platform': SOURCES[iid][0], 'url': SOURCES[iid][1], 'price': SOURCES[iid][2]} if iid in SOURCES else None),
