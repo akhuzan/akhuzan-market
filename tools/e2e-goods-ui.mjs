@@ -129,7 +129,9 @@ try {
   await B.go('/item.html?id=' + id, `!!document.querySelector('#choose')`); await pick('41'); ok(await B.ev(`[...document.querySelectorAll('.gsel')].find(b => b.textContent === '黑色').disabled`), '黑色 41 仍无货');
 
   step('复制一件：另取商品号；只有一种卖法的商品');
-  await A.go('/sell.html?copy=' + id, `document.querySelectorAll('#drop .thumb').length === 2`); await A.ev(`document.querySelectorAll('.gopt .grm')[1].click()`); await A.ev(`document.querySelectorAll('.gopt .grm')[0].click()`); await A.ev(`document.querySelectorAll('.gtier .grm')[1].click()`);
+  await A.go('/sell.html?copy=' + id, `document.querySelectorAll('#drop .thumb').length === 2`); const cell = v => `document.querySelector('[data-combo="${v}"] [data-k=stock]').value + '|' + document.querySelector('[data-combo="${v}"] input[role=switch]').checked`;
+  ok(await A.ev(cell('黑色 / 41')) === '0|false' && await A.ev(cell('米白 / 41')) === '4|true', '卖完的那一种先关着、件数写 0，不会变成不限');
+  await A.ev(`document.querySelector('[data-combo="黑色 / 41"] input[role=switch]').click()`); await A.click('#dl'); await A.has('[data-for=variants]', '库存须为不小于 1 的整数'); await A.ev(`document.querySelectorAll('.gopt .grm')[1].click()`); await A.ev(`document.querySelectorAll('.gopt .grm')[0].click()`); await A.ev(`document.querySelectorAll('.gtier .grm')[1].click()`);
   await A.set({ '#f-name': '帆布包', '#f-price': '12', '#f-limit': '0' }); await A.click('#dl'); await A.has('[data-for=limit]', '已无货'); await A.set({ '#f-limit': '3' }); const l3 = keep(await A.packs(), 'plain'); ok(l3.length === 1 && l3[0].name === '帆布包' && !/\npart /.test(l3[0].description) && /serves CN\n/.test(l3[0].description), '一份草稿，不写规格');
   chain.publish(l3[0], { days: 5 }); await A.has('.pubwatch', '核对无误', 25);
   const id2 = await A.until('第二件', `fetch('/api/seller/${SELLER}/listings').then(r => r.json()).then(l => (l.find(x => x.title === '帆布包') || {}).item)`); await pass(id2); await catalog('第二件进目录', `it.some(i => i.id === ${J(id2)})`);
@@ -177,6 +179,25 @@ try {
   await B.ev(`localStorage.removeItem('am.paying'); localStorage.setItem('am.pending', '[]')`); await B.go(`/paid.html?id=${qo.item}&t=${t}&eravon_status=paid&eravon_chain=8453&eravon_order=${qo.order}&eravon_receipt=${rq}`, `!!document.querySelector('.rcline.ok')`);
   await B.has('.paid .hint', '链上已到账', 15); await B.has('.paid h1', '已付款 · 等待卖家开案'); await B.has('.paid .oitem', '46'); await B.shot('q5-paidpage'); await B.go('/orders.html', `!!document.querySelector('.ocard')`); await B.has('.ocard', '帆布鞋 · 米白 / 41 × 2');
 
+  step('一次付三单：结果页写三单的合计；付款结果交回等着的那一页，新开的标签自己关');
+  const three = [10, 20, 30].map(m => JSON.parse(Buffer.from(rc(d5p, m * 600).slice('eravon-receipt:'.length), 'base64url'))), pack3 = 'eravon-receipts:' + Buffer.from(J({ base: {}, each: three, v: 'eravon.receipts/1' })).toString('base64url');
+  const l3o = await B.ev(`fetch('/api/receipts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: ${J(J({ receipt: pack3 }))} }).then(r => r.json()).then(d => d.orders.map(o => o.order))`); ok(l3o.length === 3, '三单都认得'); l3o.forEach(o => chain.hold(o, 9_000_000));
+  await B.go('/item.html?id=' + id3, `!!document.querySelector('.payslot a')`); await B.ev(`localStorage.setItem('am.pending', '[]'); localStorage.setItem('am.paying', JSON.stringify({ item: ${J(id3)}, count: 3, price: '9' })); AM.waitFor('pay:' + ${J(id3)}, u => { location.href = u; })`);
+  const tabs_ = async () => (await (await fetch(`http://127.0.0.1:${9000 + process.pid % 900}/json/list`)).json()).filter(x => x.type === 'page').length, before = await tabs_();
+  await B.cdp('Runtime.evaluate', { userGesture: true, expression: `void window.open('/paid.html?id=${id3}&t=${t}&eravon_status=paid&eravon_chain=8453&eravon_order=${l3o[0]}&eravon_orders=${l3o.join(',')}&eravon_receipt=${pack3}')` });
+  await B.until('原页转到付款结果', `/paid\\.html/.test(location.pathname) && !location.href.includes('eravon_receipt')`); await B.has('.paid h1', '已付款 · 等待卖家开案'); for (let i = 0; i < 40 && await tabs_() > before; i++) await sleep(100); ok(await tabs_() === before, '新开的标签自己关了'); await B.has('.paid .oitem', '9 USDC × 3'); await B.has('.paid .oitem .price', '27'); await B.has('.paid .hint', '27 USDC'); await B.has('.rcline', '已通知卖家开案'); await B.shot('b11-three'); await B.shot('b11-three', 375, 760);
+
+  step('只付了一部分：订单与结果页都写还差多少，不写已付款');
+  const part = '0x' + 'e6'.repeat(20); chain.hold(part, 4_000_000);
+  await B.ev(`localStorage.setItem('am.pending', JSON.stringify([{ order: ${J(part)}, chain: 8453, item: ${J(id3)}, title: '水彩笔刷', seller: ${J(SELLER)}, price: '9', at: new Date().toISOString() }])); localStorage.removeItem('am.buyers')`); await B.go('/orders.html', `!!document.querySelector('.ocard')`);
+  await B.has('.ocard .ost', '已到账 4 USDC，还差 5 USDC'); ok(!(await B.text('.ocard')).includes('已付款 · 等待卖家开案'), '不写已付款'); ok(!(await B.ev(`!!document.querySelector('.ocard .btrack li.on')`)) && !(await B.text('.ocard')).includes('链上未见款项'), '进度条一格不亮，也不写没见到款'); await B.shot('b12-part');
+  await B.go(`/paid.html?id=${id3}&t=${t}&eravon_status=paid&eravon_chain=8453&eravon_order=${part}`, `!!document.querySelector('.paid h1')`); await B.has('.paid h1', '尚未付款'); await B.has('.paid .hint', '还差 5 USDC'); ok(await B.ev(`[...document.querySelectorAll('.nextstep')].every(x => x.hidden)`), '没付齐不写下一步');
+
+  step('卖家押金不够：不给付款键，写明原因；补足后付款键自己回来');
+  chain.allow(0); await B.until('读到押金不足', `fetch('/data/state.json', { cache: 'no-store' }).then(r => r.json()).then(s => Object.values(s.funds['8453'])[0].available === '0')`, 80); await B.go('/item.html?id=' + id3, `!!document.querySelector('.payslot button')`);
+  await B.has('.payslot', '卖家押金不足'); await B.has('#dephint', '不足以开案'); ok(!(await B.ev(`!!document.querySelector('a[href^="eravon://launch"], a[href^="eravon://open"]')`)), '整页没有付款链接'); await B.shot('b13-deposit'); await B.shot('b13-deposit', 375, 760);
+  chain.allow(500_000_000); await B.until('付款键回来', `!!document.querySelector('.payslot a')`, 90);
+
   step('没开案就了结的单：撤单与过期退回都落成结案');
   const e4 = '0x' + 'e4'.repeat(20), e0 = '0x' + 'e5'.repeat(20); chain.end(e4, 4); chain.end(e0, 0);
   await B.ev(`localStorage.setItem('am.pending', JSON.stringify([${J(e4)}, ${J(e0)}].map(order => ({ order, chain: 8453, item: ${J(id3)}, title: '水彩笔刷', seller: ${J(SELLER)}, price: '9', told: true, at: new Date().toISOString() }))))`); await B.go('/orders.html', `!!document.querySelector('.ocard')`);
@@ -187,11 +208,22 @@ try {
   await A.go('/sell.html', `!!document.querySelector('#fw-variants')`); await A.addImages(['#8a6']); await A.set({ '#f-name': '样品设计', '#f-cat': 'services/design', '#f-desc': '两期：初稿与定稿。' });
   await A.click('#f-phased'); await A.until('两期', `document.querySelectorAll('.phaserow').length === 2`); await A.has('#f-open ~ *, .field:has(#f-open)', '其后各期由 Eravon 按上一期推算');
   await A.ev(`document.querySelectorAll('.phaserow').forEach((r, i) => { const v = r.querySelectorAll('input'); [['初稿', '1', '3', '发来初稿'], ['定稿', '2', '4', '发来定稿']][i].forEach((x, k) => { v[k].value = x; v[k].dispatchEvent(new Event('input', { bubbles: true })); }); })`);
-  await A.shot('p1-phases'); await A.shot('p1-phases', 375, 760); const lp = keep(await A.packs(), 'phases'); ok(lp.length === 2 && lp[1].stage === '2' && lp[0].seriesId === lp[1].seriesId, '两份草稿，同一组分期');
-  lp.forEach(d => chain.publish(d)); await A.until('两期都核对无误', `(() => { const t = document.querySelector('.pubwatch').innerText; return (t.match(/核对无误/g) || []).length === 2 && !/不符|格式无效/.test(t); })()`, 25); await A.shot('p2-watch');
-  const idp = await A.until('分期商品', `fetch('/api/seller/${SELLER}/listings').then(r => r.json()).then(l => (l.find(x => x.title === '初稿') || {}).item)`); for (let i = 0; i < 80 && pending().length < 2; i++) await sleep(250); ok(pending().length === 2, '两期都在待审清单'); pending().forEach(p => env.cli('review', 'pass', p.key));
+  await A.shot('p1-phases'); await A.shot('p1-phases', 375, 760); const lp = keep(await A.packs(), 'phases'); ok(lp.length === 2 && lp[1].stage === '2' && lp[0].seriesId === lp[1].seriesId && lp[0].name === '样品设计 · 初稿' && lp[1].name === '样品设计 · 定稿' && lp.every(d => /\ntitle 样品设计\n/.test(d.description)), '两份草稿，同一组分期，都带着商品名');
+  const lpp = lp.map(d => chain.publish(d)); await A.until('两期都核对无误', `(() => { const t = document.querySelector('.pubwatch').innerText; return (t.match(/核对无误/g) || []).length === 2 && !/不符|格式无效/.test(t); })()`, 25); await A.shot('p2-watch');
+  const idp = await A.until('分期商品', `fetch('/api/seller/${SELLER}/listings').then(r => r.json()).then(l => (l.find(x => x.itemTitle === '样品设计') || {}).item)`); for (let i = 0; i < 80 && pending().length < 2; i++) await sleep(250); ok(pending().length === 2, '两期都在待审清单'); pending().forEach(p => env.cli('review', 'pass', p.key));
   await catalog('两期一起进目录', `it.some(i => i.id === ${J(idp)} && i.phases.length === 2)`); await B.go('/item.html?id=' + idp, `!!document.querySelector('.phlist')`);
-  await B.has('.phlist', '上一期结束后开案。付款后最久等'); ok(/最久等 \d+ 天/.test(await B.text('.phlist li:nth-child(2)')) && !(await B.text('.phlist li:nth-child(1)')).includes('最久等'), '只有第 2 期写：' + (await B.text('.phlist li:nth-child(2) .hint'))); await B.shot('p3-item'); await B.shot('p3-item', 375, 760);
+  await B.has('.phlist', '上一期结束后开案。付款后最久等'); ok(/最久等 \d+ 天/.test(await B.text('.phlist li:nth-child(2)')) && !(await B.text('.phlist li:nth-child(1)')).includes('最久等'), '只有第 2 期写：' + (await B.text('.phlist li:nth-child(2) .hint'))); ok((await B.text('.info h1')) === '样品设计' && (await B.text('.phlist')).includes('初稿') && !(await B.text('.phlist')).includes('样品设计'), '商品页用商品的名字，各期用各期的名字'); await B.shot('p3-item'); await B.shot('p3-item', 375, 760);
+
+  step('分期的下一期：付过的不再给付款键，退回了才写可以重付');
+  await B.ev(`localStorage.setItem('am.pending', '[]'); localStorage.setItem('am.buyers', JSON.stringify([${J(BUYER)}]))`); const f1 = chain.open(lpp[0]); chain.close(f1, lpp[0].amount);
+  const mineP = t_ => `[...document.querySelectorAll('.ocard')].find(c => c.textContent.includes('第 1 期，共 2 期') && ${t_})`; await B.go('/orders.html', `!!document.querySelector('.ocard')`); await B.until('给第 2 期的付款键', mineP(`/支付第 2 期/.test(c.textContent)`), 25);
+  const f2 = chain.open(lpp[1]); await B.until('第 2 期在走，键撤下', mineP(`!/第 2 期$/.test(c.innerText.trim()) && !/支付第 2 期/.test(c.textContent)`), 25); chain.refund(f2, lpp[1].amount); await B.until('退回之后写明可以重付', mineP(`/重新支付第 2 期/.test(c.textContent) && /第 2 期已退款/.test(c.textContent)`), 25); await B.shot('p4-next');
+
+  step('令牌：建好之后「复制」只复制；店铺资料：换头像不清掉填好的字');
+  await A.go('/me.html#security', `!!document.querySelector('#tk-new')`); await A.ev(`navigator.clipboard.writeText = async () => { }`); await A.click('#tk-new'); await A.set({ '#tk-label': '办公室' }); await A.click('#tk-make'); await A.until('建好', `!!document.querySelector('#tk-token')`); const tok = await A.text('#tk-token'); await A.click('#tk-make'); await A.click('#tk-make'); await sleep(600);
+  ok((await A.api('GET', '/me/tokens')).body.tokens.length === 1 && (await A.text('#tk-token')) === tok, '点几次都还是这一枚');
+  await A.go('/seller-shop.html', `!!document.querySelector('#p-nick')`); await A.set({ '#p-nick': '南山小铺', '#p-bio': '只卖自家的货' }); await A.ev(`(async () => { const v = document.createElement('canvas'); v.width = v.height = 200; v.getContext('2d').fillRect(0, 0, 200, 200); const dt = new DataTransfer(); dt.items.add(new File([await new Promise(r => v.toBlob(r, 'image/png'))], 'a.png', { type: 'image/png' })); const f = document.querySelector('.avrow input[type=file]'); f.files = dt.files; await f.onchange(); })()`); await A.has('.toast', '已保存');
+  ok(await A.ev(`document.querySelector('#p-nick').value + '|' + document.querySelector('#p-bio').value + '|' + !!document.querySelector('.avslot img')`) === '南山小铺|只卖自家的货|true', '填好的还在，头像换了'); await A.has('#keylogin', '换钥后'); await A.shot('s11-shop'); await A.shot('s11-shop', 375, 760);
 
   step('英文与窄屏');
   await B.go('/en/item.html?id=' + id, `!!document.querySelector('#choose')`); await B.has('.payslot', 'Choose a variant'); await A.go('/en/sell.html?edit=' + id, `document.querySelectorAll('#drop .thumb').length === 2`); await A.has('#f-again', 'No new review'); await A.shot('e1-sell-en', 375, 760);

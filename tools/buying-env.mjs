@@ -28,7 +28,7 @@ const canon = o => JSON.stringify(o, (k, v) => v && typeof v === 'object' && !Ar
 function chain() {
   const T = { posted: keccak('Posted(address,bytes32,bytes32,bytes)'), opened: keccak('Opened(bytes32,address,address,address,uint256,bytes32)'), claimed: null, revoked: keccak('Revoked(address,bytes32)'), closed: keccak('Closed(uint8,uint256,uint256,uint256,uint256)') };
   const t0 = Math.floor(Date.now() / 1000) - 2000, latest = () => Math.floor((Date.now() / 1000 - t0) / 2), timeOf = b => t0 + 2 * b;
-  const logs = [], orders = new Map(), gone = new Set(), ended = new Map(), stagesOf = new Map(); let seq = 0;
+  const logs = [], orders = new Map(), gone = new Set(), ended = new Map(), stagesOf = new Map(), held = new Map(); let seq = 0, allowed = 500_000_000;
   const status = keccak('status()').slice(0, 10), seatOf = keccak('seatOf(bytes32,uint64)').slice(0, 10), bal = '0x70a08231', alw = '0xdd62ed3e';
   const push = (address, topics, data) => { const block = latest() + 1, tx = '0x' + pad((++seq).toString(16)); logs.push({ address, topics, data, block, i: logs.filter(l => l.block === block).length, tx }); return tx; };
   const q = n => '0x' + n.toString(16), many = v => v == null ? null : [].concat(v).map(x => x.toLowerCase());
@@ -40,7 +40,8 @@ function chain() {
     if (!o && data.startsWith(status)) return '0x';
     if (o && data.startsWith(seatOf)) return '0x' + [word(32), ...Array.from({ length: 16 }, (_, i) => word(i === 6 ? o.at : i === 15 ? 512 : 0)), word(5), ...[BUYER, SELLER, SELLER, BUYER, SELLER].map(pad)].join('');
     if (to === LOGIC && data.startsWith('0xe46e3846')) return '0x' + word(gone.has('0x' + data.slice(-64)) ? 1 : 0);
-    if (data.startsWith(bal) || data.startsWith(alw)) return '0x' + word(500_000_000);
+    if (data.startsWith(alw)) return '0x' + word(allowed);
+    if (data.startsWith(bal)) { const who = '0x' + data.slice(-40); return '0x' + word(held.has(who) ? held.get(who) : 500_000_000); }
     return null;
   };
   const rpc = ({ id, method, params: p }) => {
@@ -77,6 +78,9 @@ function chain() {
       push(BOARD, [T.posted, '0x' + pad(SELLER), hash, sha(doc)], '0x' + word(32) + word(doc.length) + body.toString('hex'));
       return { termsHash: hash, amount };
     },
+    /* 某个地址上有多少 USDC（最小单位）；卖家授权给合约的押金 */
+    hold(at, units) { held.set(at.toLowerCase(), units); },
+    allow(units) { allowed = units; },
     /* 没开过案就了结的单：4 买家撤单，0 过了开案期限、货款已退 */
     end(at, phase) { ended.set(at.toLowerCase(), phase); },
     /* 买家付款、卖家开案 */
@@ -88,6 +92,8 @@ function chain() {
     },
     revoke(termsHash) { gone.add(termsHash); push(LOGIC, [T.revoked, '0x' + pad(SELLER), termsHash], '0x'); },
     close(a, amount) { push(a, [T.closed], '0x' + [1, 0, amount, 0, 0].map(word).join('')); },
+    /* 卖家全额退款 */
+    refund(a, amount) { push(a, [T.closed], '0x' + [0, amount, 0, 0, 0].map(word).join('')); },
   };
 }
 
@@ -101,12 +107,12 @@ export async function start({ port = 18760, bin = join(REPO, 'target/release/akh
   }).listen(nodePort, '127.0.0.1');
   mkdirSync(join(dir, 'data'), { mode: 0o700 });
   const url = `http://127.0.0.1:${nodePort}/`, site = `http://127.0.0.1:${port}`;
-  writeFileSync(join(dir, 'config.toml'), `data_dir = "${dir}/data"\nweb_dir = "${REPO}/web"\nlisten = "127.0.0.1:${port}"\nsite_origin = "${site}"\nsecret = "${randomBytes(32).toString('hex')}"\ntrading = true\nbuyer_proofs = true\neravon_login = true\neravon_open = true\n
+  writeFileSync(join(dir, 'config.toml'), `data_dir = "${dir}/data"\nweb_dir = "${REPO}/web"\nlisten = "127.0.0.1:${port}"\nsite_origin = "${site}"\nsecret = "${randomBytes(32).toString('hex')}"\ntrading = true\nbuyer_proofs = true\neravon_login = true\neravon_open = true\neravon_update = true\n
 [chains.base]\nid = ${CHAIN}\nname = "Base"\nname_zh = "Base"\nshort = "Base"\nshort_zh = "Base"\nexplorer = "https://basescan.org"\nusdc = "${USDC}"\nlogs = ["${url}"]\nrpc = ["${url}"]\nbrowser_rpc = ["${url}"]\nboard_from = 1\nlogic_from = 1\nconfirmations = 1\npoll_secs = 1\ntip_poll_ms = 500\nop_stack = true\n`);
   const srv = spawn(bin, ['--config', join(dir, 'config.toml'), 'run'], { stdio: log ? 'inherit' : ['ignore', 'ignore', 'pipe'] });
   let said = ''; if (srv.stderr) srv.stderr.on('data', d => { said += d; });
   const stop = () => { srv.kill(); node.close(); node.closeAllConnections && node.closeAllConnections(); };
-  for (let i = 0; ; i++) { try { if ((await fetch(site + '/api/config')).ok) break; } catch (e) { } if (i > 60 || srv.exitCode != null) { stop(); throw new Error('服务器没起来\n' + said); } await sleep(150); }
+  for (let i = 0; ; i++) { try { if ((await fetch(site + '/api/config')).ok) break; } catch (e) { } if (i > 240 || srv.exitCode != null) { stop(); throw new Error('服务器没起来\n' + said); } await sleep(150); }
   const cli = (...a) => execFileSync(bin, ['--config', join(dir, 'config.toml'), ...a], { encoding: 'utf8' });
   return Object.assign(out, { site, dir, chain: c, cli, stop, seller: SELLER, said: () => said });
 }

@@ -556,8 +556,19 @@ async fn requests(State(app): State<Arc<App>>, Actor(auth): Actor) -> ApiResult<
     Ok(Json(Value::Array(out)))
 }
 
+/// `GET /api/conversations`: newest first. A quote on chain counts as the newest thing said when
+/// it came after the last message: `quoted`, whatever was answered before it.
 async fn list(State(app): State<Arc<App>>, Actor(auth): Actor) -> ApiResult<Json<Value>> {
     let me = auth.address;
+    // When each request was last answered with a quote, by its number and the account quoting.
+    let mut answered: std::collections::HashMap<(String, String), i64> = std::collections::HashMap::new();
+    let (live, snap) = (app.market.live(), app.market.snapshot());
+    for v in live.as_ref().map(|l| &l.snap).or(snap.as_deref()).map(|s| s.postings.as_slice()).unwrap_or(&[]) {
+        if let (Some(n), Some(a)) = (&v.quote, &v.account) {
+            let at = answered.entry((n.clone(), a.clone())).or_default();
+            *at = (*at).max(v.time);
+        }
+    }
     let a = app.clone();
     let out = app
         .store
@@ -591,9 +602,22 @@ async fn list(State(app): State<Arc<App>>, Actor(auth): Actor) -> ApiResult<Json
                     r.get::<_, i64>(11)?,
                 ))
             })?;
+            let mut quoted_at: std::collections::HashMap<i64, i64> = std::collections::HashMap::new();
+            for r in c
+                .prepare("SELECT number, conversation, agent FROM requests WHERE buyer = ?1 OR agent = ?1")?
+                .query_map([&me], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, String>(2)?)))?
+            {
+                let (number, conv, agent) = r?;
+                if let Some(at) = answered.get(&(number, agent)) {
+                    let slot = quoted_at.entry(conv).or_default();
+                    *slot = (*slot).max(*at);
+                }
+            }
             let mut out = Vec::new();
             for row in rows {
                 let (conv, last_at, title, image, last, unread) = row?;
+                let quoted = quoted_at.get(&conv.id).copied().filter(|at| *at >= last_at);
+                let last_at = quoted.unwrap_or(last_at);
                 let mut declined = false;
                 let last_text = match last {
                     Some((sender, at, nonce, body)) => {
@@ -612,7 +636,8 @@ async fn list(State(app): State<Arc<App>>, Actor(auth): Actor) -> ApiResult<Json
                     "id": conv.id,
                     "item": conv.item,
                     "agent": conv.agent(),
-                    "declined": declined,
+                    "declined": declined && quoted.is_none(),
+                    "quoted": quoted.is_some(),
                     "itemTitle": title,
                     "itemImage": image.map(|s| App::img_url(&format!("{s}-480.webp"))),
                     "peer": peer_json(c, conv.peer(&me), conv.role(&me) == "seller")?,
@@ -622,6 +647,7 @@ async fn list(State(app): State<Arc<App>>, Actor(auth): Actor) -> ApiResult<Json
                     "unread": unread,
                 }));
             }
+            out.sort_by(|x: &Value, y: &Value| y["lastAt"].as_str().cmp(&x["lastAt"].as_str()));
             Ok::<_, ApiError>(out)
         })
         .await?;

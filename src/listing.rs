@@ -78,6 +78,8 @@ pub struct MarketBlock {
     /// Which of an item's variants and freight tiers this posting sells; None for an item
     /// sold in one form at one price.
     pub part: Option<Part>,
+    /// The name of an item delivered in phases, which begins the first line of each phase's posting.
+    pub name: Option<String>,
     /// Where the goods are sent and the freight inside the price; None when the seller does not say.
     pub freight: Option<Freight>,
 }
@@ -973,6 +975,18 @@ pub fn market_block(goods: &str) -> Result<MarketBlock, BlockFault> {
     if part.is_some() && quote.is_some() {
         return Err(BlockFault::Invalid);
     }
+    // An item in phases names itself: each posting's first line is `<title> · <phase>`.
+    let name = match get("title") {
+        Some(t) if part.is_none() => {
+            let fits = t == t.trim() && !t.is_empty() && t.chars().count() <= 60 && quote.is_none();
+            let phase = first_line(goods).strip_prefix(t).and_then(|r| r.strip_prefix(NAME_SEP));
+            if !fits || !phase.is_some_and(|p| !p.trim().is_empty()) {
+                return Err(BlockFault::Invalid);
+            }
+            Some(t.to_string())
+        }
+        _ => None,
+    };
     if !consts::category_ok(category, sub) {
         return Err(BlockFault::Category);
     }
@@ -998,8 +1012,26 @@ pub fn market_block(goods: &str) -> Result<MarketBlock, BlockFault> {
         quote,
         ship,
         part,
+        name,
         freight,
     })
+}
+
+/// Between an item's name and the phase one posting is for.
+const NAME_SEP: &str = " · ";
+
+impl MarketBlock {
+    /// The item's own title, given the posting's first line.
+    pub fn item_title<'a>(&'a self, first: &'a str) -> &'a str {
+        self.part.as_ref().map(|p| p.title.as_str()).or(self.name.as_deref()).unwrap_or(first)
+    }
+    /// What one phase is called: the first line without the item's name.
+    pub fn phase_title<'a>(&self, first: &'a str) -> &'a str {
+        self.name
+            .as_deref()
+            .and_then(|n| first.strip_prefix(n)?.strip_prefix(NAME_SEP))
+            .unwrap_or(first)
+    }
 }
 
 fn first_line(goods: &str) -> &str {
@@ -1063,7 +1095,7 @@ pub fn part_title(title: &str, values: &[&str], postage: Option<&str>, en: bool)
 
 fn part_of<'a>(get: &impl Fn(&str) -> Option<&'a str>, options: &[&str], first: &str, freight: Option<&Freight>) -> Result<Option<Part>, BlockFault> {
     let Some(id) = get("part") else {
-        return if !options.is_empty() || ["title", "parts", "pic"].iter().any(|k| get(k).is_some()) {
+        return if !options.is_empty() || ["parts", "pic"].iter().any(|k| get(k).is_some()) {
             Err(BlockFault::Invalid)
         } else {
             Ok(None)
@@ -1149,6 +1181,20 @@ fn yuan_ok(v: &str) -> bool {
 pub(crate) mod tests {
     use super::*;
     use serde_json::json;
+
+    /// An item in phases carries its own name; each posting's first line is that name and its phase's.
+    #[test]
+    fn phases_name_the_item() {
+        let goods = |first: &str, title: &str| format!("{first}\n\n```akhuzan.market/1\nitem design-01\ncategory services/design\n{title}```");
+        let one = goods("样品设计 · 初稿", "title 样品设计\n");
+        let b = market_block(&one).unwrap();
+        assert_eq!((b.item_title("样品设计 · 初稿"), b.phase_title("样品设计 · 初稿")), ("样品设计", "初稿"));
+        let old = market_block(&goods("初稿", "")).unwrap();
+        assert_eq!((old.item_title("初稿"), old.phase_title("初稿")), ("初稿", "初稿"));
+        for first in ["样品设计", "样品设计 · ", "别的 · 初稿"] {
+            assert!(market_block(&goods(first, "title 样品设计\n")).is_err(), "{first}");
+        }
+    }
 
     /// An item in variants and freight tiers: each posting is one combination, its first line
     /// is the item's title with that combination's words and nothing else, and one review

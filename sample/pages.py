@@ -430,6 +430,7 @@ LLMS = {
 ## 数据（格式见源代码仓库的 spec/market.md）
 - data/catalog.json：公开目录（akhuzan.market.catalog/1）。全部商品、两级分类、店铺、中间人、各链的上架记录与付款链接。只由链上数据与审核结论决定，可用 akhuzan-market verify 从链上重建后逐字节比对。
 - data/items/<商品号>.json：单件商品，连同它的店铺。
+- data/stock.json：卖家另报的余量，按商品号（有规格的加 #规格）。与目录里的 limit 不同时，以它为准：此刻剩余 = left −（现在的 opened − 当时的 opened）。
 - data/search.json：搜索索引，每件一行。
 - data/rulings.json：判官对本站订单的全部裁决与链上锚定（判决书全文在圣山契约行会的站上）；
 - data/reviews.json：审核结论；data/profiles.json：店铺账号的公开资料；data/state.json：押金等随时变动的读数。
@@ -465,6 +466,7 @@ The storefront of The Akhuzan Covenant Guild. Buy and sell in USDC on Ethereum (
 ## Data (formats: spec/market.md in the source repository)
 - ../data/catalog.json: the public catalog (akhuzan.market.catalog/1). Every item, the two-level categories, shops, referrers, and each chain’s listing with its payment link. It is determined only by chain data and review results; `akhuzan-market verify` rebuilds it from chain and compares byte for byte.
 - ../data/items/<item id>.json: one item with its shop.
+- ../data/stock.json: what sellers say is left, by item id (`#option` added for a variant). Where it differs from the catalog's limit it is the one that counts: left now = left − (opened now − opened then).
 - ../data/search.json: the search index, one row per item.
 - ../data/reviews.json: review results; ../data/profiles.json: shop accounts’ public profiles; ../data/state.json: live readings such as deposits.
 - ../api/orders?buyer=<address>: that buyer address’s orders and their states.

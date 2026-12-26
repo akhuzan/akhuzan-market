@@ -301,7 +301,7 @@
     const said = last ? [lost ? (ZONE === 'seller' ? T.lostS : T.lostB) : null, last.weight ? T.weighed(kg(last.weight)) : null, last.note].filter(Boolean).join(S.sep) : '';
     return el('div', { class: 'btrack', role: 'group', 'aria-label': last ? T.step[last.step] : idle, title: by || T.byAgent },
       el('ol', {}, all.map((s, i) => el('li', { class: i < li ? 'on' : i === li ? 'on cur' + (lost ? ' bad' : '') : '' }, el('i', { 'aria-hidden': 'true', html: ICON[SIGN[s]] }), el('b', {}, T.step[s]), el('small', { title: at.has(s) && at.get(s).at ? fmtTime(at.get(s).at) : null }, at.has(s) && at.get(s).at ? fmtTime(at.get(s).at).slice(5, 10) : '')))),
-      !last || said || from ? el('div', { class: 'tnow' }, el('span', { class: 'said' }, last ? said || (last.at ? fmtTime(last.at) : '') : idle),
+      (!last && idle) || said || from ? el('div', { class: 'tnow' }, el('span', { class: 'said' }, last ? said || (last.at ? fmtTime(last.at) : '') : idle),
         from ? el('span', { class: 'ship' }, from.number ? el('button', { type: 'button', class: 'waybill mono', title: S.copy, 'aria-label': `${S.copy} ${from.number}`, onclick: () => copyText(from.number).then(ok => ok && toast(S.copied)) }, from.number, icon('copy', 13)) : null,
           from.link ? el('a', { class: 'btn sm', href: from.link, target: '_blank', rel: 'noopener noreferrer nofollow' }, T.follow, icon('ext', 12)) : null) : null) : null);
   }
@@ -320,7 +320,7 @@
   const shipsOwn = k => k === 'own';
   function ownTrack(o, digital, more) {
     const at = k => (o.events.find(e => e.k === k) || {}).at, open = at('opened'), steps = [], said = (more || o).steps || [];
-    steps.push({ step: 'bought', at: at('paid') || open || null });
+    if (!o.pay) steps.push({ step: 'bought', at: at('paid') || open || null }); /* 还没付齐的，第一格不亮 */
     if (open) steps.push({ step: 'opened', at: open });
     if (digital) { if (at('delivered')) steps.push({ step: 'handed', at: at('delivered') }); }
     else said.forEach(s => steps.push(s));

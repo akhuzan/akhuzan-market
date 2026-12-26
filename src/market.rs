@@ -40,7 +40,7 @@ use crate::publish::{self, Disk};
 /// At most this many addresses in one /api/orders query.
 pub const ORDERS_MAX_ADDRESSES: usize = 20;
 /// Deposit readings are refreshed at most this often.
-const STATE_EVERY: i64 = 300;
+const STATE_EVERY: i64 = 60;
 /// Order deadlines are read again after this long even when nothing happened.
 const VIEWS_EVERY: i64 = 300;
 /// Instance view reads per publisher pass.
@@ -531,7 +531,8 @@ pub async fn pass(app: &Arc<App>, disk: &mut Disk, state: &mut Readings) -> Resu
     if let Err(e) = refresh_views(app, &snap).await {
         tracing::warn!("reading order deadlines: {e:#}");
     }
-    // Deposits are read every few minutes, and at once when the catalog names a new fund.
+    // Deposits are read every minute, and at once when the catalog names a new fund: an item is
+    // payable only while its seller's covers a case.
     let funds = wanted_funds(&snap);
     if snap.ready && (db::now() - state.at >= STATE_EVERY || funds != state.funds) {
         match write_state(app, &funds).await {
@@ -655,6 +656,10 @@ fn wanted_funds(snap: &Snapshot) -> BTreeMap<u64, BTreeSet<String>> {
             }
         }
     }
+    // Of every posting on show, each variant's and each phase's included.
+    for r in snap.records.iter().filter(|r| r.shown) {
+        wanted.entry(r.l.chain).or_default().insert(r.l.fund.clone());
+    }
     // And of every quote on sale: a buying agent's deposit shows in the directory before
     // it has anything in the catalog.
     for r in snap.records.iter().filter(|r| r.on_sale && r.block.as_ref().is_some_and(|b| b.quote.is_some())) {
@@ -665,6 +670,9 @@ fn wanted_funds(snap: &Snapshot) -> BTreeMap<u64, BTreeSet<String>> {
 
 /// state.json: each deposit fund's available amount, min(balance, allowance to the logic).
 async fn write_state(app: &Arc<App>, wanted: &BTreeMap<u64, BTreeSet<String>>) -> Result<()> {
+    // A fund a node did not answer for keeps its last reading: an item is payable by it.
+    let path = app.cfg.public_dir().join("state.json");
+    let last = read_json(&path).unwrap_or_default();
     let mut funds = Map::new();
     for (&chain, set) in wanted {
         let (Some(net), Some(cc)) = (app.market.nets.get(&chain), app.cfg.chain(chain)) else {
@@ -681,7 +689,13 @@ async fn write_state(app: &Arc<App>, wanted: &BTreeMap<u64, BTreeSet<String>>) -
                 (Some(b), Some(a)) => {
                     m.insert(fund, json!({"available": num::dec_min(&b, &a)}));
                 }
-                _ => tracing::warn!(chain, fund = %fund, "a deposit fund could not be read; left out of state.json"),
+                _ => {
+                    tracing::warn!(chain, fund = %fund, "a deposit fund could not be read");
+                    let was = &last["funds"][chain.to_string()][&fund];
+                    if was.is_object() {
+                        m.insert(fund, was.clone());
+                    }
+                }
             }
         }
         funds.insert(chain.to_string(), Value::Object(m));
@@ -691,7 +705,6 @@ async fn write_state(app: &Arc<App>, wanted: &BTreeMap<u64, BTreeSet<String>>) -
         "format": "akhuzan.market.state/1", "generated": iso(db::now()), "funds": funds,
         "deposit": {"premiumBps": d.premium_bps, "feeBps": d.fee_bps, "feeFixed": d.fee_fixed, "feeMin": d.fee_min, "feeMax": d.fee_max},
     });
-    let path = app.cfg.public_dir().join("state.json");
     crate::images::write_atomic(&path, &publish::to_bytes(&v))
 }
 
@@ -775,7 +788,7 @@ async fn start_sample(app: &Arc<App>, s: &Sample) -> Result<()> {
 async fn config(State(app): State<Arc<App>>) -> Json<Value> {
     let rpc: Map<String, Value> = app.cfg.chains.iter().map(|c| (c.id.to_string(), json!(c.browser_rpc))).collect();
     Json(
-        json!({"siteOrigin": app.cfg.site_origin, "sample": app.cfg.sample, "trading": app.cfg.trading, "buyerProofs": app.cfg.buyer_proofs && !app.cfg.sample, "eravonLogin": app.cfg.eravon_login && !app.cfg.sample, "eravonOpen": app.cfg.eravon_open && !app.cfg.sample, "previewUrl": app.cfg.preview_url, "transcriptSigner": app.signer.address, "rehearsal": app.cfg.rehearsal.is_some(), "rpc": rpc}),
+        json!({"siteOrigin": app.cfg.site_origin, "sample": app.cfg.sample, "trading": app.cfg.trading, "buyerProofs": app.cfg.buyer_proofs && !app.cfg.sample, "eravonLogin": app.cfg.eravon_login && !app.cfg.sample, "eravonOpen": app.cfg.eravon_open && !app.cfg.sample, "eravonUpdate": app.cfg.eravon_update && !app.cfg.sample, "previewUrl": app.cfg.preview_url, "transcriptSigner": app.signer.address, "rehearsal": app.cfg.rehearsal.is_some(), "rpc": rpc}),
     )
 }
 

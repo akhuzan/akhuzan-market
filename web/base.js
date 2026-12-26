@@ -171,6 +171,9 @@
         hintLocal: '浏览记录只保存在本设备。本设备未填写代码时，使用不含个人记录的服务器排序。',
         hintSwitch: '改用后，服务器上的浏览记录将被删除；收藏与关注不受影响。',
         codeK: '排序代码', codeNone: '未填写', codeSet: '已填写', histK: '浏览记录', exportK: '我的记录', exportV: '导出', source: '排序代码' }, legalK: '条款与隐私', addrNone: '尚未添加买家地址',
+      payWait: '等待付款', payCheck: '正在核对付款', payPart: (a, b) => `已到账 ${a} USDC，还差 ${b} USDC`, cancelOnly: '已结案 · 买家取消', payAgainN: n => `重新支付第 ${n} 期`, nextBackN: n => `第 ${n} 期已退款，可重新支付`, readingList: '正在读取',
+      depChecking: '正在核对押金', depNoPay: '卖家押金不足', depNoPayHint: '该网络上的卖家押金不足以开案。请换一个网络，或咨询卖家。', depNoQuote: '卖家押金不足，暂时无法付款',
+      quoteGone: '这条报价已失效', quoteGoneSub: '请回到会话，在这次请求上重新点「报价」。', quoteBack: '返回会话', tabDone: '已完成，可以关闭本页', tabDoneSub: '原来的页面已接着往下走。', keyLogin: '用它登录', keyLoginHint: '换钥后，先把新地址设为登录方式，旧钥停用后仍能进店。', oldLink2: '在 Eravon 中导入后即更新这件商品，旧版随之下架。更早导入的旧版，请在 Eravon 中手动下架一次。', otherShop: n => `该地址是店铺「${n}」的卖家地址，但尚未绑定到那家店的账号，所以登录的是一个新账号。请退出，用原来的方式登录，再在「我的 › 安全」中绑定这个地址。`,
       settling: '确认中', chainNow: '链上状态', chainSame: '相符', chainAhead: s => `链上为「${s}」，页面稍后更新`, chainNone: '无法读取链上状态。请稍后重试。', chainUnopened: '尚未开案', paidSeen: v => `链上已到账 · ${v} USDC`, paidNot: '链上未见款项', reading: '正在读取链上状态', eSettling: '链上最新状态尚在确认中。请稍后重试。', unchecked: '无法核对链上状态',
       /* 回执：买家付款后，卖家凭它认出订单、开案 */
       rcp: {
@@ -278,7 +281,7 @@
         card: '报价', waitB: '等待卖家发布', waitS: '尚未发布', again: '重新生成', live: '已发布', ref: '报价编号', hint: '总价含运费。一份报价成交一单。' },
       kinds: { t: '提醒内容', 'shop-new': '关注的店铺上新', 'price-drop': '收藏的商品降价', restock: '收藏的商品补货', expiring: '我的商品即将到期' },
       rehearsal: '演练站：只用测试网，这里的代币没有价值，数据随时会清空。', copyLink: '复制链接',
-      gsl: { mine: '我的商品', title: { edit: '修改商品', renew: '续期', copy: '复制一件' }, edit: '修改', renew: '续期', copy: '复制一件', gone: '未找到这件商品', expired: '已到期', until: d => `有效至 ${d}`, soon: n => `${n} 天后到期，到期后不再接单`, packs: n => `${n} 个商品包`, posting: (n, t) => `已发布 ${n}/${t} 条`, allMatch: n => `${n} 条均与商品包一致`,
+      gsl: { mine: '我的商品', title: { edit: '修改商品', renew: '续期', copy: '复制一件' }, edit: '修改', renew: '续期', copy: '复制一件', gone: '未找到这件商品', expired: '已到期', until: d => `有效至 ${d}`, soon: t => `${t}后到期，到期后不再接单`, packs: n => `${n} 个商品包`, posting: (n, t) => `已发布 ${n}/${t} 条`, allMatch: n => `${n} 条均与商品包一致`,
         keep: '仅改动价格、库存、运费或网络，无需重新审核。', again: '改动了商品内容，发布后需重新审核；审核通过前，本商品暂不展示。', oldLink: '新版发布后，请在 Eravon 中下架旧版。旧的付款链接在下架前仍可付款。', eCat: '请选择分类', ePhShip: '分期商品只能设一档运费。' },
       itemName: '商品名称', yourShop: '你的店铺', zipDone: n => `已生成 · ${n}`, publishT: '用 AI 代理发布', payTitle: '用 AI 代理付款', orderTitle: a => `用 AI 代理${a}`,
       pkgText: '商品说明（发布时原样填入 Eravon）', pkgCopy: '复制商品说明',
@@ -401,6 +404,9 @@
         hintLocal: 'Your browsing record stays on this device. Where no code is set, the server’s order without personal records is used.',
         hintSwitch: 'Switching deletes the browsing record on the server; saved items and follows stay.',
         codeK: 'Ranking code', codeNone: 'Not set', codeSet: 'Set', histK: 'Browsing record', exportK: 'My records', exportV: 'Export', source: 'Ranking code' }, legalK: 'Terms and privacy', addrNone: 'No buyer address added yet',
+      payWait: 'Waiting for payment', payCheck: 'Checking the payment', payPart: (a, b) => `${a} USDC received, ${b} USDC to go`, cancelOnly: 'Closed · cancelled by the buyer', payAgainN: n => `Pay phase ${n} again`, nextBackN: n => `Phase ${n} was refunded and can be paid again`, readingList: 'Reading',
+      depChecking: 'Checking the deposit', depNoPay: 'Seller’s deposit is short', depNoPayHint: 'The seller’s deposit on this network cannot open a case. Choose another network or ask the seller.', depNoQuote: 'The seller’s deposit is short; this cannot be paid now',
+      quoteGone: 'This quote has expired', quoteGoneSub: 'Go back to the conversation and choose Quote on that request again.', quoteBack: 'Back to the conversation', tabDone: 'Done. You can close this page.', tabDoneSub: 'The page you came from has gone on.', keyLogin: 'Sign in with it', keyLoginHint: 'After changing keys, make the new address a way to sign in first, so you can still reach the shop once the old key is gone.', oldLink2: 'Importing it in Eravon updates this item and takes the old version down. Take down by hand, once, any version imported before this.', otherShop: n => `This address sells for the shop “${n}”, but it is not linked to that shop’s account, so you are in a new account. Sign out, sign in the way you did before, and link this address under Me › Security.`,
       settling: 'Confirming', chainNow: 'On chain', chainSame: 'Matches', chainAhead: s => `On chain: ${s}. This page will follow shortly`, chainNone: 'The chain cannot be read. Please try again later.', chainUnopened: 'Not opened yet', paidSeen: v => `Received on chain · ${v} USDC`, paidNot: 'No payment seen on chain', reading: 'Reading the chain', eSettling: 'The latest step is still being confirmed. Please try again later.', unchecked: 'Not checked against the chain',
       /* Receipts: with one the seller recognises the paid order and opens its case */
       rcp: {
@@ -504,7 +510,7 @@
         card: 'Quote', waitB: 'Waiting for the seller to publish', waitS: 'Not published yet', again: 'Create again', live: 'Published', ref: 'Quote number', hint: 'The total includes freight. A quote is for one order.' },
       kinds: { t: 'What to remind me of', 'shop-new': 'New items in shops I follow', 'price-drop': 'Lower prices on saved items', restock: 'Saved items back in stock', expiring: 'My items about to expire' },
       rehearsal: 'Rehearsal site: test networks only. Tokens here are worth nothing and data is cleared at any time.', copyLink: 'Copy link',
-      gsl: { mine: 'My items', title: { edit: 'Edit item', renew: 'Renew item', copy: 'Copy item' }, edit: 'Edit', renew: 'Renew', copy: 'Copy', gone: 'Item not found', expired: 'Expired', until: d => `valid to ${d}`, soon: n => `Expires in ${n} day${n === 1 ? '' : 's'}; it takes no orders after that`, packs: n => `${n} packages`, posting: (n, t) => `${n} of ${t} posted`, allMatch: n => `All ${n} match the package`,
+      gsl: { mine: 'My items', title: { edit: 'Edit item', renew: 'Renew item', copy: 'Copy item' }, edit: 'Edit', renew: 'Renew', copy: 'Copy', gone: 'Item not found', expired: 'Expired', until: d => `valid to ${d}`, soon: t => `Expires in ${t}; it takes no orders after that`, packs: n => `${n} packages`, posting: (n, t) => `${n} of ${t} posted`, allMatch: n => `All ${n} match the package`,
         keep: 'Only price, stock, freight or networks changed. No new review is needed.', again: 'The item itself changed. It is reviewed again after publishing and is not shown until it passes.', oldLink: 'After publishing the new version, unlist the old one in Eravon. Old payment links work until then.', eCat: 'Choose a category', ePhShip: 'An item in phases takes one freight tier.' },
       itemName: 'Item name', yourShop: 'Your shop', zipDone: n => `Created · ${n}`, publishT: 'Publish with AI agent', payTitle: 'Pay with AI agent', orderTitle: a => `${a} with AI agent`,
       pkgText: 'Description (enter it in Eravon exactly as shown)', pkgCopy: 'Copy description',
@@ -1009,12 +1015,17 @@
     } catch (e) { return null; }
   }
   /* 某条链上这件商品的押金够不够开一个案：true、false；读数或报价缺着时 null */
-  function depositOk(it, chain) {
-    const need = depositNeed(it.phases[0].amount), l = (it.phases[0].listings || []).find(x => x.chain === +chain);
-    const f = l && STATE.funds && STATE.funds[chain] && STATE.funds[chain][l.fund];
+  function depositOk(it, chain, at) {
+    const l = at || (it.phases[0].listings || []).find(x => x.chain === +chain);
+    return l ? depositFor(chain, l.amount || it.phases[0].amount, l.fund) : null;
+  }
+  function depositFor(chain, amount, fund) {
+    const need = depositNeed(amount), f = STATE.funds && STATE.funds[chain] && STATE.funds[chain][fund];
     if (need == null || !f) return null;
     try { return BigInt(f.available) >= need; } catch (e) { return null; }
   }
+  /* 押金读数再取一次：刚上架的商品要等服务器读到它的金库，补足了押金也由此看到 */
+  async function freshState() { try { const s = await getJSON(ROOT + 'data/state.json', true); if (s) STATE = s; } catch (e) { } }
   /* 可付款的各条链里，有一条够就算够；都读到了且都不够才算不够 */
   function depositAny(it) {
     const r = it.chains.map(c => depositOk(it, c));
@@ -1234,6 +1245,28 @@
     return out;
   }
 
+  /* ---------- 同一浏览器里两个标签页之间的交接：Eravon 办完事总是新开一个标签，那一页把结果交给还在等的原页，然后自己关掉。
+     只说「好了」与要去的本站网址，签名与回执不从这里走 ---------- */
+  const CH = 'BroadcastChannel' in window ? new BroadcastChannel('am.tabs') : null, PID = Math.random().toString(36).slice(2), waits = new Map();
+  if (CH) CH.addEventListener('message', ({ data: d }) => {
+    const w = d && waits.get(d.key); if (!w) return;
+    if (d.ask && !w.alive()) waits.delete(d.key);
+    else if (d.ask) CH.postMessage({ here: true, key: d.key, page: PID, at: w.at });
+    else if (d.go && d.page === PID) { waits.delete(d.key); w.take(d.data); }
+  });
+  /* alive：这一页是否还在那一步上，或已经由它接着走了 */
+  const waitFor = (key, take, alive = () => true) => { waits.set(key, { at: Date.now(), take, alive }); return () => waits.delete(key); };
+  /* 有原页在等就交给最后等的那一页，交回真；没有即假 */
+  const handTo = (key, data) => new Promise(done => {
+    if (!CH) return done(false);
+    const l = [], on = ({ data: d }) => { if (d && d.here && d.key === key) l.push(d); };
+    CH.addEventListener('message', on); CH.postMessage({ ask: true, key });
+    setTimeout(() => { CH.removeEventListener('message', on); const p = l.sort((a, z) => z.at - a.at)[0]; if (p) CH.postMessage({ go: true, key, page: p.page, data }); done(!!p); }, 400);
+  });
+  /* 系统新开、没有别的历史的标签，脚本关得掉；关不掉的留着，写明可以关 */
+  const closeTab = stay => { window.close(); setTimeout(stay, 500); };
+  /* 点了付款链接就开始等：回跳页带来结果，这一页就地转到付款结果 */
+  document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href^="eravon://"]'), k = a && /[?&]back=([\w-]+)/.exec(a.getAttribute('href')); let m = null; if (k) try { m = /paid\.html\?id=([^&]+)/.exec(atob(k[1].replace(/-/g, '+').replace(/_/g, '/'))); } catch (x) { } if (m) waitFor('pay:' + decodeURIComponent(m[1]), url => { location.href = url; }); }, true);
   let meP;
   function me(force) {
     if (!session.token) { session.account = null; return Promise.resolve(null); }
@@ -1454,8 +1487,9 @@
       const look = async () => {
         if (!sh.mask.isConnected || !go.isConnected) return stop();
         if (eLogins()[r.nonce] || !session.token) return;
-        stop(); const acct = await me(true); if (acct) enter(acct);
+        stop(); gone = true; const acct = await me(true); if (acct) enter(acct);
       };
+      let gone = false; waitFor('sign:' + r.nonce, () => look(), () => gone || (sh.mask.isConnected && go.isConnected));
       const stop = () => { window.removeEventListener('storage', look); document.removeEventListener('visibilitychange', look); };
       window.addEventListener('storage', look); document.addEventListener('visibilitychange', look);
       put(el('div', { class: 'form', id: 'lg-wait' }, el('b', {}, G.ev.waitT), el('p', { class: 'hint', role: 'status' }, G.ev.wait),
@@ -1556,8 +1590,9 @@
         if (!sh.mask.isConnected || !go.isConnected) return stop();
         if (eLogins()[r.nonce]) return;
         const a = store.get('eaddr', ''), now = await me(true);
-        if (go.isConnected && ownAddrs(now).includes(a)) { stop(); done(a); }
+        if (go.isConnected && ownAddrs(now).includes(a)) { stop(); gone = true; done(a); }
       };
+      let gone = false; waitFor('sign:' + r.nonce, () => look(), () => gone || (sh.mask.isConnected && go.isConnected));
       window.addEventListener('storage', look); document.addEventListener('visibilitychange', look);
       put(el('div', { class: 'form' }, el('b', {}, B.waitT), el('p', { class: 'hint', role: 'status' }, B.wait),
         el('p', { class: 'hint' }, G.ev.none, ' ', el('a', { class: 'more', href: 'https://galeed.xyz/download', target: '_blank', rel: 'noopener' }, G.ev.get)),
@@ -1847,6 +1882,6 @@
     platOf, platName, platformOfUrl, findLink, hostOf, asrBadge, loadAgents, rankedAgents, ccName, countries, placeName, places, shipText, scopeOf, capText, needsAddr, avatarRow, avatarBlob, chainCards, liveSub, liveOf, feeText, scopeTag, agentCard, agentView, agentHref, agentUrl, copyAgentLink, agentName, agentProfile, agentRecord, openAgent, pasteBox, pastedReq, get AGENTS() { return AGENTS; },
     ZONE, session, api, watch, ApiError, say, me, myProfile, shopProfile, buyerProfile, openLogin, openPassword, openBind, ownAddrs, needLogin, logout, eravonFinish, vaultKey, vaultSave, wordsView, openReport, openPrompt, promptKey, paintAccount, paintUnread,
     logEvent, ranked, order, similarTo, sandboxReady, runCustom, card, toggleFav, toggleFollow, syncRecords, dropRecords, rankLocal, setRankLocal, clearHistory, setTz, get REC() { return REC; },
-    leftOfSet, durUp, priceSpan, tiny, rehearse, draft, kept, RULES_FORMAT, ASSURANCES, cleanRules, rulesOf, rulesOn, rulesPaused, setRules, screen, sellerShort, agentShort, rulesNote, verdictTag, toggleBlock, rulesToLink, rulesFromLink, rulesSummary, itemHidden, feedInto, skeleton, payHref, payToken, stockLeft, optionLeft, soldOut, get STOCK() { return STOCK; }, set STOCK(v) { STOCK = v; } };
+    waitFor, handTo, closeTab, depositFor, freshState, leftOfSet, durUp, priceSpan, tiny, rehearse, draft, kept, RULES_FORMAT, ASSURANCES, cleanRules, rulesOf, rulesOn, rulesPaused, setRules, screen, sellerShort, agentShort, rulesNote, verdictTag, toggleBlock, rulesToLink, rulesFromLink, rulesSummary, itemHidden, feedInto, skeleton, payHref, payToken, stockLeft, optionLeft, soldOut, get STOCK() { return STOCK; }, set STOCK(v) { STOCK = v; } };
   chrome(); searchBox();
 })();

@@ -233,7 +233,7 @@ async fn link(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody<L
     let back = format!("{}/{page}?n={nonce}&u={}", app.cfg.site_origin, auth.address);
     request(&app, auth.address.clone(), address.clone(), nonce.clone(), expires, back.clone()).await?;
     Ok(Json(
-        json!({"link": proof_link(&back, &auth.address, &address, &nonce, expires), "address": address, "expiresAt": iso(expires)}),
+        json!({"link": proof_link(&back, &auth.address, &address, &nonce, expires), "nonce": nonce, "address": address, "expiresAt": iso(expires)}),
     ))
 }
 

@@ -57,15 +57,15 @@ try {
   const login = async t => { await t.fresh(); await t.ev(`AM.openLogin()`); await t.until('登录框', `!!document.querySelector('.sheet .form input')`); }, FORM = `!!document.querySelector('#pw-form')`, title = t => t.text('.mask:last-of-type .sheet header b');
   const byPass = async (t, u, w) => { await login(t); await t.fill([u, w]); await t.ev(`[...document.querySelectorAll('.sheet .btn.primary')].at(-1).click()`); };
 
-  step('第一次用 Eravon 登录：两个标签页都问一次；在回来的那一页设好，原来的一页接着做');
-  await login(p); await p.shot('login'); await p.click('#lg-eravon'); let t2 = await eravon(p, FORM); ok(await title(t2) === '设置用户名和密码', '回来的一页问'); await t2.shot('ask'); await t2.shot('ask', 375, 760);
-  await p.until('原来的一页也问', FORM); ok((await p.text('#pw-form')).includes('用于在其他设备上登录') && (await p.text('#pw-skip')) === '暂不设置', '说明与「暂不设置」');
-  await t2.fill(['ab', 'password-1', 'password-1']); await t2.click('#pw-save'); await t2.until('用户名太短', `document.querySelector('#pw-form .err.on')?.innerText.includes('用户名格式无效')`);
-  await t2.fill(['Eve_1', 'short', 'short']); await t2.click('#pw-save'); await t2.until('密码太短', `document.querySelector('#pw-form .err.on')?.innerText.includes('密码太短')`);
-  await t2.fill(['Eve_1', 'password-1', 'password-2']); await t2.click('#pw-save'); await t2.until('两遍不同', `document.querySelector('#pw-form .err.on')?.innerText.includes('不一致')`);
-  await t2.fill(['Eve_1', 'password-1', 'password-1']); await t2.click('#pw-save'); await t2.until('设好', `!document.querySelector('.mask.on')`, 20);
-  let m = await t2.me(); ok(m.username === 'eve_1' && m.address === E.address && !m.made, '账号仍是这个 Eravon 地址，多了用户名'); await p.until('原来的一页接着做', `!document.querySelector('.mask.on') && !!window.AM`);
-  ok(!/"am\.key"/.test(await p.ev('JSON.stringify(localStorage)')), '本机没有留下钥'); ok(!t2.errs.length, '没有报错 ' + t2.errs); await t2.close();
+  step('第一次用 Eravon 登录：回来的那一页把结果交给原来的一页，由原来的一页接着问');
+  await login(p); await p.shot('login'); await p.click('#lg-eravon'); const DONE = `!!document.querySelector('#tabdone')`; let t2 = await eravon(p, DONE); ok((await t2.text('#tabdone')).includes('可以关闭本页') && !await t2.ev(FORM), '回来的一页交出去了，写明可以关（脚本开的测试页自己关不掉）'); ok(!t2.errs.length, '没有报错 ' + t2.errs); await t2.shot('handed'); await t2.close();
+  await p.until('原来的一页问', FORM); ok(await title(p) === '设置用户名和密码', '标题'); await p.shot('ask'); await p.shot('ask', 375, 760); ok((await p.text('#pw-form')).includes('用于在其他设备上登录') && (await p.text('#pw-skip')) === '暂不设置', '说明与「暂不设置」');
+  await p.fill(['ab', 'password-1', 'password-1']); await p.click('#pw-save'); await p.until('用户名太短', `document.querySelector('#pw-form .err.on')?.innerText.includes('用户名格式无效')`);
+  await p.fill(['Eve_1', 'short', 'short']); await p.click('#pw-save'); await p.until('密码太短', `document.querySelector('#pw-form .err.on')?.innerText.includes('密码太短')`);
+  await p.fill(['Eve_1', 'password-1', 'password-2']); await p.click('#pw-save'); await p.until('两遍不同', `document.querySelector('#pw-form .err.on')?.innerText.includes('不一致')`);
+  await p.fill(['Eve_1', 'password-1', 'password-1']); await p.click('#pw-save'); await p.until('设好', `!document.querySelector('.mask.on')`, 20);
+  let m = await p.me(); ok(m.username === 'eve_1' && m.address === E.address && !m.made, '账号仍是这个 Eravon 地址，多了用户名'); await p.until('原来的一页接着做', `!document.querySelector('.mask.on') && !!window.AM`);
+  ok(!/"am\.key"/.test(await p.ev('JSON.stringify(localStorage)')), '本机没有留下钥'); 
 
   step('另一台设备（iPhone，没有 Eravon）：凭用户名和密码进同一个账号');
   const phone = await tab('new', null, 'Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.0 Mobile/15E148 Safari/604.1'); await phone.go('/');
@@ -77,8 +77,10 @@ try {
 
   step('忘了用户名和密码：用 Eravon 登录，随即重新设置，不问旧的');
   await p.ev('AM.logout()'); await p.go('/'); await login(p); await p.ev(`[...document.querySelectorAll('.sheet .linkbtn')].find(b => b.textContent === '忘记了？').click()`); await p.until('忘记了', `document.querySelector('.sheet').innerText.includes('忘记用户名或密码')`); ok(await p.ev(`(() => { const b = [...document.querySelectorAll('.sheet .acts .btn')].at(-1).getBoundingClientRect(), s = document.querySelector('.sheet').getBoundingClientRect(); return b.left - s.left < 40; })()`), '「返回」在左下'); await p.shot('forgot'); await p.shot('forgot', 375, 760);
-  await p.click('#lg-eravon'); t2 = await eravon(p, FORM); await p.until('两边都是重设', FORM); ok(await title(p) === '重新设置用户名和密码' && await p.ev(`document.querySelector('#pw-form input').value`) === 'eve_1', '写着原来的用户名，没有要旧密码'); await p.shot('reset');
-  await p.fill(['eve_new', 'password-3', 'password-3']); await p.click('#pw-save'); await p.until('设好', `!document.querySelector('.mask.on') && !!window.AM`, 20); await t2.until('另一页也收起', `!document.querySelector('.mask.on')`); await t2.close();
+  await p.click('#lg-eravon'); t2 = await eravon(p, DONE); await t2.close(); await p.until('重设', FORM); ok(await title(p) === '重新设置用户名和密码' && await p.ev(`document.querySelector('#pw-form input').value`) === 'eve_1', '写着原来的用户名，没有要旧密码'); await p.shot('reset');
+  await p.fill(['eve_new', 'password-3', 'password-3']); await p.click('#pw-save'); await p.until('设好', `!document.querySelector('.mask.on') && !!window.AM`, 20);
+  step('原来那一页已经不在等了：回来的一页自己做完');
+  await p.ev(`AM.logout()`); await p.go('/'); await login(p); await p.click('#lg-eravon'); t2 = await eravon({ ...p, until: async (...a) => { const l = await p.until(...a); await p.click('.sheet .x'); await p.until('框收起', `!document.querySelector('.sheet')`); return l; } }, `/已登录/.test(document.querySelector('.paid h1')?.innerText || '')`); ok(!await t2.ev(DONE), '照旧写已登录，给继续的键'); await t2.close();
   ok((await p.me()).username === 'eve_new' && (await phone.me()) === null, '用户名与密码都换了，别的设备退出');
   await phone.go('/'); await byPass(phone, 'eve_1', 'password-1'); await phone.until('旧的不能用', `document.querySelector('.sheet .err.on')?.innerText.includes('用户名或密码错误')`); await phone.fill(['eve_new', 'password-3']); await phone.ev(`[...document.querySelectorAll('.sheet .btn.primary')].at(-1).click()`); await phone.until('新的能用', `!document.querySelector('.mask.on') && !!window.AM`, 20); ok((await phone.me()).address === E.address, '旧的作废，新的能用');
   await phone.ev('AM.logout()'); await phone.go('/'); await login(phone); await phone.ev(`[...document.querySelectorAll('.sheet .linkbtn')].find(b => b.textContent === '忘记了？').click()`); await phone.until('iPhone 上', `document.querySelector('.sheet').innerText.includes('请在装有 Eravon 的设备上重新设置')`); ok(!await phone.ev(`!!document.querySelector('#lg-eravon')`), 'iPhone 上写明去哪里重设');
