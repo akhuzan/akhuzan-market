@@ -450,7 +450,7 @@ async fn mine(State(app): State<Arc<App>>, Actor(auth): Actor, headers: HeaderMa
             let v = s.and_then(|s| s.postings.iter().find(|v| v.chain == chain && v.terms_hash == terms_hash));
             json!({
                 "chain": chain, "order": order, "seller": seller, "title": v.map(|v| v.title.clone()).unwrap_or_default(),
-                "price": v.map(|v| num::price(&v.amount, consts::DECIMALS)), "item": v.and_then(|v| v.item.clone()),
+                "price": v.map(|v| num::price(&v.amount, consts::DECIMALS)), "amount": v.map(|v| &v.amount), "fund": v.map(|v| &v.fund), "item": v.and_then(|v| v.item.clone()),
                 "paidAt": iso(at), "openBy": iso(open_by), "receipt": text,
             })
         })

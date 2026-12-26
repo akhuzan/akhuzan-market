@@ -2029,7 +2029,7 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 .rawdoc p{margin:0;font-size:14px;line-height:1.7;color:var(--ink2)}
 .rawdoc .rawstate{display:flex;align-items:center;gap:6px;font-size:13.5px}
 .rawdoc .rawstate.ok{color:var(--accent-ink)}
-.rawdoc .rawstate.bad{color:var(--warm-ink)}
+.rawdoc .rawstate.bad{color:var(--warn)}
 .rawdoc pre{margin:0;max-height:46vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
 @media (max-width:560px){.notedoc dl>div{grid-template-columns:minmax(0,1fr);gap:2px}}
 [dir=rtl] :is(.notedoc dt,.notedoc dd,.notedoc .own,.desc,.info .first .excerpt){unicode-bidi:plaintext;text-align:right}
@@ -2089,3 +2089,15 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 [dir=rtl] .pkjoin>.btn{border-radius:0 var(--r-pill) var(--r-pill) 0}
 [dir=rtl] .pkjoin>.pk{border-radius:var(--r-pill) 0 0 var(--r-pill)}
 [dir=rtl] time{direction:ltr;unicode-bidi:isolate}
+/* 长语言与窄屏：键不折行，数带着单位写全，三格的名称顶端对齐 */
+.linkbtn{white-space:nowrap}
+.linkbtn.nolink,.ethnote .linkbtn{white-space:normal}
+.lt .warn{display:block;margin-top:2px;font-size:13px;color:var(--warn)}
+@media (max-width:560px){
+  .cbox .crow:not(.longk):has(>.v:not(.mono)){grid-template-columns:minmax(0,1fr) auto auto}
+  .cbox .crow:not(.longk)>.k{white-space:normal;line-height:1.45}
+  .cbox .crow:not(.longk)>.v:not(.mono):not(.lines){overflow:visible;text-overflow:clip}
+  .oshop{max-width:64%}
+}
+@media (max-width:760px){.mine3 .row{justify-content:flex-end}}
+.card .terms{text-wrap:pretty}

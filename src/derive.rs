@@ -305,6 +305,8 @@ pub struct PostingView {
     /// The last moment it takes orders.
     pub expiry: i64,
     pub amount: String,
+    /// The vault the deposit of an order under it comes out of.
+    pub fund: String,
     /// Delivered in messages, not sent as a parcel.
     pub digital: bool,
     /// The combination it sells, and the item's own title, for an item in several.
@@ -795,6 +797,7 @@ pub fn derive(cfg: &Config, inp: &Inputs) -> Snapshot {
                     ship: l.market.as_ref().ok().map(|b| b.ship_json()).unwrap_or(Value::Null),
                     expiry: l.expiry as i64,
                     amount: l.amount.clone(),
+                    fund: l.fund.clone(),
                     digital: l.market.as_ref().is_ok_and(|b| b.digital),
                     part: None,
                     item_title: l.title.clone(),
@@ -1184,6 +1187,7 @@ pub fn derive(cfg: &Config, inp: &Inputs) -> Snapshot {
             stopped: inp.stops.contains(&r.l.seller) || r.block.as_ref().and_then(|b| b.account.as_ref()).is_some_and(|a| inp.stops.contains(a)),
             expiry: r.l.expiry as i64,
             amount: r.l.amount.clone(),
+            fund: r.l.fund.clone(),
             digital: r.block.as_ref().is_some_and(|b| b.digital),
             part: part_id(r).map(str::to_string),
             item_title: r.block.as_ref().map(|b| b.item_title(&r.l.title)).unwrap_or(&r.l.title).to_string(),

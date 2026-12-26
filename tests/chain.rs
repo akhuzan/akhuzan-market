@@ -4152,7 +4152,9 @@ async fn parcels_and_progress() {
         .put(format!("{}/api/me/terms", srv.base))
         .bearer_auth(&bot)
         .json(&json!({"terms": null}));
-    assert_eq!(as_bot.send().await.unwrap().status(), 401);
+    let r = as_bot.send().await.unwrap();
+    assert_eq!(r.status(), 401);
+    assert!(r.text().await.unwrap().contains("an agent token cannot do this"));
     assert_eq!(by_agent("PUT", "/api/me/terms", json!({})).await.0, 400);
     let quote = |rest: &str| {
         format!("耳机\n\n```akhuzan.market/1\nitem quote-9001\ncategory electronics/audio\nsource jd https://item.jd.com/1.html\nproof waybill\nquote 0123456789abcdef\n{rest}\n```")

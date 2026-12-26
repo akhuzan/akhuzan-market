@@ -1200,7 +1200,9 @@
         el('div', { class: 'pwslots' }, slots.map(([c, s]) => slot(c, s)))].filter(Boolean));
     }
     const w = A.watch(() => `/postings?account=${rec.account}&item=${rec.item}`, async j => {
-      posts = (j.postings || []).filter(p => !(rec.old || []).includes(key(p)));
+      const old = p => (rec.old || []).includes(key(p)); posts = (j.postings || []).filter(p => !old(p));
+      /* 改价只动了几份的：没动的几份仍是原来那条，与商品包一致就算数。续期要每一条都重发，不算 */
+      if (rec.kept) for (const p of (j.postings || []).filter(p => old(p) && p.onSale && p.review.result === 'pass')) { if (!diffs.has(key(p))) diffs.set(key(p), await pubDiff(rec, p)); if (!diffs.get(key(p)).some(r => r.ok === false)) posts.push(p); }
       for (const p of posts) {
         if (!diffs.has(key(p))) diffs.set(key(p), await pubDiff(rec, p));
         if (p.review.result === 'pass' && p.onSale && !p.settling && !listed.has(key(p))) await seeListed(p);
@@ -1316,7 +1318,7 @@
         el('button', { type: 'button', class: 'pk', id: 'rc-pk', title: RC.pk, onclick: () => A.openPrompt('receipts', {}, { title: RC.pk }) }, icon('term'), el('span', {}, S.promptKey)))),
         el('p', { class: 'hint' }, can ? RC.hintOpen : RC.hint),
         el('div', { class: 'box sorders' }, l.map(r => el('div', { class: 'lrow', 'data-rc': r.order },
-          el('div', { class: 'lt' }, el('b', {}, r.title || short(r.order)), el('span', { class: 'faint' }, [netName(r.chain), r.price ? `${num(r.price)} USDC` : null, `${RC.left} · ${leftOf(r.openBy, now)}`].filter(Boolean).join(' · '))),
+          el('div', { class: 'lt' }, el('b', {}, r.title || short(r.order)), el('span', { class: 'faint' }, [netName(r.chain), r.price ? `${num(r.price)} USDC` : null, `${RC.left} · ${leftOf(r.openBy, now)}`].filter(Boolean).join(' · ')), r.amount && A.depositFor(r.chain, r.amount, r.fund) === false ? el('span', { class: 'warn', 'data-low': '' }, RC.low(num(String(Number(A.depositNeed(r.amount)) / 1e6)))) : null),
           el('div', { class: 'lr' }, el('button', { type: 'button', class: 'btn sm' + (l.length > 1 || can ? '' : ' primary'), onclick: e => copyText(r.receipt, e.currentTarget) }, RC.copy),
             can ? el('a', { class: 'btn sm' + (l.length > 1 ? '' : ' primary'), 'data-open': r.order, href: link(r.receipt) }, RC.open) : null,
             el('a', { class: 'mini', href: scan('address', r.order, r.chain), target: '_blank', rel: 'noopener', title: S.open, 'aria-label': S.open, html: ICON.ext }))))));
@@ -1385,7 +1387,7 @@
     }
     let bd = null, bw = null;
     draw(); if (addr) load();
-    if (view === 'orders' && !A.CAT.sample) A.watch(() => '/me/receipts', d => { rcs = d.receipts; rcsRead = true; draw(); }, 4000, true).now();
+    if (view === 'orders' && !A.CAT.sample) { A.watch(() => '/me/receipts', d => { rcs = d.receipts; rcsRead = true; draw(); }, 4000, true).now(); setInterval(async () => { if (document.hidden || !rcs.some(r => r.amount && A.depositFor(r.chain, r.amount, r.fund) !== true)) return; await A.freshState(); draw(); }, 8000); }
     if (view === 'orders') { bw = A.bu.buying(d => { const same = bd && JSON.stringify(bd.orders) === JSON.stringify(d.orders); bd = d; if (!same) draw(); }); bw.now(); }
     /* 上架记录自动跟上：新发布的、刚撤下的自己出现 */
     if (view === 'items') setInterval(async () => {
@@ -1528,7 +1530,7 @@
       } }, S.save);
       const unbind = async k => { try { took(await A.api('DELETE', '/me/sellers/' + k)); toast(S.unbindDone); draw(); } catch (e) { toast(S.netErr); } };
       const keys = acct.sellers || [];
-      const funds = keys.map(k => A.CAT._sellers.get(k)).filter(Boolean).flatMap(s => Object.entries(s.funds || {}).map(([chain, fund]) => ({ chain: +chain, fund, av: A.fundAvail(chain, fund) })));
+      const funds = keys.map(k => A.CAT._sellers.get(k)).filter(Boolean).flatMap(s => Object.entries(s.funds || {}).map(([chain, fund]) => ({ chain: +chain, fund, k: s.address, av: A.fundAvail(chain, fund) })));
       box.replaceChildren(
         el('div', { class: 'pagehead' }, el('h1', {}, S.zShop)),
         el('div', {}, wrongDoor(acct),
@@ -1547,7 +1549,7 @@
             keys.some(k => !A.ownAddrs(acct).includes(k)) ? el('p', { class: 'hint', id: 'keylogin' }, S.keyLoginHint) : null,
             adding || !keys.length ? bindForm(() => { adding = false; acct = A.session.account; draw(); }, { title: false }) : el('div', { class: 'acts' }, el('button', { type: 'button', class: 'btn sm', onclick: () => { adding = true; draw(); } }, S.addKey))),
           funds.length ? el('section', { class: 'sec' }, el('h2', {}, S.depT),
-            el('div', { class: 'cbox' }, funds.map(f => crow(`${netName(f.chain)} · ${S.fundAvail}`, f.av == null ? '—' : `${num(f.av)} USDC`, { mono: false, link: scan('address', f.fund, f.chain) })))) : null,
+            el('div', { class: 'cbox' }, funds.map(f => crow(`${netName(f.chain)} · ${S.fundAvail}${new Set(funds.map(x => x.k)).size > 1 ? ' · ' + short(f.k) : ''}`, f.av == null ? '—' : `${num(f.av)} USDC`, { mono: false, link: scan('address', f.fund, f.chain) })))) : null,
           el('section', { class: 'sec' }, el('h2', {}, S.acctT),
             el('div', { class: 'cbox' }, crow(S.acctT, acct.address, { copy: acct.address })),
             el('div', { class: 'acts' }, el('button', { type: 'button', class: 'btn sm', onclick: async () => { await A.logout(); location.reload(); } }, S.logout)))));
@@ -2412,7 +2414,7 @@
       /* 改商品时链上已有旧版：记下它们，等待面板只看这次之后的 */
       let old = []; if (mode && mode !== 'copy') { try { old = (await A.api('GET', `/postings?account=${b.acct.address}&item=${itemId}`)).postings.map(p => p.chain + ':' + p.termsHash); } catch (e) { } }
       /* 包已交到卖家手里：记下它，进入等待面板，每秒读一次链上的发布 */
-      const rec = { item: itemId, account: b.acct.address, at: Date.now(), zip: names.join(' '), product: b.watch, conv: quoting ? quoting.conv : null, old, id: was && mode !== 'copy' ? was.id : null };
+      const rec = { item: itemId, account: b.acct.address, at: Date.now(), zip: names.join(' '), product: b.watch, conv: quoting ? quoting.conv : null, old, kept: mode === 'edit' && !!(b.watch.parts && b.watch.parts.length > 1), id: was && mode !== 'copy' ? was.id : null };
       packed = true; pubAdd(rec);
       /* 刷新这一页仍是这条报价：报过的记下，余下的接着报 */
       if (quoting) A.draft.set('quote', Object.assign({}, quoting, { done: [...new Set([...quotedUrls, ...asked.filter((l, i) => chosen.has(i)).map(l => l.url)])] }));

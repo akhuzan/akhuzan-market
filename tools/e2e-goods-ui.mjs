@@ -145,7 +145,7 @@ try {
   await A.go('/sell.html?edit=' + id, `document.querySelectorAll('#drop .thumb').length === 2`); ok(await A.ev(`document.querySelector('[data-combo="黑色 / 41"] [data-k=stock]').value + '|' + document.querySelector('[data-combo="米白 / 41"] [data-k=stock]').value`) === '0|4', '卖家另设的库存带进来：黑色 41 为 0');
   await A.set({ '[data-combo="米白 / 41"] [data-k=stock]': '0' }); await A.click('#dl'); await A.has('[data-for=variants]', '库存须为不小于 1 的整数'); await A.set({ '[data-combo="米白 / 41"] [data-k=stock]': '4', '[data-combo="米白 / 41"] [data-k=price]': '24' }); await A.has('#f-again', '无需重新审核'); await A.shot('s6-soldout');
   const l6 = keep(await A.packs(), 'soldout'); ok(l6.length === 4 && !l6.some(d => /\npart 1\.1-/.test(d.description)) && l6.every(d => /\nparts 1\.1-1 /.test(d.description) && (d.limitOrders || !/\n米白 \/ 41/.test(d.name))), '四份草稿，没有黑色 41，商品里仍列着它');
-  l6.forEach(d => chain.publish(d)); await catalog('又一版新价', `it.find(i => i.id === ${J(id)}).price === '24'`); ok(!pending().length, '没有新的待审'); await A.has('.pubwatch', '已上架', 25);
+  const moved = l6.filter(d => /米白 \/ 41/.test(d.name)); ok(moved.length === 2, '只有米白 41 的两份改了价 ' + J(l6.map(d => [d.name, d.price]))); moved.forEach(d => chain.publish(d)); await A.has('.pubwatch', '4/4', 25); ok(true, '只动两份：没动的两份仍算数，进度走到头'); await catalog('又一版新价', `it.find(i => i.id === ${J(id)}).price === '24'`); ok(!pending().length, '没有新的待审'); await A.has('.pubwatch', '已上架', 25);
   await B.go('/item.html?id=' + id, `!!document.querySelector('#choose')`); await pick('41'); ok(await B.ev(`[...document.querySelectorAll('.gsel')].find(b => b.textContent === '黑色').disabled`), '黑色 41 仍无货');
 
   step('复制一件：另取商品号；只有一种卖法的商品');
@@ -215,6 +215,7 @@ try {
 
   step('卖家押金不够：不给付款键，写明原因；补足后付款键自己回来');
   chain.allow(0); await B.until('读到押金不足', `fetch('/data/state.json', { cache: 'no-store' }).then(r => r.json()).then(s => Object.values(s.funds['8453'])[0].available === '0')`, 80); await B.go('/item.html?id=' + id3, `!!document.querySelector('.payslot button')`);
+  await A.go('/seller-orders.html', `!!document.querySelector('[data-rc]')`); await A.has('[data-rc] [data-low]', '押金不足 · 该订单需要', 20); ok(true, '待开案里写明押金不足'); await A.shot('s9-low'); await A.shot('s9-low', 375, 760);
   await B.has('.payslot', '卖家押金不足'); await B.has('#dephint', '不足以开案'); ok(!(await B.ev(`!!document.querySelector('a[href^="eravon://launch"], a[href^="eravon://open"]')`)), '整页没有付款链接'); await B.shot('b13-deposit'); await B.shot('b13-deposit', 375, 760);
   chain.allow(500_000_000); await B.until('付款键回来', `!!document.querySelector('.payslot a')`, 90);
 

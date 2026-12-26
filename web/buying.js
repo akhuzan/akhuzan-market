@@ -336,7 +336,7 @@
   const shipsOwn = k => k === 'own';
   function ownTrack(o, digital, more) {
     const at = k => (o.events.find(e => e.k === k) || {}).at, open = at('opened'), steps = [], said = (more || o).steps || [];
-    if (!o.pay) steps.push({ step: 'bought', at: at('paid') || open || null }); /* 还没付齐的，第一格不亮 */
+    if (!o.pay) steps.push({ step: 'bought', at: at('paid') || null }); /* 还没付齐的，第一格不亮；链上读不出付款那一刻的，不写时间 */
     if (open) steps.push({ step: 'opened', at: open });
     if (digital) { if (at('delivered')) steps.push({ step: 'handed', at: at('delivered') }); }
     else said.forEach(s => steps.push(s));
