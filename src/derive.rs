@@ -648,7 +648,7 @@ fn parts_of(cfg: &Config, recs: &[Rec], idxs: &[usize], shape: &listing::Part, o
                 json!({
                     "chain": x.l.chain, "termsHash": x.l.terms_hash, "hash": x.l.hash, "tx": x.l.tx, "block": x.l.block,
                     "logIndex": x.l.log_index, "postedAt": iso(x.l.time), "expiry": iso(x.l.expiry as i64), "fund": x.l.fund,
-                    "amount": x.l.amount, "payLink": if sold_out { Value::Null } else { json!(x.l.pay_link()) },
+                    "docs": docs_json(&x.l), "amount": x.l.amount, "payLink": if sold_out { Value::Null } else { json!(x.l.pay_link()) },
                 })
             })
             .collect();
@@ -666,6 +666,12 @@ fn parts_of(cfg: &Config, recs: &[Rec], idxs: &[usize], shape: &listing::Part, o
         });
     }
     out
+}
+
+/// SHA-256 of one posting's two texts, whole as they are in its terms: the goods text with its
+/// market block and the hash of every picture, the delivery text with its window line.
+fn docs_json(l: &crate::listing::Listing) -> Value {
+    json!({"goods": l.goods_sha, "delivery": l.delivery_sha})
 }
 
 pub fn chain_json(c: &crate::config::Chain) -> Value {
@@ -981,7 +987,7 @@ pub fn derive(cfg: &Config, inp: &Inputs) -> Snapshot {
                     json!({
                         "chain": x.l.chain, "termsHash": x.l.terms_hash, "hash": x.l.hash, "tx": x.l.tx, "block": x.l.block,
                         "logIndex": x.l.log_index, "postedAt": iso(x.l.time), "expiry": iso(x.l.expiry as i64), "fund": x.l.fund,
-                        "payLink": if sold_out { Value::Null } else { json!(x.l.pay_link()) },
+                        "docs": docs_json(&x.l), "payLink": if sold_out { Value::Null } else { json!(x.l.pay_link()) },
                     })
                 })
                 .collect();

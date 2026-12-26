@@ -3022,6 +3022,14 @@ async fn live_postings() {
         found().await.as_array().is_some_and(|v| v.len() == 1)
     })
     .await;
+    // Its three texts come back byte for byte: the hashes can be taken again by anyone.
+    let sha = |v: &Value| sha_hex(v.as_str().unwrap().as_bytes());
+    let (code, x) = srv.get(&format!("/api/texts?chain={ALPHA}&terms={}", p.terms_hash)).await;
+    assert_eq!((code, sha(&x["terms"])), (200, p.terms_hash.clone()));
+    assert!(x["goods"].as_str().unwrap().starts_with("书桌\n\n胡桃木。\n\n```akhuzan.market/1\n") && x["goods"].as_str().unwrap().contains(&pic));
+    assert!(x["terms"].as_str().unwrap().contains(&json!(x["goods"]).to_string()));
+    assert_eq!(srv.get(&format!("/api/texts?chain={BETA}&terms={}", p.terms_hash)).await.0, 404);
+    assert_eq!(srv.get(&format!("/api/texts?chain={ALPHA}&terms=0x12")).await.0, 400);
     let v = found().await[0].clone();
     assert_eq!(
         (

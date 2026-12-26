@@ -616,6 +616,24 @@
                           "null"
                         ],
                         "pattern": "^eravon://open\\?e=[A-Za-z0-9_-]+$"
+                      },
+                      "docs": {
+                        "type": "object",
+                        "properties": {
+                          "goods": {
+                            "type": "string",
+                            "pattern": "^0x[0-9a-f]{64}$"
+                          },
+                          "delivery": {
+                            "type": "string",
+                            "pattern": "^0x[0-9a-f]{64}$"
+                          }
+                        },
+                        "required": [
+                          "goods",
+                          "delivery"
+                        ],
+                        "additionalProperties": true
                       }
                     },
                     "required": [
@@ -628,7 +646,8 @@
                       "postedAt",
                       "expiry",
                       "fund",
-                      "payLink"
+                      "payLink",
+                      "docs"
                     ],
                     "additionalProperties": true
                   }
@@ -1011,6 +1030,24 @@
                       "amount": {
                         "type": "string",
                         "pattern": "^[0-9]+$"
+                      },
+                      "docs": {
+                        "type": "object",
+                        "properties": {
+                          "goods": {
+                            "type": "string",
+                            "pattern": "^0x[0-9a-f]{64}$"
+                          },
+                          "delivery": {
+                            "type": "string",
+                            "pattern": "^0x[0-9a-f]{64}$"
+                          }
+                        },
+                        "required": [
+                          "goods",
+                          "delivery"
+                        ],
+                        "additionalProperties": true
                       }
                     },
                     "required": [
@@ -1023,7 +1060,8 @@
                       "postedAt",
                       "expiry",
                       "fund",
-                      "payLink"
+                      "payLink",
+                      "docs"
                     ],
                     "additionalProperties": true
                   }

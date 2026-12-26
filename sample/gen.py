@@ -385,6 +385,39 @@ def pay_link(chain, hash_, tx):
     return 'eravon://open?e=' + b64url(doc.encode())
 
 
+def sha(s):
+    return '0x' + hashlib.sha256(s.encode()).hexdigest()
+
+
+# 地名与服务器写公开条款时用的是同一张表
+PLACES = {l.split('\t')[0]: l.rstrip('\n').split('\t')[1:] for l in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'place-names.tsv'), encoding='utf-8')}
+PROOF = {'waybill': ('运单号', 'waybill number'), 'invoice': ('发票', 'invoice'), 'serial': ('序列号', 'serial number'), 'record': ('留证记录', 'evidence record')}
+
+
+def public_terms(frm, way, proofs, digital, food):
+    """样张的公开条款，中英各一份；形状与 src/pledge.rs 写的相同。"""
+    zh, en = [], []
+    if way:
+        rest, named = '*' in way[0], [c for c in way[0] if c != '*']
+        z, e = '、'.join(PLACES[c][0] for c in named), ', '.join(PLACES[c][1] for c in named)
+        if rest: z, e = z + '及其余所有地区', e + ' and everywhere else'
+        zh.append('寄送：' + (f'从{PLACES[frm][0]}' if frm else '') + f'寄往{z}，包邮。' + ('其他地区先询价。' if way[1] == 'ask' else ''))
+        en.append('Shipping: ' + (f'from {PLACES[frm][1]} ' if frm else '') + f'to {e}, free of charge.' + (' Ask first for other places.' if way[1] == 'ask' else ''))
+        if way[2]:
+            zh.append('进口关税：寄往境外的，' + ('已含在价格内，由卖家承担。' if way[2] == 'paid' else '由买家承担。'))
+            en.append('Import duties: outside the country of dispatch, ' + ('included in the price and paid by the seller.' if way[2] == 'paid' else 'paid by the buyer.'))
+    if proofs:
+        zh.append('交付凭证：' + '、'.join(PROOF[k][0] for k in proofs) + '。'); en.append('Proof handed over: ' + ', '.join(PROOF[k][1] for k in proofs) + '.')
+    if not digital:
+        zh += ['无理由退货：' + ('不接受。' if food else '签收后 7 天内，寄回运费由买家承担。'), '商品与描述不符：买家寄回后退款，寄回运费由卖家承担。', '退货地址：在案内消息中提供。']
+        en += ['Returns without a reason: ' + ('not accepted.' if food else 'within 7 days of delivery; the buyer pays the return freight.'), 'Goods not as described: refunded after the buyer sends them back; the seller pays the return freight.', 'Return address: given in the case messages.']
+    return ('【公开条款】\n' + '\n'.join(zh) if zh else ''), ('[Public terms]\n' + '\n'.join(en) if en else '')
+
+
+def note_of(public, own, head):
+    return '\n\n'.join(x for x in (public, f'{head}\n{own}' if own else '') if x)
+
+
 def dump(name, obj):
     path = os.path.join(PUBLIC, name)
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -401,7 +434,7 @@ def main():
     item_id = lambda iid, sid: f'{key[sid][2:18]}-sample-{iid}'
 
     items, seller_chains, sources = [], {s['id']: set() for s in SELLERS}, json.load(open(os.path.join(PHOTOS, 'sources.json'), encoding='utf-8'))['items']
-    photos = {}
+    photos, texts = {}, {}
     for n, (iid, sid, cat, art, price, dd, cd, tiers, zh, en) in enumerate(ITEMS):
         lim = LIMITS.get(iid)
         if lim and lim[1] == 0 and iid not in SOLD_OUT: continue        # 卖完下架的留在目录里标「无货」；这里跳过的是样张里不放的
@@ -414,6 +447,23 @@ def main():
         chains = chains_of(iid)
         seller_chains[sid].update(chains)
         stages = PHASES.get(iid) or [(price, dd, zh[0], en[0])]
+        digital = (c, sub) in DIGITAL  # 数字交付：没有发货地
+        nofrom = digital or iid in SOURCES  # 代购的也不写发货地
+        prov = {'上海': 'CN-SH', '福建 武夷山': 'CN-FJ', '杭州': 'CN-ZJ', '北京': 'CN-BJ', '成都': 'CN-SC', '厦门': 'CN-FJ', '广州': 'CN-GD'}[sw['zh']['city']]
+        # 寄送：几件只寄境内，几件全球都寄，几件寄境内与邻近几国、别处先询价
+        way = None if nofrom else [(['CN'], 'no', None), (['CN', '*'], 'no', 'paid'), (['CN', 'HK', 'ID', 'JP', 'MY', 'SG', 'VE'], 'ask', 'buyer')][n % 3]
+        src = SOURCES.get(iid)
+        public = public_terms(None if nofrom else prov, way, src[3] if src else [], digital, c == 'food')
+        imgs = item_imgs(iid)
+
+        def goods_text(k, name):
+            """商品说明的全文：名称、正文、标记块，末尾是每张图片的 SHA-256。"""
+            lines = [f'item sample-{iid}', f'category {cat}', None if nofrom else f'ship-from {prov}', 'delivery digital' if digital else None, f'account {acct[sid]}', f'title {zh[0]}' if len(stages) > 1 else None,
+                     f'serves {" ".join(way[0])}' if way else None, 'elsewhere ask' if way and way[1] == 'ask' else None, f'duty {way[2]}' if way and way[2] else None, f'limit {lim[0]}' if lim else None,
+                     f'source {src[0]} {src[1]}' if src else None, f'source-price {src[2]}' if src else None, f'proof {" ".join(src[3])}' if src else None]
+            block = '```akhuzan.market/1\n' + '\n'.join(x for x in lines if x) + '\n```'
+            refs = '```eravon.goods-refs/1\n' + '\n'.join(f'image {im["sha256"]} img-{n_ + 1}.jpg' for n_, im in enumerate(imgs)) + '\n```'
+            return '\n\n'.join([(f'{zh[0]} · {name}' if len(stages) > 1 else zh[0]), *([desc_zh] if k == 0 else []), block, *([refs] if k == 0 else [])])
         notes = PHASE_NOTES.get(iid)
 
         def phase(k, st):
@@ -421,7 +471,9 @@ def main():
             if notes: d_zh, d_en, on_board = notes[k][0], notes[k][1], True
             elif DELIVERY[iid]: d_zh, d_en, on_board = DELIVERY[iid][0], DELIVERY[iid][1], True
             else: d_zh, d_en, on_board = None, None, False
-            d_sha = '0x' + hashlib.sha256((d_zh or PRIVATE_DELIVERY[iid]).encode()).hexdigest()
+            d_text = f'{days} 天内交付 · 交付后 {cd} 天内确认\n\n' + note_of(public[0], d_zh or PRIVATE_DELIVERY[iid], '【补充说明】')
+            g_text, d_sha = goods_text(k, name_zh), sha(d_text)
+            if on_board: d_zh, d_en = d_text, f'Delivery within {days} days · confirmation within {cd} days of delivery\n\n' + note_of(public[1], d_en, '[Additional notes]')
             ph = {
                 'stage': k + 1, 'title': name_zh, 'price': str(p), 'amount': str(p * 10**6),
                 'deliveryWindow': days * 86400, 'confirmWindow': cd * 86400, 'openWindow': 86400, 'buyerMayOpen': False,
@@ -431,18 +483,17 @@ def main():
             }
             for j, cid in enumerate(chains):
                 hash_, tx = h(f'listing:{iid}:{k}:{cid}'), h(f'board:{iid}:{k}:{cid}')
-                ph['listings'].append({'chain': cid, 'termsHash': h(f'terms:{iid}:{k}:{cid}'), 'hash': hash_, 'tx': tx,
+                terms = {'v': 'eravon.terms/1', 'chainId': cid, 'amount': ph['amount'], 'deliveryWindow': ph['deliveryWindow'], 'confirmWindow': ph['confirmWindow'], 'openWindow': ph['openWindow'], 'buyerMayOpen': False,
+                         'token': next(x['usdc'] for x in CHAINS if x['id'] == cid).lower(), 'sellerKey': key[sid], 'sellerFund': fund[sid], 'sellerPayout': addr('payout:' + sid), 'expiry': 1805068800, 'nonce': 1,
+                         'goods_md': g_text, **({'delivery_md': d_text} if on_board else {'deliveryHash': d_sha}), 'ladder': [{'buyerBps': t[0] * 100, 'sellerBps': 10000 - t[0] * 100, 'feeBearer': 0, 'note_md': t[1]} for t in tiers]}
+                terms_md = '```eravon.terms/1\n' + json.dumps(terms, ensure_ascii=False, separators=(',', ':'), sort_keys=True) + '\n```\n'
+                texts[f'{cid}:{sha(terms_md)}'] = {'goods': g_text, 'delivery': d_text if on_board else None, 'terms': terms_md}
+                ph['listings'].append({'chain': cid, 'termsHash': sha(terms_md), 'docs': {'goods': sha(g_text), 'delivery': d_sha}, 'hash': hash_, 'tx': tx,
                                        'block': next(x['block0'] for x in CHAINS if x['id'] == cid) + n * 3137 + j * 11 + k, 'logIndex': 3 + k,
                                        'postedAt': posted, 'expiry': '2027-03-15T00:00:00Z', 'fund': fund[sid], 'payLink': None if iid in SOLD_OUT else pay_link(cid, hash_, tx)})
             return ph, {'title': name_en, 'delivery': d_en, 'tiers': [t[2] for t in tiers]}
         built = [phase(k, st) for k, st in enumerate(stages)]
-        imgs = item_imgs(iid)
         photos[gid] = sources.get(iid, [])
-        digital = (c, sub) in DIGITAL  # 数字交付：没有发货地
-        nofrom = digital or iid in SOURCES  # 代购的也不写发货地
-        prov = {'上海': 'CN-SH', '福建 武夷山': 'CN-FJ', '杭州': 'CN-ZJ', '北京': 'CN-BJ', '成都': 'CN-SC', '厦门': 'CN-FJ', '广州': 'CN-GD'}[sw['zh']['city']]
-        # 寄送：几件只寄境内，几件全球都寄，几件寄境内与邻近几国、别处先询价
-        way = None if nofrom else [(['CN'], 'no', None), (['CN', '*'], 'no', 'paid'), (['CN', 'HK', 'ID', 'JP', 'MY', 'SG', 'VE'], 'ask', 'buyer')][n % 3]
         items.append({
             'freight': {'serves': way[0], 'postage': '0'} if way else None, 'elsewhere': way[1] if way else None, 'duty': way[2] if way else None,
             'id': gid, 'seller': key[sid], 'item': f'sample-{iid}', 'category': c, 'sub': sub,
@@ -451,7 +502,7 @@ def main():
             'proofs': SOURCES[iid][3] if iid in SOURCES else [], 'assurance': assurance(SOURCES.get(iid)),
             'price': str(sum(st[0] for st in stages)), 'currency': 'USDC',
             'images': imgs, 'page': None,
-            'docs': {'goods': {'onBoard': True, 'sha256': '0x' + hashlib.sha256((zh[0] + '\n\n' + desc_zh).encode()).hexdigest()}},
+            'docs': {'goods': {'onBoard': True, 'sha256': sha(goods_text(0, stages[0][2]))}},
             'limit': {'max': lim[0], 'opened': lim[0] - lim[1], 'left': lim[1]} if lim else None,
             'opened': lim[0] - lim[1] if lim else 0, 'soldOut': iid in SOLD_OUT,
             'postedAt': posted, 'phases': [b[0] for b in built], 'chains': chains,
@@ -583,6 +634,7 @@ def main():
     ]
     os.makedirs(os.path.join(OUT, 'sample'), exist_ok=True)
     open(os.path.join(OUT, 'sample', 'orders.json'), 'w', encoding='utf-8').write(json.dumps({'now': NOW, 'buyer': buyer, 'orders': orders}, ensure_ascii=False, indent=2, sort_keys=True) + '\n')
+    open(os.path.join(OUT, 'sample', 'texts.json'), 'w', encoding='utf-8').write(json.dumps(texts, ensure_ascii=False, sort_keys=True) + '\n')
     # 各链的实时读数：样张里用读好的一份（sample/live.json），服务器交回时把时间改成当下
     shutil.copyfile(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'live.json'), os.path.join(OUT, 'sample', 'live.json'))
     print(len(items), 'items,', sum(len(x['images']) for x in items), 'images,', len(orders), 'orders;', 'sample buyer', buyer)

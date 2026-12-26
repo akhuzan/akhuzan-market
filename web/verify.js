@@ -100,7 +100,8 @@
     const G = typeof T.goods_md === 'string' ? splitGoods(T.goods_md) : null;
     /* 多规格的商品：条款第一行是名称加上这一份的规格与运费，名称另写在标记块里 */
     const sold = part && part.id ? part : null;
-    put('text', !!G && G.title === (sold ? sold.title : it.title) && (!sold || (G.block || {}).title === it.title) && G.description === it.description);
+    put('text', !!G && G.title === (sold ? sold.title : it.title) && (!sold || (G.block || {}).title === it.title) && G.description === it.description
+      && (!listing.docs || ((await sha256(new TextEncoder().encode(T.goods_md))) === listing.docs.goods && (typeof T.delivery_md === 'string' ? await sha256(new TextEncoder().encode(T.delivery_md)) : lc(T.deliveryHash)) === listing.docs.delivery)));
     /* 分类、交付方式、发货地、来源与承诺的凭证：标记块写了 delivery digital 的是数字交付，其余是实物交付；ship-from 是发货地，可以不写；
        source 一行是「平台 链接」，source-price 是平台标价，proof 是凭证（目录里按 waybill、invoice、serial、record 的次序列） */
     const B = G && G.block;

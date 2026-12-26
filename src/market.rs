@@ -55,6 +55,8 @@ const CODE_PER_TICK: usize = 8;
 pub struct Sample {
     catalog: Value,
     orders: Vec<Value>,
+    /// The texts of the sample postings, by `<chain>:<terms hash>`.
+    texts: Value,
 }
 
 /// What one chain's tip reader holds: the market's events above the settled head.
@@ -120,7 +122,8 @@ impl Market {
             } else {
                 Vec::new()
             };
-            sample = Some(Sample { catalog, orders });
+            let texts = read_json(&cfg.data_dir.join("sample").join("texts.json")).unwrap_or(Value::Null);
+            sample = Some(Sample { catalog, orders, texts });
         } else {
             for c in &cfg.chains {
                 nets.insert(c.id, Arc::new(Net::new(c)?));
@@ -192,6 +195,7 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/orders", get(orders))
         .route("/seller/{key}/listings", get(seller_listings))
         .route("/postings", get(postings))
+        .route("/texts", get(texts))
         .route("/quotes", get(quotes))
 }
 
@@ -1012,6 +1016,43 @@ async fn seller_listings(State(app): State<Arc<App>>, Path(key): Path<String>) -
 /// `account=<address>&item=<the market block's item>`: as of the newest blocks, every posting
 /// whose market block names both, with what it carries, for the sell page to check against
 /// the package it made (spec §十一).
+/// `?chain=<chain id>&terms=<terms hash>` → the three texts a posting's hashes are taken of,
+/// byte for byte, so that anyone can take them again (spec §5.2): `goods` (null when only its
+/// hash is on chain), `delivery` (the same) and `terms`, whose SHA-256 is the terms hash.
+async fn texts(State(app): State<Arc<App>>, RawQuery(q): RawQuery) -> ApiResult<Json<Value>> {
+    let (mut chain, mut terms) = (None, None);
+    for pair in q.unwrap_or_default().split('&').filter(|p| !p.is_empty()) {
+        match pair.split_once('=') {
+            Some(("chain", v)) => chain = v.parse::<u64>().ok(),
+            Some(("terms", v)) => {
+                terms = Some(v.to_ascii_lowercase()).filter(|t| t.len() == 66 && t.starts_with("0x") && t[2..].bytes().all(|b| b.is_ascii_hexdigit()))
+            }
+            _ => return Err(ApiError::form("ask with chain=<chain id>&terms=<terms hash>")),
+        }
+    }
+    let (Some(chain), Some(terms)) = (chain, terms) else {
+        return Err(ApiError::form("ask with chain=<chain id>&terms=<terms hash>"));
+    };
+    let unknown = || ApiError::not_found("no such posting");
+    if let Some(s) = &app.market.sample {
+        return s.texts.get(format!("{chain}:{terms}")).cloned().map(Json).ok_or_else(unknown);
+    }
+    let live = app.market.live();
+    let settled = app.market.settled();
+    let tip: &[Posting] = live.as_ref().map(|l| l.tip_postings.as_slice()).unwrap_or(&[]);
+    let ch = app.cfg.chain(chain).ok_or_else(unknown)?;
+    let p = settled
+        .iter()
+        .flat_map(|i| i.postings.iter())
+        .chain(tip.iter())
+        .filter(|p| p.chain == chain && p.key == terms)
+        .min_by_key(|p| (p.block, p.log_index))
+        .ok_or_else(unknown)?;
+    let l = listing::read(p, &ch.usdc, &app.cfg.guild.address).map_err(|_| unknown())?;
+    let doc: Value = serde_json::from_slice(&p.document).map_err(anyhow::Error::from)?;
+    Ok(Json(json!({"goods": l.goods, "delivery": l.delivery, "terms": doc["terms"]["inline_md"]})))
+}
+
 async fn postings(State(app): State<Arc<App>>, headers: HeaderMap, RawQuery(q): RawQuery) -> ApiResult<Response> {
     let (mut account, mut item) = (None, None);
     for pair in q.unwrap_or_default().split('&').filter(|p| !p.is_empty()) {

@@ -87,6 +87,12 @@ try {
 
   step('卖出一件：只扣这一种规格的库存');
   const o = chain.open(p1[5]); await catalog('订单计入', `it.find(i => i.id === ${J(id)}).opened === 1`);
+  /* 每份摘要旁的原文：本机重算相符；交付说明分段；换了规格，摘要跟着那一条走 */
+  const raw = async k => { await B.ev(`document.querySelector('.chainbody [data-raw=${k}]').click()`); await B.has('.rawstate.ok', '与摘要相符'); const t = await B.text('.rawtext'); await B.ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`); await B.until('原文关上', `!document.querySelector('.rawdoc')`); return t; };
+  await B.go('/item.html?id=' + id, `!!document.querySelector('#choose')`); await B.has('#notehost', '公开条款');
+  const g0 = await raw('goods'); ok(g0.includes('```akhuzan.market/1') && /image [0-9a-f]{64} /.test(g0), '商品说明原文带标记块与每张图片的摘要，本机重算相符');
+  ok(/【公开条款】/.test(await raw('delivery')) && /goods_md/.test(await raw('terms')), '交付说明与条款的原文也与摘要相符');
+  const SHAS = `[...document.querySelectorAll('.chainbody .longk .v')].map(x => x.title).join()`, h0 = await B.ev(SHAS); await pick('黑色'); await pick('42'); await B.until('摘要换成这一条的', `${SHAS} !== ${J(h0)}`); ok((await raw('goods')).split('\n')[0].includes('42'), '选了规格，原文是这一种的');
   await B.go('/item.html?id=' + id, `!!document.querySelector('#choose')`); await pick('米白'); await pick('41'); await B.has('#leftrow', '4'); await pick('黑色'); await B.has('#leftrow', '5'); ok(true, '米白 41 剩 4 件，黑色 41 仍是 5 件');
 
   step('改价：带出原内容，不用重新审核；改说明要');
