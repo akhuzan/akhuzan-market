@@ -5,7 +5,7 @@
 //
 // 首页选国家 → 没有代购时登记等候 → 代购加上这个国家，等的人清掉 → 只列能寄到的代购，写每千克运费与时效
 // 没有链接的请求（文字或图片）→ 到手总价 → 代购填上找到的来源链接报价 → 买家付款
-// 安卓：没装 Eravon 时点付款出安装说明，装好回来同一枚键接着付；五种语言各页打得开、排得对
+// 安卓：没装 Eravon 时点付款出安装说明，装好回来同一枚键接着付；六种语言各页打得开、排得对
 import { join } from 'node:path';
 import { start, REPO, SELLER } from './buying-env.mjs';
 import { browser, step, ok } from './ui-tab.mjs';
@@ -29,7 +29,8 @@ try {
   await B.click('#pl-want'); await B.has('.wantbox', '已登记'); await B.has('.wantbox', '1 人在等');
 
   step('代购：选国家时看得到有几位买家在等；加上委内瑞拉，写运价');
-  await A.go('/seller-agent.html', `!!document.querySelector('#ag-adddest')`); await A.click('#ag-adddest'); await A.set({ '#pl-q': '委内' }); await A.has('.ppick [data-cc=VE]', '1 位买家在等'); await A.shot('w1-dests', 1280); await A.click('.sheet .x');
+  await A.go('/seller-agent.html', `!!document.querySelector('#ag-dests .adddest')`); await A.click('#ag-dests .adddest'); await A.set({ '#pl-q': '委内' }); await A.has('.ppick [data-cc=VE]', '1 位买家在等'); await A.set({ '#pl-q': '' }); await A.click('.pregs [data-r=af]'); await A.click('#pl-all'); await A.has('.pregs [data-r=af]', '非洲 58'); await A.click('.ppick [data-cc=EG]'); await A.has('.pregs [data-r=af]', '57'); await A.click('.pregs [data-r=la]'); await A.click('#pl-all'); await A.shot('w1-dests', 1280); await A.shot('w1-dests', 375, 760); await A.click('.sheet footer .btn.primary'); await A.until('收起', `!document.querySelector('.ppick')`);
+  await A.has('#ag-dests', '拉丁美洲全部'); await A.has('#ag-dests', '非洲 57 地'); await A.has('#ag-dests', '日本'); await A.shot('w1-declare', 1280); await A.ev(`[...document.querySelectorAll('#ag-dests .gchip')].find(x => x.textContent.includes('非洲')).lastElementChild.click()`); ok(!(await A.text('#ag-dests')).includes('非洲'), '按大洲整个选上，去掉一国，再整洲去掉');
   await declare(['JP', 'VE']); await A.api('PUT', '/me/agent/terms', { rates: [{ to: ['VE'], rate: { channel: 'line', first: 500, firstPrice: '16', step: 500, stepPrice: '7', volume: null }, days: [15, 28] }] }); await listed(`a.ship.to.includes('VE') && a.rates.length === 1`);
   await B.go('/agents.html?to=VE', `!!document.querySelector('.ag')`); await B.has('.ag', '1 kg 约 23 USDC'); await B.has('.ag', '15 至 28 天'); ok((await B.ev(`document.getElementById('ag-to').innerText`)).includes('委内瑞拉'), '只列能寄到委内瑞拉的'); await B.shot('w2-agents'); await B.shot('w2-agents', 375, 760);
 
@@ -47,13 +48,22 @@ try {
   env.chain.publish(p); await A.has('.pubwatch', '核对无误', 20); await A.go('/seller-agent.html', `!!document.querySelector('[data-quote]')`); await A.click('[data-quote]'); await A.has('#fw-cover', '已报价', 20); ok(true, '没有链接的那件也认得出已报过');
   await B.until('报价卡', `!!document.querySelector('.quote a.btn.primary[href^="eravon://"]')`, 20); await B.has('.quote', '淘宝');
 
+  step('聊天：代购看得懂买家写的，回复附上译文；买家先看到自己的语言');
+  const TR = `(() => { const D = { '¿Cuánto tarda el envío a Caracas?': '寄到加拉加斯要多久？', '大约十五天，走专线。': 'Unos quince días, por línea directa.' }; self.LanguageDetector = { create: async () => ({ detect: async t => [{ detectedLanguage: /[¿áéíóúñ]/.test(t) ? 'es' : 'en', confidence: 0.99 }] }) }; self.Translator = { availability: async () => 'available', create: async o => ({ translate: async t => D[t] || '[' + o.sourceLanguage + '>' + o.targetLanguage + '] ' + t }) }; })()`;
+  await A.cdp('Page.addScriptToEvaluateOnNewDocument', { source: TR }); const cid = +(await B.ev('location.hash')).match(/\d+/)[0]; await B.api('POST', '/conversations/' + cid + '/messages', { text: '¿Cuánto tarda el envío a Caracas?' });
+  await A.go('/seller-messages.html#c=' + cid, `!!document.querySelector('.log .trkey')`); await A.ev(`[...document.querySelectorAll('.log .trkey')].at(-1).click()`); await A.has('.log', '寄到加拉加斯要多久？'); await A.has('.log', '机器翻译'); ok((await A.text('.log')).includes('¿Cuánto tarda'), '原文还在');
+  await A.has('.trsend', '附上西班牙语译文'); await A.set({ '.composer .ta': '大约十五天，走专线。' }); await A.has('.trpre', 'Unos quince días'); ok(await A.ev(`(() => { const l = document.querySelector('.log'), t = [...document.querySelectorAll('.log .trout')].at(-1).getBoundingClientRect(), b = l.getBoundingClientRect(); return t.bottom <= b.bottom + 1 && t.top >= b.top; })()`), '预览撑开后，最新一条与它的译文仍看得见'); await A.shot('w6-chat'); await A.press('.composer .btn', '发送'); await A.until('发出', `document.querySelector('.composer .ta').value === ''`);
+  await B.go('/es/messages.html#c=' + cid, `!!document.querySelector('.log .trpart')`); const got = await B.text('.log .msg:last-of-type .b.two, .log .b.two'); ok(got.indexOf('Unos quince días') === 0 && got.includes('大约十五天'), '买家先看到西班牙文，原文在下'); await B.shot('w6-chat-buyer', 375, 760);
+  await B.ev(`[...document.querySelectorAll('.log .trkey')].length`); await B.api('POST', '/conversations/' + cid + '/messages', { text: 'ok' }); await A.api('POST', '/conversations/' + cid + '/messages', { text: '好的，明天下单。' }); await B.go('/es/messages.html#c=' + cid, `!!document.querySelector('.log .trkey')`); if (!(await B.ev(`'Translator' in self`))) { await B.ev(`[...document.querySelectorAll('.log .trkey')].at(-1).click()`); await B.has('.sheet', 'Copiar el mensaje'); await B.click('.sheet .x'); } ok(true, '没有自带翻译的浏览器给全文供复制');
+  await B.go('/messages.html#c=' + cid, `!!document.querySelector('.quote a.btn.primary')`);
+
   step('安卓：没装 Eravon，点付款出安装说明；装好回来接着付');
   await B.cdp('Emulation.setUserAgentOverride', { userAgent: 'Mozilla/5.0 (Linux; Android 13; Pixel 6) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Mobile Safari/537.36' }); await B.cdp('Emulation.setFocusEmulationEnabled', { enabled: true });
   const conv = await B.ev('location.hash'); await B.go('/es/messages.html' + conv, `!!document.querySelector('.quote a.btn.primary[href^="eravon://"]')`); const link = await B.ev(`document.querySelector('.quote a.btn.primary').getAttribute('href')`); await B.click('.quote a.btn.primary');
   await B.has('.appsheet', 'Descarga Eravon', 6); ok((await B.ev(`document.querySelector('.appsheet [data-apk]').href`)).endsWith('-android-arm64.apk'), '直接下载安装包'); ok((await B.ev(`document.getElementById('app-go').getAttribute('href')`)) === link, '「打开 Eravon」用的是同一张单的链接'); await B.shot('w4-install', 375, 760); await B.click('.sheet .x');
 
-  step('五种语言：买家的页都打得开，只有英文的几页转过去');
-  for (const [l, word] of [['es', 'Compra en China'], ['ar', 'اشترِ من الصين'], ['fr', 'Achetez en Chine']]) {
+  step('六种语言：买家的页都打得开，只有英文的几页转过去');
+  for (const [l, word] of [['es', 'Compra en China'], ['ar', 'اشترِ من الصين'], ['fr', 'Achetez en Chine'], ['id', 'Beli dari Tiongkok']]) {
     await B.go(`/${l}/`, `document.querySelectorAll('#whereto .ptile').length === 8`); await B.has('.dg h1', word); ok((await B.ev(`getComputedStyle(document.body).direction`)) === (l === 'ar' ? 'rtl' : 'ltr'), l + ' 的排向'); await B.shot('w5-home-' + l); await B.shot('w5-home-' + l, 375, 760);
     for (const f of ['agents', 'request', 'category', 'list', 'orders', 'parcels', 'messages', 'me', 'start']) await B.go(`/${l}/${f}.html`, `document.documentElement.lang === '${l}'`);
   }

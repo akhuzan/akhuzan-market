@@ -91,15 +91,15 @@
   /* 名单里还没选收货地：各地的清单一起看 */
   function banAll(ag) {
     const list = (ag && ag.banned) || []; if (!list.length) return null;
-    return el('button', { type: 'button', class: 'linkbtn banlink', onclick: e => { e.preventDefault(); e.stopPropagation(); sheetOf(T.bansK, el('div', { class: 'bans' }, list.map(b => el('div', { class: 'ban' }, el('b', {}, b.to.length ? b.to.map(A.ccName).join(S.sep) : T.banAll), el('p', {}, b.text))), el('p', { class: 'hint' }, T.banNote))); } }, T.banSee);
+    return el('button', { type: 'button', class: 'linkbtn banlink', onclick: e => { e.preventDefault(); e.stopPropagation(); sheetOf(T.bansK, el('div', { class: 'bans' }, list.map(b => el('div', { class: 'ban' }, el('b', {}, b.to.length ? A.pl.coverText(b.to) : T.banAll), el('p', {}, b.text))), el('p', { class: 'hint' }, T.banNote))); } }, T.banSee);
   }
   /* 运费表与禁寄物品：代购页与代购弹层里的两节 */
   function serviceView(ag) {
     if (!ag.ship) return null;
     const rates = ag.rates || [], bans = ag.banned || [];
     return [
-      rates.length ? el('section', { class: 'svc' }, el('h3', {}, T.ratesK), el('div', { class: 'svct' }, rates.map(r => el('div', { class: 'svcr' }, el('b', {}, r.to.map(A.ccName).join(S.sep)), el('span', {}, rateLine(r.rate)), r.days ? el('small', {}, T.days(r.days)) : null)))) : null,
-      bans.length ? el('section', { class: 'svc' }, el('h3', {}, T.bansK), el('div', { class: 'svct' }, bans.map(b => el('div', { class: 'svcr' }, el('b', {}, b.to.length ? b.to.map(A.ccName).join(S.sep) : T.banAll), el('span', { class: 'pre' }, b.text)))), el('p', { class: 'hint' }, T.banNote)) : null];
+      rates.length ? el('section', { class: 'svc' }, el('h3', {}, T.ratesK), el('div', { class: 'svct' }, rates.map(r => el('div', { class: 'svcr' }, el('b', {}, A.pl.coverText(r.to)), el('span', {}, rateLine(r.rate)), r.days ? el('small', {}, T.days(r.days)) : null)))) : null,
+      bans.length ? el('section', { class: 'svc' }, el('h3', {}, T.bansK), el('div', { class: 'svct' }, bans.map(b => el('div', { class: 'svcr' }, el('b', {}, b.to.length ? A.pl.coverText(b.to) : T.banAll), el('span', { class: 'pre' }, b.text)))), el('p', { class: 'hint' }, T.banNote)) : null];
   }
 
   /* ---------- 付款手续费的提示：一句话，点开说怎么准备 ETH ---------- */
@@ -216,7 +216,7 @@
             for (const p of pics.get(l.k) || []) { if (!p.id) p.id = (await api('POST', '/shots', p.u8, 'image/jpeg')).id; shots.push(p.id); }
             links.push(Object.assign(l.link ? { url: l.link } : {}, { spec: (l.spec || '').trim(), qty: l.qty ? +l.qty : 1, shots }));
           }
-          const made = await api('POST', '/requests', { agents: [...picked], links, country: to, city: city.value.trim(), note: note.value.trim() });
+          const made = await api('POST', '/requests', { agents: [...picked], links, lang: LANG, country: to, city: city.value.trim(), note: note.value.trim() });
           keep(null);
           location.href = 'messages.html#c=' + made[0].id;
         } catch (e) { sendBtn.disabled = false; fail_(e.code === 'E_RATE' ? S.rate : G.eSend); }
@@ -499,7 +499,7 @@
       try { took(await api('PUT', '/me/agent/terms', body)); if (sh) sh.close(); toast(S.saved); return true; }
       catch (e) { const m = e.code === 'E_RATE' ? S.rate : S.netErr; if (err) { err.textContent = m; err.classList.add('on'); } else toast(m); return false; }
     };
-    const picker = (sel, id) => el('div', { class: 'netcks dests', id }, dests.concat(sel.filter(c => !dests.includes(c))).map(cc => el('label', { class: 'netck' }, el('input', { type: 'checkbox', value: cc, checked: sel.includes(cc) }), A.ccName(cc))));
+    const picker = (sel, id, none) => A.pl.destField({ id, value: sel, only: [...new Set(dests.concat(sel))], title: T.toL, none });
     function editRate(i) {
       const r = i == null ? { to: dests.length === 1 ? dests : [], rate: { channel: d.ship.channels[0] } } : t.rates[i], q = r.rate;
       const to = picker(r.to, 'rt-to'), ch = el('select', { class: 'sel', id: 'rt-ch' }, d.ship.channels.concat(d.ship.channels.includes(q.channel) ? [] : [q.channel]).map(k => el('option', { value: k }, T.channel[k]))); ch.value = q.channel;
@@ -510,7 +510,7 @@
       const err = el('div', { class: 'err' }), fail_ = m => { err.textContent = m; err.classList.add('on'); };
       const go = el('button', { type: 'button', class: 'btn primary', id: 'rt-save', onclick: async () => {
         err.classList.remove('on');
-        const cc = $$('input:checked', to).map(x => x.value), W = /^\d{1,3}(\.\d{1,3})?$/, g = x => Math.round(+x.value.trim() * 1000);
+        const cc = to.value, W = /^\d{1,3}(\.\d{1,3})?$/, g = x => Math.round(+x.value.trim() * 1000);
         if (!cc.length) return fail_(T.eTo);
         if (![a, s].every(x => W.test(x.value.trim()) && g(x) > 0) || ![ap, sp].every(x => MONEY.test(x.value.trim()))) return fail_(T.eRate);
         const vol = v.value.trim(); if (vol && !(/^\d{4,5}$/.test(vol) && +vol >= 1000 && +vol <= 20000)) return fail_(T.eVol);
@@ -521,33 +521,31 @@
         const rates = (t.rates || []).slice(); if (i == null) rates.push(row); else rates[i] = row;
         go.disabled = true; if (!await put({ rates }, sh, err)) go.disabled = false;
       } }, S.save);
-      const sh = sheetOf(T.editRate, el('div', { class: 'form' }, el('label', {}, T.toL), to, el('label', { for: 'rt-ch' }, T.chL), ch, el('div', { class: 'grid2' }, aF, apF, sF, spF), el('div', { class: 'grid2' }, vF, el('div', { class: 'f' }, el('label', { for: 'rt-d1' }, T.daysL), el('div', { class: 'two2' }, d1, el('span', {}, T.daysTo), d2))), err),
+      const sh = sheetOf(T.editRate, el('div', { class: 'form' }, el('label', {}, T.toL), to.el, el('label', { for: 'rt-ch' }, T.chL), ch, el('div', { class: 'grid2' }, aF, apF, sF, spF), el('div', { class: 'grid2' }, vF, el('div', { class: 'f' }, el('label', { for: 'rt-d1' }, T.daysL), el('div', { class: 'two2' }, d1, el('span', {}, T.daysTo), d2))), err),
         [el('button', { type: 'button', class: 'btn ghost atleft', onclick: () => i == null ? sh.close() : put({ rates: t.rates.filter((_, k) => k !== i) }, sh, err) }, i == null ? S.cancel : T.del), go]);
     }
     function editBan(i) {
-      const b = i == null ? { to: [], text: '' } : t.banned[i], many = b.to.length > 1;
-      const sel = el('select', { class: 'sel', id: 'bn-to' }, el('option', { value: '' }, T.banAll), dests.concat(b.to.filter(c => !dests.includes(c))).map(c => el('option', { value: c }, A.ccName(c))), many ? el('option', { value: '*' }, b.to.map(A.ccName).join(S.sep)) : null);
-      sel.value = many ? '*' : b.to[0] || '';
+      const b = i == null ? { to: [], text: '' } : t.banned[i], sel = picker(b.to, 'bn-to', T.banAll);
       const ta = el('textarea', { class: 'ta', id: 'bn-text', maxlength: 1000, placeholder: T.textPh }); ta.value = b.text;
       const err = el('div', { class: 'err' }), fail_ = m => { err.textContent = m; err.classList.add('on'); };
       const go = el('button', { type: 'button', class: 'btn primary', id: 'bn-save', onclick: async () => {
         err.classList.remove('on');
-        const to = sel.value === '*' ? b.to : sel.value ? [sel.value] : [], text = ta.value.trim();
+        const to = sel.value, text = ta.value.trim();
         if (!text) return fail_(T.eText);
         const rest = (t.banned || []).filter((_, k) => k !== i);
         if (rest.some(x => to.length ? x.to.some(c => to.includes(c)) : !x.to.length)) return fail_(T.eBan2);
         const banned = (t.banned || []).slice(); if (i == null) banned.push({ to, text }); else banned[i] = { to, text };
         go.disabled = true; if (!await put({ banned }, sh, err)) go.disabled = false;
       } }, S.save);
-      const sh = sheetOf(T.editBan, el('div', { class: 'form' }, el('label', { for: 'bn-to' }, T.destL), sel, el('label', { for: 'bn-text' }, T.textL), ta, err),
+      const sh = sheetOf(T.editBan, el('div', { class: 'form' }, el('label', {}, T.destL), sel.el, el('label', { for: 'bn-text' }, T.textL), ta, err),
         [el('button', { type: 'button', class: 'btn ghost atleft', onclick: () => i == null ? sh.close() : put({ banned: t.banned.filter((_, k) => k !== i) }, sh, err) }, i == null ? S.cancel : T.del), go]);
     }
     const rows = (list, none, title, sub, edit) => list.length ? el('div', { class: 'box' }, list.map((x, i) => el('div', { class: 'lrow' }, el('div', { class: 'lt' }, el('b', {}, title(x)), el('span', { class: 'faint clamp' }, sub(x))), el('div', { class: 'lr flat' }, el('button', { type: 'button', class: 'btn sm', onclick: () => edit(i) }, S.edit))))) : el('div', { class: 'empty-s' }, none);
     return el('div', { id: 'ag-terms' },
       d.ship ? [el('section', { class: 'sec', id: 'ag-rates' }, el('div', { class: 'sech2' }, el('h2', {}, T.ratesT), el('button', { type: 'button', class: 'btn sm', onclick: () => editRate(null) }, icon('plus', 13), T.addRate)),
-        rows(t.rates || [], T.noRates, r => r.to.map(A.ccName).join(S.sep), r => [rateLine(r.rate), r.days ? T.days(r.days) : null].filter(Boolean).join(S.sep), editRate), el('p', { class: 'hint' }, T.ratesHint)),
+        rows(t.rates || [], T.noRates, r => A.pl.coverText(r.to), r => [rateLine(r.rate), r.days ? T.days(r.days) : null].filter(Boolean).join(S.sep), editRate), el('p', { class: 'hint' }, T.ratesHint)),
       el('section', { class: 'sec', id: 'ag-bans' }, el('div', { class: 'sech2' }, el('h2', {}, T.bansT), el('button', { type: 'button', class: 'btn sm', onclick: () => editBan(null) }, icon('plus', 13), T.addBan)),
-        rows(t.banned || [], T.noBans, b => b.to.length ? b.to.map(A.ccName).join(S.sep) : T.banAll, b => b.text, editBan), el('p', { class: 'hint' }, T.bansHint))] : null);
+        rows(t.banned || [], T.noBans, b => b.to.length ? A.pl.coverText(b.to) : T.banAll, b => b.text, editBan), el('p', { class: 'hint' }, T.bansHint))] : null);
   }
   /* 接单开关：关掉后名单里标「暂停接单」，新请求发不过来；已有的会话与订单照旧 */
   function pauseSwitch(acct, took) {

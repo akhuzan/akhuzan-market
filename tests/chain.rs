@@ -3755,6 +3755,15 @@ async fn requests_abroad() {
     );
     // Something without a link says what it is.
     assert_eq!(post(ask(json!([{"qty": 1}]), "US")).await.0, 400);
+    // The language the buyer reads goes along, one the site has.
+    let mut spoken = ask(json!([{"spec": "mochila"}]), "US");
+    spoken["lang"] = json!("de");
+    assert_eq!(post(spoken.clone()).await.0, 400);
+    spoken["lang"] = json!("id");
+    let (st, said) = post(spoken).await;
+    assert_eq!(st, 200, "{said}");
+    let (_, c) = call(reqwest::Method::GET, format!("/api/conversations/{}", said[0]["id"]), agent_token.clone(), None).await;
+    assert_eq!(c["messages"].as_array().unwrap().last().unwrap()["request"]["lang"], "id");
     assert_eq!(post(ask(json!([{"url": "", "spec": "  "}]), "US")).await.0, 400);
     let (st, found) = post(ask(json!([{"spec": "黑色双肩包，40 升", "qty": 2}]), "US")).await;
     assert_eq!(st, 200, "{found}");

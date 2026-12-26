@@ -811,7 +811,7 @@
     /* 买家区：我问店铺的；卖家区：买家问我店铺的。同一个账号的两边不混在一列里 */
     const mineAs = A.ZONE, title = mineAs === 'seller' ? S.sMsgsT : S.msgs;
     if (!acct) { box.replaceChildren(el('div', { class: 'pagehead' }, el('h1', {}, title)), emptyState(mineAs === 'seller' ? S.needLoginSeller : S.needLogin, null, el('button', { type: 'button', class: 'btn primary', onclick: () => A.openLogin() }, S.login))); return; }
-    let convs = [], cur = null, thread = null, timer = null, lastId = 0;
+    let convs = [], cur = null, thread = null, timer = null, lastId = 0, tr = null;
     await A.loadAgents();
     const listEl = el('div', { class: 'clist' }), paneEl = el('div', { class: 'cpane' });
     const wrap = el('div', { class: 'msgs' }, listEl, paneEl);
@@ -820,7 +820,7 @@
     const idOfHash = () => { const m = /c=(\d+)/.exec(location.hash); return m ? +m[1] : null; };
     function drawList() {
       listEl.replaceChildren(...(convs.length ? convs.map(c => { const p = peerProf(c.peer); return el('a', { class: 'crow2' + (c.id === cur ? ' on' : ''), href: '#c=' + c.id },
-        avatarOf(p, 'lg'), el('div', { class: 'meta' }, el('b', {}, p.nickname), el('span', {}, c.lastText || c.itemTitle || (c.declined ? U.declinedTag : c.agent ? G.reqT : ''))),
+        avatarOf(p, 'lg'), el('div', { class: 'meta' }, el('b', {}, p.nickname), el('span', { dir: 'auto' }, c.lastText ? A.tr.plain(c.lastText) : c.itemTitle || (c.declined ? U.declinedTag : c.agent ? G.reqT : ''))),
         el('div', { class: 'side' }, el('small', {}, c.lastAt ? fmtTime(c.lastAt).slice(5) : ''), c.unread ? el('i', { class: 'unread', 'data-own': '' }, c.unread > 99 ? '99+' : c.unread) : null)); })
         : [el('div', { class: 'empty-s' }, mineAs === 'seller' ? S.noConvSeller : S.noConvBuyer)]));
     }
@@ -838,7 +838,10 @@
     const refsOf = () => thread.messages.filter(m => m.request && m.request.ref);
     /* 一次请求的称呼：头一件的规格，没写规格的用平台名 */
     const titleOf = ref => { const m = refsOf().find(x => x.request.ref === ref); if (!m) return ''; const l = A.bu.reqLinks(m.request); return A.bu.itemTitle(l[0]) + (l.length > 1 ? U.andMore(l.length) : ''); };
-    const bubble = m => el('div', { class: 'msg' + (m.from === acct.address ? ' mine' : ''), 'data-at': Date.parse(m.at) }, m.request ? (m.request.kind === 'offer' ? offerCard : reqCard)(m.request) : m.declined ? declineCard(m.declined) : el('div', { class: 'b' }, m.text), el('small', {}, fmtTime(m.at).slice(5)));
+    const bubble = m => el('div', { class: 'msg' + (m.from === acct.address ? ' mine' : ''), 'data-at': Date.parse(m.at) }, m.request ? (m.request.kind === 'offer' ? offerCard : reqCard)(m.request) : m.declined ? declineCard(m.declined) : A.tr.body(m.text, m.from === acct.address, tr), m.from !== acct.address && m.request ? tr.below([...A.bu.reqLinks(m.request).map(l => l.spec), m.request.spec, m.request.note].filter(Boolean).join('\n')) : m.from !== acct.address && m.declined ? tr.below(m.declined.note) : null, el('small', {}, fmtTime(m.at).slice(5)));
+    /* 对方用哪种语言：买家请求里写的、对方写过的最后一段话；代购与店铺默认中文 */
+    const hintLang = () => { const r = [...((thread && thread.messages) || [])].reverse().find(m => m.request && m.request.lang); return mineAs === 'seller' ? (r && r.request.lang) || 'en' : 'zh'; };
+    const peerLang = async () => { const said = [...thread.messages].reverse().filter(m => m.from !== acct.address && m.text && A.tr.parse(m.text).text.length > 7)[0]; return said ? A.tr.langOf(A.tr.parse(said.text).text, hintLang()) : hintLang(); };
     /* 报价也是会话里的一条，按上链时间排进去；请求卡的脚上写着这次请求到了哪一步，代购这边是「不接」「报价」两枚键 */
     let quotes = [];
     function paintDeal(log) {
@@ -955,19 +958,21 @@
       quotes = [];
       try { thread = await A.api('GET', '/conversations/' + id); } catch (e) { paneEl.replaceChildren(emptyState(e.code === 'E_NOT_FOUND' || e.code === 'E_FORBIDDEN' ? S.noMsgs : S.netErr)); return; }
       lastId = thread.messages.reduce((a, m) => Math.max(a, m.id), 0);
+      tr = A.tr.session(id, hintLang);
       const p = peerProf(thread.peer), it = A.itemOf(thread.item), cv = convs.find(c => c.id === id);
       const log = el('div', { class: 'log' }, thread.messages.map(bubble));
       const ta = el('textarea', { class: 'ta', rows: 1, maxlength: 2000, placeholder: S.msgPh, 'aria-label': S.msgPh });
       const send = async () => {
         const text = ta.value.trim(); if (!text) return;
         sendBtn.disabled = true;
-        try { await A.api('POST', `/conversations/${id}/messages`, { text }); ta.value = ''; ta.style.height = ''; await poll(); log.scrollTop = log.scrollHeight; }
-        catch (e) { toast(e.code === 'E_RATE' ? S.rate : e.code === 'E_FORM' ? S.msgTooLong : S.netErr); }
+        try { await A.api('POST', `/conversations/${id}/messages`, { text: attach ? await attach.finish(text) : text }); ta.value = ''; ta.style.height = ''; if (attach) attach.clear(); await poll(); log.scrollTop = log.scrollHeight; }
+        catch (e) { toast(e.long ? A.tr.T.long : e.code === 'E_RATE' ? S.rate : e.code === 'E_FORM' ? S.msgTooLong : e.code ? S.netErr : A.tr.T.fail); }
         sendBtn.disabled = false; ta.focus();
       };
       const sendBtn = el('button', { type: 'button', class: 'btn primary', onclick: send }, S.send);
       ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
       ta.addEventListener('input', () => { ta.style.height = ''; ta.style.height = Math.min(140, ta.scrollHeight) + 'px'; });
+      const attach = A.tr.composer(peerLang, ta);
       const lastPeer = () => [...thread.messages].reverse().find(m => m.from !== acct.address);
       /* 每两秒看一次这些请求与报价在链上有没有新的一条 */
       {
@@ -1005,9 +1010,12 @@
         it || (cv && cv.itemTitle) ? el(it ? 'a' : 'div', { class: 'citem', href: it ? 'item.html?id=' + it.id : null }, (it && it.images[0]) ? el('img', { src: A.img(it.images[0], 480), alt: '' }) : (cv && cv.itemImage ? el('img', { src: imgSha(cv.itemImage, 480), alt: '' }) : null),
           el('span', {}, it ? L(it, 'title') : cv.itemTitle), it ? el('span', { class: 'price' }, el('b', {}, num(it.price)), el('small', {}, 'USDC')) : null) : null,
         log,
-        el('p', { class: 'hint cnote' }, S.msgNote),
+        el('p', { class: 'hint cnote' }, S.msgNote), attach ? attach.el : null,
         el('div', { class: 'composer' }, ta, mineAs === 'seller' && !thread.agent ? el('button', { type: 'button', class: 'btn', id: 'offer', onclick: () => openOffer(thread) }, S.of.btn) : null, sendBtn)].filter(Boolean));
       log.scrollTop = log.scrollHeight;
+      /* 正看着最新一条时，译文多出几行、或下面的预览撑开，都跟着留在最底下 */
+      let atEnd = true; log.addEventListener('scroll', () => { atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 40; }, { passive: true });
+      const hold = () => { if (atEnd) log.scrollTop = log.scrollHeight; }; new ResizeObserver(hold).observe(log); new MutationObserver(() => requestAnimationFrame(hold)).observe(log, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
       if (!matchMedia('(max-width: 760px)').matches) ta.focus();
       timer = setInterval(poll, 8000);
       loadList();
@@ -1372,10 +1380,7 @@
       const sh = d && d.ship;
       const homeOn = el('input', { type: 'checkbox', id: 'ag-home', checked: d ? d.home !== false : true });
       const abroadOn = el('input', { type: 'checkbox', id: 'ag-abroad', checked: !!sh });
-      let destTo = sh ? sh.to.slice() : []; const dests = el('div', { class: 'dests', id: 'ag-dests' }); let wants = new Map();
-      const openDests = () => A.pl.openPicker({ multi: true, value: () => destTo, title: G.destPick, notes: c => wants.get(c) ? A.pl.T.waitN(wants.get(c)) : null, onpick: c => { destTo = destTo.includes(c) ? destTo.filter(x => x !== c) : destTo.concat(c); paintDests(); } });
-      function paintDests() { dests.replaceChildren(...destTo.map(c => el('span', { class: 'gchip' }, A.pl.flag(c), A.ccName(c), el('button', { type: 'button', 'aria-label': S.remove, html: ICON.x, onclick: () => { destTo = destTo.filter(x => x !== c); paintDests(); } }))), el('button', { type: 'button', class: 'btn sm', id: 'ag-adddest', onclick: openDests }, '＋ ' + A.pl.T.pick)); }
-      paintDests(); A.pl.waiting().then(m => { wants = m; });
+      const dest = A.pl.destField({ id: 'ag-dests', value: sh ? sh.to : [], title: G.destPick, notes: true }), dests = dest.el;
       const chans = el('div', { class: 'netcks', id: 'ag-chans' }, ['post', 'express', 'line'].map(k => el('label', { class: 'netck' }, el('input', { type: 'checkbox', value: k, checked: sh ? sh.channels.includes(k) : k === 'express' }), G.ch[k])));
       const fwd = el('input', { class: 'inp', id: 'ag-fwd', maxlength: 40, placeholder: G.forwarderPh, value: sh ? sh.forwarder : '' });
       const merge = el('input', { type: 'checkbox', id: 'ag-merge', checked: sh ? sh.merge : true });
@@ -1402,7 +1407,7 @@
         const cap = capS ? +capS : null;
         let ship = null;
         if (abroadOn.checked) {
-          const to = destTo.slice(), channels = $$('input:checked', chans).map(i => i.value), days = storage.value.trim() === '' ? 0 : +storage.value;
+          const to = dest.value, channels = $$('input:checked', chans).map(i => i.value), days = storage.value.trim() === '' ? 0 : +storage.value;
           if (!to.length) return fail_(G.eDest);
           if (!channels.length) return fail_(G.eChan);
           if (!Number.isInteger(days) || days < 0 || days > 365) return fail_(G.eStorage);

@@ -249,6 +249,9 @@ struct RequestReq {
     city: String,
     #[serde(default)]
     note: String,
+    /// The language of the page the request was written on, for the agent to answer in.
+    #[serde(default)]
+    lang: Option<String>,
 }
 
 /// One thing asked for: a link alone, or with the variant in the buyer's own words, how many,
@@ -364,7 +367,10 @@ async fn request(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req):
     let sender = auth.address_bytes()?;
     let me = auth.address;
     let a = app.clone();
-    let body = json!({"links": links, "country": country, "spec": spec, "city": city, "note": note});
+    let mut body = json!({"links": links, "country": country, "spec": spec, "city": city, "note": note});
+    if let Some(l) = req.lang.as_deref() {
+        body["lang"] = json!(crate::consts::lang_of(l).ok_or_else(|| ApiError::form(crate::notify::LANG_FORM))?);
+    }
     let out = app
         .store
         .write(move |c| {

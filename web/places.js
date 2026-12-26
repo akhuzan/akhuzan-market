@@ -8,6 +8,7 @@
     where: 'Where should it go?', pick: 'Choose your country', all: 'All countries and regions', any: 'All agents', find: 'Search countries and regions', none: 'No such country or region.',
     agents: n => n === 1 ? '1 agent' : `${n} agents`, no: 'No agent yet', home: 'Within China', noneT: c => `No agent ships to ${c} yet`, noneS: 'Leave your request here and you will be notified once one does.',
     want: 'Notify me', wanted: 'You are on the list. You will be notified once an agent ships there.', unwant: 'Leave the list', wantN: n => `${n} waiting`, waitN: n => `${n} buyers waiting`,
+    whole: r => `All of ${r}`, pickAll: r => `Select all of ${r}`, dropAll: r => `Clear ${r}`, some: (r, n) => `${r} · ${n}`, more: n => ` and ${n} more`, add: 'Choose destinations', picked: n => n === 1 ? '1 destination' : `${n} destinations`, ok: 'Done',
     r: { top: 'Common', la: 'Latin America', me: 'Middle East', af: 'Africa', as: 'Asia', eu: 'Europe', na: 'North America', oc: 'Oceania' },
     kg: v => `about ${v} USDC for 1 kg`, freight: 'Freight', time: 'Transit', noRate: 'Asked in the quote',
     appT: 'Install Eravon', appS: 'Paying and confirming receipt happen in Eravon. Until you have the goods, your money stays in the order’s own contract.', app: [['Download Eravon', 'Android 11 or later.'], ['Install it', 'Open the downloaded file. If the phone asks, allow this browser to install apps.'], ['Create a wallet', 'Open Eravon, choose a passcode, then add USDC to the address under Receive.'], ['Come back here', 'Return to this page and go on. Your place is kept.']],
@@ -16,6 +17,7 @@
     where: '寄到哪里？', pick: '选择国家或地区', all: '全部国家和地区', any: '全部代购', find: '搜索国家或地区', none: '没有这个国家或地区。',
     agents: n => `${n} 位代购`, no: '暂无代购', home: '中国境内', noneT: c => `暂无代购寄往${c}`, noneS: '登记后，有代购可以寄到时会通知你。',
     want: '有代购时通知我', wanted: '已登记。有代购可以寄到时会通知你。', unwant: '取消登记', wantN: n => `${n} 人在等`, waitN: n => `${n} 位买家在等`,
+    whole: r => `${r}全部`, pickAll: r => `全选${r}`, dropAll: r => `取消${r}`, some: (r, n) => `${r} ${n} 地`, more: n => ` 等 ${n} 地`, add: '选择寄送地', picked: n => `已选 ${n} 地`, ok: '完成',
     r: { top: '常用', la: '拉丁美洲', me: '中东', af: '非洲', as: '亚洲', eu: '欧洲', na: '北美', oc: '大洋洲' },
     kg: v => `1 kg 约 ${v} USDC`, freight: '国际运费', time: '时效', noRate: '以报价为准',
     appT: '安装 Eravon', appS: '付款与确认收货都在 Eravon 中进行。收到商品之前，货款一直在该订单的合约里。', app: [['下载 Eravon', '需要安卓 11 或更高版本。'], ['安装', '打开下载的文件。手机询问时，允许本浏览器安装应用。'], ['创建钱包', '打开 Eravon，设置口令，再把 USDC 转入「收款」里的地址。'], ['回到本页', '继续刚才的操作，进度会保留。']],
@@ -36,9 +38,9 @@
   const SPOKEN = {
     zh: 'CN HK TW MO SG MY', en: 'US GB CA AU NG GH KE ZA ZW PH IN PK NZ IE UG ZM JM TT',
     es: 'VE AR MX CO PE CL EC BO CU DO GT HN SV NI CR PA PY UY ES PR GQ', ar: 'EG SY LB IQ JO YE SD DZ MA TN LY SA AE KW QA BH OM PS MR',
-    fr: 'FR CI SN CM CD HT MA DZ TN ML BF BJ TG GN NE GA CG MG TD BE CH CA LU',
+    fr: 'FR CI SN CM CD HT MA DZ TN ML BF BJ TG GN NE GA CG MG TD BE CH CA LU', id: 'ID MY SG BN TL',
   }[LANG].split(' ');
-  const REGS = { zh: 'as eu na oc la me af', en: 'na eu af as oc la me', es: 'la eu na as af me oc', ar: 'me af eu as na la oc', fr: 'af eu na la me as oc' }[LANG].split(' ');
+  const REGS = { zh: 'as eu na oc la me af', en: 'na eu af as oc la me', es: 'la eu na as af me oc', ar: 'me af eu as na la oc', fr: 'af eu na la me as oc', id: 'as oc me na eu la af' }[LANG].split(' ');
   const COMMON = 'VE AR NG TR LB EG BO PK GH MX BR US DE FR ES JP AU'.split(' ');
   const known = new Set(Object.values(REG).flat());
   /* 国旗用系统自带的表情字；没有旗形的系统（Windows）显示成两个字母，照样认得出 */
@@ -74,9 +76,11 @@
   }
 
   /* 选国家的弹层：搜索、按洲翻、一格一国。value 是已选的（multi 时是一组），home 为真时有「中国境内」，notes 给每格另写的小字 */
-  function openPicker({ value, onpick, home, multi, notes, title }) {
+  function openPicker({ value, onpick, home, multi, notes, title, only, region, onmany }) {
     const m = serving(), cur = () => typeof value === 'function' ? value() : value, has = c => multi ? cur().includes(c) : cur() === c;
-    let reg = 'top';
+    const allow = c => !only || only.includes(c), inReg = r => REG[r].filter(allow), regs = REGS.filter(r => inReg(r).length);
+    let reg = region || (only ? regs[0] : 'top');
+    const many = el('div', { class: 'pmany' });
     const q = el('input', { class: 'inp', type: 'search', id: 'pl-q', placeholder: T.find, 'aria-label': T.find, autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'search' });
     const tabs = el('div', { class: 'pregs', role: 'tablist' }), grid = el('div', { class: 'pgrid' });
     let sh = null;
@@ -84,8 +88,10 @@
     const words = new Map(A.places().countries.map(o => [o.v, o.k]));
     function draw() {
       const k = q.value.trim().toLowerCase();
-      tabs.replaceChildren(...['top', ...REGS].map(r => el('button', { type: 'button', role: 'tab', class: 'chip' + (!k && r === reg ? ' on' : ''), 'aria-selected': !k && r === reg, 'data-r': r, onclick: () => { reg = r; q.value = ''; draw(); } }, T.r[r])));
-      let l = k ? byName([...known].filter(c => (words.get(c) || c.toLowerCase()).includes(k))) : reg === 'top' ? common(17) : byName(REG[reg]);
+      tabs.replaceChildren(...[...(only ? [] : ['top']), ...regs].map(r => { const n = multi && r !== 'top' ? inReg(r).filter(has).length : 0; return el('button', { type: 'button', role: 'tab', class: 'chip' + (!k && r === reg ? ' on' : ''), 'aria-selected': !k && r === reg, 'data-r': r, onclick: () => { reg = r; q.value = ''; draw(); } }, T.r[r], n ? el('small', {}, n) : null); }));
+      /* 按大洲整个选上或取消，再在下面增减单个国家 */
+      if (multi) { const l = !k && reg !== 'top' ? inReg(reg) : [], full = l.length > 0 && l.every(has); many.replaceChildren(...[el('span', {}, T.picked(cur().length)), l.length ? el('button', { type: 'button', class: 'btn sm', id: 'pl-all', onclick: () => { onmany(l, !full); draw(); } }, (full ? T.dropAll : T.pickAll)(T.r[reg])) : null].filter(Boolean)); }
+      let l = k ? byName([...known].filter(c => allow(c) && (words.get(c) || c.toLowerCase()).includes(k))) : reg === 'top' ? common(17) : byName(inReg(reg));
       if (multi && !k && reg === 'top') l = [...new Set([...cur(), ...l])];
       if (home && ((!k && reg === 'top') || (k && (T.home + ' china 中国 cn').toLowerCase().includes(k)))) l = ['CN', ...l.filter(c => c !== 'CN')];
       if (!home) l = l.filter(c => c !== 'CN');
@@ -94,10 +100,28 @@
     q.addEventListener('input', draw);
     q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const f = $('.ptile', grid); if (f && q.value.trim()) f.click(); } });
     draw();
-    sh = sheetOf(title || T.pick, el('div', { class: 'ppick' }, q, tabs, grid), multi ? el('button', { type: 'button', class: 'btn primary copy', onclick: () => sh.close() }, S.done || S.save) : null);
+    sh = sheetOf(title || T.pick, el('div', { class: 'ppick' }, q, tabs, multi ? many : null, grid), multi ? el('button', { type: 'button', class: 'btn primary copy', onclick: () => sh.close() }, T.ok) : null);
     sh.mask.classList.add('wide');
     if (!A.isMobile) requestAnimationFrame(() => q.focus({ preventScroll: true }));
     return sh;
+  }
+  /* 一组国家归成几块：整洲的写「非洲全部」，一洲选了很多的写「亚洲 12 地」，其余逐个写国家 */
+  function chunks(to) {
+    const set = new Set(to), out = [];
+    for (const r of REGS) { const l = REG[r].filter(c => set.has(c)); if (!l.length) continue; if (l.length === REG[r].length) out.push({ r, l, t: T.whole(T.r[r]), full: true }); else if (l.length > 8) out.push({ r, l, t: T.some(T.r[r], l.length) }); else out.push(...l.map(c => ({ c, l: [c], t: A.ccName(c) }))); }
+    return out.concat(to.filter(c => !known.has(c)).map(c => ({ c, l: [c], t: c }))).sort((a, b) => b.l.length - a.l.length);
+  }
+  const coverText = (to, max) => { const l = chunks(to); if (!max || l.length <= max) return l.map(x => x.t).join(S.sep); const rest = l.slice(max).reduce((a, x) => a + x.l.length, 0); return l.slice(0, max).map(x => x.t).join(S.sep) + (LANG === 'zh' ? T.more(to.length) : T.more(rest)); };
+  /* 表单里选一组国家：已选的一块块列着，可以整洲去掉；点开按大洲或逐个选。only 限定只能从这些里选，none 是一个没选时写的话 */
+  function destField({ id, value, only, title, notes, none }) {
+    let to = value.slice(), wants = new Map(); const host = el('div', { class: 'dests', id });
+    const fire = () => { paint(); host.dispatchEvent(new Event('change', { bubbles: true })); };
+    const open = region => openPicker({ multi: true, value: () => to, title, only, region, notes: notes ? c => wants.get(c) ? T.waitN(wants.get(c)) : null : () => null, onpick: c => { to = to.includes(c) ? to.filter(x => x !== c) : to.concat(c); fire(); }, onmany: (l, on) => { to = on ? [...new Set(to.concat(l))] : to.filter(c => !l.includes(c)); fire(); } });
+    function paint() {
+      host.replaceChildren(...(to.length || !none ? chunks(to).map(x => el('span', { class: 'gchip' }, x.c ? flag(x.c) : null, x.r ? el('button', { type: 'button', class: 'gname', onclick: () => open(x.r) }, x.t) : x.t, el('button', { type: 'button', 'aria-label': S.remove, html: ICON.x, onclick: () => { to = to.filter(c => !x.l.includes(c)); fire(); } }))) : [el('span', { class: 'gchip' }, none)]), el('button', { type: 'button', class: 'btn sm adddest', onclick: () => open() }, '＋ ' + T.add));
+    }
+    paint(); if (notes) waiting().then(m => { wants = m; });
+    return { el: host, get value() { return to.slice().sort(); } };
   }
   /* 一枚写着已选国家的大按钮，点开就是上面那张 */
   function placeBtn({ id, value, onpick, home, any }) {
@@ -108,7 +132,7 @@
   }
 
   /* 首页最上面一行：这台设备用的是本站有的另一种语言时，用那种语言问一句；选过语言、或关掉过，就不再问 */
-  const SAY = { zh: ['本站有中文版', '切换'], en: ['This site is available in English', 'Switch'], es: ['Este sitio está en español', 'Cambiar'], ar: ['هذا الموقع متاح بالعربية', 'تغيير'], fr: ['Ce site existe en français', 'Changer'] };
+  const SAY = { zh: ['本站有中文版', '切换'], en: ['This site is available in English', 'Switch'], es: ['Este sitio está en español', 'Cambiar'], ar: ['هذا الموقع متاح بالعربية', 'تغيير'], fr: ['Ce site existe en français', 'Changer'], id: ['Situs ini tersedia dalam bahasa Indonesia', 'Ganti'] };
   function langOffer() {
     if (store.get('lang', '')) return null;
     const l = (navigator.languages || []).map(x => x.split('-')[0]).find(x => SAY[x]); if (!l || l === LANG) return null;
@@ -175,5 +199,5 @@
       installSheet(a.getAttribute('href'), !!store.get('eravonHere', 0)); }, 1800);
   });
 
-  A.pl = { T, langOffer, place, openPicker, placeBtn, homeEntry, flag, nameOf, serving, waiting, wantBox, shipRows, tile, guess, known, APK, dlKey, installSheet, rateP, get cnyUsd() { return rate; } };
+  A.pl = { T, langOffer, REG, REGS, chunks, coverText, destField, place, openPicker, placeBtn, homeEntry, flag, nameOf, serving, waiting, wantBox, shipRows, tile, guess, known, APK, dlKey, installSheet, rateP, get cnyUsd() { return rate; } };
 })();

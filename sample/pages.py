@@ -1,4 +1,4 @@
-"""生成各页 HTML：中文在根目录，英文在 en/，买家区另有 es/、ar/、fr/。运行：python3 pages.py
+"""生成各页 HTML：中文在根目录，英文在 en/，买家区另有 es/、ar/、fr/、id/。运行：python3 pages.py
 界面文字照「产品文案规矩」：能不写就不写，按钮写动作，状态写「状态 · 补充」。"""
 import os
 import sys
@@ -184,8 +184,8 @@ L = {
 }
 
 
-# 本站的语言，与各自的叫法。后三种只有买家区；页面上的文字在 sample/lang_pages.py，脚本里的文字在 web/lang/
-LANGS = [('zh', '中文'), ('en', 'English'), ('es', 'Español'), ('ar', 'العربية'), ('fr', 'Français')]
+# 本站的语言，与各自的叫法。后几种只有买家区；页面上的文字在 sample/lang_pages.py，脚本里的文字在 web/lang/
+LANGS = [('zh', '中文'), ('en', 'English'), ('es', 'Español'), ('ar', 'العربية'), ('fr', 'Français'), ('id', 'Bahasa Indonesia')]
 ENGLISH_ONLY = {'rulings', 'data', 'fees', 'promote', 'legal'}
 
 
@@ -207,7 +207,7 @@ def build(lang):
         # 买家｜卖家：两组页面之间的开关。另一边有未读消息时，它那一格上亮一个点
         sw = (f'<div class="zone" role="group" aria-label="{t["zone"]}"><a href="index.html"{" class=\"on\" aria-current=\"true\"" if zone == "buyer" else ""}>{t["zBuyer"]}<i class="zdot" data-z="buyer" hidden></i></a>'
               f'<a href="seller.html"{" class=\"on\" aria-current=\"true\"" if zone == "seller" else ""}>{t["zSeller"]}<i class="zdot" data-z="seller" hidden></i></a></div>')
-        # 语言：一枚地球键，点开是这一页的各种语言。只有中英两种的页，另外三种指到英文
+        # 语言：一枚地球键，点开是这一页的各种语言。只有中英两种的页，其余几种指到英文
         langs = LANGS if zone == 'buyer' else LANGS[:2]
         rows = ''.join(f'<a href="{at(l, fn)}" hreflang="{l}" lang="{l}"{" class=\"on\" aria-current=\"true\"" if l == lang else ""}>{n}</a>' for l, n in langs)
         lang_sw = f'<details class="langsw"><summary aria-label="{t["langL"]}">{IC["globe"]}<span>{dict(LANGS)[lang] if lang != "zh" else "中文"}</span></summary><nav aria-label="{t["langL"]}">{rows}</nav></details>'
@@ -242,7 +242,7 @@ def build(lang):
         return ''.join(f'<link rel="alternate" hreflang="{"zh-CN" if l == "zh" else l}" href="{at(l, fn)}">' for l, _ in (LANGS if zone == 'buyer' else LANGS[:2]))
 
     def page(fn, pid, title, on, body, zone='buyer'):
-        # 西班牙文、阿拉伯文、法文只有买家走的那条路上的页；别的页在那几种语言里是一张转到英文版的页
+        # 西班牙文、阿拉伯文、法文、印尼文只有买家走的那条路上的页；别的页在那几种语言里是一张转到英文版的页
         if not full and (zone == 'seller' or pid in ENGLISH_ONLY):
             open(os.path.join(out_dir, fn), 'w', encoding='utf-8').write(f'''<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>{B}</title><meta name="robots" content="noindex">
@@ -266,7 +266,7 @@ def build(lang):
 {body}
 </main>
 {foot_of(zone)}
-<script src="{root}prompts.js"></script><script src="{root}keys.js"></script><script src="{root}verify.js"></script><script src="{root}vendor/qrcode.js"></script><script src="{root}qr.js"></script>{f'<script src="{root}lang/{lang}.js"></script>' if not full else ''}<script src="{root}base.js"></script><script src="{root}places.js"></script><script src="{root}pages.js"></script><script src="{root}buying.js"></script><script src="{root}goods.js"></script><script src="{root}pages2.js"></script>
+<script src="{root}prompts.js"></script><script src="{root}keys.js"></script><script src="{root}verify.js"></script><script src="{root}vendor/qrcode.js"></script><script src="{root}qr.js"></script>{f'<script src="{root}lang/{lang}.js"></script>' if not full else ''}<script src="{root}base.js"></script><script src="{root}places.js"></script><script src="{root}translate.js"></script><script src="{root}pages.js"></script><script src="{root}buying.js"></script><script src="{root}goods.js"></script><script src="{root}pages2.js"></script>
 </body></html>
 '''
         open(os.path.join(out_dir, fn), 'w', encoding='utf-8').write(html)

@@ -20,7 +20,7 @@ const STEPS = [['buyer', '', 'places', click('#allplaces')], ['buyer', 'agents.h
   ['agent', 'seller-messages.html', 'thread', click('.crow2')], ['agent', 'seller-parcels.html', 'progress', click('[data-upd]')], ['agent', 'seller-shop.html', 'terms', click('#shopterms .btn, #shopterms .linkbtn')], ['agent', 'seller-agent.html', 'rate', click('#ag-rates .btn')], ['agent', 'sell.html', 'places', click('#f-from')]];
 const log = console.log; console.log = () => { };
 try {
-  await Promise.all(PAGES.flatMap(([role, pages]) => [['', [1280, 768, 375]], ['en/', [1280, 768, 375]], ...(role === 'buyer' ? ['es/', 'ar/', 'fr/'].map(l => [l, [1280, 375]]) : [])].map(async ([lang, all]) => {
+  await Promise.all(PAGES.flatMap(([role, pages]) => [['', [1280, 768, 375]], ['en/', [1280, 768, 375]], ...(role === 'buyer' ? ['es/', 'ar/', 'fr/', 'id/'].map(l => [l, [1280, 375]]) : [])].map(async ([lang, all]) => {
     const widths = arg('--lang') && arg('--lang') + '/' !== (lang || 'zh/') ? null : all; if (!widths) return;
     const t = await tab(); await t.go('/' + lang, 'true');
     if (who) await t.ev(`localStorage.setItem('am.session', ${JSON.stringify(JSON.stringify(who[role].token))}); localStorage.setItem('am.buyers', ${JSON.stringify(JSON.stringify(['0x' + 'b2'.repeat(20)]))})`);

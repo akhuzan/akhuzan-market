@@ -200,8 +200,8 @@ node tools/e2e-login-ui.mjs      # 本站账号的登录（对着一台在跑的
 node tools/e2e-goods-ui.mjs      # 自有商品：规格与运费、商品包、改价、单独报价、物流进度、数字商品（同上）
 node tools/ui-tidy.mjs           # 每一页在桌面与手机宽度、各种语言各查一遍毛边：切字、不齐、重叠、出界
 node tools/e2e-buying-ui.mjs     # 代购：逐件的请求单、报价、进度、合箱与运费单（自己起一条模拟链与服务器；要 cast）
-node tools/e2e-world-ui.mjs      # 任何国家的买家：选国家、登记等候、没有链接的请求、到手总价、安卓装 Eravon、五种语言（同上）
-node tools/lang-check.mjs        # 西班牙文、阿拉伯文、法文三份语言包齐不齐
+node tools/e2e-world-ui.mjs      # 任何国家的买家：选国家、登记等候、没有链接的请求、到手总价、安卓装 Eravon、六种语言（同上）
+node tools/lang-check.mjs        # 西班牙文、阿拉伯文、法文、印尼文四份语言包齐不齐
 node tools/e2e-password-ui.mjs   # 用 Eravon 或钱包登录的账号设用户名和密码（自己起服务器，--bin 指给它程序）
 node tools/e2e-promote-ui.mjs    # 帮助推广：绑定收款地址、得到链接、更换与撤回
 node tools/e2e-account-ui.mjs    # 通知（浏览器推送、Telegram）、买家头像、代理令牌（自己起一台样张服务器）

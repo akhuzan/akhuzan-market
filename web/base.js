@@ -44,10 +44,10 @@
   const PAGE = B.page, ROOT = B.root || '';
   /* 两个区：买家区(逛、买、看自己的订单)与卖家区(上架、看店铺的订单与咨询)。一个账号，两组页面，各有各的导航 */
   const ZONE = B.zone === 'seller' ? 'seller' : 'buyer';
-  /* 界面语言：中文、英文，以及买家区另有的西班牙文、阿拉伯文、法文。后三种的文字在各自的语言包里（web/lang/<语言>.js，
+  /* 界面语言：中文、英文，以及买家区另有的西班牙文、阿拉伯文、法文、印尼文。后几种的文字在各自的语言包里（web/lang/<语言>.js，
      在本文件之前载入），没写到的一条用英文。EN：标点与数字照西文排；DL：商品等数据只有中英两份，读哪一份 */
-  const LANG = ['en', 'es', 'ar', 'fr'].find(l => document.documentElement.lang.startsWith(l)) || 'zh';
-  const EN = LANG !== 'zh', DL = EN ? 'en' : 'zh', LOC = { zh: 'zh-Hans', en: 'en', es: 'es', ar: 'ar-u-nu-latn', fr: 'fr' }[LANG];
+  const LANG = ['en', 'es', 'ar', 'fr', 'id'].find(l => document.documentElement.lang.startsWith(l)) || 'zh';
+  const EN = LANG !== 'zh', DL = EN ? 'en' : 'zh', LOC = { zh: 'zh-Hans', en: 'en', es: 'es', ar: 'ar-u-nu-latn', fr: 'fr', id: 'id' }[LANG];
   const PACK = window.AMLANG || {};
   const overlay = (a, b) => { if (!b) return a; const plain = x => x && typeof x === 'object' && !Array.isArray(x), o = Object.assign({}, a); for (const k of Object.keys(b)) o[k] = plain(a[k]) && plain(b[k]) ? overlay(a[k], b[k]) : b[k]; return o; };
   /* 一份文字：{zh, en} 里取一份，再盖上语言包里同名的一节 */
@@ -728,7 +728,7 @@
   function sheetOf(title, body, foot) {
     let left = null;
     const close = () => { const f = left; left = null; if (f) return f(); mask.classList.remove('on'); document.removeEventListener('keydown', esc); setTimeout(() => mask.remove(), 250); };
-    const esc = e => { if (e.key === 'Escape') close(); };
+    const esc = e => { if (e.key === 'Escape' && $$('.mask').at(-1) === mask) close(); };
     const mask = el('div', { class: 'mask', onclick: e => { if (e.target === mask) close(); } },
       el('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true' },
         el('header', {}, el('b', {}, title), el('button', { class: 'x', type: 'button', 'aria-label': S.close, html: ICON.x, onclick: close })),
@@ -858,7 +858,7 @@
       el('div', { class: 'agh' }, avatarOf(agentProfile(ag), 'xl'), el('div', {}, el('b', {}, agentName(ag)), L(ag, 'bio') ? el('small', {}, L(ag, 'bio')) : null), scopeTag(ag)),
       el('div', { class: 'cbox' }, crow(G.platsK, ag.platforms.map(platName).join(S.sep), { mono: false }), crow(G.rule, U.markup(ag), { mono: false, wrap: true }), crow(G.capK, capText(ag), { mono: false }),
         crow(G.proofs, ag.proofs.length ? ag.proofs.map(k => S.src.proof[k]).join(S.sep) : '—', { mono: false }),
-        crow(G.destK, [ag.home === false ? null : G.home].concat(ag.ship ? ag.ship.to.map(ccName) : []).filter(Boolean).join(S.sep), { mono: false, wrap: true }),
+        crow(G.destK, [ag.home === false ? null : G.home, ag.ship ? window.AM.pl.coverText(ag.ship.to) : null].filter(Boolean).join(S.sep), { mono: false, wrap: true }),
         ag.ship ? crow(G.channelsK, ag.ship.channels.map(k => G.ch[k]).join(S.sep), { mono: false }) : null,
         ag.ship && ag.ship.forwarder ? crow(G.forwarderK, L(ag.ship, 'forwarder'), { mono: false }) : null,
         ag.ship ? crow(G.mergeK, ag.ship.merge ? G.yes : G.no, { mono: false }) : null,
@@ -931,7 +931,7 @@
   };
   const countries = () => [...window.AM.pl.known].sort((a, b) => ccName(a).localeCompare(ccName(b), SORT));
   /* 一位代购寄往哪里：一行字 */
-  const shipText = ag => { const to = (ag.ship && ag.ship.to) || []; return to.length ? to.slice(0, 3).map(ccName).join(S.sep) + (to.length > 3 ? S.ag.moreDest(to.length - 3) : '') : S.ag.home; };
+  const shipText = ag => { const to = (ag.ship && ag.ship.to) || []; return to.length ? window.AM.pl.coverText(to, 3) : S.ag.home; };
 
   /* 粘贴进来的常是一段分享文字：取其中第一个 http(s) 链接，写成只含 ASCII 的形式 */
   const findLink = text => { const m = String(text || '').match(/https?:\/\/[^\s"'<>，。、）)】」]+/i); if (!m) return null; try { const u = new URL(m[0]); return /^https?:$/.test(u.protocol) && u.hostname.includes('.') ? u.href : null; } catch (e) { return null; } };

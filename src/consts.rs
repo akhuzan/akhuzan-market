@@ -443,7 +443,7 @@ pub fn place_ok(s: &str) -> bool {
 
 /// The languages the site is written in. The shop side is in the first two; the pages a buyer
 /// reads are in all of them.
-pub const LANGS: [&str; 5] = ["zh", "en", "es", "ar", "fr"];
+pub const LANGS: [&str; 6] = ["zh", "en", "es", "ar", "fr", "id"];
 
 /// One of `LANGS`; the first when none is named.
 pub fn lang_of(s: &str) -> Option<&'static str> {

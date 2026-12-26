@@ -25,16 +25,16 @@ try {
   step('代购：加价写成数字，不写补充说明也能提交；通过后填运费表与禁寄物品');
   await A.go('/seller-agent.html', `!!document.querySelector('#ag-fee')`);
   ok((await A.text('#sagent')).includes('暂无请求'), '还没有请求');
-  await A.ev(`(() => { const b = document.getElementById('sagent'); b.querySelector('input[value=jd]').click(); b.querySelector('input[value=taobao]').click(); document.getElementById('ag-abroad').click(); })()`); await A.pick('#ag-adddest', 'JP', 'US');
+  await A.ev(`(() => { const b = document.getElementById('sagent'); b.querySelector('input[value=jd]').click(); b.querySelector('input[value=taobao]').click(); document.getElementById('ag-abroad').click(); })()`); await A.pick('#ag-dests .adddest', 'JP', 'US');
   await A.press('#sagent .form .btn.primary', '提交声明'); await A.has('#sagent .err.on', '尚未填写加价');
   await A.set({ '#ag-fee': '8', '#ag-min': '20', '#ag-cap': '3000' }); await A.press('#sagent .form .btn.primary', '提交声明');
   await A.has('#sagent', '待审核'); let key = null; for (let i = 0; i < 40 && !key; i++) { key = ((await A.api('GET', '/me')).body.agent || {}).key || null; if (!key) await sleep(250); } env.cli('agent', 'pass', key);
   await A.go('/seller-agent.html', `!!document.querySelector('#ag-rates')`); await A.has('#sagent', '已通过'); ok((await A.ev(`document.getElementById('ag-fee').value + '|' + document.getElementById('ag-min').value`)) === '8|20', '加价读回来');
-  await A.press('#ag-rates .btn', '添加运价'); await A.ev(`document.querySelector('.sheet input[value=JP]').click()`);
+  await A.press('#ag-rates .btn', '添加运价'); await A.pick('#rt-to .adddest', 'JP');
   await A.set({ '#rt-first': '0.5', '#rt-firstp': '12', '#rt-step': '0.5' }); await A.click('#rt-save'); await A.has('.sheet .err.on', '运价不完整');
   await A.shot('a1-rate-sheet'); await A.shot('a1-rate-sheet', 375, 760);
   await A.set({ '#rt-stepp': '4.5', '#rt-vol': '6000', '#rt-d1': '4', '#rt-d2': '7' }); await A.click('#rt-save'); await A.has('#ag-rates', '首重 0.5 kg 12 USDC，续重每 0.5 kg 4.5 USDC');
-  await A.press('#ag-bans .btn', '添加说明'); await A.set({ '#bn-to': 'JP', '#bn-text': '含肉制品的食品\n喷雾与压力罐\n单独的锂电池' }); await A.click('#bn-save'); await A.has('#ag-bans', '喷雾与压力罐');
+  await A.press('#ag-bans .btn', '添加说明'); await A.pick('#bn-to .adddest', 'JP'); await A.set({ '#bn-text': '含肉制品的食品\n喷雾与压力罐\n单独的锂电池' }); await A.click('#bn-save'); await A.has('#ag-bans', '喷雾与压力罐');
   ok((await A.api('GET', '/me')).body.agent.review.result === 'pass', '改这些不用重新审核');
   await A.shot('a2-agent'); await A.shot('a2-agent', 375, 760);
 

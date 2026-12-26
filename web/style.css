@@ -63,9 +63,9 @@ main.wrap{min-height:60vh}
 .brand{display:flex;flex-direction:column;gap:5px;line-height:1;white-space:nowrap;flex:none}
 .brand b{font-family:"PingFang SC","Microsoft YaHei Light","Microsoft YaHei UI Light",var(--font);font-weight:300;font-size:19px;letter-spacing:calc(.3em * var(--cjk));margin-inline-end:-.3em;color:var(--ink2)}
 .brand small{font-size:10.5px;font-weight:600;letter-spacing:calc(.21em * var(--cjk));margin-inline-end:-.21em;color:var(--ink)}
-:is(:lang(en),:lang(es),:lang(fr),:lang(ar)){--cjk:0}
-:is(:lang(en),:lang(es),:lang(fr),:lang(ar)) .brand b{font-family:var(--font);font-size:18px;margin-inline-end:0}
-:is(:lang(en),:lang(es),:lang(fr),:lang(ar)) .brand small{margin-inline-end:0}
+:is(:lang(en),:lang(es),:lang(fr),:lang(id),:lang(ar)){--cjk:0}
+:is(:lang(en),:lang(es),:lang(fr),:lang(id),:lang(ar)) .brand b{font-family:var(--font);font-size:18px;margin-inline-end:0}
+:is(:lang(en),:lang(es),:lang(fr),:lang(id),:lang(ar)) .brand small{margin-inline-end:0}
 .search{flex:1;max-width:620px;position:relative;display:flex;align-items:center}
 .search>svg{position:absolute;inset-inline-start:15px;width:18px;height:18px;color:var(--ink3);pointer-events:none}
 .search input{width:100%;height:44px;border-radius:var(--r-pill);border:1px solid var(--line2);background:color-mix(in srgb,var(--bg2) 80%,transparent);padding-block:0 0;padding-inline:42px 92px;font:inherit;font-size:14.5px;color:var(--ink);outline:none;transition:border-color .15s,background .15s,box-shadow .15s;-webkit-appearance:none}
@@ -119,11 +119,11 @@ main.wrap{min-height:60vh}
   .nav>a.only{width:36px;padding:0}
   .top.work .nav>.btn,.top:not(.work) .sbtn{display:none}
   .search input{padding-inline-end:14px}
-  :is(:lang(en),:lang(es),:lang(fr),:lang(ar)) .top.work .nav>a{padding:0 6px}
-  :is(:lang(en),:lang(es),:lang(fr),:lang(ar)) .top .wrap{gap:10px}
-  :is(:lang(en),:lang(es),:lang(fr),:lang(ar)) .top:not(.work) .nav>a:not(.only){padding:0 7px}
+  :is(:lang(en),:lang(es),:lang(fr),:lang(id),:lang(ar)) .top.work .nav>a{padding:0 6px}
+  :is(:lang(en),:lang(es),:lang(fr),:lang(id),:lang(ar)) .top .wrap{gap:10px}
+  :is(:lang(en),:lang(es),:lang(fr),:lang(id),:lang(ar)) .top:not(.work) .nav>a:not(.only){padding:0 7px}
 }
-@media (max-width:1160px){:is(:lang(en),:lang(es),:lang(fr),:lang(ar)) .top.work .nav>.btn{display:none}}
+@media (max-width:1160px){:is(:lang(en),:lang(es),:lang(fr),:lang(id),:lang(ar)) .top.work .nav>.btn{display:none}}
 /* 再窄些：「我的账户」只留头像，地方让给搜索框；文字仍给读屏 */
 @media (min-width:761px) and (max-width:900px){.acctwrap>.acct>span:last-child{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
 @media (max-width:760px){
@@ -131,7 +131,7 @@ main.wrap{min-height:60vh}
   .top .wrap{gap:10px}
   .brand{gap:4px}
   .brand b{font-size:17px}
-  :is(:lang(en),:lang(es),:lang(fr),:lang(ar)) .brand b{font-size:16px}
+  :is(:lang(en),:lang(es),:lang(fr),:lang(id),:lang(ar)) .brand b{font-size:16px}
   /* 买家区的手机顶栏：站名让位给搜索框，回首页走底栏 */
   .top:not(.work) .brand{display:none}
   .nav>.btn{display:none}
@@ -430,7 +430,7 @@ button.ag:hover,a.ag:hover{box-shadow:var(--shadow);transform:translateY(-2px);b
 /* ---------- 首页 ---------- */
 .cats{display:flex;gap:8px 24px;align-items:flex-start;padding:22px 0 8px;margin-bottom:6px}
 .catlist{display:flex;flex-wrap:wrap;gap:8px;flex:0 1 auto;max-width:calc(100% - 170px)}
-:is(:lang(en),:lang(es),:lang(fr),:lang(ar)) .catlist{max-width:68%}
+:is(:lang(en),:lang(es),:lang(fr),:lang(id),:lang(ar)) .catlist{max-width:68%}
 .cat{display:inline-flex;align-items:center;height:36px;padding:0 17px;border:1px solid var(--line);border-radius:var(--r-pill);font-size:14.5px;color:var(--ink2);background:var(--card);transition:color .15s,border-color .15s,background .15s;white-space:nowrap}
 .cat:hover{color:var(--ink);border-color:var(--line2)}
 .cat.all{margin-inline-start:auto;flex:none;color:var(--on-accent);background:var(--accent);border-color:transparent;font-weight:600}
@@ -663,7 +663,7 @@ body.navstuck .subnav:not(.static){background:var(--bg);backdrop-filter:none;-we
 .sub-block h3{font-size:15px;margin:0 0 10px}
 .tiers{display:flex;flex-direction:column;gap:8px}
 .tier{display:grid;grid-template-columns:72px 1fr;gap:12px;align-items:center}
-:is(:lang(en),:lang(es),:lang(fr),:lang(ar)) .tier{grid-template-columns:96px 1fr}
+:is(:lang(en),:lang(es),:lang(fr),:lang(id),:lang(ar)) .tier{grid-template-columns:96px 1fr}
 .tier .pct{font-weight:700;font-size:14.5px;text-align:end;white-space:nowrap}
 .tier .bar{position:relative;min-height:38px;border-radius:var(--r-m);background:var(--bg2);overflow:hidden;display:flex;align-items:center}
 .tier .bar i{position:absolute;inset-inline-start:0;top:0;bottom:0;background:color-mix(in srgb,var(--accent-line) 22%,transparent);border-radius:var(--r-m);transition:width .9s cubic-bezier(.2,.7,.2,1)}
@@ -834,7 +834,7 @@ span.mini{pointer-events:none}
 .osec.line .k{padding-inline-start:18px;color:var(--ink)}
 .osec.line .orow::before{content:"";position:absolute;inset-inline-start:0;top:10px;width:8px;height:8px;border-radius:50%;background:var(--accent-line)}
 .osec.line .orow:not(:last-child)::after{content:"";position:absolute;inset-inline-start:3.25px;top:21px;bottom:-11px;width:1.5px;background:var(--line2)}
-:is(:lang(en),:lang(es),:lang(fr),:lang(ar)) .orow{grid-template-columns:112px minmax(0,1fr)}
+:is(:lang(en),:lang(es),:lang(fr),:lang(id),:lang(ar)) .orow{grid-template-columns:112px minmax(0,1fr)}
 @media (max-width:640px){.osec{grid-template-columns:minmax(0,1fr);gap:8px;padding:16px 0}.osec h4{line-height:1.4}}
 .docoff .cbox{border:0;padding:0}
 .docoff .cbox .crow{min-height:32px;padding:0}
@@ -1897,5 +1897,23 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 .langoffer .lo{display:flex;align-items:center;gap:8px}
 [dir=rtl] :is(.card h3,.card .t,.agh b,.agh small,.ritem p,.quote h4,.msg .b,.srclink){unicode-bidi:plaintext}
 .reqitem .if{align-items:end}
-#ag-adddest{height:30px}
+.dests .btn.adddest{height:30px}
 @media (max-width:1000px){.langsw summary span{display:none}.langsw summary{padding:0 8px}}
+
+/* ---------- 会话里的翻译 ---------- */
+.trbox{display:flex;flex-direction:column;align-items:flex-start;gap:2px;max-width:100%}
+.trout{padding:8px 14px;border-inline-start:2px solid var(--accent-line);font-size:14.5px;line-height:1.5}
+.trout p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.trout small,.trpart small,.trpre small{display:block;color:var(--ink3);font-size:11.5px;padding:0}
+.trkey{font-size:12.5px;padding:2px 4px}
+.msg .b.two p{margin:0}
+.trpart{margin-top:8px;padding-top:7px;border-top:1px solid color-mix(in srgb,currentColor 16%,transparent);font-size:13px;opacity:.85}
+.trsend{padding:8px 14px 0;display:flex;flex-direction:column;gap:6px;font-size:13px}
+.trpre{padding:8px 12px;border-radius:12px;background:var(--bg2);max-height:120px;overflow:auto}
+.trpre p{margin:2px 0 0;white-space:pre-wrap}
+.trorig{margin:0;padding:12px 14px;border-radius:14px;background:var(--bg2);white-space:pre-wrap;overflow-wrap:anywhere}
+.pmany{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:32px;font-size:13.5px;color:var(--ink2)}
+.gname{border:0;background:none;color:inherit;font:inherit;padding:0}
+.pregs .chip small{margin-inline-start:2px}
+.gchip .gname{width:auto;height:auto;display:inline;color:inherit}
+.gchip .flag{font-size:15px;width:18px}

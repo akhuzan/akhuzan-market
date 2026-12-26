@@ -1,4 +1,4 @@
-"""买家区各页在西班牙文、阿拉伯文、法文里的文字（页面骨架、上手页与常见问题）；没写到的一条用英文。
+"""买家区各页在西班牙文、阿拉伯文、法文、印尼文里的文字（页面骨架、上手页与常见问题）；没写到的一条用英文。
 脚本里的文字在 web/lang/<语言>.js。"""
 
 
@@ -103,5 +103,36 @@ L = {
                  ('Que se passe-t-il si je ne confirme pas ?', 'Après le délai de confirmation, le vendeur peut clore la commande et être payé.'),
                  ('Où l’argent est-il remboursé ?', 'À l’adresse de remboursement indiquée au paiement ou, à défaut, à votre adresse d’acheteur.'),
                  ('Qu’est-ce qui ne peut pas être envoyé ?', 'Chaque agent publie sa liste sous « Articles interdits ». Consultez-la avant de payer.')],
+    },
+    'id': {
+        'html': 'id', 'langL': 'Bahasa', 'search': 'Cari', 'searchL': 'Cari', 'searchB': 'Cari', 'zBuyer': 'Beli', 'zSeller': 'Jual', 'zone': 'Beli dan jual',
+        'acct': 'Akun saya', 'agents': 'Agen', 'goods': 'Barang', 'goodsH': 'Di situs ini', 'allAgents': 'Semua agen ›', 'reqT': 'Permintaan beli', 'cats': 'Kategori', 'start': 'Panduan', 'msgs': 'Pesan', 'orders': 'Pesanan', 'me': 'Saya',
+        'tabs': ('Beranda', 'Kategori', 'Pesan', 'Pesanan', 'Saya'),
+        'desc': 'Beli dari Tiongkok dengan stablecoin. Uang tiap pesanan tetap di kontraknya sendiri sampai barang Anda terima.', 'what': 'Beli dari Tiongkok dengan stablecoin', 'sub': 'Uang Anda terlindungi', 'eco': 'Dari serikat The Akhuzan Covenant Guild',
+        'fcols': _cols('Bantuan', 'Panduan membeli', 'Pertanyaan', 'Beli lewat agen AI', 'Unduh Eravon', 'Aturan (bahasa Inggris)', 'Aturan hakim', 'Biaya', 'Promosi', 'Putusan', 'Ketentuan dan privasi', 'Data terbuka (bahasa Inggris)', 'Daftar yang dihentikan', 'Kode urutan', 'Berkas', 'Kode sumber', 'Ekosistem terbuka Galeed (bahasa Inggris)', 'Pengantar', 'Repositori', 'Hak terdesentralisasi', 'Untuk pengembang'),
+        't_item': 'Barang', 't_shop': 'Toko', 't_paid': 'Hasil pembayaran', 't_proven': 'Buktikan alamat Eravon', 't_signin': 'Masuk', 't_start': 'Panduan', 't_cat': 'Kategori', 't_list': 'Barang', 't_orders': 'Pesanan saya', 't_parcels': 'Paket saya', 't_me': 'Akun saya', 't_msgs': 'Pesan', 't_fees': 'Biaya',
+        'tabB': 'Membeli', 'tabA': 'Agen AI', 'tabQ': 'Pertanyaan', 'startHB': 'Panduan membeli', 'askB': 'Kirim permintaan', 'dlE': 'Unduh Eravon', 'mkToken': 'Token baru', 'useA': 'Pakai agen AI', 'ordB': 'Lihat pesanan', 'copy': 'Salin',
+        'buyer': [('Sebutkan yang Anda mau', 'Pilih negara Anda, lalu tempel tautan barang atau tambah foto. Dengan mengisi harga dan berat, Anda melihat total sampai rumah dari setiap agen. Kirim permintaan ke agen pilihan Anda dan tunggu penawarannya.', 'askbtn'),
+                  ('Siapkan USDC', 'Tarik USDC dari bursa lewat jaringan Base. Jika yang Anda punya USDT di Tron, kirim ke bursa, tukar menjadi USDC, lalu tarik ke Base. Biaya jaringan dibayar dengan ETH, kurang dari satu sen per langkah; jika tidak punya ETH, buka Tukar di dompet Eravon, aktifkan Tanpa gas, dan tukar sedikit USDC.', 'feebtn'),
+                  ('Pasang Eravon', 'Di ponsel Android pasang aplikasi pembeli, di komputer versi desktop; di iPhone pakai agen AI. Buka, buat kode sandi, lalu kirim USDC ke alamat pada Terima.', 'dlbtn'),
+                  ('Bayar', 'Di penawaran atau halaman barang, tekan Bayar di Eravon, periksa ketentuannya, lalu bayar. Uang masuk ke kontrak pesanan Anda. Sebelum penjual membuka pesanan, Anda bisa membatalkan dan uang kembali penuh; jika tidak dibuka tepat waktu, uang juga kembali penuh.', None),
+                  ('Kirim alamat Anda', 'Setelah pesanan dibuka, buka di Eravon dan kirim nama, telepon, dan alamat lewat Pesan. Pertama kali, aktifkan dulu. Barang digital tidak perlu alamat.', None),
+                  ('Konfirmasi terima', 'Konfirmasi setelah barang diterima dengan baik; baru saat itu penjual dibayar. Jika tidak sampai atau ada masalah, minta dana kembali dalam masa konfirmasi.', 'ordbtn')],
+        'agentB': [('Pasang', 'Salin teks ini ke agen AI Anda.', 'deploy'), ('Hubungkan situs', 'Dengan teks di bawah, agen Anda bisa mencari barang dan agen pembelian, mengirim permintaan, dan membaca penawaran. Buat token dengan “Token baru”; bisa dicabut di Saya › Keamanan.', 'mcp'), ('Batasi uangnya', 'Simpan di alamat agen hanya sejumlah satu pesanan, dan pakai dompet Anda sendiri untuk pengembalian dana.', None), ('Setujui pembayaran', 'Agen menunggu izin Anda sebelum membayar, mengonfirmasi terima, atau meminta dana kembali.', None), ('Pindah ke perangkat Anda', 'Pasang Eravon dan ganti kunci; identitas dan catatan Anda tetap ada.', None)],
+        'faqB': [('Saya tidak punya rekening bank atau kartu. Bisa membeli?', 'Bisa. Anda hanya perlu USDC di dompet. Eravon adalah dompet itu: dipasang di ponsel dan tidak meminta bank atau kartu.'),
+                 ('Saya punya USDT di Tron. Bisa dipakai?', 'Tukar dulu. Kirim ke bursa, tukar menjadi USDC, lalu tarik lewat jaringan Base ke alamat Eravon Anda.'),
+                 ('Bagaimana jika barang tidak sampai?', 'Uang Anda tetap di kontrak pesanan. Jika tenggat pengiriman lewat, uang kembali penuh; jika penjual mengaku sudah mengirim padahal belum, minta dana kembali dan hakim yang memutus.'),
+                 ('Saya tidak bisa bahasa Mandarin. Bagaimana mencari barangnya?', 'Tambah foto atau tulis barangnya dalam bahasa Anda. Agen mencarikan dan mengirim penawaran beserta tautan sumbernya.'),
+                 ('Berapa biaya seluruhnya?', 'Harga barang, biaya jasa agen, dan ongkir. Halaman permintaan menampilkan total sampai rumah sebelum dikirim. Biaya jaringan terpisah; di Base kurang dari satu sen per langkah.'),
+                 ('Siapa yang membayar bea masuk?', 'Anda, saat menerima, kecuali penawaran menyebut sudah termasuk.'),
+                 ('Saya mau beberapa barang dalam satu paket.', 'Agen menawar tiap barang, membelinya, dan membawanya ke gudang. Di “Paket saya” Anda mencentang yang dikirim bersama; agen menimbang dan menghitung ongkir dengan tarif yang disepakati. Harga barang dan ongkir baru dibayarkan kepadanya setelah Anda menerima.'),
+                 ('Bagaimana jika paket hilang atau ditahan bea cukai?', 'Minta pengembalian dana untuk barang dan ongkir dalam masa konfirmasi; dananya kembali penuh.'),
+                 ('Di mana saya menulis alamat?', 'Di Eravon, lewat pesan pesanan setelah pesanan dibuka. Pesan terenkripsi: hanya penjual dan hakim pesanan itu yang bisa membacanya. Jangan tulis alamat di situs ini.'),
+                 ('Bisakah membatalkan setelah membayar?', 'Bisa, kapan saja sebelum penjual membuka pesanan. Uang kembali penuh; Anda hanya membayar biaya jaringan.'),
+                 ('Penjual tidak membuka pesanan.', 'Lihat di Pesanan saya apakah penjual sudah diberi tahu. Jika belum, pilih Tempel tanda terima dan tempel tanda terima dari pesanan di Eravon. Jika tenggat pembukaan lewat, uang Anda kembali.'),
+                 ('Barang yang datang bermasalah.', 'Minta dana kembali dalam masa konfirmasi. Hakim memutus menurut tingkat pengembalian dana pesanan itu. Penjual juga bisa menawarkan damai.'),
+                 ('Bagaimana jika saya tidak konfirmasi?', 'Setelah masa konfirmasi lewat, penjual bisa menutup pesanan dan menerima uangnya.'),
+                 ('Dana kembali ke mana?', 'Ke alamat pengembalian yang Anda isi saat membayar, atau ke alamat pembeli Anda jika dikosongkan.'),
+                 ('Apa yang tidak boleh dikirim?', 'Setiap agen memuat daftarnya di “Barang terlarang”. Periksa sebelum membayar.')],
     },
 }

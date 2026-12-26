@@ -514,7 +514,7 @@ async fn choose(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody
     status(State(app), auth).await
 }
 
-pub const LANG_FORM: &str = "lang is zh, en, es, ar or fr";
+pub const LANG_FORM: &str = "lang is zh, en, es, ar, fr or id";
 
 fn lang_of(s: &str) -> ApiResult<&'static str> {
     crate::consts::lang_of(s).ok_or_else(|| ApiError::form(LANG_FORM))
