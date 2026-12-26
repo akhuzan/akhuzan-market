@@ -135,7 +135,7 @@ def assurance(src):
     return 'recorded' if 'record' in src[3] else 'sourced'
 
 TIERS_GOODS = [(0, '照商品说明交付', 'Delivered as described'), (30, '轻微瑕疵，不影响使用', 'Minor flaw that does not affect use'),
-               (60, '与说明不符，影响使用', 'Differs from the description and affects use'), (100, '未交付，或货不对板', 'Not delivered, or not the item described')]
+               (60, '与说明不符，影响使用', 'Differs from the description and affects use'), (100, '未交付，或商品与描述不符', 'Not delivered, or not the item described')]
 TIERS_FOOD = [(0, '照商品说明交付', 'Delivered as described'), (50, '包装破损或临近保质期', 'Damaged packaging, or close to expiry'), (100, '未交付，或变质', 'Not delivered, or spoiled')]
 TIERS_SERVICE = [(0, '照本期验收标准交付', 'Delivered to this phase’s acceptance criteria'), (50, '本期交付部分达标', 'This phase partly meets the criteria'),
                  (100, '本期未交付', 'This phase not delivered')]

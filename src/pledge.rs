@@ -279,7 +279,7 @@ fn shop_lines(s: &shop::Terms, physical: bool, zh: bool, out: &mut Vec<(&'static
             },
         ));
         out.push((
-            t("货不对板", "Goods not as described"),
+            t("商品与描述不符", "Goods not as described"),
             if zh {
                 format!("买家寄回后退款，寄回运费由{}承担。", who(&s.fault))
             } else {
@@ -495,7 +495,7 @@ mod tests {
         let b = block("category apparel/shoes\nship-from CN-GD\nserves JP KR\npostage 6\nelsewhere ask\nduty buyer");
         assert_eq!(
             text(&b, &said(), true),
-            "【公开条款】\n寄送：从广东寄往日本、韩国，运费 6 USDC 已含在价格内。其他地区先询价。\n进口关税：寄往境外的，由买家承担。\n无理由退货：签收后 7 天内，寄回运费由买家承担。\n货不对板：买家寄回后退款，寄回运费由卖家承担。\n免寄回：价格低于 20 USDC 的商品。\n退货地址：在案内消息中提供。\n其他条款：保修一年。凭订单号联系。"
+            "【公开条款】\n寄送：从广东寄往日本、韩国，运费 6 USDC 已含在价格内。其他地区先询价。\n进口关税：寄往境外的，由买家承担。\n无理由退货：签收后 7 天内，寄回运费由买家承担。\n商品与描述不符：买家寄回后退款，寄回运费由卖家承担。\n免寄回：价格低于 20 USDC 的商品。\n退货地址：在案内消息中提供。\n其他条款：保修一年。凭订单号联系。"
         );
         assert!(text(&b, &said(), false).starts_with(
             "[Public terms]\nShipping: from Guangdong to Japan, South Korea, freight of 6 USDC included in the price. Ask first for other places.\nImport duties: "
