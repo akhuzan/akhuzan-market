@@ -652,7 +652,7 @@ services    服务       Services                 dev 开发 Development · desi
 
 ### 核对
 
-AI 代理可以用 `akhuzan-market mcp --site <站点>` 的 `verify_item` 做同样的逐项核对。它拿来比对的合约地址、USDC 与链节点都是程序自带的（节点可用 `--rpc <链号>=<网址>` 换成自己的），没有一样取自被核对的站点。
+AI 代理可以用 `akhuzan-market mcp --site <站点>` 的 `verify_item` 做同样的逐项核对。它拿来比对的合约地址、USDC 与链节点都是程序自带的（节点可用 `--rpc <链号>=<网址>` 换成自己的），没有一样取自被核对的站点。每一项答 `ok`、`mismatch`（读懂了而不同）或 `unreadable`（没能核对，不算通过）。标记块里有程序不认识的行或写法、而比对又对不上时，答 `unreadable` 并附 `note`：程序可能比站旧，更新后再核。
 
 `akhuzan-market verify --catalog <文件或网址>`：照目录里写的各链链头块，从链上重新推导一遍（审核结论与评价取自同站的 `reviews.json` 与目录本身所载），与所给的目录逐字节比对，并逐张下载图片核对 SHA-256。
 
