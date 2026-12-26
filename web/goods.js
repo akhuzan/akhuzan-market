@@ -13,7 +13,7 @@
     duty: { buyer: 'Paid by the buyer', paid: 'Included in the price' }, dutyT: 'Import duties', dutyShort: 'duties paid by you', dutyIn: 'duties included', far: (p, km, d, c) => `${p} is about ${km} km away. Suggested: ${d} days to deliver, ${c} to confirm.`, farAny: (d, c) => `For places anywhere, suggested: ${d} days to deliver, ${c} to confirm.`, farUse: 'Use these', free: 'Free shipping', incl: v => `Includes ${v} USDC freight`, ships: 'Ships to', pickPlace: 'Choose where to ship', pickOpt: 'Choose a variant', notThere: 'Not shipped there', askFirst: 'Ask for a price first', askThere: 'Ask about shipping there', from: 'from', choose: 'Choose variant',
     t: 'Shop terms', tSet: 'Set shop terms', tEdit: 'Edit', tNone: 'No shop terms yet.', tHint: 'Added to the terms of every item you publish. A change applies to items published afterwards.', tInto: 'Added to this item’s terms',
     days: 'Returns without a reason', daysU: 'days', days0: '0 for none', wFreight: 'Return freight, no reason', wFault: 'Return freight, not as described', who: { buyer: 'Buyer pays', seller: 'Seller pays' }, keep: 'No need to send back below', keepPh: 'Optional', words: 'Other terms', wordsPh: 'Warranty, invoices, what cannot be returned', tClear: 'Remove shop terms',
-    note: 'Delivery terms', pub: 'Public terms', pubHint: 'Made from what you have declared in public. They go into the delivery note, are imported into Eravon with the package, and are written on chain when you publish.', pubWait: 'Shown once you have signed in and filled in the form.', pubNone: 'Nothing declared yet.', full: 'Read in full', eDays: 'Days are 0 to 90.', eKeep: 'Enter an amount in USDC with at most two decimals.',
+    note: 'Delivery notes', pub: 'Public terms', pubHint: 'Made from what you have declared in public. They go into the delivery note, are imported into Eravon with the package, and are written on chain when you publish.', pubWait: 'Shown once you have signed in and filled in the form.', pubNone: 'Nothing declared yet.', full: 'Read in full', eDays: 'Days are 0 to 90.', eKeep: 'Enter an amount in USDC with at most two decimals.',
     
     dT: 'What the buyer receives', dWhat: 'Contents', dWhatPh: '120-page e-book, 3 brush packs', dForm: 'Format', dFormPh: 'PDF, ZIP', dLic: 'Licence', dLicPh: 'Personal use. No resale.', eWhat: 'Describe what the buyer receives.', hour: 'hours', dayU: 'days', minute: 'min', fast: 'Rehearsal: all windows in minutes',
     kindT: 'Type', phys: 'Physical goods', dig: 'Digital goods', physS: 'Shipped to the buyer', digS: 'Sent in Eravon messages',
@@ -26,7 +26,7 @@
     duty: { buyer: '买家自付', paid: '已含在价格内' }, dutyT: '进口关税', dutyShort: '关税自付', dutyIn: '已含关税', far: (p, km, d, c) => `距${p}约 ${km} 公里，建议交付 ${d} 天、确认 ${c} 天。`, farAny: (d, c) => `寄往其余所有地区，建议交付 ${d} 天、确认 ${c} 天。`, farUse: '采用建议', free: '包邮', incl: v => `含运费 ${v} USDC`, ships: '寄往', pickPlace: '选择收货地', pickOpt: '选择规格', notThere: '暂不寄往该地', askFirst: '需先询价', askThere: '询问能否寄送', from: '起', choose: '选择规格',
     t: '店铺条款', tSet: '填写店铺条款', tEdit: '修改', tNone: '尚未填写店铺条款。', tHint: '写入此后发布的每件商品的条款；修改后，只对之后发布的商品生效。', tInto: '写入本商品的条款',
     days: '无理由退货', daysU: '天', days0: '0 为不接受', wFreight: '无理由退货的寄回运费', wFault: '商品与描述不符的寄回运费', who: { buyer: '买家承担', seller: '卖家承担' }, keep: '低于此价格不用寄回', keepPh: '选填', words: '其他条款', wordsPh: '保修、发票、不能退的情况', tClear: '删除店铺条款',
-    note: '交付条款', pub: '公开条款', pubHint: '由你公开声明的条款自动生成，写在交付说明的开头，随商品包导入 Eravon，发布时上链。', pubWait: '登录并填好各项后显示。', pubNone: '尚未声明任何条款。', full: '查看全文', eDays: '天数为 0 至 90。', eKeep: '请填写 USDC 金额，最多两位小数。',
+    note: '交付说明', pub: '公开条款', pubHint: '由你公开声明的条款自动生成，写在交付说明的开头，随商品包导入 Eravon，发布时上链。', pubWait: '登录并填好各项后显示。', pubNone: '尚未声明任何条款。', full: '查看全文', eDays: '天数为 0 至 90。', eKeep: '请填写 USDC 金额，最多两位小数。',
     
     dT: '交付内容', dWhat: '内容', dWhatPh: '120 页电子书，附 3 组笔刷', dForm: '格式', dFormPh: 'PDF、ZIP', dLic: '授权范围', dLicPh: '个人使用，不得转售', eWhat: '请写明买家会收到什么。', hour: '小时', dayU: '天', minute: '分钟', fast: '演练：三个期限都按分钟计',
     kindT: '类型', phys: '实物', dig: '数字商品', physS: '寄送给买家', digS: '在 Eravon 消息中交付',
@@ -239,7 +239,7 @@
   const goodsOf = (name, description) => name + '\n\n' + (/```akhuzan\.market\/1\n[\s\S]*?\n```/.exec(description) || [''])[0];
   /* 原先发布时用的是哪一种语言的条款；没有条款的照这一页的 */
   const lawLang = text => Object.keys(NOTE).find(k => [NOTE[k].head, NOTE[k].own, ...OLD[k]].some(x => (text || '').includes(x))) || A.DL;
-  const noLead = text => (text || '').replace(/^[^\n]*内交付 · 交付后 [^\n]*内确认(\n\n|$)/, '');
+  const noLead = text => (text || '').replace(/^(?:[^\n]*内交付 · 交付后 [^\n]*内确认|Delivery within [^\n]* · confirmation within [^\n]* of delivery)(\n\n|$)/, '');
   /* 链上交付说明里卖家自己写的那一段：去掉 Eravon 写在开头的期限与公开条款 */
   function ownNote(text) {
     const s = noLead(text), at = (x, h) => x.startsWith(h) ? 0 : (i => i < 0 ? -1 : i + 1)(x.indexOf('\n' + h));
@@ -247,6 +247,26 @@
     if (Object.values(NOTE).some(n => at(s, n.head) >= 0)) return '';
     let o = s; for (const [h] of Object.values(OLD)) { const i = o.lastIndexOf(h); if (i === 0 || (i > 0 && o[i - 1] === '\n')) o = o.slice(0, i); }
     return o.split('\n').filter(l => !Object.values(OLD).some(x => x.includes(l))).join('\n').trim();
+  }
+  /* 交付说明拆成三段：开头的期限一行、公开条款逐条、卖家的补充。从前的写法也认得 */
+  function splitNote(text) {
+    const s = text || '', rest = noLead(s), own = ownNote(s), k = Object.keys(NOTE).find(x => rest.startsWith(NOTE[x].head + '\n')) || null;
+    const lead = s.length > rest.length ? s.slice(0, s.length - rest.length).trim() : '';
+    let body = ''; if (k) { const i = rest.indexOf('\n' + NOTE[k].own + '\n'); body = rest.slice(NOTE[k].head.length + 1, i < 0 ? undefined : i); }
+    else for (const [h, ...d] of Object.values(OLD)) { const i = rest.indexOf(h + '\n'); if (i >= 0) body = rest.split('\n').filter(l => d.includes(l)).concat(rest.slice(i + h.length + 1).split('\n')).join('\n'); }
+    return { lead, own, rows: body.split('\n').filter(l => l.trim()).map(l => { const m = /^([^：:。]{1,40})(：|: )(.+)$/.exec(l); return m ? [m[1], m[3]] : ['', l]; }) };
+  }
+  /* 一条上架记录的三份原文，向本站要；摘要在这台设备上重算，所以不必相信本站 */
+  const textsP = new Map();
+  const textsOf = l => { const k = l.chain + ':' + l.termsHash; if (!textsP.has(k)) { const p = A.api('GET', `/texts?chain=${l.chain}&terms=${l.termsHash}`); p.catch(() => textsP.delete(k)); textsP.set(k, p); } return textsP.get(k); };
+  function openRaw(l, k, sha) {
+    const R = S.raw, pre = el('pre', { class: 'code rawtext', tabindex: '0' }), st = el('p', { class: 'rawstate', role: 'status' }, R.running), copy = el('button', { type: 'button', class: 'btn primary copy', disabled: true, onclick: e => A.copyText(pre.textContent, e.currentTarget, pre) }, R.copy);
+    sheetOf(R.t[k], el('div', { class: 'rawdoc' }, el('p', {}, R.what[k]), el('div', { class: 'cbox' }, A.crow('SHA-256', sha, { copy: sha })), st, pre), copy).mask.classList.add('wide');
+    textsOf(l).then(async t => {
+      const x = t[k]; if (x == null) { st.textContent = R.none; pre.remove(); copy.remove(); return; }
+      pre.textContent = x; copy.disabled = false; const ok = '0x' + hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(x))) === sha.toLowerCase();
+      st.classList.add(ok ? 'ok' : 'bad'); st.replaceChildren(icon(ok ? 'check' : 'x', 14), ok ? R.same : R.diff);
+    }, () => { st.textContent = S.netErr; });
   }
   /* 商品的寄送与关税两行照标记块写，改运费时跟着变，不算改了内容（与服务器的审核同一规矩） */
   const plainNote = text => noLead(text).split('\n').filter(l => !/^(寄送：|进口关税：|Shipping: |Import duties: )/.test(l)).join('\n').trim();
@@ -414,5 +434,5 @@
   /* 一份草稿的第一行：名称、规格、含运费 */
   const partTitle = (title, values, postage) => title + (values.length ? ' · ' + values.join(' / ') : '') + (postage !== '0' ? (EN ? ` · incl. freight ${postage} USDC` : ` · 含运费 ${postage} USDC`) : '');
 
-  A.gd = { T, reach, spanAt, nearBy, nearNote, landOf, centersP, windowFor, publicTerms, noteOf, goodsOf, plainNote, pubBox, lap, UNIT, unitOf, unitWord, MONEY, units, usdc, plus, EVERY, placeWord, placesWord, fit, placeList, freightEditor, variantEditor, digitalFields, lawLang, termsSheet, termsBox, ownNote, partsOf, optOf, chooser, freightRows, needsPlace, bundles, updates, partTitle };
+  A.gd = { T, reach, spanAt, nearBy, nearNote, landOf, centersP, windowFor, publicTerms, noteOf, goodsOf, plainNote, pubBox, splitNote, textsOf, openRaw, lap, UNIT, unitOf, unitWord, MONEY, units, usdc, plus, EVERY, placeWord, placesWord, fit, placeList, freightEditor, variantEditor, digitalFields, lawLang, termsSheet, termsBox, ownNote, partsOf, optOf, chooser, freightRows, needsPlace, bundles, updates, partTitle };
 })();

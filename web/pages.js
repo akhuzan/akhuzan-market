@@ -337,8 +337,8 @@
       it.reviews.length ? el('a', { class: 'tag link', href: '#reviews' }, S.reviewsN(it.reviews.length)) : null);
 
     const how = it.delivery === 'digital' ? S.digital : [S.physical, it.source ? S.ag.sc.home : it.shipFrom ? S.fromCity(A.placeName(it.shipFrom)) : null].filter(Boolean).join(S.sep);
-    /* 交付说明在第一屏给一段，全文在下面的「交付」一节 */
-    const noteText = isStaged ? '' : ph0.delivery.onBoard ? ((lp(0) && lp(0).delivery) || ph0.delivery.text || '') : '';
+    /* 第一屏摘录卖家自己写的补充说明；整份交付说明在下面的「交付」一节 */
+    const noteText = isStaged || !ph0.delivery.onBoard ? '' : A.gd.splitNote((lp(0) && lp(0).delivery) || ph0.delivery.text).own;
     const info = el('div', { class: 'info' },
       el('h1', {}, L(it, 'title')),
       el('div', { class: 'price', id: 'ipr' }),
@@ -366,18 +366,24 @@
         el('div', {}, el('dt', {}, S.settle), el('dd', { class: 'settle' })),
         el('div', {}, el('dt', {}, S.depK), el('dd', { class: 'dep' }))),
       sameTiers(it) ? el('div', { class: 'first' }, el('h3', {}, S.tiers), tiersView(ph0, lp(0))) : null,
-      noteText ? el('div', { class: 'first' }, el('h3', {}, S.deliveryT), el('p', { class: 'excerpt' }, noteText), el('a', { class: 'more', href: '#delivery' }, S.fullText, icon('right', 14))) : null,
+      noteText ? el('div', { class: 'first' }, el('h3', {}, S.ownT), el('p', { class: 'excerpt' }, noteText), el('a', { class: 'more', href: '#delivery' }, S.fullText, icon('right', 14))) : null,
       el('a', { class: 'more', href: '#terms' }, S.viewTerms, icon('right', 14)),
       el('div', { class: 'seller' }, el('a', { class: 'sl', href: 'shop.html?s=' + s.address }, avatarOf(sp), el('div', { class: 'meta' }, el('b', {}, sp.nickname), el('div', {}, [sp.city, S.completedV(s.completed), S.disputes(s.disputes.length)].filter(Boolean).join(' · ')))),
         askBtn('btn sm'), el('a', { class: 'go', href: 'shop.html?s=' + s.address }, S.enter, icon('right', 14))),
       el('button', { type: 'button', class: 'reportlink', onclick: () => A.openReport('item', it.id) }, icon('flag', 13), S.report));
 
     /* 商品说明与交付说明：Eravon 商品的两段正文，各自全文上板或只上摘要 */
-    const docHead = (t, d) => el('div', { class: 'dochead' }, el('h3', {}, t), d && d.onBoard ? el('span', { class: 'tag ok' }, icon('check', 12), el('span', {}, S.onBoard)) : null);
+    /* 每一份的标题旁都能打开算摘要的那份原文。选了别的规格或网络，看的就是那一条上架记录的 */
+    const shaOf = (l, k, p) => k === 'terms' ? l.termsHash : l.docs ? l.docs[k] : k === 'goods' ? it.docs.goods.sha256 : p.delivery.sha256;
+    const rawKey = (k, get) => el('button', { type: 'button', class: 'linkbtn rawkey', 'data-raw': k, onclick: () => { const [l, p] = get(); A.gd.openRaw(l, k, shaOf(l, k, p)); } }, S.raw.k);
+    const docHead = (t, d, key) => el('div', { class: 'dochead' }, el('h3', {}, t), d && d.onBoard ? el('span', { class: 'tag ok' }, icon('check', 12), el('span', {}, S.onBoard)) : null, key);
+    /* 交付说明分三段：期限、公开条款、补充说明 */
+    /* 期限一行 Eravon 只写中文；别的语言的页面用本页的说法写同样的两个期限 */
+    const noteView = (text, q = ph0) => { const n = A.gd.splitNote(text), part = (h, ...x) => el('section', {}, el('h4', {}, h), ...x); return el('div', { class: 'notedoc' }, n.lead ? part(S.leadT, el('p', {}, LANG === 'zh' ? n.lead : `${S.deliver}: ${S.deliverV(dur(q.deliveryWindow))} · ${S.confirm}: ${S.confirmV(dur(q.confirmWindow))}`)) : null, n.rows.length ? part(S.pubT, el('dl', {}, n.rows.map(([k, v]) => el('div', {}, k ? el('dt', {}, k) : null, el('dd', {}, v))))) : null, n.own ? part(S.ownT, el('p', { class: 'own' }, n.own)) : null); };
     const hashOnly = d => el('div', { class: 'docoff' }, el('span', {}, S.hashOnly), el('div', { class: 'cbox' }, crow('SHA-256', d.sha256, { copy: d.sha256, full: 'SHA-256 ' + d.sha256 })));
-    const deliveryOf = (p, k) => p.delivery.onBoard ? ((lp(k) && lp(k).delivery) || p.delivery.text ? el('div', { class: 'desc' }, (lp(k) && lp(k).delivery) || p.delivery.text) : null) : hashOnly(p.delivery);
+    const deliveryOf = (p, k) => p.delivery.onBoard ? ((lp(k) && lp(k).delivery) || p.delivery.text ? noteView((lp(k) && lp(k).delivery) || p.delivery.text, p) : null) : hashOnly(p.delivery);
     const phases = isStaged ? el('ol', { class: 'phlist' }, it.phases.map((p, k) => el('li', {},
-      el('div', { class: 'ph-h' }, el('span', { class: 'n' }, S.phaseN(p.stage)), el('b', {}, (lp(k) && lp(k).title) || p.title), el('span', { class: 'ph-m' }, `${num(p.price)} USDC · ${dur(p.deliveryWindow)}`)),
+      el('div', { class: 'ph-h' }, el('span', { class: 'n' }, S.phaseN(p.stage)), el('b', {}, (lp(k) && lp(k).title) || p.title), el('span', { class: 'ph-m' }, `${num(p.price)} USDC · ${dur(p.deliveryWindow)}`), rawKey('delivery', () => [p.listings.find(l => l.chain === Lg.chain) || p.listings[0], p])),
       k ? el('p', { class: 'hint' }, S.phaseOpen(A.durUp(p.openWindow))) : null, deliveryOf(p, k)))) : null;
     const photos = A.PHOTOS[it.id] || [];
     const SECS = [['detail', S.detail], ['delivery', S.delivery], ['terms', S.terms], ['reviews', S.reviews], ['chain', S.chain]];
@@ -387,13 +393,13 @@
     const lower = el('div', { class: 'lower' },
       el('nav', { class: 'subnav' }, el('div', { class: 'in' }, SECS.map(([id, t]) => el('a', { href: '#' + id, 'data-id': id }, t)))),
       sec('detail', S.detail,
-        docHead(S.descT, it.docs.goods),
+        docHead(S.descT, it.docs.goods, rawKey('goods', () => [Lg, ph0])),
         el('div', { class: 'desc' }, L(it, 'description')),
         el('div', { class: 'detail-imgs' }, it.images.map(im => el('img', { src: img(im, 960), alt: '', loading: 'lazy', width: im.w, height: im.h })))),
       sec('delivery', S.delivery,
         el('div', { class: 'box' }, isStaged ? null : R(S.deliver, S.deliverV(dur(ph0.deliveryWindow))), R(S.confirm, S.confirmV(dur(ph0.confirmWindow))), R(S.openK, S.openV(dur(ph0.openWindow)) + (ph0.buyerMayOpen ? S.sep + S.buyerOpen : '')), R(S.howK, how), A.needsAddr(it) ? R(S.addrK, S.addrV) : null,
-          ...A.gd.freightRows(it).list.map(([p, f]) => R(`${A.gd.T.ships} ${p}`, f)), A.gd.freightRows(it).other ? R(A.gd.T.other, A.gd.freightRows(it).other) : null, it.duty ? R(A.gd.T.dutyT, A.gd.T.duty[it.duty]) : null),
-        el('div', { class: 'sub-block' }, docHead(S.deliveryT, isStaged ? null : ph0.delivery), isStaged ? phases : deliveryOf(ph0, 0))),
+          ...(!isStaged && A.gd.splitNote(ph0.delivery.text).rows.length ? [] : [...A.gd.freightRows(it).list.map(([p, f]) => R(`${A.gd.T.ships} ${p}`, f)), A.gd.freightRows(it).other ? R(A.gd.T.other, A.gd.freightRows(it).other) : null, it.duty ? R(A.gd.T.dutyT, A.gd.T.duty[it.duty]) : null])),
+        el('div', { class: 'sub-block' }, docHead(S.deliveryT, isStaged ? null : ph0.delivery, isStaged ? null : rawKey('delivery', () => [Lg, ph0])), el('div', { id: 'notehost' }, isStaged ? phases : deliveryOf(ph0, 0)))),
       sec('terms', S.terms,
         el('div', { class: 'box' }, R(S.price, `${num(it.price)}${it.priceTo && it.priceTo !== it.price ? '–' + num(it.priceTo) : ''} USDC`), isStaged ? R(S.phaseT, S.phases(it.phases.length)) : null),
         sameTiers(it) ? null
@@ -412,10 +418,8 @@
           crow(S.block, '#' + num(Lg.block), { link: X('block', Lg.block) }),
           crow(S.postedAt, fmtTime(Lg.postedAt), { mono: false }),
           crow(S.expiry, fmtTime(Lg.expiry), { mono: false }),
-          crow(S.termsHash, Lg.termsHash, { copy: Lg.termsHash }),
-          crow(S.listingHash, Lg.hash, { copy: Lg.hash }),
-          crow(S.descSha, it.docs.goods.sha256, { copy: it.docs.goods.sha256 }),
-          crow(S.deliverySha, ph0.delivery.sha256, { copy: ph0.delivery.sha256 })),
+          ...['terms', 'goods', 'delivery'].map(k => { const h = shaOf(Lg, k, ph0); return crow({ terms: S.termsSha, goods: S.descSha, delivery: S.deliverySha }[k], h, { copy: h, view: { k, go: () => A.gd.openRaw(Lg, k, h) } }); }),
+          crow(S.listingHash, Lg.hash, { copy: Lg.hash })),
         el('div', { class: 'cgroup' }, el('h3', {}, S.g_seller),
           crow(S.sellerKey, it.seller, { copy: it.seller, link: X('address', it.seller) }),
           sp.hasAccount ? crow(S.shopAcct, s.account, { copy: s.account }) : null,
@@ -473,6 +477,13 @@
         (why => why == null ? null : brow(S.ru.stdK, why.length ? why.join(S.sep) : S.ru.pass, why.length ? 'warn two' : 'two'))(A.sellerShort(it.seller)),
         el('div', { class: 'bacts' }, askBtn('btn sm'), el('a', { class: 'btn sm', href: 'shop.html?s=' + s.address }, S.enter)));
     };
+    /* 各种规格、各档运费的交付说明不同：选到哪一份，就写哪一份的 */
+    let noteSha = ph0.delivery.sha256;
+    const paintNote = () => {
+      const l = Lg, h = shaOf(l, 'delivery', ph0); if (isStaged || !ph0.delivery.onBoard || h === noteSha) return; noteSha = h;
+      const put = t => { if (noteSha === h && t) $('#notehost', lower).replaceChildren(noteView(t)); };
+      if (h === ph0.delivery.sha256) return put(ph0.delivery.text); A.gd.textsOf(l).then(t => put(t.delivery), () => { noteSha = ''; });
+    };
     const setNet = id => {
       Lg = listingFor(id); setPP(); drawSide(); drawQty(); drawFee();
       $('#ipr', info).replaceWith(Object.assign(priceEl(), { id: 'ipr' }));
@@ -484,7 +495,7 @@
       $('#dephint', info).hidden = full || shut || !!V.need || V.refused || depOf(Lg) !== false;
       dep.textContent = ok == null ? '—' : ok ? S.depEnough : S.depLack; dep.classList.toggle('warn', ok === false);
       $('.payslot', info).replaceWith(el('span', { class: 'payslot' }, payBtn()));
-      $('.chainbody', lower).replaceChildren(chainBody());
+      $('.chainbody', lower).replaceChildren(chainBody()); paintNote();
       verifyOut.hidden = true;
       const bb = $('#buybar'); if (bb) bb.replaceChildren(...[favBtn(), askBtn('pk lg icon-only'), isIOS || !canPay() ? null : A.promptKey(buyPrompt, true), payBtn()].filter(Boolean));
     };

@@ -68,7 +68,10 @@
       samplePay: '样张数据 · 付款链接不可用', sampleVerify: '样张数据 · 链上无对应记录', payStage: n => `在 Eravon 中支付第 ${n} 期`, firstStage: p => `首期 ${p} USDC`,
       pay: '在 Eravon 中付款', payAgent: '用 AI 代理付款', payQr: '扫码付款', payQrT: '用手机上的 Eravon 扫码', reviewed: '已审核',
       deliver: '交付期限', deliverV: t => `判官接案后 ${t}内`, confirm: '确认期限', confirmV: t => `交付后 ${t}内`, shipFrom: '发货地', limitK: '限单', limitV: (m, l) => `共 ${m} 单 · 余 ${l} 单`,
-      viewTerms: '查看条款', detail: '详情', delivery: '交付', descT: '商品说明', deliveryT: '交付说明', onBoard: '全文已上链', hashOnly: '仅摘要上链 · 正文由卖家另行提供', descSha: '商品说明 SHA-256', deliverySha: '交付说明 SHA-256', terms: '条款', tiers: '退款档位', refundPct: p => `退 ${p}%`, phaseT: '分期', phaseN: i => `第 ${i} 期`,
+      viewTerms: '查看条款', detail: '详情', delivery: '交付', descT: '商品说明', deliveryT: '交付说明', onBoard: '全文已上链', hashOnly: '仅摘要上链 · 正文由卖家另行提供', descSha: '商品说明全文（含图片）SHA‑256', deliverySha: '交付说明全文 SHA-256', termsSha: '条款全文 SHA-256', pubT: '公开条款', ownT: '补充说明', leadT: '期限',
+      raw: { k: '查看原文', copy: '复制原文', same: '已在本机重算，与摘要相符', diff: '与摘要不符', running: '正在重算', none: '卖家只把摘要上链，原文另行提供。',
+        t: { goods: '商品说明原文', delivery: '交付说明原文', terms: '条款原文' },
+        what: { goods: '商品名、正文、供网站识别的标记，以及每张图片的 SHA-256。换一张图，摘要就变。', delivery: '交付与确认期限、公开条款、卖家的补充说明，三段合在一起。', terms: '商品说明与交付说明全文，加上价格、各项期限、退款档位、判官与收款地址。买家付款认的是这一份，Eravon 中称为条款哈希。' } }, terms: '条款', tiers: '退款档位', refundPct: p => `退 ${p}%`, phaseT: '分期', phaseN: i => `第 ${i} 期`,
       enter: '进入店铺', completedV: n => `已完成 ${n} 单`, ask: '咨询', askOff: '该店铺未开通咨询',
       disputesT: '争议', reviews: '评价', reviewsN: n => `评价 ${n}`, buyerOk: '订单买家', order: '订单',
       noReviews: '暂无评价', chain: '链上记录', boardTx: '公告板交易', termsHash: '条款哈希', listingHash: '上架文档哈希', sellerKey: '卖家地址', catalog: '目录数据', expiry: '链接有效至',
@@ -279,7 +282,7 @@
       rcR: c => `约法 ${c} 所列品类`,
       /* 上架 */
       badImg: '无法读取该图片。请换一张图片。', remove: '移除', rmTier: '删除', optional: '（选填）', inDays: '（天）', tierWhen: '适用情形', tierPct: '退款比例', cover: '封面', uploading: '正在上传图片', uploadErr: '图片上传失败。请重试。',
-      phaseWhat: '本期名称', phaseAmt: '金额', phaseDays: '交付期限', phaseNote: '本期交付说明', dayU: '天',
+      phaseWhat: '本期名称', phaseAmt: '金额', phaseDays: '交付期限', phaseNote: '本期补充说明', dayU: '天',
       defTiers: [[0, '照商品说明交付'], [30, '轻微瑕疵，不影响使用'], [100, '未交付或商品与描述不符']],
       eName: '名称为空。请填写商品名称。', eImg: '尚未添加图片。请至少添加 1 张。', ePrice: '价格无效。请填写大于 0 的价格。', ePricePh: '分期金额无效。请为每期填写大于 0 的金额。', eNet: '尚未选择网络。请至少选择 1 个。',
       eDd: '交付期限无效。请填写至少 1 天。', eCd: '确认期限无效。请填写至少 1 天。', eT2: '退款档位不足。请至少设置 2 档。', eT: '退款档位不完整。请为每档填写 0 至 100 的比例与适用情形。', eTdup: '退款比例重复。请为每档设置不同的比例。', eTends: '退款档位须从 0% 起、到 100% 止。请补上这两档。', ePh: '分期信息不完整。请为每期填写名称、金额与期限。',
@@ -305,7 +308,10 @@
       samplePay: 'Sample data · payment link unavailable', sampleVerify: 'Sample data · not on chain', payStage: n => `Pay phase ${n} in Eravon`, firstStage: p => `${p} USDC for phase 1`,
       pay: 'Pay in Eravon', payAgent: 'Pay with AI agent', payQr: 'Scan to pay', payQrT: 'Scan with Eravon on your phone', reviewed: 'Reviewed',
       deliver: 'Delivery', deliverV: t => `Within ${t} of the judge taking the case`, confirm: 'Confirmation', confirmV: t => `Within ${t} of delivery`, shipFrom: 'Ships from', limitK: 'Order limit', limitV: (m, l) => `${m} orders · ${l} left`,
-      viewTerms: 'View terms', detail: 'Details', delivery: 'Delivery', descT: 'Description', deliveryT: 'Delivery notes', onBoard: 'Full text on chain', hashOnly: 'Digest on chain · the seller provides the text', descSha: 'Description SHA-256', deliverySha: 'Delivery notes SHA-256', terms: 'Terms', tiers: 'Refund tiers', refundPct: p => `${p}% refund`, phaseT: 'Phases', phaseN: i => `Phase ${i}`,
+      viewTerms: 'View terms', detail: 'Details', delivery: 'Delivery', descT: 'Description', deliveryT: 'Delivery notes', onBoard: 'Full text on chain', hashOnly: 'Digest on chain · the seller provides the text', descSha: 'Description, full text and images, SHA-256', deliverySha: 'Delivery notes, full text, SHA-256', termsSha: 'Terms, full text, SHA-256', pubT: 'Public terms', ownT: 'Additional notes', leadT: 'Windows',
+      raw: { k: 'View the text', copy: 'Copy the text', same: 'Hashed again on this device: it matches', diff: 'Does not match the hash', running: 'Hashing', none: 'The seller put only the hash on chain and gives the text separately.',
+        t: { goods: 'Description as hashed', delivery: 'Delivery notes as hashed', terms: 'Terms as hashed' },
+        what: { goods: 'The name, the text, the block this site reads, and the SHA-256 of every picture. Change a picture and the hash changes.', delivery: 'The delivery and confirmation windows, the public terms and the seller’s additional notes, all in one.', terms: 'The full description and delivery notes with the price, the windows, the refund tiers, the judges and the payout address. This is what a buyer agrees to by paying; Eravon calls it the terms hash.' } }, terms: 'Terms', tiers: 'Refund tiers', refundPct: p => `${p}% refund`, phaseT: 'Phases', phaseN: i => `Phase ${i}`,
       enter: 'Visit shop', completedV: n => `${n} orders completed`, ask: 'Ask', askOff: 'This shop does not take enquiries',
       disputesT: 'Disputes', reviews: 'Reviews', reviewsN: n => `Reviews ${n}`, buyerOk: 'Order’s buyer', order: 'Order',
       noReviews: 'No reviews yet', chain: 'On-chain records', boardTx: 'Board transaction', termsHash: 'Terms hash', listingHash: 'Listing hash', sellerKey: 'Seller address', catalog: 'Catalog data', expiry: 'Link valid until',
@@ -508,7 +514,7 @@
       rc: { 'M-BLOCK': 'Market block missing or invalid', 'M-CATEGORY': 'Invalid category', 'M-GUILD': 'The Akhuzan Covenant Guild is not a candidate judge', 'M-IMAGE': 'No usable image', 'M-TEXT': 'Control or direction-changing characters in the text', 'M-TOKEN': 'Settlement token is not this chain’s USDC', 'M-OPEN': 'Opening window longer than 3 days', 'M-MISMATCH': 'Not as pictured, or too little information', 'M-OTHER': 'Other' },
       rcR: c => `Covenant item ${c}`,
       badImg: 'Unable to read this image. Please choose another.', remove: 'Remove', rmTier: 'Delete', optional: ' (optional)', inDays: ' (days)', tierWhen: 'Applies when', tierPct: 'Refund share', cover: 'Cover', uploading: 'Uploading images', uploadErr: 'Image upload failed. Please try again.',
-      phaseWhat: 'Phase name', phaseAmt: 'Amount', phaseDays: 'Delivery', phaseNote: 'Delivery notes for this phase', dayU: 'days',
+      phaseWhat: 'Phase name', phaseAmt: 'Amount', phaseDays: 'Delivery', phaseNote: 'Additional notes for this phase', dayU: 'days',
       defTiers: [[0, 'Delivered as described'], [30, 'Minor flaw, still usable'], [100, 'Not delivered or not as described']],
       eName: 'Name is empty. Please enter an item name.', eImg: 'No images yet. Please add at least 1.', ePrice: 'Invalid price. Please enter a price above 0.', ePricePh: 'Invalid phase amount. Please enter an amount above 0 for each phase.', eNet: 'No network selected. Please choose at least 1.',
       eDd: 'Invalid delivery window. Please enter at least 1 day.', eCd: 'Invalid confirmation window. Please enter at least 1 day.', eT2: 'Too few refund tiers. Please set at least 2.', eT: 'Incomplete refund tier. Please enter a share from 0 to 100 and when it applies.', eTdup: 'Duplicate refund share. Please use a different share for each tier.', eTends: 'Refund tiers must start at 0% and end at 100%. Please add both.', ePh: 'Incomplete phase. Please enter a name, amount and days for each phase.',
@@ -545,6 +551,7 @@
     down: sv('<path d="m6 9.5 6 6 6-6"/>', 2.2), upc: sv('<path d="m6 14.5 6-6 6 6"/>', 2.2),
     erase: sv('<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 12.5h9l1-12.5"/>'),
     code: sv('<path d="m8.5 7-5 5 5 5M15.5 7l5 5-5 5"/>'),
+    doc: sv('<path d="M6.5 3.5h7l4 4v13h-11z"/><path d="M13.5 3.5v4h4M9 12h6M9 15.5h6"/>'),
     ext: sv('<path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/>'),
     eye: sv('<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>', 1.8),
     eyeoff: sv('<path d="M4 4l16 16"/><path d="M9.9 5.8A9.6 9.6 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-3 3.6M6.6 7.4A16 16 0 0 0 2.5 12S6 18.5 12 18.5a9 9 0 0 0 4-.9"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>', 1.8),
@@ -721,12 +728,12 @@
   }
   function crow(label, value, opts = {}) {
     const v = String(value);
-    return el('div', { class: 'crow' },
+    return el('div', { class: 'crow' + (opts.view ? ' longk' : '') },
       el('span', { class: 'k' }, label),
       el('span', { class: 'v' + (opts.mono === false ? '' : ' mono') + (opts.wrap ? ' lines' : ''), title: opts.full || v }, opts.mono === false ? v : (/^(0x)?[0-9a-f]{40,}$/i.test(v) ? short(v) : v)),
-      el('span', { class: 'act' }, /* 两个固定位：复制、打开；没有的留空，图标上下对齐 */
+      el('span', { class: 'act' }, /* 两个固定位：复制、打开（或查看原文）；没有的留空，图标上下对齐 */
         opts.copy ? el('button', { type: 'button', class: 'mini', 'aria-label': S.copyV, title: S.copyV, html: ICON.copy, onclick: e => copyText(opts.copy, e.currentTarget) }) : el('span', { class: 'mini' }),
-        opts.link ? el('a', { class: 'mini', href: opts.link, target: '_blank', rel: 'noopener', 'aria-label': opts.linkLabel || S.open, title: opts.linkLabel || S.open, html: ICON.ext }) : el('span', { class: 'mini' })));
+        opts.view ? el('button', { type: 'button', class: 'mini', 'data-raw': opts.view.k, 'aria-label': S.raw.k, title: S.raw.k, html: ICON.doc, onclick: opts.view.go }) : opts.link ? el('a', { class: 'mini', href: opts.link, target: '_blank', rel: 'noopener', 'aria-label': opts.linkLabel || S.open, title: opts.linkLabel || S.open, html: ICON.ext }) : el('span', { class: 'mini' })));
   }
   function emptyState(title, sub, ...acts) { return el('div', { class: 'empty' }, el('b', {}, title), sub ? el('p', {}, sub) : null, acts.filter(Boolean).length ? el('div', { class: 'acts' }, acts) : null); }
   const segOf = (opts, cur, onpick) => el('div', { class: 'seg sm', role: 'tablist' }, opts.map(([k, label]) => el('button', { type: 'button', role: 'tab', 'aria-selected': k === cur, class: k === cur ? 'on' : '', onclick: () => onpick(k) }, label)));

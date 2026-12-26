@@ -406,6 +406,16 @@ back:<回跳地址原文字节的 SHA-256，小写十六进制>
 
 `POST /api/me/public-terms` `{goods:[…], lang:"zh"|"en", shop?}` → `{head, own, texts}`：`goods` 每项是商品说明的第一行加标记块（至多 64 项），`texts` 是各自的公开条款；`shop` 是还没保存的店铺条款，用来预览。上架、代购报价、单独报价与 MCP 的 `make_listing_block` 用的都是这一处（`src/pledge.rs`）。声明之后再改，只对之后发布的生效：有约束力的是链上的那一段。买家在商品页与报价卡上看到的，就是链上的原文（报价的 `delivery`）。
 
+**三份全文与它们的摘要。** 每条上架记录有三份文字，摘要都是对整份原文的 UTF-8 字节算的 SHA-256：
+
+| 名称 | 包含 | 目录里的摘要 |
+|---|---|---|
+| 商品说明 | 商品名、正文、标记块、每张图片的 SHA-256（所以换一张图，这份摘要就变） | `listings[].docs.goods` |
+| 交付说明 | Eravon 写的期限一行、`【公开条款】`、`【补充说明】` | `listings[].docs.delivery` |
+| 条款 | 上面两份全文，加价格、各项期限、退款档位、判官与收款地址；买家付款认的是这一份 | `listings[].termsHash` |
+
+「补充说明」只指交付说明里卖家自己写的那一节。商品页第一屏摘录的是它；「交付」一节把交付说明分成期限、公开条款、补充说明三段。各种规格与各档运费是各自的上架记录，三份摘要跟着买家选定的那一条走。每份摘要旁有「查看原文」：`GET /api/texts?chain=<链>&terms=<条款哈希>` → `{goods, delivery, terms}` 逐字节交回原文（只上摘要的那份为 `null`），页面在本机重算一遍，写明相符或不符；「核对」则直接读链，不经本站。
+
 **开案的默认做法。** 本站生成的商品包带两项开案设置，签进条款：`openWindowSeconds`（开案期限，每件商品各自设，1 至 72 小时的整数小时，不填即 24 小时）与 `buyerMayOpen: false`（买家不可自行开案：买家开案会绕过卖家本机的限单数并从金库拉押金）。「见款自动开案」是卖家 Eravon 的本机开关，本站在上架页、卖家上手页与发布提示词里要求保持开启。卖家的 Eravon 收下买家的回执才认得出这一单，回执由本站转交，见下。准入只卡一条：第 1 期开案期限超过 3 天的上架记录无效（`M-OPEN`）。分期商品从第 2 期起，商品包里写的开案期限不起作用，由 Eravon 按上一期推算；核对面板写「按上一期推算」。买家可自行开案的不拒收，商品页标出。商品页写「付款后 N 内开案，否则全额退回；开案前可随时撤单」：开案之前买家在 Eravon 中撤单，已到账的货款原数退回。
 
 **回执。** 买家付的款进的是订单将来的地址，开案之前链上没有这一单的日志；卖家的 Eravon 要先收下买家 Eravon 写的回执（`eravon-receipt:…`，一次付几单的合并回执 `eravon-receipts:…`），才认得出订单、见得到款、开得了案。本站转交它：
@@ -598,7 +608,7 @@ services    服务       Services                 dev 开发 Development · desi
       "deliveryWindow": 604800, "confirmWindow": 604800, "openWindow": 259200, "buyerMayOpen": true,
       "delivery": { "onBoard": true, "sha256": "0x…", "text": "…" | null },
       "tiers": [ { "buyerBps": 0, "feeBearer": 0, "note": "…" }, … ],
-      "listings": [ { "chain": 8453, "termsHash": "0x…", "hash": "0x…", "tx": "0x…", "block": 70900000, "logIndex": 3, "postedAt": "…", "expiry": "…", "fund": "0x…", "payLink": "eravon://open?e=…" } ]
+      "listings": [ { "chain": 8453, "termsHash": "0x…", "hash": "0x…", "tx": "0x…", "block": 70900000, "logIndex": 3, "postedAt": "…", "expiry": "…", "fund": "0x…", "docs": { "goods": "0x…", "delivery": "0x…" }, "payLink": "eravon://open?e=…" } ]   // docs：这一条的两份全文各自的 SHA-256（5.5）
     } ],
     "chains": [ 8453, 10 ],       // 第 1 期在售的链
     "opened": 12, "soldOut": false,                        // 已开案数；卖完下架后留在目录里的为 true（3.3）
@@ -687,6 +697,7 @@ JSON 进出。出错：HTTP 状态码加 `{"error":{"code":"E_…","message":"�
 | `GET /api/seller/<卖家钥>/listings` | | 该卖家钥名下各版的审核状态 `[{item, chain, termsHash, title, postedAt, onSale, account, settling, quote, source, proofs, assurance, review:{result, codes, note, at}}]`，读到链头；`settling` 为真表示这一版的发布或撤下还在沉块线以上；`account` 是那一版的标记块里写的账号 |
 | `POST /api/requests` `{agents, links, country, spec, city, note}` | 是 | 向一位或几位代购发代购请求，交回 `[{id, ref, agent}]`（5.5） |
 | `GET /api/quotes?ref=<请求编号>` | | 答复这次请求的各条报价 `{now, quotes:[…]}`，读到链头（5.5） |
+| `GET /api/texts?chain=<链>&terms=<条款哈希>` | | 一条上架记录的三份原文 `{goods, delivery, terms}`；没有这一条的答 404 |
 | `GET /api/postings?account=<账号>&item=<标记块里的商品号>` | | `{now, postings:[…]}`，读到链头：标记块写了这个账号与商品号的各条上架记录，每条在 listings 的各项之外带 `seller`、`tx`、`block`、`settling` 与 `detail`（`title, description, goodsOnBoard, delivery, deliverySha256, deliveryOnBoard, images, amount, deliveryWindow, confirmWindow, tiers:[{bps, note}], series, block（含 `source`、`proofs`、`quote`）, tokenOk, guildOk, textOk`），供上架页与商品包逐项对照。带 `ETag`，没有变化时答 `304`。样张模式下恒为空 |
 | `POST /api/reviews` `{chain, order, text, images}` | 是 | 写评价（第七节）；不合条件 `E_FORBIDDEN` |
 | `GET /api/reviews/right?chain=<链号>&order=<订单地址>` | 是 | `{can, buyer}`：这个账号此刻能不能评价这一单；`buyer` 是不能时要证明的买家钥地址 |

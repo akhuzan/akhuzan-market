@@ -2005,3 +2005,28 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 @media (max-width:760px){.top .nav>.placesw{display:none}}
 .sech h2 .tosmall{margin-inline-start:10px;font-size:13.5px;font-weight:500;color:var(--ink3)}
 .ags.waiting{display:block}
+/* 交付说明三段；算摘要的原文 */
+.dochead .rawkey{margin-inline-start:auto;white-space:nowrap}
+.crow.longk{grid-template-columns:minmax(0,1fr) auto auto}
+.crow.longk .k{text-wrap:balance;padding-block:8px;line-height:1.45;white-space:normal}
+.phlist .notedoc{margin-top:12px;gap:14px}
+.phlist .notedoc h4{margin-bottom:4px}
+@media (max-width:560px){.dochead{flex-wrap:wrap;row-gap:4px}.dochead .tag{order:3;flex-basis:100%}}
+.ph-h .rawkey{font-size:13px}
+.notedoc{display:grid;gap:22px}
+.notedoc h4{margin:0 0 8px;font-size:13px;font-weight:600;color:var(--ink3)}
+.notedoc p{margin:0;font-size:15px;line-height:1.8}
+.notedoc .own{white-space:pre-line}
+.notedoc dl{margin:0;border-top:1px solid var(--line)}
+.notedoc dl>div{display:grid;grid-template-columns:132px minmax(0,1fr);gap:16px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14.5px;line-height:1.7}
+.notedoc dl>div:not(:has(dt)){grid-template-columns:minmax(0,1fr)}
+.notedoc dt{color:var(--ink2)}
+.notedoc dd{margin:0}
+.rawdoc{display:grid;gap:14px}
+.rawdoc p{margin:0;font-size:14px;line-height:1.7;color:var(--ink2)}
+.rawdoc .rawstate{display:flex;align-items:center;gap:6px;font-size:13.5px}
+.rawdoc .rawstate.ok{color:var(--accent-ink)}
+.rawdoc .rawstate.bad{color:var(--warm-ink)}
+.rawdoc pre{margin:0;max-height:46vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+@media (max-width:560px){.notedoc dl>div{grid-template-columns:minmax(0,1fr);gap:2px}}
+[dir=rtl] :is(.notedoc dt,.notedoc dd,.notedoc .own,.desc,.info .first .excerpt){unicode-bidi:plaintext;text-align:right}
