@@ -1901,8 +1901,6 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 }
 @media (max-width:360px){.ptile b{font-size:13px}}
 
-.langoffer{margin-bottom:10px}
-.langoffer .lo{display:flex;align-items:center;gap:8px}
 [dir=rtl] :is(.card h3,.card .t,.agh b,.agh small,.ritem p,.quote h4,.msg .b,.srclink){unicode-bidi:plaintext}
 .reqitem .if{align-items:end}
 .dests .btn.adddest{height:30px}

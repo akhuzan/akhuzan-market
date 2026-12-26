@@ -775,7 +775,7 @@ JSON 进出。出错：HTTP 状态码加 `{"error":{"code":"E_…","message":"�
 
 配置里 `sample = true` 时，服务器不读链：公开数据文件取自数据目录里现成的 `public/`（由 `sample/gen.py` 生成），启动时据 `catalog.json` 补出 `items/<id>.json` 与 `search.json`，并把商品、店铺账号装进库（咨询消息照常可用）；`/api/orders` 答 `sample/orders.json` 里买家地址相符的订单；`/api/seller/<卖家钥>/listings` 据目录作答；`/api/chains/live` 答 `sample/live.json` 里读好的一份，`at` 改成问的那一刻；`/api/config` 的 `sample` 为真。账号、消息、图片、举报与正式模式相同。样张版的每个回应都带 `X-Robots-Tag: noindex, nofollow`，里面虚构的商品与卖家不进搜索引擎。
 
-**语言。** 每一页都有六种：中文在根目录，英文 `en/`、西班牙文 `es/`、阿拉伯文 `ar/`（从右往左排）、法文 `fr/`、印度尼西亚文 `id/`。页面上的字由 `sample/pages.py`、`sample/lang_pages.py` 与 `sample/lang_more.py` 生成，脚本里的字在 `web/lang/<语言>.js`，卖家区与费用、公开数据、判决、推广几页另加 `<语言>-more.js`；没写到的一条用英文，`node tools/lang-check.mjs` 核对各份的条目齐不齐。写进链上条款的店铺条款与给 AI 代理的提示词只有中英两种，其余语言用英文。目录数据只有中英两种，这几种语言读英文的那一份。首页在访客的设备用的是另一种本站有的语言时，用那种语言问一句要不要换。
+**语言。** 每一页都有六种：中文在根目录，英文 `en/`、西班牙文 `es/`、阿拉伯文 `ar/`（从右往左排）、法文 `fr/`、印度尼西亚文 `id/`。页面上的字由 `sample/pages.py`、`sample/lang_pages.py` 与 `sample/lang_more.py` 生成，脚本里的字在 `web/lang/<语言>.js`，卖家区与费用、公开数据、判决、推广几页另加 `<语言>-more.js`；没写到的一条用英文，`node tools/lang-check.mjs` 核对各份的条目齐不齐。写进链上条款的店铺条款与给 AI 代理的提示词只有中英两种，其余语言用英文。目录数据只有中英两种，这几种语言读英文的那一份。换语言用页头的地球键，换完留在同一页。
 
 样张数据在正式格式之外多带两样，只供演示：目录顶层的 `"sample": true`；商品、评价、订单、中间人与资料上的 `l10n`（`{"en": {…}}`，同名字段的英文版）。另有 `photos.json`（样张图片的出处与许可）。
 

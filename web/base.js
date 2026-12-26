@@ -1704,7 +1704,7 @@
       else tb.replaceChildren(tab('index.html', 'feed', 'home', B.tFeed), tab('agents.html', 'agents', 'link', S.ag.nav), tab('category.html', 'category', 'grid', S.zItems), tab('messages.html', 'messages', 'chat', B.tMsgs, true), tab('me.html', 'me', 'me', B.tMe));
     }
     /* 语言菜单：换语言时留在同一页、同一处 */
-    const lg = $('.langsw'); if (lg) { lg.addEventListener('click', e => { const a = e.target.closest('a'); if (a) { store.set('lang', a.lang); a.href = a.getAttribute('href').split(/[?#]/)[0] + location.search + location.hash; } }); document.addEventListener('click', e => { if (lg.open && !lg.contains(e.target)) lg.open = false; }); lg.addEventListener('keydown', e => { if (e.key === 'Escape') { lg.open = false; $('summary', lg).focus(); } }); }
+    const lg = $('.langsw'); if (lg) { lg.addEventListener('click', e => { const a = e.target.closest('a'); if (a) { a.href = a.getAttribute('href').split(/[?#]/)[0] + location.search + location.hash; } }); document.addEventListener('click', e => { if (lg.open && !lg.contains(e.target)) lg.open = false; }); lg.addEventListener('keydown', e => { if (e.key === 'Escape') { lg.open = false; $('summary', lg).focus(); } }); }
     const tt = el('button', { class: 'totop', type: 'button', 'aria-label': S.top, title: S.top, html: ICON.upc, onclick: () => scrollTo({ top: 0, behavior: 'smooth' }) });
     document.body.append(tt);
     addEventListener('scroll', () => tt.classList.toggle('on', scrollY > 1400), { passive: true });
