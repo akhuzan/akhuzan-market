@@ -1982,3 +1982,8 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 .pbox .px svg{width:13px;height:13px}
 .pbox:has(.px:not([hidden])) .pbtn{padding-inline-end:50px}
 @media (max-width:760px){.pbox{flex:1}}
+.gnotice.gap{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:10px}
+.gnotice.gap b{display:block;font-weight:600}
+.gnotice.gap .btn{flex:none}
+/* 小屏的地图矮：两枚键横着放、小一些，少挡一点 */
+@media (max-width:760px){.wzoom{flex-direction:row;right:6px;bottom:6px}.wzoom button{width:32px;height:30px}.wzoom button+button{border-top:0;border-inline-start:1px solid var(--line)}}
