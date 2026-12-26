@@ -15,7 +15,7 @@
     item: 'Items', spec: 'Variant', specPh: 'Black 256GB', qty: 'Quantity', price: 'Price (¥, optional)', shot: 'Add screenshots', shotMax: 'Each item takes up to 3 screenshots.', shotBad: 'This picture cannot be read. Please choose another.', shotAlt: 'Screenshot', shotNote: 'Only you and the agents you send to can see screenshots.',
     priceNote: 'Prices are used for the estimate on this page only and are not sent.', weight: 'Estimated weight (kg, optional)', weightNote: 'Used to estimate freight only; not sent.',
     eQty: 'The quantity is invalid. Please enter 1 to 999.', ePrice: 'The price is invalid. Please enter yuan with at most two decimals.', eWeight: 'The weight is invalid. Please enter kilograms.',
-    sum: v => `Items total about ¥${v}`, estGoods: 'Items and markup', estFreight: 'Freight', estTotal: 'Total to your door', estNote: 'Estimated at the current exchange rate; the agent’s quote prevails. Import duty is paid by you unless the quote says it is included.', sortDay: 'Default', sortLow: 'Lowest total', noLink: 'No link', what: 'What to buy', whatPh: 'Black 40 L backpack with a laptop pocket', addDesc: 'Add something without a link', eWhat: 'Not described yet. Please write what to buy or add a picture.', eWhere: 'No destination chosen. Please choose your country.', oneOrder: 'Any quantity of one item is one order; the quantity goes in its note.', weightRef: 'For reference: T-shirt 0.3, phone 0.5, sneakers 1.2, small appliance 3.', descHint: 'The agent looks for it and sends you a quote with the source link.', estHint: 'Fill in unit prices and the weight to see the total to your door.', findSrc: 'The buyer has no link. Paste the link of the item you found.', about: v => `about ¥${v}`, aboutU: v => `about ${v} USDC`, noRate: 'Not listed', over: 'Above this agent’s cap',
+    sum: v => `Items total about ¥${v}`, estGoods: 'Items and markup', estMiss: n => `No price given for ${n} item${n > 1 ? 's' : ''}`, estFreight: 'Freight', estTotal: 'Total to your door', estNote: 'Estimated at the current exchange rate; the agent’s quote prevails. Import duty is paid by you unless the quote says it is included.', sortDay: 'Default', sortLow: 'Lowest total', noLink: 'No link', what: 'What to buy', whatPh: 'Black 40 L backpack with a laptop pocket', addDesc: 'Add something without a link', eWhat: 'Not described yet. Please write what to buy or add a picture.', eWhere: 'No destination chosen. Please choose your country.', oneOrder: 'Any quantity of one item is one order; the quantity goes in its note.', weightRef: 'For reference: T-shirt 0.3, phone 0.5, sneakers 1.2, small appliance 3.', descHint: 'The agent looks for it and sends you a quote with the source link.', estHint: 'Fill in unit prices and the weight to see the total to your door.', findSrc: 'The buyer has no link. Paste the link of the item you found.', about: v => `about ¥${v}`, aboutU: v => `about ${v} USDC`, noRate: 'Not listed', over: 'Above this agent’s cap',
     declined: 'The agent turned this request down', declineBtn: 'Turn down', declineT: 'Turn this request down', declinePh: 'Reason (optional)', declineGo: 'Turn down', declineWhy: ['Not available', 'Not within what I take', 'Cannot be sent to the destination'], declinedTag: 'Turned down', declinedOk: 'Turned down',
     weighed: w => `Weighed in at ${w}`, quotedN: n => n > 1 ? `Quoted · ${n}` : 'Quoted', toQuote: 'To be quoted', andMore: n => ` and ${n - 1} more`,
     step: { packed: 'Packed', quoted: 'Freight quoted', paid: 'Freight paid', ordered: 'Ordered', shipped: 'Shipped', stored: 'Stored', checked: 'Checked', sent: 'Sent', customs: 'Customs', received: 'Delivered', lost: 'Lost', bought: 'Paid', opened: 'Case open', handed: 'Delivered', done: 'Confirmed' }, bySeller: 'Shipping is reported by the seller', proveHint: 'Verify this buyer address to see the waybill number.', proveGo: 'Verify', noStep: 'Waiting for the agent to order', byAgent: 'Progress is reported by the agent',
@@ -43,7 +43,7 @@
     item: '商品', spec: '规格', specPh: '黑色 256GB', qty: '数量', price: '单价（元，选填）', shot: '添加截图', shotMax: '每件商品至多 3 张截图。', shotBad: '无法读取该图片。请换一张图片。', shotAlt: '截图', shotNote: '截图仅你与收到请求的代购可见。',
     priceNote: '单价仅用于本页估算，不会发送。', weight: '预计重量（千克，选填）', weightNote: '仅用于估算运费，不会发送。',
     eQty: '数量无效。请填 1 至 999 的整数。', ePrice: '单价无效。请填写以元计、至多两位小数的金额。', eWeight: '重量无效。请填写千克数。',
-    sum: v => `商品合计约 ${v} 元`, estGoods: '商品与加价', estFreight: '国际运费', estTotal: '到手总价', estNote: '按当前汇率估算，以代购报价为准。关税由你在收货时支付，报价注明含税的除外。', sortDay: '默认', sortLow: '到手价最低', noLink: '无链接', what: '要买什么', whatPh: '黑色双肩包，40 升，能放电脑', addDesc: '添加没有链接的商品', eWhat: '尚未说明要买什么。请写几个字或添加图片。', eWhere: '尚未选择收货地。请选择国家或地区。', oneOrder: '同一件商品不论买几个，都合成一张单，数量写在备注里。', weightRef: '参考：T 恤 0.3，手机 0.5，运动鞋 1.2，小家电 3。', descHint: '代购找到商品后，会附上来源链接报价。', estHint: '填写单价与重量后，显示到手总价。', findSrc: '买家没有链接。请粘贴你找到的商品链接。', about: v => `约 ${v} 元`, aboutU: v => `约 ${v} USDC`, noRate: '未列', over: '超出该代购每单上限',
+    sum: v => `商品合计约 ${v} 元`, estGoods: '商品与加价', estMiss: n => `另有 ${n} 件未填单价`, estFreight: '国际运费', estTotal: '到手总价', estNote: '按当前汇率估算，以代购报价为准。关税由你在收货时支付，报价注明含税的除外。', sortDay: '默认', sortLow: '到手价最低', noLink: '无链接', what: '要买什么', whatPh: '黑色双肩包，40 升，能放电脑', addDesc: '添加没有链接的商品', eWhat: '尚未说明要买什么。请写几个字或添加图片。', eWhere: '尚未选择收货地。请选择国家或地区。', oneOrder: '同一件商品不论买几个，都合成一张单，数量写在备注里。', weightRef: '参考：T 恤 0.3，手机 0.5，运动鞋 1.2，小家电 3。', descHint: '代购找到商品后，会附上来源链接报价。', estHint: '填写单价与重量后，显示到手总价。', findSrc: '买家没有链接。请粘贴你找到的商品链接。', about: v => `约 ${v} 元`, aboutU: v => `约 ${v} USDC`, noRate: '未列', over: '超出该代购每单上限',
     declined: '代购未接这次请求', declineBtn: '不接', declineT: '不接这次请求', declinePh: '原因（选填）', declineGo: '不接', declineWhy: ['暂时买不到', '不在接单范围', '无法寄往目的地'], declinedTag: '未接', declinedOk: '已告知买家',
     weighed: w => `入库重量 ${w}`, quotedN: n => n > 1 ? `已报价 ${n} 张` : '已报价', toQuote: '待报价', andMore: n => ` 等 ${n} 件`,
     step: { packed: '已合箱', quoted: '已报运费', paid: '已付运费', ordered: '已下单', shipped: '已发货', stored: '已入库', checked: '已验货', sent: '已寄出', customs: '清关中', received: '已签收', lost: '已丢失', bought: '已付款', opened: '已开案', handed: '已交付', done: '已确认' }, bySeller: '发货与签收由卖家填写', proveHint: '验证这个买家地址后可查看运单号。', proveGo: '去验证', noStep: '等待代购下单', byAgent: '进度由代购填写',
@@ -157,12 +157,12 @@
     const grams = () => { const v = Number(req.weight); return abroad() && req.weight && v > 0 && v < 1000 ? Math.round(v * 1000) : null; };
     function estimate(ag) {
       const lines = req.links.map(lineOf), t = goodsTotal(), g = grams(), rows = [], cny = A.pl.cnyUsd;
-      const goods = t != null && ag.fee ? lines.reduce((a, x) => a + x + feeOf(ag.fee, x), 0) : null, goodsU = goods != null && cny ? Math.round(goods * cny) : null;
+      const known = lines.filter(x => x != null), miss = lines.length - known.length, goods = known.length && ag.fee ? known.reduce((a, x) => a + x + feeOf(ag.fee, x), 0) : null, goodsU = goods != null && cny ? Math.round(goods * cny) : null;
       /* 寄往海外的买家按美元算账：读得到汇率时两行都写 USDC */
-      if (goods != null) rows.push([T.estGoods, abroad() && goodsU != null ? T.aboutU(usdc(goodsU)) : T.about(yuan(goods))]);
+      if (goods != null) rows.push([T.estGoods, abroad() && goodsU != null ? T.aboutU(usdc(goodsU)) : T.about(yuan(goods)), miss ? T.estMiss(miss) : null]);
       let ship = abroad() ? null : 0;
       if (g) { const best = ratesFor(ag, to).map(r => cost(r.rate, g)).sort((a, b) => a - b)[0]; ship = best == null ? null : best; rows.push([T.estFreight, best == null ? T.noRate : T.aboutU(usdc(best))]); }
-      const sum = goodsU != null && ship != null ? goodsU + ship : null;
+      const sum = !miss && goodsU != null && ship != null ? goodsU + ship : null; /* 还有没填单价的，不合计：合出来的数会被当成全部 */
       return { rows, sum, total: sum == null ? null : [T.estTotal, T.aboutU(usdc(sum))], over: ag.cap && lines.some(x => x != null && x > ag.cap * 100) };
     }
     let low = false;
@@ -328,14 +328,15 @@
   }
   function track(o, d) {
     const p = o.kind === 'freight' && d.parcels.find(x => x.number === o.ship.parcel);
-    return p ? parcelTrack(p, d) : drawTrack(KIND[o.kind], stepsOf(o, d), T.noStep);
+    if (p) return parcelTrack(p, d);
+    const l = stepsOf(o, d); return o.status === 'closed' && !l.length ? null : drawTrack(KIND[o.kind], l, T.noStep);
   }
   /* 自有商品的进度：付款、开案、交付与确认从链上读，发货与签收由卖家填。
      more 是登录后读到的整份（带运单号）；没有时只有各步的日期 */
   const shipsOwn = k => k === 'own';
   function ownTrack(o, digital, more) {
     const at = k => (o.events.find(e => e.k === k) || {}).at, open = at('opened'), steps = [], said = (more || o).steps || [];
-    if (!o.pay) steps.push({ step: 'bought', at: at('paid') || open || null }); /* 还没付齐的，第一格不亮 */
+    if (!o.pay) steps.push({ step: 'bought', at: at('paid') || null }); /* 还没付齐的，第一格不亮；链上读不出付款那一刻的，不写时间 */
     if (open) steps.push({ step: 'opened', at: open });
     if (digital) { if (at('delivered')) steps.push({ step: 'handed', at: at('delivered') }); }
     else said.forEach(s => steps.push(s));

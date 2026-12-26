@@ -81,6 +81,8 @@ pub struct Inputs {
     /// Registered referrers the guild has declared for (spec §十二); the configured ones are
     /// in the config.
     pub referrers: Vec<crate::config::Referrer>,
+    /// Every seller key each account has ever named, by account.
+    pub keys: HashMap<String, BTreeSet<String>>,
 }
 
 /// Buyer reviews by item id (spec §七), in the catalog's shape, oldest first. Reviews the
@@ -209,6 +211,11 @@ pub fn load(c: &Connection) -> Result<Inputs> {
     inp.buyer_reviews = load_buyer_reviews(c)?;
     inp.stops = crate::agents::stops(c)?;
     inp.referrers = crate::referrers::listed(c)?;
+    let mut st = c.prepare("SELECT account, seller FROM account_keys")?;
+    for r in st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))? {
+        let (account, seller) = r?;
+        inp.keys.entry(account).or_default().insert(seller);
+    }
     Ok(inp)
 }
 
@@ -298,6 +305,8 @@ pub struct PostingView {
     /// The last moment it takes orders.
     pub expiry: i64,
     pub amount: String,
+    /// The vault the deposit of an order under it comes out of.
+    pub fund: String,
     /// Delivered in messages, not sent as a parcel.
     pub digital: bool,
     /// The combination it sells, and the item's own title, for an item in several.
@@ -422,6 +431,19 @@ pub struct Snapshot {
     pub new_reviews: Vec<ReviewRow>,
     /// The referrers listed when this was derived (spec §十二).
     pub referrers: Vec<crate::config::Referrer>,
+}
+
+impl Snapshot {
+    /// The account a seller key names in the newest of its postings that name one, on sale or
+    /// not: the half of a shop that only the key's owner can write.
+    pub fn named_by(&self, seller: &str) -> Option<&str> {
+        self.records
+            .iter()
+            .filter(|r| r.l.seller == seller)
+            .filter_map(|r| Some((&r.l, r.block.as_ref()?.account.as_deref()?)))
+            .max_by(|(a, _), (b, _)| newer(a, b))
+            .map(|(_, account)| account)
+    }
 }
 
 /// `a` is newer than `b` among versions of one item (spec §3.3): later posting time; at the
@@ -775,6 +797,7 @@ pub fn derive(cfg: &Config, inp: &Inputs) -> Snapshot {
                     ship: l.market.as_ref().ok().map(|b| b.ship_json()).unwrap_or(Value::Null),
                     expiry: l.expiry as i64,
                     amount: l.amount.clone(),
+                    fund: l.fund.clone(),
                     digital: l.market.as_ref().is_ok_and(|b| b.digital),
                     part: None,
                     item_title: l.title.clone(),
@@ -1073,8 +1096,20 @@ pub fn derive(cfg: &Config, inp: &Inputs) -> Snapshot {
         let referrer = marked
             .and_then(|r| r.block.as_ref().and_then(|b| b.referrer.clone()))
             .filter(|a| listed_referrers.iter().any(|x| &x.address == a));
-        let since = mine.iter().map(|r| r.l.time).min().unwrap_or(0);
-        let my_orders: Vec<&Order> = orders.iter().filter(|o| &o.seller == seller).collect();
+        // The shop's record is its account's, over every key it has sold with: a key counts when
+        // it named the account in a posting and the account named it back, now or before.
+        let named = |k: &str, a: &str| {
+            recs.iter()
+                .any(|r| r.l.seller == k && r.block.as_ref().is_some_and(|b| b.account.as_deref() == Some(a)))
+        };
+        let mut keys: BTreeSet<&str> = BTreeSet::from([seller.as_str()]);
+        if let Some((a, all)) = account.as_deref().and_then(|a| Some((a, inp.keys.get(a)?))) {
+            if all.contains(seller) {
+                keys.extend(all.iter().map(String::as_str).filter(|k| named(k, a)));
+            }
+        }
+        let since = recs.iter().filter(|r| keys.contains(r.l.seller.as_str())).map(|r| r.l.time).min().unwrap_or(0);
+        let my_orders: Vec<&Order> = orders.iter().filter(|o| keys.contains(o.seller.as_str())).collect();
         let completed = my_orders.iter().filter(|o| done_deal(o)).count();
         let mut funds = Map::new();
         for c in &cfg.chains {
@@ -1098,7 +1133,7 @@ pub fn derive(cfg: &Config, inp: &Inputs) -> Snapshot {
             .map(|o| json!({"chain": o.chain, "order": o.instance, "item": o.item, "outcome": o.outcome, "refundBps": o.refund_bps, "lapseCause": o.lapse_cause, "tx": o.closed_tx}))
             .collect();
         sellers.push(json!({
-            "address": seller, "account": account, "referrer": referrer, "since": iso(since),
+            "address": seller, "account": account, "keys": keys, "referrer": referrer, "since": iso(since),
             "completed": completed, "funds": funds, "disputes": disputes,
         }));
     }
@@ -1152,6 +1187,7 @@ pub fn derive(cfg: &Config, inp: &Inputs) -> Snapshot {
             stopped: inp.stops.contains(&r.l.seller) || r.block.as_ref().and_then(|b| b.account.as_ref()).is_some_and(|a| inp.stops.contains(a)),
             expiry: r.l.expiry as i64,
             amount: r.l.amount.clone(),
+            fund: r.l.fund.clone(),
             digital: r.block.as_ref().is_some_and(|b| b.digital),
             part: part_id(r).map(str::to_string),
             item_title: r.block.as_ref().map(|b| b.item_title(&r.l.title)).unwrap_or(&r.l.title).to_string(),

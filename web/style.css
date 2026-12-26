@@ -317,10 +317,13 @@ a.row:hover{background:var(--bg2)}
 .paste .err{margin-top:8px}
 .plats{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:14px;font-size:12.5px;color:var(--ink3)}
 .plats span:not(.lb){padding:3px 11px;border-radius:var(--r-pill);background:var(--card);color:var(--ink2)}
-.how3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 28px;margin:22px 0 0;padding:0;list-style:none}
+.how3{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 28px;margin:22px 0 0;padding:0;list-style:none}
 .how3 li{display:flex;gap:10px;font-size:13.5px;line-height:1.5;color:var(--ink2)}
 .how3 i{flex:none;width:22px;height:22px;border-radius:50%;background:var(--accent);color:var(--on-accent);font-style:normal;font-weight:600;font-size:12px;display:grid;place-items:center}
 .how3 b{display:block;font-weight:600;color:var(--ink)}
+.how3 span{text-wrap:balance}
+.how3 .more{display:flex;width:max-content;margin-top:2px;font-size:13px}
+@media (max-width:1080px){.how3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .sech{display:flex;justify-content:space-between;align-items:baseline;margin:30px 0 14px}
 .sech h2{margin:0;font-size:18px;font-weight:600}
 .sech a{font-size:13.5px;color:var(--accent-ink)}
@@ -2026,7 +2029,7 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 .rawdoc p{margin:0;font-size:14px;line-height:1.7;color:var(--ink2)}
 .rawdoc .rawstate{display:flex;align-items:center;gap:6px;font-size:13.5px}
 .rawdoc .rawstate.ok{color:var(--accent-ink)}
-.rawdoc .rawstate.bad{color:var(--warm-ink)}
+.rawdoc .rawstate.bad{color:var(--warn)}
 .rawdoc pre{margin:0;max-height:46vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
 @media (max-width:560px){.notedoc dl>div{grid-template-columns:minmax(0,1fr);gap:2px}}
 [dir=rtl] :is(.notedoc dt,.notedoc dd,.notedoc .own,.desc,.info .first .excerpt){unicode-bidi:plaintext;text-align:right}
@@ -2059,3 +2062,42 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
   .sh-stats span{white-space:normal;text-align:center;line-height:1.3;overflow-wrap:anywhere}
   .card .asr{flex-wrap:wrap;row-gap:12px;align-content:flex-start;line-height:24px;inset-inline-start:8px;top:8px;max-width:calc(100% - 16px)}
 }
+/* 申请退款时要押多少；退款与协商 */
+.claimfacts{margin:0;padding:0;list-style:none;display:grid;gap:7px;font-size:14px;line-height:1.7}
+.claimfacts li{position:relative;padding-inline-start:16px}
+.claimfacts li::before{content:"";position:absolute;inset-inline-start:2px;top:.72em;width:5px;height:5px;border-radius:50%;background:var(--accent-line)}
+.claimdoc{display:grid;gap:18px}
+.claimdoc p{margin:0;font-size:14px;line-height:1.7}
+.claimdoc .dl{display:flex;gap:7px;align-items:flex-start}.claimdoc .dl svg{flex:none;margin-top:5px}
+.claimdoc section{display:grid;gap:12px;justify-items:start}
+.claimdoc section+section{border-top:1px solid var(--line);padding-top:18px}
+.claimdoc h4{margin:0;font-size:15.5px}
+.claimpick{display:flex;flex-wrap:wrap;gap:8px}
+.claimdoc .acts .pk{height:42px;padding-inline:16px}
+/* 右侧付款卡窄：长语言里提示词键只留图标，付款键可折行 */
+#buycard .pkjoin{display:flex;max-width:100%}
+#buycard .pkjoin .paylink{flex:1;min-width:0;height:auto;padding-block:6px;white-space:normal;line-height:1.25;text-align:center}
+:is(:lang(es),:lang(fr),:lang(id),:lang(ar)) #buycard .pkjoin .pk>span:not(.ic){display:none}
+@media (max-width:560px){.sheet footer{flex-wrap:wrap}.sheet footer .btn{padding-inline:16px}.sheet footer .btn.ghost.atleft{margin-inline-start:0;padding-inline:4px}}
+/* 附来的译文：上面写明是机器翻译 */
+.msg .b.two>.trby{display:block;margin-bottom:3px;font-size:11.5px;opacity:.72}
+/* 估价里没填单价的几件 */
+.agest small{display:block;font-size:12px;color:var(--ink3)}
+/* 从右往左：选择框的箭头在左边；相连的两枚键外圆内直；时间整段从左往右 */
+[dir=rtl] .sel{background-position:left 10px center}
+[dir=rtl] .sel.sm{background-position:left 8px center}
+[dir=rtl] .pkjoin>.btn{border-radius:0 var(--r-pill) var(--r-pill) 0}
+[dir=rtl] .pkjoin>.pk{border-radius:var(--r-pill) 0 0 var(--r-pill)}
+[dir=rtl] time{direction:ltr;unicode-bidi:isolate}
+/* 长语言与窄屏：键不折行，数带着单位写全，三格的名称顶端对齐 */
+.linkbtn{white-space:nowrap}
+.linkbtn.nolink,.ethnote .linkbtn{white-space:normal}
+.lt .warn{display:block;margin-top:2px;font-size:13px;color:var(--warn)}
+@media (max-width:560px){
+  .cbox .crow:not(.longk):has(>.v:not(.mono)){grid-template-columns:minmax(0,1fr) auto auto}
+  .cbox .crow:not(.longk)>.k{white-space:normal;line-height:1.45}
+  .cbox .crow:not(.longk)>.v:not(.mono):not(.lines){overflow:visible;text-overflow:clip}
+  .oshop{max-width:64%}
+}
+@media (max-width:760px){.mine3 .row{justify-content:flex-end}}
+.card .terms{text-wrap:pretty}

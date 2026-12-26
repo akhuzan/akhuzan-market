@@ -268,6 +268,13 @@
       st.classList.add(ok ? 'ok' : 'bad'); st.replaceChildren(icon(ok ? 'check' : 'x', 14), ok ? R.same : R.diff);
     }, () => { st.textContent = S.netErr; });
   }
+  /* 申请退款要押多少、谁出：amount 是最小单位的成交价，tiers 是退款档位（buyerBps、feeBearer：1 为卖家）。now 是正要申请的那一单，只写这一步要什么 */
+  function claimFacts(amount, tiers, now) {
+    const D = S.fd, f = A.litigationFee(amount), v = f == null ? null : num(String(Number(f) / 1e6)), up = (tiers || []).filter(t => t.buyerBps > 0);
+    return el('ul', { class: 'claimfacts' }, [v ? el('b', {}, D.both(v)) : null, v ? (up.length && up.every(t => t.feeBearer === 1) ? D.own : D.tier) : null, now ? null : D.late, v ? (now ? D.need : D.keep)(v) : null].filter(Boolean).map(x => el('li', {}, x)));
+  }
+  /* 一条上架记录的退款档位，取自它的条款原文 */
+  const ladderOf = l => textsOf(l).then(t => JSON.parse(t.terms.split('\n').slice(1, -2).join('\n')).ladder || []);
   /* 商品的寄送与关税两行照标记块写，改运费时跟着变，不算改了内容（与服务器的审核同一规矩） */
   const plainNote = text => noLead(text).split('\n').filter(l => !/^(寄送：|进口关税：|Shipping: |Import duties: )/.test(l)).join('\n').trim();
   /* 只问店铺条款怎么写时用的一份：一件没写寄送的实物 */
@@ -307,14 +314,14 @@
      edit 是去改声明的那枚键。text 是第一份的全文，供「要不要重新审核」对照 */
   function pubBox(ask, edit) {
     const view = el('pre', { class: 'gterms', id: 'pubterms' }), hint = el('p', { class: 'hint' }), host = el('div', { class: 'gtbox' }, el('div', { class: 'lab' }, el('span', {}, T.pub), edit), view, hint);
-    let was = '', seq = 0, tm, tell = () => { }; const say = t => { view.hidden = !t; view.textContent = t || ''; hint.textContent = t ? T.pubHint : A.session.account ? T.pubNone : T.pubWait; };
+    let was = '', seq = 0, tm, tell = () => { }; const say = (t, none) => { view.hidden = !t; view.textContent = t || ''; hint.textContent = t ? T.pubHint : none ? T.pubNone : T.pubWait; };
     say('');
     const box = { el: host, text: null, on(f) { tell = f; }, ask(force) {
       const q = A.session.account ? ask() : null, key = JSON.stringify(q); if (!q) return; if (key === was && !force) return; was = key;
       clearTimeout(tm); tm = setTimeout(async () => { const n = ++seq; try { const l = await publicTerms(q.goods, q.lang); if (n !== seq) return; box.text = l[0];
         /* 几档运费只有「寄送」与关税不同：合在一处列出 */
         const head = bodyOf(l[0]).split('\n'), rest = [...new Set(l.slice(1).flatMap(x => bodyOf(x).split('\n')))].filter(y => !head.includes(y)); if (rest.length) head.splice(1, 0, ...rest);
-        say(head.join('\n')); tell(); } catch (e) { } }, 250);
+        say(head.join('\n'), true); tell(); } catch (e) { } }, 250);
     } };
     return box;
   }
@@ -384,7 +391,7 @@
       draw(); if (at >= 0) $('.gopts', rows[row_]).children[at].focus({ preventScroll: true }); tell(view());
     }
     draw();
-    return { el: host, any: options.length > 0 || place, view, place, on(f) { tell = f; }, focus() { const v = view(); const t = v.need === 'place' ? placeBtn : $('.gopts button:not(:disabled)', rows[st.picks.findIndex(x => !x)] || host); if (t) { t.scrollIntoView({ behavior: 'smooth', block: 'center' }); t.focus({ preventScroll: true }); host.classList.remove('call'); void host.offsetWidth; host.classList.add('call'); } } };
+    return { el: host, any: options.length > 0 || place, view, place, on(f) { tell = f; }, focus() { const v = view(); const t = v.need === 'place' ? placeBtn : $('.gopts button:not(:disabled)', rows[st.picks.findIndex(x => !x)] || host); if (t) { t.scrollIntoView({ behavior: 'smooth', block: 'center' }); t.focus({ preventScroll: true }); host.classList.remove('call'); void host.offsetWidth; host.classList.add('call'); if (t === placeBtn) setTimeout(() => { if (placeBtn.getAttribute('aria-expanded') !== 'true') placeBtn.click(); }); /* 等这一次点击走完：选单见到外面的点击会收起 */ } } };
   }
   /* 寄往哪里、运费多少：商品页「交付」一节的几行 */
   function freightRows(it) {
@@ -434,5 +441,5 @@
   /* 一份草稿的第一行：名称、规格、含运费 */
   const partTitle = (title, values, postage) => title + (values.length ? ' · ' + values.join(' / ') : '') + (postage !== '0' ? (EN ? ` · incl. freight ${postage} USDC` : ` · 含运费 ${postage} USDC`) : '');
 
-  A.gd = { T, reach, spanAt, nearBy, nearNote, landOf, centersP, windowFor, publicTerms, noteOf, goodsOf, plainNote, pubBox, splitNote, textsOf, openRaw, lap, UNIT, unitOf, unitWord, MONEY, units, usdc, plus, EVERY, placeWord, placesWord, fit, placeList, freightEditor, variantEditor, digitalFields, lawLang, termsSheet, termsBox, ownNote, partsOf, optOf, chooser, freightRows, needsPlace, bundles, updates, partTitle };
+  A.gd = { T, reach, spanAt, nearBy, nearNote, landOf, centersP, windowFor, publicTerms, noteOf, goodsOf, plainNote, pubBox, splitNote, textsOf, openRaw, claimFacts, ladderOf, lap, UNIT, unitOf, unitWord, MONEY, units, usdc, plus, EVERY, placeWord, placesWord, fit, placeList, freightEditor, variantEditor, digitalFields, lawLang, termsSheet, termsBox, ownNote, partsOf, optOf, chooser, freightRows, needsPlace, bundles, updates, partTitle };
 })();

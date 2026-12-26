@@ -81,7 +81,7 @@
     const p = parse(text);
     if (!p.lang) return [el('div', { class: 'b', dir: 'auto' }, text), mine || !tr ? null : tr.below(text)];
     const first = !mine && p.lang === LANG;
-    return [el('div', { class: 'b two', dir: 'auto' }, el('p', { dir: 'auto' }, first ? p.tr : p.text), el('div', { class: 'trpart' }, el('small', {}, first ? T.orig : `${T.by} · ${langName(p.lang)}`), el('p', { dir: 'auto' }, first ? p.text : p.tr))), !mine && !first && tr ? tr.below(p.text) : null];
+    return [el('div', { class: 'b two', dir: 'auto' }, first ? el('small', { class: 'trby' }, T.by) : null, el('p', { dir: 'auto' }, first ? p.tr : p.text), el('div', { class: 'trpart' }, el('small', {}, first ? T.orig : `${T.by} · ${langName(p.lang)}`), el('p', { dir: 'auto' }, first ? p.text : p.tr))), !mine && !first && tr ? tr.below(p.text) : null];
   }
 
   /* 写回复时附上译文：能译的浏览器才有。对方的语言先看他请求里写的，再看他写过的字 */

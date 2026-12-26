@@ -59,6 +59,15 @@ pub fn account_of(c: &Connection, token: &str, now: i64) -> rusqlite::Result<Opt
     Ok(Some((account, hash)))
 }
 
+/// Whether this is the hash of an agent token still good.
+pub fn live(c: &Connection, hash: &[u8; 32], now: i64) -> rusqlite::Result<bool> {
+    c.query_row(
+        "SELECT EXISTS (SELECT 1 FROM agent_tokens WHERE token_hash = ? AND expires_at > ?)",
+        params![&hash[..], now],
+        |r| r.get(0),
+    )
+}
+
 fn rows(c: &Connection, account: &str, now: i64) -> rusqlite::Result<Vec<Value>> {
     let mut st = c.prepare(
         "SELECT token_hash, label, created_at, used_at, expires_at FROM agent_tokens WHERE account = ? AND expires_at > ? ORDER BY created_at, token_hash",

@@ -553,6 +553,20 @@ pub async fn pass(app: &Arc<App>, disk: &mut Disk, state: &mut Readings) -> Resu
 /// The `items` table follows the catalog: public items on sale, everything else off sale
 /// (rows stay, so a conversation keeps its item's title).
 fn sync_items(c: &Connection, s: &Snapshot) -> Result<()> {
+    // A key that signed in as an account and names that same account in its postings is its shop
+    // already: both halves are the one key, so there is nothing left to link by hand.
+    let own: BTreeSet<&str> = s
+        .records
+        .iter()
+        .filter(|r| r.block.as_ref().is_some_and(|b| b.account.as_deref() == Some(r.l.seller.as_str())))
+        .map(|r| r.l.seller.as_str())
+        .collect();
+    for a in own {
+        c.execute(
+            "INSERT OR IGNORE INTO account_sellers (account, seller, created_at) SELECT address, address, ?2 FROM accounts WHERE address = ?1",
+            params![a, db::now()],
+        )?;
+    }
     c.execute("UPDATE items SET on_sale = 0", [])?;
     let mut st = c.prepare(
         "INSERT INTO items (id, seller, account, title, image_sha, on_sale) VALUES (?,?,?,?,?,1)
@@ -1201,6 +1215,8 @@ async fn quotes(State(app): State<Arc<App>>, headers: HeaderMap, RawQuery(q): Ra
         j["amount"] = json!(l.amount);
         // The delivery terms as they stand on chain, for the buyer to read before paying.
         j["delivery"] = json!(l.delivery);
+        // Which lines of the request it answers, counted from 1; null when the posting does not say.
+        j["covers"] = json!(l.market.as_ref().ok().and_then(|b| b.covers.clone()));
         j["deliveryWindow"] = json!(l.delivery_window);
         j["confirmWindow"] = json!(l.confirm_window);
         j["expiry"] = json!(iso(l.expiry as i64));

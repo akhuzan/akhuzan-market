@@ -73,6 +73,9 @@
         t: { goods: '商品说明原文', delivery: '交付说明原文', terms: '条款原文' },
         what: { goods: '商品名、正文、供网站识别的标记，以及每张图片的 SHA-256。换一张图，摘要就变。', delivery: '交付与确认期限、公开条款、卖家的补充说明，三段合在一起。', terms: '商品说明与交付说明全文，加上价格、各项期限、退款档位、判官与收款地址。买家付款认的是这一份，Eravon 中称为条款哈希。' } }, terms: '条款', tiers: '退款档位', refundPct: p => `退 ${p}%`, phaseT: '分期', phaseN: i => `第 ${i} 期`,
       enter: '进入店铺', completedV: n => `已完成 ${n} 单`, ask: '咨询', askOff: '该店铺未开通咨询',
+      fd: { t: '申请退款', k: '退款与协商', both: v => `双方各预付诉讼费 ${v} USDC，由败诉方支付。`, own: '卖家已在开案时预付，你在申请退款时预付。裁决退款的，由卖家向你补还；裁决不退款的，由你承担。', tier: '卖家已在开案时预付，你在申请退款时预付。承担方以裁决所依的退款档位为准。',
+        late: '卖家逾期未提交交付的，可全额取回货款，无需预付。', keep: v => `请在钱包中预留 ${v} USDC 与少量 ETH。`, talk: '与卖家协商', ask: '期望退款比例', deal: '达成一致后，由卖家在 Eravon 中退款或发出和解要约，你签名后结案，无需预付诉讼费。', go: '联系卖家', off: '该店铺未开通咨询。请在 Eravon 的案内消息中协商。',
+        clock: t => `确认期限 · 剩余 ${t}。协商不延长该期限；未达成一致的，请在期限内申请退款。`, claim: '申请退款', need: v => `申请时，钱包中需有 ${v} USDC 与少量 ETH。`, past: '确认期限已过，无法申请退款。卖家尚未结清货款的，仍可协商。', say: (o, t, p) => `订单 ${o}「${t}」：收到的商品存在问题，希望协商退款 ${p}%。具体情况：` },
       disputesT: '争议', disputesItem: '本商品以往的争议', reviews: '评价', reviewsN: n => `评价 ${n}`, buyerOk: '订单买家', order: '订单',
       noReviews: '暂无评价', chain: '链上记录', boardTx: '公告板交易', termsHash: '条款哈希', listingHash: '上架文档哈希', sellerKey: '卖家地址', catalog: '目录数据', expiry: '链接有效至',
       settle: '结算', g_item: '商品', g_seller: '卖家', g_contracts: '合约', g_review: '审核', g_images: '图片', network: '网络', block: '区块', postedAt: '发布时间', vault: '押金金库', fundAvail: '可用押金', usdc: 'USDC 代币', boardC: '公告板', deployer: '公共部署器', standard: 'Eravon 标准合约', verifierC: '验证器', pass: '通过', imageN: i => `图 ${i}`, open: '在区块浏览器中打开', copyV: '复制', photoSrc: '图片出处', openSrc: '打开出处页', openImg: '打开原图',
@@ -123,7 +126,7 @@
         bar: '尚未开启通知', barGo: '开启通知', eDenied: '浏览器拒绝了通知权限。请在浏览器的网站设置里允许通知。', eFail: '开启失败。请稍后重试。' },
       tk: { t: 'AI 代理令牌', none: '暂无令牌', make: '新建令牌', label: '用途（选填）', labelPh: '我的 AI 代理', made: '令牌已建 · 只显示这一次', keep: '请将令牌保存在仅你可读的文件中，交给 AI 代理的 MCP 服务器：', revoke: '吊销', revoke2: '再点一次吊销', revoked: '已吊销',
         used: t => `最近使用 ${t}`, unused: '尚未使用', until: t => `${t} 到期`, full: '令牌已满 5 枚。请先吊销一枚。',
-        hint: '令牌可读写会话、发送代购请求、提交代购声明与评价；无法修改资料、密码与卖家地址，也无法动用资金。' },
+        hint: '令牌可读写会话、发送代购请求、提交代购声明与评价；无法修改资料、店铺条款、密码与卖家地址，也无法动用资金。' },
       tz: { k: '显示时区', sys: '跟随系统', pick: '选择时区', search: '搜索城市、地区或 UTC+8', hint: '', none: '无匹配项' },
       acctMenu: '我的账户', mOrders: '订单', mSettings: '设置', secOverview: '概览', secAccount: '账户', secSecurity: '安全', secPrivacy: '隐私', acctAddr: '账号地址', loginBy: '登录方式', bySig: '钱包签名', sessionK: '登录状态', signedIn: '已登录', notIn: '未登录', delAcctHint: '资料、头像与登录状态随即删除；已发出的咨询消息保留给对方。', clearHint: '清除本设备上的记录、买家地址与登录状态；账号在服务器上的记录不受影响。',
       fe: { t: '费用', guild: '查看行会报价',
@@ -147,7 +150,7 @@
         pays: v => `支付货款 ${v}`, gets: v => `收到货款 ${v}`, back: v => `收回货款 ${v}`, noCost: '不承担费用', costP: v => `承担待命费 ${v}`, costL: v => `承担诉讼费 ${v}`, costPL: v => `承担待命费与诉讼费 ${v}`, getP: v => `收到待命费 ${v}`, getPL: v => `收到待命费与诉讼费 ${v}`,
         gas: '链上手续费', gasV: '由所在链收取。发布、开案与提交交付由卖家支付，付款与确认收货由买家支付。',
         ref: '推广与中间人', refV: '推广分成、中间人分成与行会会费均出自判官的收入，不向买卖双方另行收取。', refGo: '帮助推广' },
-      bd: { t: '绑定地址', evHint: '买家或卖家身份均可', wallet: '外部钱包', waitT: '请在 Eravon 中确认', wait: '选择买家或卖家身份并点「登录」。完成后本页自动继续。不花费 Gas。', note: '绑定后，该地址也可登录本账号。', add: '绑定', done: '已绑定', addr: '绑定的地址', doneSub: '可关闭本页，回到原来的页面。' },
+      bd: { t: '绑定地址', evHint: '买家或卖家身份均可', wallet: '外部钱包', waitT: '请在 Eravon 中确认', wait: '选择买家或卖家身份并点「登录」。完成后本页自动继续。不花费 Gas。', note: '绑定后，该地址也可登录本账号。', add: '绑定', done: '已绑定', addr: '绑定的地址', doneSub: '可关闭本页，回到原来的页面。', hadT: '该地址此前已绑定', had: '该地址此前已绑定到本账号，本次未新增地址。请重试，并选择要绑定的新地址。' },
       rf: { t: '帮助推广', lede: '把卖家或代购介绍到圣山市场。开站期活动：经你的推广链接注册的卖家，自首次上架起 6 个月内每成交一单，圣山契约行会从市场仲裁中所得的收入里，向你分成 30%。',
         share: '分成比例', shareV: '卖家首次上架后 6 个月内 30%', term: '开站期活动', termV: '比例与期限如有调整，在本页公布，只适用于此后上架的卖家；已上架的照原来的分成', from: '分成来源', fromV: '判官的待命费与诉讼费，不向买卖双方另行收取',
         how: '结算方式', howV: '行会在链上发布分成声明，由合约自动分账',
@@ -186,7 +189,7 @@
       settling: '确认中', chainNow: '链上状态', chainSame: '相符', chainAhead: s => `链上为「${s}」，页面稍后更新`, chainNone: '无法读取链上状态。请稍后重试。', chainUnopened: '尚未开案', paidSeen: v => `链上已到账 · ${v} USDC`, paidNot: '链上未见款项', reading: '正在读取链上状态', eSettling: '链上最新状态尚在确认中。请稍后重试。', unchecked: '无法核对链上状态',
       /* 回执：买家付款后，卖家凭它认出订单、开案 */
       rcp: {
-        busy: '正在通知卖家', told: '已通知卖家开案', wait: '等待链上到账，到账后通知卖家', fail: '未能通知卖家', notyet: '卖家尚未收到回执', late: '已过开案期限，可在 Eravon 中取回货款', noshop: '卖家没有在本站收取回执。请复制回执，自行发给卖家。',
+        busy: '正在通知卖家', told: '已通知卖家开案', wait: '等待链上到账，到账后通知卖家', fail: '未能通知卖家', notyet: '卖家尚未收到回执', late: '已过开案期限，可在 Eravon 中取回货款', lapsed: '已过开案期限，链上未见付款。请重新下单。', low: v => `押金不足 · 该订单需要 ${v} USDC，补足后才能开案`, noshop: '卖家没有在本站收取回执。请复制回执，自行发给卖家。',
         retry: '重试', copy: '复制回执', paste: '贴入回执', pasteT: '贴入付款回执', pasteHint: '付款后没有回到本站的，在 Eravon 的订单页复制回执，贴在这里，卖家才能开案。', ph: 'eravon-receipt:…', go: '通知卖家', bad: '回执格式无效', none: '回执对应的商品不在本站', unpaid: '链上未见款项。请稍后重试。',
         t: '待开案', hint: '在 Eravon 卖家席的「订单」页点「粘贴回执」，订单随即开案。', all: n => `复制全部回执（${n}）`, open: '在 Eravon 中开案', openAll: n => `全部开案（${n}）`, hintOpen: '在 Eravon 中核对后点「开案」。没有打开的，复制回执，在「订单」页点「粘贴回执」。', left: '开案期限', pk: '用 AI 代理开案',
       },
@@ -212,9 +215,9 @@
       openK: '开案', openV: t => `付款后 ${t}内开案，否则全额退回\n开案前可随时撤单`, eOpen: '开案期限无效。请填写 1 至 72 的整数，或留空。', buyerOpen: '买家可自行开案',
       stk: { t: '库存', edit: '改库存', unl: '不限', left: n => `剩 ${n} 件`, out: '无货', taken: '已因卖完下架 · 补货后请在 Eravon 中重新发布', leftL: '剩余件数', leftPh: '10',
         step1: '请先在 Eravon 中将该商品的剩余件数改为相同数值。', openE: '打开 Eravon', ok: 'Eravon 中已改为相同数值', save: '提交', saved: '已更新', clear: '取消库存设置',
-        hint: '本站与 Eravon 分别计数，均随开案递减，修改时两边须一致。Eravon 中计数用完时会下架该商品。', eNum: '件数无效。请填写 0 至 100000 的整数。', eOk: '请先在 Eravon 中改好并勾选确认。', eDeny: '该商品不属于你绑定的卖家地址。请登录对应的账号。', none: '该卖家地址暂无商品' },
+        hint: '本站与 Eravon 分别计数，均随开案递减，修改时两边须一致。Eravon 中计数用完时会下架该商品。', eNum: '件数无效。请填写 0 至 100000 的整数。', eOk: '请先在 Eravon 中改好并勾选确认。', eDeny: '该商品的上架记录未写明你的账号，或你尚未绑定其卖家地址。请登录对应的账号。', none: '该卖家地址暂无商品' },
       how: { t: '担保交易流程', steps: [['付款', '货款存入该订单的合约，卖家无法动用。开案前可随时撤单，全额退回。'], ['开案', '判官接案，卖家的押金锁定。你在 Eravon 消息里把收货地址发给卖家。'], ['交付', '卖家发货，提交凭证。'], ['确认', '你确认收货，货款付给卖家。'], ['争议', '如有问题，可申请退款，由判官按约法裁决。']],
-        liveT: '链上实时 · 可核对', live: '', check: '' }, toEravon: '前往 Eravon 订单', sampleOpen: '样张数据 · 没有真实订单', reviewPics: '图片（选填，至多 6 张）', addPic: '添加图片', reviewEmpty: '评价内容为空。请填写文字或添加图片。',
+        liveT: '链上实时 · 可核对', live: '', check: '' }, toEravon: '前往 Eravon 订单', copyFailT: '复制失败', copyFail: '浏览器不允许网页复制。请手动复制选中的文字。', sampleOpen: '样张数据 · 没有真实订单', reviewPics: '图片（选填，至多 6 张）', addPic: '添加图片', reviewEmpty: '评价内容为空。请填写文字或添加图片。',
       /* 我的 */
       meT: '我的', favT: '收藏', seenT: '足迹', followT: '关注', addrs: n => n ? `${n} 个地址` : '未添加', lang: '语言', langV: '简体中文', 
       rankT: '自定义排序代码', rankPh: 'function rank(items, ctx) {\n  return items;\n}', rankUse: '使用', rankReset: '清空代码', rankBad: '代码无法运行。请检查后重试。', rankOff: '当前站点不支持自定义排序。', rankSet: '已保存排序代码', rankUnset: '已清空排序代码',
@@ -256,7 +259,7 @@
           goods: [[0, '照约定送达，凭证核对无误；或代购已按约定运价开出运费单，买家逾免费仓储期仍未付款'], [50, '送达时部分破损，或约定的凭证不全'], [100, '未送达、丢件、商品与描述不符、被海关扣留或退运、属目的国禁寄，或货物因购货资金来路不法被追缴']],
           freight: [[0, '照约定寄出并送达'], [50, '送达时部分破损'], [100, '丢件、全损、被海关扣留或退运，或属目的国禁寄']] }, hero: '有 USDC，就能从中国买东西', heroSub: '淘宝、京东、拼多多等中国电商平台上的商品，你支付 USDC，由代购买下并寄到你手上。货款存在订单独立的智能合约里，收到之后经你确认，才放给代购。', noLink: '没有链接？上传图片或写几个字', pastePh: '粘贴商品链接或分享文字', find: '找代购',
         eLink: '无法识别链接。请粘贴以 http 或 https 开头的商品链接。', takes: '支持', any: '以及其他平台',
-        how: [['说要买什么', '选国家，发链接或图片，先看到手总价'], ['付款', '代购报价后付款，货款存在订单的合约里'], ['收货', '收到后确认，货款才放给代购；没收到可以退款']],
+        how: [['说要买什么', '选收货的国家或地区，联系代购，发送需要购买的商品的链接或图片，计算到手总价'], ['付款', '代购报价后付款，订单在途期间，货款安全地放在订单的独立合约里'], ['收货', '收到后确认，货款才放给代购；没收到或不满意，可以提起争议'], ['争议', '双方各预付诉讼费，诉讼费由败诉方支付，判决记录公开，可在双方同意的情况下仅公布哈希摘要']],
         listT: '代购', page: '代购页', copyLink: '复制链接', askAgent: '发送给该代购', noAgent: '未找到该代购', noAgentSub: '声明可能已撤回或停用。', notTaken: p => `该代购不接${p}的链接。请更换代购或链接。`, agentLede: '', agentRv: '买家评价', myPage: '你的代购页', all: '全部代购', goods: '本站商品', rule: '加价', capK: '每单上限', capV: v => `${v} 元`, capNone: '不限', proofs: '交付凭证', platsK: '接单平台', none: '暂无代购', noneFor: p => `暂无接${p}的代购`, found: p => `已识别 · ${p}`, anyPlat: '全部平台',
         more: n => ` 等 ${n + 3} 个`, fresh: '尚无成交', dep: v => `押金 ${v} USDC`, viewShop: '查看店铺页', recK: '记录',
         reqT: '代购请求', reqLede: '', linkK: '链接', spec: '规格与数量', specPh: '黑色 256GB，1 件', city: '收货城市', cityPh: '成都', note: '补充说明', notePh: '要官方店发货，开电子发票',
@@ -273,7 +276,7 @@
         proof: { waybill: '运单号', invoice: '发票', serial: '序列号', record: '留证记录' },
         how: { waybill: '在快递公司官网查询签收记录', invoice: '在国家税务总局发票查验平台核对发票号码、开票日期与金额', serial: '在品牌官网查询序列号', record: '用 Zikaron 核对留证记录的哈希' },
         open: '打开查验平台', kind: '货源', kOwn: '自有', kBuy: '代购', link: '来源链接', linkPh: '粘贴商品链接或分享文字', plat: '平台', priceL: '平台标价（元）', proofsL: '承诺交付的凭证',
-        eLink: '链接无效。请粘贴以 http 或 https 开头的商品链接。', ePrice: '标价格式无效。请填写不超过两位小数的金额。', eProof: '尚未选择凭证。请至少选择 1 项。',
+        eLink: '链接无效。请粘贴以 http 或 https 开头的商品链接。', eLinkNone: '尚未填写来源链接。请粘贴商品链接。', ePrice: '标价格式无效。请填写不超过两位小数的金额。', eProof: '尚未选择凭证。请至少选择 1 项。',
         c2cHint: '个人卖家的平台没有发票。请把确认期限定得短于该平台的确认收货期限，并在下单时留证。' },
       pw: { title: '发布中', name: '商品名称', desc: '商品说明', del: '交付说明', imgs: '图片', count: n => `${n} 张`, price: '价格', deliver: '交付期限', confirm: '确认期限', tiers: '退款档位', cat: '分类', from: '发货地', ref: '中间人', limit: '限单数', stages: '期数', none: '（空）', want: '商品包', got: '链上',
         every: '每秒读取链上记录', item: '商品号', dismiss: '移除', sample: '样张模式 · 不读取链上记录', waitPost: '等待在 Eravon 中发布', check: '核对', review: '审核', list: '上架', posted: '已上链', postedSettling: '已上链 · 确认中',
@@ -313,6 +316,9 @@
         t: { goods: 'Description as hashed', delivery: 'Delivery notes as hashed', terms: 'Terms as hashed' },
         what: { goods: 'The name, the text, the block this site reads, and the SHA-256 of every picture. Change a picture and the hash changes.', delivery: 'The delivery and confirmation windows, the public terms and the seller’s additional notes, all in one.', terms: 'The full description and delivery notes with the price, the windows, the refund tiers, the judges and the payout address. This is what a buyer agrees to by paying; Eravon calls it the terms hash.' } }, terms: 'Terms', tiers: 'Refund tiers', refundPct: p => `${p}% refund`, phaseT: 'Phases', phaseN: i => `Phase ${i}`,
       enter: 'Visit shop', completedV: n => `${n} orders completed`, ask: 'Ask', askOff: 'This shop does not take enquiries',
+      fd: { t: 'Requesting a refund', k: 'Refund or settle', both: v => `Each side prepays a litigation fee of ${v} USDC; the losing party pays it.`, own: 'The seller prepaid when the case opened; you prepay when you request a refund. If a refund is ruled, the seller reimburses you; otherwise you bear the fee.', tier: 'The seller prepaid when the case opened; you prepay when you request a refund. The refund tier that is ruled determines who bears the fee.',
+        late: 'If the seller misses the delivery deadline, you can reclaim the full price without prepaying.', keep: v => `Please keep ${v} USDC and a little ETH in your wallet.`, talk: 'Settle with the seller', ask: 'Refund requested', deal: 'Once you agree, the seller refunds you or offers a settlement in Eravon. Your signature closes the order, with no litigation fee to prepay.', go: 'Contact seller', off: 'This shop does not take messages here. Please settle in the order’s messages in Eravon.',
+        clock: t => `Confirmation window · ${t} left. Negotiating does not extend it. If no agreement is reached, please request a refund in time.`, claim: 'Request a refund', need: v => `Requesting a refund requires ${v} USDC and a little ETH in your wallet.`, past: 'The confirmation window has passed and a refund can no longer be requested. A settlement is still possible until the seller collects the payment.', say: (o, t, p) => `Order ${o}, “${t}”: there is a problem with the item received. I would like to agree on a ${p}% refund. Details: ` },
       disputesT: 'Disputes', disputesItem: 'Past disputes over this item', reviews: 'Reviews', reviewsN: n => `Reviews ${n}`, buyerOk: 'Order’s buyer', order: 'Order',
       noReviews: 'No reviews yet', chain: 'On-chain records', boardTx: 'Board transaction', termsHash: 'Terms hash', listingHash: 'Listing hash', sellerKey: 'Seller address', catalog: 'Catalog data', expiry: 'Link valid until',
       settle: 'Settlement', g_item: 'Item', g_seller: 'Seller', g_contracts: 'Contracts', g_review: 'Review', g_images: 'Images', network: 'Network', block: 'Block', postedAt: 'Posted', vault: 'Deposit vault', fundAvail: 'Deposit available', usdc: 'USDC token', boardC: 'Board', deployer: 'Public deployer', standard: 'Eravon standard', verifierC: 'Verifier', pass: 'Passed', imageN: i => `Image ${i}`, open: 'Open in block explorer', copyV: 'Copy', photoSrc: 'Photo source', openSrc: 'Open source page', openImg: 'Open original',
@@ -359,7 +365,7 @@
         bar: 'Notifications are off', barGo: 'Turn on notifications', eDenied: 'The browser refused notification permission. Please allow notifications in the browser’s site settings.', eFail: 'Turning it on failed. Please try again later.' },
       tk: { t: 'Agent tokens', none: 'No tokens', make: 'New token', label: 'What it is for (optional)', labelPh: 'My AI agent', made: 'Token made · shown this once', keep: 'Please save the token in a file only you can read and give it to your AI agent’s MCP server:', revoke: 'Revoke', revoke2: 'Click again to revoke', revoked: 'Revoked',
         used: t => `Last used ${t}`, unused: 'Not used yet', until: t => `Expires ${t}`, full: 'You hold 5 tokens already. Please revoke one first.',
-        hint: 'A token can read and write conversations, send buying requests, and submit declarations and reviews. It cannot change your profile, password or seller addresses, and cannot move money.' },
+        hint: 'A token can read and write conversations, send buying requests, and submit declarations and reviews. It cannot change your profile, shop terms, password or seller addresses, and cannot move money.' },
       tz: { k: 'Time zone', sys: 'Follow the system', pick: 'Choose a time zone', search: 'Search a city, a region or UTC+8', hint: '', none: 'No match' },
       acctMenu: 'My account', mOrders: 'Orders', mSettings: 'Settings', secOverview: 'Overview', secAccount: 'Account', secSecurity: 'Security', secPrivacy: 'Privacy', acctAddr: 'Account address', loginBy: 'Signed in with', bySig: 'A wallet signature', sessionK: 'Session', signedIn: 'Signed in', notIn: 'Not signed in', delAcctHint: 'Profile, picture and sign-in state are removed at once; enquiries you already sent remain with the other party.', clearHint: 'Clears this device’s records, buyer addresses and sign-in; your account’s records on the server stay.',
       fe: { t: 'Fees', guild: 'See the guild’s quote',
@@ -383,7 +389,7 @@
         pays: v => `pays the price, ${v}`, gets: v => `receives the price, ${v}`, back: v => `gets the price back, ${v}`, noCost: 'bears no fee', costP: v => `bears the standby fee, ${v}`, costL: v => `bears the litigation fee, ${v}`, costPL: v => `bears both fees, ${v}`, getP: v => `receives the standby fee, ${v}`, getPL: v => `receives both fees, ${v}`,
         gas: 'Chain fees', gasV: 'Charged by the chain. The seller pays to publish, open and submit delivery; the buyer pays to pay and confirm receipt.',
         ref: 'Promotion and referrers', refV: 'Promotion shares, referrer shares and guild dues all come out of the judge’s income and cost buyers and sellers nothing more.', refGo: 'Help promote' },
-      bd: { t: 'Link an address', evHint: 'A buyer or seller identity', wallet: 'External wallet', waitT: 'Confirm in Eravon', wait: 'Choose a buyer or seller identity and press “Sign in”. This page then goes on by itself. It costs no gas.', note: 'Once linked, the address can also sign in to this account.', add: 'Link', done: 'Linked', addr: 'Linked address', doneSub: 'You can close this page and go back to the other one.' },
+      bd: { t: 'Link an address', evHint: 'A buyer or seller identity', wallet: 'External wallet', waitT: 'Confirm in Eravon', wait: 'Choose a buyer or seller identity and press “Sign in”. This page then goes on by itself. It costs no gas.', note: 'Once linked, the address can also sign in to this account.', add: 'Link', done: 'Linked', addr: 'Linked address', doneSub: 'You can close this page and go back to the other one.', hadT: 'Already linked', had: 'This address was already linked to this account, so nothing was added. Please try again and choose the new address.' },
       rf: { t: 'Help promote', lede: 'Bring sellers and buying agents to Akhuzan Market. Launch offer: for 6 months from a seller’s first listing, The Akhuzan Covenant Guild shares with you 30% of what it earns from market arbitration on every order of a seller who signed up through your link.',
         share: 'Share', shareV: '30% for 6 months after the seller’s first listing', term: 'Launch offer', termV: 'Any change to the share or the period is announced here and applies only to sellers who list after it; sellers already listed keep theirs', from: 'Paid from', fromV: 'The judge’s standby and litigation fees, at no extra cost to buyers or sellers',
         how: 'Settlement', howV: 'The guild posts a share declaration on chain and a contract divides the money',
@@ -422,7 +428,7 @@
       settling: 'Confirming', chainNow: 'On chain', chainSame: 'Matches', chainAhead: s => `On chain: ${s}. This page will follow shortly`, chainNone: 'The chain cannot be read. Please try again later.', chainUnopened: 'Not opened yet', paidSeen: v => `Received on chain · ${v} USDC`, paidNot: 'No payment seen on chain', reading: 'Reading the chain', eSettling: 'The latest step is still being confirmed. Please try again later.', unchecked: 'Not checked against the chain',
       /* Receipts: with one the seller recognises the paid order and opens its case */
       rcp: {
-        busy: 'Telling the seller', told: 'The seller has been told to open the case', wait: 'Waiting for the money on chain, then the seller is told', fail: 'The seller could not be told', notyet: 'The seller does not have the receipt yet', late: 'The time to open has passed. Take your money back in Eravon', noshop: 'This seller takes no receipts here. Copy the receipt and send it to the seller yourself.',
+        busy: 'Telling the seller', told: 'The seller has been told to open the case', wait: 'Waiting for the money on chain, then the seller is told', fail: 'The seller could not be told', notyet: 'The seller does not have the receipt yet', late: 'The time to open has passed. Take your money back in Eravon', lapsed: 'The time to open has passed and no payment was seen. Please place a new order.', low: v => `Deposit short · this order needs ${v} USDC; top up before opening`, noshop: 'This seller takes no receipts here. Copy the receipt and send it to the seller yourself.',
         retry: 'Try again', copy: 'Copy receipt', paste: 'Paste a receipt', pasteT: 'Paste a payment receipt', pasteHint: 'If paying did not bring you back here, copy the receipt from the order in Eravon and paste it here, so that the seller can open the case.', ph: 'eravon-receipt:…', go: 'Tell the seller', bad: 'Not a valid receipt', none: 'This receipt is for no item on this market', unpaid: 'No payment seen on chain. Please try again shortly.',
         t: 'To open', hint: 'In Eravon’s seller seat, open Orders and choose Paste receipt: the case opens at once.', all: n => `Copy all receipts (${n})`, open: 'Open in Eravon', openAll: n => `Open all (${n})`, hintOpen: 'Check the card in Eravon and choose Open case. If nothing opens, copy the receipt and use Paste receipt under Orders.', left: 'Time to open', pk: 'Open with an AI agent',
       },
@@ -448,9 +454,9 @@
       openK: 'Opening', openV: t => `The case opens within ${t} of payment, or the money returns in full\nYou can cancel any time before it opens`, eOpen: 'Invalid opening window. Please enter a whole number from 1 to 72, or leave it empty.', buyerOpen: 'The buyer may open the case',
       stk: { t: 'Stock', edit: 'Change', unl: 'No limit', left: n => `${n} left`, out: 'Out of stock', taken: 'Taken down sold out · publish again in Eravon after restocking', leftL: 'Pieces left', leftPh: '10',
         step1: 'Please first set the item’s remaining count in Eravon to the same number.', openE: 'Open Eravon', ok: 'Set to the same number in Eravon', save: 'Submit', saved: 'Updated', clear: 'Remove the stock count',
-        hint: 'This site and Eravon each keep a count that drops as orders open; keep the two the same when you change it. Eravon takes the item down when its count runs out.', eNum: 'Invalid number. Please enter a whole number from 0 to 100000.', eOk: 'Please change it in Eravon first and tick the box.', eDeny: 'This item does not belong to a seller address you have bound. Please sign in with the matching account.', none: 'No items for this seller address' },
+        hint: 'This site and Eravon each keep a count that drops as orders open; keep the two the same when you change it. Eravon takes the item down when its count runs out.', eNum: 'Invalid number. Please enter a whole number from 0 to 100000.', eOk: 'Please change it in Eravon first and tick the box.', eDeny: 'The listing does not name your account, or you have not linked its seller address. Please sign in with the matching account.', none: 'No items for this seller address' },
       how: { t: 'How escrow works', steps: [['Pay', 'The money goes into this order’s own contract, out of the seller’s reach. Before the case opens you can cancel at any time and it returns in full.'], ['Open', 'A judge takes the case and the seller’s deposit is locked. Send your delivery address to the seller in Eravon’s messages.'], ['Deliver', 'The seller ships and submits the proofs.'], ['Confirm', 'You confirm receipt and the money is paid to the seller.'], ['Dispute', 'If something is wrong, request a refund; the judge rules under the covenant.']],
-        liveT: 'Live from the chain · checkable', live: '', check: '' }, toEravon: 'Open the order in Eravon', sampleOpen: 'Sample data · no real order', reviewPics: 'Pictures (optional, up to 6)', addPic: 'Add a picture', reviewEmpty: 'The review is empty. Please add text or a picture.',
+        liveT: 'Live from the chain · checkable', live: '', check: '' }, toEravon: 'Open the order in Eravon', copyFailT: 'Could not copy', copyFail: 'This browser does not let pages copy. Please copy the selected text yourself.', sampleOpen: 'Sample data · no real order', reviewPics: 'Pictures (optional, up to 6)', addPic: 'Add a picture', reviewEmpty: 'The review is empty. Please add text or a picture.',
       meT: 'Me', favT: 'Saved', seenT: 'Recently viewed', followT: 'Following', addrs: n => n ? `${n} address${n > 1 ? 'es' : ''}` : 'None added', lang: 'Language', langV: 'English', 
       rankT: 'Custom ranking code', rankPh: 'function rank(items, ctx) {\n  return items;\n}', rankUse: 'Use', rankReset: 'Clear the code', rankBad: 'The code does not run. Please check it and try again.', rankOff: 'Custom ranking is not available on this site.', rankSet: 'Ranking code saved', rankUnset: 'Ranking code cleared',
       clearAll: 'Local data', clearAll2: 'Click again to clear', cleared: 'Local data cleared', notSet: 'Not set', sellerCenter: 'Seller centre', sellItem: 'Sell an item',
@@ -489,7 +495,7 @@
           goods: [[0, 'Delivered as agreed, proofs check out; or the freight order was opened at the agreed rate and the buyer left it unpaid past the free storage'], [50, 'Partly damaged on arrival, or the agreed proofs incomplete'], [100, 'Not delivered, lost, not as described, held or returned by customs, barred at the destination, or seized because of how the goods were paid for']],
           freight: [[0, 'Sent and delivered as agreed'], [50, 'Partly damaged on arrival'], [100, 'Lost, destroyed, held or returned by customs, or barred at the destination']] }, hero: 'Buy from China with USDC', heroSub: 'Pay in USDC, and an agent buys what you want on Taobao, JD, Pinduoduo and other Chinese shopping sites and sends it to you. Your payment stays in the order’s own smart contract, and goes to the agent only after the goods arrive and you confirm.', noLink: 'No link? Add a picture or describe it', pastePh: 'Paste a link', find: 'Find an agent',
         eLink: 'No link found. Please paste an item link that starts with http or https.', takes: 'Works with', any: 'and other platforms',
-        how: [['Say what you want', 'Choose your country, send a link or a picture, and see the total to your door'], ['Pay', 'Pay the agent’s quote. The money stays in the order’s contract'], ['Receive', 'Confirm once you have it; only then is the agent paid. If it never comes, ask for a refund']],
+        how: [['Say what you want', 'Choose the country or region of delivery, contact an agent, send links or pictures of what you want, and work out the total to your door'], ['Pay', 'Pay once the agent has quoted. While the order is on its way, the money is held safely in the order’s own contract'], ['Receive', 'Confirm once you have it; only then is the agent paid. If it never comes or you are not satisfied, you can raise a dispute'], ['Dispute', 'Each side prepays a litigation fee, and the losing party pays it. Rulings are public; if both sides agree, only the hash is published']],
         listT: 'Buying agents', page: 'Agent page', copyLink: 'Copy link', askAgent: 'Send to this agent', noAgent: 'Agent not found', noAgentSub: 'The declaration may have been withdrawn or stopped.', notTaken: p => `This agent does not take ${p} links. Please choose another agent or link.`, agentLede: '', agentRv: 'Buyer reviews', myPage: 'Your agent page', all: 'All agents', goods: 'On this market', rule: 'Markup', capK: 'Most per order', capV: v => `¥${v}`, capNone: 'No cap', proofs: 'Proofs handed over', platsK: 'Platforms', none: 'No agents yet', noneFor: p => `No agents for ${p} yet`, found: p => `Recognised · ${p}`, anyPlat: 'All platforms',
         more: n => ` and ${n} more`, fresh: 'No orders yet', dep: v => `${v} USDC deposit`, viewShop: 'View shop page', recK: 'Record',
         reqT: 'Buying request', reqLede: '', linkK: 'Link', spec: 'Variant and quantity', specPh: 'Black, 256 GB, 1 piece', city: 'Delivery city', cityPh: 'Chengdu', note: 'Notes', notePh: 'Shipped by the official store, with an e-invoice',
@@ -506,7 +512,7 @@
         proof: { waybill: 'Tracking number', invoice: 'Invoice', serial: 'Serial number', record: 'Kept record' },
         how: { waybill: 'Look up the delivery record on the courier’s site', invoice: 'Check the invoice number, date and amount on the State Taxation Administration’s verification site', serial: 'Look the serial number up on the brand’s site', record: 'Check the record’s hash with Zikaron' },
         open: 'Open the verification site', kind: 'Where it comes from', kOwn: 'My own', kBuy: 'Bought to order', link: 'Source link', linkPh: 'Paste the item link or share text', plat: 'Platform', priceL: 'Platform price (yuan)', proofsL: 'Proofs you promise',
-        eLink: 'Invalid link. Please paste an item link that starts with http or https.', ePrice: 'Invalid price. Please enter an amount with at most two decimals.', eProof: 'No proof chosen. Please choose at least 1.',
+        eLink: 'Invalid link. Please paste an item link that starts with http or https.', eLinkNone: 'The source link is missing. Please paste the item link.', ePrice: 'Invalid price. Please enter an amount with at most two decimals.', eProof: 'No proof chosen. Please choose at least 1.',
         c2cHint: 'Platforms of private sellers issue no invoice. Please keep the confirmation window shorter than that platform’s, and keep a record when you order.' },
       pw: { title: 'Publishing', name: 'Item name', desc: 'Description', del: 'Delivery notes', imgs: 'Images', count: n => `${n}`, price: 'Price', deliver: 'Delivery window', confirm: 'Confirmation window', tiers: 'Refund tiers', cat: 'Category', from: 'Ships from', ref: 'Referrer', limit: 'Order limit', stages: 'Phases', none: '(empty)', want: 'Package', got: 'On chain',
         every: 'Reading the chain every second', item: 'Item', dismiss: 'Remove', sample: 'Sample mode · the chain is not read', waitPost: 'Waiting for you to publish in Eravon', check: 'Check', review: 'Review', list: 'Listing', posted: 'On chain', postedSettling: 'On chain · confirming',
@@ -680,9 +686,11 @@
   const isAndroid = /Android/i.test(UA);
   const isIOS = !isAndroid && (/iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1));
   const isMobile = isAndroid || isIOS;
+  /* 复制。剪贴板接口不许用时换旧法再试；仍不成的，把原文选中摆出来，由用户自己复制 */
   async function copyText(text, btn, pre) {
-    try { await navigator.clipboard.writeText(text); }
-    catch (e) { if (pre) { const r = document.createRange(); r.selectNodeContents(pre); const s = getSelection(); s.removeAllRanges(); s.addRange(r); } return false; }
+    let ok = false; try { await navigator.clipboard.writeText(text); ok = true; } catch (e) { }
+    if (!ok) { const t = el('textarea', { readonly: '', 'aria-hidden': 'true', style: 'position:fixed;top:0;left:0;opacity:0' }), at = document.activeElement; t.value = text; ($('.sheet') || document.body).append(t); t.select(); try { ok = document.execCommand('copy'); } catch (e) { } t.remove(); if (at && at.focus) at.focus({ preventScroll: true }); }
+    if (!ok) { const box = pre || el('pre', { class: 'code' }, text); if (!pre) sheetOf(S.copyFailT, el('div', { class: 'form' }, el('p', { class: 'hint' }, S.copyFail), box)); else toast(S.copyFail); const r = document.createRange(); r.selectNodeContents(box); const s = getSelection(); s.removeAllRanges(); s.addRange(r); return false; }
     if (btn) { btn.style.minWidth = btn.offsetWidth + 'px'; btn.style.height = btn.offsetHeight + 'px'; const keep = btn.innerHTML; btn.classList.add('done'); btn.innerHTML = ICON.check; btn.setAttribute('aria-label', S.copied); setTimeout(() => { btn.classList.remove('done'); btn.innerHTML = keep; btn.style.height = ''; btn.removeAttribute('aria-label'); }, 1600); }
     return true;
   }
@@ -796,7 +804,7 @@
       if (a.dataset.rl || !a.getAttribute('href').includes('?')) return; a.dataset.rl = '1';
       /* 与它旁边的键同高；放在「付款｜提示词」这一对的外面，不插进中间 */
       const at = a.parentElement.classList.contains('pkjoin') ? a.parentElement : a, size = ['lg', 'sm'].find(k => a.classList.contains(k));
-      const b = el('button', { type: 'button', class: 'btn rlink' + (size ? ' ' + size : ''), title: S.copyLink, onclick: e => { e.preventDefault(); copyText(a.getAttribute('href'), e.currentTarget); } }, S.copyLink);
+      const b = el('button', { type: 'button', class: 'btn rlink' + (size ? ' ' + size : ''), title: S.copyLink, onclick: e => { e.preventDefault(); payStart(a); copyText(a.getAttribute('href'), e.currentTarget); } }, S.copyLink);
       if (at.parentElement.matches('.login .acts')) { const g = el('span', { class: 'rlpair' }); at.replaceWith(g); g.append(b, at); } else at.after(b);
     });
     add(); new MutationObserver(add).observe(document.body, { childList: true, subtree: true });
@@ -854,7 +862,7 @@
       el('div', { class: 'agr' }, el('span', {}, G.proofs), el('b', {}, ag.proofs.length ? ag.proofs.map(k => S.src.proof[k]).join(S.sep) : '—')),
       o.to && o.to !== 'CN' ? window.AM.pl.shipRows(ag, o.to).map(([k, v]) => el('div', { class: 'agr' }, el('span', {}, k), el('b', {}, v))) : el('div', { class: 'agr' }, el('span', {}, G.destK), el('b', {}, shipText(ag))),
       o.ban ? el('div', { class: 'agr' }, el('span', {}, T.bansK), o.ban) : null,
-      est && est.rows.length ? el('div', { class: 'agest' }, est.rows.map(([k, v]) => el('div', { class: 'agr' }, el('span', {}, k), el('b', {}, v))), est.total ? el('div', { class: 'agr agtotal' }, el('span', {}, est.total[0]), el('b', {}, est.total[1])) : null) : null,
+      est && est.rows.length ? el('div', { class: 'agest' }, est.rows.map(([k, v, more]) => el('div', { class: 'agr' }, el('span', {}, k, more ? el('small', {}, more) : null), el('b', {}, v))), est.total ? el('div', { class: 'agr agtotal' }, el('span', {}, est.total[0]), el('b', {}, est.total[1])) : null) : null,
       est && est.over ? el('span', { class: 'tag warm' }, T.over) : null,
       el('div', { class: 'agf' }, agentRecord(ag).concat(ag.reply ? T.replyShort[ag.reply] : []).join(S.sep)), ag.paused ? el('span', { class: 'tag warm' }, T.paused) : null, verdictTag(agentShort(ag)));
   }
@@ -1026,13 +1034,17 @@
   const fundAvail = (chain, fund) => { const f = STATE.funds && STATE.funds[chain] && STATE.funds[chain][fund]; return f ? Number(f.available) / 1e6 : null; };
   /* 开一个案，卖家的押金要盖住待命费与诉讼费(行会的报价，随 state.json 给出)：amount 是最小单位的十进制串，交回同单位的 BigInt；没有报价时交回 null */
   function depositNeed(amount) {
+    const d = STATE.deposit, fee = litigationFee(amount); return fee == null ? null : BigInt(amount) * BigInt(d.premiumBps || 0) / 10000n + fee;
+  }
+  /* 诉讼费：卖家开案时押一份，买家申请退款时押同样的一份 */
+  function litigationFee(amount) {
     const d = STATE.deposit; if (!d) return null;
     try {
       const a = BigInt(amount), big = v => BigInt(v || 0);
       let fee = big(d.feeFixed) + a * BigInt(d.feeBps || 0) / 10000n;
       if (big(d.feeMin) > 0n && fee < big(d.feeMin)) fee = big(d.feeMin);
       if (big(d.feeMax) > 0n && fee > big(d.feeMax)) fee = big(d.feeMax);
-      return a * BigInt(d.premiumBps || 0) / 10000n + fee;
+      return fee;
     } catch (e) { return null; }
   }
   /* 某条链上这件商品的押金够不够开一个案：true、false；读数或报价缺着时 null */
@@ -1292,8 +1304,13 @@
   });
   /* 系统新开、没有别的历史的标签，脚本关得掉；关不掉的留着，写明可以关 */
   const closeTab = stay => { window.close(); setTimeout(stay, 500); };
-  /* 点了付款链接就开始等：回跳页带来结果，这一页就地转到付款结果 */
-  document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href^="eravon://"]'), k = a && /[?&]back=([\w-]+)/.exec(a.getAttribute('href')); let m = null; if (k) try { m = /paid\.html\?id=([^&]+)/.exec(atob(k[1].replace(/-/g, '+').replace(/_/g, '/'))); } catch (x) { } if (m) waitFor('pay:' + decodeURIComponent(m[1]), url => { location.href = url; }); }, true);
+  /* 点了付款链接、或把它复制走，就记下在付的是哪一种（链接自己的 onpay），并开始等：回跳页带来结果，这一页就地转到付款结果 */
+  const payStart = a => {
+    if (a.onpay && !(CAT && CAT.sample)) a.onpay();
+    const k = /[?&]back=([\w-]+)/.exec(a.getAttribute('href') || ''); let m = null; if (k) try { m = /paid\.html\?id=([^&]+)/.exec(atob(k[1].replace(/-/g, '+').replace(/_/g, '/'))); } catch (x) { }
+    if (m) waitFor('pay:' + decodeURIComponent(m[1]), url => { location.href = url; });
+  };
+  document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href^="eravon://"]'); if (a) payStart(a); }, true);
   let meP;
   function me(force) {
     if (!session.token) { session.account = null; return Promise.resolve(null); }
@@ -1427,7 +1444,7 @@
   const eLogins = () => { const all = store.get('elogin', {}), now = Date.now(); return Object.fromEntries(Object.entries(all).filter(([, e]) => e && e.x > now).slice(-4)); };
   async function eravonLogin(bind, reset) {
     const K = window.AMKeys, secret = K.hex(crypto.getRandomValues(new Uint8Array(32)));
-    const challenge = K.hex(new Uint8Array(await crypto.subtle.digest('SHA-256', K.unhex(secret)))), last = store.get('eaddr', '');
+    const challenge = K.hex(new Uint8Array(await crypto.subtle.digest('SHA-256', K.unhex(secret)))), last = bind ? '' : store.get('eaddr', ''); /* 绑定是要添一个新的：不替他预选上次那个 */
     const r = await api('POST', '/auth/eravon/link', Object.assign({ challenge, lang: LANG }, isAddr(last) ? { address: last } : {}));
     store.set('elogin', Object.assign(eLogins(), { [r.nonce]: { s: secret, x: Date.parse(r.expiresAt), to: location.href, bind, reset } }));
     return r;
@@ -1437,20 +1454,20 @@
     if (!mine) throw new ApiError('E_OTHER', 0);
     const drop = () => { delete all[nonce]; store.set('elogin', all); };
     const a = address.toLowerCase(), body = { nonce, secret: mine.s, address, signature };
-    let acct;
+    let acct, had = false;
     try {
       /* 发起时登录着的账号要绑定这个身份：绑进去，不换登录 */
       if (mine.bind) {
         const now = await me(); if (!now || now.address !== mine.bind) throw new ApiError('E_OTHER', 0);
-        await api('POST', '/proofs/eravon', body); acct = await me(true);
+        had = ownAddrs(now).includes(a); await api('POST', '/proofs/eravon', body); acct = await me(true);
       } else acct = took(await api('POST', '/auth/eravon', body));
     } catch (e) { if (['E_NOT_FOUND', 'E_FORBIDDEN', 'E_TAKEN'].includes(e.code)) drop(); throw e; }
-    store.set('eaddr', a);
+    store.set('eaddr', a); if (mine.bind) store.set('ebind', { n: nonce, a, had });
     if (seat === 'buyer' && !store.get('buyers', []).some(x => x.toLowerCase() === a)) store.set('buyers', store.get('buyers', []).concat(a));
     if (seat === 'seller') store.set('eseller', { account: acct.address, address: a });
     if (!mine.bind) await syncRecords(true);
     drop();
-    return { acct, to: mine.to, bound: mine.bind ? a : null, reset: !!mine.reset };
+    return { acct, to: mine.to, bound: mine.bind ? a : null, had, reset: !!mine.reset };
   }
   /* 登录框与「安全」共用的几格 */
   const field = (label, attrs) => { const i = el('input', Object.assign({ class: 'inp', spellcheck: 'false', autocapitalize: 'off' }, attrs)); return [el('label', {}, label, i), i]; };
@@ -1465,7 +1482,7 @@
     let over = false; const end = a => { if (over) return; over = true; window.removeEventListener('storage', look); document.removeEventListener('visibilitychange', look); then(a); };
     const look = async () => { if (!over && store.get('pw', 0) !== was) end(await me(true) || acct); };
     window.addEventListener('storage', look); document.addEventListener('visibilitychange', look);
-    const skip = async () => { if (!again) try { await api('POST', '/auth/vault/skip', {}); acct.askPassword = false; store.set('pw', Date.now()); } catch (e) { } end(acct); };
+    const skip = async () => { if (!again) try { await api('POST', '/auth/vault/skip', {}); acct.askPassword = false; store.set('pw', Date.now()); await home.save(); } catch (e) { } end(acct); };
     const go = el('button', { type: 'button', class: 'btn primary', id: 'pw-save', onclick: async () => {
       err.classList.remove('on'); go.disabled = true; go.textContent = S.lg.working;
       try { const had = acct.username, a = await passSave(u.value(), p.value()); await home.save(); toast(had ? P.saved2 : P.saved); return end(a); }
@@ -1585,12 +1602,13 @@
   /* 归本账号的地址：登录用的钱包或 Eravon 身份，加上绑定过的。本站页面造的钥（用户名账号）不算 */
   const ownAddrs = a => a ? (a.made ? [] : [a.address]).concat(a.proven || []) : [];
   /* 绑定一个地址：在 Eravon 里选一个身份，或用浏览器钱包签名。then(地址) */
-  async function openBind(then) {
+  /* any：选到本来就绑着的地址也行（登记推广收款地址用）；别处要的是新添一个，选到旧的就写明并让他重选 */
+  async function openBind(then, any) {
     if (!CAT) try { CONF = Object.assign({}, CONF, await api('GET', '/config')); } catch (e) { }
-    const acct = await me(); if (!acct) return openLogin(() => openBind(then));
+    const acct = await me(); if (!acct) return openLogin(() => openBind(then, any));
     const G = S.lg, B = S.bd, body = el('div', { class: 'login', id: 'bind' }), err = el('div', { class: 'err' });
     const fail = e => { err.textContent = e.userMsg || (e.code === 'E_TAKEN' ? S.prove.taken : e.code === 'E_RATE' ? S.rate : e.code === 'E_FORBIDDEN' ? S.sigErr : S.netErr); err.classList.add('on'); };
-    const done = a => { sh.close(); toast(B.done); then(a); };
+    const done = (a, had) => { if (had && !any) { pick(); return fail({ userMsg: B.had }); } sh.close(); toast(B.done); then(a); };
     const put = (...kids) => { err.classList.remove('on'); body.replaceChildren(...kids.filter(Boolean), err); };
     const opt = (id, k, hint, off, f) => el('button', { type: 'button', class: 'opt', id, disabled: off, onclick: f }, el('span', {}, el('b', {}, k), el('small', {}, hint)), off ? null : icon('right', 16));
     async function byWallet(ev) {
@@ -1599,13 +1617,14 @@
       try {
         let accts; try { accts = await window.ethereum.request({ method: 'eth_requestAccounts' }); } catch (e) { throw { userMsg: S.walletDenied }; }
         const a = accts[0].toLowerCase();
-        if (!ownAddrs(acct).includes(a)) {
+        const had = ownAddrs(acct).includes(a); if (!had) {
           const q = await api('POST', '/proofs/wallet', { address: a });
           await new Promise(r => setTimeout(r, 500));
           let signature; try { signature = await window.ethereum.request({ method: 'personal_sign', params: ['0x' + [...new TextEncoder().encode(q.message)].map(x => x.toString(16).padStart(2, '0')).join(''), a] }); } catch (e) { throw { userMsg: S.walletDenied }; }
           await api('POST', '/proofs', { nonce: q.nonce, signature }); await me(true);
         }
-        return done(a);
+        if (had && !any) { tip.textContent = G.walletHint; tip.classList.remove('on'); }
+        return done(a, had);
       } catch (e) { fail(e); }
       b.disabled = false; tip.textContent = G.walletHint; tip.classList.remove('on');
     }
@@ -1617,8 +1636,8 @@
       const look = async () => {
         if (!sh.mask.isConnected || !go.isConnected) return stop();
         if (eLogins()[r.nonce]) return;
-        const a = store.get('eaddr', ''), now = await me(true);
-        if (go.isConnected && ownAddrs(now).includes(a)) { stop(); gone = true; done(a); }
+        const w = store.get('ebind', null), a = w && w.n === r.nonce ? w.a : '', now = await me(true);
+        if (go.isConnected && ownAddrs(now).includes(a)) { stop(); gone = true; done(a, w.had); }
       };
       let gone = false; waitFor('sign:' + r.nonce, () => look(), () => gone || (sh.mask.isConnected && go.isConnected));
       window.addEventListener('storage', look); document.addEventListener('visibilitychange', look);
@@ -1850,7 +1869,7 @@
         el('h3', {}, L(it, 'title')),
         el('div', { class: 'pr' }, el('div', { class: 'price' }, el('b', {}, Number(span.from) ? num(span.from) : '—'), el('small', {}, span.to !== span.from ? S.priceFrom : 'USDC')), fav),
         el('div', { class: 'terms' }, how.join(S.sep)),
-        nets || lim ? el('div', { class: 'terms' }, nets, nets && lim ? S.sep : null, lim) : null,
+        nets || lim ? el('div', { class: 'terms' }, nets + (nets && lim ? '\u00a0· ' : ''), lim) : null,
         el('div', { class: 'who' }, el('b', {}, sp.nickname)),
         base.length || dep != null ? el('div', { class: 'who' }, base.join(S.sep), base.length && dep != null ? S.sep : null, dep == null ? null : el('span', { class: dep ? '' : 'short' }, dep ? S.depOk : S.depShort)) : null,
         verdictTag(sellerShort(it.seller))));
@@ -1925,6 +1944,6 @@
     platOf, platName, platformOfUrl, findLink, hostOf, asrBadge, loadAgents, rankedAgents, ccName, countries, placeName, places, shipText, scopeOf, capText, needsAddr, avatarRow, avatarBlob, chainCards, liveSub, liveOf, feeText, scopeTag, agentCard, agentView, agentHref, agentUrl, copyAgentLink, agentName, agentProfile, agentRecord, openAgent, pasteBox, pastedReq, get AGENTS() { return AGENTS; },
     ZONE, session, api, watch, ApiError, say, me, myProfile, shopProfile, buyerProfile, openLogin, openPassword, openBind, ownAddrs, needLogin, logout, eravonFinish, vaultKey, vaultSave, wordsView, openReport, openPrompt, promptKey, paintAccount, paintUnread,
     logEvent, ranked, order, similarTo, sandboxReady, runCustom, card, toggleFav, toggleFollow, syncRecords, dropRecords, rankLocal, setRankLocal, clearHistory, setTz, setRegion, get REC() { return REC; },
-    waitFor, handTo, closeTab, depositFor, freshState, leftOfSet, durUp, priceSpan, tiny, rehearse, draft, kept, RULES_FORMAT, ASSURANCES, cleanRules, rulesOf, rulesOn, rulesPaused, setRules, screen, sellerShort, agentShort, rulesNote, verdictTag, toggleBlock, rulesToLink, rulesFromLink, rulesSummary, itemHidden, feedInto, skeleton, payHref, payToken, appKey, stockLeft, optionLeft, soldOut, get STOCK() { return STOCK; }, set STOCK(v) { STOCK = v; } };
+    waitFor, handTo, closeTab, depositFor, litigationFee, freshState, leftOfSet, durUp, priceSpan, tiny, rehearse, draft, kept, RULES_FORMAT, ASSURANCES, cleanRules, rulesOf, rulesOn, rulesPaused, setRules, screen, sellerShort, agentShort, rulesNote, verdictTag, toggleBlock, rulesToLink, rulesFromLink, rulesSummary, itemHidden, feedInto, skeleton, payHref, payToken, appKey, stockLeft, optionLeft, soldOut, get STOCK() { return STOCK; }, set STOCK(v) { STOCK = v; } };
   chrome(); searchBox();
 })();

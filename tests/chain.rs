@@ -1485,6 +1485,7 @@ async fn series_and_orders() {
     let s = &srv.catalog()["sellers"][0];
     let outcomes: Vec<&str> = s["disputes"].as_array().unwrap().iter().map(|d| d["outcome"].as_str().unwrap()).collect();
     assert_eq!(outcomes, ["settled", "ruled", "lapsed"]);
+    assert_eq!(s["keys"], json!([seller]));
     // The ruling is on record with its anchor: the rung, the judgment entry's id, the transaction.
     let rl: Value = serde_json::from_slice(&std::fs::read(srv.data().join("public/rulings.json")).unwrap()).unwrap();
     assert_eq!(
@@ -1563,6 +1564,81 @@ async fn series_and_orders() {
         (n == 2).then_some(())
     })
     .await;
+}
+
+/// A shop is its account's: the key that signed in and sells under its own name needs no link,
+/// and changing the key keeps the orders and disputes. A stranger naming the account gains none.
+#[tokio::test]
+async fn a_shop_keeps_its_record_over_its_keys() {
+    let (a, a_url) = start_mock(ALPHA, true).await;
+    let (_b, b_url) = start_mock(BETA, true).await;
+    let srv = start(&a_url, &b_url).await;
+    let (account, token) = srv.sign_in(7).await;
+    let pic = srv.upload(&token, 5).await["sha256"].as_str().unwrap().to_string();
+    let (next, stranger) = (format!("0x{}", "6b".repeat(20)), format!("0x{}", "6c".repeat(20)));
+    let sell = |key: &str, item: &str| {
+        spec(
+            ALPHA,
+            key,
+            &goods(
+                "茶杯",
+                "白瓷。",
+                &format!("item {item}\ncategory home/tableware\naccount {account}"),
+                &[(&pic, "杯.jpg")],
+            ),
+        )
+    };
+    let first = post_listing(&a, &sell(&account, "cup00001"), 101);
+    set_latest(&a, 104);
+    srv.indexed(104, 100).await;
+    poll("its own key is its shop, unlinked by hand", || async {
+        let me = srv.get_as("/api/me", &token).await.1;
+        (me["sellers"] == json!([account])).then_some(())
+    })
+    .await;
+
+    let order = format!("0x{}", "d1".repeat(20));
+    open_order(&a, &order, &account, &first.terms_hash, 25_000_000, 105, true);
+    for (i, (sig, words)) in [
+        ("DeliveryClaimed(bytes32)", &[1u128][..]),
+        ("Disputed()", &[]),
+        ("Settled(uint16)", &[4000]),
+        ("Closed(uint8,uint256,uint256,uint256,uint256)", &[2, 10_000_000, 15_000_000, 0, 0]),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        event(&a, &order, sig, words, 106 + i as u64);
+    }
+    // The shop goes on under a new key, linked to the account; a stranger names the account too.
+    post_listing(&a, &sell(&next, "cup00002"), 111);
+    post_listing(&a, &sell(&stranger, "cup00003"), 111);
+    let link = |m: reqwest::Method, k: &str| srv.http.request(m, format!("{}/api/me/sellers/{k}", srv.base)).bearer_auth(&token).send();
+    assert_eq!(link(reqwest::Method::PUT, &next).await.unwrap().status(), 200);
+    set_latest(&a, 116);
+    srv.indexed(116, 100).await;
+    for (k, item) in [(&next, "cup00002"), (&stranger, "cup00003")] {
+        let key = srv.pending_key(&id_of(k, item)).await;
+        assert!(srv.cli(&["review", "pass", &key]).0);
+    }
+    let shop = |k: String| {
+        let c = srv.catalog();
+        c["sellers"].as_array().and_then(|l| l.iter().find(|s| s["address"] == k.as_str()).cloned())
+    };
+    let mut both = [account.clone(), next.clone()];
+    both.sort();
+    let s = poll("the record under the new key", || async { shop(next.clone()).filter(|s| s["completed"] == 1) }).await;
+    assert_eq!((&s["keys"], s["disputes"][0]["order"].as_str()), (&json!(both), Some(order.as_str())), "{s}");
+    let other = poll("the stranger's shop", || async { shop(stranger.clone()) }).await;
+    assert_eq!(
+        (&other["keys"], &other["completed"], &other["disputes"]),
+        (&json!([stranger]), &json!(0), &json!([])),
+        "{other}"
+    );
+    // Unlinking the old key does not wash the record.
+    assert_eq!(link(reqwest::Method::DELETE, &account).await.unwrap().status(), 200);
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    assert_eq!(shop(next.clone()).unwrap()["disputes"].as_array().unwrap().len(), 1);
 }
 
 #[tokio::test]
@@ -4066,7 +4142,20 @@ async fn parcels_and_progress() {
     );
     // What was declared, as the delivery note of a quote carries it: only what bears on it.
     let terms = json!({"terms": {"days": 0, "freight": "buyer", "fault": "seller", "keep": null, "words": "保修一年"}});
-    assert_eq!(by_agent("PUT", "/api/me/terms", terms).await.0, 200);
+    assert_eq!(by_agent("PUT", "/api/me/terms", terms.clone()).await.0, 200);
+    // The shop's terms go on chain with what is published after: an agent token cannot write
+    // them, and a body without them is refused, not read as "take them away".
+    let (_, made) = by_agent("POST", "/api/me/tokens", json!({"label": "bot"})).await;
+    let bot = made["token"].as_str().unwrap().to_string();
+    let as_bot = srv
+        .http
+        .put(format!("{}/api/me/terms", srv.base))
+        .bearer_auth(&bot)
+        .json(&json!({"terms": null}));
+    let r = as_bot.send().await.unwrap();
+    assert_eq!(r.status(), 401);
+    assert!(r.text().await.unwrap().contains("an agent token cannot do this"));
+    assert_eq!(by_agent("PUT", "/api/me/terms", json!({})).await.0, 400);
     let quote = |rest: &str| {
         format!("耳机\n\n```akhuzan.market/1\nitem quote-9001\ncategory electronics/audio\nsource jd https://item.jd.com/1.html\nproof waybill\nquote 0123456789abcdef\n{rest}\n```")
     };
@@ -4907,12 +4996,13 @@ async fn receipts_reach_the_shop() {
         serde_json::from_str(md.lines().nth(1).unwrap()).unwrap()
     };
     let order = akhuzan_market::receipts::address(t.as_object().unwrap(), &akhuzan_market::receipts::read(&good).unwrap()[0]).unwrap();
-    let fund = |v: u128| {
+    let fund_at = |order: &str, v: u128| {
         a.lock()
             .unwrap()
             .calls
-            .insert((USDC_A.to_string(), format!("0x70a08231{}", pad(&order))), format!("0x{}", word(v)));
+            .insert((USDC_A.to_string(), format!("0x70a08231{}", pad(order))), format!("0x{}", word(v)));
     };
+    let fund = |v: u128| fund_at(&order, v);
     fund(24_999_999);
     let (st, v) = hand(good.clone()).await;
     assert_eq!((st, v["orders"][0]["state"].as_str()), (200, Some("unpaid")), "{v}");
@@ -4936,8 +5026,13 @@ async fn receipts_reach_the_shop() {
         );
         assert!(v["orders"][0].get("receipt").is_none());
     }
-    let late = hand(receipt(now - 10, &posted.terms_hash)).await.1;
-    assert_eq!(late["orders"][0]["state"], "late");
+    // Past the time to open: money to take back, or, with nothing paid, none.
+    let old = receipt(now - 10, &posted.terms_hash);
+    let at = akhuzan_market::receipts::address(t.as_object().unwrap(), &akhuzan_market::receipts::read(&old).unwrap()[0]).unwrap();
+    for (paid, state) in [(25_000_000, "late"), (0, "lapsed")] {
+        fund_at(&at, paid);
+        assert_eq!(hand(old.clone()).await.1["orders"][0]["state"], state);
+    }
 
     // The buyer's page asks whether the shop has it, whoever handed it in; it learns that alone.
     let (st, v) = srv.get(&format!("/api/receipts?order={order},{BUYER}")).await;
@@ -5150,7 +5245,7 @@ async fn stock_and_sold_out() {
     let (_b, b_url) = start_mock(BETA, true).await;
     let srv = start(&a_url, &b_url).await;
     let (account, token) = srv.sign_in(91).await;
-    let (_, stranger) = srv.sign_in(92).await;
+    let (nosy, stranger) = srv.sign_in(92).await;
     let seller = format!("0x{}", "9a".repeat(20));
     let pic = srv.upload(&token, 41).await["sha256"].as_str().unwrap().to_string();
     let block = |item: &str, limit: u64| format!("item {item}\ncategory home/tableware\naccount {account}\nlimit {limit}");
@@ -5203,6 +5298,24 @@ async fn stock_and_sold_out() {
         200
     );
     assert_eq!(put(&stranger, json!({"item": pot_id, "left": 5})).await.0, 403);
+    // Saying that somebody else's key is one's own takes no proof, and opens nothing: not the
+    // stock, not what the seller wrote, not word of the shop's orders.
+    let claim = srv.http.put(format!("{}/api/me/sellers/{seller}", srv.base)).bearer_auth(&stranger);
+    assert_eq!(claim.send().await.unwrap().status(), 200);
+    assert_eq!(put(&stranger, json!({"item": pot_id, "left": 99})).await.0, 403);
+    assert_eq!(srv.get_as(&format!("/api/me/items/{pot_id}"), &stranger).await.0, 404);
+    assert_eq!(srv.get_as(&format!("/api/me/items/{pot_id}"), &token).await.0, 200);
+    {
+        let c = rusqlite::Connection::open(srv.data().join("akhuzan-market.db")).unwrap();
+        c.busy_timeout(Duration::from_secs(10)).unwrap();
+        for (who, chat) in [(&account, 961), (&nosy, 962)] {
+            c.execute(
+                "INSERT INTO telegram_links (account, chat, lang, created_at) VALUES (?, ?, 'zh', 1)",
+                rusqlite::params![who, chat],
+            )
+            .unwrap();
+        }
+    }
     assert_eq!(put(&token, json!({"item": "nope", "left": 5})).await.0, 404);
     assert_eq!(put(&token, json!({"item": pot_id, "left": 100_001})).await.0, 400);
     let (st, v) = put(&token, json!({"item": pot_id, "left": 5})).await;
@@ -5289,6 +5402,15 @@ async fn stock_and_sold_out() {
     let codes = ls.as_array().unwrap().iter().find(|x| x["termsHash"] == slow.terms_hash.as_str()).unwrap()["review"]["codes"].clone();
     assert_eq!(codes, json!(["M-OPEN"]));
     assert_eq!(result_of(fine.terms_hash.clone()).await.as_deref(), Some("pending"));
+    // The shop heard of its orders; the one that only claimed its key did not.
+    let told = |who: &str| -> i64 {
+        let c = rusqlite::Connection::open(srv.data().join("akhuzan-market.db")).unwrap();
+        c.busy_timeout(Duration::from_secs(10)).unwrap();
+        c.query_row("SELECT COUNT(*) FROM notes WHERE account = ? AND kind LIKE 'order%'", [who], |r| r.get(0))
+            .unwrap()
+    };
+    wait("the shop told of an order", || async { told(&account) > 0 }).await;
+    assert_eq!(told(&nosy), 0);
 }
 
 /// Promotion: anyone registers as a promoter and gets a link; accounts that arrive by it keep
@@ -5585,4 +5707,38 @@ async fn promotion() {
     .await;
     let (st, _) = call(M::PUT, "/api/me/promoter", &newcomer, Some(json!({"address": agreed}))).await;
     assert_eq!(st, 400);
+
+    // A shop that signed in with its seller key and linked nothing by hand is a shop all the
+    // same, and its promoter's client; so is one already on sale from before that rule.
+    let before = call(M::GET, "/api/me/promoter", &p2token, None).await.1["promoter"]["sellers"].as_i64();
+    let (own, otoken) = srv.sign_in(28).await;
+    call(M::PUT, "/api/me/records", &otoken, Some(json!({"referredBy": promoter2}))).await;
+    let pic3 = srv.upload(&otoken, 9).await["sha256"].as_str().unwrap().to_string();
+    let dish = goods(
+        "盘子",
+        "一只。",
+        &format!("item dish0001\ncategory home/tableware\naccount {own}"),
+        &[(&pic3, "盘.jpg")],
+    );
+    post_listing(&a, &spec(ALPHA, &own, &dish), 121);
+    set_latest(&a, 124);
+    srv.indexed(124, 100).await;
+    let k3 = srv.pending_key(&id_of(&own, "dish0001")).await;
+    {
+        let c = rusqlite::Connection::open(srv.data().join("akhuzan-market.db")).unwrap();
+        c.busy_timeout(Duration::from_secs(10)).unwrap();
+        c.execute("DELETE FROM account_sellers WHERE account = ?", [&own]).unwrap();
+    }
+    assert!(srv.cli(&["review", "pass", &k3]).0);
+    wait("the note for a shop that is its own key", || async {
+        notes()
+            .await
+            .iter()
+            .any(|n| n["declaration"] == decl("ac").as_str() && n["client"] == own.as_str() && n["referrer"] == promoter2.as_str())
+    })
+    .await;
+    wait("counted among the promoter's sellers", || async {
+        call(M::GET, "/api/me/promoter", &p2token, None).await.1["promoter"]["sellers"].as_i64() == before.map(|n| n + 1)
+    })
+    .await;
 }

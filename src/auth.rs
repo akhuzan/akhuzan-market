@@ -612,7 +612,13 @@ impl FromRequestParts<Arc<App>> for Auth {
             })
             .await?;
         let Some((address, expires)) = row.filter(|(_, e)| *e > now) else {
-            return Err(ApiError::auth("the session has ended; sign in again"));
+            // A program holding a token that is still good has the wrong key for this door, not an old one.
+            let agent = app.store.read(move |c| Ok::<_, ApiError>(crate::tokens::live(c, &token_hash, now)?)).await?;
+            return Err(ApiError::auth(if agent {
+                "an agent token cannot do this; it is for the signed-in account alone"
+            } else {
+                "the session has ended; sign in again"
+            }));
         };
         if expires < now + SESSION_TTL - SLIDE_STEP {
             app.store

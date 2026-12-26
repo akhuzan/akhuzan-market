@@ -397,7 +397,7 @@ pub fn agents_json(c: &Connection, snap: &Snapshot) -> Result<Value> {
         let mut sellers: Vec<&str> = Vec::new();
         let mut since: Option<i64> = None;
         for (k, first) in named.get(d.account.as_str()).into_iter().flatten() {
-            if crate::accounts::bound(c, &d.account, k)? {
+            if crate::accounts::once_bound(c, &d.account, k)? {
                 sellers.push(k);
                 since = Some(since.map_or(*first, |s| s.min(*first)));
             }

@@ -165,10 +165,14 @@ pub fn from_snapshot(app: &App, c: &Connection, snap: &Snapshot, now: i64) -> Re
     // A ruling or a confirmation closes the order in the same transaction, so the closing says it.
     for o in &snap.orders {
         let Some(opened) = o.events.iter().find(|e| e.k == "opened") else { continue };
-        let accounts: Vec<String> = c
-            .prepare("SELECT account FROM account_sellers WHERE seller = ?")?
-            .query_map([&o.seller], |r| r.get(0))?
-            .collect::<rusqlite::Result<_>>()?;
+        // Only the shop itself is told: whoever else claims the key has no part in its orders.
+        let mut accounts: Vec<String> = Vec::new();
+        let named = snap.named_by(&o.seller);
+        for a in [named, Some(o.seller.as_str())].into_iter().flatten() {
+            if !accounts.iter().any(|x| x == a) && crate::accounts::speaks_for(c, named, a, &o.seller)? {
+                accounts.push(a.to_string());
+            }
+        }
         let disputed = o.events.iter().find(|e| e.k == "disputed");
         // A judge who left the seat is told as such, not as a ruling that never came.
         let how = if o.lapse_cause == Some("resigned") { Some("resigned") } else { o.outcome };

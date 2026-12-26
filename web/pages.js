@@ -15,7 +15,7 @@
         A.pasteBox(go || (() => { location.href = 'request.html'; }), true),
         el('a', { class: 'linkbtn nolink', href: 'request.html#describe' }, icon('pic', 16), G.noLink)), where),
         el('div', { class: 'plats' }, el('span', { class: 'lb' }, G.takes), ps.slice(0, 9).map(p => el('span', {}, A.platName(p.id))), el('span', { class: 'lb' }, G.any)),
-        el('ol', { class: 'how3' }, G.how.map(([h, t], i) => el('li', {}, el('i', {}, String(i + 1)), el('span', {}, el('b', {}, h), t))))));
+        el('ol', { class: 'how3' }, G.how.map(([h, t], i, l) => el('li', {}, el('i', {}, String(i + 1)), el('span', {}, el('b', {}, h), t, i === l.length - 1 ? el('a', { class: 'more', href: 'rulings.html' }, S.rulAll, icon('right', 13)) : null))))));
   }
   /* ---------- 代购名单：按平台筛，次序由服务器给 ---------- */
   async function pageAgents() {
@@ -318,7 +318,7 @@
       if (!full && V.refused) return el('button', { class: 'btn primary lg', type: 'button', disabled: !V.ask || !sp.hasAccount, onclick: () => openAsk(it) }, mainLabel());
       if (full || shut || depOf(Lg) !== true) return el('button', { class: 'btn primary lg', type: 'button', disabled: true }, mainLabel());
       if (isIOS) return el('button', { class: 'btn primary lg', type: 'button', onclick: buyPrompt }, mainLabel());
-      return el('a', { class: 'btn primary lg paylink', href: A.payHref(Lg.payLink, it.id, qty), onclick: e => { if (CAT.sample) { e.preventDefault(); toast(S.samplePay); } else store.set('paying', { item: it.id, count: qty, price: priceNow(), part: (V.part && V.part.id) || null, title: V.part && V.part.id ? V.part.title : null }); } }, mainLabel());
+      return Object.assign(el('a', { class: 'btn primary lg paylink', href: A.payHref(Lg.payLink, it.id, qty), onclick: e => { if (CAT.sample) { e.preventDefault(); toast(S.samplePay); } } }, mainLabel()), { onpay: () => store.set('paying', { item: it.id, count: qty, price: priceNow(), part: (V.part && V.part.id) || null, title: V.part && V.part.id ? V.part.title : null }) });
     };
     const favBtn = () => {
       const b = el('button', { class: 'pk lg icon-only favbtn', type: 'button', 'aria-label': S.fav, title: S.fav, html: ICON.heart });
@@ -366,6 +366,7 @@
         el('div', {}, el('dt', {}, S.settle), el('dd', { class: 'settle' })),
         el('div', {}, el('dt', {}, S.depK), el('dd', { class: 'dep' }))),
       sameTiers(it) ? el('div', { class: 'first' }, el('h3', {}, S.tiers), tiersView(ph0, lp(0))) : null,
+      el('div', { class: 'first', id: 'claimbox' }, el('h3', {}, S.fd.t), A.gd.claimFacts(Lg.amount || ph0.amount, ph0.tiers)),
       noteText ? el('div', { class: 'first' }, el('h3', {}, S.ownT), el('p', { class: 'excerpt' }, noteText), el('a', { class: 'more', href: '#delivery' }, S.fullText, icon('right', 14))) : null,
       el('a', { class: 'more', href: '#terms' }, S.viewTerms, icon('right', 14)),
       el('div', { class: 'seller' }, el('a', { class: 'sl', href: 'shop.html?s=' + s.address }, avatarOf(sp), el('div', { class: 'meta' }, el('b', {}, sp.nickname), el('div', {}, [sp.city, S.completedV(s.completed), S.disputes(s.disputes.length)].filter(Boolean).join(' · ')))),
@@ -495,7 +496,7 @@
       $('#dephint', info).hidden = full || shut || !!V.need || V.refused || depOf(Lg) !== false;
       dep.textContent = ok == null ? '—' : ok ? S.depEnough : S.depLack; dep.classList.toggle('warn', ok === false);
       $('.payslot', info).replaceWith(el('span', { class: 'payslot' }, payBtn()));
-      $('.chainbody', lower).replaceChildren(chainBody()); paintNote();
+      $('.chainbody', lower).replaceChildren(chainBody()); paintNote(); $('#claimbox .claimfacts', info).replaceWith(A.gd.claimFacts(Lg.amount || ph0.amount, ph0.tiers));
       verifyOut.hidden = true;
       const bb = $('#buybar'); if (bb) bb.replaceChildren(...[favBtn(), askBtn('pk lg icon-only'), isIOS || !canPay() ? null : A.promptKey(buyPrompt, true), payBtn()].filter(Boolean));
     };

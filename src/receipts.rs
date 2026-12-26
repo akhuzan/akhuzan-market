@@ -313,7 +313,8 @@ struct HandReq {
 /// `POST /api/receipts`: each order's address and how it stands. `told`: the shop has it now;
 /// `unpaid`: the price is not at the address (yet); `opened`: the case is open, the receipt is
 /// not needed; `refunded`: the order was never opened and the money went back; `late`: the time
-/// to open has passed.
+/// to open has passed and the price is still there to take back; `lapsed`: it has passed and
+/// nothing was paid.
 async fn hand_in(State(app): State<Arc<App>>, JsonBody(req): JsonBody<HandReq>) -> ApiResult<Json<Value>> {
     if app.cfg.sample {
         return Err(ApiError::forbidden("the sample site has no orders"));
@@ -332,7 +333,8 @@ async fn hand_in(State(app): State<Arc<App>>, JsonBody(req): JsonBody<HandReq>) 
             match held(&app, s.chain, &order, &s.amount).await {
                 Ok(Held::Opened) => "opened",
                 Ok(Held::Back) => "refunded",
-                _ if r.open_by as i64 <= now => "late",
+                Ok(Held::Paid) if r.open_by as i64 <= now => "late",
+                Ok(Held::Short) if r.open_by as i64 <= now => "lapsed",
                 Ok(Held::Short) => "unpaid",
                 Ok(Held::Paid) => {
                     keep(&app, &r, &s, &order, now).await?;
@@ -448,7 +450,7 @@ async fn mine(State(app): State<Arc<App>>, Actor(auth): Actor, headers: HeaderMa
             let v = s.and_then(|s| s.postings.iter().find(|v| v.chain == chain && v.terms_hash == terms_hash));
             json!({
                 "chain": chain, "order": order, "seller": seller, "title": v.map(|v| v.title.clone()).unwrap_or_default(),
-                "price": v.map(|v| num::price(&v.amount, consts::DECIMALS)), "item": v.and_then(|v| v.item.clone()),
+                "price": v.map(|v| num::price(&v.amount, consts::DECIMALS)), "amount": v.map(|v| &v.amount), "fund": v.map(|v| &v.fund), "item": v.and_then(|v| v.item.clone()),
                 "paidAt": iso(at), "openBy": iso(open_by), "receipt": text,
             })
         })
