@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// 验收：绑定邮箱、邮件通知、从信里关闭、联系客服，从界面走到底。
+// 验收：绑定邮箱、邮件通知、从信里关闭、客服小窗（问 AI、问客服）与客服后台，从界面走到底。
 //
 //   node tools/e2e-mail-ui.mjs --bin <akhuzan-market> [--shots <文件夹>]
 //
-// 邮件服务由本脚本在本机顶替：收下信、拆开来看，不往外发一封。
-import { createServer } from 'node:net'; import { createRequire } from 'node:module'; import * as secp from '../web/vendor/noble-secp256k1.js';
+// 邮件服务与模型服务由本脚本在本机顶替：不往外发一封信、问一句话。
+import { createServer } from 'node:net'; import { createServer as httpServer } from 'node:http'; import { createRequire } from 'node:module'; import * as secp from '../web/vendor/noble-secp256k1.js';
 import { start } from './buying-env.mjs'; import { browser, ok, step } from './ui-tab.mjs';
 createRequire(import.meta.url)('../web/keys.js'); const K = globalThis.AMKeys; K._use(secp);
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
@@ -16,8 +16,15 @@ const smtp = createServer(s => {
     if (data != null) { if (l === '.') { letters.push({ to, subject: Buffer.concat(words(data)).toString(), text: part(data, 1), html: part(data, 2) }); data = null; say('250 ok'); } else data += l + '\r\n'; continue; }
     if (l.startsWith('AUTH ')) say('235 in'); else if (l === 'DATA') { data = ''; say('354 go'); } else if (l === 'QUIT') { say('221 bye'); s.end(); } else if (l.startsWith('RCPT TO:<')) { to = l.slice(9, -1); say(to.startsWith('refused@') ? '550 no' : '250 ok'); } else say('250 ok'); } });
 }).listen(0, '127.0.0.1'); await new Promise(r => smtp.on('listening', r));
+const asked = []; const model = httpServer((q, r) => { let b = ''; q.on('data', d => { b += d; }); q.on('end', async () => {
+  const v = JSON.parse(b); asked.push(v); const last = v.messages.at(-1).content, ev = o => r.write('data: ' + JSON.stringify(o) + '\n\n'), say = t => ev({ type: 'content_block_delta', delta: { type: 'text_delta', text: t } });
+  if (last.includes('坏')) { r.writeHead(529, { 'content-type': 'application/json' }); return r.end('{"error":{"message":"x"}}'); }
+  r.writeHead(200, { 'content-type': 'text/event-stream' }); ev({ type: 'message_start', message: { usage: { input_tokens: 9 } } });
+  for (const t of (v.system.length > 1 ? ['你好，', '请在「我的 › 资料」中更换。'] : ['1. 在商品页或报价上点「在 Eravon 中付款」。\n', '2. 核对条款后付款。', '货款存入该订单的合约。'])) { await new Promise(x => setTimeout(x, 250)); say(t); }
+  ev({ type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 5 } }); ev({ type: 'message_stop' }); r.end();
+}); }).listen(0, '127.0.0.1'); await new Promise(r => model.on('listening', r));
 const desk = await K.generate();
-const env = await start({ port: 20000 + process.pid % 20000, bin: arg('--bin'), extra: `[mail]\nsmtp = "smtp://127.0.0.1:${smtp.address().port}"\nuser = "u"\npassword = "p"\nfrom = "noreply@akhuzanmarket.xyz"\n[support]\naccount = "${desk.address}"\nemail = "support@akhuzanmarket.xyz"\n` });
+const env = await start({ port: 20000 + process.pid % 20000, bin: arg('--bin'), extra: `[mail]\nsmtp = "smtp://127.0.0.1:${smtp.address().port}"\nuser = "u"\npassword = "p"\nfrom = "noreply@akhuzanmarket.xyz"\n[support]\naccount = "${desk.address}"\nemail = "support@akhuzanmarket.xyz"\n[ai]\nkey = "sk-test"\napi = "http://127.0.0.1:${model.address().port}"\n` });
 const { tab, rough, kill } = browser(env.site, arg('--shots')), letter = async (what, n) => { for (let i = 0; i < 150; i++) { if (letters.length > n) return letters.at(-1); await new Promise(r => setTimeout(r, 100)); } throw new Error('没有收到信：' + what); };
 let code = 1;
 try {
@@ -39,15 +46,26 @@ try {
   step('联系客服：页脚与「我的」都进得来；站内一问一答，回复有信通知');
   ok(await A.ev(`!!document.querySelector('.foot a[href="support.html"]')`), '页脚有入口'); await A.go('/me.html', `!!document.querySelector('.mine3')`); ok(await A.ev(`!!document.querySelector('.mine3 a[href="support.html"]')`), '「我的」有入口');
   await A.go('/support.html', `!!document.querySelector('#sup-chat')`); await A.has('#support', '客服不讨论争议中的案情'); await A.has('#sup-mail', 'support@akhuzanmarket.xyz'); await A.shot('ml5-support'); await A.shot('ml5-support', 375, 812);
-  await A.click('#sup-chat'); await A.until('会话', `location.pathname === '/messages.html' && !!document.querySelector('.composer .ta')`, 20); await A.has('.chead', '客服'); await A.has('.cnote', '不讨论争议中的案情'); ok(await A.ev(`!document.querySelector('#exportconv')`), '客服会话不导出为证据');
-  await A.set({ '.composer .ta': '怎样更换收货国家？' }); await A.press('.composer .btn', '发送'); await A.has('.log', '怎样更换收货国家？'); await A.shot('ml6-chat');
-  await D.go('/seller-messages.html', `!!document.querySelector('.crow2')`); await D.click('.crow2'); await D.has('.log', '怎样更换收货国家？'); ok(await D.ev(`!document.querySelector('#offer')`), '客服这边没有报价键'); await D.set({ '.composer .ta': '在「我的 › 资料」中更换。' }); await D.press('.composer .btn', '发送');
-  const m = await letter('客服回复', 2); ok(m.subject === '有新消息' && /messages\.html#c=\d+/.test(m.text) && !m.text.includes('更换') && !m.html.includes('更换'), '信里只说有新消息');
+  step('小窗：先选问谁，不自动回答；AI 边想边写，答不成的问题留着，能转给客服');
+  await A.go('/', `!!document.querySelector('.hpkey')`); await A.shot('hp1-key'); await A.click('.hpkey'); await A.has('.hppanel.on', '问 AI'); await A.has('.hppanel', '问客服'); ok(asked.length === 0, '没选之前什么也不问'); await A.shot('hp2-pick'); await A.click('.hpkey'); await A.until('收起', `document.querySelector('.hppanel').hidden`);
+  await A.ev(`document.querySelector('.hpkey').click()`); await A.click('#hp-ai'); await A.has('.hppanel', '回答由 AI 生成'); await A.shot('hp3-ai'); await A.ev(`[...document.querySelectorAll('.hpeg .chip')][0].click()`); await A.until('等的时候有三个点', `!!document.querySelector('.hppanel .b.wait')`); await A.has('.hppanel .log', '货款存入该订单的合约'); ok(asked.length === 1 && asked[0].messages[0].content === '怎样付款？' && asked[0].model === 'claude-opus-5-6', '问的是选中的那一句');
+  await A.set({ '.hppanel .ta': '这次坏了吗' }); await A.click('.hppanel .composer .btn'); await A.has('.hppanel .err.on', '暂时无法回答'); ok(await A.ev(`document.querySelector('.hppanel .ta').value === '这次坏了吗' && document.querySelectorAll('.hppanel .msg').length === 2`), '没答成的问题还在输入框里'); await A.set({ '.hppanel .ta': '手机上也一样吗？' }); await A.click('.hppanel .composer .btn'); await A.until('第二答', `document.querySelectorAll('.hppanel .msg').length === 4 && !document.querySelector('.hppanel .b.wait') && !document.querySelector('.hppanel .composer .btn').disabled`); ok(asked.at(-1).messages.length === 3, '带着前文问'); await A.shot('hp4-answer');
+  await A.go('/fees.html', `!!document.querySelector('.hppanel.on .msg')`); ok(await A.ev(`document.querySelectorAll('.hppanel .msg').length === 4`), '换一页，对话还在');
+  await A.click('#hp-over'); await A.until('转给客服', `document.querySelector('.hppanel .cnote') && document.querySelector('.hppanel .ta').value.includes('以下是我与 AI 的对话')`); await A.has('.hppanel .cnote', '不讨论争议中的案情'); await A.set({ '.hppanel .ta': '怎样更换收货国家？' }); await A.until('认出账号', `!document.querySelector('.hppanel .composer .btn').disabled`); await A.click('.hppanel .composer .btn'); await A.has('.hppanel .log', '怎样更换收货国家？'); await A.shot('hp5-desk');
+  ok(asked.length === 3, '问客服的不经过 AI');
+
+  step('后台：只有客服账号打得开；待回复、AI 拟稿、发送、开关');
+  await A.go('/desk.html', `!!document.querySelector('#desk .empty')`); await A.has('#desk', '未找到该页面'); ok(await A.ev(`!document.querySelector('.hpkey')`), '后台没有小窗');
+  await D.go('/desk.html', `!!document.querySelector('.dkside .crow2')`); await D.has('.dkside', '待回复 1'); await D.has('.dkbar', '今日 3 / 200 次'); await D.click('.crow2'); await D.has('.dk .log', '怎样更换收货国家？'); await D.click('#dk-draft'); await D.until('稿子写进输入框', `document.querySelector('.dk .ta').value === '你好，请在「我的 › 资料」中更换。' && !document.querySelector('#dk-draft').disabled`); await D.shot('dk1-draft'); await D.shot('dk1-draft', 375, 812); ok(!(await A.ev(`document.body.innerText`)).includes('你好，请在'), '稿子没有发出去');
+  const n = letters.length; await D.press('.dk .composer .btn', '发送'); await D.has('.dkside', '没有待回复的消息'); await D.click('#dk-mcp'); await D.has('.sheet pre', 'list_conversations'); await D.shot('dk2-mcp'); await D.click('.sheet .x');
+  const m = await letter('客服回复', n); ok(m.subject === '有新消息' && /messages\.html#c=\d+/.test(m.text) && !m.text.includes('更换') && !m.html.includes('更换'), '信里只说有新消息');
+  await A.go('/', `!!document.querySelector('.hppanel.on .log .msg:not(.mine)')`); await A.has('.hppanel .log', '你好，请在「我的 › 资料」中更换。'); await A.go('/messages.html', `!!document.querySelector('.crow2')`); await A.click('.crow2'); await A.has('.chead', '客服'); ok(await A.ev(`!document.querySelector('#exportconv') && !document.querySelector('.hpkey')`), '「消息」里也看得到，不导出为证据，也没有小窗');
+  await D.ev(`document.querySelector('#dk-ai').click()`); await D.has('.toast', '用户只能问客服'); { const X = await tab(); await X.go('/en/', `!!document.querySelector('.hpkey')`); await X.click('.hpkey'); await X.has('.hppanel', 'Ask support'); ok(await X.ev(`!document.querySelector('#hp-ai')`), '关掉以后没有「问 AI」'); await X.click('#hp-man'); await X.has('.hppanel', 'Sign in to send support a message'); ok(!X.errs.length, '没有报错'); } await D.ev(`document.querySelector('#dk-ai').click()`); await D.has('.toast', '用户可以问 AI');
 
   step('从信末的链接关闭：不用登录，点了才关');
   const off = /https?:\/\/\S+mail-off\.html#t=[0-9a-f]{40}/.exec(m.text)[0], G = await tab(); await G.go(new URL(off).pathname + new URL(off).hash, `!!document.querySelector('#mail-off')`); await G.shot('ml7-off'); await A.go('/me.html#notify', `!!document.querySelector('#nt-mail')`); await A.has('#nt-mail', 'so•••@mail.example');
   await G.click('#mail-off'); await G.has('#mailoff', '已关闭邮箱通知'); await A.go('/me.html#notify', `!!document.querySelector('#nt-mail')`); await A.has('#nt-mail', '未绑定'); await G.go(new URL(off).pathname + new URL(off).hash, `!!document.querySelector('#mail-off')`); await G.click('#mail-off'); await G.has('#mailoff', '链接已失效');
 
-  step('未登录的人也找得到客服'); await G.go('/en/support.html', `!!document.querySelector('#sup-chat')`); await G.click('#sup-chat'); await G.until('先登录', `!!document.querySelector('.sheet .login')`);
+  step('未登录的人也找得到客服'); await G.go('/en/support.html', `!!document.querySelector('#sup-chat') && !!document.querySelector('.hpkey')`); await G.click('#sup-chat'); await G.until('先登录', `!!document.querySelector('#hp-login')`); await G.click('#hp-login'); await G.until('登录窗', `!!document.querySelector('.sheet .login')`); await G.ev(`sessionStorage.clear()`); await G.go('/ar/', `!!document.querySelector('.hpkey')`); await G.shot('hp6-ar0', 375, 812); await G.click('.hpkey'); await G.shot('hp6-ar', 375, 812); await G.click('#hp-ai'); await G.shot('hp7-ar', 344, 720);
   for (const x of [A, D, G]) ok(!x.errs.length, '页面没有报错 ' + x.errs.join(' | ')); ok(!rough.length, '版面没有毛边'); console.log('邮箱与客服全检通过'); code = 0;
-} catch (e) { console.error(e.message); } finally { kill(); env.stop(); smtp.close(); process.exit(code); }
+} catch (e) { console.error(e.message); } finally { kill(); env.stop(); smtp.close(); model.close(); process.exit(code); }

@@ -21,6 +21,8 @@ pub enum Class {
     Image,
     /// POST /api/receipts: each reads the chain.
     Receipt,
+    /// POST /api/support/ask: each is an answer the site pays for.
+    Ask,
     /// Any other POST, PUT or DELETE.
     Write,
     /// Everything else.
@@ -34,6 +36,7 @@ impl Class {
             Class::SignIn => 20,
             Class::Image => 60,
             Class::Receipt => 30,
+            Class::Ask => 12,
             Class::Write => 120,
             Class::Read => 1200,
         }
@@ -54,6 +57,8 @@ impl Class {
             Class::Image
         } else if path == "/api/receipts" {
             Class::Receipt
+        } else if path == "/api/support/ask" {
+            Class::Ask
         } else {
             Class::Write
         }

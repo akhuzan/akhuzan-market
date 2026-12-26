@@ -325,6 +325,12 @@ back:<回跳地址原文字节的 SHA-256，小写十六进制>
 
 **客服。** 运营方在配置里给出一个本站账号（`[support] account`）与一个邮箱（`email`），两样都可以不给；`GET /api/config` 的 `support` 是 `{chat, email}`。`support.html` 列出这两条路，页脚与「我的」都通到那里。`POST /api/support` 交回登录账号与客服账号的会话 `{id}`，一个账号只有一个；会话里 `support` 为 `true`，买家那边对方一律写作「客服」。行会同时是判官，所以客服只答使用问题：这种会话不能发报价，也不能导出为证据，页面写明争议中的案情请在 Eravon 的案内消息里说。
 
+**小窗。** 有客服或 AI 的站，每页右下角有一枚圆键（消息页、登录与付款的返回页、后台除外），点开先选「问 AI」还是「问客服」，不替用户选，也不在客服会话里自动插入 AI 的回答。
+
+**问 AI。** 配置了模型（`[ai]`）并且后台没有关掉时才有，不要登录。`POST /api/support/ask` `{lang, turns:[{from:"me"|"ai", text}…]}`，最后一条是这次的问题，至多带二十条前文；答复是 `text/event-stream`，一条一条 `data:`：`{t}` 是接着写的文字，`{again:true}` 是前面写的作废、从头来，`{end}` 是 `ok`、`cut`（没写完）、`declined`（不答）或 `error`。模型读的只有本站该语言的上手页、常见问题与条款，没有工具，看不到账号与订单；不评判争议、不预测裁决、不索要密码与助记词。服务器不存问与答，只按天记次数与用量；一位访客一分钟至多十二次、一天四十次，全站一天的次数由 `per_day` 定。对话留在浏览器的那个标签页里，用户可以「转给客服」：文字放进客服会话的输入框，由他看过再发。
+
+**后台（`desk.html`）。** 只给 `[support] account` 那个账号的登录会话，代理令牌不行；别的账号问 `/api/desk` 答 `404`，页面写「未找到该页面」。列出所有问客服的会话（`GET /api/conversations` 里 `support` 为 `true` 的，`waiting` 是对方说了最后一句），逐条回复；`GET /api/desk` 交回 `{ai:{model, on, today, perDay, input, output} | null, email}`，`PUT /api/desk` `{ai}` 开关「问 AI」；`POST /api/desk/draft` `{id}` 让 AI 按这段会话拟一份回复，答复的形与问 AI 相同，只进输入框，不会自己发出。客服账号建的代理令牌接上 MCP（5.7）之后，`list_conversations`、`read_conversation`、`send_message` 就能读咨询、发回复。
+
 ### 5.4 代购声明与停用名单
 
 **代购声明。** 账号可以声明自己替买家在别的平台代买：`platforms`（接哪些平台的链接，取自第二节的平台表，至少一个）、`fee`（加价的数字：`{bps, min}`，标价的万分比 0 至 10000 与每单至少多少元；可空）与 `rule`（加价的补充说明，至多 60 字），两样至少写一样；价格由代购自己定，本站不设标准加价、`proofs`（交付哪些凭证，取自 `waybill`、`invoice`、`serial`、`record`）、`home`（做不做国内代购，即收货地在境内的订单，缺省 `true`）、`ship`（做跨境代购时写，不做为 `null`；`home` 为 `false` 时须有它，两样至少做一样：`to` 可寄往的国家或地区，ISO 3166-1 两位大写、不含 `CN`、1 至 250 个、按字母排；`channels` 渠道，取自 `post`（邮政小包与 EMS）、`express`（国际快递）、`line`（专线与集运），至少一个；`forwarder` 合作的转运公司或集运仓，至多 40 字，可空；`merge` 能否把几单合成一箱；`storage` 免费仓储天数，0 至 365）。`cap`（每单金额上限，可不写或为 `null`：这一单商品在平台上的标价合计至多多少，人民币元，1 至 9,999,999 的整数，不含加价与运费；它是代购自己公布的接单范围，买家照它选人，本站不拿它拦报价）。验货照片经开案后的案内消息交给买家，本站不另设一项。声明经运营方审核通过才出现在代购名单里；审核按声明的内容定键（SHA-256(`akhuzan.market.agent/1`、账号、平台、凭证、加价说明，换行分开；有 `ship` 时再加一行它的 JSON，只做跨境时再加一行 `abroad only`，有 `cap` 时再加一行 `cap <元>`)），改了内容就重新待审，内容没变则沿用原结论。`fee` 不在键里：它只有数字，改了立即生效。命令行：`akhuzan-market agent list|pass|reject`。
@@ -666,7 +672,7 @@ JSON 进出。出错：HTTP 状态码加 `{"error":{"code":"E_…","message":"�
 | 方法与路径 | 登录 | 说明 |
 |---|---|---|
 | `GET /api/health` | | `{ok, version, chains:{<链号>:{head, latest, behind, tip}}}`；`head` 是已沉下去并入库的块，`tip` 是链头层读到的最新块（关着或尚未读到时为 `null`） |
-| `GET /api/config` | | `{siteOrigin, sample, trading, buyerProofs, eravonLogin, eravonOpen, eravonUpdate, app, previewUrl, transcriptSigner, support:{chat, email}, rpc:{<链号>:[网址…]}}`；`rpc` 是供浏览器直接读链的公共节点；`transcriptSigner` 是会话记录的签名地址（§5.3）；`trading` 为 `false` 时本站是预览版（见下）；`buyerProofs` 为 `true` 时可以在 Eravon 中证明买家地址（第七节）；`eravonLogin` 为 `true` 时可以用 Eravon 登录（§5.1）|
+| `GET /api/config` | | `{siteOrigin, sample, trading, buyerProofs, eravonLogin, eravonOpen, eravonUpdate, app, previewUrl, transcriptSigner, support:{chat, email, ai}, rpc:{<链号>:[网址…]}}`；`rpc` 是供浏览器直接读链的公共节点；`transcriptSigner` 是会话记录的签名地址（§5.3）；`trading` 为 `false` 时本站是预览版（见下）；`buyerProofs` 为 `true` 时可以在 Eravon 中证明买家地址（第七节）；`eravonLogin` 为 `true` 时可以用 Eravon 登录（§5.1）|
 | `GET /api/chains/live` | | 各链此刻的读数：各步的费用、出块间隔（5.11）|
 | `POST /api/rank` `{ids?, mode?, query?, lang?}` | 可带 | `{now, day, ids}`：商品的次序（5.12，`spec/rank.md`）|
 | `POST /api/rank/similar` `{id, ids?, n?, lang?}` | 可带 | `{now, day, ids}`：相似商品 |
@@ -704,6 +710,8 @@ JSON 进出。出错：HTTP 状态码加 `{"error":{"code":"E_…","message":"�
 | `POST /api/me/email` `{email, lang}`、`POST /api/me/email/confirm` `{code}`、`DELETE /api/me/email` | 是 | 发验证码；绑定；解除绑定（5.6） |
 | `POST /api/mail/off?t=<钥>` | | 从通知信里关闭邮箱通知 `{off:true}`；钥不认得答 `E_NOT_FOUND` |
 | `POST /api/support` | 是 | 与客服的会话 `{id}`（5.3） |
+| `POST /api/support/ask` `{lang, turns}` | | 问 AI，边写边答（5.3） |
+| `GET /api/desk`、`PUT /api/desk` `{ai}`、`POST /api/desk/draft` `{id}` | 是 | 客服后台，只给客服账号（5.3） |
 | `DELETE /api/me` | 是 | 删除账号：资料、头像与全部会话令牌即刻删除；已发出的咨询消息保留给对方（对方看到的是地址）。`{ok:true}` |
 | `GET /api/accounts/<地址>` | | 公开资料 `{address, nickname, bio, city, avatar}`；没有账号时 404 |
 | `POST /api/images`（JPEG 字节） | 是 | `{sha256, w, h, bytes, url, variants:{"480":…, "960":…}}`；已有同样字节时照旧交回 |

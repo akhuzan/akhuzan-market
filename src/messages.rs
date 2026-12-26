@@ -242,6 +242,23 @@ async fn open(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): Js
     Ok(Json(json!({"id": id})))
 }
 
+/// The last of what was said in a conversation with the help desk `me` is: (by the desk, text).
+pub(crate) fn support_talk(app: &App, c: &Connection, id: i64, me: &str, last: usize) -> ApiResult<Vec<(bool, String)>> {
+    let conv = load_for(c, id, me)?;
+    if !conv.support() || conv.seller != me {
+        return Err(ApiError::not_found("no such conversation"));
+    }
+    let mut st = c.prepare("SELECT sender, created_at, nonce, body FROM messages WHERE conversation = ? ORDER BY id DESC LIMIT ?")?;
+    type Row = (String, i64, Vec<u8>, Vec<u8>);
+    let rows: Vec<Row> = st
+        .query_map(params![id, last as i64], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
+        .collect::<rusqlite::Result<_>>()?;
+    rows.into_iter()
+        .rev()
+        .map(|(sender, at, nonce, body)| Ok((sender == me, app.cipher.open(id, &sender_bytes(&sender)?, at, &nonce, &body)?)))
+        .collect()
+}
+
 /// The account's conversation with the help desk, opened by the first question: one for good.
 async fn support(State(app): State<Arc<App>>, Actor(auth): Actor) -> ApiResult<Json<Value>> {
     let Some(desk) = app.cfg.support.account.clone() else {
@@ -672,6 +689,8 @@ async fn list(State(app): State<Arc<App>>, Actor(auth): Actor) -> ApiResult<Json
                 let quoted = quoted_at.get(&conv.id).copied().filter(|at| *at >= last_at);
                 let last_at = quoted.unwrap_or(last_at);
                 let mut declined = false;
+                // Whose turn it is: the other side spoke last.
+                let waiting = last.as_ref().is_some_and(|l| l.0 != me);
                 let last_text = match last {
                     Some((sender, at, nonce, body)) => {
                         let text = a.cipher.open(conv.id, &sender_bytes(&sender)?, at, &nonce, &body)?;
@@ -698,6 +717,7 @@ async fn list(State(app): State<Arc<App>>, Actor(auth): Actor) -> ApiResult<Json
                     "role": conv.role(&me),
                     "lastAt": iso(last_at),
                     "lastText": last_text,
+                    "waiting": waiting,
                     "unread": unread,
                 }));
             }

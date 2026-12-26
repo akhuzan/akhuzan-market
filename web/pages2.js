@@ -1865,13 +1865,10 @@
     const box = $('#support'), U = S.sup;
     try { await A.loadCatalog(); } catch (e) { return fail(box); }
     const C = A.CONF.support || {}, mail = C.email || 'kaptonia@tuta.io';
-    const chat = async () => {
-      try { location.href = 'messages.html#c=' + (await A.api('POST', '/support', {})).id; }
-      catch (e) { if (e.code === 'E_AUTH') return A.openLogin(chat); if (e.code === 'E_FORBIDDEN') return void (location.href = 'seller-messages.html'); toast(e.code === 'E_RATE' ? S.rate : S.netErr); }
-    };
     const row = (k, ...v) => el('div', { class: 'row' }, el('span', { class: 'k' }, k), el('span', { class: 'v' }, ...v));
     box.replaceChildren(el('div', { class: 'pagehead' }, el('h1', {}, U.t)), el('div', { class: 'stack' }, el('p', {}, U.lede),
-      el('div', { class: 'box' }, C.chat ? row(U.chat, el('button', { type: 'button', class: 'btn sm primary', id: 'sup-chat', onclick: () => A.session.token ? chat() : A.openLogin(chat) }, U.send)) : null,
+      el('div', { class: 'box' }, C.ai ? row(S.hp.ai, el('button', { type: 'button', class: 'btn sm primary', id: 'sup-ai', onclick: () => A.help.open('ai') }, S.hp.ai)) : null,
+        C.chat ? row(U.chat, el('button', { type: 'button', class: 'btn sm primary', id: 'sup-chat', onclick: () => A.help.open('man') }, U.send)) : null,
         row(U.mail, el('a', { href: 'mailto:' + mail, dir: 'ltr', id: 'sup-mail' }, mail), el('button', { type: 'button', class: 'mini', 'aria-label': S.copyV, title: S.copyV, html: ICON.copy, onclick: e => copyText(mail, e.currentTarget) }))),
       el('p', { class: 'note' }, U.judge), el('p', { class: 'note' }, U.safe)));
   }
@@ -2570,7 +2567,7 @@
     A.loadCatalog().catch(() => { });
   }
 
-  A.notifyBar = notifyBar;
+  A.notifyBar = notifyBar; A.notified = notified;
   A.pages = Object.assign(A.pages || {}, { orders: pageOrders, me: pageMe, messages: pageMessages, seller: pageSeller, sorders: pageSeller, sshop: pageSellerShop, sagent: pageSellerAgent, rulings: pageRulings, data: pageData, fees: pageFees, promote: pagePromote, paid: pagePaid, proven: pageProven, support: pageSupport, mailoff: pageMailOff, signin: pageSignin, sell: pageSell, start: pageStart, legal: () => { A.loadCatalog().catch(() => { }); } });
   (A.pages[PAGE] || (() => { }))();
 })();

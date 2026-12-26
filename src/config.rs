@@ -62,6 +62,8 @@ struct Raw {
     #[serde(default)]
     support: RawSupport,
     #[serde(default)]
+    ai: Option<RawAi>,
+    #[serde(default)]
     test: RawTest,
     #[serde(default)]
     rehearsal: Option<RawRehearsal>,
@@ -98,6 +100,32 @@ impl std::fmt::Debug for RawMail {
 
 fn default_per_day() -> i64 {
     100
+}
+
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawAi {
+    key: String,
+    #[serde(default = "default_model")]
+    model: String,
+    #[serde(default = "default_answers")]
+    per_day: i64,
+    #[serde(default)]
+    api: String,
+}
+
+impl std::fmt::Debug for RawAi {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RawAi").field("model", &self.model).finish_non_exhaustive()
+    }
+}
+
+fn default_model() -> String {
+    "claude-opus-5-6".into()
+}
+
+fn default_answers() -> i64 {
+    200
 }
 
 /// `[support]`: whom a user may write to about using the site.
@@ -407,6 +435,33 @@ fn parse_support(s: RawSupport) -> Result<Support> {
     Ok(Support { account, email })
 }
 
+fn parse_ai(a: RawAi) -> Result<crate::help::Ai> {
+    let (key, model) = (resolve(&a.key)?.trim().to_string(), resolve(&a.model)?.trim().to_string());
+    if key.is_empty() || !key.bytes().all(|b| b.is_ascii_graphic()) {
+        bail!("ai.key is a key of the Claude API");
+    }
+    if model.is_empty() || !model.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'.') {
+        bail!("ai.model is a model's id, such as claude-opus-5-6");
+    }
+    if !(1..=1_000_000).contains(&a.per_day) {
+        bail!("ai.per_day is 1 to 1000000");
+    }
+    let api = match resolve(&a.api)?.trim() {
+        "" => "https://api.anthropic.com".to_string(),
+        o => parse_origin(o).context("ai.api")?,
+    };
+    // The key and what visitors write never cross a network in the clear.
+    if !api.starts_with("https://") && !api.starts_with("http://127.0.0.1:") {
+        bail!("ai.api is an https origin");
+    }
+    Ok(crate::help::Ai {
+        key,
+        model,
+        per_day: a.per_day,
+        api,
+    })
+}
+
 fn parse_mail(m: RawMail) -> Result<crate::mail::Mail> {
     let smtp = resolve(&m.smtp)?.trim().to_string();
     let (tls, rest) = match (smtp.strip_prefix("smtps://"), smtp.strip_prefix("smtp://")) {
@@ -518,6 +573,8 @@ pub struct Config {
     /// The service reminders by mail go through; None: the site sends no mail.
     pub mail: Option<crate::mail::Mail>,
     pub support: Support,
+    /// The model a visitor may ask about using the site; None: there is none to ask.
+    pub ai: Option<crate::help::Ai>,
     /// TEST FACILITY: take postings without the market block or the guild as listings.
     pub admit_unmarked: bool,
     /// A site for rehearsals on test networks (spec §十五); None on every other site.
@@ -561,6 +618,7 @@ impl std::fmt::Debug for Config {
             .field("notify", &self.notify)
             .field("mail", &self.mail)
             .field("support", &self.support)
+            .field("ai", &self.ai)
             .field("admit_unmarked", &self.admit_unmarked)
             .field("rehearsal", &self.rehearsal.is_some())
             .finish_non_exhaustive()
@@ -617,6 +675,7 @@ impl Config {
         let notify = parse_notify(raw.notify, raw.telegram, &site_origin)?;
         let mail = raw.mail.map(parse_mail).transpose()?;
         let support = parse_support(raw.support)?;
+        let ai = raw.ai.map(parse_ai).transpose()?;
         let mut connect_src = Vec::new();
         for s in &raw.connect_src {
             connect_src.push(parse_source(&resolve(s)?).with_context(|| format!("connect_src {s}"))?);
@@ -746,6 +805,7 @@ impl Config {
             notify,
             mail,
             support,
+            ai,
             admit_unmarked,
             rehearsal,
         })

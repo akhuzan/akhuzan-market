@@ -253,7 +253,7 @@ def build(lang):
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>{title}</title><meta name="description" content="{t["desc"]}">
 <script type="speculationrules">{{"prerender":[{{"where":{{"and":[{{"href_matches":"/*"}},{{"not":{{"href_matches":"/api/*"}}}},{{"not":{{"href_matches":"/paid.html*"}}}},{{"not":{{"href_matches":"/*proven.html*"}}}},{{"not":{{"href_matches":"/*signin.html*"}}}},{{"not":{{"selector_matches":"[target=_blank],[download],[rel~=nofollow]"}}}}]}},"eagerness":"moderate"}}]}}</script>
-<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141615" media="(prefers-color-scheme: dark)">
+{'<meta name="robots" content="noindex">' + chr(10) if pid in ("desk", "mailoff") else ""}<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141615" media="(prefers-color-scheme: dark)">
 {ALT(fn)}
 <link rel="icon" href="{root}favicon.ico" sizes="48x48"><link rel="icon" type="image/svg+xml" href="{root}icon.svg" sizes="any"><link rel="apple-touch-icon" href="{root}icon-180.png"><link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="{root}style.css">
 </head><body data-page="{pid}" data-zone="{zone}" data-root="{root}" data-t-feed="{tabs[0]}" data-t-cat="{tabs[1]}" data-t-msgs="{tabs[2]}" data-t-orders="{tabs[3]}" data-t-me="{tabs[4]}">
@@ -263,7 +263,7 @@ def build(lang):
 {body}
 </main>
 {foot_of(zone)}
-<script src="{root}prompts.js"></script><script src="{root}keys.js"></script><script src="{root}verify.js"></script><script src="{root}vendor/qrcode.js"></script><script src="{root}qr.js"></script>{'' if full else f'<script src="{root}lang/{lang}.js"></script>' + (f'<script src="{root}lang/{lang}-more.js"></script>' if zone == 'seller' or pid in MORE_WORDS else '')}<script src="{root}base.js"></script><script src="{root}places.js"></script><script src="{root}translate.js"></script><script src="{root}worldmap.js"></script><script src="{root}pages.js"></script><script src="{root}buying.js"></script><script src="{root}goods.js"></script><script src="{root}pages2.js"></script>
+<script src="{root}prompts.js"></script><script src="{root}keys.js"></script><script src="{root}verify.js"></script><script src="{root}vendor/qrcode.js"></script><script src="{root}qr.js"></script>{'' if full else f'<script src="{root}lang/{lang}.js"></script>' + (f'<script src="{root}lang/{lang}-more.js"></script>' if zone == 'seller' or pid in MORE_WORDS else '')}<script src="{root}base.js"></script><script src="{root}places.js"></script><script src="{root}translate.js"></script><script src="{root}worldmap.js"></script><script src="{root}pages.js"></script><script src="{root}buying.js"></script><script src="{root}goods.js"></script><script src="{root}pages2.js"></script><script src="{root}help.js"></script>
 </body></html>
 '''
         open(os.path.join(out_dir, fn), 'w', encoding='utf-8').write(html)
@@ -287,6 +287,7 @@ def build(lang):
     page('proven.html', 'proven', t['t_proven'] + ' · ' + B, 'orders', '<div id="proven"></div>')
     page('signin.html', 'signin', t['t_signin'] + ' · ' + B, 'me', '<div id="signin"></div>')
     page('support.html', 'support', t['t_support'] + ' · ' + B, 'support', '<div id="support"></div>')
+    page('desk.html', 'desk', 'Akhuzan Market', 'desk', '<div id="desk"></div>')
     page('mail-off.html', 'mailoff', t['t_mailoff'] + ' · ' + B, 'me', '<div id="mailoff"></div>')
     page('orders.html', 'orders', t['t_orders'] + ' · ' + B, 'orders', '<div id="orders"></div>')
     page('parcels.html', 'parcels', t['t_parcels'] + ' · ' + B, 'orders', '<div id="parcels"></div>')
@@ -404,6 +405,7 @@ LEGAL = {
 <li><b>存在服务器上的：</b>账号地址；本站账号的用户名，以及用你的密码加密过的助记词（服务器无法解密，密码与助记词的明文均不经过服务器）；代购声明（公开）、登记等候代购的国家（只公布各国人数）与发出的代购请求与请求里的截图、代购填写的订单进度（与咨询消息同样加密存储，只有双方可读）；店铺的店名、头像、简介与所在地（公开）；买家头像与买家昵称（只给你咨询过的店铺看）；咨询消息（加密存储，会话双方可读；运营方为处理举报可以查阅）；上传的商品图片（公开）；评价与评价里的图片（公开）；你建的 AI 代理令牌（只存哈希）；你开启通知时登记的浏览器推送地址与钥、绑定的 Telegram 聊天号（只用来发通知，关闭或解除即删）；你选择开订单通知的买家地址（只用来发通知，关掉即删；不开则不登记）；你绑定的钱包与 Eravon 地址（用来登录你的账号、确认你能评价哪些订单、收取推广分成；不公开，移除或删账号时删除）；你登记推广用的收款地址（本站不公开显示；行会为它发布的分成声明在链上公开）；带你来到本站的推广人地址（只在你的上架页显示）；举报。</li>
 <li>会话的任何一方都可以把整段会话导出为证据文件，文件里有双方的账号地址与全部消息。导出的文件服务器不留存。</li>
 <li><b>付款回执：</b>付款后，Eravon 的回执经本站转交卖家，供其开案。回执里有买家地址与退款地址，加密存放，只给收款的店铺；开案、撤单或过了开案期限即删除。</li>
+<li><b>问 AI：</b>你输入的问题与这次对话发给 Anthropic 的 Claude 模型作答，Anthropic 按其政策保留一段时间。本站不保存这些内容，对话只留在你浏览器的这个标签页里；你的账号、地址与订单不随问题发出。选「问客服」时不经过 AI，除非客服用它草拟回复：那时会把这段会话的文字发给同一个模型。</li>
 <li>你与客服的站内消息由客服阅读；写给客服邮箱的邮件经 Cloudflare 转交到运营方的邮箱。</li>
 <li>收货地址不经本站：付款后在 Eravon 的案内消息里加密发给卖家。</li>
 <li>服务器不保存访问者的 IP 地址。本站经 Cloudflare 提供服务，Cloudflare 会处理连接信息。</li>
@@ -441,6 +443,7 @@ LEGAL = {
 <li><b>Kept on the server:</b> account address; the user name of an account made here, and its recovery words encrypted with your password (the server cannot open them, and neither the password nor the words pass through it in the clear); a buying agent’s declaration (public); the countries where you wait for an agent (only the count per country is public); the buying requests you send with their screenshots, and the progress an agent reports on an order (stored encrypted like enquiries, readable by the two parties); the shop’s name, picture, about text and location (public); your buyer picture and buyer name (seen only by shops you have written to); enquiries (stored encrypted, readable by the two parties; the operator may read them to handle reports); uploaded item images (public); reviews and their pictures (public); the agent tokens you make (only their hashes); the browser push address and keys you register when you turn notifications on, and the Telegram chat you link (used only to send notifications, deleted when you turn them off or unlink); the buyer addresses you choose to get order notifications for (used only for those, deleted when you turn them off, and not recorded unless you turn them on); the wallet and Eravon addresses you link (used to sign in to your account, to tell which orders you can review and to receive promotion shares; never public, deleted when you remove them or delete the account); the address you register for promotion shares (not shown on this site; the share declaration the guild posts for it is public on chain); the promoter whose link brought you here (shown only on your own listing page); reports.</li>
 <li>Either side of a conversation can export all of it as an evidence file; the file holds both account addresses and every message. The server keeps no copy of an export.</li>
 <li><b>Payment receipts:</b> after you pay, the site passes Eravon’s receipt to the seller, who needs it to open the case. It holds the buyer address and the refund address; it is stored encrypted, shown only to the shop you paid, and deleted once the case opens, the order is cancelled or the time to open has passed.</li>
+<li><b>Asking the AI:</b> your question and that chat go to Anthropic’s Claude model for an answer, and Anthropic keeps them for a time under its policy. This site keeps none of it: the chat stays in this tab of your browser, and your account, addresses and orders are not sent along. “Ask support” does not go through the AI, unless support uses it to draft a reply: the text of that conversation is then sent to the same model.</li>
 <li>Messages you send to support on the site are read by support; mail to the support address is passed by Cloudflare to the operator’s mailbox.</li>
 <li>Delivery addresses never pass through this site: after paying, you send yours to the seller, encrypted, in Eravon’s case messages.</li>
 <li>The server does not store visitors’ IP addresses. The site is served through Cloudflare, which processes connection data.</li>

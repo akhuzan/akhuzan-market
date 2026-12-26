@@ -686,6 +686,20 @@ CREATE TABLE mail_log (
 CREATE INDEX mail_log_at ON mail_log (at);
 CREATE INDEX mail_log_account ON mail_log (account, at);
 "#,
+    r#"
+-- What the operator sets from the site itself.
+CREATE TABLE settings (
+  key   TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+) WITHOUT ROWID;
+-- The AI's answers by day (UTC), and the tokens they took. Nothing of what was asked.
+CREATE TABLE ai_days (
+  day    INTEGER PRIMARY KEY,
+  asked  INTEGER NOT NULL,
+  input  INTEGER NOT NULL,
+  output INTEGER NOT NULL
+);
+"#,
 ];
 
 pub fn now() -> i64 {

@@ -2113,3 +2113,73 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 .otp input{position:absolute;inset:0;width:100%;height:100%;border:0;padding:0;background:none;color:transparent;caret-color:transparent;font-size:16px;outline:0;cursor:text}
 .otp input::selection{background:none}
 @media (max-width:420px){.otp{gap:7px}.otp i{height:56px;font-size:25px}}
+/* 客服小窗：右下角一枚安静的圆键，点开是一张卡 */
+.hpkey{position:fixed;inset-inline-end:24px;bottom:28px;z-index:46;width:50px;height:50px;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--glass-pop);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);color:var(--accent-ink);display:grid;place-items:center;box-shadow:0 4px 18px rgba(20,40,32,.09),var(--glass-in);transition:background .15s,color .15s,transform .12s}
+.hpkey:hover{background:var(--accent-soft)}
+.hpkey:active{transform:scale(.96)}
+.hpkey svg{width:25px;height:25px}
+.hpkey.on{color:var(--ink2)}
+.hpkey.on svg{width:19px;height:19px}
+.hpkey .unread{position:absolute;inset-inline-end:2px;top:2px;width:10px;height:10px;min-width:0;padding:0;border-radius:50%;box-shadow:0 0 0 2px var(--card)}
+.hppanel{position:fixed;inset-inline-end:24px;bottom:92px;z-index:46;width:372px;height:min(560px,calc(100dvh - 180px));display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--line);border-radius:22px;background:var(--card);box-shadow:0 14px 48px rgba(20,40,32,.13);opacity:0;transform:translateY(10px);transition:opacity .18s,transform .18s}
+.hppanel[hidden]{display:none}
+.hppanel[data-view=pick]{height:auto}
+@media (min-width:761px){.hppanel .hpx{display:none}}
+.hppanel.on{opacity:1;transform:none}
+.hppanel.still{transition:none}
+.hppanel>header{display:flex;align-items:center;gap:6px;min-height:56px;padding:0 10px 0 18px;border-bottom:1px solid var(--line)}
+[dir=rtl] .hppanel>header{padding:0 18px 0 10px}
+.hppanel>header b{flex:1;font-size:15.5px;font-weight:600}
+.hppanel>header .hpback{margin-inline-start:-10px}
+.hppanel .iconbtn{width:36px;height:36px;color:var(--ink3)}
+.hppanel .iconbtn svg{width:18px;height:18px}
+.hpbody{flex:1;overflow:auto;padding:18px;display:flex;flex-direction:column;gap:10px}
+.hphi{margin:2px 0 4px;color:var(--ink2);font-size:14px}
+.hpway{display:flex;align-items:center;gap:13px;width:100%;padding:15px 14px;border:1px solid var(--line);border-radius:16px;background:var(--bg);text-align:start;color:var(--ink);transition:background .15s,border-color .15s}
+.hpway:hover{background:var(--accent-soft);border-color:var(--accent)}
+.hpway .hpic{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent-ink)}
+.hpway:hover .hpic{background:var(--accent)}
+.hpway .hpic svg{width:21px;height:21px}
+.hpway .m{flex:1;min-width:0;display:grid;gap:2px}
+.hpway b{font-size:15px;font-weight:600}
+.hpway small{font-size:12.5px;line-height:1.45;color:var(--ink3)}
+.hpway>.ic{color:var(--ink3)}
+.hppick>.hint{margin:6px 0 0}
+.hpin{align-items:center;justify-content:center;text-align:center;gap:14px}
+.hpin p{margin:0}
+.hppanel .log{flex:1;min-height:0;overflow:auto;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.hppanel .msg{max-width:86%}
+.hppanel .msg .b{font-size:14px}
+.hpnote{margin:0 0 2px;text-align:center;text-wrap:balance}
+.hpeg{display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin-top:6px}
+.hpeg[hidden]{display:none}
+.hpeg .chip{height:auto;min-height:36px;padding:7px 14px;white-space:normal;text-align:start;font-size:13.5px}
+.hppanel>.err{margin:0;padding:0 18px 6px;font-size:13px}
+.hppanel>.linkbtn{align-self:center;padding:2px 0 4px;font-size:13px}
+.hppanel>.linkbtn[hidden]{display:none}
+.hppanel .cnote{margin:0;padding:0 16px 2px}
+.hppanel .composer{padding:8px 12px 12px}
+.hppanel .composer .btn{flex:none;width:42px;padding:0;border-radius:50%}
+.msg .b.wait{display:flex;gap:5px;align-items:center;min-height:40px;padding-inline:16px}
+.msg .b.wait i{width:6px;height:6px;border-radius:50%;background:var(--ink3);animation:hpwait 1.2s infinite both}
+.msg .b.wait i:nth-child(2){animation-delay:.16s}.msg .b.wait i:nth-child(3){animation-delay:.32s}
+@keyframes hpwait{0%,70%,100%{opacity:.25}35%{opacity:.9}}
+.has-help .totop{bottom:90px;inset-inline-end:27px}
+@media (max-width:760px){
+  .hpkey{inset-inline-end:14px;bottom:calc(72px + env(safe-area-inset-bottom,0px));width:46px;height:46px}
+  .hpkey.on{visibility:hidden}
+  .hppanel{inset-inline:10px;width:auto;bottom:calc(68px + env(safe-area-inset-bottom,0px));height:min(560px,calc(100dvh - 150px))}
+  .has-help .totop{inset-inline-end:17px;bottom:calc(128px + env(safe-area-inset-bottom,0px))}
+  body.has-buybar .hpkey{bottom:calc(88px + env(safe-area-inset-bottom,0px))}
+  body.has-buybar .hppanel{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+  body.has-buybar.has-help .totop{bottom:calc(144px + env(safe-area-inset-bottom,0px))}
+}
+@media (prefers-reduced-motion:reduce){.hppanel{transition:none}.msg .b.wait i{animation:none;opacity:.6}}
+/* 客服后台 */
+.dkbar{margin-bottom:16px}
+.msgs.dk{height:calc(100vh - var(--hh) - 330px);min-height:460px}
+.dkside{display:flex;flex-direction:column;min-height:0;border-inline-end:1px solid var(--line)}
+.dkside>div:first-child{padding:12px 12px 4px}
+.dkside .clist{flex:1;border:0}
+.dkdot{width:9px;height:9px;border-radius:50%;background:var(--accent-line)}
+@media (max-width:760px){.msgs.dk .dkside{border:0}.msgs.dk.open{height:auto;min-height:0}.msgs.dk.open .dkside{display:none}.dk .composer{flex-wrap:wrap;justify-content:flex-end}.dk .composer .ta{flex:1 0 100%}}

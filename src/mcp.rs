@@ -316,7 +316,7 @@ fn tools() -> Value {
         },
         {
             "name": "list_conversations",
-            "description": "Needs --token-file. The account's conversations on both sides: as buyer (shops and agents it asked) and as seller (buyers who asked it, and buying requests it received). Each has the other side, the last message, unread count and, for one with a buying agent, the agent's account.",
+            "description": "Needs --token-file. The account's conversations on both sides: as buyer (shops and agents it asked) and as seller (buyers who asked it, and buying requests it received). Each has the other side, the last message, unread count, whether the other side spoke last (`waiting`) and, for one with a buying agent, the agent's account. `support` marks one with the site's help desk; for the help desk's own account those are the questions users ask it.",
             "inputSchema": {"type": "object", "additionalProperties": false, "properties": {}}
         },
         {

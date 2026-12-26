@@ -2722,7 +2722,7 @@ async fn mail_and_the_help_desk() {
     assert_eq!(desk.address, desk_at);
     let (u, d) = (Some(user.token.as_str()), Some(desk.token.as_str()));
     let (_, v) = srv.get("/api/config", None).await;
-    assert_eq!(v["support"], json!({"chat": true, "email": "support@market.example"}));
+    assert_eq!(v["support"], json!({"chat": true, "email": "support@market.example", "ai": false}));
     assert_eq!(srv.get("/api/me/notify", u).await.1["email"], json!({"address": null}));
 
     // Only an address that is one; then a code goes to it, and nothing is on until it is back.
@@ -2845,4 +2845,147 @@ async fn mail_and_the_help_desk() {
         404
     );
     assert_eq!(plain.post("/api/support", Some(&p.token), json!({})).await.0, 404);
+}
+
+/// The model service, played: answers in pieces, as `how` says for the question's last word.
+async fn mock_ai() -> (String, std::sync::Arc<std::sync::Mutex<Vec<Value>>>) {
+    use axum::extract::State;
+    use axum::http::{HeaderMap, StatusCode};
+    use axum::response::IntoResponse;
+    let seen: std::sync::Arc<std::sync::Mutex<Vec<Value>>> = Default::default();
+    async fn messages(
+        State(s): State<std::sync::Arc<std::sync::Mutex<Vec<Value>>>>,
+        h: HeaderMap,
+        axum::Json(b): axum::Json<Value>,
+    ) -> axum::response::Response {
+        let ok = h["x-api-key"] == "sk-test" && h["anthropic-version"] == "2026-10-21";
+        let last = b["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap().to_string();
+        s.lock().unwrap().push(b);
+        if !ok || last.ends_with("坏") {
+            return (StatusCode::BAD_REQUEST, axum::Json(json!({"error": {"type": "x", "message": "SECRET-CAUSE"}}))).into_response();
+        }
+        let ev = |v: Value| format!("event: x\ndata: {v}\n\n");
+        let text = |t: &str| ev(json!({"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": t}}));
+        let mut out = ev(json!({"type": "message_start", "message": {"usage": {"input_tokens": 10, "cache_read_input_tokens": 90, "output_tokens": 1}}}));
+        out += &ev(json!({"type": "content_block_delta", "index": 0, "delta": {"type": "thinking_delta", "thinking": "HIDDEN"}}));
+        out += &text("先安装 ");
+        if last.ends_with("换") {
+            out += &ev(json!({"type": "content_block_start", "index": 1, "content_block": {"type": "fallback"}}));
+        }
+        out += &text("Eravon。");
+        if last.ends_with("断") {
+            return out.into_response();
+        }
+        let why = if last.ends_with("拒") { "refusal" } else { "end_turn" };
+        out += &ev(json!({"type": "message_delta", "delta": {"stop_reason": why}, "usage": {"output_tokens": 7}}));
+        out += &ev(json!({"type": "message_stop"}));
+        out.into_response()
+    }
+    let router = axum::Router::new()
+        .route("/v1/messages", axum::routing::post(messages))
+        .with_state(seen.clone());
+    let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let origin = format!("http://{}", l.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(l, router).await });
+    (origin, seen)
+}
+
+#[tokio::test]
+async fn the_ai_and_the_help_desk_s_page() {
+    let (api, seen) = mock_ai().await;
+    let desk_at = address_of(&key(91));
+    let srv = start_with(
+        &format!("[support]\naccount = \"{desk_at}\"\n[ai]\nkey = \"sk-test\"\nper_day = 9\napi = \"{api}\"\n"),
+        "http",
+    )
+    .await;
+    // The pages the answers are drawn from.
+    let web = srv.data.parent().unwrap().join("web");
+    for l in ["", "es/"] {
+        std::fs::create_dir_all(web.join(l)).unwrap();
+        for p in ["start.html", "seller-start.html", "legal.html"] {
+            std::fs::write(web.join(l).join(p), format!("<main><p>PAGE {l}{p}</p></main>")).unwrap();
+        }
+    }
+    let (user, desk) = (srv.sign_in(93).await, srv.sign_in(91).await);
+    let (u, d) = (Some(user.token.as_str()), Some(desk.token.as_str()));
+    let me = |t: &str| json!({"from": "me", "text": t});
+    let ask = |turns: Value, lang: &str| json!({"lang": lang, "turns": turns});
+    assert_eq!(
+        srv.get("/api/config", None).await.1["support"],
+        json!({"chat": true, "email": null, "ai": true})
+    );
+
+    // Anyone may ask; the answer comes in pieces, the model's thinking not among them.
+    let (st, v) = srv
+        .post(
+            "/api/support/ask",
+            None,
+            ask(json!([me("怎么付款？"), {"from": "ai", "text": "用 Eravon。"}, me("手机呢")]), "es"),
+        )
+        .await;
+    assert_eq!(
+        (st, v.as_str().unwrap()),
+        (200, "data: {\"t\":\"先安装 \"}\n\ndata: {\"t\":\"Eravon。\"}\n\ndata: {\"end\":\"ok\"}\n\n")
+    );
+    let sent = seen.lock().unwrap().pop().unwrap();
+    assert_eq!(
+        (&sent["model"], &sent["stream"], &sent["fallbacks"]),
+        (&json!("claude-opus-5-6"), &json!(true), &json!("default"))
+    );
+    assert_eq!(sent["messages"].as_array().unwrap().len(), 3);
+    let system = sent["system"][0]["text"].as_str().unwrap();
+    assert!(system.contains("PAGE es/legal.html") && system.contains("Trading is open") && !sent.to_string().contains(&user.address));
+    assert_eq!(sent["system"][0]["cache_control"]["type"], "ephemeral");
+    for (q, want) in [("拒", "\"declined\""), ("换", "{\"again\":true}"), ("断", "\"error\"")] {
+        let (st, v) = srv.post("/api/support/ask", None, ask(json!([me(q)]), "zh")).await;
+        assert!(st == 200 && v.as_str().unwrap().contains(want), "{q}: {v}");
+    }
+    // What went wrong at the service is for the operator, not the visitor.
+    let (st, v) = srv.post("/api/support/ask", None, ask(json!([me("坏")]), "zh")).await;
+    assert!(st == 500 && !v.to_string().contains("SECRET-CAUSE"), "{v}");
+    for bad in [
+        json!([]),
+        json!([{"from": "ai", "text": "x"}]),
+        json!([{"from": "system", "text": "x"}]),
+        json!([me("")]),
+    ] {
+        assert_eq!(srv.post("/api/support/ask", None, ask(bad, "zh")).await.0, 400);
+    }
+
+    // The help desk's page: for that account alone, and not for its agent tokens.
+    for t in [None, u] {
+        let (get, draft) = (srv.get("/api/desk", t).await.0, srv.post("/api/desk/draft", t, json!({"id": 1})).await.0);
+        assert!(get == if t.is_none() { 401 } else { 404 } && draft == get, "{get} {draft}");
+        assert_ne!(srv.put("/api/desk", t, json!({"ai": false})).await.0, 200);
+    }
+    let v = srv.get("/api/desk", d).await.1;
+    assert_eq!((&v["ai"]["on"], &v["ai"]["today"], &v["ai"]["perDay"]), (&json!(true), &json!(5), &json!(9)));
+    let id = srv.post("/api/support", u, json!({})).await.1["id"].as_i64().unwrap();
+    let to = format!("/api/conversations/{id}/messages");
+    srv.post(&to, u, json!({"text": "怎样提取余额？"})).await;
+    assert_eq!(srv.get("/api/conversations", d).await.1[0]["waiting"], true);
+    // A draft is shown to the desk and sent to nobody.
+    let (st, v) = srv.post("/api/desk/draft", d, json!({"id": id})).await;
+    assert!(st == 200 && v.as_str().unwrap().contains("Eravon"), "{v}");
+    let sent = seen.lock().unwrap().pop().unwrap();
+    assert_eq!(sent["messages"], json!([{"role": "user", "content": "怎样提取余额？"}]));
+    assert_eq!(sent["system"].as_array().unwrap().len(), 2);
+    assert_eq!(srv.get(&format!("/api/conversations/{id}"), u).await.1["messages"].as_array().unwrap().len(), 1);
+    srv.post(&to, d, json!({"text": "在钱包页。"})).await;
+    assert_eq!(srv.get("/api/conversations", d).await.1[0]["waiting"], false);
+    assert_eq!(srv.post("/api/desk/draft", d, json!({"id": id})).await.0, 400);
+
+    // Switched off by the desk, and it stays off; on again; the day's number is the ceiling.
+    assert_eq!(srv.put("/api/desk", d, json!({"ai": false})).await.1["ai"]["on"], false);
+    assert_eq!(srv.get("/api/config", None).await.1["support"]["ai"], false);
+    assert_eq!(srv.post("/api/support/ask", None, ask(json!([me("在吗")]), "zh")).await.0, 404);
+    let kept: String = srv.db().query_row("SELECT value FROM settings WHERE key = 'ai'", [], |r| r.get(0)).unwrap();
+    assert_eq!(kept, "off");
+    srv.put("/api/desk", d, json!({"ai": true})).await;
+    srv.db().execute("UPDATE ai_days SET asked = 9", []).unwrap();
+    assert_eq!(srv.post("/api/support/ask", None, ask(json!([me("在吗")]), "zh")).await.0, 429);
+    // Nothing asked of the AI is in the database.
+    let b = std::fs::read(srv.data.join("akhuzan-market.db")).unwrap();
+    assert!(!b.windows(12).any(|w| w == "手机呢呢".as_bytes()) && !b.windows(9).any(|w| w == "手机呢".as_bytes()));
 }

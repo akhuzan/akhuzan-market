@@ -22,6 +22,7 @@ pub mod error;
 pub mod eth;
 pub mod feedback;
 pub mod fees;
+pub mod help;
 pub mod images;
 pub mod index;
 pub mod listing;
