@@ -101,9 +101,12 @@
     const offer = A.pl.langOffer(); if (offer) $('main').prepend(offer);
     dgHero($('#dg'));
     A.loadAgents().then(async () => {
-      const top = (await A.rankedAgents()).slice(0, 4), box = $('#agents');
-      if (!top.length) { $('#agentsec').hidden = true; return; }
-      box.replaceChildren(...top.map(ag => A.agentCard(ag)));
+      /* 选过所在地的，只列能寄到那里的，用哪种语言都一样；还没有代购寄到的，可以登记等候 */
+      await A.syncRecords(); const to = A.pl.region.get(), sec = $('#agentsec'), box = $('#agents');
+      const top = (await A.rankedAgents(null, to || null)).filter(ag => !to || !ag.paused).slice(0, 4), wait = !top.length && to && to !== 'CN';
+      sec.hidden = !top.length && !wait; if (sec.hidden) return;
+      $('h2', sec).append(...(to ? [el('small', { class: 'tosmall' }, to === 'CN' ? A.pl.nameOf(to) : S.ag.abroadT(A.ccName(to)))] : []));
+      box.classList.toggle('waiting', !!wait); box.replaceChildren(...(wait ? [A.pl.wantBox(to)] : top.map(ag => A.agentCard(ag, { to: to || undefined }))));
     });
     /* 各分类排在左边三分之二里（放不下就在那里面折行），「全部分类」单独留在右边 */
     $('#cats').replaceChildren(el('div', { class: 'catlist' }, CAT.categories.map(c => el('a', { class: 'cat', href: `list.html?c=${c.id}` }, c.label))),

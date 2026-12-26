@@ -251,7 +251,7 @@
         tiersAbroad: {
           all: [[0, '照约定送达，凭证核对无误'], [50, '送达时部分破损，或约定的凭证不全'], [100, '未送达、丢件、货不对板、被海关扣留或退运、属目的国禁寄，或货物因购货资金来路不法被追缴']],
           goods: [[0, '照约定送达，凭证核对无误；或代购已按约定运价开出运费单，买家逾免费仓储期仍未付款'], [50, '送达时部分破损，或约定的凭证不全'], [100, '未送达、丢件、货不对板、被海关扣留或退运、属目的国禁寄，或货物因购货资金来路不法被追缴']],
-          freight: [[0, '照约定寄出并送达'], [50, '送达时部分破损'], [100, '丢件、全损、被海关扣留或退运，或属目的国禁寄']] }, hero: '有稳定币，就能从中国买东西', heroSub: '淘宝、京东、拼多多上的东西，由代购买下并寄到你手上。货款存在订单的合约里，收到之后才放给代购。', noLink: '没有链接？上传图片或写几个字', pastePh: '粘贴商品链接或分享文字', find: '找代购',
+          freight: [[0, '照约定寄出并送达'], [50, '送达时部分破损'], [100, '丢件、全损、被海关扣留或退运，或属目的国禁寄']] }, hero: '有 USDC，就能从中国买东西', heroSub: '淘宝、京东、拼多多等中国电商平台上的商品，你支付 USDC，由代购买下并寄到你手上。货款存在订单独立的智能合约里，收到之后经你确认，才放给代购。', noLink: '没有链接？上传图片或写几个字', pastePh: '粘贴商品链接或分享文字', find: '找代购',
         eLink: '无法识别链接。请粘贴以 http 或 https 开头的商品链接。', takes: '支持', any: '以及其他平台',
         how: [['说要买什么', '选国家，发链接或图片，先看到手总价'], ['付款', '代购报价后付款，货款存在订单的合约里'], ['收货', '收到后确认，货款才放给代购；没收到可以退款']],
         listT: '代购', page: '代购页', copyLink: '复制链接', askAgent: '发送给该代购', noAgent: '未找到该代购', noAgentSub: '声明可能已撤回或停用。', notTaken: p => `该代购不接${p}的链接。请更换代购或链接。`, agentLede: '', agentRv: '买家评价', myPage: '你的代购页', all: '全部代购', goods: '本站商品', rule: '加价', capK: '每单上限', capV: v => `${v} 元`, capNone: '不限', proofs: '交付凭证', platsK: '接单平台', none: '暂无代购', noneFor: p => `暂无接${p}的代购`, found: p => `已识别 · ${p}`, anyPlat: '全部平台',
@@ -481,7 +481,7 @@
         tiersAbroad: {
           all: [[0, 'Delivered as agreed, proofs check out'], [50, 'Partly damaged on arrival, or the agreed proofs incomplete'], [100, 'Not delivered, lost, not as described, held or returned by customs, barred at the destination, or seized because of how the goods were paid for']],
           goods: [[0, 'Delivered as agreed, proofs check out; or the freight order was opened at the agreed rate and the buyer left it unpaid past the free storage'], [50, 'Partly damaged on arrival, or the agreed proofs incomplete'], [100, 'Not delivered, lost, not as described, held or returned by customs, barred at the destination, or seized because of how the goods were paid for']],
-          freight: [[0, 'Sent and delivered as agreed'], [50, 'Partly damaged on arrival'], [100, 'Lost, destroyed, held or returned by customs, or barred at the destination']] }, hero: 'Buy from China with stablecoins', heroSub: 'An agent buys what you want on Taobao, JD or Pinduoduo and sends it to you. Your payment stays in the order’s own contract until you have the goods.', noLink: 'No link? Add a picture or describe it', pastePh: 'Paste a link', find: 'Find an agent',
+          freight: [[0, 'Sent and delivered as agreed'], [50, 'Partly damaged on arrival'], [100, 'Lost, destroyed, held or returned by customs, or barred at the destination']] }, hero: 'Buy from China with USDC', heroSub: 'Pay in USDC, and an agent buys what you want on Taobao, JD, Pinduoduo and other Chinese shopping sites and sends it to you. Your payment stays in the order’s own smart contract, and goes to the agent only after the goods arrive and you confirm.', noLink: 'No link? Add a picture or describe it', pastePh: 'Paste a link', find: 'Find an agent',
         eLink: 'No link found. Please paste an item link that starts with http or https.', takes: 'Works with', any: 'and other platforms',
         how: [['Say what you want', 'Choose your country, send a link or a picture, and see the total to your door'], ['Pay', 'Pay the agent’s quote. The money stays in the order’s contract'], ['Receive', 'Confirm once you have it; only then is the agent paid. If it never comes, ask for a refund']],
         listT: 'Buying agents', page: 'Agent page', copyLink: 'Copy link', askAgent: 'Send to this agent', noAgent: 'Agent not found', noAgentSub: 'The declaration may have been withdrawn or stopped.', notTaken: p => `This agent does not take ${p} links. Please choose another agent or link.`, agentLede: '', agentRv: 'Buyer reviews', myPage: 'Your agent page', all: 'All agents', goods: 'On this market', rule: 'Markup', capK: 'Most per order', capV: v => `¥${v}`, capNone: 'No cap', proofs: 'Proofs handed over', platsK: 'Platforms', none: 'No agents yet', noneFor: p => `No agents for ${p} yet`, found: p => `Recognised · ${p}`, anyPlat: 'All platforms',
@@ -1125,7 +1125,7 @@
     store.set('hist', []); store.set('seen', []);
   }
   /* 所在地：代购与商品先按它筛。登录后存在账号上，只有本人读得到；空的是没选 */
-  function setRegion(v) { v ? store.set('region', v) : store.del('region'); store.del('place'); return session.token ? api('PUT', '/me/records', { place: v }).then(applyRecords, () => toast(S.netErr)) : Promise.resolve(); }
+  function setRegion(v) { v ? store.set('region', v) : store.del('region'); store.del('place'); const q = draft.get('req'); if (q && q.country) { delete q.country; draft.set('req', q); } /* 没发出的请求也跟着换成新选的国家 */ return session.token ? api('PUT', '/me/records', { place: v }).then(applyRecords, () => toast(S.netErr)) : Promise.resolve(); }
   function setTz(v) { store.set('tz', v); if (session.token) api('PUT', '/me/records', { tz: v }).then(applyRecords, () => toast(S.netErr)); }
   /* 关注或取消关注一家店铺；交回现在是否关注 */
   function toggleFollow(address, after) {

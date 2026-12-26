@@ -33,6 +33,9 @@ try {
   await B.click('.pbox .px'); await B.until('回到全部代购', `!!document.querySelector('#agentspage .ag')`); ok((await chosen()) === '|*|', '点叉：回到全部代购，网址里也没有了'); ok(await B.ev(`document.querySelector('.pbox .px').hidden && document.querySelector('.wregs .on').dataset.r === 'all'`), '叉收起，地图回到全球');
   await B.pick('#ag-to', 'JP'); ok((await chosen()) === 'JP|JP|?to=JP', '再选日本'); await B.click('#ag-to'); await B.has('.ppick', '已选 日本'); await B.click('#pl-clear'); await B.until('清掉', `document.getElementById('ag-to').dataset.v === ''`); await B.pick('#ag-to', 'JP');
   await B.go('/', `document.querySelectorAll('#whereto .ptile').length === 8`); ok(await B.ev(`document.querySelector('#whereto .ptile.on').dataset.cc === 'VE' && !localStorage.getItem('am.place')`), '回到首页：恢复成所在地，临时看的日本清掉了');
+  await B.has('#agentsec h2', '寄往委内瑞拉'); await B.has('#agentsec', '暂无代购寄往委内瑞拉'); ok(true, '首页下面的代购也按所选的国家');
+  await B.go('/fr/', `!!document.querySelector('#agentsec .wantbox')`); ok(await B.ev(`document.querySelector('#whereto .ptile.on').dataset.cc === 'VE' && document.querySelector('#whereto .ptile').dataset.cc === 'VE'`), '换一种语言，选的国家不变，排在第一个');
+  await B.api('PUT', '/me/records', { place: 'CN' }); await B.go('/es/', `document.querySelector('#whereto .ptile.on') && document.querySelector('#whereto .ptile.on').dataset.cc === 'CN'`); ok(true, '选的是中国境内，别的语言也照样列出'); await B.api('PUT', '/me/records', { place: 'VE' }); await B.go('/', `document.querySelector('#whereto .ptile.on') && document.querySelector('#whereto .ptile.on').dataset.cc === 'VE'`);
   await B.go('/agents.html', `!!document.querySelector('.wantbox')`); ok((await chosen()) === 'VE||', '再进名单页按所在地筛'); ok((await B.api('GET', '/me/records')).body.place === 'VE', '第一次选的国家存进了账号');
 
   step('所在地：页头那枚旗与「我的 › 资料」都能改；换台设备登录也认得');

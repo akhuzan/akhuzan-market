@@ -77,11 +77,11 @@
   const tile = (cc, n, on, onpick, small) => el('button', { type: 'button', class: 'ptile' + (on ? ' on' : '') + (n ? '' : ' none'), 'data-cc': cc, 'aria-pressed': !!on, onclick: () => onpick(cc) }, flag(cc), el('span', {}, el('b', {}, wordOf(cc)), small === null ? null : el('small', {}, small || (n ? T.agents(n) : T.no))));
   const byName = l => l.slice().sort((a, b) => wordOf(a).localeCompare(wordOf(b), A.SORT));
   /* 常用一栏：已选的在最前；然后是说这种语言的（自己所在的先，有代购的先），再是其他有代购的，不够再补几个。
-     「中国境内」只有中文版列在这里面 */
+     「中国境内」只有中文版列在这里面，已选了它的各语言都列 */
   function common(n) {
     const m = serving(), g = guess(), more = (a, b) => (m.get(b) || 0) - (m.get(a) || 0), own = SPOKEN.slice().sort(more);
     const rest = [...m.keys()].filter(c => !SPOKEN.includes(c)).sort((a, b) => more(a, b) || nameOf(a).localeCompare(nameOf(b), A.SORT));
-    return [...new Set([place.get(), SPOKEN.includes(g) ? g : '', ...own, g, ...rest, ...COMMON].filter(c => c && (c !== 'CN' || LANG === 'zh')))].slice(0, n);
+    return [...new Set([place.get(), SPOKEN.includes(g) ? g : '', ...own, g, ...rest, ...COMMON].filter(c => c && (c !== 'CN' || LANG === 'zh' || c === place.get())))].slice(0, n);
   }
 
   /* 选国家的弹层：搜索、按洲翻、一格一国。value 是已选的（multi 时是一组），home 为真时有「中国境内」，notes 给每格另写的小字 */
@@ -173,7 +173,7 @@
     /* 回到首页就恢复成所在地：临时看的国家清掉。浏览器提前在后台打开首页时先不动，等人真的到了这一页 */
     const reset = () => { place.reset(); const r = A.draft.get('req'); if (r && r.country) { delete r.country; A.draft.set('req', r); } draw(); };
     if (document.prerendering) { document.addEventListener('prerenderingchange', reset, { once: true }); draw(); } else reset();
-    addEventListener('pageshow', e => { if (e.persisted) reset(); }); A.loadAgents().then(draw);
+    addEventListener('pageshow', e => { if (e.persisted) reset(); }); A.loadAgents().then(draw); A.syncRecords().then(draw);
   }
 
   /* 页头的一枚键与各处的「所在国家或地区」：点开换，换完这一页照新的地方重画 */

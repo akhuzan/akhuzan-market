@@ -2007,3 +2007,5 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 .farhint{margin:-8px 0 22px}
 /* 手机页头留给搜索；所在地在首页与「我的」里改 */
 @media (max-width:760px){.top .nav>.placesw{display:none}}
+.sech h2 .tosmall{margin-inline-start:10px;font-size:13.5px;font-weight:500;color:var(--ink3)}
+.ags.waiting{display:block}
