@@ -2094,9 +2094,10 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 .linkbtn.nolink,.ethnote .linkbtn{white-space:normal}
 .lt .warn{display:block;margin-top:2px;font-size:13px;color:var(--warn)}
 @media (max-width:560px){
-  .cbox .crow:not(.longk):has(>.v:not(.mono)){grid-template-columns:minmax(0,1fr) auto auto}
+  .cbox .crow:not(.longk):has(>.v:not(.mono)){grid-template-columns:fit-content(60%) minmax(0,1fr) auto}
+  .cbox:not(:has(>.crow .act :is(button,a)))>.crow:not(.longk):has(>.v:not(.mono)){grid-template-columns:fit-content(60%) minmax(0,1fr)}
   .cbox .crow:not(.longk)>.k{white-space:normal;line-height:1.45}
-  .cbox .crow:not(.longk)>.v:not(.mono):not(.lines){overflow:visible;text-overflow:clip}
+  .cbox .crow:not(.longk)>.v:not(.mono):not(.lines){white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;line-height:1.45;padding-block:8px}
   .oshop{max-width:64%}
 }
 @media (max-width:760px){.mine3 .row{justify-content:flex-end}}
