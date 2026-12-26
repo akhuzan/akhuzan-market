@@ -15,7 +15,7 @@
         A.pasteBox(go || (() => { location.href = 'request.html'; }), true),
         el('a', { class: 'linkbtn nolink', href: 'request.html#describe' }, icon('pic', 16), G.noLink)), where),
         el('div', { class: 'plats' }, el('span', { class: 'lb' }, G.takes), ps.slice(0, 9).map(p => el('span', {}, A.platName(p.id))), el('span', { class: 'lb' }, G.any)),
-        el('ol', { class: 'how3' }, G.how.map(([h, t], i) => el('li', {}, el('i', {}, String(i + 1)), el('span', {}, el('b', {}, h), t))))));
+        el('ol', { class: 'how3' }, G.how.map(([h, t], i, l) => el('li', {}, el('i', {}, String(i + 1)), el('span', {}, el('b', {}, h), t, i === l.length - 1 ? el('a', { class: 'more', href: 'rulings.html' }, S.rulAll, icon('right', 13)) : null))))));
   }
   /* ---------- 代购名单：按平台筛，次序由服务器给 ---------- */
   async function pageAgents() {
