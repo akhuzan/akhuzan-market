@@ -1942,13 +1942,8 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 .wzoom button:disabled{color:var(--ink3);opacity:.5}
 .wzoom svg{width:16px;height:16px;touch-action:manipulation;cursor:inherit}
 .wmap .land{stroke:var(--bg2);stroke-width:.6;vector-effect:non-scaling-stroke;stroke-linejoin:round}
-.wmap .dot{fill:none;stroke-width:6;stroke-linecap:round;vector-effect:non-scaling-stroke;paint-order:stroke}
-.wmap .hit{fill:none;stroke:transparent;stroke-width:16;stroke-linecap:round;vector-effect:non-scaling-stroke;pointer-events:stroke}
-.wmap .dot{pointer-events:none}
 .wmap .land.l0{fill:var(--m0)}.wmap .land.l1{fill:var(--m1)}.wmap .land.l2{fill:var(--m2)}.wmap .land.l3{fill:var(--m3)}
-.wmap .dot.l0{stroke:color-mix(in srgb,var(--m0) 82%,var(--ink3))}.wmap .dot.l1{stroke:var(--m1)}.wmap .dot.l2{stroke:var(--m2)}.wmap .dot.l3{stroke:var(--m3)}
 .wmap .land.at,.wmap .land.me{stroke:var(--ink);stroke-width:1.2}
-.wmap .dot.at,.wmap .dot.me{stroke-width:9}
 .wmap .can [data-cc]{cursor:pointer}
 .wcap{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;min-height:32px;font-size:13.5px}
 .wcap .flag{font-size:18px;width:22px}
