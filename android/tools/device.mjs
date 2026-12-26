@@ -125,7 +125,7 @@ try {
   await crawl(ROW);
 
   console.log('· 去 Eravon 与付完回来');
-  at(756, 2280); await until('订单', () => vis('orders.html')); await until('订单卡', () => ev('orders.html', `!!document.querySelector('.ocard .toeravon,.ocard a[href^="eravon:"]')`)); shot('p1');
+  at(756, 2280); await until('订单', () => vis('orders.html')); /* 上一步点过筛选，先回到全部 */ await ev('orders.html', `[...document.querySelectorAll('main button, main a')].find(x => x.textContent.trim() === '全部')?.click(); 1`); await until('订单卡', () => ev('orders.html', `!!document.querySelector('.ocard .toeravon,.ocard a[href^="eravon:"]')`)); shot('p1');
   await tap('.ocard a[href^="eravon:"]', 'orders.html'); await sleep(900); ok(topApp().includes('kaptonia.eravon'), '「前往 Eravon 订单」打开 Eravon'); key(4); await sleep(500);
   view('https://akhuzanmarket.xyz/paid.html?id=x&t=0&eravon_status=paid&eravon_chain=8453&eravon_order=0x' + '1'.repeat(40)); await until('付款结果', () => vis('paid.html')); await sleep(1300); shot('p2'); ok(true, '付款回跳打开结果页');
   await tap('.acts .btn.primary', 'paid.html'); await until('回到订单', async () => await vis('orders.html') && !(await vis('paid.html'))); ok(true, '看完回到订单页签，结果页不留在后面');
