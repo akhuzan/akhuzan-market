@@ -69,9 +69,10 @@ async fn join(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody<J
                 "INSERT INTO app_devices (device, account, lang, created_at, seen_at) VALUES (?,?,?,?,?)",
                 params![hash, account, lang, now, now],
             )?;
+            // The one just added always stays, also when others were seen within the same second.
             let over: Vec<Vec<u8>> = tx
-                .prepare("SELECT device FROM app_devices WHERE account = ? ORDER BY seen_at DESC, created_at DESC, device LIMIT -1 OFFSET ?")?
-                .query_map(params![account, DEVICES_MAX], |r| r.get(0))?
+                .prepare("SELECT device FROM app_devices WHERE account = ? ORDER BY device = ? DESC, seen_at DESC, created_at DESC, device LIMIT -1 OFFSET ?")?
+                .query_map(params![account, hash, DEVICES_MAX], |r| r.get(0))?
                 .collect::<rusqlite::Result<_>>()?;
             for d in over {
                 drop_device(&tx, &d)?;
