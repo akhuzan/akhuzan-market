@@ -285,7 +285,30 @@ fn tools() -> Value {
                 "storage": {"type": "integer", "minimum": 7, "maximum": 365, "description": "Stage goods needs it: days of free storage from the day the goods reach the warehouse."},
                 "parcel": {"type": "string", "description": "Stage freight needs it: the parcel's number (list_buying, pack_parcel)."},
                 "duty_paid": {"type": "boolean", "description": "True when the agent pays the destination's duties."},
+                "ruling": {"type": "string", "enum": ["digest", "ask"], "description": "How a judgment is published. digest: its hash only, agreed when the case opens; give it when the request has private.ruling and not private.goods. ask: its hash only if the buyer asks for it before the ruling."},
+                "private": {"type": "boolean", "description": "True for a quote whose request has private.goods. The answer then says what goes into the description and that the delivery note is the privacy clause alone; register the finished goods text with keep_original before publishing. Needs --token-file."},
                 "lang": {"type": "string", "enum": ["en", "zh"], "description": "The language of the public terms (default en)."}
+            }}
+        },
+        {
+            "name": "ask_private_ruling",
+            "description": "Needs --token-file. For an order whose digest is ask: the buyer asks the judge to publish the ruling as its hash only. The account must have proven the order's buyer address; works until the ruling.",
+            "inputSchema": {"type": "object", "additionalProperties": false, "required": ["chain", "order"], "properties": {
+                "chain": {"type": "integer", "description": "The order's chain id."},
+                "order": {"type": "string", "description": "The order's address."}
+            }}
+        },
+        {
+            "name": "list_originals",
+            "description": "Needs --token-file. The original goods descriptions of this account's private quotes, as buyer or as agent, each with its sha256 (the goodsSha of the quote and of its order). In a dispute the judge reads it from the site; either side may also submit it in Eravon.",
+            "inputSchema": {"type": "object", "additionalProperties": false, "properties": {}}
+        },
+        {
+            "name": "keep_original",
+            "description": "Needs --token-file. For a private quote: hand the site the goods text whose hash alone goes on chain, exactly as Eravon hashes it: the item's name, an empty line, the description, byte for byte. The site gives it to the buyer who asked and to this account, and to the judge if the order is in dispute. Do this before publishing. Compare the returned sha256 with the goods description hash Eravon shows.",
+            "inputSchema": {"type": "object", "additionalProperties": false, "required": ["name", "description"], "properties": {
+                "name": {"type": "string", "description": "The item's name in the Eravon draft."},
+                "description": {"type": "string", "description": "The whole description in the draft, market block and picture block included."}
             }}
         },
         {
@@ -304,7 +327,9 @@ fn tools() -> Value {
                 "country": {"type": "string", "description": "CN (the default) or the destination abroad, two upper-case letters."},
                 "spec": {"type": "string", "description": "Variant and quantity for the request as a whole, when the links do not say it."},
                 "city": {"type": "string", "description": "Delivery city (for freight); no street address."},
-                "note": {"type": "string", "description": "Anything else the agent should know."}
+                "note": {"type": "string", "description": "Anything else the agent should know."},
+                "private_goods": {"type": "boolean", "description": "True: what is bought stays off the chain. The quote carries only the SHA-256 of the goods description, the site keeps the text and gives it to the buyer and the agent, and to the judge if the order is in dispute. A judgment is then published as its hash only."},
+                "private_ruling": {"type": "boolean", "description": "True: the goods are public, and a judgment is published as its hash only."}
             }}
         },
         {
@@ -316,7 +341,7 @@ fn tools() -> Value {
         },
         {
             "name": "list_conversations",
-            "description": "Needs --token-file. The account's conversations on both sides: as buyer (shops and agents it asked) and as seller (buyers who asked it, and buying requests it received). Each has the other side, the last message, unread count and, for one with a buying agent, the agent's account.",
+            "description": "Needs --token-file. The account's conversations on both sides: as buyer (shops and agents it asked) and as seller (buyers who asked it, and buying requests it received). Each has the other side, the last message, unread count, whether the other side spoke last (`waiting`) and, for one with a buying agent, the agent's account. `support` marks one with the site's help desk; for the help desk's own account those are the questions users ask it.",
             "inputSchema": {"type": "object", "additionalProperties": false, "properties": {}}
         },
         {
@@ -760,7 +785,12 @@ async fn get_shop(site: &Site, args: &Map<String, Value>) -> Result<Value, Fault
 async fn get_quotes(site: &Site, args: &Map<String, Value>) -> Result<Value, Fault> {
     check_keys(args, &["ref"])?;
     let r = ref_arg(args)?;
-    let v = site.json(&format!("/api/quotes?ref={r}")).await?;
+    // With a token, so that a private quote shows to the account it is for.
+    let path = format!("/api/quotes?ref={r}");
+    let v = match site.token {
+        Some(_) => site.act(reqwest::Method::GET, &path, None).await?,
+        None => site.json(&path).await?,
+    };
     Ok(json!({"site": site.base, "now": v["now"], "quotes": v["quotes"]}))
 }
 
@@ -783,6 +813,7 @@ async fn listing_block(site: &Site, args: &Map<String, Value>) -> Result<Value, 
     let mut args = args.clone();
     let lang = str_arg(&args, "lang")?.unwrap_or("en").to_string();
     args.remove("lang");
+    let private = args.remove("private") == Some(Value::Bool(true));
     let mut out = make_listing_block(&args)?;
     if site.token.is_none() {
         out["delivery_note"] =
@@ -791,8 +822,19 @@ async fn listing_block(site: &Site, args: &Map<String, Value>) -> Result<Value, 
     }
     let goods = format!("title\n\n{}", out["block"].as_str().unwrap_or_default());
     let made = site
-        .act(reqwest::Method::POST, "/api/me/public-terms", Some(json!({"goods": [goods], "lang": lang})))
+        .act(
+            reqwest::Method::POST,
+            "/api/me/public-terms",
+            Some(json!({"goods": [goods], "lang": lang, "private": private})),
+        )
         .await?;
+    if private {
+        out["agreed_terms"] = made["texts"][0].clone();
+        out["own_heading"] = made["own"].clone();
+        out["clause"] = made["clause"].clone();
+        out["delivery_note"] = json!("In the Eravon draft set the goods description to be published as its hash only (goodsPrivate) and leave the delivery note public. The delivery note is clause, unchanged, and nothing else. The description is the words about the goods, an empty line, agreed_terms unchanged (and under own_heading whatever else the seller adds), an empty line, then the block. Hand name and description to keep_original before publishing, and change nothing afterwards.");
+        return Ok(out);
+    }
     out["public_terms"] = made["texts"][0].clone();
     out["own_heading"] = made["own"].clone();
     out["delivery_note"] = json!("In the Eravon draft, the delivery note is public_terms unchanged, then an empty line, then own_heading on its own line and under it whatever else the seller adds; leave the heading out when there is nothing to add. The description is about the goods only.");
@@ -826,6 +868,7 @@ fn make_listing_block(args: &Map<String, Value>) -> Result<Value, Fault> {
             "volume",
             "storage",
             "parcel",
+            "ruling",
         ],
     )?;
     let need = |k: &str| str_arg(args, k).and_then(|v| v.ok_or_else(|| Fault::Params(format!("{k} is required"))));
@@ -909,7 +952,7 @@ fn make_listing_block(args: &Map<String, Value>) -> Result<Value, Fault> {
 // ------------------------------------------------------------------ acting for the account
 
 async fn send_request(site: &Site, args: &Map<String, Value>) -> Result<Value, Fault> {
-    check_keys(args, &["agents", "links", "country", "spec", "city", "note"])?;
+    check_keys(args, &["agents", "links", "country", "spec", "city", "note", "private_goods", "private_ruling"])?;
     let links = args
         .get("links")
         .filter(|v| v.is_array())
@@ -919,6 +962,15 @@ async fn send_request(site: &Site, args: &Map<String, Value>) -> Result<Value, F
         if let Some(v) = str_arg(args, k)? {
             body[k] = json!(v);
         }
+    }
+    let flag = |k: &str| match args.get(k) {
+        None => Ok(false),
+        Some(Value::Bool(b)) => Ok(*b),
+        Some(_) => Err(Fault::Params(format!("{k} is true or false"))),
+    };
+    let (goods, ruling) = (flag("private_goods")?, flag("private_ruling")?);
+    if goods || ruling {
+        body["private"] = json!({"goods": goods, "ruling": ruling});
     }
     let made = site.act(reqwest::Method::POST, "/api/requests", Some(body)).await?;
     Ok(
@@ -1484,6 +1536,25 @@ async fn call_tool(site: &Site, name: &str, args: &Map<String, Value>) -> Result
         "list_rulings" => list_rulings(site, args).await,
         "make_listing_block" => listing_block(site, args).await,
         "send_request" => send_request(site, args).await,
+        "ask_private_ruling" => {
+            check_keys(args, &["chain", "order"])?;
+            let chain = int_arg(args, "chain")?.ok_or_else(|| Fault::Params("chain is required".into()))?;
+            let path = format!("/api/digest/{chain}/{}", addr_arg(args, "order")?);
+            let v = site.act(reqwest::Method::PUT, &path, None).await?;
+            Ok(json!({"site": site.base, "asked": v["asked"]}))
+        }
+        "list_originals" => {
+            check_keys(args, &[])?;
+            let v = site.act(reqwest::Method::GET, "/api/me/originals", None).await?;
+            Ok(json!({"site": site.base, "originals": v["originals"]}))
+        }
+        "keep_original" => {
+            check_keys(args, &["name", "description"])?;
+            let part = |k: &str| str_arg(args, k).and_then(|v| v.ok_or_else(|| Fault::Params(format!("{k} is required"))));
+            let text = format!("{}\n\n{}", part("name")?, part("description")?);
+            let made = site.act(reqwest::Method::POST, "/api/me/originals", Some(json!({"goods": [text]}))).await?;
+            Ok(json!({"site": site.base, "sha256": made["sha256"][0]}))
+        }
         "read_screenshot" => read_screenshot(site, args).await,
         "hand_in_receipt" => {
             check_keys(args, &["receipt"])?;

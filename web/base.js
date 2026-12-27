@@ -94,13 +94,13 @@
       sigErr: '签名无效。请确认用该地址对整段消息签名。', walletDenied: '钱包未签名。请重试。',
       needLogin: '请先登录。', delAcct: '删除账号', delAcct2: '再点一次删除', delDone: '已删除账号', profile: '资料', nickname: '昵称', city: '所在地', bio: '简介', avatar: '头像', changeAvatar: '更换头像', avBuyer: '头像', avShop: '店铺头像', avHint: '买家头像只给你咨询过的店铺看；店铺头像公开。', avUploading: '上传中', saved: '已保存', nickPh: '至多 24 字', bioPh: '至多 120 字',
       /* 消息 */
-      msgs: '消息', noMsgs: '暂无消息', msgPh: '输入消息', msgNote: '会话可导出为证据 · 下单后请在 Eravon 中沟通', msgTooLong: '消息过长。请控制在 2000 字以内。', rate: '操作过于频繁。请稍后重试。', you: '我', pickConv: '选择会话',
+      msgs: '消息', noMsgs: '暂无消息', msgPh: '输入消息', msgNote: '会话可导出为证据 · 收货地址与下单后的沟通请在 Eravon 中进行', msgTooLong: '消息过长。请控制在 2000 字以内。', rate: '操作过于频繁。请稍后重试。', you: '我', pickConv: '选择会话',
       report: '举报', reportT: '举报', rp_prohibited: '不可出售的品类', rp_mismatch: '图文与实际不符', rp_scam: '诈骗或引导站外交易', rp_other: '其他', reportNote: '补充说明（选填）', reported: '已提交举报',
       /* 订单 */
       ordersT: '我的订单', buyerAddr: '买家地址', addAddr: '查看订单', addrPh: 'Eravon 买家地址 0x…', buyerWhy: 'Eravon 买家身份的地址，用于下单。添加后，其链上订单同步到本站。用外部钱包或本站账号登录的，登录地址仅作站内账号，不用于交易。', removeAddr: '移除',
       bw: { on: '已开启', off: '开启通知', turnOn: '为该地址开启订单通知', turnOff: '关闭该地址的订单通知', k: '订单通知的买家地址', none: '未开启',
         hint: '开启后，服务器会记下该地址属于你的账号；关闭即删除。',
-        login: '登录后可开启订单通知', noChannel: '已开启 · 请在「我的 › 通知」中开启浏览器推送或 Telegram', full: '订单通知已达 20 个地址。请先关闭不再使用的地址。' },
+        login: '登录后可开启订单通知', noChannel: '已开启 · 请在「我的 › 通知」中开启一种通知方式', full: '订单通知已达 20 个地址。请先关闭不再使用的地址。' },
       noOrders: '暂无订单', ordAll: '全部', st: { pending: '待开案', opened: '待交付', delivered: '待确认', disputed: '争议中', closed: '已结案' },
       outShort: { refunded: '已结案 · 退款', released: '已结案 · 已付给卖家', settled: '已结案 · 和解', ruled: '已结案 · 裁决', resigned: '已结案 · 判官辞任', lapsed: '已结案 · 判官未裁决' },
       tr: { exportT: '导出为证据', exportNote: '下载整段会话，带本站签名。在 Eravon 争议中上交证据时拖入此文件。', marks: '标出订单的开单位置', go: '下载', done: '已下载', orderLine: (t, p, s) => `${t} 开单 · ${p} USDC · ${s}`,
@@ -119,9 +119,20 @@
       rulT: '判决记录', rulLede: '', rulGuild: '查看判决书全文', rulNone: '暂无裁决', rulDecided: p => `退款 ${p}%`, rulRung: n => `第 ${n + 1} 档`, rulTx: '判决交易', rulEntry: '判决书哈希', rulOrder: '订单地址', rulAll: '全部判决记录', myKeys: '卖家地址',
       zItems: '商品', zShop: '店铺', buyerNick: '买家昵称', buyerNickHint: '只给你咨询的店铺看；不填显示地址缩写。', buyerFace: '买家资料', buyerAvHint: '头像与昵称只给你咨询的店铺与代购看。', rmAvatar: '移除头像', shopProfileT: '店铺资料', shopName: '店名', shopHint: '以上资料公开显示。', myKeysT: 'Eravon 卖家地址', noKeys: '尚未绑定卖家地址', keyHow: '绑定后，该地址的商品与订单显示在这里。', viewShop: '查看店铺页', depT: '押金', needLoginSeller: '登录后使用卖家区', noConvBuyer: '暂无咨询', noConvSeller: '暂无买家咨询', acctT: '账号', sOrdersT: '店铺订单', sMsgsT: '买家咨询', noSOrders: '暂无订单',
       addBtn: '添加', delBtn: '删除',
+      hp: { t: '客服', hi: '请选择咨询方式', back: '返回', ai: '问 AI', aiS: '立即回答网站使用问题', man: '问客服', manS: '由客服人员回复，需要等待', ph: '输入问题', eg: ['怎样付款？', '没收到商品怎么办？', '诉讼费由谁承担？', '怎样出售商品？'], aiNote: '回答由 AI 生成，可能有误。请勿输入密码、助记词或私钥。', busy: '正在回答', wipe: '清空对话', over: '转给客服', gave: '以下是我与 AI 的对话：', me: '我', colon: '：', cut: '回答未完整。可继续提问。', eAi: '暂时无法回答。请稍后重试。', eNo: '无法回答这个问题。', eDay: '提问次数已达上限。请稍后再试。', needIn: '登录后可向客服发送消息。', orMail: '也可以写信至', wait: '客服回复后，会显示在这里与「消息」中。', noti: '开启通知' },
+      pv: { k: '隐私', order: '隐私订单', goods: '商品信息不公开', goodsS: '链上只公布商品说明的哈希，商品、链接与规格不公开，只提供给你和代购；发生争议时，提供给判官。', ruling: '判决书只公布哈希摘要', rulingS: '发生争议的，链上只公布判决书原件的哈希。',
+        def: '默认勾选隐私模式', defS: '发送代购请求与购买商品时，自动勾选隐私选项。', turned: '已按你的设置勾选隐私选项，请核对后再次发送。',
+        text: '商品说明', read: '查看', save: '下载原件', sumK: '商品说明摘要', noteK: '交付说明摘要', checkT: '付款前核对摘要', compare: '请在 Eravon 付款页依次打开「商品说明」与「交付说明」，展开「详细信息」，核对摘要与下面完全一致。不一致的，请勿付款。', differs: '原件与链上的摘要不一致，请勿付款。',
+        open: '这条报价没有隐藏商品信息，内容已在链上公开。', noDigest: '这条报价的条款没有写明判决书只公布哈希摘要。', rulingK: '判决书', digest: '只公布哈希摘要', unlinked: '卖家地址未绑定到你的账号，买家看不到这条报价。', link: '绑定卖家地址',
+        noText: '本站没有这张订单的原件。', login: '登录后可以下载原件。',
+        view: '查看原件', asked: '判官已收到这项要求。', prove: '请先验证这张订单的买家地址，再提出要求。', proveGo: '验证地址', signIn: '登录后可以提出要求。',
+        sell: { note: '买家要求商品信息不公开：商品说明、条款与补充说明在链上只公布哈希，交付说明只写固定的隐私条款。退款档位的文字会公开，请勿写入商品信息。', ruled: '买家要求判决书只公布哈希摘要，公开条款会写明。', ask: '买家要求的，判决书只公布哈希摘要', terms: '约定条款', eKeep: '商品说明原件没有存好，请重试。', changed: '链上的商品说明摘要与原件不一致。请在 Eravon 撤下这条报价，重新导入商品包，导入后不要改动。' } },
+      sup: { t: '联系客服', lede: '客服解答网站使用问题。', chat: '站内消息', send: '发送消息', mail: '邮箱', desk: '客服', ask: '客服咨询', judge: '圣山契约行会同时担任判官，客服不讨论争议中的案情。请在 Eravon 的案内消息中陈述与举证。', safe: '客服不会索要密码、助记词或私钥。', note: '客服只解答使用问题，不讨论争议中的案情' },
       nt: { k: '通知', push: '浏览器推送', pushOn: '本机已开启', pushOff: '未开启', pushNo: '此浏览器不支持推送', pushDenied: '已在浏览器设置中拒绝', turnOn: '开启', turnOff: '关闭', devices: n => `共 ${n} 台设备`,
         tg: 'Telegram', tgOn: '已绑定', tgOff: '未绑定', tgLink: '绑定', tgUnlink: '解除绑定', tgOpen: '在 Telegram 中打开并点「开始」', tgWait: '等待绑定 · 链接 10 分钟内有效',
-        test: '发送测试通知', testSent: '已发送', testNone: '尚未开启通知。请先开启浏览器推送或 Telegram。',
+        test: '发送测试通知', testSent: '已发送', testNone: '尚未开启通知。请先开启一种通知方式。',
+        ml: { k: '邮箱', t: '绑定邮箱', addr: '邮箱地址', send: '发送验证码', code: '验证码', sent: x => `验证码已发送至 ${x}，10 分钟内有效。`, ok: '确认绑定', again: '重新发送', only: '只用于接收通知，不用于登录。', done: '已绑定邮箱', eAddr: '请填写有效的邮箱地址。', eTake: '该邮箱无法接收邮件。请更换邮箱。', eDay: '验证码发送次数已达上限。请明天再试。', eSend: '验证码发送失败。请稍后重试。', eCode: '验证码不正确。', eOld: '验证码已失效。请重新发送。',
+          offT: '关闭邮箱通知', offP: '关闭后，邮箱地址从服务器删除。', offDone: '已关闭邮箱通知', offAgain: '需要时可在「我的 › 通知」中重新绑定。', offStale: '链接已失效', offStaleP: '该邮箱可能已解除绑定。' },
         hint: '', ios: 'iPhone 与 iPad 须将本站添加到主屏幕，并从主屏幕打开后开启。',
         bar: '尚未开启通知', barGo: '开启通知', eDenied: '浏览器拒绝了通知权限。请在浏览器的网站设置里允许通知。', eFail: '开启失败。请稍后重试。' },
       tk: { t: 'AI 代理令牌', none: '暂无令牌', make: '新建令牌', label: '用途（选填）', labelPh: '我的 AI 代理', made: '令牌已建 · 只显示这一次', keep: '请将令牌保存在仅你可读的文件中，交给 AI 代理的 MCP 服务器：', revoke: '吊销', revoke2: '再点一次吊销', revoked: '已吊销',
@@ -208,8 +219,8 @@
         quick: s => `最快确认 约 ${s} 秒`, none: '暂无数据', loading: '读取中', feeK: '付款手续费',
         sellHint: '手续费按当前链上价格估算，由所在链收取。发布、开案与提交交付由卖家支付，付款与确认收货由买家支付。',
         buyHint: '手续费由所在链收取，从你的 Eravon 钱包以 ETH 支付。' },
-      digPay: '卖家在 Eravon 消息中交付。付款前请先在 Eravon 中开通消息。', digT: '在 Eravon 消息中收取', digNext: '开案后，卖家在消息中发来文件或内容。请先开通消息。', digNote: '交付内容：在 Eravon 消息中收取', autoK: '自动交付', autoT: '用 AI 代理自动交付', addrK: '收货地址', addrV: '开案后在 Eravon 消息里发给卖家', addrNote: '收货地址：开案后在 Eravon 消息里发给卖家',
-      addrT: '下一步：发收货地址', addrNext: '开案后请在 Eravon 中打开该订单，在「消息」中把收货地址发给卖家。',
+      digPay: '卖家在 Eravon 消息中交付。付款前请先在 Eravon 中开通消息。', digT: '在 Eravon 消息中收取', digNext: '开案后，卖家在消息中发来文件或内容。请先开通消息。', digNote: '交付内容：在 Eravon 消息中收取', autoK: '自动交付', autoT: '用 AI 代理自动交付', addrK: '收货地址', addrV: '开案后在 Eravon 的加密消息中发给卖家', addrNote: '收货地址不在本站填写：开案后在 Eravon 打开该订单，在「消息」的「全体」中发给卖家。消息端到端加密，只有卖家与判官可读。',
+      addrT: '下一步：发收货地址', addrNext: '开案后请在 Eravon 中打开该订单，在「消息」的「全体」中把收货人、电话与详细地址发给卖家。消息端到端加密，只有卖家与判官可读。',
       qty: '数量', qtyNote: (n, total) => `${n} 笔独立的订单 · 合计 ${total} USDC`, qtyMax: n => `至多 ${n} 件`, paidOf: (k, n) => `已付 ${k} / ${n} 单`, payRest: n => `继续付余下 ${n} 单`,
       phaseOpen: t => `上一期结束后开案。付款后最久等 ${t}，未开案则全额退回；开案前可随时撤单。`, phaseOpenHint: '开案期限只用于第 1 期。其后各期由 Eravon 按上一期推算，上一期结束后才开案。', byPrev: '按上一期推算',
       openK: '开案', openV: t => `付款后 ${t}内开案，否则全额退回\n开案前可随时撤单`, eOpen: '开案期限无效。请填写 1 至 72 的整数，或留空。', buyerOpen: '买家可自行开案',
@@ -242,7 +253,7 @@
         byUser: u => `用户名 · ${u}`, byWallet: '钱包签名', change: '修改密码', cur: '当前密码', changed: '已修改密码', showWords: '查看助记词', show: '查看', wordsNote: '请勿将助记词交给任何人，也请勿向该地址转入资产。' },
       ag: { nav: '代购',
         destK: '寄往', home: '中国境内', sc: { home: '国内代购', abroad: '跨境代购', both: '国内 · 跨境' }, scopeL: '代购范围', anyScope: '全部范围', eScope: '尚未选择代购范围。请至少选择 1 项。', buyKindL: '代购类型', noneScope: '暂无该类代购', destL: '收货地', moreDest: n => ` 等 ${n} 地`,
-        destHint: '详细地址请在开案后通过 Eravon 消息发给代购。关税由买家承担，报价注明含税的除外。',
+        destHint: '关税由买家承担，报价注明含税的除外。', addrAsk: '此处只写城市。收货人、电话与详细地址，请在付款开案后通过 Eravon 的案内消息发给代购。案内消息端到端加密，只有代购与判官可读。',
         linksL: '链接', addLink: '添加商品', addBtn: '添加', linkMax: '链接已达 10 条。请分次发送。', removeLink: '移除', linkDup: '该链接已在列表中',
         noneForDest: (p, c) => `暂无接${p}并寄往${c}的代购`,
         ch: { post: '邮政小包与 EMS', express: '国际快递', line: '专线与集运' }, channelsK: '渠道', forwarderK: '合作转运', mergeK: '合箱', storageK: '免费仓储', storageN: n => `${n} 天`, yes: '可以', no: '不可以',
@@ -334,12 +345,12 @@
      
       sigErr: 'Invalid signature. Please sign the whole message with that address.', walletDenied: 'The wallet did not sign. Please try again.',
       needLogin: 'Please sign in first.', delAcct: 'Delete account', delAcct2: 'Click again to delete', delDone: 'Account deleted', profile: 'Profile', nickname: 'Name', city: 'Location', bio: 'About', avatar: 'Picture', changeAvatar: 'Change picture', avBuyer: 'Picture', avShop: 'Shop picture', avHint: 'Shops you have written to see your buyer picture; the shop picture is public.', avUploading: 'Uploading', saved: 'Saved', nickPh: 'Up to 24 characters', bioPh: 'Up to 120 characters',
-      msgs: 'Messages', noMsgs: 'No messages yet', msgPh: 'Write a message', msgNote: 'This chat can be exported as evidence · after ordering, talk in Eravon', msgTooLong: 'Message too long. Please keep it within 2000 characters.', rate: 'Too many requests. Please try again later.', you: 'Me', pickConv: 'Select a conversation',
+      msgs: 'Messages', noMsgs: 'No messages yet', msgPh: 'Write a message', msgNote: 'This chat can be exported as evidence · send your address and talk after ordering in Eravon', msgTooLong: 'Message too long. Please keep it within 2000 characters.', rate: 'Too many requests. Please try again later.', you: 'Me', pickConv: 'Select a conversation',
       report: 'Report', reportT: 'Report', rp_prohibited: 'Item that cannot be sold here', rp_mismatch: 'Not as pictured or described', rp_scam: 'Scam or asking to deal off-site', rp_other: 'Other', reportNote: 'Details (optional)', reported: 'Report submitted',
       ordersT: 'My orders', buyerAddr: 'Buyer address', addAddr: 'View orders', addrPh: 'Eravon buyer address 0x…', buyerWhy: 'The address of your Eravon buyer identity, which places your orders. Once added, its on-chain orders sync here. The wallet or recovery words you sign in with are only your account on this site and are not used for trading.', removeAddr: 'Remove',
       bw: { on: 'On', off: 'Turn on notifications', turnOn: 'Turn on order notifications for this address', turnOff: 'Turn off order notifications for this address', k: 'Buyer addresses with order notifications', none: 'Off',
         hint: 'Once on, the server records that this address is yours; turning it off deletes the record.',
-        login: 'Sign in to turn on order notifications', noChannel: 'On · please turn on browser push or Telegram under “Me › Notifications”', full: 'Order notifications are on for 20 addresses. Please turn off one you no longer use.' },
+        login: 'Sign in to turn on order notifications', noChannel: 'On · please choose how to be notified under “Me › Notifications”', full: 'Order notifications are on for 20 addresses. Please turn off one you no longer use.' },
       noOrders: 'No orders', ordAll: 'All', st: { pending: 'To open', opened: 'To deliver', delivered: 'To confirm', disputed: 'Disputed', closed: 'Closed' },
       outShort: { refunded: 'Closed · refunded', released: 'Closed · paid to the seller', settled: 'Closed · settled', ruled: 'Closed · ruled', resigned: 'Closed · the judge resigned', lapsed: 'Closed · no ruling' },
       tr: { exportT: 'Export as evidence', exportNote: 'Downloads the whole conversation, signed by this site. Drag the file in when you submit evidence in an Eravon dispute.', marks: 'Mark where orders were opened', go: 'Download', done: 'Downloaded', orderLine: (t, p, s) => `Opened ${t} · ${p} USDC · ${s}`,
@@ -358,9 +369,20 @@
       rulT: 'Rulings', rulLede: '', rulGuild: 'Read the full judgments', rulNone: 'No rulings yet', rulDecided: p => `${p}% refunded`, rulRung: n => `Tier ${n + 1}`, rulTx: 'Ruling transaction', rulEntry: 'Judgment hash', rulOrder: 'Order address', rulAll: 'All rulings', myKeys: 'Seller addresses',
       zItems: 'Items', zShop: 'Shop', buyerNick: 'Buyer name', buyerNickHint: 'Seen only by shops you write to. Left empty, your short address shows.', buyerFace: 'Buyer profile', buyerAvHint: 'Your picture and name are seen only by the shops and agents you write to.', rmAvatar: 'Remove picture', shopProfileT: 'Shop profile', shopName: 'Shop name', shopHint: 'This profile is public.', myKeysT: 'Eravon seller addresses', noKeys: 'No seller address linked yet', keyHow: 'Once bound, the address’s items and orders appear here.', viewShop: 'View shop page', depT: 'Deposit', needLoginSeller: 'Sign in to use the seller side', noConvBuyer: 'No enquiries yet', noConvSeller: 'No buyer enquiries yet', acctT: 'Account', sOrdersT: 'Shop orders', sMsgsT: 'Buyer enquiries', noSOrders: 'No orders yet',
       addBtn: 'Add', delBtn: 'Delete',
+      hp: { t: 'Support', hi: 'Choose how to ask', back: 'Back', ai: 'Ask the AI', aiS: 'Answers questions about the site at once', man: 'Ask support', manS: 'A person replies; there is a wait', ph: 'Your question', eg: ['How do I pay?', 'What if nothing arrives?', 'Who bears the litigation fee?', 'How do I sell?'], aiNote: 'Answers are written by AI and may be wrong. Never enter a password, recovery words or a private key.', busy: 'Answering', wipe: 'Clear the chat', over: 'Pass on to support', gave: 'My chat with the AI:', me: 'Me', colon: ': ', cut: 'The answer is incomplete. You can ask further.', eAi: 'No answer can be given just now. Please try again later.', eNo: 'This question cannot be answered.', eDay: 'You have reached the number of questions allowed. Please try again later.', needIn: 'Sign in to send support a message.', orMail: 'Or write to', wait: 'The reply will appear here and under Messages.', noti: 'Turn on notifications' },
+      pv: { k: 'Privacy', order: 'Private order', goods: 'Keep the goods private', goodsS: 'Only the hash of the goods description goes on chain. The goods, links and variants stay unpublished and are given to you and the agent only, and to the judge in a dispute.', ruling: 'Publish any ruling as a hash only', rulingS: 'In a dispute, only the hash of the original ruling goes on chain.',
+        def: 'Tick privacy options by default', defS: 'Privacy options start ticked when you send a buying request or buy an item.', turned: 'Your settings ticked the privacy options. Check them, then send again.',
+        text: 'Goods description', read: 'View', save: 'Download original', sumK: 'Goods text digest', noteK: 'Delivery text digest', checkT: 'Check the digests before paying', compare: 'Open Goods description and Delivery notes on Eravon’s payment page, expand Details, and check that both digests match the ones below exactly. If they differ, do not pay.', differs: 'The original does not match the digest on chain. Do not pay.',
+        open: 'This quote does not hide the goods; its contents are public on chain.', noDigest: 'The terms of this quote do not say that a ruling is published as a hash only.', rulingK: 'Ruling', digest: 'published as a hash only', unlinked: 'This seller address is not linked to your account, so the buyer cannot see this quote.', link: 'Link seller address',
+        noText: 'This site does not hold the original for this order.', login: 'Sign in to download the original.',
+        view: 'View original', asked: 'The judge has received this request.', prove: 'Verify the buyer address of this order first, then ask.', proveGo: 'Verify address', signIn: 'Sign in to ask for this.',
+        sell: { note: 'The buyer asked to keep the goods private. Only the hash of the description, terms and your notes goes on chain, and the delivery note holds the fixed privacy terms alone. The text of refund tiers is public: do not mention the goods there.', ruled: 'The buyer asked for any ruling to be published as a hash only. The public terms will say so.', ask: 'If the buyer asks, publish any ruling as a hash only', terms: 'Agreed terms', eKeep: 'The original description was not saved. Try again.', changed: 'The digest on chain does not match the original. Take this quote down in Eravon, import the bundle again, and change nothing after importing.' } },
+      sup: { t: 'Contact support', lede: 'Support answers questions about using the site.', chat: 'Message on the site', send: 'Send a message', mail: 'Email', desk: 'Support', ask: 'Support enquiry', judge: 'The Akhuzan Covenant Guild is also the judge, so support does not discuss a case in dispute. Please state your case and give evidence in the case messages in Eravon.', safe: 'Support never asks for your password, recovery words or private key.', note: 'Support answers questions about using the site and does not discuss a case in dispute' },
       nt: { k: 'Notifications', push: 'Browser push', pushOn: 'On for this browser', pushOff: 'Off', pushNo: 'This browser has no push', pushDenied: 'Blocked in the browser’s settings', turnOn: 'Turn on', turnOff: 'Turn off', devices: n => `${n} device${n === 1 ? '' : 's'}`,
         tg: 'Telegram', tgOn: 'Linked', tgOff: 'Not linked', tgLink: 'Link', tgUnlink: 'Unlink', tgOpen: 'Open in Telegram and press Start', tgWait: 'Waiting for the link · good for 10 minutes',
-        test: 'Send a test notification', testSent: 'Sent', testNone: 'No notifications are on. Please turn on browser push or Telegram first.',
+        test: 'Send a test notification', testSent: 'Sent', testNone: 'No notifications are on. Please turn one on first.',
+        ml: { k: 'Email', t: 'Link an email address', addr: 'Email address', send: 'Send the code', code: 'Code', sent: x => `The code has been sent to ${x}. It is good for 10 minutes.`, ok: 'Link this address', again: 'Send again', only: 'Used for notifications only, never to sign in.', done: 'Email linked', eAddr: 'Please enter a valid email address.', eTake: 'This address cannot receive our mail. Please use another one.', eDay: 'No more codes can be sent today. Please try again tomorrow.', eSend: 'The code could not be sent. Please try again later.', eCode: 'That is not the code.', eOld: 'The code has expired. Please send a new one.',
+          offT: 'Turn off email notifications', offP: 'Your address is then deleted from the server.', offDone: 'Email notifications are off', offAgain: 'You can link an address again under “Me › Notifications”.', offStale: 'This link is no longer valid', offStaleP: 'The address may have been unlinked already.' },
         hint: '', ios: 'On iPhone and iPad, add this site to the Home Screen and open it from there to turn this on.',
         bar: 'Notifications are off', barGo: 'Turn on notifications', eDenied: 'The browser refused notification permission. Please allow notifications in the browser’s site settings.', eFail: 'Turning it on failed. Please try again later.' },
       tk: { t: 'Agent tokens', none: 'No tokens', make: 'New token', label: 'What it is for (optional)', labelPh: 'My AI agent', made: 'Token made · shown this once', keep: 'Please save the token in a file only you can read and give it to your AI agent’s MCP server:', revoke: 'Revoke', revoke2: 'Click again to revoke', revoked: 'Revoked',
@@ -447,8 +469,8 @@
         quick: s => `Confirms in about ${s} s`, none: 'No data', loading: 'Reading', feeK: 'Fee to pay',
         sellHint: 'Fees are estimated at current chain prices and go to the chain. The seller pays to publish, open and submit delivery; the buyer pays to pay and confirm receipt.',
         buyHint: 'Fees go to the chain and are paid in ETH from your Eravon wallet.' },
-      digPay: 'The seller delivers in Eravon messages. Turn messages on in Eravon before you pay.', digT: 'Receive it in Eravon messages', digNext: 'Once the case opens, the seller sends the files or content in messages. Turn messages on first.', digNote: 'Your purchase: receive it in Eravon messages', autoK: 'Automatic delivery', autoT: 'Deliver automatically with an AI agent', addrK: 'Delivery address', addrV: 'Send it to the seller in Eravon’s messages once the case opens', addrNote: 'Delivery address: send it to the seller in Eravon’s messages once the case opens',
-      addrT: 'Next: send your delivery address', addrNext: 'Once the order is open, please open it in Eravon and send your delivery address to the seller under “Messages”.',
+      digPay: 'The seller delivers in Eravon messages. Turn messages on in Eravon before you pay.', digT: 'Receive it in Eravon messages', digNext: 'Once the case opens, the seller sends the files or content in messages. Turn messages on first.', digNote: 'Your purchase: receive it in Eravon messages', autoK: 'Automatic delivery', autoT: 'Deliver automatically with an AI agent', addrK: 'Delivery address', addrV: 'Send it to the seller in Eravon’s encrypted messages once the order opens', addrNote: 'Your delivery address is not entered on this site. Once the order opens, open it in Eravon and send the address to the seller under “Messages”. Messages are end-to-end encrypted: only the seller and the judge can read them.',
+      addrT: 'Next: send your delivery address', addrNext: 'Once the order is open, open it in Eravon and send the recipient’s name, phone and full address to the seller under “Messages”. Messages are end-to-end encrypted: only the seller and the judge can read them.',
       qty: 'Quantity', qtyNote: (n, total) => `${n} separate orders · ${total} USDC in all`, qtyMax: n => `Up to ${n}`, paidOf: (k, n) => `Paid ${k} of ${n} orders`, payRest: n => `Pay the remaining ${n}`,
       phaseOpen: t => `Opens once the phase before it has ended. At most ${t} after payment, or the money returns in full; you can cancel any time before it opens.`, phaseOpenHint: 'The opening window is for phase 1. Eravon works out the later ones from the phase before; each opens once that phase has ended.', byPrev: 'Worked out from the phase before',
       openK: 'Opening', openV: t => `The case opens within ${t} of payment, or the money returns in full\nYou can cancel any time before it opens`, eOpen: 'Invalid opening window. Please enter a whole number from 1 to 72, or leave it empty.', buyerOpen: 'The buyer may open the case',
@@ -478,7 +500,7 @@
         byUser: u => `User name · ${u}`, byWallet: 'A wallet signature', change: 'Change password', cur: 'Current password', changed: 'Password changed', showWords: 'Show recovery words', show: 'Show', wordsNote: 'Never give these words to anyone, and never send assets to this address.' },
       ag: { nav: 'Agents',
         destK: 'Ships to', home: 'Within China', sc: { home: 'Domestic', abroad: 'Cross-border', both: 'Domestic · Cross-border' }, scopeL: 'Scope', anyScope: 'Any scope', eScope: 'No scope chosen. Please choose at least 1.', buyKindL: 'Kind of buying', noneScope: 'No agents of this kind', destL: 'Deliver to', moreDest: n => ` and ${n} more`,
-        destHint: 'Please send the full address to the agent in Eravon messages once the order opens. The buyer pays import duty unless the quote says duty is included.',
+        destHint: 'The buyer pays import duty unless the quote says duty is included.', addrAsk: 'Write only the city here. After you pay and the order opens, send the recipient’s name, phone and full address to the agent in Eravon’s case messages. They are end-to-end encrypted: only the agent and the judge can read them.',
         linksL: 'Links', addLink: 'Add another item', addBtn: 'Add', linkMax: 'This request has 10 links. Please send the rest separately.', removeLink: 'Remove', linkDup: 'This link is already listed',
         noneForDest: (p, c) => `No agents yet for ${p} who ship to ${c}`,
         ch: { post: 'Postal parcels and EMS', express: 'International express', line: 'Dedicated lines and consolidators' }, channelsK: 'Channels', forwarderK: 'Forwarder', mergeK: 'Packs orders together', storageK: 'Free storage', storageN: n => `${n} days`, yes: 'Yes', no: 'No',
@@ -551,6 +573,10 @@
     orders: sv('<path d="M5.5 3.5h13v17l-2.6-1.6-2.3 1.6-2.1-1.6-2.1 1.6-2.3-1.6-2.6 1.6z"/><path d="M9 8.5h6M9 12.5h6"/>', 1.9),
     me: sv('<circle cx="12" cy="8.5" r="3.8"/><path d="M4.8 20.2a7.2 7.2 0 0 1 14.4 0"/>', 1.9),
     chat: sv('<path d="M4.5 5.5h15v11h-8.2L7 20v-3.5H4.5z"/>', 1.9),
+    trash: sv('<path d="M5 7h14M10 7V5h4v2M7 7l.8 12h8.4L17 7"/>', 1.9),
+    up: sv('<path d="M12 19V6M6.5 11.5 12 6l5.5 5.5"/>', 2.2),
+    help: sv('<path d="M12 4.2c4.7 0 8.3 3.1 8.3 7.2s-3.6 7.2-8.3 7.2c-1 0-2-.1-2.9-.4L5 20l.9-3.5c-1.4-1.3-2.2-3.1-2.2-5.1 0-4.1 3.6-7.2 8.3-7.2z"/><path d="M8.9 12.6c.8 1 1.9 1.6 3.1 1.6s2.3-.6 3.1-1.6"/>', 1.8),
+    bot: sv('<rect x="5" y="8" width="14" height="11" rx="3.6"/><path d="M12 8V5.2M2.9 12.4v2.4M21.1 12.4v2.4M10 16h4"/><circle cx="12" cy="4.2" r="1"/><path d="M9.3 12.2v.6M14.7 12.2v.6" stroke-width="2.3"/>', 1.7),
     term: sv('<rect x="3" y="4.5" width="18" height="15" rx="3.5"/><path d="m7.5 10 2.8 2.2-2.8 2.2M13 14.6h3.5"/>'),
     check: sv('<path d="M5 12.5 10 17 19 7"/>', 2.6),
     left: sv('<path d="m14.5 6-6 6 6 6"/>', 2.2), right: sv('<path d="m9.5 6 6 6-6 6"/>', 2.2),
@@ -1098,6 +1124,7 @@
     if (r.tz !== store.get('tz', '')) store.set('tz', r.tz);
     if (r.place && r.place !== store.get('region', '')) { store.set('region', r.place); window.AM.pl.paintHead(); }
     r.rules ? store.set('rules', r.rules) : store.del('rules');
+    r.private ? store.set('private', true) : store.del('private');
     if (r.referredBy) store.set('ref', r.referredBy);
     return r;
   }
@@ -1129,7 +1156,7 @@
   function dropRecords() {
     draft.del('req'); draft.del('quote');
     const local = !!(REC && REC.local);
-    store.del('fav'); store.del('follow'); store.del('rules'); store.del('region'); store.del('place');
+    store.del('fav'); store.del('follow'); store.del('rules'); store.del('region'); store.del('place'); store.del('private');
     if (!local) { store.del('seen'); store.del('hist'); store.del('recOwner'); }
     REC = null; recP = null;
   }
@@ -1146,6 +1173,8 @@
   }
   /* 所在地：代购与商品先按它筛。登录后存在账号上，只有本人读得到；空的是没选 */
   function setRegion(v) { v ? store.set('region', v) : store.del('region'); store.del('place'); const q = draft.get('req'); if (q && q.country) { delete q.country; draft.set('req', q); } /* 没发出的请求也跟着换成新选的国家 */ return session.token ? api('PUT', '/me/records', { place: v }).then(applyRecords, () => toast(S.netErr)) : Promise.resolve(); }
+  /* 默认勾选隐私选项：存在账号上，换设备也在 */
+  const setPrivate = async on => applyRecords(await api('PUT', '/me/records', { private: on }));
   function setTz(v) { store.set('tz', v); if (session.token) api('PUT', '/me/records', { tz: v }).then(applyRecords, () => toast(S.netErr)); }
   /* 关注或取消关注一家店铺；交回现在是否关注 */
   function toggleFollow(address, after) {
@@ -1943,7 +1972,7 @@
     locked, previewUrl: () => CONF.previewUrl || '', transcriptSigner: () => CONF.transcriptSigner || '', L, itemOf, sellerOf, shopOf, catOf, catName, subOf, subName, chainOf, netName, netShort, prefChain, scan, netSeg, img, imgSha, staged, fundAvail, depositNeed, depositOk, depositAny, BRAND,
     platOf, platName, platformOfUrl, findLink, hostOf, asrBadge, loadAgents, rankedAgents, ccName, countries, placeName, places, shipText, scopeOf, capText, needsAddr, avatarRow, avatarBlob, chainCards, liveSub, liveOf, feeText, scopeTag, agentCard, agentView, agentHref, agentUrl, copyAgentLink, agentName, agentProfile, agentRecord, openAgent, pasteBox, pastedReq, get AGENTS() { return AGENTS; },
     ZONE, session, api, watch, ApiError, say, me, myProfile, shopProfile, buyerProfile, openLogin, openPassword, openBind, ownAddrs, needLogin, logout, eravonFinish, vaultKey, vaultSave, wordsView, openReport, openPrompt, promptKey, paintAccount, paintUnread,
-    logEvent, ranked, order, similarTo, sandboxReady, runCustom, card, toggleFav, toggleFollow, syncRecords, dropRecords, rankLocal, setRankLocal, clearHistory, setTz, setRegion, get REC() { return REC; },
+    logEvent, ranked, order, similarTo, sandboxReady, runCustom, card, toggleFav, toggleFollow, syncRecords, dropRecords, rankLocal, setRankLocal, clearHistory, setTz, setRegion, setPrivate, get REC() { return REC; },
     waitFor, handTo, closeTab, depositFor, litigationFee, freshState, leftOfSet, durUp, priceSpan, tiny, rehearse, draft, kept, RULES_FORMAT, ASSURANCES, cleanRules, rulesOf, rulesOn, rulesPaused, setRules, screen, sellerShort, agentShort, rulesNote, verdictTag, toggleBlock, rulesToLink, rulesFromLink, rulesSummary, itemHidden, feedInto, skeleton, payHref, payToken, appKey, stockLeft, optionLeft, soldOut, get STOCK() { return STOCK; }, set STOCK(v) { STOCK = v; } };
   chrome(); searchBox();
 })();

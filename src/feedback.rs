@@ -53,7 +53,7 @@ struct ReviewReq {
 }
 
 /// The buyer key and the buyer payout address of an order: cached, else read from the chain.
-async fn buyer_addresses(app: &Arc<App>, chain: u64, instance: &str, case_id: &str) -> ApiResult<(String, String)> {
+pub(crate) async fn buyer_addresses(app: &Arc<App>, chain: u64, instance: &str, case_id: &str) -> ApiResult<(String, String)> {
     let (i, ch) = (instance.to_string(), chain as i64);
     let cached: Option<(String, String)> = app
         .store
@@ -103,7 +103,7 @@ async fn buyer_addresses(app: &Arc<App>, chain: u64, instance: &str, case_id: &s
 
 /// Which of the buyer's two addresses the account speaks for: the one it signs in with, else
 /// one it proved its own. That address is the review's author, so the account stays private.
-async fn author_of(app: &Arc<App>, account: &str, key: &str, payout: &str) -> ApiResult<Option<String>> {
+pub(crate) async fn author_of(app: &Arc<App>, account: &str, key: &str, payout: &str) -> ApiResult<Option<String>> {
     if account == key || account == payout {
         return Ok(Some(account.to_string()));
     }

@@ -312,9 +312,9 @@
   }
   /* 上架页的一块：这一件的公开条款，随填随变。ask 交回每一档运费各一份的 [第一行加标记块]，填不全时交回 null；
      edit 是去改声明的那枚键。text 是第一份的全文，供「要不要重新审核」对照 */
-  function pubBox(ask, edit) {
-    const view = el('pre', { class: 'gterms', id: 'pubterms' }), hint = el('p', { class: 'hint' }), host = el('div', { class: 'gtbox' }, el('div', { class: 'lab' }, el('span', {}, T.pub), edit), view, hint);
-    let was = '', seq = 0, tm, tell = () => { }; const say = (t, none) => { view.hidden = !t; view.textContent = t || ''; hint.textContent = t ? T.pubHint : none ? T.pubNone : T.pubWait; };
+  function pubBox(ask, edit, as) {
+    const view = el('pre', { class: 'gterms', id: 'pubterms' }), hint = el('p', { class: 'hint' }), host = el('div', { class: 'gtbox' }, el('div', { class: 'lab' }, el('span', {}, as ? as.label : T.pub), edit), view, hint);
+    let was = '', seq = 0, tm, tell = () => { }; const say = (t, none) => { view.hidden = !t; view.textContent = t || ''; hint.textContent = t ? (as ? as.hint : T.pubHint) : none ? T.pubNone : T.pubWait; };
     say('');
     const box = { el: host, text: null, on(f) { tell = f; }, ask(force) {
       const q = A.session.account ? ask() : null, key = JSON.stringify(q); if (!q) return; if (key === was && !force) return; was = key;

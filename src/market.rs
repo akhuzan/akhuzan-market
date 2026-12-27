@@ -25,6 +25,7 @@ use std::time::{Duration, Instant};
 use tokio::sync::Notify;
 
 use crate::app::App;
+use crate::auth::Visitor;
 use crate::config::{Chain, Config};
 use crate::consts;
 use crate::crypto::{hex_encode, sha256};
@@ -476,11 +477,12 @@ pub struct Readings {
 /// Derive, record new review rows, sync the items table, write the files, read deadlines
 /// and deposits that are due.
 pub async fn pass(app: &Arc<App>, disk: &mut Disk, state: &mut Readings) -> Result<()> {
-    let cfg = app.cfg.clone();
+    let (cfg, held) = (app.cfg.clone(), app.originals.clone());
     let (inp, snap) = app
         .store
         .read(move |c| {
-            let inp = derive::load(c)?;
+            let mut inp = derive::load(c)?;
+            inp.originals = held;
             let snap = derive::derive(&cfg, &inp);
             Ok::<_, anyhow::Error>((inp, snap))
         })
@@ -806,7 +808,7 @@ async fn start_sample(app: &Arc<App>, s: &Sample) -> Result<()> {
 async fn config(State(app): State<Arc<App>>) -> Json<Value> {
     let rpc: Map<String, Value> = app.cfg.chains.iter().map(|c| (c.id.to_string(), json!(c.browser_rpc))).collect();
     Json(
-        json!({"siteOrigin": app.cfg.site_origin, "sample": app.cfg.sample, "trading": app.cfg.trading, "buyerProofs": app.cfg.buyer_proofs && !app.cfg.sample, "eravonLogin": app.cfg.eravon_login && !app.cfg.sample, "eravonOpen": app.cfg.eravon_open && !app.cfg.sample, "eravonUpdate": app.cfg.eravon_update && !app.cfg.sample, "previewUrl": app.cfg.preview_url, "transcriptSigner": app.signer.address, "app": !app.cfg.app_certs.is_empty(), "rehearsal": app.cfg.rehearsal.is_some(), "rpc": rpc}),
+        json!({"siteOrigin": app.cfg.site_origin, "sample": app.cfg.sample, "trading": app.cfg.trading, "buyerProofs": app.cfg.buyer_proofs && !app.cfg.sample, "eravonLogin": app.cfg.eravon_login && !app.cfg.sample, "eravonOpen": app.cfg.eravon_open && !app.cfg.sample, "eravonUpdate": app.cfg.eravon_update && !app.cfg.sample, "previewUrl": app.cfg.preview_url, "transcriptSigner": app.signer.address, "app": !app.cfg.app_certs.is_empty(), "rehearsal": app.cfg.rehearsal.is_some(), "support": {"chat": app.cfg.support.account.is_some() && !app.cfg.sample, "email": app.cfg.support.email, "ai": crate::help::offered(&app)}, "rpc": rpc}),
     )
 }
 
@@ -949,7 +951,7 @@ async fn orders(State(app): State<Arc<App>>, headers: HeaderMap, RawQuery(q): Ra
         .collect();
     mine.sort_by(|a, b| (b.events[0].time, b.chain, &b.instance).cmp(&(a.events[0].time, a.chain, &a.instance)));
     let keys: Vec<(u64, String)> = mine.iter().map(|o| (o.chain, o.instance.clone())).collect();
-    let (views, reviewed, steps) = app
+    let (views, reviewed, steps, asked) = app
         .store
         .read(move |c| {
             let steps = crate::parcels::dates(c, &keys)?;
@@ -963,7 +965,7 @@ async fn orders(State(app): State<Arc<App>>, headers: HeaderMap, RawQuery(q): Ra
                     views.insert((chain, a), v);
                 }
             }
-            Ok::<_, ApiError>((views, derive::reviewed_orders(c)?, steps))
+            Ok::<_, ApiError>((views, derive::reviewed_orders(c)?, steps, crate::originals::digest_asked(c)?))
         })
         .await?;
     let out: Vec<Value> = mine
@@ -980,6 +982,7 @@ async fn orders(State(app): State<Arc<App>>, headers: HeaderMap, RawQuery(q): Ra
             // Its newest event is above the settled blocks: shown now, final once they settle.
             v["settling"] = json!(live.as_ref().is_some_and(|l| l.settling.contains(&key)));
             v["steps"] = json!(steps.get(&key).cloned().unwrap_or_default());
+            v["digestAsked"] = json!(asked.contains(&key));
             v
         })
         .collect();
@@ -1067,7 +1070,7 @@ async fn texts(State(app): State<Arc<App>>, RawQuery(q): RawQuery) -> ApiResult<
     Ok(Json(json!({"goods": l.goods, "delivery": l.delivery, "terms": doc["terms"]["inline_md"]})))
 }
 
-async fn postings(State(app): State<Arc<App>>, headers: HeaderMap, RawQuery(q): RawQuery) -> ApiResult<Response> {
+async fn postings(State(app): State<Arc<App>>, who: Visitor, headers: HeaderMap, RawQuery(q): RawQuery) -> ApiResult<Response> {
     let (mut account, mut item) = (None, None);
     for pair in q.unwrap_or_default().split('&').filter(|p| !p.is_empty()) {
         match pair.split_once('=') {
@@ -1099,17 +1102,26 @@ async fn postings(State(app): State<Arc<App>>, headers: HeaderMap, RawQuery(q): 
             .filter(|p| p.chain == chain && p.key == terms)
             .min_by_key(|p| (p.block, p.log_index))
     };
+    let me = who.0.map(|a| a.address);
     let mut out = Vec::new();
     for v in views
         .iter()
-        .filter(|v| v.account.as_deref() == Some(account.as_str()) && v.item.as_deref().and_then(|id| id.get(17..)) == Some(item.as_str()))
+        .filter(|v| v.account.as_deref().or(v.claims.as_deref()) == Some(account.as_str()))
+        .filter(|v| match v.hidden {
+            false => v.item.as_deref().and_then(|id| id.get(17..)) == Some(item.as_str()),
+            // A private quote answers its agent alone.
+            true => v.own_item.as_deref() == Some(item.as_str()) && me.as_deref() == Some(account.as_str()),
+        })
     {
         let Some(p) = first(v.chain, &v.terms_hash) else { continue };
         let Some(ch) = app.cfg.chain(v.chain) else { continue };
-        let Ok(l) = listing::read(p, &ch.usdc, &app.cfg.guild.address) else {
+        let Ok(mut l) = listing::read(p, &ch.usdc, &app.cfg.guild.address) else {
             continue;
         };
-        let mut j = v.to_json();
+        l.reveal(&app.originals);
+        let mut j = v.full_json();
+        j["unlinked"] = json!(v.claims.is_some());
+        j["account"] = json!(v.account.as_ref().or(v.claims.as_ref()));
         j["seller"] = json!(v.seller);
         j["tx"] = json!(p.tx);
         j["block"] = json!(p.block);
@@ -1128,7 +1140,7 @@ const QUOTES_REFS_MAX: usize = 40;
 /// blocks, each ready to pay (spec §5.5). The number is known to the buyer and the agent it
 /// went to; only postings whose block names that agent's account count, so nobody else can
 /// put a quote into their conversation.
-async fn quotes(State(app): State<Arc<App>>, headers: HeaderMap, RawQuery(q): RawQuery) -> ApiResult<Response> {
+async fn quotes(State(app): State<Arc<App>>, who: Visitor, headers: HeaderMap, RawQuery(q): RawQuery) -> ApiResult<Response> {
     let numbers: Vec<String> = q
         .as_deref()
         .and_then(|q| q.strip_prefix("ref="))
@@ -1143,6 +1155,7 @@ async fn quotes(State(app): State<Arc<App>>, headers: HeaderMap, RawQuery(q): Ra
     if app.market.sample.is_some() {
         return Ok(tagged(&headers, "quotes", Vec::new()));
     }
+    let me = who.0.map(|a| a.address);
     // Each request's agent: only that account's postings answer it.
     let agents: HashMap<String, String> = app
         .store
@@ -1163,7 +1176,10 @@ async fn quotes(State(app): State<Arc<App>>, headers: HeaderMap, RawQuery(q): Ra
         v.quote
             .as_ref()
             .and_then(|n| agents.get(n))
-            .is_some_and(|a| v.account.as_deref() == Some(a.as_str()))
+            // An agent sees its own quote from a key it has not linked, to be told so.
+            .is_some_and(|a| v.account.as_ref() == Some(a) || (v.claims.as_ref() == Some(a) && me.as_ref() == Some(a)))
+            // A private quote is for the two it is between.
+            && (!v.hidden || app.originals.party(&v.goods_sha, me.as_deref()))
     };
     let snap = app.market.snapshot().ok_or_else(|| ApiError::from(anyhow!("no snapshot yet")))?;
     let settled = app.market.settled();
@@ -1203,10 +1219,15 @@ async fn quotes(State(app): State<Arc<App>>, headers: HeaderMap, RawQuery(q): Ra
             .filter(|p| p.chain == v.chain && p.key == v.terms_hash)
             .min_by_key(|p| (p.block, p.log_index));
         let (Some(p), Some(ch)) = (p, app.cfg.chain(v.chain)) else { continue };
-        let Ok(l) = listing::read(p, &ch.usdc, &app.cfg.guild.address) else {
+        let Ok(mut l) = listing::read(p, &ch.usdc, &app.cfg.guild.address) else {
             continue;
         };
-        let mut j = v.to_json();
+        l.reveal(&app.originals);
+        let mut j = v.full_json();
+        // The goods text itself, for the buyer's browser to hash and compare with the chain's.
+        j["original"] = json!(l.goods.as_ref().filter(|_| v.hidden));
+        j["unlinked"] = json!(v.claims.is_some());
+        j["account"] = json!(v.account.as_ref().or(v.claims.as_ref()));
         j["seller"] = json!(v.seller);
         j["tx"] = json!(p.tx);
         j["block"] = json!(p.block);

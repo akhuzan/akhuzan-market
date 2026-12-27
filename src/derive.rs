@@ -83,6 +83,9 @@ pub struct Inputs {
     pub referrers: Vec<crate::config::Referrer>,
     /// Every seller key each account has ever named, by account.
     pub keys: HashMap<String, BTreeSet<String>>,
+    /// Goods texts of private quotes; none when deriving from the chains alone, and nothing
+    /// public depends on them.
+    pub originals: crate::originals::Originals,
 }
 
 /// Buyer reviews by item id (spec §七), in the catalog's shape, oldest first. Reviews the
@@ -132,8 +135,10 @@ pub fn reviewed_orders(c: &Connection) -> Result<HashSet<(u64, String)>> {
     Ok(rows)
 }
 
-/// Read every input from the database.
+/// Read every input from the database, all as of one moment: rows stored between two readings
+/// would stand above the heads read first, and be counted a second time from the chain's tip.
 pub fn load(c: &Connection) -> Result<Inputs> {
+    let _moment = c.unchecked_transaction()?;
     let mut inp = Inputs::default();
     let mut st = c.prepare("SELECT chain, indexed, time FROM chain_heads")?;
     for r in st.query_map([], |r| Ok((r.get::<_, i64>(0)? as u64, r.get::<_, i64>(1)? as u64, r.get::<_, i64>(2)?)))? {
@@ -313,11 +318,56 @@ pub struct PostingView {
     pub part: Option<String>,
     pub item_title: String,
     pub image: Option<String>,
+    /// A private quote: what it sells is for its two parties (spec §5.5.1).
+    pub hidden: bool,
+    /// The market block's own item number; a private quote's `item` is made from its terms.
+    pub own_item: Option<String>,
+    /// The account a quote names without having named the seller key back: anyone can post a
+    /// quote in an agent's name, so it answers nothing (`account` stays None) until the account
+    /// links the key.
+    pub claims: Option<String>,
+    pub goods_sha: String,
+    /// How the judgment is to be published: `digest`, or `ask` when the seller leaves it to
+    /// the buyer; None when the terms say nothing.
+    pub ruling: Option<&'static str>,
+}
+
+/// What a private quote's public form leaves out, taken from the fields in full.
+fn withhold(v: &mut Value) {
+    for (k, blank) in [
+        ("title", json!("")),
+        ("itemTitle", json!("")),
+        ("image", Value::Null),
+        ("source", Value::Null),
+        ("proofs", json!([])),
+        ("assurance", json!("own")),
+        ("ship", Value::Null),
+        ("account", Value::Null),
+        ("digital", json!(false)),
+        ("part", Value::Null),
+    ] {
+        if v.get(k).is_some() {
+            v[k] = blank;
+        }
+    }
+    // That it answers a request, and not which.
+    v["quote"] = json!(true);
 }
 
 impl PostingView {
+    /// For anyone: a private quote without what it sells.
     pub fn to_json(&self) -> Value {
+        let mut v = self.full_json();
+        if self.hidden {
+            withhold(&mut v);
+        }
+        v
+    }
+
+    /// For the two parties of a private quote.
+    pub fn full_json(&self) -> Value {
         json!({
+            "hidden": self.hidden, "goodsSha": self.goods_sha, "ruling": self.ruling,
             "item": self.item, "chain": self.chain, "termsHash": self.terms_hash, "title": self.title,
             "postedAt": iso(self.time), "onSale": self.on_sale, "account": self.account,
             "quote": self.quote, "source": self.source, "proofs": self.proofs, "assurance": self.assurance, "ship": self.ship, "stopped": self.stopped,
@@ -387,12 +437,28 @@ pub struct Order {
     pub proofs: Vec<String>,
     pub assurance: &'static str,
     pub ship: Value,
+    /// A private quote's order: what it sells is for its two parties (spec §5.5.1).
+    pub hidden: bool,
+    pub goods_sha: String,
+    pub delivery_sha: String,
+    /// As in `PostingView`.
+    pub digest: Option<&'static str>,
     /// Names the history the instance's views were read at: changes with every new log.
     pub sig: String,
 }
 
 impl Order {
+    /// For anyone: a private order without what was bought.
     pub fn to_json(&self, deliver_by: Option<i64>, confirm_by: Option<i64>, reviewed: bool) -> Value {
+        let mut v = self.full_json(deliver_by, confirm_by, reviewed);
+        if self.hidden {
+            withhold(&mut v);
+        }
+        v
+    }
+
+    /// For the two parties of a private order, and for the judge once it is in dispute.
+    pub fn full_json(&self, deliver_by: Option<i64>, confirm_by: Option<i64>, reviewed: bool) -> Value {
         let events: Vec<Value> = self.events.iter().map(|e| json!({"k": e.k, "at": iso(e.time), "tx": e.tx})).collect();
         json!({
             "order": self.instance, "chain": self.chain, "caseId": self.case_id, "item": self.item, "title": self.title,
@@ -404,6 +470,7 @@ impl Order {
             "ruling": self.ruling.as_ref().map(|r| json!({"rung": r.rung, "entryId": r.entry_id, "tx": r.tx, "at": iso(r.time)})),
             "nextStage": self.next_stage.as_ref().map(|(s, l, w)| json!({"stage": s, "payLink": l, "openWindow": w})),
             "quote": self.quote, "source": self.source, "proofs": self.proofs, "assurance": self.assurance, "ship": self.ship,
+            "hidden": self.hidden, "goodsSha": self.goods_sha, "deliverySha": self.delivery_sha, "digest": self.digest,
         })
     }
 }
@@ -518,11 +585,33 @@ fn event_names() -> HashMap<String, Option<&'static str>> {
         Some("refunded"),
         Some("closed"),
         None,
+        None,
     ];
     consts::INSTANCE_EVENTS.iter().zip(names).map(|(sig, n)| (topic(sig), n)).collect()
 }
 
 const OUTCOMES: [&str; 6] = ["refunded", "released", "settled", "ruled", "resigned", "lapsed"];
+
+/// The account a posting speaks for, and the one it names in vain. A catalog posting shows the
+/// account it names, as its page says whether the two are linked; a quote stands in a private
+/// conversation as the agent's own word, so its key must be one the agent has named.
+fn speaks(inp: &Inputs, seller: &str, b: Option<&MarketBlock>, hidden: bool) -> (Option<String>, Option<String>) {
+    let Some(a) = b.and_then(|b| b.account.clone()) else { return (None, None) };
+    let quote = hidden || b.is_some_and(|b| b.quote.is_some());
+    if !quote || a == seller || inp.keys.get(&a).is_some_and(|k| k.contains(seller)) {
+        (Some(a), None)
+    } else {
+        (None, Some(a))
+    }
+}
+
+/// How the judgment is to be published, as the terms say it.
+fn ruling_of(hidden: bool, b: Option<&MarketBlock>) -> Option<&'static str> {
+    if hidden {
+        return Some("digest");
+    }
+    b.and_then(|b| b.ruling)
+}
 
 fn build_order(o: &OpenedRow, r: &Rec, logs: &[InstLog], names: &HashMap<String, Option<&'static str>>, inp: &Inputs) -> Order {
     let mut events = vec![Event {
@@ -616,11 +705,15 @@ fn build_order(o: &OpenedRow, r: &Rec, logs: &[InstLog], names: &HashMap<String,
         next_stage: None,
         delivery_window: r.l.delivery_window,
         confirm_window: r.l.confirm_window,
-        quote: r.block.as_ref().is_some_and(|b| b.quote.is_some()),
+        quote: r.l.hidden || r.block.as_ref().is_some_and(|b| b.quote.is_some()),
         source: r.block.as_ref().map(|b| b.source_json()).unwrap_or(Value::Null),
         proofs: r.block.as_ref().map(|b| b.proofs.clone()).unwrap_or_default(),
         assurance: r.block.as_ref().map(|b| b.assurance()).unwrap_or("own"),
         ship: r.block.as_ref().map(|b| b.ship_json()).unwrap_or(Value::Null),
+        hidden: r.l.hidden,
+        goods_sha: r.l.goods_sha.clone(),
+        delivery_sha: r.l.delivery_sha.clone(),
+        digest: ruling_of(r.l.hidden, r.block.as_ref()),
         sig: format!("{}:{}:{}", logs.len(), last.0, last.1),
     }
 }
@@ -765,19 +858,25 @@ pub fn derive(cfg: &Config, inp: &Inputs) -> Snapshot {
     postings.sort_by_key(|p| (p.chain, p.block, p.log_index));
     for p in postings {
         let Some(ch) = cfg.chain(p.chain) else { continue };
-        let Ok(l) = listing::read(p, &ch.usdc, &cfg.guild.address) else { continue };
+        let Ok(mut l) = listing::read(p, &ch.usdc, &cfg.guild.address) else {
+            continue;
+        };
+        l.reveal(&inp.originals);
         // A document posted again keeps the position of its first posting (eravon.link/1 §2.7).
         if !seen.insert((p.chain, l.terms_hash.clone())) {
             continue;
         }
         let codes = l.codes();
         let (item, block, admitted) = match (&l.market, codes.is_empty()) {
+            // A private quote goes by its terms, whether or not its text is held here.
+            (m, true) if l.hidden => (format!("h{}", &l.terms_hash[2..14]), m.as_ref().ok().cloned(), false),
             (Ok(b), true) => (b.item.clone(), Some(b.clone()), false),
             _ if cfg.admit_unmarked && l.only_unmarked() => (test_item(&l), None, true),
             _ => {
+                let (account, claims) = speaks(inp, &l.seller, l.market.as_ref().ok(), l.hidden);
                 views.push(PostingView {
                     seller: l.seller.clone(),
-                    item: l.market.as_ref().ok().map(|b| item_id(&l.seller, &b.item)),
+                    item: l.market.as_ref().ok().filter(|_| !l.hidden).map(|b| item_id(&l.seller, &b.item)),
                     chain: l.chain,
                     terms_hash: l.terms_hash.clone(),
                     title: l.title.clone(),
@@ -789,7 +888,8 @@ pub fn derive(cfg: &Config, inp: &Inputs) -> Snapshot {
                     codes: codes.iter().map(|c| c.to_string()).collect(),
                     note: String::new(),
                     at: None,
-                    account: l.market.as_ref().ok().and_then(|b| b.account.clone()),
+                    account,
+                    claims,
                     quote: l.market.as_ref().ok().and_then(|b| b.quote.clone()),
                     source: l.market.as_ref().ok().map(|b| b.source_json()).unwrap_or(Value::Null),
                     proofs: l.market.as_ref().ok().map(|b| b.proofs.clone()).unwrap_or_default(),
@@ -802,6 +902,10 @@ pub fn derive(cfg: &Config, inp: &Inputs) -> Snapshot {
                     part: None,
                     item_title: l.title.clone(),
                     image: None,
+                    hidden: l.hidden,
+                    own_item: l.market.as_ref().ok().map(|b| b.item.clone()),
+                    goods_sha: l.goods_sha.clone(),
+                    ruling: ruling_of(l.hidden, l.market.as_ref().ok()),
                     stopped: inp.stops.contains(&l.seller) || l.market.as_ref().ok().and_then(|b| b.account.as_ref()).is_some_and(|a| inp.stops.contains(a)),
                 });
                 continue;
@@ -942,7 +1046,7 @@ pub fn derive(cfg: &Config, inp: &Inputs) -> Snapshot {
         let r = &recs[ri];
         // A quote answers one buyer's request: it is paid from the conversation it was sent
         // in and never enters the catalog (spec §二).
-        if r.block.as_ref().is_some_and(|b| b.quote.is_some()) {
+        if r.l.hidden || r.block.as_ref().is_some_and(|b| b.quote.is_some()) {
             continue;
         }
         // Every stage the item declares must be on show (on sale and passed review) on a
@@ -1064,7 +1168,7 @@ pub fn derive(cfg: &Config, inp: &Inputs) -> Snapshot {
             "id": r.id, "seller": seller, "item": r.item, "category": category, "sub": sub,
             // Goods sent from somewhere or bought for the buyer are a parcel; anything else, a digital delivery.
             "title": title, "description": r.l.description, "delivery": if physical { "physical" } else { "digital" },
-            "shipFrom": ship_from, "source": source, "proofs": proofs, "assurance": assurance,
+            "shipFrom": ship_from, "source": source, "proofs": proofs, "assurance": assurance, "ruling": ruling_of(false, r.block.as_ref()),
             "opened": item_opened, "soldOut": sold_out,
             "price": num::price(&total, consts::DECIMALS), "currency": consts::CURRENCY,
             "priceTo": parts.iter().map(|p| &p.amount).max_by(|a, b| num::dec_cmp(a, b)).map(|a| num::price(a, consts::DECIMALS)),
@@ -1100,7 +1204,7 @@ pub fn derive(cfg: &Config, inp: &Inputs) -> Snapshot {
         // it named the account in a posting and the account named it back, now or before.
         let named = |k: &str, a: &str| {
             recs.iter()
-                .any(|r| r.l.seller == k && r.block.as_ref().is_some_and(|b| b.account.as_deref() == Some(a)))
+                .any(|r| !r.l.hidden && r.l.seller == k && r.block.as_ref().is_some_and(|b| b.account.as_deref() == Some(a)))
         };
         let mut keys: BTreeSet<&str> = BTreeSet::from([seller.as_str()]);
         if let Some((a, all)) = account.as_deref().and_then(|a| Some((a, inp.keys.get(a)?))) {
@@ -1145,7 +1249,7 @@ pub fn derive(cfg: &Config, inp: &Inputs) -> Snapshot {
         let quote = r.block.as_ref().and_then(|b| b.quote.clone());
         let stored = inp.reviews.get(&r.key);
         // A quote is not shown, so it waits for no review: the judge decides when taking the case.
-        if stored.is_none() && quote.is_none() && queued.insert(r.key.clone()) {
+        if stored.is_none() && quote.is_none() && !r.l.hidden && queued.insert(r.key.clone()) {
             new_reviews.push(ReviewRow {
                 key: r.key.clone(),
                 seller: r.l.seller.clone(),
@@ -1158,12 +1262,14 @@ pub fn derive(cfg: &Config, inp: &Inputs) -> Snapshot {
         }
         let no_image = !r.admitted && r.l.stage() == 1 && present_images(inp, &r.l).is_empty();
         let (result, codes, note, at) = match stored {
+            _ if r.l.hidden => ("quote".to_string(), Vec::new(), String::new(), None),
             _ if no_image && quote.is_none() => ("invalid".to_string(), vec!["M-IMAGE".to_string()], String::new(), None),
             _ if quote.is_some() => ("quote".to_string(), Vec::new(), String::new(), None),
             Some(s) => (s.status.clone(), s.codes.clone(), s.note.clone(), (s.status != "pending").then_some(s.at)),
             None if r.admitted => ("pass".to_string(), Vec::new(), String::new(), Some(r.l.time)),
             None => ("pending".to_string(), Vec::new(), String::new(), None),
         };
+        let (account, claims) = speaks(inp, &r.l.seller, r.block.as_ref(), r.l.hidden);
         views.push(PostingView {
             seller: r.l.seller.clone(),
             item: Some(r.id.clone()),
@@ -1178,7 +1284,8 @@ pub fn derive(cfg: &Config, inp: &Inputs) -> Snapshot {
             codes,
             note,
             at,
-            account: r.block.as_ref().and_then(|b| b.account.clone()),
+            account,
+            claims,
             quote,
             source: r.block.as_ref().map(|b| b.source_json()).unwrap_or(Value::Null),
             proofs: r.block.as_ref().map(|b| b.proofs.clone()).unwrap_or_default(),
@@ -1192,6 +1299,10 @@ pub fn derive(cfg: &Config, inp: &Inputs) -> Snapshot {
             part: part_id(r).map(str::to_string),
             item_title: r.block.as_ref().map(|b| b.item_title(&r.l.title)).unwrap_or(&r.l.title).to_string(),
             image: present_images(inp, &r.l).first().and_then(|i| i["sha256"].as_str()).map(str::to_string),
+            hidden: r.l.hidden,
+            own_item: r.block.as_ref().map(|b| b.item.clone()),
+            goods_sha: r.l.goods_sha.clone(),
+            ruling: ruling_of(r.l.hidden, r.block.as_ref()),
         });
     }
     views.sort_by_key(|v| std::cmp::Reverse((v.time, v.chain, v.block, v.log_index)));

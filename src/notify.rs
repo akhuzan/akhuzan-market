@@ -1,8 +1,9 @@
 //! Reminders for someone who is not looking at the site (spec §5.6): a new message, a buying
 //! request, a quote on chain, a new order, a review decided.
 //!
-//! Two channels, each the account's own choice: Web Push to a browser it subscribed, and a
-//! Telegram chat it linked to the market's bot. A reminder says that something happened and
+//! Channels, each the account's own choice: Web Push to a browser it subscribed, a Telegram
+//! chat it linked to the market's bot, an e-mail address it proved (`mail`), and the Android
+//! app (`phone`). A reminder says that something happened and
 //! where to look; it never carries what a message says, a price or an address.
 //!
 //! Whoever notices an event (a handler, the market's pass over the chains, the operator's
@@ -64,7 +65,7 @@ pub fn vapid(app: &App) -> Vapid {
 fn has_channel(c: &Connection, account: &str) -> rusqlite::Result<bool> {
     c.query_row(
         "SELECT EXISTS (SELECT 1 FROM push_subs WHERE account = ?1) OR EXISTS (SELECT 1 FROM telegram_links WHERE account = ?1)
-           OR EXISTS (SELECT 1 FROM app_devices WHERE account = ?1)",
+           OR EXISTS (SELECT 1 FROM app_devices WHERE account = ?1) OR EXISTS (SELECT 1 FROM emails WHERE account = ?1)",
         [account],
         |r| r.get(0),
     )
@@ -108,7 +109,7 @@ pub fn message(c: &Connection, conversation: i64, to: &str, to_is_seller: bool, 
 fn since(c: &Connection, account: &str) -> rusqlite::Result<Option<i64>> {
     c.query_row(
         "SELECT MIN(t) FROM (SELECT created_at AS t FROM push_subs WHERE account = ?1 UNION ALL SELECT created_at FROM telegram_links WHERE account = ?1
-           UNION ALL SELECT created_at FROM app_devices WHERE account = ?1)",
+           UNION ALL SELECT created_at FROM app_devices WHERE account = ?1 UNION ALL SELECT created_at FROM emails WHERE account = ?1)",
         [account],
         |r| r.get(0),
     )
@@ -326,7 +327,9 @@ fn of_items(app: &App, c: &Connection, snap: &Snapshot, now: i64) -> Result<usiz
     }
     if !events.is_empty() {
         let accounts: Vec<String> = c
-            .prepare("SELECT account FROM push_subs UNION SELECT account FROM telegram_links")?
+            .prepare(
+                "SELECT account FROM push_subs UNION SELECT account FROM telegram_links UNION SELECT account FROM app_devices UNION SELECT account FROM emails",
+            )?
             .query_map([], |r| r.get(0))?
             .collect::<rusqlite::Result<_>>()?;
         for a in accounts {
@@ -471,8 +474,8 @@ pub fn words(kind: &str, lang: &str) -> (&'static str, &'static str) {
 // ---------------------------------------------------------------- the account's settings
 
 async fn status(State(app): State<Arc<App>>, auth: Auth) -> ApiResult<Json<Value>> {
-    let account = auth.address.clone();
-    let (devices, phones, linked, off) = app
+    let (account, a) = (auth.address.clone(), app.clone());
+    let (devices, phones, linked, email, off) = app
         .store
         .read(move |c| {
             let devices: i64 = c.query_row("SELECT COUNT(*) FROM push_subs WHERE account = ?", [&account], |r| r.get(0))?;
@@ -481,11 +484,12 @@ async fn status(State(app): State<Arc<App>>, auth: Auth) -> ApiResult<Json<Value
                 .query_row("SELECT 1 FROM telegram_links WHERE account = ?", [&account], |_| Ok(()))
                 .optional()?
                 .is_some();
+            let email = crate::mail::shown(&a, c, &account)?;
             let off: Vec<String> = c
                 .prepare("SELECT kind FROM notes_off WHERE account = ? ORDER BY kind")?
                 .query_map([&account], |r| r.get(0))?
                 .collect::<rusqlite::Result<_>>()?;
-            Ok::<_, ApiError>((devices, phones, linked, off))
+            Ok::<_, ApiError>((devices, phones, linked, email, off))
         })
         .await?;
     Ok(Json(json!({
@@ -493,6 +497,7 @@ async fn status(State(app): State<Arc<App>>, auth: Auth) -> ApiResult<Json<Value
         "push": {"key": vapid(&app).public, "devices": devices},
         "app": {"devices": phones},
         "telegram": app.cfg.notify.telegram.as_ref().map(|t| json!({"bot": t.bot, "linked": linked})),
+        "email": app.cfg.mail.as_ref().map(|_| json!({"address": email})),
     })))
 }
 
@@ -650,6 +655,7 @@ pub fn forget(c: &Connection, account: &str) -> rusqlite::Result<()> {
     for t in ["push_subs", "telegram_links", "telegram_codes", "notes", "notes_off", "place_wants"] {
         c.execute(&format!("DELETE FROM {t} WHERE account = ?"), [account])?;
     }
+    crate::mail::forget(c, account)?;
     crate::phone::forget(c, account)
 }
 
@@ -660,11 +666,12 @@ struct Due {
     link: String,
     push: Vec<(String, Keys, &'static str)>,
     telegram: Option<(i64, &'static str)>,
+    email: Option<crate::mail::Letterbox>,
     account: String,
 }
 
 /// Take the notes not yet sent, marking them sent: a note is tried once.
-fn take(c: &mut Connection, now: i64) -> Result<Vec<Due>> {
+fn take(app: Option<&App>, c: &mut Connection, now: i64) -> Result<Vec<Due>> {
     let tx = c.transaction()?;
     let rows: Vec<(String, String, String, String, i64)> = tx
         .prepare("SELECT key, account, kind, link, at FROM notes WHERE sent_at IS NULL ORDER BY at, key LIMIT 50")?
@@ -695,16 +702,22 @@ fn take(c: &mut Connection, now: i64) -> Result<Vec<Due>> {
                 Ok((r.get(0)?, kept_lang(&r.get::<_, String>(1)?)))
             })
             .optional()?;
+        let email = match app {
+            Some(a) => crate::mail::due(a, &tx, &account, &kind, &link, now)?,
+            None => None,
+        };
         out.push(Due {
             kind,
             link,
             push,
             telegram,
+            email,
             account,
         });
     }
     tx.execute("DELETE FROM notes WHERE at <= ? AND (key LIKE 'm:%' OR key LIKE 't:%')", [now - KEEP])?;
     crate::phone::sweep(&tx, now)?;
+    crate::mail::sweep(&tx, now)?;
     tx.commit()?;
     Ok(out)
 }
@@ -742,7 +755,28 @@ async fn push_one(app: &App, http: &reqwest::Client, vapid: &Vapid, endpoint: &s
 
 async fn flush(app: &Arc<App>, http: &reqwest::Client, vapid: &Vapid) -> Result<()> {
     let now = db::now();
-    let due = app.store.write(move |c| take(c, now)).await?;
+    let a = app.clone();
+    let due = app.store.write(move |c| take(Some(&a), c, now)).await?;
+    let letters: Vec<_> = due
+        .iter()
+        .filter_map(|d| Some(crate::mail::reminder(app, d.email.as_ref()?, &d.kind, &d.link)))
+        .collect();
+    // Beside the other channels: a slow mail service holds up nothing but the mail.
+    if !letters.is_empty() {
+        let app = app.clone();
+        tokio::spawn(async move {
+            let Some(m) = app.cfg.mail.as_ref() else { return };
+            let failed: Vec<String> = crate::mail::deliver(m, &letters)
+                .await
+                .into_iter()
+                .filter_map(|r| r.err().map(|e| e.to_string()))
+                .collect();
+            for e in &failed {
+                tracing::warn!("mail: {e}");
+            }
+            app.market.said(0, "mail", failed.into_iter().next());
+        });
+    }
     for d in due {
         for (endpoint, keys, lang) in &d.push {
             let (title, body) = words(&d.kind, lang);
@@ -996,10 +1030,10 @@ mod tests {
             .unwrap();
         queue(&c, "old", "0xa", "order", "seller-orders.html", 10).unwrap();
         queue(&c, "new", "0xa", "order", "seller-orders.html", 10_000).unwrap();
-        let due = take(&mut c, 10_100).unwrap();
+        let due = take(None, &mut c, 10_100).unwrap();
         assert_eq!(due.len(), 1);
         assert_eq!((due[0].telegram, due[0].kind.as_str()), (Some((7, "en")), "order"));
-        assert!(take(&mut c, 10_101).unwrap().is_empty(), "tried once");
+        assert!(take(None, &mut c, 10_101).unwrap().is_empty(), "tried once");
         assert_eq!(words("order", "en"), ("Akhuzan Market", "You have a new order"));
         assert_eq!(crate::consts::page_in("en", "messages.html#c=1"), "/en/messages.html#c=1");
         assert_eq!(crate::consts::page_in("ar", "messages.html#c=1"), "/ar/messages.html#c=1");

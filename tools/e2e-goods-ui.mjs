@@ -120,7 +120,7 @@ try {
   ok(pop.top >= 0 && pop.bottom <= pop.screen && pop.h > 200 && pop.seen, '清单浮在弹窗之上，没有被裁 ' + J(pop)); await A.shot('u2-places'); await A.shot('u2-places', 375, 760);
   await A.ev(`document.querySelector('.pickpop:not([hidden]) .pickrow[data-v="CN-ZJ"]').click()`);
   ok(await A.ev(`document.querySelector('#of-total').value`) === '50', '先按单价算出 50'); await A.set({ '#of-total': '46', '#of-note': '两双同寄' }); await A.shot('q1-offer'); await A.shot('q1-offer', 375, 760);
-  const [od] = keep(await A.packs(1, '#of-go'), 'offer'); ok(od.name === '帆布鞋 · 米白 / 41 × 2' && od.price === '46' && od.maxOrders === 1 && /serves CN-ZJ\nlimit 1\nquote [0-9a-f]{20}\n/.test(od.description), '包里一份草稿，写着报价编号');
+  const [od] = keep(await A.packs(1, '#of-go'), 'offer'); ok(od.name === '帆布鞋 · 米白 / 41 × 2' && od.price === '46' && od.maxOrders === 1 && /serves CN-ZJ\nlimit 1\nruling ask\nquote [0-9a-f]{20}\n/.test(od.description), '包里一份草稿，写着报价编号');
   await A.has('.sheet', '请在 Eravon 中导入并发布'); const odp = chain.publish(od); await A.has('.sheet .pubwatch', '买家可在会话里付款', 25); ok(!(await A.text('.sheet .pubwatch')).includes('审核'), '单独报价的进度里没有审核'); await A.shot('q2-offer-done');
   await B.go('/messages.html#c=' + conv, `!!document.querySelector('.reqcard.offer')`); await B.has('.quote', '帆布鞋 · 米白 / 41 × 2', 20); await B.has('.quote', '付款'); await B.shot('q3-buyer'); await B.shot('q3-buyer', 375, 760);
   ok(await B.ev(`fetch('/data/catalog.json').then(r => r.json()).then(c => !c.items.some(i => i.title.includes('× 2')))`), '不进目录');

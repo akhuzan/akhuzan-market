@@ -194,6 +194,7 @@ tools/pull-backup.sh <ssh 主机> /var/lib/akhuzan-market ~/akhuzan-backups
 cargo test                       # 服务器的单元与集成测试
 node tools/keys-test.mjs         # 账号钥、助记词与密码的两把钥
 node tools/verify-test.mjs       # 商品页的「链上核对」
+node tools/e2e-mail-ui.mjs       # 绑定邮箱、邮件通知、客服小窗与后台，从界面走到底（要本机的 Chrome，不往外发信，也不问模型）
 python3 tools/e2e-fork.py        # 在本机分叉的 Sepolia 上走完整条链路（要 Foundry 与 node）
 # 上架页的等待与核对面板，从界面走到底（要本机的 Chrome）：
 python3 tools/e2e-fork.py --keep --no-revoke && node tools/e2e-publish-ui.mjs --work <上一条打印的 kept 目录>

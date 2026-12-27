@@ -657,6 +657,68 @@ CREATE TRIGGER account_keys_keep AFTER INSERT ON account_sellers BEGIN
   INSERT OR IGNORE INTO account_keys (account, seller) VALUES (NEW.account, NEW.seller);
 END;
 "#,
+    r#"
+-- The address an account chose for reminders by mail (sealed), once its code came back.
+CREATE TABLE emails (
+  account    TEXT    PRIMARY KEY,
+  nonce      BLOB    NOT NULL,
+  body       BLOB    NOT NULL,
+  lang       TEXT    NOT NULL,
+  off        BLOB    NOT NULL UNIQUE,
+  created_at INTEGER NOT NULL
+) WITHOUT ROWID;
+CREATE TABLE email_codes (
+  account    TEXT    PRIMARY KEY,
+  nonce      BLOB    NOT NULL,
+  body       BLOB    NOT NULL,
+  code       BLOB    NOT NULL,
+  lang       TEXT    NOT NULL,
+  tries      INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL
+) WITHOUT ROWID;
+-- One row a letter, for a day: the limits count them. `tag` stands for an address asked to prove.
+CREATE TABLE mail_log (
+  at      INTEGER NOT NULL,
+  account TEXT    NOT NULL,
+  what    TEXT    NOT NULL,
+  tag     TEXT    NOT NULL
+);
+CREATE INDEX mail_log_at ON mail_log (at);
+CREATE INDEX mail_log_account ON mail_log (account, at);
+"#,
+    r#"
+-- What the operator sets from the site itself.
+CREATE TABLE settings (
+  key   TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+) WITHOUT ROWID;
+-- The AI's answers by day (UTC), and the tokens they took. Nothing of what was asked.
+CREATE TABLE ai_days (
+  day    INTEGER PRIMARY KEY,
+  asked  INTEGER NOT NULL,
+  input  INTEGER NOT NULL,
+  output INTEGER NOT NULL
+);
+"#,
+    r#"
+-- Goods texts of private quotes, sealed: the chain holds only their SHA-256 (`sha`).
+CREATE TABLE originals (
+  sha    TEXT    PRIMARY KEY,
+  number TEXT    NOT NULL,
+  buyer  TEXT    NOT NULL,
+  agent  TEXT    NOT NULL,
+  nonce  BLOB    NOT NULL,
+  body   BLOB    NOT NULL,
+  at     INTEGER NOT NULL
+) WITHOUT ROWID;
+-- Orders whose buyer asked for the judgment to be published as its hash only.
+CREATE TABLE digest_asks (
+  chain    INTEGER NOT NULL,
+  instance TEXT    NOT NULL,
+  at       INTEGER NOT NULL,
+  PRIMARY KEY (chain, instance)
+) WITHOUT ROWID;
+"#,
 ];
 
 pub fn now() -> i64 {

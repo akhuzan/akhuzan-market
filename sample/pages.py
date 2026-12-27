@@ -24,13 +24,13 @@ L = {
         'tabs': ('首页', '分类', '消息', '订单', '我的'),
         'desc': '用 USDC 购买，货款存入每笔订单的合约，争议按约法裁决。',
         'tag': 'USDC · Ethereum · OP · Base', 'what': 'USDC 担保交易站', 'sub': 'USDC 担保交易', 'eco': '圣山契约行会的担保生态', 'guildHost': 'akhuzan.xyz',
-        'fcols': [('buyer', '帮助', [('start.html', '买家上手'), ('start.html#faq', '常见问题'), ('start.html#agent', '用 AI 代理购买'), ('https://galeed.xyz/download', '下载 Eravon')]),
-                  ('seller', '帮助', [('seller-start.html', '卖家上手'), ('seller-start.html#faq', '常见问题'), ('seller-start.html#agent', '用 AI 代理出售'), ('https://galeed.xyz/download', '下载 Eravon')]),
+        'fcols': [('buyer', '帮助', [('start.html', '买家上手'), ('start.html#faq', '常见问题'), ('start.html#agent', '用 AI 代理购买'), ('https://galeed.xyz/download', '下载 Eravon'), ('support.html', '联系客服')]),
+                  ('seller', '帮助', [('seller-start.html', '卖家上手'), ('seller-start.html#faq', '常见问题'), ('seller-start.html#agent', '用 AI 代理出售'), ('https://galeed.xyz/download', '下载 Eravon'), ('support.html', '联系客服')]),
                   (None, '规则', [('{covenant}', '约法'), ('fees.html', '费用'), ('promote.html', '帮助推广'), ('rulings.html', '判决记录'), ('legal.html', '条款与隐私')]),
                   (None, '公开数据', [('data.html#stops', '停用名单'), ('data.html#rank', '排序代码'), ('data.html#files', '原始文件'), ('{repo}', '源代码')]),
                   (None, 'Galeed 开源生态', [('https://galeed.xyz/', '系统介绍'), ('https://github.com/kaptonia', '源码仓库'), ('https://kaptonia.github.io/', '去中心化法权'), ('https://kaptonia.github.io/docs/wiki/index.html', 'Wiki'), ('https://kaptonia.github.io/docs/dev/index.html', '开发者说明')])],
         'covenant': 'https://akhuzan.xyz/covenant.html', 'guild': 'https://akhuzan.xyz/',
-        't_item': '商品', 't_shop': '店铺', 't_paid': '付款结果', 't_proven': '验证 Eravon 地址', 't_signin': '登录', 't_sell': '上架商品', 't_start': '上手', 't_cat': '分类', 't_list': '商品', 't_orders': '我的订单', 't_parcels': '我的包裹', 't_sparcels': '包裹', 't_me': '我的账户', 't_msgs': '消息', 't_seller': '卖家区', 't_rulings': '判决记录', 't_data': '公开数据', 't_fees': '费用', 't_promote': '帮助推广', 'how': '商品类型', 'howPhys': '实物', 'howDig': '数字商品', 'howPhysS': '寄送给买家', 'howDigS': '在 Eravon 消息中交付', 't_legal': '条款与隐私', 'limit': '限单（选填）', 'limitP': '不限',
+        't_item': '商品', 't_shop': '店铺', 't_paid': '付款结果', 't_proven': '验证 Eravon 地址', 't_signin': '登录', 't_support': '联系客服', 't_mailoff': '关闭邮箱通知', 't_sell': '上架商品', 't_start': '上手', 't_cat': '分类', 't_list': '商品', 't_orders': '我的订单', 't_parcels': '我的包裹', 't_sparcels': '包裹', 't_me': '我的账户', 't_msgs': '消息', 't_seller': '卖家区', 't_rulings': '判决记录', 't_data': '公开数据', 't_fees': '费用', 't_promote': '帮助推广', 'how': '商品类型', 'howPhys': '实物', 'howDig': '数字商品', 'howPhysS': '寄送给买家', 'howDigS': '在 Eravon 消息中交付', 't_legal': '条款与隐私', 'limit': '限单（选填）', 'limitP': '不限',
         'sellH': '上架商品', 'steps': ('填写商品', '在 Eravon 中发布', '审核', '上架'),
         'img': '图片', 'name': '商品名称', 'nameP': '降噪耳机 国行全新', 'cat': '分类', 'from': '发货地（选填）', 'openL': '开案期限（选填）', 'hourU': '小时', 'openHint': '不填为 24 小时，至多 72 小时。逾期未开案，买家可全额取回；开案前买家可随时撤单。请在 Eravon 中保持「见款自动开案」开启；本站商品不允许买家自行开案。', 'descL': '商品说明', 'descP': '成色、规格与包装', 'delL': '补充说明（选填）', 'delP': '公开条款以外的事，例如包装方式与验收标准',
         'nets': '发布网络', 'netsHint': '手续费按当前链上价格估算，由所在链收取。发布、开案与提交交付由卖家支付，付款与确认收货由买家支付。', 'price': '价格', 'dd': '交付期限', 'cd': '确认期限', 'day': '天', 'phased': '分期交付', 'addPhase': '添加一期', 'tiers': '退款档位', 'addTier': '添加一档', 'ref': '中间人', 'refNone': '不登记',
@@ -76,6 +76,7 @@ L = {
                  ('哪些东西不能寄？', '由代购与转运公司核对后填写。代购卡片与报价卡上的「禁寄物品」一行可以打开清单；付款前请先确认。'),
                  ('代购交付什么凭证？', '报价中写明：运单号、发票、序列号或留证记录。收货后可在官方渠道核对；校验未通过的，请在确认期限内申请退款。'),
                  ('货物因为代购的购货资金来路不法被追缴怎么办？', '在确认期限内申请退款，把收到的通知等证据交给判官裁决。经判官认定的代购，本站不再展示，也不再转交请求。'),
+                 ('能不公开买了什么吗？', '可以。发代购请求时勾选「商品信息不公开」，链上就只有商品说明的哈希，商品、链接与规格不公开，只提供给你和代购；价格与双方地址仍在链上公开。付款时，网页会列出商品说明与交付说明的两个摘要，请在 Eravon 中核对，一致再付款。原件由本站保存，可在会话与订单页下载；发生争议时，判官直接从本站读取，你不用提交。只想让判决书不公开的，勾选「判决书只公布哈希摘要」。在「我的 › 隐私」可以设为默认勾选。'),
                  ('下单要付哪些费用？', '商品价格与链上手续费。判官的待命费由卖家的押金支付。'),
                  ('申请退款需要费用吗？', '需预付诉讼费，数额为成交价的 5%，与卖家开案时预付的相同，由败诉方支付。裁决退款的，由卖家向你补还；裁决不退款的，由你承担；未经裁决结案的，退回给你。卖家逾期未提交交付的，可全额取回货款，无需预付。请在钱包中预留相应的 USDC 与少量 ETH。'),
                  ('选哪个网络付款？', '三者都用 USDC 结算，规则相同。Base 与 OP Mainnet 手续费低；以太坊主网手续费高，适合大额。'),
@@ -91,6 +92,7 @@ L = {
                  ('海外订单怎么报价？', '两种。一口价：货款与国际运费合为一笔，重量估算误差由你承担，适合单件。先买后运：先开货款单，货到你的仓库且买家确认收货后，合箱称重，为同一请求另开运费单，适合多件合寄。'),
                  ('验货照片发在哪里？', '开案后发在 Eravon 的案内消息里：入库时的外包装、货品与配件、称重读数，寄出时的面单。案内消息可直接作为证据交给判官，建议每笔订单都保留。'),
                  ('哪些东西不能寄？', '由你按目的国与承运商的规定把关，带电、液体、粉末、食品、药品等各国规定不同。无法寄达、被海关扣留或退运的，按退款档位向买家退款。'),
+                 ('买家要求商品信息不公开，怎么报价？', '照常点「报价」。网页生成的商品包会把商品说明设为只公布哈希，约定的条款与你的补充说明写进商品说明，交付说明只有固定的隐私条款。导入 Eravon 后请勿改动，改动后哈希不同，买家看不到这条报价。退款档位的文字会公开，请勿写入商品信息。'),
                  ('出售要付哪些费用？', '本站不收上架费、展示费与成交佣金，也不出售展示位。每笔订单的判官费与诉讼费按判官的报价从你的押金中支付，另有链上手续费。'),
                  ('每笔订单要多少押金？', '订单金额乘以判官报价里待命费率与诉讼费率之和，商品页「卖家押金」一行列出该订单所需的数额。开案时从押金金库划出；押金不足时无法开案。'),
                  ('审核看什么？', '品类不在约法 R1 至 R10 之内，图文与实际相符，信息足够。内容与已通过的版本相同时沿用原结论。'),
@@ -108,13 +110,13 @@ L = {
         'tabs': ('Home', 'Categories', 'Messages', 'Orders', 'Me'),
         'desc': 'Pay in USDC. Each order’s money sits in its own contract, and disputes are decided under a published covenant.',
         'tag': 'USDC · Ethereum · OP · Base', 'what': 'USDC escrow marketplace', 'sub': 'USDC escrow trade', 'eco': 'The Akhuzan Covenant Guild’s escrow ecosystem', 'guildHost': 'akhuzan.xyz/en',
-        'fcols': [('buyer', 'Help', [('start.html', 'Buyer guide'), ('start.html#faq', 'Questions'), ('start.html#agent', 'Buy with an AI agent'), ('https://galeed.xyz/download', 'Download Eravon')]),
-                  ('seller', 'Help', [('seller-start.html', 'Seller guide'), ('seller-start.html#faq', 'Questions'), ('seller-start.html#agent', 'Sell with an AI agent'), ('https://galeed.xyz/download', 'Download Eravon')]),
+        'fcols': [('buyer', 'Help', [('start.html', 'Buyer guide'), ('start.html#faq', 'Questions'), ('start.html#agent', 'Buy with an AI agent'), ('https://galeed.xyz/download', 'Download Eravon'), ('support.html', 'Contact support')]),
+                  ('seller', 'Help', [('seller-start.html', 'Seller guide'), ('seller-start.html#faq', 'Questions'), ('seller-start.html#agent', 'Sell with an AI agent'), ('https://galeed.xyz/download', 'Download Eravon'), ('support.html', 'Contact support')]),
                   (None, 'Rules', [('{covenant}', 'Covenant'), ('fees.html', 'Fees'), ('promote.html', 'Help promote'), ('rulings.html', 'Rulings'), ('legal.html', 'Terms and privacy')]),
                   (None, 'Open data', [('data.html#stops', 'Stop list'), ('data.html#rank', 'Ranking code'), ('data.html#files', 'Raw files'), ('{repo}', 'Source code')]),
                   (None, 'Galeed open ecosystem', [('https://galeed.xyz/', 'Overview'), ('https://github.com/kaptonia', 'Source repositories'), ('https://kaptonia.github.io/en/', 'Decentralized right'), ('https://kaptonia.github.io/en/docs/wiki/index.html', 'Wiki'), ('https://kaptonia.github.io/en/docs/dev/index.html', 'Developer guide')])],
         'covenant': 'https://akhuzan.xyz/en/covenant.html', 'guild': 'https://akhuzan.xyz/en/',
-        't_item': 'Item', 't_shop': 'Shop', 't_paid': 'Payment result', 't_proven': 'Verify an Eravon address', 't_signin': 'Sign in', 't_sell': 'Sell an item', 't_start': 'Guide', 't_cat': 'Categories', 't_list': 'Items', 't_orders': 'My orders', 't_parcels': 'My parcels', 't_sparcels': 'Parcels', 't_me': 'My account', 't_msgs': 'Messages', 't_seller': 'Seller side', 't_rulings': 'Rulings', 't_data': 'Open data', 't_fees': 'Fees', 't_promote': 'Help promote', 'how': 'Type', 'howPhys': 'Physical goods', 'howDig': 'Digital goods', 'howPhysS': 'Shipped to the buyer', 'howDigS': 'Sent in Eravon messages', 't_legal': 'Terms and privacy', 'limit': 'Order limit (optional)', 'limitP': 'No limit',
+        't_item': 'Item', 't_shop': 'Shop', 't_paid': 'Payment result', 't_proven': 'Verify an Eravon address', 't_signin': 'Sign in', 't_support': 'Contact support', 't_mailoff': 'Turn off email notifications', 't_sell': 'Sell an item', 't_start': 'Guide', 't_cat': 'Categories', 't_list': 'Items', 't_orders': 'My orders', 't_parcels': 'My parcels', 't_sparcels': 'Parcels', 't_me': 'My account', 't_msgs': 'Messages', 't_seller': 'Seller side', 't_rulings': 'Rulings', 't_data': 'Open data', 't_fees': 'Fees', 't_promote': 'Help promote', 'how': 'Type', 'howPhys': 'Physical goods', 'howDig': 'Digital goods', 'howPhysS': 'Shipped to the buyer', 'howDigS': 'Sent in Eravon messages', 't_legal': 'Terms and privacy', 'limit': 'Order limit (optional)', 'limitP': 'No limit',
         'sellH': 'Sell an item', 'steps': ('Fill in', 'Publish in Eravon', 'Review', 'Listed'),
         'img': 'Images', 'name': 'Item name', 'nameP': 'Noise-cancelling headphones, new', 'cat': 'Category', 'from': 'Ships from (optional)', 'openL': 'Opening window (optional)', 'hourU': 'hours', 'openHint': 'Set per item; left empty it is 24 hours, at most 72. If the case has not opened by then, the buyer can take the money back in full; before it opens, the buyer can cancel at any time. Keep “open on payment” on in Eravon; items here do not let the buyer open the case.', 'descL': 'Description', 'descP': 'Condition, specs and packaging', 'delL': 'Additional notes (optional)', 'delP': 'What the public terms do not cover, such as packing and acceptance',
         'nets': 'Networks', 'netsHint': 'Fees are estimated at the chain’s price right now and go to the chain, not to this site. The seller pays to publish, open a case and submit delivery; the buyer pays to pay and to confirm receipt.', 'price': 'Price', 'dd': 'Delivery', 'cd': 'Confirmation', 'day': 'days', 'phased': 'Deliver in phases', 'addPhase': 'Add phase', 'tiers': 'Refund tiers', 'addTier': 'Add tier', 'ref': 'Referrer', 'refNone': 'None',
@@ -160,6 +162,7 @@ L = {
                  ('What cannot be sent?', 'The agent fills this in after checking with its forwarder. Open the list on the “Restricted items” line of the agent’s card or the quote, and check it before you pay.'),
                  ('What proofs does an agent hand over?', 'The quote says: a tracking number, an invoice, a serial number or a kept record. Check each with its issuer when the goods arrive; if one does not check out, request a refund within the confirmation window.'),
                  ('What if the goods are seized because of the money the agent bought them with?', 'Request a refund within the confirmation window and give the judge the notice you received and any other evidence. An agent the judge finds against is no longer shown here or sent requests.'),
+                 ('Can I keep what I buy private?', 'Yes. Tick “Keep the goods private” in the buying request. Only the hash of the goods description then goes on chain; the goods, links and variants are not published and are given to you and the agent only. The price and both addresses remain public on chain. When you pay, the page shows the digests of the goods description and the delivery notes: compare them with the ones in Eravon and pay only if they match. The site keeps the original, and you can download it from the conversation or the order; in a dispute the judge reads it from the site, so you do not have to submit it. To keep only a ruling private, tick “Publish any ruling as a hash only”. Me › Privacy can tick both by default.'),
                  ('What do I pay when I order?', 'The item price and the network fee. The judge’s standby fee comes out of the seller’s deposit.'),
                  ('Does requesting a refund cost anything?', 'You prepay a litigation fee of 5% of the price, the same amount the seller prepaid when the case opened. The losing party pays it. If a refund is ruled, the seller reimburses you; otherwise you bear the fee; if the order closes without a ruling, it is returned to you. If the seller misses the delivery deadline, you can reclaim the full price without prepaying. Please keep the USDC and a little ETH in your wallet.'),
                  ('Which network should I pay on?', 'All three settle in USDC under the same rules. Base and OP Mainnet have low fees; Ethereum fees are high and suit larger orders.'),
@@ -175,6 +178,7 @@ L = {
                  ('How do I quote an order from abroad?', 'Two ways. One price: goods and international freight together, with a wrong weight estimate at your cost; suited to a single item. Goods first: quote the goods order, and once they are in your warehouse and the buyer has confirmed, pack, weigh and quote the freight under the same request; suited to several items sent together.'),
                  ('Where do inspection photos go?', 'In Eravon’s case messages once the case opens: the outer packaging on arrival, the goods and accessories, the scale reading, and the label when you send it on. Case messages serve as evidence before the judge as they are, so keep them for every order.'),
                  ('What may not be sent?', 'You screen goods against the rules of the destination and the carrier; batteries, liquids, powders, food and medicine differ by country. What cannot be delivered, or is held or returned by customs, is refunded to the buyer by the refund tiers.'),
+                 ('A buyer asked to keep the goods private. How do I quote?', 'Choose Quote as usual. The bundle publishes only the hash of the goods description; the agreed terms and your notes go inside that description, and the delivery note holds the fixed privacy terms alone. Change nothing after importing it into Eravon: any change gives another hash, and the buyer cannot see the quote. The text of refund tiers is public, so do not mention the goods there.'),
                  ('What does selling cost?', 'The market charges no listing fee, display fee or commission, and sells no placement. Each order’s judge fee and litigation fee come out of your deposit at the judge’s quoted rates, plus the network fee.'),
                  ('How much deposit does an order need?', 'The order amount times the standby rate plus the litigation rate in the judge’s quote; the “Seller deposit” line on the item page shows what one order needs. It is taken from your deposit vault when the case opens, and a case cannot open without enough.'),
                  ('What does review look at?', 'That the item is outside covenant items R1 to R10, that pictures and text match the item, and that there is enough information. A version whose content already passed keeps that decision.'),
@@ -240,7 +244,7 @@ def build(lang):
 <nav class="tabbar" aria-label="{t["brand"]}"></nav>'''
 
     # 版心：没有侧栏的页整栏居中（col 读与填的，col list 一条条列的），表单带小侧栏的整组居中（col pair），其余占满
-    COL = {'agent': ' col', 'sshop': ' col', 'start': ' col', 'legal': ' col', 'rulings': ' col list', 'fees': ' col list', 'seller': ' col list', 'sorders': ' col list',
+    COL = {'agent': ' col', 'sshop': ' col', 'start': ' col', 'legal': ' col', 'support': ' col', 'rulings': ' col list', 'fees': ' col list', 'seller': ' col list', 'sorders': ' col list',
            'sagent': ' col pair', 'sell': ' col pair', 'promote': ' col pair'}
 
     def ALT(fn):
@@ -253,7 +257,7 @@ def build(lang):
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>{title}</title><meta name="description" content="{t["desc"]}">
 <script type="speculationrules">{{"prerender":[{{"where":{{"and":[{{"href_matches":"/*"}},{{"not":{{"href_matches":"/api/*"}}}},{{"not":{{"href_matches":"/paid.html*"}}}},{{"not":{{"href_matches":"/*proven.html*"}}}},{{"not":{{"href_matches":"/*signin.html*"}}}},{{"not":{{"selector_matches":"[target=_blank],[download],[rel~=nofollow]"}}}}]}},"eagerness":"moderate"}}]}}</script>
-<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141615" media="(prefers-color-scheme: dark)">
+{'<meta name="robots" content="noindex">' + chr(10) if pid in ("desk", "judge", "mailoff") else ""}<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141615" media="(prefers-color-scheme: dark)">
 {ALT(fn)}
 <link rel="icon" href="{root}favicon.ico" sizes="48x48"><link rel="icon" type="image/svg+xml" href="{root}icon.svg" sizes="any"><link rel="apple-touch-icon" href="{root}icon-180.png"><link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="{root}style.css">
 </head><body data-page="{pid}" data-zone="{zone}" data-root="{root}" data-t-feed="{tabs[0]}" data-t-cat="{tabs[1]}" data-t-msgs="{tabs[2]}" data-t-orders="{tabs[3]}" data-t-me="{tabs[4]}">
@@ -263,7 +267,7 @@ def build(lang):
 {body}
 </main>
 {foot_of(zone)}
-<script src="{root}prompts.js"></script><script src="{root}keys.js"></script><script src="{root}verify.js"></script><script src="{root}vendor/qrcode.js"></script><script src="{root}qr.js"></script>{'' if full else f'<script src="{root}lang/{lang}.js"></script>' + (f'<script src="{root}lang/{lang}-more.js"></script>' if zone == 'seller' or pid in MORE_WORDS else '')}<script src="{root}base.js"></script><script src="{root}places.js"></script><script src="{root}translate.js"></script><script src="{root}worldmap.js"></script><script src="{root}pages.js"></script><script src="{root}buying.js"></script><script src="{root}goods.js"></script><script src="{root}pages2.js"></script>
+<script src="{root}prompts.js"></script><script src="{root}keys.js"></script><script src="{root}verify.js"></script><script src="{root}vendor/qrcode.js"></script><script src="{root}qr.js"></script>{'' if full else f'<script src="{root}lang/{lang}.js"></script>' + (f'<script src="{root}lang/{lang}-more.js"></script>' if zone == 'seller' or pid in MORE_WORDS else '')}<script src="{root}base.js"></script><script src="{root}places.js"></script><script src="{root}translate.js"></script><script src="{root}worldmap.js"></script><script src="{root}private.js"></script><script src="{root}pages.js"></script><script src="{root}buying.js"></script><script src="{root}goods.js"></script><script src="{root}pages2.js"></script><script src="{root}help.js"></script>
 </body></html>
 '''
         open(os.path.join(out_dir, fn), 'w', encoding='utf-8').write(html)
@@ -286,6 +290,10 @@ def build(lang):
     page('paid.html', 'paid', t['t_paid'] + ' · ' + B, 'paid', '<div id="paid"></div>')
     page('proven.html', 'proven', t['t_proven'] + ' · ' + B, 'orders', '<div id="proven"></div>')
     page('signin.html', 'signin', t['t_signin'] + ' · ' + B, 'me', '<div id="signin"></div>')
+    page('support.html', 'support', t['t_support'] + ' · ' + B, 'support', '<div id="support"></div>')
+    page('desk.html', 'desk', 'Akhuzan Market', 'desk', '<div id="desk"></div>')
+    page('judge.html', 'judge', 'Akhuzan Market', 'desk', '<div id="judge"></div>')
+    page('mail-off.html', 'mailoff', t['t_mailoff'] + ' · ' + B, 'me', '<div id="mailoff"></div>')
     page('orders.html', 'orders', t['t_orders'] + ' · ' + B, 'orders', '<div id="orders"></div>')
     page('parcels.html', 'parcels', t['t_parcels'] + ' · ' + B, 'orders', '<div id="parcels"></div>')
     page('me.html', 'me', t['t_me'] + ' · ' + B, 'me', '<div id="me"></div>')
@@ -402,9 +410,12 @@ LEGAL = {
 <li><b>存在服务器上的：</b>账号地址；本站账号的用户名，以及用你的密码加密过的助记词（服务器无法解密，密码与助记词的明文均不经过服务器）；代购声明（公开）、登记等候代购的国家（只公布各国人数）与发出的代购请求与请求里的截图、代购填写的订单进度（与咨询消息同样加密存储，只有双方可读）；店铺的店名、头像、简介与所在地（公开）；买家头像与买家昵称（只给你咨询过的店铺看）；咨询消息（加密存储，会话双方可读；运营方为处理举报可以查阅）；上传的商品图片（公开）；评价与评价里的图片（公开）；你建的 AI 代理令牌（只存哈希）；你开启通知时登记的浏览器推送地址与钥、绑定的 Telegram 聊天号（只用来发通知，关闭或解除即删）；你选择开订单通知的买家地址（只用来发通知，关掉即删；不开则不登记）；你绑定的钱包与 Eravon 地址（用来登录你的账号、确认你能评价哪些订单、收取推广分成；不公开，移除或删账号时删除）；你登记推广用的收款地址（本站不公开显示；行会为它发布的分成声明在链上公开）；带你来到本站的推广人地址（只在你的上架页显示）；举报。</li>
 <li>会话的任何一方都可以把整段会话导出为证据文件，文件里有双方的账号地址与全部消息。导出的文件服务器不留存。</li>
 <li><b>付款回执：</b>付款后，Eravon 的回执经本站转交卖家，供其开案。回执里有买家地址与退款地址，加密存放，只给收款的店铺；开案、撤单或过了开案期限即删除。</li>
+<li><b>问 AI：</b>你输入的问题与这次对话发给 Anthropic 的 Claude 模型作答，Anthropic 按其政策保留一段时间。本站不保存这些内容，对话只留在你浏览器的这个标签页里；你的账号、地址与订单不随问题发出。选「问客服」时不经过 AI，除非客服用它草拟回复：那时会把这段会话的文字发给同一个模型。</li>
+<li>你与客服的站内消息由客服阅读；写给客服邮箱的邮件经 Cloudflare 转交到运营方的邮箱。</li>
+<li><b>隐私报价：</b>买家要求商品信息不公开的，商品说明原件加密存放在本站（钥匙在服务器上，服务器可以解开），只提供给这位买家与这位代购；订单进入争议后，提供给判官。页面与接口上其他人只看到「隐私订单」。原件在链上只有哈希；价格、双方地址与订单的进展在链上公开。原件供双方核对、供判官裁决，删除账号后仍为对方保留。请求与报价的内容在会话里，由双方可读。</li>
 <li>收货地址不经本站：付款后在 Eravon 的案内消息里加密发给卖家。</li>
 <li>服务器不保存访问者的 IP 地址。本站经 Cloudflare 提供服务，Cloudflare 会处理连接信息。</li>
-<li>通知经第三方转交：浏览器推送经你的浏览器厂商的推送服务，内容加密，推送服务无法读取；Telegram 的通知经 Telegram 转交，Telegram 可见通知文字与页面地址。通知只说发生了什么、去哪里看，不带消息内容、金额与地址。安卓应用的通知由应用自己定时来取，不经第三方；服务器只存这台手机设备号的哈希与所用语言，关闭通知即删除。</li>
+<li>通知经第三方转交：浏览器推送经你的浏览器厂商的推送服务，内容加密，推送服务无法读取；Telegram 的通知经 Telegram 转交，Telegram 可见通知文字与页面地址；邮件经发信服务 Resend 转交，Resend 可见你的邮箱、通知文字与页面地址。邮箱由你自愿绑定，加密存放，只用于发送通知，解除绑定即删除。通知只说发生了什么、去哪里看，不带消息内容、金额与地址。安卓应用的通知由应用自己定时来取，不经第三方；服务器只存这台手机设备号的哈希与所用语言，关闭通知即删除。</li>
 <li>订单、买卖双方的地址与金额在链上本来就是公开的。本站按地址展示订单，读的是公开数据。</li>
 <li>你可以在「我的 › 资料」里删除账号：资料、头像与登录状态随即从服务器删除，缓存里的头像至多再留一天；已经发出的咨询消息仍保留给对方。</li>
 </ul>
@@ -438,9 +449,12 @@ LEGAL = {
 <li><b>Kept on the server:</b> account address; the user name of an account made here, and its recovery words encrypted with your password (the server cannot open them, and neither the password nor the words pass through it in the clear); a buying agent’s declaration (public); the countries where you wait for an agent (only the count per country is public); the buying requests you send with their screenshots, and the progress an agent reports on an order (stored encrypted like enquiries, readable by the two parties); the shop’s name, picture, about text and location (public); your buyer picture and buyer name (seen only by shops you have written to); enquiries (stored encrypted, readable by the two parties; the operator may read them to handle reports); uploaded item images (public); reviews and their pictures (public); the agent tokens you make (only their hashes); the browser push address and keys you register when you turn notifications on, and the Telegram chat you link (used only to send notifications, deleted when you turn them off or unlink); the buyer addresses you choose to get order notifications for (used only for those, deleted when you turn them off, and not recorded unless you turn them on); the wallet and Eravon addresses you link (used to sign in to your account, to tell which orders you can review and to receive promotion shares; never public, deleted when you remove them or delete the account); the address you register for promotion shares (not shown on this site; the share declaration the guild posts for it is public on chain); the promoter whose link brought you here (shown only on your own listing page); reports.</li>
 <li>Either side of a conversation can export all of it as an evidence file; the file holds both account addresses and every message. The server keeps no copy of an export.</li>
 <li><b>Payment receipts:</b> after you pay, the site passes Eravon’s receipt to the seller, who needs it to open the case. It holds the buyer address and the refund address; it is stored encrypted, shown only to the shop you paid, and deleted once the case opens, the order is cancelled or the time to open has passed.</li>
+<li><b>Asking the AI:</b> your question and that chat go to Anthropic’s Claude model for an answer, and Anthropic keeps them for a time under its policy. This site keeps none of it: the chat stays in this tab of your browser, and your account, addresses and orders are not sent along. “Ask support” does not go through the AI, unless support uses it to draft a reply: the text of that conversation is then sent to the same model.</li>
+<li>Messages you send to support on the site are read by support; mail to the support address is passed by Cloudflare to the operator’s mailbox.</li>
+<li><b>Private quotes:</b> when a buyer asks to keep the goods private, the original goods description is stored encrypted on this site (the server holds the key and can open it) and given to that buyer and that agent only, and to the judge once the order is in dispute; everyone else sees “Private order” on the pages and in the API. Only its hash is on chain. The price, both addresses and the course of the order are public on chain. The original is kept for both sides to check and for the judge to rule by, and stays available to the other side after an account is deleted. The request and the quote are in the conversation, readable by both sides.</li>
 <li>Delivery addresses never pass through this site: after paying, you send yours to the seller, encrypted, in Eravon’s case messages.</li>
 <li>The server does not store visitors’ IP addresses. The site is served through Cloudflare, which processes connection data.</li>
-<li>Notifications travel through third parties: browser push goes through your browser vendor’s push service, encrypted so that it cannot read them; Telegram notifications go through Telegram, which sees the one sentence and the page address. A notification says what happened and where to look, never what a message says, an amount or an address. The Android app fetches its notifications itself, with no third party; the server keeps only a hash of that phone’s device number and its language, deleted when you turn them off.</li>
+<li>Notifications travel through third parties: browser push goes through your browser vendor’s push service, encrypted so that it cannot read them; Telegram notifications go through Telegram, which sees the one sentence and the page address; emails go through the mail service Resend, which sees your email address, the sentence and the page address. Linking an email address is your choice; it is stored encrypted, used for notifications only, and deleted when you unlink it. A notification says what happened and where to look, never what a message says, an amount or an address. The Android app fetches its notifications itself, with no third party; the server keeps only a hash of that phone’s device number and its language, deleted when you turn them off.</li>
 <li>Orders, the parties’ addresses and amounts are public on chain. Showing orders by address reads public data.</li>
 <li>You can delete your account under “Me › Profile”: profile, picture and sign-in state are removed from the server at once, and caches let go of the picture within a day; enquiries you already sent remain with the other party.</li>
 </ul>
@@ -484,11 +498,12 @@ LLMS = {
 - 买家把别的平台的商品链接发给代购（POST /api/requests，须登录或带代理令牌）；没有链接的写几个字或附图片，由代购找到商品并写明来源；代购在 Eravon 里发一条报价；../api/quotes?ref=<请求编号> 读报价与付款链接。
 - 寄往海外的多件商品：每件一张货款单（写明运价与免费仓储天数，签收后放款），入库后合成包裹（POST /api/parcels），再按写明的运价开一张运费单。GET /api/buying 读账号名下代购订单的进度与包裹。
 - 交付说明的固定格式：先是「【公开条款】」一节，由 POST /api/me/public-terms 照标记块与账号的公开声明写成（make_listing_block 带令牌时一并给出），再是「【补充说明】」一节，写卖家自己的话；商品说明只写商品。买家付款前可在商品页与报价的 delivery 里读到链上原文。
+- 隐私报价：请求带 private.goods 时，报价的商品说明只以 SHA-256 上链（草稿的 goodsPrivate），条款写进商品说明，交付说明只有固定的隐私条款；代购发布前用 POST /api/me/originals 交上原件，买卖双方用 GET /api/me/originals 取回，争议时判官从本站读取。请求带 private.ruling 时，标记块写 ruling digest：判决书只公布哈希摘要。商品的标记块写 ruling ask 的，买家在裁决前可用 PUT /api/digest/<链号>/<订单地址> 提出。
 - ../data/stops.json：停用名单。
 
 ## MCP
 - akhuzan-market mcp --site <本站地址> [--token-file <文件>]：本站的 MCP 服务器。只读工具：search_items、get_item、verify_item、list_orders、market_info、list_agents、get_agent、get_shop、get_quotes、list_rulings、make_listing_block。
-- 带代理令牌（用户在「我的 › 安全」里新建）时另有：my_account、send_request、ask_about_item、list_conversations、read_conversation、send_message、list_requests、decline_request、read_screenshot、list_buying、report_progress、pack_parcel、unpack_parcel、set_agent_terms、declare_agent、withdraw_agent、set_stock、write_review。
+- 带代理令牌（用户在「我的 › 安全」里新建）时另有：my_account、send_request、keep_original、list_originals、ask_private_ruling、ask_about_item、list_conversations、read_conversation、send_message、list_requests、decline_request、read_screenshot、list_buying、report_progress、pack_parcel、unpack_parcel、set_agent_terms、declare_agent、withdraw_agent、set_stock、write_review。
 - 令牌无法动用资金；付款与发布在 Eravon 中进行，须先向用户展示并等待确认。
 - 排序由服务器照公开的代码计算（源码在 /api/rank/source，说明见 spec/rank.md），输入是公开目录与账号自己的记录；成交数、点击量、评价、押金与价格均不参与。
 """,
@@ -520,11 +535,12 @@ The storefront of The Akhuzan Covenant Guild. Buy and sell in USDC on Ethereum (
 - A buyer sends links of goods on other platforms to agents (POST /api/requests, signed in or with an agent token); something without a link is described in words or pictures, and the agent finds it and names the source; an agent publishes a quote in Eravon; ../api/quotes?ref=<request reference> reads the quotes and their payment links.
 - Several items sent abroad: one goods quote each (stating the freight rate and the days of free storage, released on delivery), packed into a parcel once in the warehouse (POST /api/parcels), then one freight quote at the stated rate. GET /api/buying reads the progress of the account’s buying orders and their parcels.
 - The delivery note has a fixed form: first “[Public terms]”, written by POST /api/me/public-terms from the block and what the account has declared (make_listing_block gives it too, with a token), then “[Additional notes]” in the seller’s own words; the description is about the goods only. Before paying, a buyer reads the text on chain on the item page and in a quote’s delivery.
+- Private quotes: when a request carries private.goods, only the SHA-256 of the goods description goes on chain (goodsPrivate in the draft); the terms go inside that description and the delivery note is the fixed privacy clause alone. Before publishing the agent hands the original to POST /api/me/originals; both sides read it back with GET /api/me/originals, and the judge reads it from the site in a dispute. With private.ruling the block says ruling digest: a ruling is published as its hash only. Where an item's block says ruling ask, the buyer may ask for that before the ruling with PUT /api/digest/<chain id>/<order address>.
 - ../data/stops.json: the stop list.
 
 ## MCP
 - akhuzan-market mcp --site <this site> [--token-file <file>]: the site's MCP server. Read-only tools: search_items, get_item, verify_item, list_orders, market_info, list_agents, get_agent, get_shop, get_quotes, list_rulings, make_listing_block.
-- With an agent token (the user makes one under Me › Security) also: my_account, send_request, ask_about_item, list_conversations, read_conversation, send_message, list_requests, decline_request, read_screenshot, list_buying, report_progress, pack_parcel, unpack_parcel, set_agent_terms, declare_agent, withdraw_agent, set_stock, write_review.
+- With an agent token (the user makes one under Me › Security) also: my_account, send_request, keep_original, list_originals, ask_private_ruling, ask_about_item, list_conversations, read_conversation, send_message, list_requests, decline_request, read_screenshot, list_buying, report_progress, pack_parcel, unpack_parcel, set_agent_terms, declare_agent, withdraw_agent, set_stock, write_review.
 - A token cannot touch money; paying and publishing happen in Eravon: show the user first and wait for their approval.
 - The server ranks with public code (source at /api/rank/source, explained in spec/rank.md), from the public catalog and the account’s own records; sales counts, clicks, reviews, deposits and prices are never used.
 """,
@@ -535,7 +551,7 @@ for lg, words in lang_pages.L.items():
     L[lg] = {**L['en'], **words, **lang_more.MORE[lg]}
     LEGAL[lg] = lang_more.LEGAL[lg]
     buy, w = L[lg]['fcols'][0], L[lg]
-    L[lg]['fcols'] = [buy, ('seller', buy[1], [('seller-start.html', w['startHS']), ('seller-start.html#faq', buy[2][1][1]), ('seller-start.html#agent', w['sellA']), buy[2][3]]), *L[lg]['fcols'][1:]]
+    L[lg]['fcols'] = [buy, ('seller', buy[1], [('seller-start.html', w['startHS']), ('seller-start.html#faq', buy[2][1][1]), ('seller-start.html#agent', w['sellA']), *buy[2][3:]]), *L[lg]['fcols'][1:]]
 for lg, _ in LANGS:
     build(lg)
     if lg in LLMS:

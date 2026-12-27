@@ -2093,7 +2093,7 @@ async fn records_and_ranking() {
     assert_eq!(st, 200, "{v}");
     assert_eq!(
         v,
-        json!({"account": u.address, "hist": [], "seen": [], "fav": [], "follow": [], "tz": "", "place": "", "local": false, "rules": null, "referredBy": ""})
+        json!({"account": u.address, "hist": [], "seen": [], "fav": [], "follow": [], "tz": "", "place": "", "local": false, "private": false, "rules": null, "referredBy": ""})
     );
     assert_eq!(srv.get("/api/me/records", None).await.0, 401);
     let (st, v) = srv.post("/api/me/records/event", t, json!({"id": id(first), "w": 1})).await;
@@ -2640,4 +2640,353 @@ async fn the_phone_app_fetches_its_reminders() {
     assert_eq!((st, v[0]["target"]["package_name"].as_str()), (200, Some("xyz.akhuzanmarket.app")));
     assert_eq!(srv.get("/api/config", None).await.1["app"], true);
     assert_eq!(start().await.get("/.well-known/assetlinks.json", None).await.0, 404);
+}
+
+/// A mail service on this machine: takes every letter but those to `refused@…`, and keeps them
+/// as (to, headers, the text part).
+async fn mock_smtp() -> (String, std::sync::Arc<std::sync::Mutex<Vec<(String, String, String)>>>) {
+    use base64::engine::general_purpose::STANDARD as B64;
+    use base64::Engine;
+    use tokio::io::{AsyncBufReadExt, BufReader};
+    let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let at = format!("smtp://{}", l.local_addr().unwrap());
+    let seen: std::sync::Arc<std::sync::Mutex<Vec<(String, String, String)>>> = Default::default();
+    let kept = seen.clone();
+    tokio::spawn(async move {
+        loop {
+            let (s, _) = l.accept().await.unwrap();
+            let kept = kept.clone();
+            tokio::spawn(async move {
+                let mut s = BufReader::new(s);
+                let (mut to, mut line) = (String::new(), String::new());
+                s.get_mut().write_all(b"220-hello\r\n220 ready\r\n").await.unwrap();
+                loop {
+                    line.clear();
+                    if s.read_line(&mut line).await.unwrap_or(0) == 0 {
+                        return;
+                    }
+                    let said = match line.trim_end() {
+                        l if l.starts_with("EHLO ") => "250-mock\r\n250 AUTH PLAIN",
+                        l if l.starts_with("AUTH PLAIN ") => {
+                            if B64.decode(&l[11..]).unwrap() == b"\0resend\0the-key" {
+                                "235 in"
+                            } else {
+                                "535 no"
+                            }
+                        }
+                        "MAIL FROM:<noreply@market.example>" => "250 ok",
+                        l if l.starts_with("RCPT TO:<refused@") => "550 no such box",
+                        l if l.starts_with("RCPT TO:<") => {
+                            to = l[9..l.len() - 1].to_string();
+                            "250 ok"
+                        }
+                        "RSET" => "250 ok",
+                        "DATA" => {
+                            s.get_mut().write_all(b"354 go\r\n").await.unwrap();
+                            let mut all = String::new();
+                            loop {
+                                line.clear();
+                                s.read_line(&mut line).await.unwrap();
+                                if line == ".\r\n" {
+                                    break;
+                                }
+                                all.push_str(&line);
+                            }
+                            let (head, rest) = all.split_once("\r\n\r\n").unwrap();
+                            let text = rest.split("base64\r\n\r\n").nth(1).unwrap().split("\r\n--").next().unwrap().replace("\r\n", "");
+                            let text = String::from_utf8(B64.decode(text).unwrap()).unwrap();
+                            kept.lock().unwrap().push((to.clone(), head.to_string(), text));
+                            "250 taken"
+                        }
+                        "QUIT" => "221 bye",
+                        other => panic!("unexpected: {other}"),
+                    };
+                    s.get_mut().write_all(format!("{said}\r\n").as_bytes()).await.unwrap();
+                }
+            });
+        }
+    });
+    (at, seen)
+}
+
+#[tokio::test]
+async fn mail_and_the_help_desk() {
+    let (smtp, seen) = mock_smtp().await;
+    let desk_at = address_of(&key(91));
+    let srv = start_with(
+        &format!("[mail]\nsmtp = \"{smtp}\"\nuser = \"resend\"\npassword = \"the-key\"\nfrom = \"noreply@market.example\"\n[support]\naccount = \"{desk_at}\"\nemail = \"support@market.example\"\n"),
+        "http",
+    )
+    .await;
+    let (user, desk) = (srv.sign_in(90).await, srv.sign_in(91).await);
+    assert_eq!(desk.address, desk_at);
+    let (u, d) = (Some(user.token.as_str()), Some(desk.token.as_str()));
+    let (_, v) = srv.get("/api/config", None).await;
+    assert_eq!(v["support"], json!({"chat": true, "email": "support@market.example", "ai": false}));
+    assert_eq!(srv.get("/api/me/notify", u).await.1["email"], json!({"address": null}));
+
+    // Only an address that is one; then a code goes to it, and nothing is on until it is back.
+    for bad in ["", "nobody", "a@b", "a@b.co\r\nRCPT TO:<x@y.co>", "a b@c.co"] {
+        assert_eq!(srv.post("/api/me/email", u, json!({"email": bad, "lang": "zh"})).await.0, 400, "{bad}");
+    }
+    assert_eq!(srv.post("/api/me/email", None, json!({"email": "u@mail.example", "lang": "zh"})).await.0, 401);
+    let (st, v) = srv.post("/api/me/email", u, json!({"email": "refused@mail.example", "lang": "zh"})).await;
+    assert_eq!((st, v["error"]["code"].as_str()), (400, Some("E_FORM")), "said at once, not waited for: {v}");
+    assert!(seen.lock().unwrap().is_empty());
+    let (st, v) = srv.post("/api/me/email", u, json!({"email": " User.Name@mail.example ", "lang": "zh"})).await;
+    assert_eq!(st, 200, "{v}");
+    let (to, head, text) = seen.lock().unwrap().pop().unwrap();
+    assert_eq!(to, "User.Name@mail.example");
+    assert!(head.contains("To: <User.Name@mail.example>") && head.contains("<noreply@market.example>") && !head.contains("List-Unsubscribe"));
+    let code: String = text.lines().find(|l| l.len() == 6 && l.bytes().all(|b| b.is_ascii_digit())).unwrap().into();
+    assert_eq!(srv.get("/api/me/notify", u).await.1["email"], json!({"address": null}));
+    let wrong = if code == "000000" { "111111" } else { "000000" };
+    assert_eq!(srv.post("/api/me/email/confirm", u, json!({"code": wrong})).await.0, 400);
+    assert_eq!(
+        srv.post("/api/me/email/confirm", d, json!({"code": code})).await.0,
+        404,
+        "another account's code"
+    );
+    let (st, v) = srv.post("/api/me/email/confirm", u, json!({"code": code})).await;
+    assert_eq!((st, v), (200, json!({"address": "Us•••@mail.example"})));
+    assert_eq!(srv.post("/api/me/email/confirm", u, json!({"code": code})).await.0, 404, "used once");
+    // The address is in no file in the clear.
+    for f in ["akhuzan-market.db", "akhuzan-market.db-wal"] {
+        let b = std::fs::read(srv.data.join(f)).unwrap_or_default();
+        assert!(!b.windows(12).any(|w| w.eq_ignore_ascii_case(b"mail.example")), "{f}");
+    }
+
+    // The help desk: one conversation for good, about no item, kept out of evidence and offers.
+    assert_eq!(srv.post("/api/support", None, json!({})).await.0, 401);
+    assert_eq!(srv.post("/api/support", d, json!({})).await.0, 403);
+    let id = srv.post("/api/support", u, json!({})).await.1["id"].as_i64().unwrap();
+    assert_eq!(srv.post("/api/support", u, json!({})).await.1["id"], id);
+    assert_eq!(
+        srv.post(&format!("/api/conversations/{id}/messages"), u, json!({"text": "怎样提取余额？"}))
+            .await
+            .0,
+        200
+    );
+    let list = srv.get("/api/conversations", d).await.1;
+    assert_eq!(
+        (&list[0]["support"], &list[0]["role"], &list[0]["agent"]),
+        (&json!(true), &json!("seller"), &Value::Null)
+    );
+    let canary = "PLAINTEXT-CANARY-7733";
+    assert_eq!(srv.post(&format!("/api/conversations/{id}/messages"), d, json!({"text": canary})).await.0, 200);
+    let offer = json!({"values": [], "qty": 1, "price": "1", "place": "", "note": ""});
+    assert_eq!(srv.post(&format!("/api/conversations/{id}/offer"), d, offer).await.0, 403);
+    assert_eq!(srv.get(&format!("/api/conversations/{id}/transcript"), u).await.0, 400);
+
+    // The answer is told by letter: that there is one and where, not what it says.
+    let (to, head, text) = until("the letter", || seen.lock().unwrap().pop()).await;
+    assert_eq!(to, "User.Name@mail.example");
+    assert!(
+        text.contains("有新消息") && text.contains(&format!("{}/messages.html#c={id}", srv.base)) && !text.contains(canary) && !text.contains(&user.address),
+        "{text}"
+    );
+    let one_click = head.split("List-Unsubscribe: <").nth(1).unwrap().split('>').next().unwrap().to_string();
+    assert!(head.contains("List-Unsubscribe-Post: List-Unsubscribe=One-Click"));
+    // Another message within the hour sends no second letter.
+    srv.db().execute("UPDATE notes SET key = 'moved'", []).unwrap();
+    assert_eq!(
+        srv.post(&format!("/api/conversations/{id}/messages"), d, json!({"text": "还有一句"})).await.0,
+        200
+    );
+    until("the note taken", || {
+        let n: i64 = srv
+            .db()
+            .query_row("SELECT COUNT(*) FROM notes WHERE sent_at IS NOT NULL", [], |r| r.get(0))
+            .unwrap();
+        (n == 2).then_some(())
+    })
+    .await;
+    tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+    assert!(seen.lock().unwrap().is_empty());
+
+    // Off from the letter, without signing in: by POST only, as a mail program does it.
+    let path = one_click.strip_prefix(&srv.base).unwrap();
+    assert!(text.contains(path.split_once("t=").unwrap().1));
+    assert_eq!(srv.get(path, None).await.0, 404);
+    assert!(srv.get("/api/me/notify", u).await.1["email"]["address"].is_string());
+    let res = srv.http.post(&one_click).form(&[("List-Unsubscribe", "One-Click")]).send().await.unwrap();
+    assert_eq!(res.status(), 200);
+    assert_eq!(srv.get("/api/me/notify", u).await.1["email"], json!({"address": null}));
+    assert_eq!(srv.post(path, None, json!({})).await.0, 404);
+
+    // Five wrong codes and the right one is taken no more; five codes a day, to one address too.
+    assert_eq!(srv.post("/api/me/email", u, json!({"email": "u@mail.example", "lang": "en"})).await.0, 200);
+    let text = seen.lock().unwrap().pop().unwrap().2;
+    let code: String = text.lines().find(|l| l.len() == 6 && l.bytes().all(|b| b.is_ascii_digit())).unwrap().into();
+    let wrong = if code == "000000" { "111111" } else { "000000" };
+    for _ in 0..5 {
+        assert_eq!(srv.post("/api/me/email/confirm", u, json!({"code": wrong})).await.0, 400);
+    }
+    assert_eq!(srv.post("/api/me/email/confirm", u, json!({"code": code})).await.0, 404);
+    for _ in 0..2 {
+        assert_eq!(srv.post("/api/me/email", u, json!({"email": "u@mail.example", "lang": "en"})).await.0, 200);
+    }
+    assert_eq!(srv.post("/api/me/email", u, json!({"email": "other@mail.example", "lang": "en"})).await.0, 429);
+    for _ in 0..2 {
+        assert_eq!(srv.post("/api/me/email", d, json!({"email": "U@mail.example", "lang": "en"})).await.0, 200);
+    }
+    assert_eq!(
+        srv.post("/api/me/email", d, json!({"email": "u@mail.example", "lang": "en"})).await.0,
+        429,
+        "one address, two accounts"
+    );
+
+    // A site without the two sections has neither.
+    let plain = start().await;
+    let p = plain.sign_in(92).await;
+    assert_eq!(plain.get("/api/me/notify", Some(&p.token)).await.1["email"], Value::Null);
+    assert_eq!(
+        plain.post("/api/me/email", Some(&p.token), json!({"email": "a@b.co", "lang": "en"})).await.0,
+        404
+    );
+    assert_eq!(plain.post("/api/support", Some(&p.token), json!({})).await.0, 404);
+}
+
+/// The model service, played: answers in pieces, as `how` says for the question's last word.
+async fn mock_ai() -> (String, std::sync::Arc<std::sync::Mutex<Vec<Value>>>) {
+    use axum::extract::State;
+    use axum::http::{HeaderMap, StatusCode};
+    use axum::response::IntoResponse;
+    let seen: std::sync::Arc<std::sync::Mutex<Vec<Value>>> = Default::default();
+    async fn messages(
+        State(s): State<std::sync::Arc<std::sync::Mutex<Vec<Value>>>>,
+        h: HeaderMap,
+        axum::Json(b): axum::Json<Value>,
+    ) -> axum::response::Response {
+        let ok = h["x-api-key"] == "sk-test" && h["anthropic-version"] == "2026-10-21";
+        let last = b["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap().to_string();
+        s.lock().unwrap().push(b);
+        if !ok || last.ends_with("坏") {
+            return (StatusCode::BAD_REQUEST, axum::Json(json!({"error": {"type": "x", "message": "SECRET-CAUSE"}}))).into_response();
+        }
+        let ev = |v: Value| format!("event: x\ndata: {v}\n\n");
+        let text = |t: &str| ev(json!({"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": t}}));
+        let mut out = ev(json!({"type": "message_start", "message": {"usage": {"input_tokens": 10, "cache_read_input_tokens": 90, "output_tokens": 1}}}));
+        out += &ev(json!({"type": "content_block_delta", "index": 0, "delta": {"type": "thinking_delta", "thinking": "HIDDEN"}}));
+        out += &text("先安装 ");
+        if last.ends_with("换") {
+            out += &ev(json!({"type": "content_block_start", "index": 1, "content_block": {"type": "fallback"}}));
+        }
+        out += &text("Eravon。");
+        if last.ends_with("断") {
+            return out.into_response();
+        }
+        let why = if last.ends_with("拒") { "refusal" } else { "end_turn" };
+        out += &ev(json!({"type": "message_delta", "delta": {"stop_reason": why}, "usage": {"output_tokens": 7}}));
+        out += &ev(json!({"type": "message_stop"}));
+        out.into_response()
+    }
+    let router = axum::Router::new()
+        .route("/v1/messages", axum::routing::post(messages))
+        .with_state(seen.clone());
+    let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let origin = format!("http://{}", l.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(l, router).await });
+    (origin, seen)
+}
+
+#[tokio::test]
+async fn the_ai_and_the_help_desk_s_page() {
+    let (api, seen) = mock_ai().await;
+    let desk_at = address_of(&key(91));
+    let srv = start_with(
+        &format!("[support]\naccount = \"{desk_at}\"\n[ai]\nkey = \"sk-test\"\nper_day = 9\napi = \"{api}\"\n"),
+        "http",
+    )
+    .await;
+    // The pages the answers are drawn from.
+    let web = srv.data.parent().unwrap().join("web");
+    for l in ["", "es/"] {
+        std::fs::create_dir_all(web.join(l)).unwrap();
+        for p in ["start.html", "seller-start.html", "legal.html"] {
+            std::fs::write(web.join(l).join(p), format!("<main><p>PAGE {l}{p}</p></main>")).unwrap();
+        }
+    }
+    let (user, desk) = (srv.sign_in(93).await, srv.sign_in(91).await);
+    let (u, d) = (Some(user.token.as_str()), Some(desk.token.as_str()));
+    let me = |t: &str| json!({"from": "me", "text": t});
+    let ask = |turns: Value, lang: &str| json!({"lang": lang, "turns": turns});
+    assert_eq!(
+        srv.get("/api/config", None).await.1["support"],
+        json!({"chat": true, "email": null, "ai": true})
+    );
+
+    // Anyone may ask; the answer comes in pieces, the model's thinking not among them.
+    let (st, v) = srv
+        .post(
+            "/api/support/ask",
+            None,
+            ask(json!([me("怎么付款？"), {"from": "ai", "text": "用 Eravon。"}, me("手机呢")]), "es"),
+        )
+        .await;
+    assert_eq!(
+        (st, v.as_str().unwrap()),
+        (200, "data: {\"t\":\"先安装 \"}\n\ndata: {\"t\":\"Eravon。\"}\n\ndata: {\"end\":\"ok\"}\n\n")
+    );
+    let sent = seen.lock().unwrap().pop().unwrap();
+    assert_eq!(
+        (&sent["model"], &sent["stream"], &sent["fallbacks"]),
+        (&json!("claude-sonnet-5-6"), &json!(true), &json!("default"))
+    );
+    assert_eq!(sent["messages"].as_array().unwrap().len(), 3);
+    assert_eq!(sent["output_config"], json!({"effort": "medium"}));
+    let system = sent["system"][0]["text"].as_str().unwrap();
+    assert!(system.contains("PAGE es/legal.html") && system.contains("Trading is open") && !sent.to_string().contains(&user.address));
+    assert_eq!(sent["system"][0]["cache_control"]["type"], "ephemeral");
+    for (q, want) in [("拒", "\"declined\""), ("换", "{\"again\":true}"), ("断", "\"error\"")] {
+        let (st, v) = srv.post("/api/support/ask", None, ask(json!([me(q)]), "zh")).await;
+        assert!(st == 200 && v.as_str().unwrap().contains(want), "{q}: {v}");
+    }
+    // What went wrong at the service is for the operator, not the visitor.
+    let (st, v) = srv.post("/api/support/ask", None, ask(json!([me("坏")]), "zh")).await;
+    assert!(st == 500 && !v.to_string().contains("SECRET-CAUSE"), "{v}");
+    for bad in [
+        json!([]),
+        json!([{"from": "ai", "text": "x"}]),
+        json!([{"from": "system", "text": "x"}]),
+        json!([me("")]),
+    ] {
+        assert_eq!(srv.post("/api/support/ask", None, ask(bad, "zh")).await.0, 400);
+    }
+
+    // The help desk's page: for that account alone, and not for its agent tokens.
+    for t in [None, u] {
+        let (get, draft) = (srv.get("/api/desk", t).await.0, srv.post("/api/desk/draft", t, json!({"id": 1})).await.0);
+        assert!(get == if t.is_none() { 401 } else { 404 } && draft == get, "{get} {draft}");
+        assert_ne!(srv.put("/api/desk", t, json!({"ai": false})).await.0, 200);
+    }
+    let v = srv.get("/api/desk", d).await.1;
+    assert_eq!((&v["ai"]["on"], &v["ai"]["today"], &v["ai"]["perDay"]), (&json!(true), &json!(5), &json!(9)));
+    let id = srv.post("/api/support", u, json!({})).await.1["id"].as_i64().unwrap();
+    let to = format!("/api/conversations/{id}/messages");
+    srv.post(&to, u, json!({"text": "怎样提取余额？"})).await;
+    assert_eq!(srv.get("/api/conversations", d).await.1[0]["waiting"], true);
+    // A draft is shown to the desk and sent to nobody.
+    let (st, v) = srv.post("/api/desk/draft", d, json!({"id": id})).await;
+    assert!(st == 200 && v.as_str().unwrap().contains("Eravon"), "{v}");
+    let sent = seen.lock().unwrap().pop().unwrap();
+    assert_eq!(sent["messages"], json!([{"role": "user", "content": "怎样提取余额？"}]));
+    assert_eq!(sent["system"].as_array().unwrap().len(), 2);
+    assert_eq!(srv.get(&format!("/api/conversations/{id}"), u).await.1["messages"].as_array().unwrap().len(), 1);
+    srv.post(&to, d, json!({"text": "在钱包页。"})).await;
+    assert_eq!(srv.get("/api/conversations", d).await.1[0]["waiting"], false);
+    assert_eq!(srv.post("/api/desk/draft", d, json!({"id": id})).await.0, 400);
+
+    // Switched off by the desk, and it stays off; on again; the day's number is the ceiling.
+    assert_eq!(srv.put("/api/desk", d, json!({"ai": false})).await.1["ai"]["on"], false);
+    assert_eq!(srv.get("/api/config", None).await.1["support"]["ai"], false);
+    assert_eq!(srv.post("/api/support/ask", None, ask(json!([me("在吗")]), "zh")).await.0, 404);
+    let kept: String = srv.db().query_row("SELECT value FROM settings WHERE key = 'ai'", [], |r| r.get(0)).unwrap();
+    assert_eq!(kept, "off");
+    srv.put("/api/desk", d, json!({"ai": true})).await;
+    srv.db().execute("UPDATE ai_days SET asked = 9", []).unwrap();
+    assert_eq!(srv.post("/api/support/ask", None, ask(json!([me("在吗")]), "zh")).await.0, 429);
+    // Nothing asked of the AI is in the database.
+    let b = std::fs::read(srv.data.join("akhuzan-market.db")).unwrap();
+    assert!(!b.windows(12).any(|w| w == "手机呢呢".as_bytes()) && !b.windows(9).any(|w| w == "手机呢".as_bytes()));
 }

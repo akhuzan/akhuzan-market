@@ -71,6 +71,7 @@ proof waybill invoice serial
 - `source-price`：那个平台上的标价，单位元，可无，须有 `source`；几条链接时是合计。至多九位整数、至多两位小数，不补零。
 - `proof`：卖家承诺随货交付的凭证，可无，须有 `source`（运费单除外，见下）。空格分开、不重复，取自 `waybill`（运单号）、`invoice`（发票）、`serial`（序列号）、`record`（留证记录）。目录里按这个次序列出。
 - `quote`：报价标记，可无，值是一次代购请求的编号（16 至 32 位，只含 `a-z0-9`）。带它的上架记录是答复某位买家的一条报价：不进公开目录，不排审核，从那次请求的会话里付款（第五节、第六节）。
+- `ruling`：判决书怎么公布，可无。`digest` 是只公布哈希摘要，买卖双方开案即为同意；`ask` 是买家在裁决前提出的，只公布哈希摘要，卖家同意（5.5.1）。
 - `ship-to`：寄往海外，可无，须有 `quote`。值是 ISO 3166-1 两位大写字母，不是 `CN`。下面几行只能跟着它写：
   - `stage`：报价管哪一段，可无，缺省 `all`。`all` 一口价，货款连国际运费，须有 `source` 与 `freight`。`goods` 货款单，在海外签收后放款，国际运费在合箱称重后另付：须有 `source`、`rate`、`rate-until` 与 `storage`，不写 `freight`、`weight`、`duty`、`parcel`。`freight` 运费单，一个包裹（5.13）的国际运费，价格就是运费：须有 `weight` 与 `parcel`，不写 `source`、`freight` 与运价各行，`proof` 照写（通常是国际运单号）。
   - `freight`：一口价里含的国际运费，单位元，写法同 `source-price`。
@@ -323,6 +324,14 @@ back:<回跳地址原文字节的 SHA-256，小写十六进制>
 
 **翻译。** 会话里对方写的、看不出是自己语言的消息下有「翻译」键，用浏览器自带的翻译（`Translator`、`LanguageDetector`，电脑版 Chrome 与 Edge 有），在这台设备上译，文字不发给任何人；点一次，这个会话里对方的消息都译，之后来的也译，「只看原文」收回。原文永远在，译文写明是机器翻译。没有这项功能的浏览器（手机）上，这枚键打开那条消息的全文供复制。能译的一方回复时可以附上对方语言的译文（默认开着，发出前看得到）：消息写成原文、空一行、一行 `[machine translation: <语言>]`、译文，对方打开时先看到译文，原文在下；它是消息的一部分，照样算进 2000 字，也照样导出为证据。
 
+**客服。** 运营方在配置里给出一个本站账号（`[support] account`）与一个邮箱（`email`），两样都可以不给；`GET /api/config` 的 `support` 是 `{chat, email}`。`support.html` 列出这两条路，页脚与「我的」都通到那里。`POST /api/support` 交回登录账号与客服账号的会话 `{id}`，一个账号只有一个；会话里 `support` 为 `true`，买家那边对方一律写作「客服」。行会同时是判官，所以客服只答使用问题：这种会话不能发报价，也不能导出为证据，页面写明争议中的案情请在 Eravon 的案内消息里说。
+
+**小窗。** 有客服或 AI 的站，每页右下角有一枚圆键（消息页、登录与付款的返回页、后台除外），点开先选「问 AI」还是「问客服」，不替用户选，也不在客服会话里自动插入 AI 的回答。
+
+**问 AI。** 配置了模型（`[ai]`）并且后台没有关掉时才有，不要登录。`POST /api/support/ask` `{lang, turns:[{from:"me"|"ai", text}…]}`，最后一条是这次的问题，至多带二十条前文；答复是 `text/event-stream`，一条一条 `data:`：`{t}` 是接着写的文字，`{again:true}` 是前面写的作废、从头来，`{end}` 是 `ok`、`cut`（没写完）、`declined`（不答）或 `error`。模型读的只有本站该语言的上手页、常见问题与条款，没有工具，看不到账号与订单；不评判争议、不预测裁决、不索要密码与助记词。服务器不存问与答，只按天记次数与用量；一位访客一分钟至多十二次、一天四十次，全站一天的次数由 `per_day` 定。对话留在浏览器的那个标签页里，用户可以「转给客服」：文字放进客服会话的输入框，由他看过再发。
+
+**后台（`desk.html`）。** 只给 `[support] account` 那个账号的登录会话，代理令牌不行；别的账号问 `/api/desk` 答 `404`，页面写「未找到该页面」。列出所有问客服的会话（`GET /api/conversations` 里 `support` 为 `true` 的，`waiting` 是对方说了最后一句），逐条回复；`GET /api/desk` 交回 `{ai:{model, on, today, perDay, input, output} | null, email}`，`PUT /api/desk` `{ai}` 开关「问 AI」；`POST /api/desk/draft` `{id}` 让 AI 按这段会话拟一份回复，答复的形与问 AI 相同，只进输入框，不会自己发出。客服账号建的代理令牌接上 MCP（5.7）之后，`list_conversations`、`read_conversation`、`send_message` 就能读咨询、发回复。
+
 ### 5.4 代购声明与停用名单
 
 **代购声明。** 账号可以声明自己替买家在别的平台代买：`platforms`（接哪些平台的链接，取自第二节的平台表，至少一个）、`fee`（加价的数字：`{bps, min}`，标价的万分比 0 至 10000 与每单至少多少元；可空）与 `rule`（加价的补充说明，至多 60 字），两样至少写一样；价格由代购自己定，本站不设标准加价、`proofs`（交付哪些凭证，取自 `waybill`、`invoice`、`serial`、`record`）、`home`（做不做国内代购，即收货地在境内的订单，缺省 `true`）、`ship`（做跨境代购时写，不做为 `null`；`home` 为 `false` 时须有它，两样至少做一样：`to` 可寄往的国家或地区，ISO 3166-1 两位大写、不含 `CN`、1 至 250 个、按字母排；`channels` 渠道，取自 `post`（邮政小包与 EMS）、`express`（国际快递）、`line`（专线与集运），至少一个；`forwarder` 合作的转运公司或集运仓，至多 40 字，可空；`merge` 能否把几单合成一箱；`storage` 免费仓储天数，0 至 365）。`cap`（每单金额上限，可不写或为 `null`：这一单商品在平台上的标价合计至多多少，人民币元，1 至 9,999,999 的整数，不含加价与运费；它是代购自己公布的接单范围，买家照它选人，本站不拿它拦报价）。验货照片经开案后的案内消息交给买家，本站不另设一项。声明经运营方审核通过才出现在代购名单里；审核按声明的内容定键（SHA-256(`akhuzan.market.agent/1`、账号、平台、凭证、加价说明，换行分开；有 `ship` 时再加一行它的 JSON，只做跨境时再加一行 `abroad only`，有 `cap` 时再加一行 `cap <元>`)），改了内容就重新待审，内容没变则沿用原结论。`fee` 不在键里：它只有数字，改了立即生效。命令行：`akhuzan-market agent list|pass|reject`。
@@ -357,11 +366,25 @@ back:<回跳地址原文字节的 SHA-256，小写十六进制>
 
 **不接。** 代购可以不接一条请求：`POST /api/requests/<ref>/decline` `{note}`（原因，至多 200 字，可空，代理令牌可用），一次请求只能不接一次。它作为一条消息留在会话里，读出来是 `declined:{ref, note}`；会话最后一条是它时，会话列表里带 `declined:true`。会话照旧可以继续，之后仍可以为它报价。导出的会话记录里写作 `[declined <ref>] <原因>`。
 
-**报价。** 代购为这位买家发一条上架记录，标记块带 `quote <编号>`、`limit 1`、`source` 与承诺的 `proof`（第二节）；寄往海外的另带 `ship-to` 与 `stage` 等行；几件商品要合箱的，一件一张货款单，入库合箱后再发一张运费单（5.13）。`GET /api/quotes?ref=<编号>`（几个编号用逗号分开，至多 40 个）读到链头，交回 `{now, quotes:[…]}`：标记块带这个编号、并且写的账号正是这次请求所发给的那位代购的各条上架记录，每条带 listings 的各项以及 `seller, tx, block, settling, price, amount, deliveryWindow, confirmWindow, expiry, fund, payLink, paid`。`paid` 为真：买家已付款、回执已在卖家那里、还没开案，这时 `payLink` 为 `null`；撤单或退回之后又可付款。别的卖家钥带着同一个编号发的不算。`order` 是在这条报价下已经开案的订单（退款结案的不算），没有为 `null`；`payLink` 在还没有这样的订单、这条记录在售、格式有效、未被驳回、卖家未被停用时给出，否则为 `null`。运费单另带 `parcelOrders`（箱里几张货款单）与 `agreed`：`{price, rate, expired}`，箱里各货款单写的运价按这个计费重量算出的运费，几张不同时取最高的；`expired` 是运费单发布时有运价已过期。编号只有买家与这位代购知道，接口不另验登录；它读到的本来就是链上公开的内容。带 `ETag`。
+**报价。** 代购为这位买家发一条上架记录，标记块带 `quote <编号>`、`limit 1`、`source` 与承诺的 `proof`（第二节）；寄往海外的另带 `ship-to` 与 `stage` 等行；几件商品要合箱的，一件一张货款单，入库合箱后再发一张运费单（5.13）。`GET /api/quotes?ref=<编号>`（几个编号用逗号分开，至多 40 个）读到链头，交回 `{now, quotes:[…]}`：标记块带这个编号、并且写的账号正是这次请求所发给的那位代购的各条上架记录，每条带 listings 的各项以及 `seller, tx, block, settling, price, amount, deliveryWindow, confirmWindow, expiry, fund, payLink, paid`。`paid` 为真：买家已付款、回执已在卖家那里、还没开案，这时 `payLink` 为 `null`；撤单或退回之后又可付款。别的卖家钥带着同一个编号发的不算：报价的卖家钥须是这位代购的账号绑定过的，还没绑定的只有代购自己看得到，带 `unlinked: true`。`order` 是在这条报价下已经开案的订单（退款结案的不算），没有为 `null`；`payLink` 在还没有这样的订单、这条记录在售、格式有效、未被驳回、卖家未被停用时给出，否则为 `null`。运费单另带 `parcelOrders`（箱里几张货款单）与 `agreed`：`{price, rate, expired}`，箱里各货款单写的运价按这个计费重量算出的运费，几张不同时取最高的；`expired` 是运费单发布时有运价已过期。编号只有买家与这位代购知道，公开的报价不另验登录，读到的本来就是链上公开的内容；隐私报价见 §5.5.1。带 `ETag`。
 
 报价在会话里按上链时间与消息排在一起。买家看到报价卡（平台标价与 USDC 报价并排、其余链接、凭证、寄往、国际运费、放款时点、运价与有效期、免费仓储、计费重量、与约定运价是否一致、关税由谁付、期限、网络），从卡上付款；订单与普通订单一样进 `/api/orders`，带 `quote: true`。报价不进公开目录、不排审核（第六节）；该不该受理由判官在接案时定。
 
 **单独报价。** 买家就一件商品来问，卖家可以在这个会话里给一个只对这位买家的价：`POST /api/conversations/<id>/offer` `{values, qty, price, place, note}`，`values` 是选定的规格，`price` 是全部件数连运费的总价（USDC），`place` 是收货地（数字商品为空）。只有店铺一方可以发，一天至多 200 份。服务器像代购请求一样给它一个编号，交回 `{ref}`，会话里留下一张卡（`request` 的 `kind` 为 `offer`）。卖家随后发布的那条上架记录带 `quote <编号>`、另取商品号、限一单：不进目录、不排审核，买家在会话里读到并付款，走的是代购报价的同一条路（`GET /api/quotes`）。它不计入代购的回复时间，也不出现在 `GET /api/requests` 里。
+
+### 5.5.1 隐私
+
+买家在请求里带 `private: {goods, ruling}`（两项都可无，默认都不要）；`goods` 为真时 `ruling` 随之为真。两边在会话里都看得到。账号记录的 `private`（§5.12）为真时，请求页与商品页的这两项默认勾上。
+
+**商品信息不公开**（`goods`）。这样的报价：条款只带 `goodsHash`，不带 `goods_md`；公开条款（标题写作【约定条款】）与代购的补充说明写进商品说明，排在标记块前面；交付说明在 Eravon 写的期限一行之后只有固定的隐私条款，一字不差（`src/originals.rs` 的 `CLAUSES`，中英文各一份；用过的写法留在表里）。只凭链上内容就认得出：没有正文、交付说明以隐私条款结尾、收款代币与行会照第三节的即为一条隐私报价，按上架记录跟随它的订单，商品号记作 `h` 加条款哈希的头 12 位。它不进目录、不排审核，也不影响目录里的任何一项，所以从链上重新推导（§十 核对）不需要原件。
+
+原件是 `名称 + 两个换行 + 说明` 的 UTF-8 字节，与 Eravon 计算 `goodsHash` 所用的相同。代购的上架页在给出商品包之前先交上原件：`POST /api/me/originals` `{goods: [原件…]}`，交回 `{sha256: […]}`。服务器核对：标记块有效，写的账号是交的人，`quote` 指的请求发给了这位代购并且要了 `goods`。原件加密存放，钥匙由服务器的密钥导出，服务器可以解开。`GET /api/me/originals` 交回账号作为买家或代购的各份原件。
+
+`GET /api/quotes` 与 `GET /api/postings` 带登录身份时，隐私报价只给这两方，带 `original`、`goodsSha` 与各项内容；别人问到的答复里没有它。公开的答复（`/api/orders`、`/api/seller/<钥>/listings`、`rulings.json`）里它写作 `hidden: true`，商品、来源、账号与编号都空着。买家的网页自己计算原件与交付说明的哈希：与链上的 `goodsSha` 不同时不给付款键；付款前列出两个摘要，供买家与 Eravon 显示的对照。商品包导入后改动过的，哈希与任何原件都对不上，买家看不到，代购的发布核对会写明。
+
+**判决书只公布哈希摘要**（`ruling`）。标记块的 `ruling digest` 表示双方在条款里已同意；`ruling ask` 表示卖家同意由买家决定，买家在裁决前用 `PUT /api/digest/<链号>/<订单>` 提出、`DELETE` 撤回，账号须已证明这张订单的买家地址是自己的（第七节的同一条规矩）。公开条款里各有一行。订单的 `digest` 是 `digest`、`ask` 或 `null`，`digestAsked` 是买家是否提出。隐私报价的条款本身就写明 `digest`。
+
+**判官。** `[judge] account` 是一个站内账号，与客服账号分开；只有它登录后打得开 `/judge.html` 与 `GET /api/judge`（代理令牌不行，别人得到 404）。那里列出提过争议、并且商品信息或判决书不公开的订单，隐私订单附原件。争议之前判官看不到。
 
 ### 5.6 通知
 
@@ -369,14 +392,15 @@ back:<回跳地址原文字节的 SHA-256，小写十六进制>
 
 - **浏览器推送（Web Push）。** 浏览器向它自己的推送服务订阅（`applicationServerKey` 是服务器的推送公钥），把订阅的地址与两把钥交给服务器：`POST /api/me/push` `{endpoint, p256dh, auth, lang}`，`DELETE /api/me/push` `{endpoint}` 取消。服务器按 RFC 8291 把通知加密给这个订阅，按 RFC 8292（VAPID）给请求签名，推送服务转交时读不到内容。`endpoint` 只收几家浏览器的推送服务（Chrome 与 Edge 的 FCM、Firefox、Safari、Windows），别的地址一律拒收：它是服务器要去发请求的地址。每个账号至多 5 个订阅，多了挤掉最早的；推送服务答复订阅已失效（404、410）时，服务器删掉它。服务器的推送钥由 `secret` 派生，不另存。
 - **Telegram。** 运营方在配置里给出自己的机器人（`[telegram]`）后才有。`POST /api/me/telegram` `{lang}` 交回一条一次性的链接 `https://t.me/<机器人>?start=<32 位十六进制>`，十分钟内有效；账号在 Telegram 里打开它、点「开始」，机器人收到 `/start <码>`，把那个聊天与账号绑在一起并答复。`DELETE /api/me/telegram` 或在聊天里发 `/stop` 解除。一个账号一个聊天，一个聊天一个账号；只认私聊。
+- **邮箱。** 运营方配置了发信服务（`[mail]`，SMTP，自始至终走 TLS）后才有。`POST /api/me/email` `{email, lang}` 往这个邮箱发一个六位验证码，发信服务收下才答 `{sent, expiresAt}`，不收这个地址的当场答 `E_FORM`；`POST /api/me/email/confirm` `{code}` 填对了才绑定，交回 `{address}`（只露头两个字）。验证码十分钟内有效，填错五次作废；一个账号、一个邮箱每天各至多五个。`DELETE /api/me/email` 解除绑定。邮箱加密存放，只用来发通知，不能登录，也不能找回账号。每封通知信末尾有一条关闭链接（`mail-off.html#t=<钥>`），信头带 RFC 8058 的一键退订；两样都只是 `POST /api/mail/off?t=<钥>`，不用登录，关闭即删去邮箱，预先打开链接的程序碰不到它。同一个会话的消息一小时至多一封，一个账号一天至多三十封；全站一天的封数由 `per_day` 定，留五分之一给验证码。
 
-`GET /api/me/notify` 交回 `{kinds, off, push:{key, devices}, telegram:{bot, linked} | null}`；`PUT /api/me/notify` `{off:[…]}` 关掉其中几样，`kinds` 是可以单独关的：`shop-new`（关注的店铺上新）、`price-drop`（收藏的商品降价）、`restock`（收藏的商品补货）、`expiring`（自己的商品即将到期）；`POST /api/me/notify/test` 给自己发一条测试通知（三十秒一条）。
+`GET /api/me/notify` 交回 `{kinds, off, push:{key, devices}, telegram:{bot, linked} | null, email:{address | null} | null}`；`PUT /api/me/notify` `{off:[…]}` 关掉其中几样，`kinds` 是可以单独关的：`shop-new`（关注的店铺上新）、`price-drop`（收藏的商品降价）、`restock`（收藏的商品补货）、`expiring`（自己的商品即将到期）；`POST /api/me/notify/test` 给自己发一条测试通知（三十秒一条）。
 
 通知只有一句话与要打开的页面，**不带消息内容、金额与地址**：浏览器推送的明文是 `{title, body, url, tag}`，Telegram 的是那句话加页面地址。语言照开启时页面的语言。
 
 每件事只通知一次。发现事件的地方（发消息的接口、读链的一趟、运营方的命令行）往 `notes` 表写一行，键是事件本身（如 `q:<链号>:<条款哈希>`），同一个键写不进第二行；服务器里一个循环每两秒把没发的发出去，一行只试一次。消息的通知每个会话每分钟至多一条。链上来的事件（报价、订单、审核结果）在所在的块沉下去之后才通知，并且只通知账号开启通知之后发生的：之前的是它的历史。账号一个渠道都没开时不写行。
 
-账号删除时，订阅、绑定与未发的通知一并删去。
+账号删除时，订阅、绑定、邮箱与未发的通知一并删去。
 
 ### 5.6.1 安卓应用
 
@@ -417,7 +441,7 @@ back:<回跳地址原文字节的 SHA-256，小写十六进制>
 - `【公开条款】`（英文 `[Public terms]`）：由服务器照这条上架记录的标记块与账号公开声明的内容写成，一行一项 `名称：内容`，只写与这一条有关的，没有的不写。依次是：`寄送`（发货地、寄往哪里、运费）、`进口关税`、`代购加价`、`放款与仓储`、`约定运价`、`时效`、`合作转运`、`禁寄物品`（只列目的国的与各国通用的）、`交付凭证`、`无理由退货`、`商品与描述不符`、`免寄回`、`退货地址`、`其他条款`。代购的几项只写在代购报价里；数字商品只有店铺自己写的 `其他条款`。
 - `【补充说明】`（英文 `[Additional notes]`）：卖家另写的，没有就不写这一节。
 
-`POST /api/me/public-terms` `{goods:[…], lang:"zh"|"en", shop?}` → `{head, own, texts}`：`goods` 每项是商品说明的第一行加标记块（至多 64 项），`texts` 是各自的公开条款；`shop` 是还没保存的店铺条款，用来预览。上架、代购报价、单独报价与 MCP 的 `make_listing_block` 用的都是这一处（`src/pledge.rs`）。声明之后再改，只对之后发布的生效：有约束力的是链上的那一段。买家在商品页与报价卡上看到的，就是链上的原文（报价的 `delivery`）。
+`POST /api/me/public-terms` `{goods:[…], lang:"zh"|"en", shop?, private?}` → `{head, own, texts}`（`private` 时标题是【约定条款】，另带 `clause`，见 5.5.1）：`goods` 每项是商品说明的第一行加标记块（至多 64 项），`texts` 是各自的公开条款；`shop` 是还没保存的店铺条款，用来预览。上架、代购报价、单独报价与 MCP 的 `make_listing_block` 用的都是这一处（`src/pledge.rs`）。声明之后再改，只对之后发布的生效：有约束力的是链上的那一段。买家在商品页与报价卡上看到的，就是链上的原文（报价的 `delivery`）。
 
 **三份全文与它们的摘要。** 每条上架记录有三份文字，摘要都是对整份原文的 UTF-8 字节算的 SHA-256：
 
@@ -663,7 +687,7 @@ JSON 进出。出错：HTTP 状态码加 `{"error":{"code":"E_…","message":"�
 | 方法与路径 | 登录 | 说明 |
 |---|---|---|
 | `GET /api/health` | | `{ok, version, chains:{<链号>:{head, latest, behind, tip}}}`；`head` 是已沉下去并入库的块，`tip` 是链头层读到的最新块（关着或尚未读到时为 `null`） |
-| `GET /api/config` | | `{siteOrigin, sample, trading, buyerProofs, eravonLogin, eravonOpen, eravonUpdate, app, previewUrl, transcriptSigner, rpc:{<链号>:[网址…]}}`；`rpc` 是供浏览器直接读链的公共节点；`transcriptSigner` 是会话记录的签名地址（§5.3）；`trading` 为 `false` 时本站是预览版（见下）；`buyerProofs` 为 `true` 时可以在 Eravon 中证明买家地址（第七节）；`eravonLogin` 为 `true` 时可以用 Eravon 登录（§5.1）|
+| `GET /api/config` | | `{siteOrigin, sample, trading, buyerProofs, eravonLogin, eravonOpen, eravonUpdate, app, previewUrl, transcriptSigner, support:{chat, email, ai}, rpc:{<链号>:[网址…]}}`；`rpc` 是供浏览器直接读链的公共节点；`transcriptSigner` 是会话记录的签名地址（§5.3）；`trading` 为 `false` 时本站是预览版（见下）；`buyerProofs` 为 `true` 时可以在 Eravon 中证明买家地址（第七节）；`eravonLogin` 为 `true` 时可以用 Eravon 登录（§5.1）|
 | `GET /api/chains/live` | | 各链此刻的读数：各步的费用、出块间隔（5.11）|
 | `POST /api/rank` `{ids?, mode?, query?, lang?}` | 可带 | `{now, day, ids}`：商品的次序（5.12，`spec/rank.md`）|
 | `POST /api/rank/similar` `{id, ids?, n?, lang?}` | 可带 | `{now, day, ids}`：相似商品 |
@@ -691,6 +715,9 @@ JSON 进出。出错：HTTP 状态码加 `{"error":{"code":"E_…","message":"�
 | `GET /api/me/items/<商品 id>` | 是 | 自己一件商品的全部原内容（5.8）；不是自己的 `E_NOT_FOUND` |
 | `PUT /api/me/terms` `{terms}` | 是 | 店铺条款（5.8）；交回账号 |
 | `POST /api/me/public-terms` `{goods, lang, shop?}` | 是 | 几条上架记录各自的公开条款（5.8）；代理令牌可用 |
+| `POST /api/me/originals` `{goods}`、`GET /api/me/originals` | 是 | 隐私报价的原件：代购交上，两方取回（5.5.1）；代理令牌可用 |
+| `PUT /api/digest/<链号>/<订单>`、`DELETE` 同址 | 是 | 买家要求判决书只公布哈希摘要，或撤回；代理令牌可用 |
+| `GET /api/judge` | 只有判官账号 | 争议中与结案的隐私订单，附原件 |
 | `PUT /api/me/notify` `{off}` | 是 | 关掉哪几样提醒（5.6） |
 | `POST /api/conversations/<id>/offer` `{values, qty, price, place, note}` | 是 | 店铺在咨询里单独报价（5.5）；交回 `{ref}` |
 | `PUT /api/me/stock` `{item, option?, left}` | 是 | 设一件商品的剩余件数（5.8）；不是这件商品卖家钥互认的账号 `E_FORBIDDEN` |
@@ -698,6 +725,11 @@ JSON 进出。出错：HTTP 状态码加 `{"error":{"code":"E_…","message":"�
 | `GET /api/me/notify`、`POST /api/me/notify/test` | 是 | 通知的状态；给自己发一条测试通知（5.6） |
 | `POST /api/me/push` `{endpoint, p256dh, auth, lang}`、`DELETE /api/me/push` `{endpoint}` | 是 | 登记、取消一个浏览器推送订阅 |
 | `POST /api/me/telegram` `{lang}`、`DELETE /api/me/telegram` | 是 | 取一条绑定链接；解除绑定 |
+| `POST /api/me/email` `{email, lang}`、`POST /api/me/email/confirm` `{code}`、`DELETE /api/me/email` | 是 | 发验证码；绑定；解除绑定（5.6） |
+| `POST /api/mail/off?t=<钥>` | | 从通知信里关闭邮箱通知 `{off:true}`；钥不认得答 `E_NOT_FOUND` |
+| `POST /api/support` | 是 | 与客服的会话 `{id}`（5.3） |
+| `POST /api/support/ask` `{lang, turns}` | | 问 AI，边写边答（5.3） |
+| `GET /api/desk`、`PUT /api/desk` `{ai}`、`POST /api/desk/draft` `{id}` | 是 | 客服后台，只给客服账号（5.3） |
 | `DELETE /api/me` | 是 | 删除账号：资料、头像与全部会话令牌即刻删除；已发出的咨询消息保留给对方（对方看到的是地址）。`{ok:true}` |
 | `GET /api/accounts/<地址>` | | 公开资料 `{address, nickname, bio, city, avatar}`；没有账号时 404 |
 | `POST /api/images`（JPEG 字节） | 是 | `{sha256, w, h, bytes, url, variants:{"480":…, "960":…}}`；已有同样字节时照旧交回 |

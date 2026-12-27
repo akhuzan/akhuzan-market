@@ -43,6 +43,8 @@ const DECLINE_MAX: usize = 200;
 /// Opens a conversation's `item` when it is with a buying agent and about no catalog item: the
 /// agent's account follows. A buyer and an agent have one, with all their requests in it.
 const AGENT_ITEM: &str = "agent:";
+/// The same for one with the market's help desk: the account that answers there follows.
+const SUPPORT_ITEM: &str = "support:";
 /// Requests one account may send in 24 hours, one to each agent counted.
 pub const DAILY_REQUESTS: i64 = 30;
 
@@ -77,6 +79,12 @@ pub(crate) fn request_text(text: &str) -> Option<&str> {
     text.strip_prefix(REQUEST_MARK)
 }
 
+/// The two accounts of a request: who sent it and the agent it went to.
+pub(crate) fn request_sides(c: &Connection, number: &str) -> rusqlite::Result<Option<(String, String)>> {
+    c.query_row("SELECT buyer, agent FROM requests WHERE number = ?", [number], |r| Ok((r.get(0)?, r.get(1)?)))
+        .optional()
+}
+
 /// The buying agent's account a request with this number went to.
 pub fn request_agent(c: &Connection, number: &str) -> rusqlite::Result<Option<String>> {
     c.query_row("SELECT agent FROM requests WHERE number = ?", [number], |r| r.get(0)).optional()
@@ -85,6 +93,7 @@ pub fn request_agent(c: &Connection, number: &str) -> rusqlite::Result<Option<St
 pub fn routes() -> Router<Arc<App>> {
     Router::new()
         .route("/conversations", get(list).post(open))
+        .route("/support", post(support))
         .route("/requests", get(requests).post(request))
         .route("/requests/{number}/decline", post(decline))
         .route("/conversations/{id}", get(read))
@@ -105,6 +114,10 @@ impl Conversation {
     /// The buying agent it is with, when it is about buying requests.
     pub(crate) fn agent(&self) -> Option<&str> {
         self.item.strip_prefix(AGENT_ITEM)
+    }
+    /// Whether it is with the market's help desk.
+    pub(crate) fn support(&self) -> bool {
+        self.item.starts_with(SUPPORT_ITEM)
     }
     fn role(&self, me: &str) -> &'static str {
         if self.buyer == me {
@@ -235,6 +248,50 @@ async fn open(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): Js
     Ok(Json(json!({"id": id})))
 }
 
+/// The last of what was said in a conversation with the help desk `me` is: (by the desk, text).
+pub(crate) fn support_talk(app: &App, c: &Connection, id: i64, me: &str, last: usize) -> ApiResult<Vec<(bool, String)>> {
+    let conv = load_for(c, id, me)?;
+    if !conv.support() || conv.seller != me {
+        return Err(ApiError::not_found("no such conversation"));
+    }
+    let mut st = c.prepare("SELECT sender, created_at, nonce, body FROM messages WHERE conversation = ? ORDER BY id DESC LIMIT ?")?;
+    type Row = (String, i64, Vec<u8>, Vec<u8>);
+    let rows: Vec<Row> = st
+        .query_map(params![id, last as i64], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
+        .collect::<rusqlite::Result<_>>()?;
+    rows.into_iter()
+        .rev()
+        .map(|(sender, at, nonce, body)| Ok((sender == me, app.cipher.open(id, &sender_bytes(&sender)?, at, &nonce, &body)?)))
+        .collect()
+}
+
+/// The account's conversation with the help desk, opened by the first question: one for good.
+async fn support(State(app): State<Arc<App>>, Actor(auth): Actor) -> ApiResult<Json<Value>> {
+    let Some(desk) = app.cfg.support.account.clone() else {
+        return Err(ApiError::not_found("this site has no help desk to message"));
+    };
+    let me = auth.address;
+    if desk == me {
+        return Err(ApiError::forbidden("this account is the help desk"));
+    }
+    let id = app
+        .store
+        .write(move |c| {
+            let (item, now) = (format!("{SUPPORT_ITEM}{desk}"), db::now());
+            c.execute(
+                "INSERT OR IGNORE INTO conversations (item, buyer, seller, created_at, last_at) VALUES (?,?,?,?,?)",
+                params![item, me, desk, now, now],
+            )?;
+            Ok::<_, ApiError>(
+                c.query_row("SELECT id FROM conversations WHERE item = ? AND buyer = ?", params![item, me], |r| {
+                    r.get::<_, i64>(0)
+                })?,
+            )
+        })
+        .await?;
+    Ok(Json(json!({"id": id})))
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RequestReq {
@@ -252,6 +309,20 @@ struct RequestReq {
     /// The language of the page the request was written on, for the agent to answer in.
     #[serde(default)]
     lang: Option<String>,
+    #[serde(default)]
+    private: PrivateReq,
+}
+
+/// What the buyer wants kept from the public (spec §5.5.1).
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PrivateReq {
+    /// The goods text off the chain, its hash only.
+    #[serde(default)]
+    goods: bool,
+    /// Of a judgment, the hash only. A private goods text brings it along.
+    #[serde(default)]
+    ruling: bool,
 }
 
 /// One thing asked for: a link alone, or with the variant in the buyer's own words, how many,
@@ -368,6 +439,9 @@ async fn request(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req):
     let me = auth.address;
     let a = app.clone();
     let mut body = json!({"links": links, "country": country, "spec": spec, "city": city, "note": note});
+    if req.private.goods || req.private.ruling {
+        body["private"] = json!({"goods": req.private.goods, "ruling": true});
+    }
     if let Some(l) = req.lang.as_deref() {
         body["lang"] = json!(crate::consts::lang_of(l).ok_or_else(|| ApiError::form(crate::notify::LANG_FORM))?);
     }
@@ -491,7 +565,7 @@ async fn offer(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): Path<S
     app.store
         .write(move |c| {
             let conv = load_for(c, id, &me)?;
-            if conv.role(&me) != "seller" || conv.agent().is_some() {
+            if conv.role(&me) != "seller" || conv.agent().is_some() || conv.support() {
                 return Err(ApiError::forbidden("only the shop makes an offer in a conversation about its item"));
             }
             let now = db::now();
@@ -638,6 +712,8 @@ async fn list(State(app): State<Arc<App>>, Actor(auth): Actor) -> ApiResult<Json
                 let quoted = quoted_at.get(&conv.id).copied().filter(|at| *at >= last_at);
                 let last_at = quoted.unwrap_or(last_at);
                 let mut declined = false;
+                // Whose turn it is: the other side spoke last.
+                let waiting = last.as_ref().is_some_and(|l| l.0 != me);
                 let last_text = match last {
                     Some((sender, at, nonce, body)) => {
                         let text = a.cipher.open(conv.id, &sender_bytes(&sender)?, at, &nonce, &body)?;
@@ -655,6 +731,7 @@ async fn list(State(app): State<Arc<App>>, Actor(auth): Actor) -> ApiResult<Json
                     "id": conv.id,
                     "item": conv.item,
                     "agent": conv.agent(),
+                    "support": conv.support(),
                     "declined": declined && quoted.is_none(),
                     "quoted": quoted.is_some(),
                     "itemTitle": title,
@@ -663,6 +740,7 @@ async fn list(State(app): State<Arc<App>>, Actor(auth): Actor) -> ApiResult<Json
                     "role": conv.role(&me),
                     "lastAt": iso(last_at),
                     "lastText": last_text,
+                    "waiting": waiting,
                     "unread": unread,
                 }));
             }
@@ -729,6 +807,7 @@ async fn read(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): Path<St
                 "id": conv.id,
                 "item": conv.item,
                 "agent": conv.agent(),
+                "support": conv.support(),
                 "peer": peer_json(c, conv.peer(&m), conv.role(&m) == "seller")?,
                 "role": conv.role(&m),
                 "messages": messages,
