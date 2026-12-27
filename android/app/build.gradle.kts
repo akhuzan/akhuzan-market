@@ -32,8 +32,9 @@ android {
         applicationId = "xyz.akhuzanmarket.app"
         minSdk = 30
         targetSdk = 35
-        versionCode = version.getProperty("code").toInt()
-        versionName = version.getProperty("name")
+        // 验收更新时编一个更新的：-Pcode=2 -Pname=0.1.1
+        versionCode = (findProperty("code") as String? ?: version.getProperty("code")).toInt()
+        versionName = findProperty("name") as String? ?: version.getProperty("name")
         resourceConfigurations += listOf("zh", "en", "es", "ar", "fr", "in")
     }
 

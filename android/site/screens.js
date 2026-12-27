@@ -132,7 +132,7 @@
   if (PAGE === 'about') {
     const B = T.about, K = A.pl.APK, host = $('#about'), sell = N.role() === 'seller', group = (t, ...rows) => el('section', { class: 'mgroup' }, el('h2', {}, t), el('div', { class: 'mlist' }, rows));
     const ver = el('span', { class: 'v' }), up = el('button', { type: 'button', class: 'mrow', onclick: () => check(true) }, el('span', { class: 'k' }, B.check), ver, icon('right', 16)); let fresh = null;
-    async function check(say) { ver.textContent = ''; try { const r = await (await fetch('/app/latest.json', { cache: 'no-store' })).json(); fresh = r.code > N.code() ? r : null; } catch (e) { if (say) toast(S.netErr); return; } ver.textContent = fresh ? B.fresh(fresh.name) : B.newest; ver.classList.toggle('hot', !!fresh); if (fresh && say) update(fresh); }
+    async function check(say) { ver.textContent = ''; try { const r = await (await fetch('/app/latest.json', { cache: 'no-store' })).json(); fresh = r.code > N.code() ? r : null; } catch (e) { if (say) toast(S.netErr); return; } ver.textContent = fresh ? B.fresh(fresh.name) : B.newest; ver.classList.toggle('hot', !!fresh); if (fresh && say) X.installSheet(null, null, fresh); }
     host.replaceChildren(
       group(B.help, sell ? null : row(B.guideB, null, 'start.html'), sell ? row(B.guideS, null, 'seller-start.html') : null, row(B.faq, null, sell ? 'seller-start.html#faq' : 'start.html#faq'), row(S.sup.t, null, 'support.html')),
       group(B.rules, row(B.covenant, null, A.GUILD_SITE + 'covenant.html'), row(B.fees, null, 'fees.html'), row(B.rulings, null, 'rulings.html'), row(B.legal, null, 'legal.html'), row(B.data, null, 'data.html')),
@@ -142,12 +142,6 @@
     check(false);
   }
   function langSheet() { const sh = sheetOf(T.about.lang, el('div', { class: 'optlist' }, [['zh', '简体中文'], ['en', 'English'], ['es', 'Español'], ['ar', 'العربية'], ['fr', 'Français'], ['id', 'Bahasa Indonesia']].map(([k, t]) => el('button', { type: 'button', class: 'opt', lang: k, onclick: () => { if (k === LANG) return sh.close(); store.set('lang', k); N.language(k); } }, el('b', {}, t), k === LANG ? icon('check', 20) : null)))); }
-  /* 本应用的新版：与装 Eravon 同一条路 */
-  function update(r) {
-    const V = T.ev, say = el('p', { class: 'instate', role: 'status' }), bar = el('i'), box = el('div', {}, el('p', { class: 'lead' }, T.about.fresh(r.name)), el('div', { class: 'inbar', hidden: true }, bar), say), mb = n => Math.max(1, Math.round(n / 1048576));
-    const go = el('button', { type: 'button', class: 'btn primary lg copy', onclick: () => { N.install('self', r.url, r.sha256, String(r.size)); look(); } }, V.get(mb(r.size))), sh = sheetOf(T.updT, box, go);
-    function look() { if (!sh.mask.isConnected) return; const s = JSON.parse(N.installState('self')), busy = s.s === 'get'; $('.inbar', box).hidden = !busy; if (busy) bar.style.width = Math.min(100, s.got / (s.size || 1) * 100) + '%'; say.textContent = busy ? V.dl(mb(s.got), mb(r.size)) : ({ ok: V.chk, allow: V.allow, ask: V.ask, net: V.net, bad: V.bad, no: V.no })[s.s] || ''; go.disabled = busy; if (['net', 'allow', 'no', 'ask'].includes(s.s)) go.textContent = V.again; setTimeout(look, 400); }
-  }
 
   /* ---------- 第一次打开：选要做什么 ---------- */
   if (PAGE === 'hello') {

@@ -183,8 +183,8 @@
   const SECS = /^#(fav|seen|follow|account|notify|security|rules|privacy)$/;
   if (PAGE === 'me' && tab) document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href^="#"]'); if (a && SECS.test(a.getAttribute('href'))) { e.preventDefault(); e.stopPropagation(); N.open(abs('me.html' + a.getAttribute('href'))); } }, true);
   document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('.langlist a'); if (a) { e.preventDefault(); e.stopPropagation(); store.set('lang', a.lang); N.language(a.lang); } }, true);
-  /* 去打开「允许安装」时被系统关掉过的：接着装，装好还用原来那一条链接 */
-  if (tab) { const w = N.installWaited(); if (w) later(() => X.installSheet(JSON.parse(w).link || null)); }
+  /* 去打开「允许安装」时被系统关掉过的：接着装，装好还用原来那一条链接；装的是本应用新版的，那一栏记的是版本名 */
+  if (tab) { const w = N.installWaited(); if (w) later(() => { const o = JSON.parse(w); if (o.id === 'self') X.installSheet(null, null, { name: o.link, url: o.url, sha256: o.sha, size: o.size }); else X.installSheet(o.link || null); }); }
   /* 订单与包裹互换：点的那一下，分段键当场换过去 */
   document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('.optabs a'); if (a) $$('.optabs a').forEach(x => x.classList.toggle('on', x === a)); }, true);
   /* 登录后网站会整页重读，应用里也一样；别的几屏由外壳重读 */

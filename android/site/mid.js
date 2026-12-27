@@ -34,23 +34,24 @@
   document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[download]'); if (a && a.href.startsWith('blob:')) { e.preventDefault(); e.stopPropagation(); saveFile(a.href, a.download); } }, true);
 
   /* ---------- 装 Eravon：在应用里下载、核对、交给系统装，装好接着做刚才的事。
-     还没允许本应用安装的，下载的同时就请人去打开，不等下完了再卡一次 ---------- */
-  function installSheet(link, next) {
+     还没允许本应用安装的，下载的同时就请人去打开，不等下完了再卡一次。
+     给了 own（latest.json 那一条）的，装的是本应用的新版，走同一条路 ---------- */
+  function installSheet(link, next, own) {
     if ($('.appsheet')) return;
-    const V = T.ev, K = A.pl.APK, W = A.pl.T.app, mb = n => +(n / 1048576).toFixed(2), whole = Math.round(K.mb * 1048576), bar = el('i'), say = el('p', { class: 'instate', role: 'status' }), after = el('ol', { class: 'appsteps', hidden: true }, W.slice(2).map(([h, p], i) => el('li', {}, el('i', {}, String(i + 1)), el('div', {}, el('b', {}, h), el('p', {}, p)))));
-    const box = el('div', { class: 'appsheet' }, el('p', { class: 'lead' }, V.s, ' ', A.evAsk()), el('div', { class: 'inbar', hidden: true }, bar), say, after);
-    const st = () => JSON.parse(N.installState('eravon')); let last = null;
-    const run = () => { N.install('eravon', K.url, K.sha, String(whole)); paint(); };
-    const go = el('button', { type: 'button', class: 'btn primary lg copy', id: 'app-go' }), sh = sheetOf(V.t, box, go);
+    const V = T.ev, K = own ? { url: own.url, sha: own.sha256 } : A.pl.APK, id = own ? 'self' : 'eravon', W = A.pl.T.app, mb = n => +(n / 1048576).toFixed(2), whole = own ? own.size : Math.round(K.mb * 1048576), bar = el('i'), say = el('p', { class: 'instate', role: 'status' }), after = el('ol', { class: 'appsteps', hidden: true }, W.slice(2).map(([h, p], i) => el('li', {}, el('i', {}, String(i + 1)), el('div', {}, el('b', {}, h), el('p', {}, p)))));
+    const box = el('div', { class: 'appsheet' }, el('p', { class: 'lead' }, own ? T.about.fresh(own.name) : [V.s, ' ', A.evAsk()]), el('div', { class: 'inbar', hidden: true }, bar), say, after);
+    const st = () => JSON.parse(N.installState(id)); let last = null;
+    const run = () => { N.install(id, K.url, K.sha, String(whole)); paint(); };
+    const go = el('button', { type: 'button', class: 'btn primary lg copy', id: 'app-go' }), sh = sheetOf(own ? T.updT : V.t, box, go);
     const set = (text, f, off) => { if (go.textContent !== text) go.textContent = text; go.disabled = !!off; go.onclick = f || null; };
     const finish = () => { sh.close(); if (next) return next(); if (link && link !== 'eravon://') return N.eravon(link); N.eravon('eravon://'); };
     function paint() {
       const s = st(), busy = s.s === 'get', off = navigator.onLine === false; last = s.s;
-      if (N.hasEravon()) { say.textContent = V.done; $('.inbar', box).hidden = true; after.hidden = false; return set(V.open, finish); }
+      if (!own && N.hasEravon()) { say.textContent = V.done; $('.inbar', box).hidden = true; after.hidden = false; return set(V.open, finish); }
       $('.inbar', box).hidden = !busy; if (busy) bar.style.width = Math.min(100, s.got / (s.size || 1) * 100) + '%';
-      const line = busy ? (s.got >= s.size * .999 && s.got ? V.chk : V.dl(mb(s.got), mb(whole))) : ({ ok: V.chk, ask: V.ask, net: off ? V.off : V.net, space: V.space(K.mb * 2), bad: V.bad, no: V.no, fit: V.fit })[s.s] || '';
+      const line = busy ? (s.got >= s.size * .999 && s.got ? V.chk : V.dl(mb(s.got), mb(whole))) : ({ ok: V.chk, ask: V.ask, net: off ? V.off : V.net, space: V.space(mb(whole * 2)), bad: V.bad, no: V.no, fit: V.fit })[s.s] || '';
       say.replaceChildren(...[line, (busy || s.s === 'allow') && !s.allowed ? el('span', { class: 'inallow' }, V.allow) : null].filter(Boolean));
-      if ((busy || s.s === 'allow') && !s.allowed) return set(V.toAllow, () => N.installAllow('eravon', next || !link ? '' : link));
+      if ((busy || s.s === 'allow') && !s.allowed) return set(V.toAllow, () => N.installAllow(id, own ? own.name : next || !link ? '' : link));
       if (s.s === 'fit') return set(T.done, () => sh.close());
       set(busy || s.s === 'none' || s.s === 'ok' ? V.get(mb(whole)) : s.s === 'net' || s.s === 'space' || s.s === 'bad' ? V.retry : V.again, run, busy || s.s === 'ok');
     }

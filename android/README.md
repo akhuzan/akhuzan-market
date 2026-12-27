@@ -25,9 +25,8 @@ AKHUZAN_KEYSTORE=<钥库> AKHUZAN_KEYSTORE_PASS=<口令> gradle assembleRelease 
 
 ## 发一版
 
-1. 编出正式包，放到网站上（例如 `web/app/`），算出它的 SHA-256。
-2. 写 `web/app/latest.json`，应用在「帮助与关于」里据它提示更新，并在安装前核对：
-   `{"code": 2, "name": "0.1.1", "url": "https://…/akhuzan-market-0.1.1.apk", "sha256": "…", "size": 2419411}`
+1. 编出正式包，用发版钥签好。
+2. 在服务器上运行 `akhuzan-market app publish <安装包> --code <n> --name <版本>`，`n` 与版本照 `version.properties`。它算好 SHA-256、大小与地址，把安装包和 `latest.json` 放进数据目录的 `app/`，更新网站不会冲掉。没签名的、`code` 不比现有大的不收。手机应用在「帮助与关于」里据它提示更新，核对过 SHA-256 才安装；安卓手机的浏览器打开网站，页面顶上出现下载条。
 3. 第一次发版时，把发版钥证书的 SHA-256 指纹写进服务器配置 `app_certs`（`["AA:BB:…"]`），网站就会给出 `/.well-known/assetlinks.json`，网页上那枚「在应用中继续」也随之出现，Eravon 签完名、付完款会直接回到应用。没配时先开在浏览器里，页面上有一枚「在应用中继续」。
 
 ## 调试与检查
@@ -37,6 +36,7 @@ node tools/build-site.mjs <目录>                                         # 只
 node tools/dev.mjs --site <目录>/site --api <服务器> --port 8781          # 电脑上打开 /__phone 看样机
 node tools/tidy.mjs --site <目录>/site --bin <服务器程序> [--lang ar] [--dark]   # 版面巡查：六种语言、两种宽度
 node tools/device.mjs --serial emulator-5580 --bin <服务器程序>             # 整机验收：真的触摸，Eravon 与钱包用 stand-ins/ 里的替身
+node tools/device.mjs … --update <新一版的调试包>                          # 真的更新一次本应用；新包用 gradle assembleDebug -Pcode=2 -Pname=0.1.1 编
 ```
 
 ## 与网站约好的几处

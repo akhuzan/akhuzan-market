@@ -58,9 +58,10 @@ object Apk {
     /** 有的系统在人打开「允许安装」时会把本应用关掉。重开之后接着下、接着装，把当时那一条链接交回来，只交一次。 */
     @Synchronized fun waited(act: MainActivity): String {
         if (allowing != null || jobs.isNotEmpty()) return ""
-        val o = JSONObject(App.prefs.getString("wait", null) ?: return "")
+        // 新版已经装上的、或上回没装成的，安装包不留
+        val o = JSONObject(App.prefs.getString("wait", null) ?: return "".also { file("self").delete() })
         App.prefs.edit().remove("wait").apply()
-        if (!o.has("url") || System.currentTimeMillis() - o.getLong("at") > 30 * 60_000 || Outside.hasEravon(act)) return ""
+        if (!o.has("url") || System.currentTimeMillis() - o.getLong("at") > 30 * 60_000 || o.getString("id") == "eravon" && Outside.hasEravon(act)) return ""
         start(act, o.getString("id"), o.getString("url"), o.getString("sha"), o.getLong("size"))
         return o.toString()
     }

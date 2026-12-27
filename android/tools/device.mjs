@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 应用的整机验收：在模拟器里用真的触摸走一遍。登录（Eravon、外部钱包）、换身份、消息与键盘、分享进来、拍照、付款来回、没装 Eravon、通知、上架与存文件。
 // Eravon 与钱包是两个替身应用（stand-ins/），只把收到的链接写进日志，签名在这里算；服务器是本机的演示环境，以正式站的地址出现在模拟器里。
-//   node tools/device.mjs --serial emulator-5580 --bin <服务器> [--shots <目录>] [--links 只逐个点链接，--install 只走装 Eravon 那一段，--rest 只走通知与上架，--smooth 只录屏看切换顺不顺，--say 点一个说一个]
+//   node tools/device.mjs --serial emulator-5580 --bin <服务器> [--shots <目录>] [--links 只逐个点链接，--install 只走装 Eravon 那一段，--rest 只走通知与上架，--update <新包> 只走更新本应用，--smooth 只录屏看切换顺不顺，--say 点一个说一个]
 //   先各编一次：gradle assembleDebug（本目录的上一层）与 stand-ins/ 里的 gradle assembleDebug。模拟器须是可调试的系统镜像（google_apis）。
 import { execFileSync, spawn } from 'node:child_process'; import { createHash } from 'node:crypto'; import { createRequire } from 'node:module'; import { mkdtempSync, writeFileSync, mkdirSync, readFileSync } from 'node:fs'; import { createServer as createHttp } from 'node:http'; import { tmpdir } from 'node:os'; import { join, dirname } from 'node:path'; import { fileURLToPath } from 'node:url';
 import * as secp from '../../web/vendor/noble-secp256k1.js'; import { scene } from './scene.mjs'; import { start } from '../../tools/buying-env.mjs'; import { demo } from '../../tools/buying-demo.mjs';
@@ -45,6 +45,19 @@ const crawl = async tabs => { let n = 0; const wrong = [], pg = x => { const u =
       if (pg((await front()).url) !== pg(home)) { wrong.push(`${pg(href)} 退不回 ${pg(home)}`); at(x, 2280); await sleep(600); }
     } }
   ok(!wrong.length, `点了 ${n} 个` + (wrong.length ? '：' + wrong.join('；') : '')); };
+/* 系统界面上按文字或编号找一处点 */
+const sys = (what, re) => until(what, () => { const x = adb('shell', 'uiautomator dump /sdcard/u.xml >/dev/null; cat /sdcard/u.xml'), n = (x.match(/<node [^>]*>/g) || []).find(n => re.test(n)), m = n && /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(n); if (!m) return null; adb('shell', 'input', 'tap', String((+m[1] + +m[3]) >> 1), String((+m[2] + +m[4]) >> 1)); return true; }, 25);
+/* 本应用更新自己；--update <新一版的调试包> 只走这一段。新包先编好：gradle assembleDebug -Pcode=2 -Pname=0.1.1，另存一份，再编回原来的 */
+const renewApp = async next => {
+  console.log('· 更新本应用：服务器放上新版，在「帮助与关于」里装上，登录还在'); const code = () => +/versionCode=(\d+)/.exec(adb('shell', 'dumpsys', 'package', PKG))[1], P = 'about.html', say = () => ev(P, `document.querySelector('.instate')?.innerText || ''`), label = () => ev(P, `document.querySelector('#app-go')?.textContent || ''`);
+  adb('shell', 'appops', 'set', PKG, 'REQUEST_INSTALL_PACKAGES', 'default'); await sleep(1500); adb('shell', 'am', 'force-stop', PKG); await open('agents.html'); const was = code(), r = JSON.parse(env.cli('app', 'publish', next, '--code', String(was + 1), '--name', '0.1.1')); ok(r.code === was + 1, '服务器收下新版');
+  at(972, 2280); await until('我的', () => vis('me.html')); await tap('.setlist a[href*="about.html"], a[href*="about.html"]', 'me.html'); await until('关于', () => ev(P, `!!document.querySelector('.aver')`)); ok(await until('提示新版', () => ev(P, `document.querySelector('.mrow .v.hot')?.textContent.includes('0.1.1')`)), '写明有新版'); shot('u1');
+  /* 外壳下载走的是真网址，这里把它换成演示服务器自己的 */
+  await ev(P, `(() => { const f = window.fetch; window.fetch = async (...a) => { const x = await f(...a); if (!String(a[0]).includes('latest.json')) return x; const j = await x.json(); j.url = 'http://127.0.0.1:${port}' + new URL(j.url).pathname; return new Response(JSON.stringify(j)); }; })(), 1`); await ev(P, `document.querySelector('.mrow .v.hot').closest('.mrow').dataset.up = 1`); await tap('[data-up]', P); await until('更新框', async () => /MB/.test(await label())); await sleep(500); shot('u2'); console.log('    ' + await label());
+  await tap('#app-go', P); await until('请人允许', async () => (await label()) === '去设置', 20); await sleep(800); shot('u3'); await tap('#app-go', P); await until('系统设置', () => /settings/i.test(topApp())); await sleep(900); await sys('开关', /text="(Allow from this source|允许来自此来源的应用)"/); await sleep(900); key(4);
+  await sys('系统的更新窗口', /text="(Update|更新|Install|安装)"/); ok(true, '允许之后回来，系统问要不要更新'); await until('换成新版', () => code() === was + 1, 40); ok(true, '装上了新版 ' + code()); await sleep(2500); adb('shell', 'am', 'force-stop', PKG); await open('agents.html'); ok(await ev('agents.html', `!!AM.session.token && AkhuzanApp.code() === ${was + 1}`), '打开的是新版，登录还在');
+  at(972, 2280); await until('我的', () => vis('me.html')); await sleep(900); await tap('.setlist a[href*="about.html"], a[href*="about.html"]', 'me.html'); ok(await until('已是最新', () => ev(P, `[...document.querySelectorAll('.mrow .v')].some(e => /最新/.test(e.textContent)) && !document.querySelector('.v.hot')`)), '写明已是最新'); shot('u4'); ok(!adb('shell', 'run-as', PKG, 'ls', 'cache/apk').includes('self.apk'), '用过的安装包没有留下');
+};
 /* 没装 Eravon 的整段引导；--install 只走这一段 */
 const noEravon = async () => {
   console.log('· 没装 Eravon：当场出引导，下载、核对、允许、安装一路接下去，装好用原来那一条链接打开');
@@ -52,8 +65,6 @@ const noEravon = async () => {
   const pack = readFileSync(apk('eravon')), good = createHash('sha256').update(pack).digest('hex'); let mode = 'cut', ranges = 0; const O = 'orders.html', has = () => adb('shell', 'pm list packages com.kaptonia.eravon.app').includes('eravon');
   const shop = createHttp((q, r) => { if (mode === 'dead') return void r.destroy(); const from = +(/bytes=(\d+)-/.exec(q.headers.range || '') || [])[1] || 0; if (from) ranges++; r.writeHead(from ? 206 : 200, { 'content-length': pack.length - from }); if (mode === 'cut') { mode = 'ok'; r.write(pack.subarray(0, pack.length >> 1)); return void setTimeout(() => r.destroy(), 300); } r.end(pack.subarray(from)); }).listen(port + 7, '127.0.0.1');
   adb('reverse', 'tcp:' + (port + 7), 'tcp:' + (port + 7)); const K0 = sha => ev(O, `(Object.assign(AM.pl.APK, { url: 'http://127.0.0.1:${port + 7}/e.apk', sha: '${sha}', mb: ${pack.length / 1048576} }), 1)`), say = () => ev(O, `document.querySelector('.instate')?.innerText || ''`), label = () => ev(O, `document.querySelector('#app-go')?.textContent || ''`);
-  /* 系统界面上按文字或编号找一处点 */
-  const sys = (what, re) => until(what, () => { const x = adb('shell', 'uiautomator dump /sdcard/u.xml >/dev/null; cat /sdcard/u.xml'), n = (x.match(/<node [^>]*>/g) || []).find(n => re.test(n)), m = n && /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(n); if (!m) return null; adb('shell', 'input', 'tap', String((+m[1] + +m[3]) >> 1), String((+m[2] + +m[4]) >> 1)); return true; }, 25);
   adb('shell', 'pm', 'uninstall', 'com.kaptonia.eravon.app');
   /* 收回安装的允许，系统会把应用关掉，重开再走 */
   const bar_ = async () => { adb('shell', 'appops', 'set', PKG, 'REQUEST_INSTALL_PACKAGES', 'default'); await sleep(1500); adb('shell', 'am', 'force-stop', PKG); await open('agents.html'); at(756, 2280); await until('订单卡', () => ev(O, `!!document.querySelector('.ocard a[href^="eravon:"]')`)); await sleep(700); };
@@ -120,6 +131,7 @@ try {
   ['app', 'eravon', 'wallet'].forEach(install); adb('shell', 'pm', 'clear', PKG); adb('logcat', '-c');
   console.log('· 第一次打开：选语言与要做什么'); await open('hello.html'); await ev('hello', `AkhuzanApp.language('zh')`).catch(() => { }); await until('中文', () => vis('xyz/hello.html')); await sleep(700); shot('hello'); await tap('.rolecard', 'hello'); await until('首页', () => vis('agents.html')); ok(await until('欢迎页收起', async () => !(await vis('hello'))), '选好就到首页'); await sleep(900);
   if (process.argv.includes('--install')) { await session('buyer', 'agents.html'); at(756, 2280); await until('订单卡', () => ev('orders.html', `!!document.querySelector('.ocard a[href^="eravon:"]')`)); await noEravon(); throw 0; }
+  if (arg('--update')) { await session('buyer', 'agents.html'); await renewApp(arg('--update')); throw 0; }
   if (process.argv.includes('--rest')) { await session('buyer', 'agents.html'); await rest(); throw 0; }
   if (process.argv.includes('--smooth')) { await session(arg('--as', 'buyer'), 'agents.html'); if (arg('--as') === 'agent') { await ev('agents.html', `setTimeout(() => AkhuzanApp.role('seller'), 50), 1`); await until('卖家', () => vis('seller.html')); await sleep(3000); } await smooth(); throw 0; }
   if (process.argv.includes('--links')) { await session('buyer', 'agents.html'); if (arg('--only') === 'orders') { at(756, 2280); await until('订单', () => vis('orders.html')); await sleep(1500); await tap('.ocard a[href*="agent.html"]', 'orders.html'); await until('代购页', () => vis('agent.html')).catch(() => 0); shot('agent'); ok(await vis('agent.html'), '手指点代购名字，打开代购页'); key(4); await sleep(900); } await crawl(ROW.filter(r => !arg('--only') || r[1] === arg('--only'))); throw 0; }
