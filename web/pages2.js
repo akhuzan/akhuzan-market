@@ -662,7 +662,7 @@
         el('div', { class: 'box mine3' },
           secRow('fav', S.favT, String(fav.length)), secRow('seen', S.seenT, String(seen.length)), secRow('follow', S.followT, String(follow.length)),
           linkRow(S.msgs, 'messages.html'), linkRow(S.sup.t, 'support.html')),
-        el('div', { class: 'box setlist' }, SETS.map(([k, t]) => secRow(k, t))));
+        el('div', { class: 'box setlist' }, SETS.map(([k, t]) => secRow(k, t)), linkRow(S.sup.t, 'support.html')));
     }
     function saved(which) {
       if (which === 'follow') {

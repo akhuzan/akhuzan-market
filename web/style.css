@@ -875,7 +875,7 @@ span.mini{pointer-events:none}
   .mine3 .row{flex-direction:column-reverse;justify-content:center;gap:2px;border:0;padding:10px 8px}
   .mine3 .row .k{font-size:12px;color:var(--ink3)}
   .mine3 .row .v{font-size:20px;font-weight:700;color:var(--ink)}
-  .mine3 .row .v .ic,.mine3 .row:last-child{display:none}
+  .mine3 .row .v .ic,.mine3 .row:nth-child(n+4){display:none}
 }
 /* 手机一屏放下全部入口：底部页签已写着「我的」，目录页的大标题只留给读屏 */
 @media (max-width:760px){
@@ -2194,7 +2194,7 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 .pvopt:has(input:disabled){cursor:default}
 .pvnote{display:flex;align-items:flex-start;gap:9px;margin:0 0 18px;padding:12px 14px;border-radius:var(--r-s);background:var(--accent-soft);font-size:13.5px;line-height:1.6}
 .pvnote svg{flex:none;margin-top:3px;color:var(--accent-ink)}
-.quote .q .pvacts{display:flex;gap:14px}
+.quote .q .pvacts{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px 14px}
 .pvsums{display:flex;flex-direction:column;gap:10px;padding:10px 12px;border-radius:var(--r-s);background:var(--bg2)}
 .pvsum{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 8px;font-size:12px}
 .pvsum span{color:var(--ink3)}
@@ -2226,3 +2226,5 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 .jdlist{max-width:860px}
 .pvnotebox{padding:16px 20px;border-radius:var(--r-s);background:var(--bg2)}
 .pvcheck .pvnotebox p{margin-top:6px;font-size:13.5px;line-height:1.7;white-space:pre-wrap;color:var(--ink2)}
+#support .row .k{flex:0 1 auto;max-width:none}
+#support .row .v{flex:none;max-width:70%}
