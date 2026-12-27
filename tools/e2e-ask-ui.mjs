@@ -12,7 +12,7 @@ const asked = []; const model = httpServer((q, r) => { let b = ''; q.on('data', 
   const say = t => { ev({ type: 'content_block_start', content_block: { type: 'text', text: '' } }); ev({ type: 'content_block_delta', delta: { type: 'text_delta', text: t } }); ev({ type: 'content_block_stop' }); ev({ type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 5 } }); };
   const n = /0x[0-9a-f]+/.exec(said), found = Array.isArray(last) ? (() => { try { return JSON.parse(last[0].content.split('\n')[0]); } catch (e) { return null; } })() : null;
   if (!Array.isArray(last) && n) use('find_orders', { number: n[0] });
-  else if (found && found.orders.length && !found['卡片']) use('show_orders', { orders: found.orders.map(o => o.order), ask: true });
+  else if (found && found.orders.length && !found.card) use('show_orders', { orders: found.orders.map(o => o.order), ask: true });
   else if (found && !found.orders.length) say('没有查到这张订单。');
   else if (said.includes('是这张')) say('这张订单已开案，等待卖家交付。');
   else say(n ? '是下面哪一张？' : '请给出订单地址、案件编号或买家地址。');

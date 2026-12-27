@@ -40,7 +40,7 @@ const SAID_MAX: usize = 6000;
 /// Room for the model's thinking and its answer.
 const MAX_TOKENS: u32 = 4000;
 /// Answers one visitor may have in a day.
-const DAILY_EACH: u32 = 50;
+const DAILY_EACH: u32 = 200;
 /// How long the model may take to begin, and to finish.
 const BEGIN: Duration = Duration::from_secs(25);
 const FINISH: Duration = Duration::from_secs(90);
@@ -168,9 +168,16 @@ const DRAFTING: &str = include_str!("support-draft.md");
 const FACTS: &str = include_str!("support-facts.md");
 const ERAVON: &str = include_str!("support-eravon.md");
 
-/// Which language to answer in, said for the model: that of the visitor's words, by their script;
-/// the page's where the script does not tell (a bare number, or Latin letters).
-fn reply_in(lang: &str, question: &str) -> &'static str {
+/// The language an answer is to be in: `say` for the model; `zh` whether that is Chinese.
+#[derive(Clone, Copy)]
+pub struct ReplyIn {
+    say: &'static str,
+    pub zh: bool,
+}
+
+/// That of the visitor's words, by their script; the page's where the script does not tell (a
+/// bare number, or Latin letters).
+pub fn reply_in(lang: &str, question: &str) -> ReplyIn {
     let words = question.split_whitespace().filter(|w| !w.contains("0x"));
     let (mut arabic, mut han, mut latin) = (false, false, false);
     for c in words.flat_map(str::chars) {
@@ -180,20 +187,41 @@ fn reply_in(lang: &str, question: &str) -> &'static str {
             _ => latin |= c.is_alphabetic(),
         }
     }
-    match (arabic, han, latin, lang) {
-        (true, ..) => "全文用阿拉伯语回答。",
-        (_, true, ..) => "全文用中文回答。",
-        (_, _, true, "zh" | "ar") => "全文用用户那句话的语言回答（用拉丁字母写的，多半是英语），不要用中文。",
-        (_, _, _, "zh") => "全文用中文回答。",
-        (_, _, _, "ar") => "全文用阿拉伯语回答。",
-        (_, _, _, "es") => "全文用西班牙语回答；用户那句话是别的语言的，用那种语言。不要用中文。",
-        (_, _, _, "fr") => "全文用法语回答；用户那句话是别的语言的，用那种语言。不要用中文。",
-        (_, _, _, "id") => "全文用印度尼西亚语回答；用户那句话是别的语言的，用那种语言。不要用中文。",
-        _ => "全文用英语回答；用户那句话是别的语言的，用那种语言。不要用中文。",
-    }
+    let say = match (arabic, han, latin, lang) {
+        (true, ..) | (_, false, false, "ar") => "Write the whole answer in Arabic.",
+        (_, true, ..) | (_, _, false, "zh") => {
+            return ReplyIn {
+                say: "全文用中文回答。",
+                zh: true,
+            }
+        }
+        (_, _, true, "zh" | "ar") => "Write the whole answer in the language of the user's last message (most likely English), not in Chinese.",
+        (_, _, _, "es") => "Write the whole answer in Spanish (or, if the user's last message is in another language, in that one), not in Chinese.",
+        (_, _, _, "fr") => "Write the whole answer in French (or, if the user's last message is in another language, in that one), not in Chinese.",
+        (_, _, _, "id") => "Write the whole answer in Indonesian (or, if the user's last message is in another language, in that one), not in Chinese.",
+        _ => "Write the whole answer in English (or, if the user's last message is in another language, in that one), not in Chinese.",
+    };
+    ReplyIn { say, zh: false }
 }
 
-fn system(app: &App, lang: &'static str, drafting: bool, reply_in: &str) -> Result<Value> {
+/// Whether what is written so far is Chinese, though it should not be: a product's name in
+/// quotes may be. None: too short to tell.
+fn slipped(text: &str) -> Option<bool> {
+    let (mut han, mut other, mut quoted) = (0, 0, false);
+    for c in text.chars() {
+        match c {
+            '「' | '«' | '“' | '『' => quoted = true,
+            '」' | '»' | '”' | '』' => quoted = false,
+            _ if quoted => {}
+            '\u{3400}'..='\u{9fff}' => han += 2,
+            _ if c.is_alphabetic() => other += 1,
+            _ => {}
+        }
+    }
+    (han + other >= 24).then_some(han > other)
+}
+
+fn system(app: &App, lang: &'static str, reply: Option<ReplyIn>) -> Result<Value> {
     let trading = if app.cfg.trading {
         "交易已开放。"
     } else {
@@ -212,12 +240,8 @@ fn system(app: &App, lang: &'static str, drafting: bool, reply_in: &str) -> Resu
         "text": format!("{RULES}\n【目前】\n{trading}\n\n{}\n{ERAVON}\n{FACTS}{mail}", texts(app, lang)?),
         "cache_control": {"type": "ephemeral"}
     })];
-    if drafting {
-        s.push(json!({"type": "text", "text": DRAFTING}));
-    } else {
-        // Last, where it weighs most: a model may otherwise slip into the language of these rules.
-        s.push(json!({"type": "text", "text": reply_in}));
-    }
+    // Last, where it weighs most: a model may otherwise slip into the language of these rules.
+    s.push(json!({"type": "text", "text": reply.map(|r| r.say).unwrap_or(DRAFTING)}));
     Ok(json!(s))
 }
 
@@ -280,14 +304,7 @@ fn falls_back(model: &str) -> bool {
 /// Ask, and hand the pieces on. The answer begins before this returns, so a service that cannot
 /// be reached is an error and not an empty answer. `chat` is the visitor's chat the answer is
 /// kept in, and its language.
-async fn stream(
-    app: &Arc<App>,
-    ai: Ai,
-    system: Value,
-    turns: Vec<Value>,
-    chat: Option<(String, &'static str)>,
-    cards: Option<&'static str>,
-) -> ApiResult<Response> {
+async fn stream(app: &Arc<App>, ai: Ai, system: Value, turns: Vec<Value>, chat: Option<(String, &'static str)>, reply: Option<ReplyIn>) -> ApiResult<Response> {
     let sorry = |e: String| {
         tracing::warn!("ai: {e}");
         app.market.said(0, "ai", Some(e));
@@ -299,14 +316,14 @@ async fn stream(
         .redirect(reqwest::redirect::Policy::none())
         .build()
         .map_err(|e| sorry(e.to_string()))?;
-    let tools = crate::lookup::tools(cards.is_some());
+    let tools = crate::lookup::tools(reply.is_some());
     let first = call(&http, &ai, &request(&ai, &system, &tools, &turns, false)).await.map_err(sorry)?;
     app.market.said(0, "ai", None);
     let (tx, rx) = mpsc::channel(32);
     let app = app.clone();
     tokio::spawn(async move {
         let mut a = Answer::default();
-        let how = match converse(&app, &http, &ai, (&system, &tools, cards), turns, first, &tx, &mut a).await {
+        let how = match converse(&app, &http, &ai, (&system, &tools, reply), turns, first, &tx, &mut a).await {
             Ok(how) => how,
             Err(e) => {
                 tracing::warn!("ai: {e:#}");
@@ -384,23 +401,49 @@ async fn converse(
     app: &Arc<App>,
     http: &reqwest::Client,
     ai: &Ai,
-    (system, tools, cards): (&Value, &Value, Option<&str>),
+    (system, tools, reply): (&Value, &Value, Option<ReplyIn>),
     mut turns: Vec<Value>,
     mut res: reqwest::Response,
     tx: &mpsc::Sender<Piece>,
     a: &mut Answer,
 ) -> Result<&'static str> {
-    for round in 1.. {
-        let (how, blocks) = read(res, tx, a).await?;
+    // A visitor who writes in another language is not answered in Chinese: the first words are
+    // held until they show their language, and a slip is asked for once more.
+    let mut guard = reply.is_some_and(|r| !r.zh);
+    let mut round = 0;
+    loop {
+        let (how, blocks) = read(res, tx, a, guard).await?;
+        if let ("slip", Some(r)) = (how, reply) {
+            guard = false;
+            if let Some(last) = turns.last_mut() {
+                let mut c = match last["content"].take() {
+                    Value::Array(l) => l,
+                    said => vec![json!({"type": "text", "text": said})],
+                };
+                c.push(json!({"type": "text", "text": r.say}));
+                last["content"] = json!(c);
+            }
+            res = call(http, ai, &request(ai, system, tools, &turns, round >= LOOKUPS_MAX))
+                .await
+                .map_err(|e| anyhow!(e))?;
+            continue;
+        }
         if how != "tool" {
             return Ok(how);
         }
+        round += 1;
         let mut told = Vec::new();
         for b in blocks.iter().filter(|b| b["type"] == "tool_use") {
-            let (said, bad, show) = crate::lookup::run(app, b["name"].as_str().unwrap_or_default(), &b["input"], cards.is_some()).await;
+            let (said, bad, show) = crate::lookup::run(
+                app,
+                b["name"].as_str().unwrap_or_default(),
+                &b["input"],
+                reply.is_some(),
+                reply.is_none_or(|r| r.zh),
+            )
+            .await;
             let text = said.as_str().map(str::to_string).unwrap_or_else(|| said.to_string());
-            // Said again here: what a lookup returns is in Chinese, and a model may answer in kind.
-            let text = cards.map(|r| format!("{text}\n{r}")).unwrap_or(text);
+            let text = reply.map(|r| format!("{text}\n{}", r.say)).unwrap_or(text);
             told.push(json!({"type": "tool_result", "tool_use_id": b["id"], "content": text, "is_error": bad}));
             let show: Vec<Value> = show
                 .into_iter()
@@ -422,15 +465,16 @@ async fn converse(
             .await
             .map_err(|e| anyhow!(e))?;
     }
-    unreachable!()
 }
 
 /// Read the model's events to the end: `ok`, `cut` (it ran out of room), `declined`, or `tool` when
-/// it waits for a lookup. With it, the message's blocks as they have to be sent back.
-async fn read(mut res: reqwest::Response, tx: &mpsc::Sender<Piece>, a: &mut Answer) -> Result<(&'static str, Vec<Value>)> {
+/// it waits for a lookup, or `slip` when `guard` finds it writing Chinese. With it, the message's
+/// blocks as they have to be sent back.
+async fn read(mut res: reqwest::Response, tx: &mpsc::Sender<Piece>, a: &mut Answer, guard: bool) -> Result<(&'static str, Vec<Value>)> {
     let (mut buf, mut why) = (Vec::<u8>::new(), String::new());
     let (mut blocks, mut typed) = (Vec::<Value>::new(), String::new());
     let (before, mut fresh) = (a.output, !a.said.is_empty());
+    let mut held = guard.then(String::new);
     while let Some(chunk) = res.chunk().await.map_err(|e| e.without_url())? {
         buf.extend_from_slice(&chunk);
         if buf.len() > 1 << 20 {
@@ -513,6 +557,25 @@ async fn read(mut res: reqwest::Response, tx: &mpsc::Sender<Piece>, a: &mut Answ
                 Some("error") => bail!("the model service broke off: {}", v["error"]["type"].as_str().unwrap_or("error")),
                 _ => None,
             };
+            let ended = !why.is_empty();
+            let mut piece = match (piece, held.as_mut()) {
+                (Some(Piece::Text(t)), Some(h)) => {
+                    h.push_str(&t);
+                    match slipped(h) {
+                        Some(true) => return Ok(("slip", Vec::new())),
+                        Some(false) => held.take().map(Piece::Text),
+                        None => None,
+                    }
+                }
+                (Some(Piece::Again), Some(h)) => {
+                    h.clear();
+                    Some(Piece::Again)
+                }
+                (p, _) => p,
+            };
+            if ended && piece.is_none() {
+                piece = held.take().filter(|h| !h.is_empty()).map(Piece::Text);
+            }
             if let Some(mut p) = piece {
                 match &mut p {
                     Piece::Text(t) => {
@@ -620,8 +683,8 @@ async fn ask(State(app): State<Arc<App>>, _who: Visitor, ip: Option<Extension<Cl
         }
         h.1 += 1;
     }
-    let reply_in = reply_in(lang, &question);
-    let system = system(&app, lang, false, reply_in)?;
+    let reply = reply_in(lang, &question);
+    let system = system(&app, lang, Some(reply))?;
     let per_day = ai.per_day;
     let (a, chat) = (app.clone(), req.chat.clone());
     let room = app
@@ -639,7 +702,7 @@ async fn ask(State(app): State<Arc<App>>, _who: Visitor, ip: Option<Extension<Cl
     if !room {
         return Err(ApiError::rate("the day's answers are used up; try again tomorrow, or write to support"));
     }
-    stream(&app, ai, system, turns, req.chat.map(|c| (c, lang)), Some(reply_in)).await
+    stream(&app, ai, system, turns, req.chat.map(|c| (c, lang)), Some(reply)).await
 }
 
 // ---------------------------------------------------------------- the help desk's page
@@ -726,7 +789,7 @@ async fn draft(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody<
     if turns.last().is_none_or(|t| t["role"] != "user") {
         return Err(ApiError::form("the last word in this conversation is the help desk's"));
     }
-    let system = system(&app, "zh", true, "")?;
+    let system = system(&app, "zh", None)?;
     let (now, per_day) = (db::now(), ai.per_day);
     if !app.store.write(move |c| Ok::<_, ApiError>(count(c, per_day, now)?)).await? {
         return Err(ApiError::rate("the day's answers are used up"));
@@ -761,15 +824,22 @@ mod tests {
     fn the_answer_s_language() {
         let at = "0x3e5a4a407c63849c2b148974357cd4e2daff0100";
         for (page, q, want) in [
-            ("ar", at.to_string(), "阿拉伯语"),
+            ("ar", at.to_string(), "in Arabic"),
             ("zh", at.to_string(), "用中文"),
             ("en", format!("{at} 到哪了"), "用中文"),
-            ("zh", "ما حالة الطلب؟".into(), "阿拉伯语"),
-            ("fr", format!("Où en est {at} ?"), "法语"),
-            ("zh", "Where is my order?".into(), "英语"),
+            ("zh", "ما حالة الطلب؟".into(), "in Arabic"),
+            ("fr", format!("Où en est {at} ?"), "in French"),
+            ("zh", "Where is my order?".into(), "English"),
         ] {
-            assert!(reply_in(page, &q).contains(want), "{page} {q}");
+            assert!(reply_in(page, &q).say.contains(want), "{page} {q}");
         }
+        // A product's own name in quotes is no slip.
+        assert_eq!(slipped("这张订单是「样品明信片」，价格 0.5 USDC，已经结案。"), Some(true));
+        assert_eq!(
+            slipped("Votre commande « 样品明信片 经济学经典 精装 五册 » est close depuis hier."),
+            Some(false)
+        );
+        assert_eq!(slipped("الطلب"), None);
     }
 
     #[test]

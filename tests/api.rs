@@ -2903,7 +2903,8 @@ async fn mock_ai() -> (String, std::sync::Arc<std::sync::Mutex<Vec<Value>>>) {
         axum::Json(b): axum::Json<Value>,
     ) -> axum::response::Response {
         let ok = h["x-api-key"] == "sk-test" && h["anthropic-version"] == "2026-10-21";
-        let last = b["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap().to_string();
+        let said = b["messages"].as_array().unwrap().last().unwrap()["content"].clone();
+        let last = said.as_str().or(said[0]["text"].as_str()).unwrap().to_string();
         s.lock().unwrap().push(b);
         if !ok || last.ends_with("坏") {
             return (StatusCode::BAD_REQUEST, axum::Json(json!({"error": {"type": "x", "message": "SECRET-CAUSE"}}))).into_response();
@@ -2912,6 +2913,19 @@ async fn mock_ai() -> (String, std::sync::Arc<std::sync::Mutex<Vec<Value>>>) {
         let text = |t: &str| ev(json!({"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": t}}));
         let mut out = ev(json!({"type": "message_start", "message": {"usage": {"input_tokens": 10, "cache_read_input_tokens": 90, "output_tokens": 1}}}));
         out += &ev(json!({"type": "content_block_delta", "index": 0, "delta": {"type": "thinking_delta", "thinking": "HIDDEN"}}));
+        if last.ends_with("SLIP") {
+            // Asked again, with the language said once more.
+            let again = said[1]["text"].as_str().is_some_and(|t| t.contains("not in Chinese"));
+            for t in if again {
+                ["Install Eravon first, ", "then pay in USDC."]
+            } else {
+                ["先安装 Eravon，把 USDC ", "转进去，然后在报价上点付款。"]
+            } {
+                out += &text(t);
+            }
+            out += &ev(json!({"type": "message_delta", "delta": {"stop_reason": "end_turn"}, "usage": {"output_tokens": 7}}));
+            return (out + &ev(json!({"type": "message_stop"}))).into_response();
+        }
         out += &text("先安装 ");
         if last.ends_with("换") {
             out += &ev(json!({"type": "content_block_start", "index": 1, "content_block": {"type": "fallback"}}));
@@ -3082,7 +3096,7 @@ async fn the_ai_and_the_help_desk_s_page() {
     let (api, seen) = mock_ai().await;
     let desk_at = address_of(&key(91));
     let srv = start_with(
-        &format!("[support]\naccount = \"{desk_at}\"\n[ai]\nkey = \"sk-test\"\nper_day = 9\napi = \"{api}\"\n"),
+        &format!("[support]\naccount = \"{desk_at}\"\n[ai]\nkey = \"sk-test\"\nper_day = 10\napi = \"{api}\"\n"),
         "http",
     )
     .await;
@@ -3132,6 +3146,10 @@ async fn the_ai_and_the_help_desk_s_page() {
         let (st, v) = srv.post("/api/support/ask", u, a).await;
         assert!(st == 200 && v.as_str().unwrap().contains(want), "{q}: {v}");
     }
+    // Asked in English and answered in Chinese: asked for once more, the slip never shown.
+    let (_, v) = srv.post("/api/support/ask", None, ask(json!([me("How do I pay SLIP")]), "es")).await;
+    let v = v.as_str().unwrap_or_else(|| panic!("{v}"));
+    assert!(v.contains("Install Eravon first") && v.contains("then pay in USDC.") && !v.contains("安装"), "{v}");
     // A chat with a number is kept for the desk, without who asked; cleared, it is gone.
     for (t, st) in [(None, 401), (u, 404)] {
         assert_eq!(srv.get("/api/desk/ai", t).await.0, st);
@@ -3182,7 +3200,7 @@ async fn the_ai_and_the_help_desk_s_page() {
         assert_ne!(srv.put("/api/desk", t, json!({"ai": false})).await.0, 200);
     }
     let v = srv.get("/api/desk", d).await.1;
-    assert_eq!((&v["ai"]["on"], &v["ai"]["today"], &v["ai"]["perDay"]), (&json!(true), &json!(5), &json!(9)));
+    assert_eq!((&v["ai"]["on"], &v["ai"]["today"], &v["ai"]["perDay"]), (&json!(true), &json!(6), &json!(10)));
     let id = srv.post("/api/support", u, json!({})).await.1["id"].as_i64().unwrap();
     let to = format!("/api/conversations/{id}/messages");
     srv.post(&to, u, json!({"text": "怎样提取余额？"})).await;
@@ -3205,7 +3223,7 @@ async fn the_ai_and_the_help_desk_s_page() {
     let kept: String = srv.db().query_row("SELECT value FROM settings WHERE key = 'ai'", [], |r| r.get(0)).unwrap();
     assert_eq!(kept, "off");
     srv.put("/api/desk", d, json!({"ai": true})).await;
-    srv.db().execute("UPDATE ai_days SET asked = 9", []).unwrap();
+    srv.db().execute("UPDATE ai_days SET asked = 10", []).unwrap();
     assert_eq!(srv.post("/api/support/ask", None, ask(json!([me("在吗")]), "zh")).await.0, 429);
     // Nothing asked of the AI is in the database.
     let b = std::fs::read(srv.data.join("akhuzan-market.db")).unwrap();

@@ -93,47 +93,98 @@ fn at(v: &Value) -> Option<String> {
 }
 
 /// How long until a moment, in days, hours or minutes; None once it has passed.
-fn left(v: &Value, now: i64) -> Option<String> {
+fn left(v: &Value, now: i64, zh: bool) -> Option<String> {
     let s = crate::db::parse_iso(v.as_str()?)? - now;
-    Some(match s {
+    let (n, unit, word) = match s {
         ..=0 => return None,
-        s if s >= 2 * 86_400 => format!("{} 天", s / 86_400),
-        s if s >= 3_600 => format!("{} 小时", s / 3_600),
-        s => format!("{} 分钟", (s / 60).max(1)),
-    })
+        s if s >= 2 * 86_400 => (s / 86_400, "天", "days"),
+        s if s >= 3_600 => (s / 3_600, "小时", "hours"),
+        s => ((s / 60).max(1), "分钟", "minutes"),
+    };
+    Some(if zh { format!("{n} {unit}") } else { format!("{n} {word}") })
 }
 
-/// The order in words for the model: no party's address, no codes to pass on by mistake.
-fn told(o: &Value, chain: &str, now: i64) -> Value {
+/// The order in words for the model: no party's address, no codes to pass on by mistake. In
+/// Chinese for an answer in Chinese, else in English: a model tends to answer in the language
+/// of what it was just told.
+fn told(o: &Value, chain: &str, now: i64, zh: bool) -> Value {
+    let say = |c: &str, e: &str| if zh { c.to_string() } else { e.to_string() };
     let hidden = o["hidden"] == true;
     let units: u128 = o["amount"].as_str().and_then(|a| a.parse().ok()).unwrap_or(0);
     let bps = o["refundBps"].as_u64();
     let usdc = |u: u128| format!("{} USDC", crate::num::price(&u.to_string(), crate::consts::DECIMALS));
-    let shares = bps.map(|b| {
-        let back = units * u128::from(b) / 10_000;
-        format!("，按价格算买家得 {}，卖家得 {}", usdc(back), usdc(units.saturating_sub(back)))
-    });
+    let shares = bps
+        .map(|b| {
+            let back = units * u128::from(b) / 10_000;
+            let (b, s) = (usdc(back), usdc(units.saturating_sub(back)));
+            if zh {
+                format!("，按价格算买家得 {b}，卖家得 {s}")
+            } else {
+                format!("; of the price {b} goes to the buyer, {s} to the seller")
+            }
+        })
+        .unwrap_or_default();
     let pct = bps.map(|b| crate::num::price(&b.to_string(), 2)).unwrap_or_default();
-    let by = |k: &str| match (at(&o[k]), left(&o[k], now)) {
-        (Some(t), Some(l)) => format!("截至 {t}，还剩 {l}"),
-        (Some(t), None) => format!("{t} 已到期"),
+    let by = |k: &str| match (at(&o[k]), left(&o[k], now, zh)) {
+        (Some(t), Some(l)) if zh => format!("截至 {t}，还剩 {l}"),
+        (Some(t), Some(l)) => format!("by {t}, {l} left"),
+        (Some(t), None) if zh => format!("{t} 已到期"),
+        (Some(t), None) => format!("was due {t}"),
         _ => String::new(),
     };
+    let none = say("无", "none");
     let (state, next) = match (o["status"].as_str().unwrap_or_default(), o["outcome"].as_str().unwrap_or_default()) {
-        ("opened", _) if o["deliverBy"].is_null() => ("已开案".to_string(), "判官接单后，由卖家交付".to_string()),
-        ("opened", _) => ("已开案，等待交付".into(), format!("由卖家交付，{}", by("deliverBy"))),
-        ("delivered", _) => (
-            "卖家已交付，等待确认".into(),
-            format!("由买家确认收货，有问题的在期限内申请退款，{}", by("confirmBy")),
+        ("opened", _) if o["deliverBy"].is_null() => (
+            say("已开案", "case opened"),
+            say("判官接单后，由卖家交付", "once the judge accepts, the seller delivers"),
         ),
-        ("disputed", _) => ("争议中，买家已申请退款".into(), "由判官裁决；裁决前双方可以上交证据或和解".into()),
-        (_, "released") => ("已结案，货款已付给卖家".into(), "无".into()),
-        (_, "refunded") => ("已结案，全额退款给买家".into(), "无".into()),
-        (_, "settled") => (format!("已结案，双方和解，退款 {pct}%{}", shares.unwrap_or_default()), "无".into()),
-        (_, "ruled") => (format!("已结案，判官裁决退款 {pct}%{}", shares.unwrap_or_default()), "无".into()),
-        (_, "resigned") => ("已结案，判官未接案，全额退款给买家".into(), "无".into()),
-        (_, "lapsed") => (format!("已结案，判官未裁决，按条款退款 {pct}%{}", shares.unwrap_or_default()), "无".into()),
-        _ => ("已结案".into(), "无".into()),
+        ("opened", _) => (
+            say("已开案，等待交付", "case opened, waiting for delivery"),
+            format!("{}{}", say("由卖家交付，", "the seller delivers, "), by("deliverBy")),
+        ),
+        ("delivered", _) => (
+            say("卖家已交付，等待确认", "delivered by the seller, waiting for the buyer to confirm"),
+            format!(
+                "{}{}",
+                say(
+                    "由买家确认收货，有问题的在期限内申请退款，",
+                    "the buyer confirms receipt, or requests a refund in time if something is wrong, "
+                ),
+                by("confirmBy")
+            ),
+        ),
+        ("disputed", _) => (
+            say("争议中，买家已申请退款", "in dispute, the buyer requested a refund"),
+            say(
+                "由判官裁决；裁决前双方可以上交证据或和解",
+                "the judge rules; until then both sides may submit evidence or settle",
+            ),
+        ),
+        (_, "released") => (say("已结案，货款已付给卖家", "closed, the seller was paid"), none),
+        (_, "refunded") => (say("已结案，全额退款给买家", "closed, the buyer was refunded in full"), none),
+        (_, "settled") => (
+            format!("{} {pct}%{shares}", say("已结案，双方和解，退款", "closed by settlement, refund")),
+            none,
+        ),
+        (_, "ruled") => (
+            format!("{} {pct}%{shares}", say("已结案，判官裁决退款", "closed by the judge's ruling, refund")),
+            none,
+        ),
+        (_, "resigned") => (
+            say(
+                "已结案，判官未接案，全额退款给买家",
+                "closed, no judge took the case, the buyer was refunded in full",
+            ),
+            none,
+        ),
+        (_, "lapsed") => (
+            format!(
+                "{} {pct}%{shares}",
+                say("已结案，判官未裁决，按条款退款", "closed without a ruling, by the terms, refund")
+            ),
+            none,
+        ),
+        _ => (say("已结案", "closed"), none),
     };
     let past: Vec<String> = o["events"]
         .as_array()
@@ -141,12 +192,12 @@ fn told(o: &Value, chain: &str, now: i64) -> Value {
             l.iter()
                 .filter_map(|e| {
                     let what = match e["k"].as_str()? {
-                        "opened" => "开案",
-                        "delivered" => "卖家提交交付",
-                        "disputed" => "买家申请退款",
-                        "ruled" => "判官裁决",
-                        "confirmed" => "买家确认收货",
-                        "closed" => "结案",
+                        "opened" => say("开案", "case opened"),
+                        "delivered" => say("卖家提交交付", "seller declared delivery"),
+                        "disputed" => say("买家申请退款", "buyer requested a refund"),
+                        "ruled" => say("判官裁决", "judge ruled"),
+                        "confirmed" => say("买家确认收货", "buyer confirmed receipt"),
+                        "closed" => say("结案", "closed"),
                         _ => return None,
                     };
                     Some(format!("{} {what}", at(&e["at"])?))
@@ -155,15 +206,26 @@ fn told(o: &Value, chain: &str, now: i64) -> Value {
         })
         .unwrap_or_default();
     let title: String = o["title"].as_str().unwrap_or_default().chars().take(120).collect();
-    let mut v = json!({
-        "order": o["order"],
-        "商品名": if hidden { "隐私订单，不公开".to_string() } else { title },
-        "价格": usdc(units), "网络": chain, "状态": state, "下一步": next, "经过": past,
-    });
+    let mut v = serde_json::Map::new();
+    v.insert("order".into(), o["order"].clone());
+    let title = if hidden {
+        say("隐私订单，不公开", "private order, not public")
+    } else {
+        title
+    };
+    v.insert(say("商品名", "item"), json!(title));
+    v.insert(say("价格", "price"), json!(usdc(units)));
+    v.insert(say("网络", "network"), json!(chain));
+    v.insert(say("状态", "state"), json!(state));
+    v.insert(say("下一步", "next"), json!(next));
+    v.insert(say("经过", "history"), json!(past));
     if let (Some(n), Some(of)) = (o["stage"].as_u64(), o["stages"].as_u64().filter(|n| *n > 1)) {
-        v["分期"] = json!(format!("第 {n} 期，共 {of} 期"));
+        v.insert(
+            say("分期", "stage"),
+            json!(if zh { format!("第 {n} 期，共 {of} 期") } else { format!("{n} of {of}") }),
+        );
     }
-    v
+    Value::Object(v)
 }
 
 /// The orders carrying any of these numbers, newest first.
@@ -211,7 +273,7 @@ async fn find(app: &App, numbers: &[String]) -> ApiResult<Vec<Value>> {
 
 /// One call of the model's: what it is told, whether that is an error, and the cards to show.
 /// An order named by its own number is shown at once; one of a party's is for the model to pick.
-pub async fn run(app: &Arc<App>, name: &str, input: &Value, cards: bool) -> (Value, bool, Vec<Value>) {
+pub async fn run(app: &Arc<App>, name: &str, input: &Value, cards: bool, zh: bool) -> (Value, bool, Vec<Value>) {
     let no = |m: &str| (json!(m), true, Vec::new());
     let numbers: Vec<String> = match name {
         "find_orders" => input["number"].as_str().and_then(number).into_iter().collect(),
@@ -246,14 +308,14 @@ pub async fn run(app: &Arc<App>, name: &str, input: &Value, cards: bool) -> (Val
         app.cfg.chain(id).map(|c| c.name.clone()).unwrap_or_else(|| id.to_string())
     };
     let now = crate::db::now();
-    let orders: Vec<Value> = found.iter().map(|o| told(o, &name(o), now)).collect();
+    let orders: Vec<Value> = found.iter().map(|o| told(o, &name(o), now, zh)).collect();
     let party = |o: &Value| {
         ["buyer", "seller"]
             .iter()
             .any(|k| o[*k].as_str().is_some_and(|a| a.eq_ignore_ascii_case(&numbers[0])))
     };
     if cards && all == 1 && !party(&found[0]) {
-        let told = json!({"found": all, "orders": orders, "卡片": "已经显示给用户，不用再调用 show_orders"});
+        let told = json!({"found": all, "orders": orders, "card": if zh { "已经显示给用户，不用再调用 show_orders" } else { "already shown to the user; do not call show_orders" }});
         return (told, false, vec![card(&found[0])]);
     }
     (json!({"found": all, "orders": orders}), false, Vec::new())
@@ -280,7 +342,7 @@ mod tests {
             "confirmBy": "2026-01-04T00:00:00Z", "events": [{"k": "opened", "at": "2026-01-01T00:00:00Z", "tx": "0xt"}], "steps": [{"step": "shipped", "number": "SF1"}],
             "digestAsked": true, "ship": {"to": "US"}, "proofs": ["waybill"], "account": "0xacc"});
         let now = crate::db::parse_iso("2026-01-02T00:00:00Z").unwrap();
-        let v = told(&o, "Base", now);
+        let v = told(&o, "Base", now, true);
         assert_eq!((v["商品名"].as_str(), v["价格"].as_str()), (Some("杯"), Some("0.5 USDC")));
         assert!(v["下一步"].as_str().unwrap().contains("还剩 2 天"), "{v}");
         for gone in ["SF1", "0xb", "0xs", "0xt", "0xacc", "8453", "waybill", "shipped"] {
@@ -289,10 +351,15 @@ mod tests {
         o["status"] = json!("closed");
         o["outcome"] = json!("ruled");
         o["refundBps"] = json!(3000);
-        let v = told(&o, "Base", now);
+        let v = told(&o, "Base", now, true);
         assert_eq!(v["状态"], "已结案，判官裁决退款 30%，按价格算买家得 0.15 USDC，卖家得 0.35 USDC");
+        let e = told(&o, "Base", now, false);
+        assert_eq!(
+            e["state"],
+            "closed by the judge's ruling, refund 30%; of the price 0.15 USDC goes to the buyer, 0.35 USDC to the seller"
+        );
         o["hidden"] = json!(true);
-        assert!(!told(&o, "Base", now).to_string().contains('杯'));
+        assert!(!told(&o, "Base", now, true).to_string().contains('杯'));
         // The card: the parties' public record, still no buyer, account or proof.
         let c = card(&o);
         for gone in ["buyer", "digestAsked", "ship", "proofs", "account", "caseId"] {

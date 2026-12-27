@@ -6002,7 +6002,7 @@ async fn mock_model() -> (String, Arc<Mutex<Vec<Value>>>) {
             let found: Value = serde_json::from_str(last[0]["content"].as_str().unwrap().lines().next().unwrap()).unwrap_or(Value::Null);
             match found["orders"]
                 .as_array()
-                .filter(|l| can_show && !l.is_empty() && rounds == 2 && found["卡片"].is_null())
+                .filter(|l| can_show && !l.is_empty() && rounds == 2 && found["card"].is_null())
             {
                 Some(l) => ask(
                     "show_orders",
