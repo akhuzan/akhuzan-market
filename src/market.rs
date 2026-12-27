@@ -155,6 +155,11 @@ impl Market {
         self.settled.read().unwrap_or_else(|e| e.into_inner()).clone()
     }
 
+    /// The orders of sample mode.
+    pub fn sample_orders(&self) -> Option<&[Value]> {
+        self.sample.as_ref().map(|s| s.orders.as_slice())
+    }
+
     pub fn live(&self) -> Option<Arc<Live>> {
         self.live.read().unwrap_or_else(|e| e.into_inner()).clone()
     }

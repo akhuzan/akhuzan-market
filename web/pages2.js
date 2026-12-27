@@ -904,7 +904,9 @@
     const acct = await A.me();
     /* 买家区：我问店铺的；卖家区：买家问我店铺的。同一个账号的两边不混在一列里 */
     const mineAs = A.ZONE, title = mineAs === 'seller' ? S.sMsgsT : S.msgs;
-    if (!acct) { box.replaceChildren(el('div', { class: 'pagehead' }, el('h1', {}, title)), emptyState(mineAs === 'seller' ? S.needLoginSeller : S.needLogin, null, el('button', { type: 'button', class: 'btn primary', onclick: () => A.openLogin() }, S.login))); return; }
+    /* 问 AI 也在这一列里，不用登录 */
+    const aiOn = mineAs === 'buyer' && !!(A.CONF && A.CONF.support && A.CONF.support.ai), atAi = () => aiOn && location.hash === '#ai';
+    if (!acct && !atAi()) { addEventListener('hashchange', () => { if (atAi()) location.reload(); }); box.replaceChildren(el('div', { class: 'pagehead' }, el('h1', {}, title)), emptyState(mineAs === 'seller' ? S.needLoginSeller : S.needLogin, null, el('button', { type: 'button', class: 'btn primary', onclick: () => A.openLogin() }, S.login))); return; }
     let convs = [], cur = null, thread = null, timer = null, lastId = 0, tr = null;
     await A.loadAgents();
     const listEl = el('div', { class: 'clist' }), paneEl = el('div', { class: 'cpane' });
@@ -913,7 +915,9 @@
     const peerProf = (p, sup) => { if (sup && mineAs === 'buyer') return { address: p.address, nickname: S.sup.desk, avatar: null }; const q = mineAs === 'buyer' ? A.PROF[p.address] || {} : {}; return { address: p.address, nickname: p.nickname || L(q, 'nickname') || short(p.address), avatar: p.avatar ? ROOT + p.avatar.replace(/^\//, '') : null }; };
     const idOfHash = () => { const m = /c=(\d+)/.exec(location.hash); return m ? +m[1] : null; };
     function drawList() {
-      listEl.replaceChildren(...(convs.length ? convs.map(c => { const p = peerProf(c.peer, c.support); return el('a', { class: 'crow2' + (c.id === cur ? ' on' : ''), href: '#c=' + c.id },
+      const aiRow = aiOn ? el('a', { class: 'crow2' + (cur === 'ai' ? ' on' : ''), href: '#ai', id: 'row-ai' }, el('span', { class: 'hpic' }, icon('bot', 22)), el('div', { class: 'meta' }, el('b', {}, S.hp.ai), el('span', { dir: 'auto' }, A.help.last() || S.hp.aiS)), el('div', { class: 'side' })) : null;
+      if (!acct) return listEl.replaceChildren(aiRow, el('div', { class: 'empty-s' }, el('p', {}, S.needLogin), el('button', { type: 'button', class: 'btn sm', onclick: () => A.openLogin(() => location.reload()) }, S.login)));
+      listEl.replaceChildren(...[aiRow].filter(Boolean), ...(convs.length ? convs.map(c => { const p = peerProf(c.peer, c.support); return el('a', { class: 'crow2' + (c.id === cur ? ' on' : ''), href: '#c=' + c.id },
         avatarOf(p, 'lg'), el('div', { class: 'meta' }, el('b', {}, p.nickname), el('span', { dir: 'auto' }, c.quoted ? U.quoted : c.lastText ? A.tr.plain(c.lastText) : c.itemTitle || (c.support ? S.sup.ask : c.declined ? U.declinedTag : c.agent ? G.reqT : ''))),
         el('div', { class: 'side' }, el('small', {}, c.lastAt ? fmtTime(c.lastAt).slice(5) : ''), c.unread ? el('i', { class: 'unread', 'data-own': '' }, c.unread > 99 ? '99+' : c.unread) : null)); })
         : [el('div', { class: 'empty-s' }, mineAs === 'seller' ? S.noConvSeller : S.noConvBuyer)]));
@@ -1044,16 +1048,17 @@
         fd(O.note, note), el('p', { class: 'hint' }, O.hint), err), go);
       ['input', 'change'].forEach(k => sh.mask.addEventListener(k, () => err.classList.remove('on')));
     }
-    async function loadList() { try { convs = (await A.api('GET', '/conversations')).filter(c => c.role === mineAs); drawList(); A.paintUnread(); } catch (e) { if (!convs.length) listEl.replaceChildren(emptyState(S.netErr)); } }
+    async function loadList() { if (!acct) return drawList(); try { convs = (await A.api('GET', '/conversations')).filter(c => c.role === mineAs); drawList(); A.paintUnread(); } catch (e) { if (!convs.length) listEl.replaceChildren(emptyState(S.netErr)); } }
     async function poll() {
-      if (cur == null || document.hidden) return;
+      if (cur == null || cur === 'ai' || document.hidden) return;
       try {
         const d = await A.api('GET', `/conversations/${cur}?after=${lastId}`);
         if (d.messages.length) { const log = $('.log', paneEl); const stick = log.scrollHeight - log.scrollTop - log.clientHeight < 80; for (const m of d.messages) { thread.messages.push(m); log.append(bubble(m)); lastId = Math.max(lastId, m.id); } if (thread.agent || refsOf().length) paintDeal(log); if (stick) log.scrollTop = log.scrollHeight; loadList(); }
       } catch (e) { }
     }
     async function openConv(id) {
-      clearInterval(timer); clearInterval(depTimer); if (quoteWatch) { quoteWatch.stop(); quoteWatch = null; } cur = id; wrap.classList.toggle('open', id != null); drawList();
+      clearInterval(timer); clearInterval(depTimer); if (quoteWatch) { quoteWatch.stop(); quoteWatch = null; } cur = id; A.help.leave(); wrap.classList.toggle('open', id != null); drawList();
+      if (id === 'ai') return A.help.fill(paneEl, el('a', { class: 'back iconbtn', href: acct ? '#' : 'index.html', 'aria-label': S.msgs, html: ICON.left }));
       if (id == null) { paneEl.replaceChildren(el('div', { class: 'empty' }, el('p', {}, S.pickConv))); return; }
       quotes = [];
       try { thread = await A.api('GET', '/conversations/' + id); } catch (e) { paneEl.replaceChildren(emptyState(e.code === 'E_NOT_FOUND' || e.code === 'E_FORBIDDEN' ? S.noMsgs : S.netErr)); return; }
@@ -1123,15 +1128,15 @@
       timer = setInterval(poll, 8000);
       loadList();
     }
-    box.replaceChildren(el('div', { class: 'pagehead' }, el('h1', {}, title)), await notifyBar(), wrap);
+    box.replaceChildren(el('div', { class: 'pagehead' }, el('h1', {}, title)), acct ? await notifyBar() : '', wrap);
     /* 会话框占满标题以下的一屏：输入框总在屏内，不随上面多一条少一条而掉出去 */
     const fit = () => { wrap.style.height = innerWidth > 760 ? Math.max(400, innerHeight - Math.round(wrap.getBoundingClientRect().top + scrollY) - 22) + 'px' : ''; };
     addEventListener('resize', fit); new ResizeObserver(fit).observe($('.top') || document.body); $$('.sample,.ntbar').forEach(x => new ResizeObserver(fit).observe(x)); fit();
     await loadList();
     /* 另一个区的会话从这里打不开：链接带着别的会话号时，退回列表 */
     const mineOnly = id => (id != null && convs.some(c => c.id === id)) ? id : null;
-    addEventListener('hashchange', () => openConv(mineOnly(idOfHash())));
-    openConv(mineOnly(idOfHash()));
+    const go = async () => { const id = idOfHash(); if (atAi()) return openConv('ai'); if (!acct) return location.reload(); if (id != null && !convs.some(c => c.id === id)) await loadList(); openConv(mineOnly(id)); };
+    addEventListener('hashchange', go); go();
   }
 
   /* ---------- 发布中：下载商品包后，按「商品号 + 账号」每秒问一次服务器；链上读到这条上架记录，就拿包里的内容逐项对照 ---------- */

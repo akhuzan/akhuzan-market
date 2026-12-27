@@ -2137,8 +2137,18 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 .hphi{margin:2px 0 4px;color:var(--ink2);font-size:14px}
 .hpway{display:flex;align-items:center;gap:13px;width:100%;padding:15px 14px;border:1px solid var(--line);border-radius:16px;background:var(--bg);text-align:start;color:var(--ink);transition:background .15s,border-color .15s}
 .hpway:hover{background:var(--bg2);border-color:var(--accent-line)}
-.hpway .hpic{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent-ink)}
-.hpway .hpic svg{width:21px;height:21px}
+.hpic{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent-ink)}
+.hpic svg{width:21px;height:21px}
+.chead .hpic{width:30px;height:30px}.chead .hpic svg{width:17px;height:17px}
+.crow2 .hpic{width:44px;height:44px}
+.cpane>.linkbtn{align-self:center;padding:2px 0 4px;font-size:13px}.cpane>.linkbtn[hidden]{display:none}
+.cpane>.err{margin:0;padding:0 18px 6px;font-size:13px}
+.hpords{display:grid;gap:8px;justify-items:start;width:min(100%,400px)}
+.hpord{display:grid;gap:3px;width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:16px;background:var(--bg);font-size:13px;color:var(--ink2)}
+.hpord>b{font-size:14.5px;font-weight:600;color:var(--ink);overflow-wrap:anywhere}
+.hpord .st{color:var(--accent-ink)}
+.hpof{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:32px;margin-top:4px}
+.hpof a{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:var(--ink3)}
 .hpway .m{flex:1;min-width:0;display:grid;gap:2px}
 .hpway b{font-size:15px;font-weight:600}
 .hpway small{font-size:12.5px;line-height:1.45;color:var(--ink3)}

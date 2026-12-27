@@ -487,6 +487,10 @@ async fn start(a: &str, b: &str) -> Srv {
 /// `browser_mock`: the endpoints /api/config hands to browsers (and to the MCP server) are the
 /// mock chains themselves.
 async fn start_with(a: &str, b: &str, browser_mock: bool) -> Srv {
+    start_more(a, b, browser_mock, "").await
+}
+
+async fn start_more(a: &str, b: &str, browser_mock: bool, more: &str) -> Srv {
     let dir = tempfile::tempdir().unwrap();
     std::fs::create_dir_all(dir.path().join("web")).unwrap();
     std::fs::write(dir.path().join("web/index.html"), "<!doctype html>").unwrap();
@@ -495,6 +499,7 @@ async fn start_with(a: &str, b: &str, browser_mock: bool) -> Srv {
     let admin = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let admin_addr = admin.local_addr().unwrap();
     let mut text = config_text(dir.path(), &format!("http://{addr}"), a, b);
+    text.push_str(more);
     if browser_mock {
         text = text.replace("https://alpha-rpc.example/v1", a).replace("https://beta-rpc.example/v1", b);
     }
@@ -3672,7 +3677,8 @@ async fn requests_and_quotes() {
 async fn private_quotes() {
     let (a, a_url) = start_mock(ALPHA, true).await;
     let (_b, b_url) = start_mock(BETA, true).await;
-    let srv = start(&a_url, &b_url).await;
+    let (ai, told) = mock_model().await;
+    let srv = start_ai(&a_url, &b_url, &ai).await;
     let (agent, agent_token) = srv.sign_in(171).await;
     let (buyer, buyer_token) = srv.sign_in(172).await;
     let (stranger, stranger_token) = srv.sign_in(173).await;
@@ -3812,6 +3818,15 @@ async fn private_quotes() {
     wait("the dispute", || async { order().await["status"] == "disputed" }).await;
     let o = order().await;
     quiet(&json!({"orders": o}), "the order");
+    // The AI finds it by the buyer's address, as any other visitor would.
+    let got = ask_ai(&srv, format!("地址 {BUYER} 的订单")).await;
+    let card = &got[0]["orders"][0];
+    assert_eq!(
+        (card["order"].as_str(), &card["private"], &card["title"], card["status"].as_str()),
+        (Some(inst.as_str()), &json!(true), &Value::Null, Some("disputed"))
+    );
+    quiet(&json!(*told.lock().unwrap()), "what the model was told");
+    quiet(&json!(got), "what the visitor was shown");
     assert_eq!(
         (o["hidden"].as_bool(), o["quote"].as_bool(), o["digest"].as_str()),
         (Some(true), Some(true), Some("digest")),
@@ -5969,4 +5984,124 @@ async fn promotion() {
         call(M::GET, "/api/me/promoter", &p2token, None).await.1["promoter"]["sellers"].as_i64() == before.map(|n| n + 1)
     })
     .await;
+}
+
+/// The model, played: it looks up the number in the question, shows what it found, and answers.
+async fn mock_model() -> (String, Arc<Mutex<Vec<Value>>>) {
+    async fn messages(State(s): State<Arc<Mutex<Vec<Value>>>>, Json(b): Json<Value>) -> impl axum::response::IntoResponse {
+        let last = b["messages"].as_array().unwrap().last().unwrap()["content"].clone();
+        let can_show = b["tools"].as_array().unwrap().len() == 2;
+        let rounds = b["messages"].as_array().unwrap().iter().filter(|m| m["content"].is_array()).count();
+        s.lock().unwrap().push(b);
+        let ask = |name: &str, input: Value| (Some((name.to_string(), input)), "tool_use");
+        let (tool, why) = if let Some(q) = last.as_str() {
+            let n = q.split_whitespace().find(|w| w.starts_with("0x"));
+            n.map(|n| ask("find_orders", json!({"number": n}))).unwrap_or((None, "end_turn"))
+        } else {
+            let found: Value = serde_json::from_str(last[0]["content"].as_str().unwrap()).unwrap_or(Value::Null);
+            match found["orders"].as_array().filter(|l| can_show && !l.is_empty() && rounds == 2) {
+                Some(l) => ask("show_orders", json!({"orders": l.iter().map(|o| o["order"].clone()).collect::<Vec<_>>()})),
+                None => (None, "end_turn"),
+            }
+        };
+        let ev = |v: Value| format!("event: x\ndata: {v}\n\n");
+        let mut out = ev(json!({"type": "message_start", "message": {"usage": {"input_tokens": 10, "output_tokens": 1}}}));
+        out += &ev(json!({"type": "content_block_start", "index": 0, "content_block": {"type": "thinking", "thinking": "", "signature": ""}}));
+        out += &ev(json!({"type": "content_block_delta", "index": 0, "delta": {"type": "signature_delta", "signature": "SIGNED"}}));
+        out += &ev(json!({"type": "content_block_stop", "index": 0}));
+        if let Some((name, input)) = tool {
+            let (l, r) = {
+                let t = input.to_string();
+                let i = t.len() / 2;
+                (t[..i].to_string(), t[i..].to_string())
+            };
+            out += &ev(json!({"type": "content_block_start", "index": 1, "content_block": {"type": "tool_use", "id": "toolu_1", "name": name, "input": {}}}));
+            for part in [l, r] {
+                out += &ev(json!({"type": "content_block_delta", "index": 1, "delta": {"type": "input_json_delta", "partial_json": part}}));
+            }
+        } else {
+            out += &ev(json!({"type": "content_block_start", "index": 1, "content_block": {"type": "text", "text": ""}}));
+            out += &ev(json!({"type": "content_block_delta", "index": 1, "delta": {"type": "text_delta", "text": "是这张吗？"}}));
+        }
+        out += &ev(json!({"type": "content_block_stop", "index": 1}));
+        out += &ev(json!({"type": "message_delta", "delta": {"stop_reason": why}, "usage": {"output_tokens": 5}}));
+        out + &ev(json!({"type": "message_stop"}))
+    }
+    let seen: Arc<Mutex<Vec<Value>>> = Default::default();
+    let router = axum::Router::new()
+        .route("/v1/messages", axum::routing::post(messages))
+        .with_state(seen.clone());
+    let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let origin = format!("http://{}", l.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(l, router).await });
+    (origin, seen)
+}
+
+async fn start_ai(a: &str, b: &str, ai: &str) -> Srv {
+    let more = format!("[ai]\nkey = \"sk-test\"\nper_day = 9\napi = \"{ai}\"\n");
+    let srv = start_more(a, b, false, &more).await;
+    for p in ["start.html", "seller-start.html", "legal.html"] {
+        std::fs::write(srv.dir.path().join("web").join(p), "<main><p>指南</p></main>").unwrap();
+    }
+    srv
+}
+
+/// A question put to the AI, and the pieces of its answer.
+async fn ask_ai(srv: &Srv, q: String) -> Vec<Value> {
+    let r = srv
+        .http
+        .post(format!("{}/api/support/ask", srv.base))
+        .json(&json!({"lang": "zh", "turns": [{"from": "me", "text": q}]}));
+    let t = r.send().await.unwrap().text().await.unwrap();
+    t.lines()
+        .filter_map(|l| l.strip_prefix("data: "))
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect()
+}
+
+/// Asked about an order, the AI is given what the chain shows and nothing else: no party, no
+/// account, no parcel. (Of a private order not what it bought: `private_quotes`.)
+#[tokio::test(flavor = "multi_thread")]
+async fn the_ai_looks_up_orders_on_chain() {
+    let (a, a_url) = start_mock(ALPHA, true).await;
+    let (_b, b_url) = start_mock(BETA, true).await;
+    let (ai, seen) = mock_model().await;
+    let srv = start_ai(&a_url, &b_url, &ai).await;
+    let (seller, _) = srv.sign_in(41).await;
+    let block = format!("item lamp0001\ncategory home/tableware\naccount {seller}");
+    let lamp = post_listing(&a, &spec(ALPHA, &seller, &goods("台灯", "黄铜。", &block, &[])), 101);
+    let one = format!("0x{}", "e1".repeat(20));
+    let case = open_order(&a, &one, &seller, &lamp.terms_hash, 25_000_000, 102, true);
+    set_latest(&a, 108);
+    srv.indexed(108, 100).await;
+
+    // By the case ID: its card, then the answer.
+    let got = ask_ai(&srv, format!("我的订单 {case} 怎么样了")).await;
+    assert_eq!(got.len(), 3, "{got:?}");
+    let card = &got[0]["orders"][0];
+    assert_eq!(
+        (
+            card["order"].as_str(),
+            card["title"].as_str(),
+            card["status"].as_str(),
+            card["network"].as_str()
+        ),
+        (Some(one.as_str()), Some("台灯"), Some("opened"), Some("alpha"))
+    );
+    assert_eq!((&got[1]["t"], &got[2]["end"]), (&json!("是这张吗？"), &json!("ok")));
+    let sent = std::mem::take(&mut *seen.lock().unwrap());
+    assert_eq!(sent.len(), 3);
+    // The model's own blocks go back as they came, its signed thinking included.
+    assert_eq!(
+        sent[1]["messages"][1]["content"],
+        json!([{"type": "thinking", "thinking": "", "signature": "SIGNED"}, {"type": "tool_use", "id": "toolu_1", "name": "find_orders", "input": {"number": case}}])
+    );
+    let told = sent[2].to_string();
+    assert!(!told.contains(BUYER) && !told.contains(&seller), "{told}");
+
+    // Nothing found: no card, and the model is told so.
+    let got = ask_ai(&srv, format!("订单 0x{} 呢", "77".repeat(20))).await;
+    assert!(got.iter().all(|x| x.get("orders").is_none()), "{got:?}");
+    let sent = seen.lock().unwrap().pop().unwrap();
+    assert!(sent["messages"][2]["content"][0]["content"].as_str().unwrap().contains("\"found\":0"), "{sent}");
 }

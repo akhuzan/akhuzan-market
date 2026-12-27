@@ -9,7 +9,7 @@
   const atEnd = log => log.scrollHeight - log.scrollTop - log.clientHeight < 60;
 
   /* 边写边读的回答。on(全文) 随到随画；交回 { text, end }，end 是 ok、cut、declined 或 error */
-  async function streamed(path, body, on, signal) {
+  async function streamed(path, body, on, signal, cards) {
     const r = await fetch('/api' + path, { method: 'POST', signal, headers: Object.assign({ 'Content-Type': 'application/json' }, A.session.token ? { Authorization: 'Bearer ' + A.session.token } : {}), body: JSON.stringify(body) });
     if (!r.ok) { const j = await r.json().catch(() => null); throw Object.assign(new Error('http'), { code: j && j.error && j.error.code }); }
     const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '', text = '', end = 'error';
@@ -18,7 +18,7 @@
       buf += dec.decode(value, { stream: true });
       for (let i; (i = buf.indexOf('\n\n')) >= 0;) {
         const l = buf.slice(0, i); buf = buf.slice(i + 2); if (!l.startsWith('data: ')) continue;
-        const d = JSON.parse(l.slice(6)); if (d.again) { text = ''; on(text); } else if (d.t) { text += d.t; on(text); } else if (d.end) end = d.end;
+        const d = JSON.parse(l.slice(6)); if (d.again) { text = ''; on(text); } else if (d.orders) { if (cards) cards(d.orders); } else if (d.t) { text += d.t; on(text); } else if (d.end) end = d.end;
       }
     }
     return { text: text.trim(), end };
@@ -36,10 +36,10 @@
   const bubble = (mine, text, at) => el('div', { class: 'msg' + (mine ? ' mine' : '') }, el('div', { class: 'b', dir: 'auto' }, text), at ? el('small', {}, fmtTime(at).slice(5)) : null);
 
   /* ---------- 小窗 ---------- */
-  const KEY = 'am.help', kept = (() => { try { return JSON.parse(sessionStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })();
+  const KEY = 'am.help', box_ = () => window.AkhuzanApp ? localStorage : sessionStorage, kept = (() => { try { return JSON.parse(box_().getItem(KEY)) || {}; } catch (e) { return {}; } })();
   /* 与 AI 的对话显示在这个标签页里；服务器存 90 天供客服查看，不带账号。chat 是这个标签页给它起的编号，清除时一并删掉服务器上的 */
   const st = { view: kept.view || 'pick', turns: Array.isArray(kept.turns) ? kept.turns : [], chat: /^[0-9a-f]{32}$/.test(kept.chat) ? kept.chat : null, open: !!kept.open };
-  const keep = () => { try { sessionStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { } };
+  const keep = () => { try { box_().setItem(KEY, JSON.stringify(st)); } catch (e) { } };
   let key, panel, stop = null, offers = {};
   const leave = () => { if (stop) { stop(); stop = null; } };
 
@@ -76,29 +76,58 @@
       el('p', { class: 'hint' }, U.safe)));
   }
 
-  function ai() {
+  /* 小窗里的一栏。「消息」页用大屏接着聊时，画进那边的一栏（见 fill） */
+  const small = () => ({ el: panel, at: () => !panel.hidden, wide: false, head: (t, ...acts) => head(t, true, ...acts), man: () => show('man') });
+  const wideKey = go => el('button', { type: 'button', class: 'iconbtn', id: 'hp-wide', 'aria-label': H.wide, title: H.wide, html: ICON.wide, onclick: go });
+  /* 离开小窗去「消息」页：小窗收起，话留着 */
+  const depart = to => { leave(); st.open = false; keep(); location.href = to; };
+  /* 客服会话在「消息」页里就是一段普通会话：没有的先开一段。text 是还没发出的话，带过去 */
+  async function toManual(text) {
+    if (!A.session.token) return A.openLogin(() => toManual(text));
+    try { const id = (await A.api('POST', '/support', {})).id; if (text) A.draft.set('say', { id, text: text.slice(0, 2000) }); if (PAGE === 'messages' && A.ZONE === 'buyer') { leave(); if (location.hash === '#c=' + id) location.reload(); else location.hash = 'c=' + id; } else depart('messages.html#c=' + id); } catch (e) { toast(e.code === 'E_RATE' ? S.rate : S.netErr); }
+  }
+
+  /* AI 从链上查到的订单：一张一张卡，由用户点哪张是他的。卡上的内容由服务器从链上读来，不是 AI 写的 */
+  function orderCards(l, pickOne) {
+    const net = o => A.netName(o.chain), state = o => o.status === 'closed' ? A.outcomeText(o) : S.stLine[o.status] || o.status;
+    return el('div', { class: 'hpords' }, l.map(o => el('article', { class: 'hpord', 'data-order': o.order },
+      el('b', { dir: 'auto' }, o.private ? S.pv.order : o.title || short(o.order)),
+      el('span', {}, [`${A.num(o.price)} USDC`, net(o), o.events.length ? A.fmtDate(o.events[0].at) : null].filter(Boolean).join(S.sep)), el('span', { class: 'st' }, state(o)),
+      el('div', { class: 'hpof' }, el('a', { class: 'mono', dir: 'ltr', href: A.scan('address', o.order, o.chain), target: '_blank', rel: 'noopener' }, short(o.order), icon('ext', 12)),
+        pickOne ? el('button', { type: 'button', class: 'btn sm primary', onclick: () => pickOne(H.isIt(o.order)) }, H.yes) : null))),
+      pickOne ? el('button', { type: 'button', class: 'linkbtn', onclick: () => pickOne(H.notIt) }, H.no) : null);
+  }
+
+  function ai(h = small()) {
     const log = el('div', { class: 'log', 'aria-live': 'polite' }), err = errBox();
-    const over = el('button', { type: 'button', class: 'linkbtn', id: 'hp-over', onclick: handOver }, H.over);
-    const wipe = el('button', { type: 'button', class: 'iconbtn', id: 'hp-wipe', 'aria-label': H.wipe, title: H.wipe, html: ICON.trash, onclick: () => { leave(); if (st.chat) A.api('DELETE', '/support/ask/' + st.chat).catch(() => toast(S.netErr)); st.turns = []; st.chat = null; keep(); ai(); } });
+    const over = el('button', { type: 'button', class: 'linkbtn', id: 'hp-over', onclick: () => handOver(h) }, H.over);
+    const wipe = el('button', { type: 'button', class: 'iconbtn', id: 'hp-wipe', 'aria-label': H.wipe, title: H.wipe, html: ICON.trash, onclick: () => { leave(); if (st.chat) A.api('DELETE', '/support/ask/' + st.chat).catch(() => toast(S.netErr)); st.turns = []; st.chat = null; keep(); ai(h); } });
     const eg = el('div', { class: 'hpeg' }, H.eg.map(q => el('button', { type: 'button', class: 'chip', onclick: () => { box.set(q); box.go(); } }, q)));
     const paint = () => { wipe.hidden = !st.turns.length; eg.hidden = !!st.turns.length; over.hidden = !offers.chat || !st.turns.length; };
     const fail = m => { err.textContent = m; err.classList.add('on'); log.scrollTop = log.scrollHeight; };
+    /* 最后一次回答带着的卡片才有键；往下聊了就只留卡片 */
+    const pickOne = q => { if (st.turns.at(-1)?.from !== 'ai') return; box.set(q); box.go(); };
+    const cardsOf = (t, last) => t.orders ? orderCards(t.orders, last ? pickOne : null) : null;
     const box = composer(H.ph, async q => {
+      $$('.hpords button', log).forEach(b => b.remove());
       err.classList.remove('on'); const ctl = new AbortController(); leave(); stop = () => ctl.abort();
       const was = st.turns.slice(); st.turns.push({ from: 'me', text: q }); if (!st.chat) st.chat = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''); keep(); paint();
-      const mine = bubble(true, q), out = bubble(false, ''), b = $('.b', out); b.classList.add('wait'); b.setAttribute('aria-label', H.busy); b.append(el('i'), el('i'), el('i')); log.append(mine, out); log.scrollTop = log.scrollHeight;
-      let r; try { r = await streamed('/support/ask', { lang: LANG, turns: st.turns.slice(-20), chat: st.chat }, t => { const end = atEnd(log); if (t) { b.classList.remove('wait'); b.textContent = t; } if (end) log.scrollTop = log.scrollHeight; }, ctl.signal); }
+      const mine = bubble(true, q), out = bubble(false, ''), b = $('.b', out); b.classList.add('wait'); b.setAttribute('aria-label', H.busy); b.append(el('i'), el('i'), el('i')); log.append(mine, out); log.scrollTop = log.scrollHeight; let orders = null, shown = null;
+      let r; try { r = await streamed('/support/ask', { lang: LANG, turns: st.turns.slice(-20).map(t => ({ from: t.from, text: t.text })), chat: st.chat }, t => { const end = atEnd(log); if (t) { b.classList.remove('wait'); b.textContent = t; } if (end) log.scrollTop = log.scrollHeight; }, ctl.signal, l => { orders = (orders || []).concat(l).filter((o, i, a) => a.findIndex(x => x.order === o.order) === i).slice(0, 3); const n = orderCards(orders); if (shown) shown.replaceWith(n); else out.after(n); shown = n; }); }
       catch (e) { if (e.name === 'AbortError') { st.turns = was; keep(); return; } r = { text: '', end: e.code === 'E_RATE' ? 'day' : 'error' }; }
-      if ((r.end === 'ok' || r.end === 'cut') && r.text) { b.classList.remove('wait'); b.textContent = r.text; st.turns.push({ from: 'ai', text: r.text.slice(0, 6000) }); keep(); if (r.end === 'cut') fail(H.cut); return; }
+      if ((r.end === 'ok' || r.end === 'cut') && r.text) { b.classList.remove('wait'); b.textContent = r.text; const t = { from: 'ai', text: r.text.slice(0, 6000) }; if (orders) t.orders = orders; st.turns.push(t); keep(); if (shown) { shown.replaceWith(cardsOf(t, true)); log.scrollTop = log.scrollHeight; } if (r.end === 'cut') fail(H.cut); return; }
       /* 没答成：问题留在输入框里，可以再试或转给客服 */
-      mine.remove(); out.remove(); st.turns = was; keep(); paint(); fail(r.end === 'declined' ? H.eNo : r.end === 'day' ? H.eDay : H.eAi); return false;
+      mine.remove(); out.remove(); if (shown) shown.remove(); st.turns = was; keep(); paint(); fail(r.end === 'declined' ? H.eNo : r.end === 'day' ? H.eDay : H.eAi); return false;
     });
-    log.append(el('p', { class: 'hint hpnote' }, H.aiNote), ...st.turns.map(t => bubble(t.from === 'me', t.text)), eg);
-    panel.replaceChildren(head(H.ai, true, wipe), log, err, over, box.el); paint(); log.scrollTop = log.scrollHeight; if (innerWidth > 760) box.ta.focus();
+    log.append(el('p', { class: 'hint hpnote' }, H.aiNote), ...st.turns.flatMap((t, i) => [bubble(t.from === 'me', t.text), cardsOf(t, i === st.turns.length - 1)]).filter(Boolean), eg);
+    if (h.wide) { box.ta.placeholder = H.ph; $('.btn', box.el).replaceChildren(S.send); }
+    h.el.replaceChildren(h.head(H.ai, h.wide ? null : wideKey(() => { const t = box.ta.value.trim(); if (t) A.draft.set('ask', t); depart('messages.html#ai'); }), wipe), log, err, over, box.el);
+    if (h.wide) { const t = A.draft.get('ask'); if (t) { A.draft.del('ask'); box.set(t); } } paint(); log.scrollTop = log.scrollHeight; if (innerWidth > 760) box.ta.focus();
   }
   /* 转给客服：把这次与 AI 的对话放进输入框，由用户看过再发 */
-  function handOver() {
+  function handOver(h) {
     const t = H.gave + '\n' + st.turns.slice(-6).map(x => (x.from === 'me' ? H.me : 'AI') + H.colon + x.text).join('\n');
+    if (h.wide) return toManual(t);
     show('man'); man.fill = t.slice(0, 1000); if (man.box) { man.box.set(man.fill); man.fill = null; }
   }
 
@@ -117,7 +146,7 @@
       try { if (id == null) id = (await A.api('POST', '/support', {})).id; await A.api('POST', `/conversations/${id}/messages`, { text: t }); await poll(); log.scrollTop = log.scrollHeight; return true; }
       catch (e) { fail(e.code === 'E_RATE' ? S.rate : S.netErr); return false; }
     });
-    log.append(tip, more); panel.replaceChildren(head(H.man, true), log, err, el('p', { class: 'hint cnote' }, U.note), man.box.el); if (man.fill) { man.box.set(man.fill); man.fill = null; } if (innerWidth > 760) man.box.ta.focus();
+    log.append(tip, more); panel.replaceChildren(head(H.man, true, wideKey(() => toManual(man.box.ta.value.trim()))), log, err, el('p', { class: 'hint cnote' }, U.note), man.box.el); if (man.fill) { man.box.set(man.fill); man.fill = null; } if (innerWidth > 760) man.box.ta.focus();
     (async () => {
       try {
         const a = await A.me(); if (gone) return; if (!a) { A.session.account = null; return show('man'); } me = a.address;
@@ -128,7 +157,9 @@
       if (!gone) timer = setInterval(() => { if (!document.hidden) poll(); }, 3000);
     })();
   }
-  A.help = { open: v => { if (!panel) return false; if (panel.hidden) { st.view = v; toggle(true); } else show(v); return true; } };
+  /* 「消息」页里的一段：与小窗是同一段对话 */
+  const fill = (paneEl, back) => { offers = (A.CONF && A.CONF.support) || {}; leave(); ai({ el: paneEl, wide: true, head: (t, ...acts) => el('header', { class: 'chead' }, back, el('span', { class: 'hpic' }, icon('bot', 18)), el('b', {}, t), ...acts) }); };
+  A.help = { fill, leave, last: () => (st.turns.filter(t => t.from === 'me').at(-1) || {}).text, open: v => { if (!panel) return false; if (panel.hidden) { st.view = v; toggle(true); } else show(v); return true; } };
   if (!['messages', 'desk', 'judge', 'signin', 'paid', 'proven', 'mailoff'].includes(PAGE)) A.loadCatalog().then(() => { offers = (A.CONF && A.CONF.support) || {}; if (offers.ai || offers.chat) mount(); }, () => { });
 
   /* ---------- 后台：只有配置里写明的客服账号打得开，别的账号看到的是没有这一页 ---------- */

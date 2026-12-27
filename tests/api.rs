@@ -3089,7 +3089,7 @@ async fn the_ai_and_the_help_desk_s_page() {
     assert_eq!(sent["messages"].as_array().unwrap().len(), 3);
     assert_eq!(sent["output_config"], json!({"effort": "medium"}));
     let system = sent["system"][0]["text"].as_str().unwrap();
-    assert!(system.contains("PAGE es/legal.html") && system.contains("Trading is open") && !sent.to_string().contains(&user.address));
+    assert!(system.contains("PAGE es/legal.html") && system.contains("交易已开放") && !sent.to_string().contains(&user.address));
     assert_eq!(sent["system"][0]["cache_control"]["type"], "ephemeral");
     let chat = "ab".repeat(16);
     for (q, want) in [("拒", "\"declined\""), ("换", "{\"again\":true}"), ("断", "\"error\"")] {
