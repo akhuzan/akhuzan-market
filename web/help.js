@@ -24,20 +24,21 @@
     return { text: text.trim(), end };
   }
   /* 输入区：回车发送，Shift 加回车换行；随内容长高 */
-  function composer(ph, run, label, most = 120) {
+  /* letter 为真的是写信：回车只换行，点「发送」才发出 */
+  function composer(ph, run, label, most = 120, letter = false) {
     const ta = el('textarea', { class: 'ta', rows: 1, maxlength: 1000, placeholder: ph, 'aria-label': ph }), send = el('button', { type: 'button', class: 'btn primary', 'aria-label': S.send, title: S.send }, label || icon('up', 18));
     const fit = () => { ta.style.height = ''; ta.style.height = Math.min(most, ta.scrollHeight) + 'px'; };
     const go = async () => { const t = ta.value.trim(); if (!t || send.disabled) return; send.disabled = true; ta.value = ''; fit(); try { if (await run(t) === false) { ta.value = t; fit(); } } finally { send.disabled = false; } };
     send.addEventListener('click', go); ta.addEventListener('input', fit);
-    ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); go(); } });
+    ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !letter) { e.preventDefault(); go(); } });
     return { el: el('div', { class: 'composer' }, ta, send), ta, fit, go, set: t => { ta.value = t; fit(); } };
   }
   const bubble = (mine, text, at) => el('div', { class: 'msg' + (mine ? ' mine' : '') }, el('div', { class: 'b', dir: 'auto' }, text), at ? el('small', {}, fmtTime(at).slice(5)) : null);
 
   /* ---------- 小窗 ---------- */
   const KEY = 'am.help', kept = (() => { try { return JSON.parse(sessionStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })();
-  /* 与 AI 的对话只在这个标签页里：关掉即没有，服务器不存 */
-  const st = { view: kept.view || 'pick', turns: Array.isArray(kept.turns) ? kept.turns : [], open: !!kept.open };
+  /* 与 AI 的对话显示在这个标签页里；服务器存 90 天供客服查看，不带账号。chat 是这个标签页给它起的编号，清除时一并删掉服务器上的 */
+  const st = { view: kept.view || 'pick', turns: Array.isArray(kept.turns) ? kept.turns : [], chat: /^[0-9a-f]{32}$/.test(kept.chat) ? kept.chat : null, open: !!kept.open };
   const keep = () => { try { sessionStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { } };
   let key, panel, stop = null, offers = {};
   const leave = () => { if (stop) { stop(); stop = null; } };
@@ -78,15 +79,15 @@
   function ai() {
     const log = el('div', { class: 'log', 'aria-live': 'polite' }), err = errBox();
     const over = el('button', { type: 'button', class: 'linkbtn', id: 'hp-over', onclick: handOver }, H.over);
-    const wipe = el('button', { type: 'button', class: 'iconbtn', id: 'hp-wipe', 'aria-label': H.wipe, title: H.wipe, html: ICON.trash, onclick: () => { leave(); st.turns = []; keep(); ai(); } });
+    const wipe = el('button', { type: 'button', class: 'iconbtn', id: 'hp-wipe', 'aria-label': H.wipe, title: H.wipe, html: ICON.trash, onclick: () => { leave(); if (st.chat) A.api('DELETE', '/support/ask/' + st.chat).catch(() => toast(S.netErr)); st.turns = []; st.chat = null; keep(); ai(); } });
     const eg = el('div', { class: 'hpeg' }, H.eg.map(q => el('button', { type: 'button', class: 'chip', onclick: () => { box.set(q); box.go(); } }, q)));
     const paint = () => { wipe.hidden = !st.turns.length; eg.hidden = !!st.turns.length; over.hidden = !offers.chat || !st.turns.length; };
     const fail = m => { err.textContent = m; err.classList.add('on'); log.scrollTop = log.scrollHeight; };
     const box = composer(H.ph, async q => {
       err.classList.remove('on'); const ctl = new AbortController(); leave(); stop = () => ctl.abort();
-      const was = st.turns.slice(); st.turns.push({ from: 'me', text: q }); paint();
+      const was = st.turns.slice(); st.turns.push({ from: 'me', text: q }); if (!st.chat) st.chat = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''); keep(); paint();
       const mine = bubble(true, q), out = bubble(false, ''), b = $('.b', out); b.classList.add('wait'); b.setAttribute('aria-label', H.busy); b.append(el('i'), el('i'), el('i')); log.append(mine, out); log.scrollTop = log.scrollHeight;
-      let r; try { r = await streamed('/support/ask', { lang: LANG, turns: st.turns.slice(-20) }, t => { const end = atEnd(log); if (t) { b.classList.remove('wait'); b.textContent = t; } if (end) log.scrollTop = log.scrollHeight; }, ctl.signal); }
+      let r; try { r = await streamed('/support/ask', { lang: LANG, turns: st.turns.slice(-20), chat: st.chat }, t => { const end = atEnd(log); if (t) { b.classList.remove('wait'); b.textContent = t; } if (end) log.scrollTop = log.scrollHeight; }, ctl.signal); }
       catch (e) { if (e.name === 'AbortError') { st.turns = was; keep(); return; } r = { text: '', end: e.code === 'E_RATE' ? 'day' : 'error' }; }
       if ((r.end === 'ok' || r.end === 'cut') && r.text) { b.classList.remove('wait'); b.textContent = r.text; st.turns.push({ from: 'ai', text: r.text.slice(0, 6000) }); keep(); if (r.end === 'cut') fail(H.cut); return; }
       /* 没答成：问题留在输入框里，可以再试或转给客服 */
@@ -148,42 +149,85 @@
         el('div', { class: 'row' }, el('span', { class: 'k' }, D.mcp), el('span', { class: 'v' }, el('button', { type: 'button', class: 'btn sm', id: 'dk-mcp', onclick: () => A.openPrompt('desk', { site: (A.CONF && A.CONF.siteOrigin) || location.origin }, { title: D.mcp }) }, S.promptKey), el('a', { class: 'btn sm', href: 'me.html#security' }, D.token))),
         el('div', { class: 'row' }, el('span', { class: 'k' }, S.nt.k), el('span', { class: 'v' }, el('a', { class: 'btn sm', href: 'me.html#notify' }, D.noti)))));
     }
+    /* 站内会话与邮件排在一起：邮件的编号前加 m */
+    const mailRow = m => ({ id: 'm' + m.id, mail: true, peer: { address: m.address, nickname: m.name || m.address }, lastText: [D.mail, m.subject, m.lastText].filter(Boolean).join(S.sep), lastAt: m.lastAt, waiting: m.waiting });
+    const hashOf = id => String(id)[0] === 'm' ? '#m=' + String(id).slice(1) : '#c=' + id;
     function drawList() {
       const w = waiting().length, l = only === 'wait' ? waiting() : convs;
-      filt.replaceChildren(segOf([['wait', D.wait + (w ? ' ' + w : '')], ['all', D.all]], only, k => { only = k; drawList(); }));
-      listEl.replaceChildren(...(l.length ? l.map(c => el('a', { class: 'crow2' + (c.id === cur ? ' on' : ''), href: '#c=' + c.id }, avatarOf(prof(c.peer), 'lg'), el('div', { class: 'meta' }, el('b', {}, name(c.peer)), el('span', { dir: 'auto' }, c.lastText || '')), el('div', { class: 'side' }, el('small', {}, fmtTime(c.lastAt).slice(5)), c.waiting ? el('i', { class: 'dkdot', title: D.wait }) : null)))
+      filt.replaceChildren(segOf([['wait', D.wait + (w ? ' ' + w : '')], ['all', D.all], ...(info.ai ? [['ai', D.chats]] : [])], only, k => { only = k; drawList(); if (k === 'ai') loadChats(); }));
+      if (only === 'ai') return listEl.replaceChildren(...(chats && chats.length ? chats.map(c => el('a', { class: 'crow2' + ('a' + c.id === cur ? ' on' : ''), href: '#a=' + c.id }, el('div', { class: 'meta' }, el('b', { dir: 'auto' }, c.first), el('span', {}, [D.asked(c.asked), LANGS[c.lang] || c.lang].join(S.sep))), el('div', { class: 'side' }, el('small', {}, fmtTime(c.lastAt).slice(5))))) : [el('div', { class: 'empty-s' }, chats ? D.noChats : S.readingList)]));
+      listEl.replaceChildren(...(l.length ? l.map(c => el('a', { class: 'crow2' + (c.id === cur ? ' on' : ''), href: hashOf(c.id) }, avatarOf(prof(c.peer), 'lg'), el('div', { class: 'meta' }, el('b', {}, name(c.peer)), el('span', { dir: 'auto' }, c.lastText || '')), el('div', { class: 'side' }, el('small', {}, fmtTime(c.lastAt).slice(5)), c.waiting ? el('i', { class: 'dkdot', title: D.wait }) : null)))
         : [el('div', { class: 'empty-s' }, only === 'wait' ? D.clear : D.empty)]));
     }
-    async function load() { try { convs = (await A.api('GET', '/conversations')).filter(c => c.support && c.role === 'seller' && c.lastText); drawList(); } catch (e) { if (!convs.length) listEl.replaceChildren(el('div', { class: 'empty-s' }, S.netErr)); } }
+    /* 用户与 AI 的对话：只看，不能回。没有账号，不知道是谁问的 */
+    let chats = null; const LANGS = { zh: '中文', en: 'English', es: 'Español', ar: 'العربية', fr: 'Français', id: 'Indonesia' };
+    async function loadChats() { try { chats = (await A.api('GET', '/desk/ai')).chats; } catch (e) { toast(S.netErr); } if (only === 'ai') drawList(); }
+    async function openChat(id) {
+      let t; try { t = await A.api('GET', '/desk/ai/' + id.slice(1)); } catch (e) { return pane.replaceChildren(emptyState(e.code === 'E_NOT_FOUND' ? D.chatGone : S.netErr)); } if (id !== cur) return;
+      const ENDS = { cut: D.endCut, declined: D.endNo, error: D.endBad, left: D.endLeft };
+      log = el('div', { class: 'log' }, el('p', { class: 'hint hpnote' }, D.chatNote), ...t.turns.map(x => { const n = bubble(x.from === 'ai', x.text || '—', x.at); if (ENDS[x.end]) $('.b', n).append(el('p', { class: 'dkf warn' }, ENDS[x.end])); return n; }));
+      pane.replaceChildren(el('header', { class: 'chead' }, el('a', { class: 'back iconbtn', href: '#', 'aria-label': H.back, html: ICON.left }), el('div', { class: 'dkwho' }, el('b', {}, D.chats), el('small', {}, LANGS[t.lang] || t.lang))), log); log.scrollTop = 0;
+    }
+    async function load() {
+      try {
+        const [l, m] = await Promise.all([A.api('GET', '/conversations'), info.mail ? A.api('GET', '/desk/mail') : { mail: [] }]);
+        convs = l.filter(c => c.support && c.role === 'seller' && c.lastText).concat(m.mail.map(mailRow)).sort((a, z) => String(z.lastAt).localeCompare(String(a.lastAt))); drawList();
+      } catch (e) { if (!convs.length) listEl.replaceChildren(el('div', { class: 'empty-s' }, S.netErr)); }
+    }
     let log, reply;
     const add = l => { const end = atEnd(log); for (const m of l) { if (m.id <= last) continue; last = m.id; log.append(bubble(m.from === me.address, m.text, m.at)); } if (end) log.scrollTop = log.scrollHeight; };
-    async function poll() { if (cur == null) return; const id = cur; try { const r = await A.api('GET', `/conversations/${id}?after=${last}`); if (id === cur) add(r.messages); } catch (e) { } }
+    async function poll() { if (cur == null) return; const id = cur; if (String(id)[0] === 'a') return; if (String(id)[0] === 'm') return pollMail(id); try { const r = await A.api('GET', `/conversations/${id}?after=${last}`); if (id === cur) add(r.messages); } catch (e) { } }
+    /* 「AI 拟稿」：写进输入框，由客服改过再发。what 是 { id } 或 { mail } */
+    const drafter = (what, fail, err, most) => !info.ai ? null : el('button', { type: 'button', class: 'btn', id: 'dk-draft', onclick: async e => {
+      const ai = e.currentTarget, box_ = reply, ctl = new AbortController(); err.classList.remove('on'); ai.disabled = true; ai.textContent = D.drafting; draftStop = () => ctl.abort();
+      try { const r = await streamed('/desk/draft', what, x => box_.set(x), ctl.signal); if (r.end === 'ok' || r.end === 'cut') box_.set(r.text.slice(0, most)); else { box_.set(''); fail(r.end === 'declined' ? D.eNo : D.eAi); } }
+      catch (x) { if (x.name !== 'AbortError') fail(x.code === 'E_FORM' ? D.answered : x.code === 'E_RATE' ? D.eDay : D.eAi); }
+      draftStop = null; ai.disabled = false; ai.textContent = D.draft; box_.ta.focus();
+    } }, D.draft);
+    /* 一封来信：引用的旧信收起来；发件人没通过核对的写明 */
+    const quoteAt = s => { const m = /\n(?=>|On [^\n]{5,200} wrote:\s*(\n|$)|在[^\n]{4,200}写道[:：]|-{3,}\s*(原始邮件|Original Message)|发件人[:：])/.exec(s); return m && m.index > 0 ? m.index : -1; };
+    function mailBubble(l) {
+      const at = l.out ? -1 : quoteAt(l.text), n = bubble(l.out, at < 0 ? l.text || D.noText : l.text.slice(0, at).trim(), l.at), b = $('.b', n);
+      if (at >= 0) b.append(el('details', { class: 'dkq' }, el('summary', {}, D.quoted), el('div', {}, l.text.slice(at).trim())));
+      if (l.files.length) b.append(el('p', { class: 'dkf' }, icon('save', 13), D.files(l.files.join(S.comma))));
+      if (l.verified === false) b.append(el('p', { class: 'dkf warn' }, D.unverified));
+      return n;
+    }
+    const addMail = l => { const end = atEnd(log); for (const m of l) { if (m.id <= last) continue; last = m.id; log.append(mailBubble(m)); } if (end) log.scrollTop = log.scrollHeight; };
+    async function pollMail(id) { try { const t = await A.api('GET', '/desk/mail/' + id.slice(1)); if (id === cur) addMail(t.letters); } catch (e) { } }
+    async function openMail(id) {
+      let t; try { t = await A.api('GET', '/desk/mail/' + id.slice(1)); } catch (e) { return pane.replaceChildren(emptyState(e.code === 'E_NOT_FOUND' ? D.gone : S.netErr)); } if (id !== cur) return;
+      log = el('div', { class: 'log' }); const err = errBox(), fail = m => { err.textContent = m; err.classList.add('on'); }, who = t.name || t.address;
+      reply = composer(D.phMail, async x => { err.classList.remove('on'); try { await A.api('POST', '/desk/mail/' + id.slice(1), { text: x }); await pollMail(id); log.scrollTop = log.scrollHeight; toast(D.sent); load(); return true; } catch (e) { fail(e.code === 'E_FORM' ? D.eBox : e.code === 'E_RATE' ? D.eMany : D.eMail); return false; } }, S.send, 300, true);
+      reply.ta.maxLength = 2600;
+      const ai = drafter({ mail: +id.slice(1) }, fail, err, 2600); if (ai) reply.el.lastChild.before(ai);
+      let sure = null; const del = el('button', { type: 'button', class: 'iconbtn', id: 'dk-del', 'aria-label': D.del, title: D.del, html: ICON.trash, onclick: () => { const go = el('button', { type: 'button', class: 'btn danger', id: 'dk-del-go', onclick: async () => { go.disabled = true; try { await A.api('DELETE', '/desk/mail/' + id.slice(1)); sure.close(); toast(D.deleted); location.hash = ''; load(); } catch (e) { go.disabled = false; toast(S.netErr); } } }, D.del); sure = sheetOf(D.del, el('p', {}, D.delSure(who)), go); } });
+      pane.replaceChildren(el('header', { class: 'chead' }, el('a', { class: 'back iconbtn', href: '#', 'aria-label': H.back, html: ICON.left }), avatarOf(prof({ address: t.address, nickname: who })), el('div', { class: 'dkwho' }, el('b', { dir: 'auto' }, t.subject || D.noSubject), el('small', { dir: 'auto' }, t.name ? `${t.name} <${t.address}>` : t.address)), el('button', { type: 'button', class: 'iconbtn', 'aria-label': D.copyMail, title: D.copyMail, html: ICON.copy, onclick: e => copyText(t.address, e.currentTarget) }), del), log, err, reply.el);
+      addMail(t.letters); log.scrollTop = log.scrollHeight;
+    }
     async function open(id) {
       if (draftStop) draftStop(); cur = id; last = 0; wrap.classList.toggle('open', id != null); drawList();
+      if (String(id)[0] === 'm') return openMail(id);
+      if (String(id)[0] === 'a') return openChat(id);
       if (id == null) return pane.replaceChildren(el('div', { class: 'empty' }, el('p', {}, S.pickConv)));
       let t; try { t = await A.api('GET', '/conversations/' + id); } catch (e) { return pane.replaceChildren(emptyState(S.netErr)); } if (id !== cur) return;
       if (!t.support) return location.replace('seller-messages.html#c=' + id);
       log = el('div', { class: 'log' }); const err = errBox(), fail = m => { err.textContent = m; err.classList.add('on'); };
       reply = composer(D.ph, async x => { err.classList.remove('on'); try { await A.api('POST', `/conversations/${id}/messages`, { text: x }); await poll(); log.scrollTop = log.scrollHeight; load(); return true; } catch (e) { fail(e.code === 'E_RATE' ? S.rate : S.netErr); return false; } }, S.send, 260);
       reply.ta.maxLength = 2000;
-      const ai = info.ai ? el('button', { type: 'button', class: 'btn', id: 'dk-draft', onclick: async () => {
-        err.classList.remove('on'); ai.disabled = true; ai.textContent = D.drafting; const ctl = new AbortController(); draftStop = () => ctl.abort(); const box_ = reply;
-        try { const r = await streamed('/desk/draft', { id }, x => box_.set(x), ctl.signal); if (r.end === 'ok' || r.end === 'cut') box_.set(r.text.slice(0, 2000)); else { box_.set(''); fail(r.end === 'declined' ? D.eNo : D.eAi); } }
-        catch (e) { if (e.name !== 'AbortError') fail(e.code === 'E_FORM' ? D.answered : e.code === 'E_RATE' ? D.eDay : D.eAi); }
-        draftStop = null; ai.disabled = false; ai.textContent = D.draft; box_.ta.focus();
-      } }, D.draft) : null;
+      const ai = drafter({ id }, fail, err, 2000);
       if (ai) reply.el.lastChild.before(ai);
       pane.replaceChildren(el('header', { class: 'chead' }, el('a', { class: 'back iconbtn', href: '#', 'aria-label': H.back, html: ICON.left }), avatarOf(prof(t.peer)), el('b', {}, name(t.peer)), el('button', { type: 'button', class: 'iconbtn', 'aria-label': D.copy, title: D.copy, html: ICON.copy, onclick: e => copyText(t.peer.address, e.currentTarget) })), log, err, reply.el);
       add(t.messages); log.scrollTop = log.scrollHeight; A.paintUnread();
     }
-    const go = () => { const m = /c=(\d+)/.exec(location.hash); open(m ? +m[1] : null); };
+    const go = () => { const m = /([cma])=(\d+)/.exec(location.hash); if (m && m[1] === 'a' && only !== 'ai') { only = 'ai'; loadChats(); } open(m ? m[1] === 'c' ? +m[2] : m[1] + m[2] : null); };
     box.replaceChildren(el('div', { class: 'pagehead' }, el('h1', {}, D.t)), bar, wrap); drawBar(); await load(); addEventListener('hashchange', go); go();
-    setInterval(() => { if (!document.hidden) { poll(); load(); } }, 4000);
+    setInterval(() => { if (!document.hidden) { poll(); load(); if (only === 'ai') loadChats(); } }, 4000);
   }
   /* 后台只有运营方自己看，两种语言 */
   const DW = {
-    zh: { t: '客服后台', in: '请登录客服账号', none: '未找到该页面', ai: '允许用户问 AI', aiOn: '用户可以问 AI', aiOff: '用户只能问客服', used: (n, m) => `今日 ${n} / ${m} 次`, noAi: '未配置', mcp: '接入 MCP', token: '新建令牌', noti: '设置通知', wait: '待回复', all: '全部', clear: '没有待回复的消息', empty: '暂无消息', ph: '输入回复', draft: 'AI 拟稿', drafting: '正在拟稿', copy: '复制账号地址', answered: '最后一条已是客服的回复。', eNo: 'AI 未能拟稿。请手动回复。', eAi: '拟稿失败。请稍后重试。', eDay: '今日 AI 次数已达上限。' },
-    en: { t: 'Support desk', in: 'Please sign in with the support account', none: 'Page not found', ai: 'Let users ask the AI', aiOn: 'Users can ask the AI', aiOff: 'Users can only ask support', used: (n, m) => `${n} of ${m} today`, noAi: 'Not configured', mcp: 'Connect MCP', token: 'New token', noti: 'Notifications', wait: 'Waiting', all: 'All', clear: 'Nothing is waiting for a reply', empty: 'No messages yet', ph: 'Write a reply', draft: 'AI draft', drafting: 'Drafting', copy: 'Copy account address', answered: 'The last message is already support’s.', eNo: 'The AI could not draft this. Please reply yourself.', eAi: 'Drafting failed. Please try again later.', eDay: 'Today’s AI answers are used up.' },
+    zh: { t: '客服后台', in: '请登录客服账号', none: '未找到该页面', ai: '允许用户问 AI', aiOn: '用户可以问 AI', aiOff: '用户只能问客服', used: (n, m) => `今日 ${n} / ${m} 次`, noAi: '未配置', mcp: '接入 MCP', token: '新建令牌', noti: '设置通知', wait: '待回复', all: '全部', clear: '没有待回复的消息', empty: '暂无消息', ph: '输入回复', draft: 'AI 拟稿', drafting: '正在拟稿', copy: '复制账号地址', answered: '最后一条已是客服的回复。', eNo: 'AI 未能拟稿。请手动回复。', eAi: '拟稿失败。请稍后重试。', eDay: '今日 AI 次数已达上限。', mail: '邮件', phMail: '输入回信', quoted: '引用的原信', files: n => `附件：${n}。请在客服邮箱转发到的邮箱中查看。`, unverified: '发件人未通过核对，可能是冒用的地址。', noText: '（没有正文）', noSubject: '（没有标题）', gone: '这封邮件已删除', copyMail: '复制邮箱', del: '删除邮件', delSure: n => `与 ${n} 的往来邮件将从客服后台永久删除，无法恢复。转发到邮箱的那一份不受影响。`, deleted: '已删除', sent: '已发出', eBox: '对方邮箱拒收，或回信过长。', eMany: '今日发信数已达上限。', eMail: '没有发出。请稍后重试。', chats: 'AI 记录', asked: n => `${n} 个问题`, noChats: '暂无 AI 对话记录', chatGone: '这段对话已清除', chatNote: '对话不带账号信息，保存 90 天；用户清除对话时一并删除。', endCut: '回答过长，没有写完。', endNo: 'AI 拒绝回答。', endBad: '回答中断。', endLeft: '用户在回答写完之前离开。' },
+    en: { t: 'Support desk', in: 'Please sign in with the support account', none: 'Page not found', ai: 'Let users ask the AI', aiOn: 'Users can ask the AI', aiOff: 'Users can only ask support', used: (n, m) => `${n} of ${m} today`, noAi: 'Not configured', mcp: 'Connect MCP', token: 'New token', noti: 'Notifications', wait: 'Waiting', all: 'All', clear: 'Nothing is waiting for a reply', empty: 'No messages yet', ph: 'Write a reply', draft: 'AI draft', drafting: 'Drafting', copy: 'Copy account address', answered: 'The last message is already support’s.', eNo: 'The AI could not draft this. Please reply yourself.', eAi: 'Drafting failed. Please try again later.', eDay: 'Today’s AI answers are used up.', mail: 'Mail', phMail: 'Write a reply by mail', quoted: 'Quoted letter', files: n => `Files: ${n}. Open them in the mailbox support mail is forwarded to.`, unverified: 'The sender did not pass the check; the address may be forged.', noText: '(no text)', noSubject: '(no subject)', gone: 'This mail was deleted', copyMail: 'Copy mail address', del: 'Delete mail', delSure: n => `All mail with ${n} will be deleted from the support desk for good. The copy forwarded to your mailbox stays.`, deleted: 'Deleted', sent: 'Sent', eBox: 'The mailbox refused it, or the reply is too long.', eMany: 'Today’s letters are used up.', eMail: 'Not sent. Please try again later.', chats: 'AI chats', asked: n => n === 1 ? '1 question' : `${n} questions`, noChats: 'No AI chats yet', chatGone: 'This chat was cleared', chatNote: 'Chats carry no account and are kept for 90 days, or until the user clears them.', endCut: 'The answer was too long and is not complete.', endNo: 'The AI declined to answer.', endBad: 'The answer broke off.', endLeft: 'The user left before the answer was complete.' },
   };
   if (PAGE === 'desk') desk();
 })();

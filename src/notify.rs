@@ -389,6 +389,8 @@ pub fn words(kind: &str, lang: &str) -> (&'static str, &'static str) {
         ("place", true) => "An agent now sends to your country",
         ("message", false) => "有新消息",
         ("message", true) => "You have a new message",
+        ("mail-in", false) => "客服邮箱有新邮件",
+        ("mail-in", true) => "New mail to support",
         ("request", false) => "收到代购请求",
         ("request", true) => "You have a new buying request",
         ("quote", false) => "代购已报价",
@@ -718,6 +720,8 @@ fn take(app: Option<&App>, c: &mut Connection, now: i64) -> Result<Vec<Due>> {
     tx.execute("DELETE FROM notes WHERE at <= ? AND (key LIKE 'm:%' OR key LIKE 't:%')", [now - KEEP])?;
     crate::phone::sweep(&tx, now)?;
     crate::mail::sweep(&tx, now)?;
+    crate::inbox::sweep(&tx, now)?;
+    crate::asked::sweep(&tx, now)?;
     tx.commit()?;
     Ok(out)
 }

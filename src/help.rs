@@ -244,8 +244,9 @@ fn falls_back(model: &str) -> bool {
 }
 
 /// Ask, and hand the pieces on. The answer begins before this returns, so a service that cannot
-/// be reached is an error and not an empty answer.
-async fn stream(app: &Arc<App>, ai: Ai, system: Value, turns: Vec<Value>) -> ApiResult<Response> {
+/// be reached is an error and not an empty answer. `chat` is the visitor's chat the answer is
+/// kept in, and its language.
+async fn stream(app: &Arc<App>, ai: Ai, system: Value, turns: Vec<Value>, chat: Option<(String, &'static str)>) -> ApiResult<Response> {
     let sorry = |e: String| {
         tracing::warn!("ai: {e}");
         app.market.said(0, "ai", Some(e));
@@ -281,8 +282,8 @@ async fn stream(app: &Arc<App>, ai: Ai, system: Value, turns: Vec<Value>) -> Api
     let (tx, rx) = mpsc::channel(32);
     let app = app.clone();
     tokio::spawn(async move {
-        let mut used = (0, 0);
-        let how = match read(res, &tx, &mut used).await {
+        let (mut used, mut said) = ((0, 0), String::new());
+        let how = match read(res, &tx, &mut used, &mut said).await {
             Ok(how) => how,
             Err(e) => {
                 tracing::warn!("ai: {e:#}");
@@ -290,15 +291,24 @@ async fn stream(app: &Arc<App>, ai: Ai, system: Value, turns: Vec<Value>) -> Api
             }
         };
         let _ = tx.send(Piece::End(how)).await;
-        let _ = app
+        let a = app.clone();
+        let kept = app
             .store
             .write(move |c| {
-                Ok::<_, ApiError>(c.execute(
+                let now = db::now();
+                c.execute(
                     "UPDATE ai_days SET input = input + ?, output = output + ? WHERE day = ?",
-                    params![used.0, used.1, db::now() / 86_400],
-                )?)
+                    params![used.0, used.1, now / 86_400],
+                )?;
+                if let Some((chat, lang)) = chat {
+                    crate::asked::keep(&a, c, &chat, lang, Some(how), &said, now)?;
+                }
+                Ok::<_, ApiError>(())
             })
             .await;
+        if let Err(e) = kept {
+            tracing::warn!("ai: an answer was not kept: {e:?}");
+        }
     });
     let mut out = Body::new(Pieces(rx)).into_response();
     let h = out.headers_mut();
@@ -308,7 +318,7 @@ async fn stream(app: &Arc<App>, ai: Ai, system: Value, turns: Vec<Value>) -> Api
 }
 
 /// Read the model's events to the end: `ok`, `cut` (it ran out of room), `declined`.
-async fn read(mut res: reqwest::Response, tx: &mpsc::Sender<Piece>, used: &mut (i64, i64)) -> Result<&'static str> {
+async fn read(mut res: reqwest::Response, tx: &mpsc::Sender<Piece>, used: &mut (i64, i64), said: &mut String) -> Result<&'static str> {
     let (mut buf, mut why) = (Vec::<u8>::new(), String::new());
     while let Some(chunk) = res.chunk().await.map_err(|e| e.without_url())? {
         buf.extend_from_slice(&chunk);
@@ -348,8 +358,12 @@ async fn read(mut res: reqwest::Response, tx: &mpsc::Sender<Piece>, used: &mut (
                 _ => None,
             };
             if let Some(p) = piece {
+                match &p {
+                    Piece::Text(t) => said.push_str(t),
+                    _ => said.clear(),
+                }
                 if tx.send(p).await.is_err() {
-                    return Ok("ok");
+                    return Ok("left");
                 }
             }
         }
@@ -380,6 +394,8 @@ struct AskReq {
     lang: String,
     /// The talk so far, the question last.
     turns: Vec<Turn>,
+    /// The number the visitor's tab gave this chat (`asked`); without it nothing is kept.
+    chat: Option<String>,
 }
 
 /// The talk as the model takes it: from the visitor first, then by turns.
@@ -419,6 +435,10 @@ async fn ask(State(app): State<Arc<App>>, _who: Visitor, ip: Option<Extension<Cl
         return Err(ApiError::not_found("this site has no AI to ask"));
     };
     let lang = crate::consts::lang_of(&req.lang).ok_or_else(|| ApiError::form(crate::notify::LANG_FORM))?;
+    if req.chat.as_deref().is_some_and(|c| !crate::asked::chat_ok(c)) {
+        return Err(ApiError::form("chat is 32 hexadecimal digits"));
+    }
+    let question = req.turns.last().map(|t| crate::messages::clean_text(&t.text)).unwrap_or_default();
     let turns = talk(req.turns)?;
     let now = db::now();
     if let Some(Extension(ClientIp(ip))) = ip {
@@ -437,10 +457,23 @@ async fn ask(State(app): State<Arc<App>>, _who: Visitor, ip: Option<Extension<Cl
     }
     let system = system(&app, lang, false)?;
     let per_day = ai.per_day;
-    if !app.store.write(move |c| Ok::<_, ApiError>(count(c, per_day, now)?)).await? {
+    let (a, chat) = (app.clone(), req.chat.clone());
+    let room = app
+        .store
+        .write(move |c| {
+            if !count(c, per_day, now)? {
+                return Ok(false);
+            }
+            if let Some(chat) = &chat {
+                crate::asked::keep(&a, c, chat, lang, None, &question, now)?;
+            }
+            Ok::<_, ApiError>(true)
+        })
+        .await?;
+    if !room {
         return Err(ApiError::rate("the day's answers are used up; try again tomorrow, or write to support"));
     }
-    stream(&app, ai, system, turns).await
+    stream(&app, ai, system, turns, req.chat.map(|c| (c, lang))).await
 }
 
 // ---------------------------------------------------------------- the help desk's page
@@ -474,7 +507,7 @@ async fn desk(State(app): State<Arc<App>>, auth: Auth) -> ApiResult<Json<Value>>
         "ai": app.cfg.ai.as_ref().map(|a| json!({
             "model": a.model, "on": app.help.on.load(Ordering::Relaxed), "today": asked, "perDay": a.per_day, "input": input, "output": output,
         })),
-        "email": app.cfg.support.email,
+        "email": app.cfg.support.email, "mail": app.cfg.support.inbound.is_some(),
     })))
 }
 
@@ -502,7 +535,9 @@ async fn switch(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct DraftReq {
-    id: i64,
+    /// A conversation on the site, or a talk by mail (`inbox`).
+    id: Option<i64>,
+    mail: Option<i64>,
 }
 
 /// A reply for the help desk to correct and send. It goes to no one by itself.
@@ -510,7 +545,14 @@ async fn draft(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody<
     only_desk(&app, &auth)?;
     let ai = app.cfg.ai.clone().ok_or_else(|| ApiError::not_found("this site has no AI to ask"))?;
     let (a, me) = (app.clone(), auth.address.clone());
-    let said = app.store.read(move |c| crate::messages::support_talk(&a, c, req.id, &me, TURNS_MAX)).await?;
+    let said = app
+        .store
+        .read(move |c| match (req.id, req.mail) {
+            (Some(id), None) => crate::messages::support_talk(&a, c, id, &me, TURNS_MAX),
+            (None, Some(id)) => crate::inbox::said(&a, c, id, TURNS_MAX),
+            _ => Err(ApiError::form("name one conversation: id or mail")),
+        })
+        .await?;
     let mut turns = Vec::new();
     for (mine, text) in said {
         push(&mut turns, if mine { "assistant" } else { "user" }, text);
@@ -523,7 +565,7 @@ async fn draft(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody<
     if !app.store.write(move |c| Ok::<_, ApiError>(count(c, per_day, now)?)).await? {
         return Err(ApiError::rate("the day's answers are used up"));
     }
-    stream(&app, ai, system, turns).await
+    stream(&app, ai, system, turns, None).await
 }
 
 #[cfg(test)]

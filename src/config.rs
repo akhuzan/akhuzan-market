@@ -152,6 +152,8 @@ struct RawSupport {
     account: String,
     #[serde(default)]
     email: String,
+    #[serde(default)]
+    inbound: String,
 }
 
 #[derive(Clone, Deserialize)]
@@ -432,10 +434,23 @@ fn parse_notify(n: RawNotify, t: Option<RawTelegram>, site_origin: &str) -> Resu
 
 /// The help desk (`[support]`; spec §5.3): the account that answers on the site, and the address
 /// for those who have no account. Either may be left out.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Default)]
 pub struct Support {
     pub account: Option<String>,
     pub email: Option<String>,
+    /// What the program that hands letters to that address over proves itself with (spec
+    /// §5.3.1); None: letters do not come to the desk's page.
+    pub inbound: Option<String>,
+}
+
+impl std::fmt::Debug for Support {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Support")
+            .field("account", &self.account)
+            .field("email", &self.email)
+            .field("inbound", &self.inbound.as_ref().map(|_| "set"))
+            .finish()
+    }
 }
 
 fn parse_support(s: RawSupport) -> Result<Support> {
@@ -448,7 +463,15 @@ fn parse_support(s: RawSupport) -> Result<Support> {
         e if crate::mail::address_ok(e) => Some(e.to_string()),
         _ => bail!("support.email is not an e-mail address"),
     };
-    Ok(Support { account, email })
+    let inbound = match resolve(&s.inbound)?.trim() {
+        "" => None,
+        k if k.len() >= 32 => Some(k.to_string()),
+        _ => bail!("support.inbound is at least 32 characters"),
+    };
+    if inbound.is_some() && (account.is_none() || email.is_none()) {
+        bail!("support.inbound needs support.account and support.email");
+    }
+    Ok(Support { account, email, inbound })
 }
 
 fn parse_ai(a: RawAi) -> Result<crate::help::Ai> {

@@ -8,12 +8,12 @@ import { createServer } from 'node:net'; import { createServer as httpServer } f
 import { start } from './buying-env.mjs'; import { browser, ok, step } from './ui-tab.mjs';
 createRequire(import.meta.url)('../web/keys.js'); const K = globalThis.AMKeys; K._use(secp);
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
-const letters = [], part = (s, i) => Buffer.from(s.split('base64\r\n\r\n')[i].split('\r\n--')[0], 'base64').toString();
+const letters = [], part = (s, i) => { const l = s.split('base64\r\n\r\n'); return i < l.length ? Buffer.from(l[i].split('\r\n--')[0], 'base64').toString() : ''; };
 const words = s => (s.match(/^Subject: ([\s\S]*?)\r\n(?! )/m) || [])[1].split('\r\n ').map(w => { const m = /^=\?UTF-8\?B\?(.*)\?=$/.exec(w); return m ? Buffer.from(m[1], 'base64') : Buffer.from(w); });
 const smtp = createServer(s => {
   let buf = '', data = null, to = ''; const say = t => s.write(t + '\r\n'); say('220 ready'); s.on('error', () => { });
   s.on('data', d => { buf += d; for (let i; (i = buf.indexOf('\r\n')) >= 0;) { const l = buf.slice(0, i); buf = buf.slice(i + 2);
-    if (data != null) { if (l === '.') { letters.push({ to, subject: Buffer.concat(words(data)).toString(), text: part(data, 1), html: part(data, 2) }); data = null; say('250 ok'); } else data += l + '\r\n'; continue; }
+    if (data != null) { if (l === '.') { letters.push({ to, subject: Buffer.concat(words(data)).toString(), text: part(data, 1), html: part(data, 2), head: data.split('\r\n\r\n')[0] }); data = null; say('250 ok'); } else data += l + '\r\n'; continue; }
     if (l.startsWith('AUTH ')) say('235 in'); else if (l === 'DATA') { data = ''; say('354 go'); } else if (l === 'QUIT') { say('221 bye'); s.end(); } else if (l.startsWith('RCPT TO:<')) { to = l.slice(9, -1); say(to.startsWith('refused@') ? '550 no' : '250 ok'); } else say('250 ok'); } });
 }).listen(0, '127.0.0.1'); await new Promise(r => smtp.on('listening', r));
 const asked = []; const model = httpServer((q, r) => { let b = ''; q.on('data', d => { b += d; }); q.on('end', async () => {
@@ -23,8 +23,8 @@ const asked = []; const model = httpServer((q, r) => { let b = ''; q.on('data', 
   for (const t of (v.system.length > 1 ? ['你好，', '请在「我的 › 资料」中更换。'] : ['1. 在商品页或报价上点「在 Eravon 中付款」。\n', '2. 核对条款后付款。', '货款存入该订单的合约。'])) { await new Promise(x => setTimeout(x, 250)); say(t); }
   ev({ type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 5 } }); ev({ type: 'message_stop' }); r.end();
 }); }).listen(0, '127.0.0.1'); await new Promise(r => model.on('listening', r));
-const desk = await K.generate();
-const env = await start({ port: 20000 + process.pid % 20000, bin: arg('--bin'), extra: `[mail]\nsmtp = "smtp://127.0.0.1:${smtp.address().port}"\nuser = "u"\npassword = "p"\nfrom = "noreply@akhuzanmarket.xyz"\n[support]\naccount = "${desk.address}"\nemail = "support@akhuzanmarket.xyz"\n[ai]\nkey = "sk-test"\napi = "http://127.0.0.1:${model.address().port}"\n` });
+const desk = await K.generate(), IN = 'in-'.repeat(12);
+const env = await start({ port: 20000 + process.pid % 20000, bin: arg('--bin'), extra: `[mail]\nsmtp = "smtp://127.0.0.1:${smtp.address().port}"\nuser = "u"\npassword = "p"\nfrom = "noreply@akhuzanmarket.xyz"\n[support]\naccount = "${desk.address}"\nemail = "support@akhuzanmarket.xyz"\ninbound = "${IN}"\n[ai]\nkey = "sk-test"\napi = "http://127.0.0.1:${model.address().port}"\n` });
 const { tab, rough, kill } = browser(env.site, arg('--shots')), letter = async (what, n) => { for (let i = 0; i < 150; i++) { if (letters.length > n) return letters.at(-1); await new Promise(r => setTimeout(r, 100)); } throw new Error('没有收到信：' + what); };
 let code = 1;
 try {
@@ -65,6 +65,22 @@ try {
   step('从信末的链接关闭：不用登录，点了才关');
   const off = /https?:\/\/\S+mail-off\.html#t=[0-9a-f]{40}/.exec(m.text)[0], G = await tab(); await G.go(new URL(off).pathname + new URL(off).hash, `!!document.querySelector('#mail-off')`); await G.shot('ml7-off'); await A.go('/me.html#notify', `!!document.querySelector('#nt-mail')`); await A.has('#nt-mail', 'so•••@mail.example');
   await G.click('#mail-off'); await G.has('#mailoff', '已关闭邮箱通知'); await A.go('/me.html#notify', `!!document.querySelector('#nt-mail')`); await A.has('#nt-mail', '未绑定'); await G.go(new URL(off).pathname + new URL(off).hash, `!!document.querySelector('#mail-off')`); await G.click('#mail-off'); await G.has('#mailoff', '链接已失效');
+
+  step('客服邮箱的来信进后台，从后台回，发件人是客服邮箱');
+  const come = m => fetch(env.site + '/api/mail/in', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + IN }, body: JSON.stringify(m) }).then(r => r.json());
+  ok((await come({ from: 'ana@mail.example', name: 'Ana López', subject: 'Order question', text: 'Hello,\n\nHow do I pay?\n\nOn 2026-12-20, support@akhuzanmarket.xyz wrote:\n> older words', id: '<a1@mail.example>', files: ['foto.jpg'], verified: true })).kept, '收下来信');
+  await come({ from: 'boss@bank.example', name: '', subject: '紧急：请核对账户', text: '点这里', id: '<b1@bank.example>', verified: false });
+  await D.go('/desk.html', `document.querySelectorAll('.dkside .crow2[href^="#m="]').length === 2 && document.querySelector('.dkside').innerText.includes('邮件 · 紧急')`); await D.shot('dk3-mail'); await D.click('.dkside .crow2[href="#m=1"]'); await D.has('.dk .chead', 'Ana López <ana@mail.example>'); await D.has('.dk .log', 'How do I pay?'); await D.has('.dk .log', '附件：foto.jpg');
+  ok(await D.ev(`!document.querySelector('.dkq').open && document.querySelector('.dkq').textContent.includes('older words')`), '引用的旧信收起来'); await D.click('#dk-draft'); await D.until('拟稿', `document.querySelector('.dk .composer textarea').value.includes('请在「我的 › 资料」中更换。')`);
+  await D.set({ '.dk .composer textarea': 'Please pay in Eravon.\nOpen the link on the quote.' }); await D.ev(`document.querySelector('.dk .composer textarea').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))`); await new Promise(r => setTimeout(r, 300)); ok(await D.ev(`!!document.querySelector('.dk .composer textarea').value`), '回车不会把信发出去');
+  await D.shot('dk4-letter'); await D.shot('dk4-letter', 375, 760); const k = letters.length; await D.press('.dk .composer .btn', '发送'); const back = await letter('回信', k);
+  ok(back.to === 'ana@mail.example' && back.subject === 'Re: Order question' && back.text.startsWith('Please pay in Eravon.') && back.text.includes('> How do I pay?') && back.head.includes('<support@akhuzanmarket.xyz>') && back.head.includes('In-Reply-To: <a1@mail.example>'), '对方收到的信：发件人、标题、引用都对');
+  await D.has('.toast', '已发出'); await D.until('自己的话在右边', `!!document.querySelector('.dk .log .msg.mine')`); await D.click('.dkside .crow2[href="#m=2"]'); await D.has('.dk .log', '发件人未通过核对'); await D.shot('dk5-forged');
+  await D.click('#dk-del'); await D.has('.sheet', '永久删除'); await D.shot('dk6-delete'); await D.click('#dk-del-go'); await D.until('只剩一封', `!document.querySelector('.mask') && !document.querySelector('.crow2[href="#m=2"]')`);
+
+  step('用户与 AI 的对话：后台能看，用户清除就没有了');
+  await D.press('.dkside .seg button', 'AI 记录'); await D.until('有记录', `document.querySelectorAll('.dkside .crow2[href^="#a="]').length > 0`); const chats = await D.ev(`document.querySelectorAll('.dkside .crow2[href^="#a="]').length`); await D.click('.dkside .crow2[href^="#a="]'); await D.has('.dk .cpane', '对话不带账号信息'); ok(await D.ev(`!!document.querySelector('.dk .log .msg') && !document.querySelector('.dk .composer')`), '只看，不能回'); await D.shot('dk7-ai'); await D.shot('dk7-ai', 375, 760);
+  { const Y = await tab(); await Y.go('/', `!!document.querySelector('.hpkey')`);  await Y.click('.hpkey'); await Y.until('窗口', `!!document.querySelector('.hppanel.on')`); if (await Y.ev(`!!document.querySelector('#hp-ai')`)) { await Y.click('#hp-ai'); await Y.has('.hppanel', '对话保存 90 天'); await Y.set({ '.hppanel .composer textarea': '清除测试' }); await Y.click('.hppanel .composer .btn'); await Y.has('.hppanel .log', '核对条款后付款'); await D.until('多一条', `document.querySelectorAll('.dkside .crow2[href^="#a="]').length === ${chats + 1}`); await Y.click('#hp-wipe'); await D.until('随即没有', `document.querySelectorAll('.dkside .crow2[href^="#a="]').length === ${chats}`); ok(!Y.errs.length, '页面没有报错'); } else throw new Error('没有问 AI'); }
 
   step('未登录的人也找得到客服'); await G.go('/en/support.html', `!!document.querySelector('#sup-chat') && !!document.querySelector('.hpkey')`); await G.click('#sup-chat'); await G.until('先登录', `!!document.querySelector('#hp-login')`); await G.click('#hp-login'); await G.until('登录窗', `!!document.querySelector('.sheet .login')`); await G.ev(`sessionStorage.clear()`); await G.go('/ar/', `!!document.querySelector('.hpkey')`); await G.shot('hp6-ar0', 375, 812); await G.click('.hpkey'); await G.shot('hp6-ar', 375, 812); await G.click('#hp-ai'); await G.shot('hp7-ar', 344, 720);
   for (const x of [A, D, G]) ok(!x.errs.length, '页面没有报错 ' + x.errs.join(' | ')); ok(!rough.length, '版面没有毛边'); console.log('邮箱与客服全检通过'); code = 0;

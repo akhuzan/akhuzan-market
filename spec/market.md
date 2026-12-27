@@ -328,9 +328,21 @@ back:<回跳地址原文字节的 SHA-256，小写十六进制>
 
 **小窗。** 有客服或 AI 的站，每页右下角有一枚圆键（消息页、登录与付款的返回页、后台除外），点开先选「问 AI」还是「问客服」，不替用户选，也不在客服会话里自动插入 AI 的回答。
 
-**问 AI。** 配置了模型（`[ai]`）并且后台没有关掉时才有，不要登录。`POST /api/support/ask` `{lang, turns:[{from:"me"|"ai", text}…]}`，最后一条是这次的问题，至多带二十条前文；答复是 `text/event-stream`，一条一条 `data:`：`{t}` 是接着写的文字，`{again:true}` 是前面写的作废、从头来，`{end}` 是 `ok`、`cut`（没写完）、`declined`（不答）或 `error`。模型读的只有本站该语言的上手页、常见问题与条款，没有工具，看不到账号与订单；不评判争议、不预测裁决、不索要密码与助记词。服务器不存问与答，只按天记次数与用量；一位访客一分钟至多十二次、一天四十次，全站一天的次数由 `per_day` 定。对话留在浏览器的那个标签页里，用户可以「转给客服」：文字放进客服会话的输入框，由他看过再发。
+**问 AI。** 配置了模型（`[ai]`）并且后台没有关掉时才有，不要登录。`POST /api/support/ask` `{lang, turns:[{from:"me"|"ai", text}…]}`，最后一条是这次的问题，至多带二十条前文；答复是 `text/event-stream`，一条一条 `data:`：`{t}` 是接着写的文字，`{again:true}` 是前面写的作废、从头来，`{end}` 是 `ok`、`cut`（没写完）、`declined`（不答）或 `error`。模型读的只有本站该语言的上手页、常见问题与条款，没有工具，看不到账号与订单；不评判争议、不预测裁决、不索要密码与助记词。问与答加密保存 90 天供客服查看，不带账号（5.3.2），另按天记次数与用量；一位访客一分钟至多十二次、一天四十次，全站一天的次数由 `per_day` 定。对话留在浏览器的那个标签页里，用户可以「转给客服」：文字放进客服会话的输入框，由他看过再发。
 
 **后台（`desk.html`）。** 只给 `[support] account` 那个账号的登录会话，代理令牌不行；别的账号问 `/api/desk` 答 `404`，页面写「未找到该页面」。列出所有问客服的会话（`GET /api/conversations` 里 `support` 为 `true` 的，`waiting` 是对方说了最后一句），逐条回复；`GET /api/desk` 交回 `{ai:{model, on, today, perDay, input, output} | null, email}`，`PUT /api/desk` `{ai}` 开关「问 AI」；`POST /api/desk/draft` `{id}` 让 AI 按这段会话拟一份回复，答复的形与问 AI 相同，只进输入框，不会自己发出。客服账号建的代理令牌接上 MCP（5.7）之后，`list_conversations`、`read_conversation`、`send_message` 就能读咨询、发回复。
+
+### 5.3.1 客服邮箱
+
+写到 `[support] email` 的信由邮件服务商那一侧的小程序（`deploy/mail-worker.js`，Cloudflare Email Routing 的 Worker）接手：先原样转给运营方自己的邮箱，再把读出来的内容交给本站 `POST /api/mail/in`，凭 `[support] inbound` 的密钥（至少 32 个字符，两边相同）。没配这把密钥时本站没有这个接口。交来的是 `{from, name, subject, text, id, refs, files, verified, auto}`：正文取纯文字那一份，没有的从网页那一份取字，至多 60000 字；附件只交名字，文件在运营方的邮箱里；`verified` 是服务商对发件域名的核对（DMARC），没有结论为空。机器发的信（自动答复、退信、邮件列表）与本站自己域名发的不收，免得来回不止。
+
+本站按发件地址把信归成往来：信里点名的前几封在哪一次往来里就归哪里，没有的按同一地址、同一标题归，不同地址的绝不归到一起。一个地址一天至多收 40 封，全站 400 封，超出的只在运营方的邮箱里。地址、标题与正文加密存放，最后一封满一年后删除。
+
+`GET /api/desk/mail` 列出往来，`GET /api/desk/mail/<id>` 读一次往来，`POST /api/desk/mail/<id>` `{text}` 回信，`DELETE` 同址删除；只有客服账号，前三个代理令牌可用。回信从客服邮箱发出，带 `In-Reply-To` 与 `References`，原信引在下面；发信服务收下之后才记作已回。`POST /api/desk/draft` 收 `{id}`（站内会话）或 `{mail}`。
+
+### 5.3.2 与 AI 的对话
+
+`POST /api/support/ask` 带 `chat`（浏览器标签页自己起的 32 位十六进制编号）时，这次的问题与回答加密保存 90 天，供客服查看；不记是哪个账号、来自哪个网络地址，本站只留编号的摘要。`DELETE /api/support/ask/<chat>` 是用户清除对话，服务器上的随即删除。`GET /api/desk/ai` 与 `GET /api/desk/ai/<id>` 只有客服账号登录后读得到，代理令牌不行。
 
 ### 5.4 代购声明与停用名单
 
@@ -728,8 +740,11 @@ JSON 进出。出错：HTTP 状态码加 `{"error":{"code":"E_…","message":"�
 | `POST /api/me/email` `{email, lang}`、`POST /api/me/email/confirm` `{code}`、`DELETE /api/me/email` | 是 | 发验证码；绑定；解除绑定（5.6） |
 | `POST /api/mail/off?t=<钥>` | | 从通知信里关闭邮箱通知 `{off:true}`；钥不认得答 `E_NOT_FOUND` |
 | `POST /api/support` | 是 | 与客服的会话 `{id}`（5.3） |
-| `POST /api/support/ask` `{lang, turns}` | | 问 AI，边写边答（5.3） |
-| `GET /api/desk`、`PUT /api/desk` `{ai}`、`POST /api/desk/draft` `{id}` | 是 | 客服后台，只给客服账号（5.3） |
+| `POST /api/support/ask` `{lang, turns, chat?}`、`DELETE /api/support/ask/<chat>` | | 问 AI，边写边答；清除对话（5.3、5.3.2） |
+| `GET /api/desk`、`PUT /api/desk` `{ai}`、`POST /api/desk/draft` `{id}` 或 `{mail}` | 是 | 客服后台，只给客服账号（5.3） |
+| `GET /api/desk/mail`、`GET`、`POST {text}`、`DELETE /api/desk/mail/<id>` | 是 | 客服邮箱的往来，只给客服账号（5.3.1） |
+| `GET /api/desk/ai`、`GET /api/desk/ai/<id>` | 是 | 用户与 AI 的对话，只给客服账号（5.3.2） |
+| `POST /api/mail/in` | 收信小程序的密钥 | 客服邮箱的来信（5.3.1） |
 | `DELETE /api/me` | 是 | 删除账号：资料、头像与全部会话令牌即刻删除；已发出的咨询消息保留给对方（对方看到的是地址）。`{ok:true}` |
 | `GET /api/accounts/<地址>` | | 公开资料 `{address, nickname, bio, city, avatar}`；没有账号时 404 |
 | `POST /api/images`（JPEG 字节） | 是 | `{sha256, w, h, bytes, url, variants:{"480":…, "960":…}}`；已有同样字节时照旧交回 |

@@ -719,6 +719,49 @@ CREATE TABLE digest_asks (
   PRIMARY KEY (chain, instance)
 ) WITHOUT ROWID;
 "#,
+    r#"
+-- Letters to the support address and the help desk's answers (spec §5.3.1), sealed. `who` and
+-- `topic` are keyed tags of the address and the subject; `mid` of a letter's own id.
+CREATE TABLE mail_talks (
+  id      INTEGER PRIMARY KEY AUTOINCREMENT,
+  who     TEXT    NOT NULL,
+  topic   TEXT    NOT NULL,
+  nonce   BLOB    NOT NULL,
+  body    BLOB    NOT NULL,
+  last_at INTEGER NOT NULL,
+  waiting INTEGER NOT NULL
+);
+CREATE INDEX mail_talks_who ON mail_talks (who, topic);
+CREATE INDEX mail_talks_last ON mail_talks (last_at);
+CREATE TABLE mail_letters (
+  id    INTEGER PRIMARY KEY AUTOINCREMENT,
+  talk  INTEGER NOT NULL REFERENCES mail_talks (id),
+  out   INTEGER NOT NULL,
+  mid   TEXT    UNIQUE,
+  nonce BLOB    NOT NULL,
+  body  BLOB    NOT NULL,
+  at    INTEGER NOT NULL
+);
+CREATE INDEX mail_letters_talk ON mail_letters (talk, id);
+-- What visitors asked the AI and its answers (spec §5.3.2), sealed. `key` is a tag of a number
+-- the visitor's browser made up; `how` is how an answer ended, NULL for a question.
+CREATE TABLE ai_chats (
+  id      INTEGER PRIMARY KEY AUTOINCREMENT,
+  key     TEXT    NOT NULL UNIQUE,
+  lang    TEXT    NOT NULL,
+  last_at INTEGER NOT NULL
+);
+CREATE INDEX ai_chats_last ON ai_chats (last_at);
+CREATE TABLE ai_turns (
+  id    INTEGER PRIMARY KEY AUTOINCREMENT,
+  chat  INTEGER NOT NULL REFERENCES ai_chats (id),
+  how   TEXT,
+  nonce BLOB    NOT NULL,
+  body  BLOB    NOT NULL,
+  at    INTEGER NOT NULL
+);
+CREATE INDEX ai_turns_chat ON ai_turns (chat, id);
+"#,
 ];
 
 pub fn now() -> i64 {

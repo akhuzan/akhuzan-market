@@ -121,6 +121,9 @@ keep = 8
 # [support]
 # account = "0x…"
 # email = "support@example.org"
+# Letters to that address on the desk's page, answered from there (spec §5.3.1): the secret
+# deploy/mail-worker.js proves itself with. Answers go out through [mail].
+# inbound = "env:AKHUZAN_MARKET_MAIL_IN"
 #
 # That account also opens /desk.html: every question users asked it, replies, the AI's switch
 # and drafts. Nobody else is shown that the page exists.
