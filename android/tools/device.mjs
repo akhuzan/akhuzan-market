@@ -146,6 +146,7 @@ try {
   await ev('index.html', `document.querySelector('.hppanel').dataset.view === 'pick' || document.querySelector('.hppanel .hpback').click(), 1`); await sleep(300); await tap('#hp-ai', 'index.html'); await until('刚才的对话', () => P('index.html', `document.querySelector('.hppanel .log').innerText.includes('核对条款后付款')`)); ok(true, '接着在「联系客服」里问过的那一段');
   await tap('.hppanel .composer .ta', 'index.html'); await sleep(1200); shot('h2'); ok(await P('index.html', `(() => { const b = document.querySelector('.hppanel').getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; })()`), '键盘出来，小窗整个还在屏上'); key(4); await sleep(600);
   ok(await P('index.html', panelOn), '第一下返回只收键盘'); key(4); await sleep(500); ok(!(await P('index.html', panelOn)) && await vis('index.html'), '第二下收小窗，还在首页');
+  await tap('.hpkey', 'index.html'); await until('小窗', () => P('index.html', panelOn)); at(756, 2280); await until('订单', () => vis('orders.html')); at(108, 2280); await until('首页', () => vis('index.html')); ok(!(await P('index.html', panelOn)), '小窗开着也能换页签，换走时小窗收起');
   await tap('.hpkey', 'index.html'); await sleep(500); await tap('#hp-wide', 'index.html'); await until('消息页里的问 AI', () => vis('messages.html#ai')); await sleep(700); key(4); await sleep(800); ok(await vis('index.html') && !(await P('index.html', panelOn)), '「在消息页打开」另开一屏，退回来小窗已收起');
   console.log('· 消息里的问 AI：接着刚才的对话，查订单出卡片');
   const A = 'messages.html#ai', cards = n => `document.querySelectorAll('.cpane .hpord').length === ${n}`;

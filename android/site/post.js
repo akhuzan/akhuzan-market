@@ -26,7 +26,7 @@
     const R = [['buyer', T.role.buy], ['seller', T.role.sell], ['promote', T.role.promote]], cur = N.role(), dot = el('i', { class: 'rdot', hidden: true }), name = R.find(r => r[0] === cur)[1];
     const key = el('button', { type: 'button', class: 'rkey', id: 'a-role', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': `${T.role.sw}${LANG === 'zh' ? '：' : ': '}${name}` }, el('span', {}, name), icon('down', 14), dot);
     title.after(key); X.others = u => { const n = { buyer: u.buyer || 0, seller: u.seller || 0 }; X.counts = n; dot.hidden = !Object.keys(n).some(k => k !== cur && n[k] > 0); };
-    const close = () => { if (!menu) return; const m = menu; menu = null; m.classList.remove('on'); key.setAttribute('aria-expanded', 'false'); N.menu(false); setTimeout(() => m.remove(), 160); };
+    const close = () => { if (!menu) return; const m = menu; menu = null; m.classList.remove('on'); key.setAttribute('aria-expanded', 'false'); held(); setTimeout(() => m.remove(), 160); };
     const open = () => {
       const at = key.getBoundingClientRect(), n = X.counts || {};
       const list = el('div', { class: 'rmenu', role: 'menu' }, R.map(([k, t]) => el('button', { type: 'button', role: 'menuitemradio', 'aria-checked': k === cur, class: k === cur ? 'on' : '', 'data-r': k, onclick: () => { close(); if (k !== cur) N.role(k); } }, el('span', {}, t), k !== cur && n[k] ? el('small', {}, n[k]) : null, k === cur ? icon('check', 18) : null)));
@@ -80,7 +80,8 @@
   let wizard = null;
   const masks = () => $$('.mask').filter(m => m.classList.contains('on') || !m.dataset.seen);
   const talk = () => $('.hppanel.on, .msgs.dk.open'), endTalk = () => $('.hpx, .chead .back', talk()).click();
-  const held = () => N.hold(!!masks().length || !!talk() || !!(wizard && wizard.at > 0));
+  /* hold：整屏被盖住，底栏跟着变暗；menu：只是浮着一样东西，返回键先收它，底栏照常能点 */
+  const held = () => { N.hold(!!masks().length || !!$('.msgs.dk.open') || !!(wizard && wizard.at > 0)); N.menu(!!menu || !!$('.hppanel.on')); };
   new MutationObserver(l => { for (const m of l) for (const n of m.addedNodes) if (n.nodeType === 1 && n.classList.contains('mask')) dress(n); held(); root.classList.toggle('masked', !!masks().length); }).observe(document.body, { childList: true, attributes: true, subtree: false });
   const shut = m => { const x = $('header .x', m); x ? x.click() : m.click(); setTimeout(held, 30); };
   /* 弹层跟手：按住顶上往下拖，过了四分之一或甩得快就收起来 */

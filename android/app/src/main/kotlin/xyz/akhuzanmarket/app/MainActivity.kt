@@ -137,7 +137,7 @@ class MainActivity : Activity() {
         if (want == backOn) return
         backOn = want
         val call = backCall ?: (if (Build.VERSION.SDK_INT >= 34) object : OnBackAnimationCallback {
-            private fun can() = stage.depth() > 0 && stage.top()?.holds != true
+            private fun can() = stage.depth() > 0 && stage.top()?.let { it.holds || it.menu } != true
             override fun onBackProgressed(e: BackEvent) { if (can()) stage.drag(e.progress) }
             override fun onBackCancelled() = stage.undrag()
             override fun onBackInvoked() = back()
