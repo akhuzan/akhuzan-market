@@ -201,6 +201,7 @@ node tools/e2e-buying-ui.mjs     # buying agents: item-by-item requests, quotes,
 node tools/e2e-password-ui.mjs   # a user name and password for an Eravon or wallet account (starts its own server; --bin names the program)
 node tools/e2e-promote-ui.mjs    # help promote: linking an address, getting, moving and withdrawing the link
 node tools/e2e-account-ui.mjs    # notifications (browser push, Telegram), buyer pictures, agent tokens (starts its own sample server)
+node tools/tg-look.mjs --bin <binary> --data <sample data> --shots <dir>    # the Telegram bot: its screens in six languages
 ```
 
 ## Licence

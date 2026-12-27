@@ -43,7 +43,9 @@ async function tab(ctx, url, ua) {
   const fill = vs => ev(`(() => { const I = [...document.querySelectorAll('.sheet .mask, .sheet input')]; ${J(vs)}.forEach((v, i) => { I[i].value = v; I[i].dispatchEvent(new Event('input', { bubbles: true })); }); })()`);
   const go = async (path, ready) => { await cdp('Page.navigate', { url: path.startsWith('http') ? path : SITE + path }); await sleep(250); await until(path, ready || `!!window.AM`); };
   const shot = async (name, w = 1280, h = 860) => { if (!SHOTS) return; mkdirSync(SHOTS, { recursive: true }); await cdp('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 2, mobile: w < 500 }); await sleep(450); ok(await ev(`document.documentElement.scrollWidth <= innerWidth`), `${name} ${w} 不溢出`); writeFileSync(join(SHOTS, `${name}-${w}.png`), Buffer.from((await cdp('Page.captureScreenshot', { format: 'png' })).result.data, 'base64')); };
-  const me = () => ev(`(async () => { const t = JSON.parse(localStorage.getItem('am.session') || 'null'); if (!t) return null; const r = await fetch('/api/me', { headers: { authorization: 'Bearer ' + t } }); return r.ok ? r.json() : null; })()`);
+  /* 登录之后页面会自己重载，正赶上时读不到：再读一次 */
+  const me1 = () => ev(`(async () => { const t = JSON.parse(localStorage.getItem('am.session') || 'null'); if (!t) return null; const r = await fetch('/api/me', { headers: { authorization: 'Bearer ' + t } }); return r.ok ? r.json() : null; })()`);
+  const me = async () => { for (let i = 0; ; i++) { const v = await me1().catch(() => undefined); if (v !== undefined || i > 20) return v; await new Promise(r => setTimeout(r, 200)); } };
   return { cdp, ev, until, click, text, fill, go, shot, errs, me, fresh, ctx, close: () => cdp('Page.close') };
 }
 try {
