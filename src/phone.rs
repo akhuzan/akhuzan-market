@@ -18,7 +18,7 @@ use sha2::{Digest, Sha256};
 
 use crate::app::App;
 use crate::auth::Auth;
-use crate::crypto::{hex_encode, random};
+use crate::crypto::{hex_encode, random, sha256};
 use crate::db;
 use crate::error::{ApiError, ApiResult, JsonBody};
 
@@ -179,6 +179,70 @@ pub fn forget(c: &Connection, account: &str) -> rusqlite::Result<()> {
         [account],
     )?;
     c.execute("DELETE FROM app_devices WHERE account = ?", [account])?;
+    Ok(())
+}
+
+/// The files `/app/` serves: `latest.json`, and packages by version.
+pub fn package_name(s: &str) -> bool {
+    let v = s.strip_prefix("akhuzan-market-").and_then(|v| v.strip_suffix(".apk"));
+    s == "latest.json" || v.is_some_and(version_ok)
+}
+
+fn version_ok(v: &str) -> bool {
+    (1..=20).contains(&v.len()) && v.split('.').all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()))
+}
+
+/// `akhuzan-market app publish <file.apk> --code <n> --name <x.y.z>`: from now on the site offers
+/// this package, and the apps out there offer it as an update. `app show` prints what is offered.
+pub fn run_cli(cfg: &crate::config::Config, args: &[String]) -> anyhow::Result<()> {
+    use anyhow::{bail, Context};
+    const USAGE: &str = "usage: akhuzan-market app publish <file.apk> --code <n> --name <x.y.z> | app show";
+    let dir = cfg.app_dir();
+    let latest = dir.join("latest.json");
+    let now: Value = std::fs::read(&latest).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or(Value::Null);
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    let (file, code, name) = match args.as_slice() {
+        ["show"] => {
+            println!("{now}");
+            return Ok(());
+        }
+        ["publish", file, "--code", code, "--name", name] => (*file, code.parse::<u64>().context("--code is a number")?, *name),
+        _ => bail!(USAGE),
+    };
+    if !version_ok(name) {
+        bail!("--name is a version such as 0.1.0");
+    }
+    let had = now["code"].as_u64().unwrap_or(0);
+    if code <= had {
+        bail!("code {code} is not above {had}, the one on offer: phones would not take it for new");
+    }
+    let bytes = std::fs::read(file).with_context(|| format!("reading {file}"))?;
+    // Android installs no unsigned package; one signed for Android 11 has this block.
+    if !bytes.starts_with(b"PK") || !bytes.windows(16).any(|w| w == b"APK Sig Block 42") {
+        bail!("{file} is not a signed Android package");
+    }
+    std::fs::create_dir_all(&dir)?;
+    let own = format!("akhuzan-market-{name}.apk");
+    let put = |to: &str, b: &[u8]| -> anyhow::Result<()> {
+        let part = dir.join(format!(".{to}.part"));
+        std::fs::write(&part, b)?;
+        Ok(std::fs::rename(&part, dir.join(to))?)
+    };
+    put(&own, &bytes)?;
+    let v = json!({
+        "code": code, "name": name, "url": format!("{}/app/{own}", cfg.site_origin),
+        "sha256": hex_encode(&sha256(&bytes)), "size": bytes.len(),
+    });
+    put("latest.json", v.to_string().as_bytes())?;
+    // The one before stays, for a download under way; older ones go.
+    let before = now["url"].as_str().and_then(|u| u.rsplit('/').next()).unwrap_or_default().to_string();
+    for e in std::fs::read_dir(&dir)?.flatten() {
+        let n = e.file_name().to_string_lossy().into_owned();
+        if n.ends_with(".apk") && package_name(&n) && n != own && n != before {
+            std::fs::remove_file(e.path())?;
+        }
+    }
+    println!("{v}");
     Ok(())
 }
 

@@ -6389,3 +6389,45 @@ async fn an_unlinked_key_s_orders_stay() {
     assert_eq!(put(token.clone()).await.unwrap().status(), 200);
     assert_eq!(put(other.clone()).await.unwrap().status(), 403);
 }
+
+/// The Android app is offered from the data directory: published by the operator, the package
+/// kept by its version, never an unsigned or an older one.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_android_app_is_offered() {
+    let (_a, a_url) = start_mock(ALPHA, true).await;
+    let (_b, b_url) = start_mock(BETA, true).await;
+    let srv = start(&a_url, &b_url).await;
+    assert_eq!(srv.get("/app/latest.json").await.0, 404);
+    let file = srv.dir.path().join("x.apk");
+    let path = file.to_str().unwrap().to_string();
+    let publish = |bytes: &[u8], code: &str, name: &str| {
+        std::fs::write(&file, bytes).unwrap();
+        srv.cli(&["app", "publish", &path, "--code", code, "--name", name]).0
+    };
+    let signed = |n: u8| [b"PK\x03\x04".as_slice(), &[n; 40], b"APK Sig Block 42"].concat();
+    assert!(!publish(b"PK\x03\x04 not signed", "1", "0.1.0"));
+    assert!(!publish(&signed(1), "1", "../x"));
+    assert_eq!(srv.get("/app/latest.json").await.0, 404);
+    assert!(publish(&signed(1), "1", "0.1.0"));
+    let (st, v) = srv.get("/app/latest.json").await;
+    let url = format!("{}/app/akhuzan-market-0.1.0.apk", srv.base);
+    assert_eq!((st, v["code"].as_u64(), v["url"].as_str()), (200, Some(1), Some(url.as_str())), "{v}");
+    let res = srv.http.get(&url).send().await.unwrap();
+    assert_eq!(res.headers()["content-type"], "application/vnd.android.package-archive");
+    let got = res.bytes().await.unwrap();
+    assert_eq!(
+        (sha_hex(&got)[2..].to_string(), got.len() as u64),
+        (v["sha256"].as_str().unwrap().to_string(), v["size"].as_u64().unwrap())
+    );
+    assert!(!publish(&signed(2), "1", "0.1.1"), "no newer a code");
+    assert!(publish(&signed(2), "2", "0.1.1") && publish(&signed(3), "3", "0.1.2"));
+    for (name, st) in [
+        ("akhuzan-market-0.1.2.apk", 200),
+        ("akhuzan-market-0.1.1.apk", 200),
+        ("akhuzan-market-0.1.0.apk", 404),
+        ("x.apk", 404),
+        (".latest.json.part", 404),
+    ] {
+        assert_eq!(srv.http.get(format!("{}/app/{name}", srv.base)).send().await.unwrap().status(), st, "{name}");
+    }
+}

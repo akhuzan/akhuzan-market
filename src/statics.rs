@@ -35,6 +35,9 @@ pub async fn serve(State(app): State<Arc<App>>, req: Request) -> Response {
         (app.cfg.img_dir(), "/img/", r, true)
     } else if let Some(r) = path.strip_prefix("/data/") {
         (app.cfg.public_dir(), "/data/", r, false)
+    } else if let Some(r) = path.strip_prefix("/app/").filter(|r| crate::phone::package_name(r)) {
+        // A package's name carries its version, so what it names never changes.
+        (app.cfg.app_dir(), "/app/", r, r.ends_with(".apk"))
     } else {
         (app.cfg.web_dir.clone(), "/", path.trim_start_matches('/'), false)
     };
@@ -285,6 +288,7 @@ fn mime_of(p: &Path) -> &'static str {
         "otf" => "font/otf",
         "pdf" => "application/pdf",
         "wasm" => "application/wasm",
+        "apk" => "application/vnd.android.package-archive",
         _ => "application/octet-stream",
     }
 }
