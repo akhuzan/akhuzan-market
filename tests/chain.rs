@@ -6419,6 +6419,15 @@ async fn the_android_app_is_offered() {
         (sha_hex(&got)[2..].to_string(), got.len() as u64),
         (v["sha256"].as_str().unwrap().to_string(), v["size"].as_u64().unwrap())
     );
+    let part = |r: &'static str| srv.http.get(&url).header("range", r).send();
+    let res = part("bytes=50-").await.unwrap();
+    assert_eq!(
+        (res.status().as_u16(), res.headers()["content-range"].to_str().unwrap()),
+        (206, "bytes 50-59/60")
+    );
+    assert_eq!(res.bytes().await.unwrap(), got.slice(50..));
+    assert_eq!(part("bytes=60-").await.unwrap().status(), 416);
+    assert_eq!(part("bytes=1-2").await.unwrap().status(), 200);
     assert!(!publish(&signed(2), "1", "0.1.1"), "no newer a code");
     assert!(publish(&signed(2), "2", "0.1.1") && publish(&signed(3), "3", "0.1.2"));
     for (name, st) in [

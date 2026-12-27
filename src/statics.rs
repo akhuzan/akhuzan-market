@@ -108,12 +108,30 @@ pub async fn serve(State(app): State<Arc<App>>, req: Request) -> Response {
     };
     let etag = HeaderValue::from_str(&format!("\"{tag}\"")).unwrap_or(HeaderValue::from_static("\"0\""));
     let fresh = req.headers().get(header::IF_NONE_MATCH).is_some_and(|v| v.as_bytes() == etag.as_bytes());
+    // A download that broke off goes on from where it stopped.
+    let from = req
+        .headers()
+        .get(header::RANGE)
+        .filter(|_| mount == "/app/")
+        .and_then(|v| v.to_str().ok()?.strip_prefix("bytes=")?.strip_suffix('-')?.parse::<usize>().ok());
     let mut res = if fresh {
         StatusCode::NOT_MODIFIED.into_response()
+    } else if let Some(n) = from {
+        let all = bytes.len();
+        if n >= all {
+            (StatusCode::RANGE_NOT_SATISFIABLE, [(header::CONTENT_RANGE, format!("bytes */{all}"))]).into_response()
+        } else {
+            let part = format!("bytes {n}-{}/{all}", all - 1);
+            let head = [(header::CONTENT_TYPE, mime.to_string()), (header::CONTENT_RANGE, part)];
+            (StatusCode::PARTIAL_CONTENT, head, bytes.split_off(n)).into_response()
+        }
     } else {
         (StatusCode::OK, [(header::CONTENT_TYPE, HeaderValue::from_static(mime))], bytes).into_response()
     };
     res.headers_mut().insert(header::ETAG, etag);
+    if mount == "/app/" {
+        res.headers_mut().insert(header::ACCEPT_RANGES, HeaderValue::from_static("bytes"));
+    }
     // Published data is rewritten only when its content changes, so the file's time is the
     // time of its last change: the open data page shows it.
     if mount == "/data/" {

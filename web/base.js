@@ -960,7 +960,7 @@
       drawn.splice(0).forEach(n => n.remove()); if (!r) return;
       const key = (cls, words) => el('a', { class: cls, href: r.url, 'data-app': r.name, onclick: () => toast(A_.go, 7000) }, words);
       if (!store.get('appbarOff', 0)) {
-        const bar = el('aside', { class: 'appbar', 'aria-label': A_.t }, el('img', { src: ROOT + 'icon.svg', alt: '', width: 36, height: 36 }), el('div', { class: 'm' }, el('b', {}, A_.t), el('small', {}, el('bdi', { dir: 'ltr' }, `${num((r.size / 1e6).toFixed(1))} MB`), S.sep, A_.os)), key('btn primary sm', A_.dl),
+        const bar = el('aside', { class: 'appbar', 'aria-label': A_.t }, el('img', { src: ROOT + 'icon.svg', alt: '', width: 36, height: 36 }), el('div', { class: 'm' }, el('b', {}, A_.t), el('small', {}, el('bdi', { dir: 'ltr' }, `${(r.size / 1048576).toFixed(2)} MB`), S.sep, A_.os)), key('btn primary sm', A_.dl),
           el('button', { type: 'button', class: 'iconbtn', 'aria-label': S.close, title: S.close, html: ICON.x, onclick: () => { store.set('appbarOff', 1); bar.remove(); } }));
         document.body.prepend(bar); drawn.push(bar);
       }

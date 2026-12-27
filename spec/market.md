@@ -424,7 +424,7 @@ back:<回跳地址原文字节的 SHA-256，小写十六进制>
 
 **回到应用。** 配置了 `app_certs`（安装包证书的 SHA-256 指纹）时，网站给出 `/.well-known/assetlinks.json`，安卓据它把本站的链接直接交给应用。没认上的手机会先开在浏览器里：`signin.html`、`proven.html` 与 `paid.html` 认不出是自己发起的那一次时，给一枚「在应用中继续」，把整条地址原样带回应用；没有配置 `app_certs`（应用还没发布）时不给，`GET /api/config` 的 `app` 说的就是这一项。
 
-**新版。** 应用读 `/app/latest.json` `{code, name, url, sha256, size}`，`code` 比自己大就提示更新；安装包核对过 SHA-256 才交给系统安装。安装包与 `latest.json` 放在数据目录的 `app/` 里，更新网站不动它们。运营方用 `akhuzan-market app publish <安装包> --code <n> --name <版本>` 换上新的一版：没签名的、版本号不比现有的大的不收；上一版的文件留着给正在下载的人，更早的删去。
+**新版。** 应用读 `/app/latest.json` `{code, name, url, sha256, size}`，`code` 比自己大就提示更新；安装包核对过 SHA-256 才交给系统安装。安装包与 `latest.json` 放在数据目录的 `app/` 里，更新网站不动它们。运营方用 `akhuzan-market app publish <安装包> --code <n> --name <版本>` 换上新的一版：没签名的、版本号不比现有的大的不收；上一版的文件留着给正在下载的人，更早的删去。下载断了可以带 `Range: bytes=<n>-` 接着下。
 
 **网页上的提醒。** 安卓手机的浏览器打开网站，且 `/app/latest.json` 有内容时，页面顶上有一条应用下载，点「下载」直接取安装包。关掉后这台设备上不再出现，页脚仍有「下载圣山市场应用」。应用里、能确认低于安卓 11 的手机上，以及付款与登录回来的几页不出现。
 
