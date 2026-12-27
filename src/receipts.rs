@@ -46,7 +46,10 @@ const OFFER: &str = "Offer(address sellerKey,address judge,address guild,address
 const ORDER: &str = "OrderTerms(Offer offer,address buyerKey,address buyerPayout,uint64 openBy,address prev)";
 
 pub fn routes() -> Router<Arc<App>> {
-    Router::new().route("/receipts", post(hand_in).get(told)).route("/me/receipts", get(mine))
+    Router::new()
+        .route("/receipts", post(hand_in).get(told))
+        .route("/me/receipts", get(mine))
+        .route("/me/former", get(former))
 }
 
 /// What a receipt says, and its one canonical spelling.
@@ -417,6 +420,35 @@ async fn told(State(app): State<Arc<App>>, headers: HeaderMap, RawQuery(q): RawQ
         })
         .await?;
     Ok(crate::market::tagged(&headers, "told", out))
+}
+
+/// `GET /api/me/former`: seller keys the account has unlinked under which something is still
+/// open, an order or a paid one waiting for its case, with how many.
+async fn former(State(app): State<Arc<App>>, Actor(auth): Actor, headers: HeaderMap) -> ApiResult<Response> {
+    let (live, snap) = (app.market.live(), app.market.snapshot());
+    let out = app
+        .store
+        .read(move |c| {
+            let Some(s) = live.as_ref().map(|l| &l.snap).or(snap.as_deref()) else {
+                return Ok(Vec::new());
+            };
+            let mut out = Vec::new();
+            for k in crate::accounts::left_keys(c, s, &auth.address)? {
+                let paid: Vec<String> = c
+                    .prepare("SELECT address FROM receipts WHERE account = ? AND seller = ? AND open_by > ?")?
+                    .query_map(params![auth.address, k, db::now()], |r| r.get(0))?
+                    .collect::<rusqlite::Result<_>>()?;
+                let mine = || s.orders.iter().filter(|o| o.seller == k);
+                let open = mine().filter(|o| o.status != "closed").count();
+                let waits = paid.iter().filter(|p| !mine().any(|o| o.instance == **p)).count();
+                if open + waits > 0 {
+                    out.push(json!({"address": k, "open": open + waits}));
+                }
+            }
+            Ok::<_, ApiError>(out)
+        })
+        .await?;
+    Ok(crate::market::tagged(&headers, "former", out))
 }
 
 /// Paid orders whose cases the account's shop has still to open.

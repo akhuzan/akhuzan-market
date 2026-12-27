@@ -267,5 +267,8 @@ try {
   await B.go('/item.html?id=' + id, `!!document.querySelector('.chainbody .mini')`); await B.ev(`(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('no')); document.execCommand = () => false; document.querySelector('.chainbody .mini[aria-label]').click(); })()`); await B.has('.sheet', '复制失败'); ok((await B.ev(`getSelection().toString().length`)) > 20, '原文已选中'); await B.click('.sheet .x');
   await B.ev(`localStorage.removeItem('am.place')`);
 
+  step('解除绑定之后，名下没了结的单还在店铺订单页');
+  await A.api('DELETE', '/me/sellers/' + SELLER); await A.go('/seller-orders.html', `!!document.querySelector('#leftkey')`); await A.has('#leftkey', '已解除绑定'); await A.until('订单还在', `document.querySelectorAll('.sorders .lrow').length > 0`); ok(!(await A.ev(`[...document.querySelectorAll('.bindrow .linkbtn')].length`)), '不再给「解除」'); await A.shot('y1-leftkey'); await A.shot('y1-leftkey', 375, 760); await A.api('PUT', '/me/sellers/' + SELLER);
+
   ok(!A.errs.length && !B.errs.length, '页面没有报错 ' + [...A.errs, ...B.errs].join('\n')); code = 0; console.log('全检通过');
 } catch (e) { console.error(String(e && e.stack || e)); } finally { kill(); env.stop(); process.exit(code); }

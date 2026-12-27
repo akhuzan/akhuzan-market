@@ -210,7 +210,7 @@ async fn report(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): 
             // catalog to none, and its shop is the account the seller key and it name each other.
             let conv = match &n.number {
                 Some(number) => Some(asked(c, number, &n.account)?),
-                None if crate::accounts::bound(c, &n.account, &n.seller)? => None,
+                None if crate::accounts::once_bound(c, &n.account, &n.seller)? => None,
                 None => return Err(ApiError::forbidden("only this order's seller reports its progress")),
             };
             let room = conv.as_ref().map(|v| v.id).unwrap_or(0);
@@ -497,7 +497,12 @@ async fn buying(State(app): State<Arc<App>>, Actor(auth): Actor, headers: Header
             if crate::proofs::holds(c, &who, &who)? {
                 held.insert(who.clone());
             }
-            Ok::<_, ApiError>((convs, held, crate::accounts::sellers_of(c, &who)?.into_iter().collect()))
+            // A key it has unlinked too: the orders under it are still its own to see through.
+            let shops = c
+                .prepare("SELECT seller FROM account_keys WHERE account = ?")?
+                .query_map([&who], |r| r.get(0))?
+                .collect::<rusqlite::Result<_>>()?;
+            Ok::<_, ApiError>((convs, held, shops))
         })
         .await?;
     // Everything read from the chains' state, before the database is asked again.

@@ -100,6 +100,14 @@ try {
   await B.ev(`[...document.querySelectorAll('.log .trkey')].length`); await B.api('POST', '/conversations/' + cid + '/messages', { text: 'ok' }); await A.api('POST', '/conversations/' + cid + '/messages', { text: '好的，明天下单。' }); await B.go('/es/messages.html#c=' + cid, `!!document.querySelector('.log .trkey')`); if (!(await B.ev(`'Translator' in self`))) { await B.ev(`[...document.querySelectorAll('.log .trkey')].at(-1).click()`); await B.has('.sheet', 'Copiar el mensaje'); await B.click('.sheet .x'); } ok(true, '没有自带翻译的浏览器给全文供复制');
   await B.go('/messages.html#c=' + cid, `!!document.querySelector('.quote a.btn.primary')`);
 
+  step('电脑：没装 Eravon，点付款出安装说明，给这台电脑的安装包');
+  await B.cdp('Emulation.setFocusEmulationEnabled', { enabled: true });
+  for (const [ua, f] of [['Windows NT 10.0; Win64; x64', 'windows-x86_64.msi'], ['Macintosh; Intel Mac OS X 10_15_7', 'macos-arm64.pkg'], ['X11; Linux x86_64', 'x86_64.AppImage']]) {
+    await B.cdp('Emulation.setUserAgentOverride', { userAgent: `Mozilla/5.0 (${ua}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36` }); await B.go('/messages.html#c=' + cid, `!!document.querySelector('.quote a.btn.primary[href^="eravon://"]')`); await B.click('.quote a.btn.primary');
+    await B.has('.appsheet', '安装 Eravon'.slice(0, 2), 6); ok((await B.ev(`document.querySelector('.appsheet [data-pc]').href`)).endsWith(f), f); ok(await B.ev(`!!document.querySelector('.appsheet .evq') && document.getElementById('app-go').getAttribute('href').startsWith('eravon://')`), '能看 Eravon 是什么，装好回来接着付');
+  }
+  await B.shot('w4-pc'); await B.click('.sheet .x');
+
   step('安卓：没装 Eravon，点付款出安装说明；装好回来接着付');
   await B.cdp('Emulation.setUserAgentOverride', { userAgent: 'Mozilla/5.0 (Linux; Android 13; Pixel 6) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Mobile Safari/537.36' }); await B.cdp('Emulation.setFocusEmulationEnabled', { enabled: true });
   const conv = await B.ev('location.hash'); await B.go('/es/messages.html' + conv, `!!document.querySelector('.quote a.btn.primary[href^="eravon://"]')`); const link = await B.ev(`document.querySelector('.quote a.btn.primary').getAttribute('href')`); await B.click('.quote a.btn.primary');

@@ -13,6 +13,7 @@
     kg: v => `about ${v} USDC for 1 kg`, freight: 'Freight', time: 'Transit', noRate: 'Asked in the quote',
     appT: 'Install Eravon', appS: 'Paying and confirming receipt happen in Eravon. Until you have the goods, your money stays in the order’s own contract.', app: [['Download Eravon', 'Android 11 or later.'], ['Install it', 'Open the downloaded file. If the phone asks, allow this browser to install apps.'], ['Create a wallet', 'Open Eravon, choose a passcode, then add USDC to the address under Receive.'], ['Come back here', 'Return to this page and go on. Your place is kept.']],
     mine: 'Your country or region', mineS: 'Agents and goods are shown for this place first. Only you see it.', mineNone: 'Not set', every: 'Everywhere else', prov: 'Chinese provinces', only: (c, n) => `Shipping to ${c} · ${n} more ${n === 1 ? 'item does' : 'items do'} not`, all_: 'Showing items for every place', showAll: 'Show all', showNear: c => `Only those shipping to ${c}`,
+    pcOs: { mac: ['macOS', 'For a Mac with an Apple chip.'], win: ['Windows', 'For 64-bit Windows.'], linux: ['Linux', 'An AppImage, 64-bit. Make it executable, then open it.'] }, pcDl: os => `Download for ${os}`, pcIn: 'Open the downloaded file and follow the steps.', pcMore: 'Other systems', pcGo: 'Downloading. Open the file when it is done.',
     dl: mb => `Download for Android · ${mb} MB`, sha: 'File check (SHA-256)', pay: 'Open Eravon', nothing: 'Eravon did not open. Please install it first, then come back to this page.', dling: 'Downloading. Open the file from the notification bar when it is done.',
   }, zh: {
     where: '寄到哪里？', what: '要买什么？', ship: '1 kg 国际运费', low: v => `${v} USDC 起`, count: '代购', pick: '选择国家或地区', all: '全部国家和地区', any: '全部代购', find: '搜索国家或地区', none: '没有这个国家或地区。',
@@ -23,6 +24,7 @@
     kg: v => `1 kg 约 ${v} USDC`, freight: '国际运费', time: '时效', noRate: '以报价为准',
     appT: '安装 Eravon', appS: '付款与确认收货都在 Eravon 中进行。收到商品之前，货款一直在该订单的合约里。', app: [['下载 Eravon', '需要安卓 11 或更高版本。'], ['安装', '打开下载的文件。手机询问时，允许本浏览器安装应用。'], ['创建钱包', '打开 Eravon，设置口令，再把 USDC 转入「收款」里的地址。'], ['回到本页', '继续刚才的操作，进度会保留。']],
     mine: '所在国家或地区', mineS: '代购与商品先按这里筛选，只有你自己看得到。', mineNone: '未选择', every: '其余所有地区', prov: '中国各省', only: (c, n) => `可寄到${c}的商品，另有 ${n} 件寄不到`, all_: '正在显示全部商品', showAll: '看全部', showNear: c => `只看可寄到${c}的`,
+    pcOs: { mac: ['macOS', '需要 Apple 芯片的 Mac。'], win: ['Windows', '需要 64 位 Windows。'], linux: ['Linux', 'AppImage，64 位。加上可执行权限后打开。'] }, pcDl: os => `下载 ${os} 版`, pcIn: '打开下载的文件，按提示完成安装。', pcMore: '其他系统', pcGo: '正在下载。完成后打开该文件。',
     dl: mb => `下载安卓版 · ${mb} MB`, sha: '文件校验（SHA-256）', pay: '打开 Eravon', nothing: '未能打开 Eravon。请先安装，再回到本页。', dling: '正在下载。完成后，从通知栏打开该文件。',
   } }, 'places');
 
@@ -208,25 +210,33 @@
   let rate = null;
   const rateP = () => fetch(A.ROOT + 'api/chains/live', { cache: 'no-store' }).then(r => r.json()).then(r => { const c = r.chains.find(x => x.cnyUsd); rate = c ? Number(c.cnyUsd) : null; return rate; }).catch(() => null);
 
-  /* ---------- 安卓：装 Eravon 与付款的衔接 ----------
-     点付款时先照常拉起应用。没装的手机上浏览器什么也不做，所以等一会儿：页面还在前台，就打开安装说明；
-     装好回来，同一枚键接着付。安装包直接从 Eravon 的发布页下载，不必跳转 */
+  /* ---------- 装 Eravon 与付款、登录的衔接 ----------
+     点了拉起 Eravon 的键，先照常拉起。没装的，浏览器什么也不做，所以等一会儿：页面还在前台，就打开安装说明；
+     装好回来，同一枚键接着做。安装包直接从 Eravon 的发布页下载，不必跳转 */
   const APK = { v: '0.1.6', mb: 92, url: 'https://github.com/kaptonia/eravon/releases/download/v0.1.6/ERAVON-0.1.6-android-arm64.apk', sha: 'df450bf4fec7f6c6d87c60e6d200157b198821eb3a970c62f0f42ad354f872b9' };
   const dlKey = cls => el('a', { class: 'btn ' + (cls || ''), href: APK.url, rel: 'noopener', 'data-apk': APK.v, onclick: () => toast(T.dling) }, icon('dl', 15), T.dl(APK.mb));
+  /* 电脑：按这台的系统给安装包，认不出的去下载页 */
+  const FILE = { mac: 'macos-arm64.pkg', win: 'windows-x86_64.msi', linux: 'x86_64.AppImage' }, UA = navigator.userAgent;
+  const os = A.isAndroid || A.isIOS ? null : /Windows/.test(UA) ? 'win' : /Macintosh/.test(UA) ? 'mac' : /Linux|X11/.test(UA) && !/CrOS/.test(UA) ? 'linux' : null;
+  const pcKeys = () => [os ? el('a', { class: 'btn primary', href: `https://github.com/kaptonia/eravon/releases/download/v${APK.v}/ERAVON-${APK.v}-${FILE[os]}`, rel: 'noopener', 'data-pc': os, onclick: () => toast(T.pcGo) }, icon('dl', 15), T.pcDl(T.pcOs[os][0])) : null,
+    el('a', { class: os ? 'more' : 'btn primary', href: A.GET, target: '_blank', rel: 'noopener' }, os ? T.pcMore : T.app[0][0])];
   function installSheet(href, failed) {
     if ($('.appsheet')) return;
-    const steps = el('ol', { class: 'appsteps' }, T.app.map(([h, p], i) => el('li', {}, el('i', {}, String(i + 1)), el('div', {}, el('b', {}, h), el('p', {}, p), i === 0 ? [dlKey('primary'), el('details', { class: 'sha' }, el('summary', {}, T.sha), el('code', { class: 'mono' }, APK.sha))] : null))));
-    const sh = sheetOf(T.appT, el('div', { class: 'appsheet' }, failed ? el('p', { class: 'hint warn', role: 'status' }, T.nothing) : null, el('p', {}, T.appS), steps), href ? el('a', { class: 'btn primary', id: 'app-go', href, 'data-again': '1' }, T.pay) : null);
+    const app = A.isAndroid ? T.app : [[T.app[0][0], os ? T.pcOs[os][1] : ''], [T.app[1][0], T.pcIn], T.app[2], T.app[3]];
+    const first = () => A.isAndroid ? [dlKey('primary'), el('details', { class: 'sha' }, el('summary', {}, T.sha), el('code', { class: 'mono' }, APK.sha))] : el('div', { class: 'pcdl' }, pcKeys());
+    const steps = el('ol', { class: 'appsteps' }, app.map(([h, p], i) => el('li', {}, el('i', {}, String(i + 1)), el('div', {}, el('b', {}, h), p ? el('p', {}, p) : null, i === 0 ? first() : null))));
+    const sh = sheetOf(T.appT, el('div', { class: 'appsheet' }, failed ? el('p', { class: 'hint warn', role: 'status' }, T.nothing) : null, el('p', {}, T.appS, ' ', A.evAsk()), steps), href ? el('a', { class: 'btn primary', id: 'app-go', href, 'data-again': '1' }, T.pay) : null);
     return sh;
   }
   /* 安卓上，各处「下载 Eravon」直接下安装包 */
-  if (A.isAndroid) document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href="https://galeed.xyz/download"]'); if (a) { a.href = APK.url; a.removeAttribute('target'); toast(T.dling); } }, true);
-  if (A.isAndroid) document.addEventListener('click', e => {
+  if (A.isAndroid) document.addEventListener('click', e => { const a = e.target.closest && e.target.closest(`a[href="${A.GET}"]`); if (a) { a.href = APK.url; a.removeAttribute('target'); toast(T.dling); } }, true);
+  if (!A.isIOS) document.addEventListener('click', e => {
     const a = e.target.closest && e.target.closest('a[href^="eravon://"]'); if (!a || e.defaultPrevented) return;
-    let left = false; const gone = () => { if (document.hidden) { left = true; store.set('eravonHere', 1); } };
+    let left = false; const gone = e => { if (document.hidden || !A.isAndroid && e.type === 'blur') { left = true; store.set('eravonHere', 1); } };
     document.addEventListener('visibilitychange', gone); addEventListener('blur', gone);
     setTimeout(() => { document.removeEventListener('visibilitychange', gone); removeEventListener('blur', gone);
-      if (left || document.hidden) return;
+      /* 电脑上，浏览器问「要打开 Eravon 吗」时页面失去焦点，也算拉起来了 */
+      if (left || document.hidden || !A.isAndroid && !document.hasFocus()) return;
       if (a.dataset.again) return toast(T.nothing);
       installSheet(a.getAttribute('href'), !!store.get('eravonHere', 0)); }, 1800);
   });

@@ -728,6 +728,7 @@ async fn goods(app: &Arc<App>, lang: &str, query: &str, page: usize) -> Msg {
 /// told only that it was shown.
 async fn mine(app: &Arc<App>, lang: &str, account: &str) -> Result<Msg, ApiError> {
     let me = account.to_string();
+    let now_on = app.market.snapshot();
     let (held, sellers, asked, unread, paid) = app
         .store
         .read(move |c| {
@@ -736,7 +737,10 @@ async fn mine(app: &Arc<App>, lang: &str, account: &str) -> Result<Msg, ApiError
             if crate::proofs::holds(c, &me, &me)? {
                 held.push(me.clone());
             }
-            let sellers = crate::accounts::sellers_of(c, &me)?;
+            let mut sellers = crate::accounts::sellers_of(c, &me)?;
+            if let Some(s) = &now_on {
+                sellers.extend(crate::accounts::left_keys(c, s, &me)?);
+            }
             type Asked = (String, i64, String, String, Option<i64>);
             let asked: Vec<Asked> = c
                 .prepare(

@@ -203,7 +203,9 @@ pub fn from_snapshot(app: &App, c: &Connection, snap: &Snapshot, now: i64) -> Re
         let mut accounts: Vec<String> = Vec::new();
         let named = snap.named_by(&o.seller);
         for a in [named, Some(o.seller.as_str())].into_iter().flatten() {
-            if !accounts.iter().any(|x| x == a) && crate::accounts::speaks_for(c, named, a, &o.seller)? {
+            // The account a key named keeps hearing of its orders after it unlinks the key.
+            let its = crate::accounts::speaks_for(c, named, a, &o.seller)? || (named == Some(a) && crate::accounts::once_bound(c, a, &o.seller)?);
+            if its && !accounts.iter().any(|x| x == a) {
                 accounts.push(a.to_string());
             }
         }

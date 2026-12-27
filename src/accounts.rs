@@ -160,6 +160,20 @@ pub fn once_bound(c: &Connection, account: &str, seller: &str) -> rusqlite::Resu
         .map(|x| x.is_some())
 }
 
+/// Keys the account has unlinked that a posting of theirs names it on: the shop's orders under
+/// them are still its to open and deliver.
+pub fn left_keys(c: &Connection, state: &crate::derive::Snapshot, account: &str) -> rusqlite::Result<Vec<String>> {
+    let keys: Vec<String> = c
+        .prepare(
+            "SELECT seller FROM account_keys WHERE account = ?1
+             EXCEPT SELECT seller FROM account_sellers WHERE account = ?1 ORDER BY 1",
+        )?
+        .query_map([account], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    let named = |k: &String| k == account || state.postings.iter().any(|v| v.seller == *k && v.account.as_deref() == Some(account));
+    Ok(keys.into_iter().filter(named).collect())
+}
+
 /// Characters that reorder or hide the text around them when shown: bidirectional
 /// embeddings, overrides and isolates, and invisible separators. Shown beside an address or
 /// a price they can make one string read as another.
