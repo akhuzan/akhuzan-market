@@ -700,6 +700,18 @@ CREATE TABLE ai_days (
   output INTEGER NOT NULL
 );
 "#,
+    r#"
+-- Goods texts of private quotes, sealed: the chain holds only their SHA-256 (`sha`).
+CREATE TABLE originals (
+  sha    TEXT    PRIMARY KEY,
+  number TEXT    NOT NULL,
+  buyer  TEXT    NOT NULL,
+  agent  TEXT    NOT NULL,
+  nonce  BLOB    NOT NULL,
+  body   BLOB    NOT NULL,
+  at     INTEGER NOT NULL
+) WITHOUT ROWID;
+"#,
 ];
 
 pub fn now() -> i64 {

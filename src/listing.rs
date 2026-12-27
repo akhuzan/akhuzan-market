@@ -85,6 +85,9 @@ pub struct MarketBlock {
     pub name: Option<String>,
     /// Where the goods are sent and the freight inside the price; None when the seller does not say.
     pub freight: Option<Freight>,
+    /// How a judgment is published: `ruling digest`, its hash only, agreed by both sides;
+    /// `ruling ask`, the same if the buyer asks for it before the ruling.
+    pub ruling: Option<&'static str>,
 }
 
 /// One combination an item is sold in (spec §二): the item's own title, its options with their
@@ -314,8 +317,10 @@ pub struct Listing {
     pub fund: String,
     pub tiers: Vec<Tier>,
     pub series: Option<Series>,
-    /// `goods_md`; None when the terms carry only `goodsHash`.
+    /// `goods_md`; None when the terms carry only `goodsHash`, unless `reveal` has found it.
     pub goods: Option<String>,
+    /// A private quote (spec §5.5.1): the chain holds its goods text's hash only.
+    pub hidden: bool,
     /// `0x` + sha256 of the goods text (or the terms' `goodsHash`).
     pub goods_sha: String,
     /// `delivery_md`; None when the terms carry only `deliveryHash`.
@@ -338,7 +343,9 @@ impl Listing {
     /// The machine review codes this posting earns (spec §六), in a fixed order.
     pub fn codes(&self) -> Vec<&'static str> {
         let mut out = Vec::new();
-        if self.goods.is_none() {
+        if self.hidden {
+            // What it sells is between its two parties; the chain cannot say.
+        } else if self.goods.is_none() {
             out.push("M-BLOCK");
         } else {
             match self.market {
@@ -368,7 +375,19 @@ impl Listing {
 
     /// Fails only the market-specific rules 7 and 8: the shape the test admission takes.
     pub fn only_unmarked(&self) -> bool {
-        self.token_ok && self.goods.is_some() && self.codes().iter().all(|c| matches!(*c, "M-BLOCK" | "M-CATEGORY" | "M-GUILD"))
+        self.token_ok && !self.hidden && self.goods.is_some() && self.codes().iter().all(|c| matches!(*c, "M-BLOCK" | "M-CATEGORY" | "M-GUILD"))
+    }
+
+    /// Fill in a private quote's goods from the text held for its hash. Every answer that is not
+    /// for its two parties leaves them out again (`PostingView::to_json`, `Order::to_json`).
+    pub fn reveal(&mut self, held: &crate::originals::Originals) {
+        let Some(o) = self.hidden.then(|| held.get(&self.goods_sha)).flatten() else {
+            return;
+        };
+        let (title, description, refs) = split_goods(&o.text);
+        self.market = market_block(&o.text);
+        self.goods = Some(o.text.clone());
+        (self.title, self.description, self.refs) = (title, description, refs);
     }
 
     pub fn stage(&self) -> u64 {
@@ -693,7 +712,9 @@ pub fn read(p: &Posting, usdc: &str, guild: &str) -> Result<Listing, &'static st
         .map(String::as_str)
         .chain(tiers.iter().map(|t| t.note.as_str()))
         .any(|s| s.chars().any(unsafe_char));
+    let hidden = goods.is_none() && series.is_none() && delivery.as_deref().is_some_and(crate::originals::private_note);
     Ok(Listing {
+        hidden,
         chain: p.chain,
         block: p.block,
         log_index: p.log_index,
@@ -807,7 +828,7 @@ pub fn item_ok(s: &str) -> bool {
 }
 
 /// Every line the market block may hold, as this version of the program knows them.
-const BLOCK_KEYS: [&str; 30] = [
+const BLOCK_KEYS: [&str; 31] = [
     "account",
     "category",
     "covers",
@@ -828,6 +849,7 @@ const BLOCK_KEYS: [&str; 30] = [
     "rate",
     "rate-until",
     "referrer",
+    "ruling",
     "serves",
     "ship-from",
     "ship-to",
@@ -899,6 +921,12 @@ pub fn market_block(goods: &str) -> Result<MarketBlock, BlockFault> {
     };
     let account = address("account")?;
     let referrer = address("referrer")?;
+    let ruling = match get("ruling") {
+        None => None,
+        Some("digest") => Some("digest"),
+        Some("ask") => Some("ask"),
+        Some(_) => return Err(BlockFault::Invalid),
+    };
     let limit = match get("limit") {
         None => None,
         Some(v) => {
@@ -1104,6 +1132,7 @@ pub fn market_block(goods: &str) -> Result<MarketBlock, BlockFault> {
         part,
         name,
         freight,
+        ruling,
     })
 }
 

@@ -137,7 +137,7 @@ pub const SIG_REVOKED: &str = "Revoked(address,bytes32)";
 pub const SIG_OPENED: &str = "Opened(bytes32,address,address,address,uint256,bytes32)";
 
 /// The instance events an order's history is read from (Eravon.sol and IGaleedVenue.sol).
-pub const INSTANCE_EVENTS: [&str; 10] = [
+pub const INSTANCE_EVENTS: [&str; 11] = [
     "DeliveryClaimed(bytes32)",
     "Confirmed()",
     "Disputed()",
@@ -148,7 +148,15 @@ pub const INSTANCE_EVENTS: [&str; 10] = [
     "Refunded(uint8)",
     "Closed(uint8,uint256,uint256,uint256,uint256)",
     "Seated(address,bytes32,uint64)",
+    SIG_COMMITTED,
 ];
+
+/// Evidence put on record by one side (the manifest's hash; the texts go to the judge).
+pub const SIG_COMMITTED: &str = "Committed(bytes32,address,bytes32)";
+
+/// How long after asking for a refund the original of a private order may reach the judge
+/// (`originals::CLAUSES`, the guild's covenant §5.1).
+pub const ORIGINAL_WINDOW: i64 = 20 * 86_400;
 
 /// The fence that opens the market block in a goods text (spec §二).
 pub const MARKET_FENCE: &str = "```akhuzan.market/1";

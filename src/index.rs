@@ -223,8 +223,8 @@ pub async fn tip_rows(net: &Net, chain: u64, from: u64, to: u64, times: &mut Has
                         block: l.block,
                         log_index: l.log_index,
                         tx: l.tx.clone(),
+                        data: kept_data(&l, &t0),
                         topic0: t0,
-                        data: l.data.clone(),
                         time,
                     },
                 ));
@@ -246,8 +246,17 @@ fn instance_shape(sig: &str) -> (usize, usize) {
         "Confirmed()" | "Disputed()" => (0, 1),
         "Ruled(uint64,bytes32)" | "Resigned(bytes32,uint8)" => (2, 1),
         "Closed(uint8,uint256,uint256,uint256,uint256)" => (5, 1),
-        "Seated(address,bytes32,uint64)" => (1, 3),
+        "Seated(address,bytes32,uint64)" | consts::SIG_COMMITTED => (1, 3),
         _ => (1, 1),
+    }
+}
+
+/// An instance log's data as it is kept: of a `Committed`, with the address that sent it behind
+/// the manifest, since only the first topic is kept.
+fn kept_data(l: &RawLog, topic0: &str) -> String {
+    match (topic0 == topic(consts::SIG_COMMITTED), l.topics.get(2)) {
+        (true, Some(by)) => format!("{}{}", l.data, word_hex(by).trim_start_matches("0x")),
+        _ => l.data.clone(),
     }
 }
 
@@ -586,8 +595,8 @@ impl Follower {
                     log_index: l.log_index,
                     tx: l.tx.clone(),
                     instance: l.address.clone(),
+                    data: kept_data(&l, &t0),
                     topic0: t0,
-                    data: l.data.clone(),
                     time: 0,
                 });
             }

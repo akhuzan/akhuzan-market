@@ -13,7 +13,7 @@ pub fn reminder(kind: &str, lang: &str) -> Option<&'static str> {
     WORDS.iter().find(|(n, _)| *n == kind).map(|(_, t)| t[k])
 }
 
-const WORDS: [(&str, [&str; 4]); 41] = [
+const WORDS: [(&str, [&str; 4]); 42] = [
     (
         "message",
         [
@@ -138,6 +138,15 @@ const WORDS: [(&str, [&str; 4]); 41] = [
             "أبلغ البائع بالتسليم · افحص ثم أكّد الاستلام أو اطلب استرداد المال",
             "Le vendeur a livré · vérifiez, puis confirmez ou demandez un remboursement",
             "Penjual sudah mengirim · periksa, lalu konfirmasi atau minta dana kembali",
+        ],
+    ),
+    (
+        "buy-original",
+        [
+            "Entrega al juez la descripción original del artículo · quedan menos de 5 días",
+            "سلّم القاضي وصف السلعة الأصلي · بقي أقل من 5 أيام",
+            "Remettez au juge la description originale de l’article · il reste moins de 5 jours",
+            "Serahkan deskripsi barang asli kepada hakim · sisa kurang dari 5 hari",
         ],
     ),
     (

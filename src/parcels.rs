@@ -546,7 +546,7 @@ async fn buying(State(app): State<Arc<App>>, Actor(auth): Actor, headers: Header
                 }
                 _ => continue,
             };
-            let Value::Object(mut m) = o.to_json(None, None, false) else { continue };
+            let Value::Object(mut m) = o.full_json(None, None, false) else { continue };
             for k in ["reviewed", "events", "ruling", "nextStage", "stage", "stages", "caseId"] {
                 m.remove(k);
             }

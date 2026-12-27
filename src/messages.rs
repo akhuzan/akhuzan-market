@@ -79,6 +79,12 @@ pub(crate) fn request_text(text: &str) -> Option<&str> {
     text.strip_prefix(REQUEST_MARK)
 }
 
+/// The two accounts of a request: who sent it and the agent it went to.
+pub(crate) fn request_sides(c: &Connection, number: &str) -> rusqlite::Result<Option<(String, String)>> {
+    c.query_row("SELECT buyer, agent FROM requests WHERE number = ?", [number], |r| Ok((r.get(0)?, r.get(1)?)))
+        .optional()
+}
+
 /// The buying agent's account a request with this number went to.
 pub fn request_agent(c: &Connection, number: &str) -> rusqlite::Result<Option<String>> {
     c.query_row("SELECT agent FROM requests WHERE number = ?", [number], |r| r.get(0)).optional()
@@ -303,6 +309,20 @@ struct RequestReq {
     /// The language of the page the request was written on, for the agent to answer in.
     #[serde(default)]
     lang: Option<String>,
+    #[serde(default)]
+    private: PrivateReq,
+}
+
+/// What the buyer wants kept from the public (spec §5.5.1).
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PrivateReq {
+    /// The goods text off the chain, its hash only.
+    #[serde(default)]
+    goods: bool,
+    /// Of a judgment, the hash only. A private goods text brings it along.
+    #[serde(default)]
+    ruling: bool,
 }
 
 /// One thing asked for: a link alone, or with the variant in the buyer's own words, how many,
@@ -419,6 +439,9 @@ async fn request(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req):
     let me = auth.address;
     let a = app.clone();
     let mut body = json!({"links": links, "country": country, "spec": spec, "city": city, "note": note});
+    if req.private.goods || req.private.ruling {
+        body["private"] = json!({"goods": req.private.goods, "ruling": true});
+    }
     if let Some(l) = req.lang.as_deref() {
         body["lang"] = json!(crate::consts::lang_of(l).ok_or_else(|| ApiError::form(crate::notify::LANG_FORM))?);
     }

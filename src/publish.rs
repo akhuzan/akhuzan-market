@@ -49,7 +49,7 @@ pub fn rulings_json(cfg: &crate::config::Config, snap: &Snapshot) -> Value {
         .iter()
         .map(|(o, r)| {
             json!({
-                "chain": o.chain, "order": o.instance, "caseId": o.case_id, "item": o.item, "title": o.title, "seller": o.seller,
+                "chain": o.chain, "order": o.instance, "caseId": o.case_id, "item": o.item, "title": if o.hidden { "" } else { o.title.as_str() }, "hidden": o.hidden, "seller": o.seller,
                 "price": crate::num::price(&o.amount, crate::consts::DECIMALS), "rung": r.rung, "refundBps": o.refund_bps,
                 "entryId": r.entry_id, "tx": r.tx, "block": r.block, "at": iso(r.time),
             })

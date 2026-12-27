@@ -68,6 +68,8 @@ pub struct App {
     pub fees: crate::fees::Fees,
     /// The AI's switch, what it reads, and who asked how much today (spec §5.3).
     pub help: crate::help::Help,
+    /// Goods texts of private quotes (spec §5.5.1).
+    pub originals: crate::originals::Originals,
     csp: HeaderValue,
 }
 
@@ -100,6 +102,7 @@ impl App {
         Ok(Arc::new(App {
             fees: crate::fees::Fees::open(&cfg),
             help: crate::help::Help::open(&db::open_one(&cfg.db_path())?)?,
+            originals: crate::originals::Originals::load(&db::open_one(&cfg.db_path())?, &crate::crypto::RecordCipher::new(&cfg.secret))?,
             market,
             cipher: MessageCipher::new(&cfg.secret),
             signer: crate::transcript::Signer::new(&cfg.secret)?,
@@ -167,6 +170,7 @@ pub fn router(app: Arc<App>) -> Router {
         .merge(crate::notify::routes())
         .merge(crate::mail::routes())
         .merge(crate::help::routes())
+        .merge(crate::originals::routes())
         .merge(crate::places::routes())
         .merge(crate::phone::routes())
         .merge(crate::tokens::routes())

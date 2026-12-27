@@ -237,6 +237,8 @@ struct Spec {
     token: String,
     amount: u128,
     goods: Option<String>,
+    /// The goods text's hash when `goods` is None; None for one of no text.
+    goods_hash: Option<String>,
     delivery: Option<String>,
     expiry: i64,
     series: Option<(String, u64, u64)>,
@@ -255,6 +257,7 @@ fn spec(chain: u64, seller: &str, goods: &str) -> Spec {
         token: if chain == ALPHA { USDC_A } else { USDC_B }.to_string(),
         amount: 25_000_000,
         goods: Some(goods.to_string()),
+        goods_hash: None,
         delivery: Some("7 天内交付 · 交付后 3 天内确认\n\n寄出并给运单号".to_string()),
         expiry: T0 + 400 * 86_400,
         series: None,
@@ -300,7 +303,7 @@ fn build(s: &Spec) -> (String, Vec<u8>) {
     });
     match &s.goods {
         Some(g) => t["goods_md"] = json!(g),
-        None => t["goodsHash"] = json!(sha_hex(b"private goods")),
+        None => t["goodsHash"] = json!(s.goods_hash.clone().unwrap_or_else(|| sha_hex(b"private goods"))),
     }
     match &s.delivery {
         Some(d) => t["delivery_md"] = json!(d),
@@ -1797,6 +1800,7 @@ async fn sample_mode() {
             "get_quotes",
             "list_rulings",
             "make_listing_block",
+            "keep_original",
             "my_account",
             "send_request",
             "ask_about_item",
@@ -3651,6 +3655,231 @@ async fn requests_and_quotes() {
         400,
         "a stopped agent takes no more requests"
     );
+}
+
+/// A private quote (spec §5.5.1): the chain holds the goods text's hash and the fixed clause;
+/// the two parties read the text, nobody else learns what was bought, and in a dispute the
+/// buyer is told to hand the judge the original until evidence is on record.
+#[tokio::test]
+async fn private_quotes() {
+    let (a, a_url) = start_mock(ALPHA, true).await;
+    let (_b, b_url) = start_mock(BETA, true).await;
+    let srv = start(&a_url, &b_url).await;
+    let (agent, agent_token) = srv.sign_in(171).await;
+    let (buyer, buyer_token) = srv.sign_in(172).await;
+    let (stranger, stranger_token) = srv.sign_in(173).await;
+    let seller = format!("0x{}", "8e".repeat(20));
+    set_latest(&a, 103);
+    srv.indexed(103, 100).await;
+    let put = |path: String, body: Value| {
+        let r = srv.http.put(format!("{}{path}", srv.base)).bearer_auth(&agent_token).json(&body);
+        async move {
+            let r = r.send().await.unwrap();
+            (r.status().as_u16(), r.json::<Value>().await.unwrap_or(Value::Null))
+        }
+    };
+    let (_, me) = put("/api/me/agent".into(), json!({"platforms": ["jd"], "rule": "标价的 8%", "proofs": ["waybill"]})).await;
+    assert!(srv.cli(&["agent", "pass", me["agent"]["key"].as_str().unwrap()]).0);
+
+    // The buyer asks for privacy; the agent sees it. Private goods bring the private ruling.
+    let jd = "https://item.jd.com/100012043978.html";
+    let ask = |private: Value| json!({"agents": [agent], "links": [jd], "spec": "黑色", "city": "成都", "private": private});
+    assert_eq!(srv.post_json("/api/requests", &buyer_token, ask(json!({"goods": "yes"}))).await.0, 400);
+    let (st, open) = srv.post_json("/api/requests", &buyer_token, ask(json!({"ruling": true}))).await;
+    assert_eq!(st, 200, "{open}");
+    let (_, made) = srv.post_json("/api/requests", &buyer_token, ask(json!({"goods": true}))).await;
+    let number = made[0]["ref"].as_str().unwrap().to_string();
+    let (_, conv) = srv.get_as(&format!("/api/conversations/{}", made[0]["id"]), &agent_token).await;
+    let asked: Vec<Value> = conv["messages"].as_array().unwrap().iter().map(|m| m["request"]["private"].clone()).collect();
+    assert_eq!(
+        asked,
+        [json!({"goods": false, "ruling": true}), json!({"goods": true, "ruling": true})],
+        "{conv}"
+    );
+
+    // The terms the agent's page asks for: into the goods text, and the clause alone outside.
+    let text = |account: &str, number: &str| {
+        goods(
+            "降噪耳机 黑色",
+            "按链接代购。",
+            &format!("item q0000001\ncategory electronics/audio\naccount {account}\nsource jd {jd}\nsource-price 1899\nproof waybill\nlimit 1\nquote {number}"),
+            &[],
+        )
+    };
+    let original = text(&agent, &number);
+    let (st, terms) = srv
+        .post_json(
+            "/api/me/public-terms",
+            &agent_token,
+            json!({"goods": [original], "lang": "zh", "private": true}),
+        )
+        .await;
+    assert_eq!(st, 200, "{terms}");
+    let clause = terms["clause"].as_str().unwrap();
+    assert!(terms["texts"][0].as_str().unwrap().starts_with("【约定条款】"), "{terms}");
+    assert!(clause.contains("20 天") && !clause.contains("耳机"), "{clause}");
+
+    // Only the agent the request went to hands in its text, and only for a private request.
+    let keep = |token: String, g: String| {
+        let srv = &srv;
+        async move { srv.post_json("/api/me/originals", &token, json!({"goods": [g]})).await }
+    };
+    assert_eq!(keep(stranger_token.clone(), original.clone()).await.0, 403);
+    assert_eq!(keep(stranger_token.clone(), text(&stranger, &number)).await.0, 403);
+    assert_eq!(keep(agent_token.clone(), text(&agent, open[0]["ref"].as_str().unwrap())).await.0, 400);
+    assert_eq!(keep(agent_token.clone(), "没有标记块".into()).await.0, 400);
+    let (st, kept) = keep(agent_token.clone(), original.clone()).await;
+    let sha = sha_hex(original.as_bytes());
+    assert_eq!((st, kept["sha256"][0].as_str()), (200, Some(sha.as_str())), "{kept}");
+
+    // Posted with the hash alone, by a key the agent has not linked yet: its own page says so,
+    // the buyer sees nothing.
+    let sealed = |seller: &str, nonce: u64| Spec {
+        nonce,
+        goods: None,
+        goods_hash: Some(sha.clone()),
+        delivery: Some(format!("7 天内交付 · 交付后 3 天内确认\n\n{clause}")),
+        ..spec(ALPHA, seller, "")
+    };
+    let q = post_listing(&a, &sealed(&seller, 1), 104);
+    set_latest(&a, 108);
+    srv.indexed(108, 100).await;
+    let path = format!("/api/quotes?ref={number}");
+    let seen = |token: String| {
+        let (srv, path) = (&srv, path.clone());
+        async move { srv.get_as(&path, &token).await.1["quotes"].as_array().cloned().unwrap_or_default() }
+    };
+    wait("the agent's own", || async { seen(agent_token.clone()).await.len() == 1 }).await;
+    assert_eq!(seen(agent_token.clone()).await[0]["unlinked"], true);
+    assert!(seen(buyer_token.clone()).await.is_empty());
+    assert_eq!(put(format!("/api/me/sellers/{seller}"), Value::Null).await.0, 200);
+    wait("the buyer's quote", || async { seen(buyer_token.clone()).await.len() == 1 }).await;
+    let v = seen(buyer_token.clone()).await[0].clone();
+    assert_eq!(
+        (v["original"].as_str(), v["goodsSha"].as_str(), v["title"].as_str(), v["source"]["url"].as_str()),
+        (Some(original.as_str()), Some(sha.as_str()), Some("降噪耳机 黑色"), Some(jd)),
+        "{v}"
+    );
+    assert_eq!(
+        (v["hidden"].as_bool(), v["ruling"].as_str(), v["unlinked"].as_bool()),
+        (Some(true), Some("digest"), Some(false))
+    );
+    assert!(v["payLink"].is_string() && v["account"] == agent.as_str(), "{v}");
+    // A copy of the hash under another key is not the agent's word.
+    post_listing(&a, &sealed(&format!("0x{}", "9f".repeat(20)), 2), 109);
+
+    // To anyone else there is no quote, and the seller's postings do not say what it sells.
+    let quiet = |v: &Value, what: &str| {
+        let s = v.to_string();
+        for w in ["耳机", "jd.com", "1899", &number[..], &agent[..], &buyer[..]] {
+            assert!(!s.contains(w), "{what} tells {w}: {s}");
+        }
+    };
+    assert!(seen(stranger_token.clone()).await.is_empty());
+    assert_eq!(srv.get(&path).await.1["quotes"], json!([]));
+    let (_, list) = srv.get(&format!("/api/seller/{seller}/listings")).await;
+    quiet(&list, "the listings");
+    assert!(list.to_string().contains("\"hidden\":true"), "{list}");
+    assert_eq!(srv.get(&format!("/api/postings?account={agent}&item=q0000001")).await.1["postings"], json!([]));
+    assert_eq!(
+        srv.get_as(&format!("/api/postings?account={agent}&item=q0000001"), &agent_token).await.1["postings"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    assert!(srv.catalog()["items"].as_array().unwrap().is_empty());
+
+    // Bought, delivered, in dispute; the times are now, for the reminder to be due.
+    {
+        let c = rusqlite::Connection::open(srv.data().join("akhuzan-market.db")).unwrap();
+        c.busy_timeout(Duration::from_secs(5)).unwrap();
+        c.execute(
+            "INSERT INTO telegram_links (account, chat, lang, created_at) VALUES (?, 971, 'zh', 1)",
+            [&buyer],
+        )
+        .unwrap();
+    }
+    let inst = format!("0x{}", "e5".repeat(20));
+    open_order(&a, &inst, &seller, &q.terms_hash, 25_000_000, 110, true);
+    event(&a, &inst, "DeliveryClaimed(bytes32)", &[5], 111);
+    event(&a, &inst, "Disputed()", &[], 112);
+    set_latest(&a, 116);
+    let order = || async { srv.get(&format!("/api/orders?order={inst}")).await.1["orders"][0].clone() };
+    wait("the dispute", || async { order().await["status"] == "disputed" }).await;
+    let o = order().await;
+    quiet(&json!({"orders": o}), "the order");
+    assert_eq!(
+        (o["hidden"].as_bool(), o["quote"].as_bool(), o["digest"].as_str()),
+        (Some(true), Some(true), Some("digest")),
+        "{o}"
+    );
+    assert_eq!(o["goodsSha"], sha.as_str());
+    assert!(o["originalBy"].is_string() && o["evidenceAt"].is_null(), "{o}");
+    let notes = || {
+        let c = rusqlite::Connection::open(srv.data().join("akhuzan-market.db")).unwrap();
+        let mut st = c.prepare("SELECT kind FROM notes WHERE account = ?").unwrap();
+        st.query_map([&buyer], |r| r.get::<_, String>(0))
+            .unwrap()
+            .map(|r| r.unwrap())
+            .collect::<Vec<_>>()
+    };
+    if o["originalBy"].as_str().unwrap() > &akhuzan_market::db::iso(akhuzan_market::db::now())[..] {
+        wait("the reminder", || async { notes().iter().any(|k| k == "buy-original") }).await;
+    }
+
+    // Both sides read back what it was; a stranger has none.
+    for (token, role) in [(&buyer_token, "buyer"), (&agent_token, "seller")] {
+        let l = srv.get_as("/api/me/originals", token).await.1["originals"][0].clone();
+        assert_eq!(
+            (
+                l["sha256"].as_str(),
+                l["role"].as_str(),
+                l["title"].as_str(),
+                l["text"].as_str(),
+                l["ref"].as_str()
+            ),
+            (
+                Some(sha.as_str()),
+                Some(role),
+                Some("降噪耳机 黑色"),
+                Some(original.as_str()),
+                Some(number.as_str())
+            ),
+            "{l}"
+        );
+    }
+    assert_eq!(srv.get_as("/api/me/originals", &stranger_token).await.1["originals"], json!([]));
+    assert_eq!(srv.get("/api/me/originals").await.0, 401);
+
+    // The seller's evidence is not the buyer's; the buyer's closes the matter.
+    let commit = |by: &str, block: u64| {
+        a.lock().unwrap().push(
+            &inst,
+            vec![topic(consts::SIG_COMMITTED), format!("0x{}", "ca".repeat(32)), format!("0x{}", pad(by))],
+            format!("0x{}", "ab".repeat(32)),
+            block,
+        );
+    };
+    commit(&seller, 117);
+    set_latest(&a, 121);
+    srv.indexed(121, 100).await;
+    assert!(order().await["evidenceAt"].is_null());
+    commit(BUYER, 122);
+    set_latest(&a, 126);
+    wait("the buyer's evidence", || async { order().await["evidenceAt"].is_string() }).await;
+
+    // Ruled on: the public record names no goods. The whole is derived again from the chain
+    // alone, without the texts, to the same catalog.
+    event(&a, &inst, "Ruled(uint64,bytes32)", &[1, 9], 127);
+    set_latest(&a, 131);
+    let rulings = || serde_json::from_slice::<Value>(&std::fs::read(srv.data().join("public/rulings.json")).unwrap_or_default()).unwrap_or_default();
+    wait("the ruling", || async { rulings()["rulings"].as_array().is_some_and(|r| !r.is_empty()) }).await;
+    quiet(&rulings(), "the rulings");
+    // What is kept is sealed.
+    let c = rusqlite::Connection::open(srv.data().join("akhuzan-market.db")).unwrap();
+    let body: Vec<u8> = c.query_row("SELECT body FROM originals WHERE sha = ?", [&sha], |r| r.get(0)).unwrap();
+    assert!(!body.windows(6).any(|w| w == "耳机".as_bytes()));
 }
 
 /// Abroad (spec §5.4, §5.5): an agent names where it sends; a buyer abroad sends several

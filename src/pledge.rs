@@ -20,9 +20,22 @@ use crate::{agents, desk, shop};
 
 /// The first line of the public terms, and of what the seller adds after them; Chinese, English.
 pub const HEAD: [&str; 2] = ["【公开条款】", "[Public terms]"];
+/// The same heading where the note is a private quote's and stays off the chain.
+pub const HELD: [&str; 2] = ["【约定条款】", "[Agreed terms]"];
 pub const OWN: [&str; 2] = ["【补充说明】", "[Additional notes]"];
 /// Headings of this form and of the earlier one, which nobody's own words may start a line with.
-const HEADINGS: [&str; 6] = [HEAD[0], HEAD[1], OWN[0], OWN[1], "【店铺条款】", "[Shop terms]"];
+const HEADINGS: [&str; 10] = [
+    HEAD[0],
+    HEAD[1],
+    HELD[0],
+    HELD[1],
+    "【隐私条款】",
+    "[Privacy terms]",
+    OWN[0],
+    OWN[1],
+    "【店铺条款】",
+    "[Shop terms]",
+];
 /// Places written out by name; with more, the first few and the count.
 const NAMED_MAX: usize = 20;
 /// Most postings asked about at once: one package's drafts.
@@ -60,6 +73,10 @@ struct WriteReq {
     /// Shop terms not saved yet, to see how they will read; without it, the saved ones.
     #[serde(default)]
     shop: Option<shop::Terms>,
+    /// For a private quote (spec §5.5.1): the terms go into the goods text, under a heading of
+    /// their own, and `clause` is the whole of the delivery note.
+    #[serde(default)]
+    private: bool,
 }
 
 /// `{goods, lang}` → `{head, own, texts}`: the public terms of each posting, and the two headings.
@@ -83,10 +100,17 @@ async fn write(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): J
         said.shop = Some(t.checked()?);
     }
     let k = usize::from(!zh);
-    Ok(Json(json!({
-        "head": HEAD[k], "own": OWN[k],
-        "texts": blocks.iter().map(|b| text(b, &said, zh)).collect::<Vec<_>>(),
-    })))
+    let head = if req.private { HELD[k] } else { HEAD[k] };
+    let texts: Vec<String> = blocks
+        .iter()
+        .map(|b| text(b, &said, zh))
+        .map(|t| t.strip_prefix(HEAD[k]).map(|rest| format!("{head}{rest}")).unwrap_or(t))
+        .collect();
+    let mut out = json!({"head": head, "own": OWN[k], "texts": texts});
+    if req.private {
+        out["clause"] = json!(crate::originals::CLAUSES[k]);
+    }
+    Ok(Json(out))
 }
 
 /// The public terms of one posting; empty when nothing declared bears on it.
@@ -125,6 +149,18 @@ fn lines(b: &MarketBlock, said: &Declared, zh: bool) -> Vec<(&'static str, Strin
     }
     if let Some(s) = &said.shop {
         shop_lines(s, b.physical(), zh, &mut out);
+    }
+    if let Some(r) = b.ruling {
+        out.push((
+            t("判决书", "Judgment"),
+            match (r, zh) {
+                ("digest", true) => "只公布哈希摘要，买卖双方开案即为同意。",
+                ("digest", false) => "published as its hash only; both sides agree to it when the case opens.",
+                (_, true) => "买家在裁决前提出的，只公布哈希摘要，卖家同意。",
+                (_, false) => "published as its hash only if the buyer asks for it before the ruling; the seller agrees.",
+            }
+            .into(),
+        ));
     }
     out
 }
