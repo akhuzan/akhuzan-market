@@ -2153,7 +2153,8 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 .hpot .by{display:flex;align-items:center;gap:6px;min-width:0;font-size:12.5px;color:var(--ink3)}
 .hpot .by span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hpot .by .av{flex:none;width:18px;height:18px;font-size:10px}
-.hpot .pr{font-size:12px;color:var(--ink3)}.hpot .pr b{font-size:16px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+.hpot .pr,.hpsplit b{direction:ltr;unicode-bidi:isolate}
+.hpot .pr{justify-self:start;font-size:12px;color:var(--ink3)}.hpot .pr b{font-size:16px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
 .hpos{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px;padding:9px 14px;background:var(--accent-soft)}
 .hpos .st{font-weight:600;color:var(--accent-ink)}.hpos .st.end{color:var(--ink2)}.hpos .hot{color:var(--red)}
 .hpos .due{font-size:12.5px;font-variant-numeric:tabular-nums}
@@ -2198,6 +2199,10 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 @media (max-width:760px){
   .hpkey{inset-inline-end:14px;bottom:calc(72px + env(safe-area-inset-bottom,0px));width:46px;height:46px}
   .hpkey.on{visibility:hidden}
+  /* 往下看时让开，往回翻时出来；「消息」页本来就有客服的入口 */
+  .hpkey{transition:transform .2s,opacity .2s}
+  .hpkey.away{transform:translateY(90px);opacity:0;pointer-events:none}
+  body[data-page=messages] .hpkey{display:none}
   .hppanel{inset-inline:10px;width:auto;bottom:calc(68px + env(safe-area-inset-bottom,0px));height:min(560px,calc(100dvh - 150px))}
   .has-help .totop{inset-inline-end:17px;bottom:calc(128px + env(safe-area-inset-bottom,0px))}
   body.has-buybar .hpkey{bottom:calc(88px + env(safe-area-inset-bottom,0px))}

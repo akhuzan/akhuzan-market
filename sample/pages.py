@@ -416,6 +416,7 @@ LEGAL = {
 <li>收货地址不经本站：付款后在 Eravon 的案内消息里加密发给卖家。</li>
 <li>服务器不保存访问者的 IP 地址。本站经 Cloudflare 提供服务，Cloudflare 会处理连接信息。</li>
 <li>通知经第三方转交：浏览器推送经你的浏览器厂商的推送服务，内容加密，推送服务无法读取；Telegram 的通知经 Telegram 转交，Telegram 可见通知文字与页面地址；邮件经发信服务 Resend 转交，Resend 可见你的邮箱、通知文字与页面地址。邮箱由你自愿绑定，加密存放，只用于发送通知，解除绑定即删除。通知只说发生了什么、去哪里看，不带消息内容、金额与地址。安卓应用的通知由应用自己定时来取，不经第三方；服务器只存这台手机设备号的哈希与所用语言，关闭通知即删除。</li>
+<li><b>Telegram 机器人：</b>你发给机器人的话经 Telegram 传到本站。本站保存加密的聊天号、所绑定的账号、语言、是否同意使用 AI，以及正在处理的那一句；没有绑定账号的，90 天不用即删除。问 AI 需先在机器人里同意，对话的处理与上面的「问 AI」相同。在机器人的「设置」里可以撤回同意、清除对话、删除全部数据。</li>
 <li>订单、买卖双方的地址与金额在链上本来就是公开的。本站按地址展示订单，读的是公开数据。</li>
 <li>你可以在「我的 › 资料」里删除账号：资料、头像与登录状态随即从服务器删除，缓存里的头像至多再留一天；已经发出的咨询消息仍保留给对方。</li>
 </ul>
@@ -455,6 +456,7 @@ LEGAL = {
 <li>Delivery addresses never pass through this site: after paying, you send yours to the seller, encrypted, in Eravon’s case messages.</li>
 <li>The server does not store visitors’ IP addresses. The site is served through Cloudflare, which processes connection data.</li>
 <li>Notifications travel through third parties: browser push goes through your browser vendor’s push service, encrypted so that it cannot read them; Telegram notifications go through Telegram, which sees the one sentence and the page address; emails go through the mail service Resend, which sees your email address, the sentence and the page address. Linking an email address is your choice; it is stored encrypted, used for notifications only, and deleted when you unlink it. A notification says what happened and where to look, never what a message says, an amount or an address. The Android app fetches its notifications itself, with no third party; the server keeps only a hash of that phone’s device number and its language, deleted when you turn them off.</li>
+<li><b>The Telegram bot:</b> what you write to the bot reaches this site through Telegram. This site keeps the chat’s number encrypted, the account it is linked to, its language, whether you agreed to the AI, and the words being dealt with; for a chat not linked to an account, all of it is deleted after 90 days without use. The AI is asked only after you agree in the bot, and that chat is handled as under “Asking the AI” above. In the bot’s Settings you can withdraw consent, clear the chat and delete all of your data.</li>
 <li>Orders, the parties’ addresses and amounts are public on chain. Showing orders by address reads public data.</li>
 <li>You can delete your account under “Me › Profile”: profile, picture and sign-in state are removed from the server at once, and caches let go of the picture within a day; enquiries you already sent remain with the other party.</li>
 </ul>

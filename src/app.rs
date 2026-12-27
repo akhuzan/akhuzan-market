@@ -99,6 +99,7 @@ impl App {
         );
         let cores = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(2);
         let market = Market::open(&cfg)?;
+        crate::telegram::seal_old(&db::open_one(&cfg.db_path())?, &cfg.secret)?;
         Ok(Arc::new(App {
             fees: crate::fees::Fees::open(&cfg),
             help: crate::help::Help::open(&db::open_one(&cfg.db_path())?)?,
@@ -294,7 +295,7 @@ pub async fn serve(app: Arc<App>, public: TcpListener, admin: Option<TcpListener
     tasks.push(tokio::spawn(crate::backup::schedule(app.clone())));
     tasks.push(tokio::spawn(crate::notify::run(app.clone())));
     tasks.push(tokio::spawn(crate::receipts::run(app.clone())));
-    tasks.push(tokio::spawn(crate::notify::telegram_run(app.clone())));
+    tasks.push(tokio::spawn(crate::telegram::run(app.clone())));
     tasks.extend(crate::fees::start(&app));
     let (stop_tx, stop_rx) = tokio::sync::watch::channel(false);
     tokio::spawn(async move {

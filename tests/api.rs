@@ -1756,6 +1756,7 @@ async fn until<T>(what: &str, mut f: impl FnMut() -> Option<T>) -> T {
 
 #[tokio::test]
 async fn reminders() {
+    use akhuzan_market::bot_words::w;
     use akhuzan_market::webpush;
     use base64::engine::general_purpose::URL_SAFE_NO_PAD as B64;
     use base64::Engine;
@@ -1854,13 +1855,16 @@ async fn reminders() {
     let update = |n: i64, chat: i64, text: &str| json!({"update_id": n, "message": {"chat": {"id": chat, "type": "private"}, "from": {"language_code": "en"}, "text": text}});
     seen.lock().unwrap().updates.push(update(5, 777, "/start not-the-code"));
     seen.lock().unwrap().updates.push(update(6, 777, &format!("/start {code}")));
-    until("the bot's answers", || (seen.lock().unwrap().sent.len() >= 2).then_some(())).await;
+    until("the bot's answers", || (seen.lock().unwrap().sent.len() >= 5).then_some(())).await;
     {
         let got = seen.lock().unwrap();
         assert_eq!(got.sent[0]["chat_id"], 777);
-        assert!(got.sent[0]["text"].as_str().unwrap().starts_with("Please open this bot"), "{}", got.sent[0]);
-        assert!(got.sent[1]["text"].as_str().unwrap().starts_with("Linked."), "{}", got.sent[1]);
+        assert_eq!(got.sent[0]["text"], w("stale", "en"));
+        assert!(got.sent.iter().any(|m| m["text"] == w("linked", "en")), "{:?}", got.sent);
     }
+    // The chat's number is not in the database as it is.
+    let kept: String = srv.db().query_row("SELECT chat FROM telegram_links", [], |r| r.get(0)).unwrap();
+    assert!(kept.starts_with('t') && !kept.contains("777"), "{kept}");
     assert_eq!(srv.get("/api/me/notify", b).await.1["telegram"]["linked"], true);
     // The shop answers: the buyer's chat is told, in the language the link was made in.
     assert_eq!(
@@ -1869,17 +1873,22 @@ async fn reminders() {
             .0,
         200
     );
-    let told = until("the Telegram reminder", || seen.lock().unwrap().sent.get(2).cloned()).await;
+    let told = until("the Telegram reminder", || seen.lock().unwrap().sent.get(5).cloned()).await;
     assert_eq!(told["chat_id"], 777);
-    assert_eq!(told["text"], format!("You have a new message\n{}/en/messages.html#c={id}", srv.base));
+    assert_eq!(told["text"], "You have a new message");
+    assert_eq!(
+        told["reply_markup"]["inline_keyboard"][0][0]["url"],
+        format!("{}/en/messages.html#c={id}", srv.base)
+    );
     assert!(!told.to_string().contains("200 毫升"));
     // A language key under the bot's message: the message again, and the next notice, in that language.
     {
         let got = seen.lock().unwrap();
-        assert_eq!(got.sent[1]["reply_markup"]["inline_keyboard"][1][1]["callback_data"], "lang:ar");
+        assert_eq!(got.sent[3]["reply_markup"]["inline_keyboard"][1][1]["callback_data"], "lang:ar");
         let menus: Vec<&Value> = got.calls.iter().filter(|c| c.0 == "setMyCommands").map(|c| &c.1).collect();
         assert_eq!(menus.len(), 7);
-        assert_eq!(menus[1]["commands"][0]["description"], "更改语言");
+        assert_eq!(menus[1]["commands"][0]["description"], w("c-menu", "zh"));
+        assert!(!menus[1].to_string().contains("\"ask\""), "no AI here, no command for it");
     }
     seen.lock().unwrap().updates.push(json!({"update_id": 7, "callback_query": {"id": "q1", "data": "lang:fr", "from": {"language_code": "en"}, "message": {"message_id": 9, "chat": {"id": 777, "type": "private"}}}}));
     let edit = until("the message in French", || {
@@ -1888,7 +1897,7 @@ async fn reminders() {
     })
     .await;
     assert_eq!((&edit["chat_id"], &edit["message_id"]), (&json!(777), &json!(9)));
-    assert!(edit["text"].as_str().unwrap().starts_with("Associé."), "{edit}");
+    assert_eq!(edit["text"], w("pick-lang", "fr"));
     let noted = seen
         .lock()
         .unwrap()
@@ -1897,10 +1906,14 @@ async fn reminders() {
         .find(|c| c.0 == "answerCallbackQuery")
         .map(|c| c.1.clone())
         .unwrap();
-    assert_eq!(noted, json!({"callback_query_id": "q1", "text": "Langue : français"}));
+    assert_eq!(noted, json!({"callback_query_id": "q1", "text": w("lang-now", "fr")}));
     assert_eq!(srv.post("/api/me/notify/test", b, json!({})).await.1["queued"], true);
-    let told = until("the notice in French", || seen.lock().unwrap().sent.get(3).cloned()).await;
-    assert!(told["text"].as_str().unwrap().contains("/fr/me.html#notify"), "{told}");
+    let told = until("the notice in French", || {
+        let got = seen.lock().unwrap();
+        got.sent.iter().find(|m| m.to_string().contains("/fr/me.html#notify")).cloned()
+    })
+    .await;
+    assert!(told["text"].as_str().is_some_and(|t| !t.contains("http")), "{told}");
 
     // A subscription the push service says is gone is dropped.
     assert_eq!(
@@ -3149,7 +3162,10 @@ async fn the_ai_and_the_help_desk_s_page() {
     // Asked in English and answered in Chinese: asked for once more, the slip never shown.
     let (_, v) = srv.post("/api/support/ask", None, ask(json!([me("How do I pay SLIP")]), "es")).await;
     let v = v.as_str().unwrap_or_else(|| panic!("{v}"));
-    assert!(v.contains("Install Eravon first") && v.contains("then pay in USDC.") && !v.contains("安装"), "{v}");
+    assert!(
+        v.contains("Install Eravon first") && v.contains("then pay in USDC.") && !v.contains("安装"),
+        "{v}"
+    );
     // A chat with a number is kept for the desk, without who asked; cleared, it is gone.
     for (t, st) in [(None, 401), (u, 404)] {
         assert_eq!(srv.get("/api/desk/ai", t).await.0, st);

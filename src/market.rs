@@ -1213,7 +1213,23 @@ async fn quotes(State(app): State<Arc<App>>, who: Visitor, headers: HeaderMap, R
             .await?
     };
     let asked: Vec<(u64, String)> = views.iter().filter(|v| answers(v)).map(|v| (v.chain, v.terms_hash.clone())).collect();
-    let paid = app.store.read(move |c| crate::receipts::paid_terms(c, &asked)).await?;
+    let whose: Vec<(String, String)> = views
+        .iter()
+        .filter(|v| answers(v))
+        .filter_map(|v| Some((v.account.clone()?, v.seller.clone())))
+        .collect();
+    let (paid, unlinked) = app
+        .store
+        .read(move |c| {
+            let mut unlinked = std::collections::HashSet::new();
+            for (a, k) in whose {
+                if a != k && !crate::accounts::bound(c, &a, &k)? {
+                    unlinked.insert(k);
+                }
+            }
+            Ok::<_, ApiError>((crate::receipts::paid_terms(c, &asked)?, unlinked))
+        })
+        .await?;
     let state = live.as_ref().map(|l| &l.snap).unwrap_or(&snap);
     let mut out = Vec::new();
     for v in views.iter().filter(|v| answers(v)) {
@@ -1228,10 +1244,24 @@ async fn quotes(State(app): State<Arc<App>>, who: Visitor, headers: HeaderMap, R
             continue;
         };
         l.reveal(&app.originals);
+        // A quote is for one order: once its case has opened there is nothing left to pay. One
+        // refunded leaves the quote open again.
+        let taken = state
+            .orders
+            .iter()
+            .find(|o| o.chain == v.chain && o.terms_hash == v.terms_hash && o.outcome != Some("refunded"));
+        // Paid, and the case not open yet: the shop has the buyer's receipt (spec §5.8).
+        let waits = taken.is_none() && paid.contains(&(v.chain, v.terms_hash.clone()));
+        // A key the agent has unlinked still answers for the orders paid with it, and quotes no
+        // more: whoever holds it now may not be the agent. Only the agent sees such a quote.
+        let cut = v.account.is_some() && unlinked.contains(&v.seller) && taken.is_none() && !waits;
+        if cut && me != v.account {
+            continue;
+        }
         let mut j = v.full_json();
         // The goods text itself, for the buyer's browser to hash and compare with the chain's.
         j["original"] = json!(l.goods.as_ref().filter(|_| v.hidden));
-        j["unlinked"] = json!(v.claims.is_some());
+        j["unlinked"] = json!(v.claims.is_some() || cut);
         j["account"] = json!(v.account.as_ref().or(v.claims.as_ref()));
         j["seller"] = json!(v.seller);
         j["tx"] = json!(p.tx);
@@ -1253,18 +1283,10 @@ async fn quotes(State(app): State<Arc<App>>, who: Visitor, headers: HeaderMap, R
             _ => Value::Null,
         };
         j["parcelOrders"] = json!(v.ship["parcel"].as_str().and_then(|p| inside.get(p)).map(Vec::len));
-        // A quote is for one order: once its case has opened there is nothing left to pay. One
-        // refunded leaves the quote open again.
-        let taken = state
-            .orders
-            .iter()
-            .find(|o| o.chain == v.chain && o.terms_hash == v.terms_hash && o.outcome != Some("refunded"));
         j["order"] = json!(taken.map(|o| o.instance.clone()));
-        // Paid, and the case not open yet: the shop has the buyer's receipt (spec §5.8).
-        let waits = taken.is_none() && paid.contains(&(v.chain, v.terms_hash.clone()));
         j["paid"] = json!(waits);
         // Payable while it is on sale, well formed and its seller is served.
-        j["payLink"] = if taken.is_none() && !waits && v.on_sale && v.result != "invalid" && v.result != "reject" && !v.stopped {
+        j["payLink"] = if taken.is_none() && !waits && !cut && v.claims.is_none() && v.on_sale && v.result != "invalid" && v.result != "reject" && !v.stopped {
             json!(l.pay_link())
         } else {
             Value::Null

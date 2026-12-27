@@ -271,6 +271,24 @@ async fn find(app: &App, numbers: &[String]) -> ApiResult<Vec<Value>> {
     Ok(out)
 }
 
+/// The cards of the orders a number names, newest first.
+pub async fn cards(app: &App, number_: &str) -> ApiResult<Vec<Value>> {
+    let Some(n) = number(number_) else { return Ok(Vec::new()) };
+    Ok(find(app, &[n]).await?.iter().map(card).collect())
+}
+
+/// The cards of all the orders of these buyer or seller addresses.
+pub async fn of_parties(app: &App, side: &str, list: &[String]) -> ApiResult<Vec<Value>> {
+    let mut l = find(app, list).await?;
+    l.retain(|o| o[side].as_str().is_some_and(|a| list.iter().any(|x| x == a)));
+    let out = l.iter().map(|o| {
+        let mut v = card(o);
+        v["terms"] = o["termsHash"].clone();
+        v
+    });
+    Ok(out.collect())
+}
+
 /// One call of the model's: what it is told, whether that is an error, and the cards to show.
 /// An order named by its own number is shown at once; one of a party's is for the model to pick.
 pub async fn run(app: &Arc<App>, name: &str, input: &Value, cards: bool, zh: bool) -> (Value, bool, Vec<Value>) {

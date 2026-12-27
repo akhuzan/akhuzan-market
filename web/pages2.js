@@ -472,9 +472,15 @@
             el('button', { type: 'button', 'aria-label': S.bw.turnOff, title: S.bw.turnOff, html: ICON.x, onclick: async () => { try { buyers = (await A.api('DELETE', '/me/buyers/' + b)).buyers || []; } catch (e) { toast(S.netErr); } draw(); } })))
             : el('span', { class: 'faint' }, S.bw.none)))),
         el('h3', { class: 'ntk' }, S.kinds.t), el('div', { class: 'box', id: 'nt-kinds' }, (st.kinds || []).map(k => el('label', { class: 'row swrow' }, el('span', { class: 'k' }, S.kinds[k]), el('span', { class: 'v' },
-          el('span', { class: 'switch solo' }, el('input', { type: 'checkbox', role: 'switch', 'data-kind': k, checked: !st.off.includes(k), 'aria-label': S.kinds[k], onchange: async e => {
-            const want = e.target.checked ? st.off.filter(x => x !== k) : [...st.off, k];
-            try { st.off = (await A.api('PUT', '/me/notify', { off: want })).off; } catch (x) { e.target.checked = !e.target.checked; toast(S.netErr); }
+          el('span', { class: 'switch solo' }, el('input', { type: 'checkbox', role: 'switch', 'data-kind': k, checked: !st.off.includes(k), 'aria-label': S.kinds[k], onchange: e => {
+            const box = e.target, put = async on => {
+              box.checked = on;
+              try { st.off = (await A.api('PUT', '/me/notify', { off: on ? st.off.filter(x => x !== k) : [...st.off, k] })).off; } catch (x) { box.checked = !on; toast(S.netErr); }
+            };
+            if (k !== 'due' || box.checked) return put(box.checked);
+            /* 期限提醒关了可能误事：说明后果，再问一次 */
+            box.checked = true;
+            const sh = sheetOf(S.kinds.dueT, el('p', {}, S.kinds.dueW), el('button', { type: 'button', class: 'btn primary', id: 'nt-due-off', onclick: () => { sh.close(); put(false); } }, S.kinds.dueOff));
           } }), el('span', { class: 'knob', 'aria-hidden': 'true' })))))),
         err, el('p', { class: 'note' }, N.ios));
     }

@@ -3779,6 +3779,20 @@ async fn private_quotes() {
         (Some(true), Some("digest"), Some(false))
     );
     assert!(v["payLink"].is_string() && v["account"] == agent.as_str(), "{v}");
+    // Unlinked, the key quotes no more, whoever holds it: the buyer has nothing to pay.
+    let link = |on: bool| {
+        let r = srv.http.request(
+            if on { reqwest::Method::PUT } else { reqwest::Method::DELETE },
+            format!("{}/api/me/sellers/{seller}", srv.base),
+        );
+        r.bearer_auth(&agent_token).send()
+    };
+    assert_eq!(link(false).await.unwrap().status(), 200);
+    assert!(seen(buyer_token.clone()).await.is_empty());
+    let own = seen(agent_token.clone()).await[0].clone();
+    assert!(own["unlinked"] == true && own["payLink"].is_null(), "{own}");
+    assert_eq!(link(true).await.unwrap().status(), 200);
+    assert!(seen(buyer_token.clone()).await[0]["payLink"].is_string());
     // A copy of the hash under another key is not the agent's word.
     post_listing(&a, &sealed(&format!("0x{}", "9f".repeat(20)), 2), 109);
 
@@ -5127,8 +5141,8 @@ async fn own_orders_offers_and_reminders() {
     let key = srv.pending_key(&pot_id).await;
     assert!(srv.cli(&["review", "pass", &key]).0);
     wait("the new one told", || async { notes(buyer.clone()).iter().any(|x| x == "shop-new") }).await;
-    let (st, v) = put("/api/me/notify".into(), buyer_token.clone(), json!({"off": ["shop-new", "price-drop"]})).await;
-    assert_eq!((st, v["off"].clone()), (200, json!(["price-drop", "shop-new"])), "{v}");
+    let (st, v) = put("/api/me/notify".into(), buyer_token.clone(), json!({"off": ["watch"]})).await;
+    assert_eq!((st, v["off"].clone()), (200, json!(["watch"])), "{v}");
     assert_eq!(
         put("/api/me/notify".into(), buyer_token.clone(), json!({"off": ["message"]})).await.0,
         400,
@@ -5991,13 +6005,18 @@ async fn promotion() {
 async fn mock_model() -> (String, Arc<Mutex<Vec<Value>>>) {
     async fn messages(State(s): State<Arc<Mutex<Vec<Value>>>>, Json(b): Json<Value>) -> impl axum::response::IntoResponse {
         let last = b["messages"].as_array().unwrap().last().unwrap()["content"].clone();
-        let can_show = b["tools"].as_array().unwrap().len() == 2;
+        let can_show = b["tools"].as_array().unwrap().len() >= 2;
         let rounds = b["messages"].as_array().unwrap().iter().filter(|m| m["content"].is_array()).count();
         s.lock().unwrap().push(b);
         let ask = |name: &str, input: Value| (Some((name.to_string(), input)), "tool_use");
         let (tool, why) = if let Some(q) = last.as_str() {
+            // `TOOL <name> <input>` has it use that tool.
+            let named = q.strip_prefix("TOOL ").and_then(|t| t.split_once(' '));
             let n = q.split_whitespace().find(|w| w.starts_with("0x"));
-            n.map(|n| ask("find_orders", json!({"number": n}))).unwrap_or((None, "end_turn"))
+            named
+                .map(|(n, i)| ask(n, serde_json::from_str(i).unwrap()))
+                .or(n.map(|n| ask("find_orders", json!({"number": n}))))
+                .unwrap_or((None, "end_turn"))
         } else {
             let found: Value = serde_json::from_str(last[0]["content"].as_str().unwrap().lines().next().unwrap()).unwrap_or(Value::Null);
             match found["orders"]
@@ -6108,4 +6127,197 @@ async fn the_ai_looks_up_orders_on_chain() {
     assert!(got.iter().all(|x| x.get("orders").is_none()), "{got:?}");
     let sent = seen.lock().unwrap().pop().unwrap();
     assert!(sent["messages"][2]["content"][0]["content"].as_str().unwrap().contains("\"found\":0"), "{sent}");
+}
+
+/// A Telegram that hands out what is typed and pressed, and keeps what the bot sends.
+#[derive(Clone, Default)]
+struct Tg {
+    updates: Arc<Mutex<Vec<Value>>>,
+    said: Arc<Mutex<Vec<(String, Value)>>>,
+    n: Arc<Mutex<i64>>,
+}
+
+impl Tg {
+    async fn start() -> (String, Tg) {
+        async fn bot(State(s): State<Tg>, axum::extract::Path((_, m)): axum::extract::Path<(String, String)>, Json(b): Json<Value>) -> Json<Value> {
+            if m == "getUpdates" {
+                let got = std::mem::take(&mut *s.updates.lock().unwrap());
+                if got.is_empty() {
+                    tokio::time::sleep(std::time::Duration::from_millis(30)).await;
+                }
+                return Json(json!({"ok": true, "result": got}));
+            }
+            if m != "setMyCommands" && m != "sendChatAction" {
+                s.said.lock().unwrap().push((m, b));
+            }
+            Json(json!({"ok": true, "result": {}}))
+        }
+        let tg = Tg::default();
+        let router = axum::Router::new().route("/{bot}/{method}", axum::routing::post(bot)).with_state(tg.clone());
+        let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let origin = format!("http://{}", l.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(l, router).await });
+        (origin, tg)
+    }
+    /// What the bot sent once `n` messages are there, notices over a key left out.
+    async fn wait(&self, n: usize) -> Vec<Value> {
+        for _ in 0..300 {
+            let got: Vec<Value> = {
+                let s = self.said.lock().unwrap();
+                s.iter().filter(|x| x.0 != "answerCallbackQuery").map(|x| x.1.clone()).collect()
+            };
+            if got.len() >= n {
+                // Nothing more comes after.
+                tokio::time::sleep(std::time::Duration::from_millis(80)).await;
+                assert_eq!(self.said.lock().unwrap().iter().filter(|x| x.0 != "answerCallbackQuery").count(), n, "{got:#?}");
+                self.said.lock().unwrap().clear();
+                return got;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+        panic!("waited for {n}: {:#?}", self.said.lock().unwrap());
+    }
+    fn update(&self, mut v: Value) {
+        let mut n = self.n.lock().unwrap();
+        *n += 1;
+        v["update_id"] = json!(*n);
+        self.updates.lock().unwrap().push(v);
+    }
+    async fn write(&self, chat: i64, text: &str, n: usize) -> Vec<Value> {
+        self.update(json!({"message": {"chat": {"id": chat, "type": "private"}, "from": {"language_code": "zh-hans"}, "text": text}}));
+        self.wait(n).await
+    }
+    async fn press(&self, chat: i64, data: &str, n: usize) -> Vec<Value> {
+        self.update(json!({"callback_query": {"id": "q", "data": data, "from": {"language_code": "zh-hans"}, "message": {"message_id": 5, "chat": {"id": chat, "type": "private"}}}}));
+        self.wait(n).await
+    }
+}
+
+fn words(m: &Value) -> &str {
+    m["text"].as_str().or(m["caption"].as_str()).unwrap_or_default()
+}
+
+/// The Telegram bot from end to end: by its keys, by plain words, and through the AI.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_telegram_bot() {
+    use akhuzan_market::bot_words::w;
+    let (a, a_url) = start_mock(ALPHA, true).await;
+    let (_b, b_url) = start_mock(BETA, true).await;
+    let (ai, seen) = mock_model().await;
+    let (tg_url, tg) = Tg::start().await;
+    let token = format!("123456:{}", "A".repeat(35));
+    let more = format!(
+        "[ai]\nkey = \"sk-test\"\nper_day = 50\napi = \"{ai}\"\n[notify]\ncontact = \"mailto:ops@example.org\"\n[telegram]\nbot = \"akhuzan_test_bot\"\ntoken = \"{token}\"\napi = \"{tg_url}\"\n"
+    );
+    let srv = start_more(&a_url, &b_url, false, &more).await;
+    for p in ["start.html", "seller-start.html", "legal.html"] {
+        std::fs::write(srv.dir.path().join("web").join(p), "<main><p>指南</p></main>").unwrap();
+    }
+    let db = || rusqlite::Connection::open(srv.data().join("akhuzan-market.db")).unwrap();
+    let (seller, seller_token) = srv.sign_in(41).await;
+    let block = format!("item lamp0001\ncategory home/tableware\naccount {seller}");
+    let lamp = post_listing(&a, &spec(ALPHA, &seller, &goods("台灯", "黄铜。", &block, &[])), 101);
+    let pic = srv.upload(&seller_token, 9).await["sha256"].as_str().unwrap().to_string();
+    let pot = goods("陶壶", "陶土。", &block.replace("lamp0001", "pots0001"), &[(&pic, "图.jpg")]);
+    post_listing(&a, &spec(ALPHA, &seller, &pot), 101);
+    let one = format!("0x{}", "e1".repeat(20));
+    let case = open_order(&a, &one, &seller, &lamp.terms_hash, 25_000_000, 102, true);
+    set_latest(&a, 108);
+    srv.indexed(108, 100).await;
+
+    // The menu, with the AI across the whole first row.
+    let m = tg.write(7, "/start", 1).await.remove(0);
+    assert!(words(&m).contains(w("hello", "zh")), "{m}");
+    let keys = &m["reply_markup"]["inline_keyboard"];
+    assert_eq!((keys[0].as_array().unwrap().len(), keys[0][0]["callback_data"].as_str()), (1, Some("m:ask")));
+
+    // An order by its number, found in a block explorer's address: a card without codes.
+    let m = tg.write(7, &format!("https://explorer.example/address/{one}"), 1).await.remove(0);
+    let t = words(&m);
+    assert!(t.contains("台灯") && t.contains("25 USDC") && t.contains(w("st-opened", "zh")), "{m}");
+    assert!(!t.contains("0x") && !m.to_string().contains(BUYER), "{m}");
+    assert!(m["reply_markup"].to_string().contains("orders.html"), "{m}");
+    assert_eq!(words(&tg.write(7, &format!("0x{}", "77".repeat(20)), 1).await[0]), w("no-order", "zh"));
+
+    let id = id_of(&seller, "pots0001");
+    let k = srv.pending_key(&id).await;
+    srv.cli(&["review", "pass", &k]);
+    wait("the pot", || async { srv.item(&id).is_some() }).await;
+    // Goods by a word; other words ask what to do with them.
+    tg.press(7, "m:search", 1).await;
+    let m = tg.write(7, "陶壶", 1).await.remove(0);
+    assert!(words(&m).contains("陶壶") && m.to_string().contains("item.html?id="), "{m}");
+    assert_eq!(words(&tg.write(7, "怎么付款", 1).await[0]), w("what-to-do", "zh"));
+
+    // A shop's link: where to; then the request page, the link behind the #.
+    let m = tg.write(7, "看看这个 https://item.jd.com/100012043978.html", 1).await.remove(0);
+    assert!(m.to_string().contains("\"to:DE\""), "{m}");
+    let m = tg.press(7, "to:DE", 1).await.remove(0);
+    assert!(words(&m).contains("德国"), "{m}");
+
+    // The AI: nothing goes to it before consent; the question kept then is answered.
+    assert!(seen.lock().unwrap().is_empty());
+    let q = format!("订单 {case} 怎么样了");
+    let m = tg.write(7, &format!("/ask {q}"), 1).await.remove(0);
+    assert_eq!(words(&m), w("consent", "zh"));
+    assert!(seen.lock().unwrap().is_empty());
+    let kept: Vec<u8> = db().query_row("SELECT body FROM telegram_chats", [], |r| r.get(0)).unwrap();
+    assert!(!String::from_utf8_lossy(&kept).contains(&case));
+    let got = tg.press(7, "ai:yes", 2).await;
+    assert_eq!(words(&got[0]), "是这张吗？");
+    assert!(words(&got[1]).contains("台灯"), "{got:?}");
+    let sent = std::mem::take(&mut *seen.lock().unwrap());
+    assert_eq!(sent.len(), 2);
+    assert!(!sent[1].to_string().contains(BUYER) && !sent[1].to_string().contains(&seller));
+
+    // From then on plain words are for the AI, and it uses the bot's own tools.
+    let got = tg.write(7, r#"TOOL search_goods {"query": "陶壶"}"#, 2).await;
+    assert!(words(&got[1]).contains("陶壶"), "{got:?}");
+    // The turns before go along.
+    assert!(seen.lock().unwrap()[0]["messages"].as_array().unwrap().len() >= 3);
+    let got = tg
+        .write(7, r#"TOOL make_request {"link": "https://item.jd.com/1.html", "country": "德国"}"#, 2)
+        .await;
+    let url = got[1]["reply_markup"]["inline_keyboard"][0][0]["url"].as_str().unwrap();
+    assert!(url.ends_with("request.html#link=https%3A%2F%2Fitem.jd.com%2F1.html&to=DE"), "{url}");
+    let got = tg.write(7, "TOOL my_orders {}", 2).await;
+    assert_eq!(words(&got[1]), w("need-link", "zh"));
+
+    // Linked, it shows the shop's orders to the chat; the model hears only that it did.
+    let (_, v) = srv.post_json("/api/me/telegram", &seller_token, json!({"lang": "zh"})).await;
+    let code = v["link"].as_str().unwrap().split_once("start=").unwrap().1.to_string();
+    let got = tg.write(7, &format!("/start {code}"), 3).await;
+    assert_eq!(words(&got[0]), w("linked", "zh"));
+    seen.lock().unwrap().clear();
+    tg.press(7, "m:ask", 1).await;
+    let got = tg.write(7, "TOOL my_orders {}", 2).await;
+    assert!(words(&got[1]).contains("台灯") && words(&got[1]).contains(w("t-deliver", "zh")), "{got:?}");
+    let last = seen.lock().unwrap().last().unwrap()["messages"].as_array().unwrap().last().unwrap().to_string();
+    assert!(last.contains("shown to the user") && !last.contains("台灯"), "{last}");
+    // The kinds of notices, by the AI and by a key; deadlines ask first.
+    tg.write(7, r#"TOOL set_notices {"kinds": ["watch"], "on": false}"#, 1).await;
+    tg.press(7, "n:messages", 1).await;
+    assert_eq!(words(&tg.press(7, "n:due", 1).await[0]), w("due-sure", "zh"));
+    let (_, v) = srv.get_json("/api/me/notify", &seller_token).await;
+    assert_eq!(v["off"], json!(["messages", "watch"]));
+    // The language, by the AI: what follows is in it.
+    tg.write(7, r#"TOOL set_language {"language": "id"}"#, 1).await;
+    let m = tg.write(7, "/menu", 1).await.remove(0);
+    assert!(words(&m).contains(w("hello", "id")), "{m}");
+
+    // Everything of the chat goes when it says so.
+    tg.press(7, "del:ask", 1).await;
+    assert_eq!(words(&tg.press(7, "del:yes", 1).await[0]), w("deleted", "id"));
+    for t in ["telegram_chats", "telegram_links", "ai_chats", "ai_turns"] {
+        let n: i64 = db().query_row(&format!("SELECT COUNT(*) FROM {t}"), [], |r| r.get(0)).unwrap();
+        assert_eq!(n, 0, "{t}");
+    }
+    // A group is not answered, and a chat that writes too much is told once.
+    tg.update(json!({"message": {"chat": {"id": -9, "type": "group"}, "from": {}, "text": "/start"}}));
+    for _ in 0..35 {
+        tg.update(json!({"message": {"chat": {"id": 8, "type": "private"}, "from": {"language_code": "en"}, "text": "/menu"}}));
+    }
+    let got = tg.wait(31).await;
+    assert!(got.iter().all(|m| m["chat_id"] == 8));
+    assert_eq!(got.iter().filter(|m| words(m) == w("slow", "en")).count(), 1);
 }

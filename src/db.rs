@@ -762,6 +762,27 @@ CREATE TABLE ai_turns (
 );
 CREATE INDEX ai_turns_chat ON ai_turns (chat, id);
 "#,
+    r#"
+-- What the Telegram bot keeps of a chat (spec §5.6.2). `chat` is its number, sealed so that the
+-- same number seals the same (`telegram::seal_chat`), as in telegram_links from here on. `wait`
+-- is what the next words are taken for, `body` the link or words that is about, sealed.
+CREATE TABLE telegram_chats (
+  chat    TEXT    PRIMARY KEY,
+  lang    TEXT    NOT NULL,
+  agreed  INTEGER NOT NULL,
+  ai      INTEGER NOT NULL,
+  wait    TEXT    NOT NULL,
+  nonce   BLOB,
+  body    BLOB,
+  seen_at INTEGER NOT NULL
+) WITHOUT ROWID;
+-- Notices are switched by five kinds now. Whoever had switched all of the saved-and-followed
+-- ones off keeps them off; the rest come on again.
+INSERT OR IGNORE INTO notes_off (account, kind)
+  SELECT account, 'watch' FROM notes_off WHERE kind IN ('shop-new', 'price-drop', 'restock') GROUP BY account HAVING COUNT(*) = 3;
+INSERT OR IGNORE INTO notes_off (account, kind) SELECT account, 'due' FROM notes_off WHERE kind = 'expiring';
+DELETE FROM notes_off WHERE kind IN ('shop-new', 'price-drop', 'restock', 'expiring');
+"#,
 ];
 
 pub fn now() -> i64 {

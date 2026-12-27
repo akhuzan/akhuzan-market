@@ -18,7 +18,6 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::HashMap;
-use std::net::IpAddr;
 use std::path::Path;
 use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -32,6 +31,7 @@ use crate::auth::{Auth, Visitor};
 use crate::db;
 use crate::error::{ApiError, ApiResult, JsonBody};
 use crate::ratelimit::ClientIp;
+use crate::telegram::Seat;
 
 /// Turns of talk sent along with a question, and characters of each.
 const TURNS_MAX: usize = 20;
@@ -81,7 +81,7 @@ pub struct Help {
     /// The site's own text, by language, read once.
     texts: Mutex<HashMap<&'static str, Arc<str>>>,
     /// Answers each visitor had since its day began. In memory only.
-    had: Mutex<HashMap<IpAddr, (i64, u32)>>,
+    had: Mutex<HashMap<String, (i64, u32)>>,
 }
 
 impl Help {
@@ -163,13 +163,15 @@ fn read_texts(web: &Path, lang: &str) -> Result<String> {
 /// What the AI is, may see and may say; and what is added when it drafts for the help desk.
 const RULES: &str = include_str!("support-prompt.md");
 const DRAFTING: &str = include_str!("support-draft.md");
+/// What is different for it in the Telegram bot.
+const BOT: &str = include_str!("support-bot.md");
 /// Public facts of the site that its guides do not carry; and Eravon, the trade and the guild's
 /// covenant, from their public manuals.
 const FACTS: &str = include_str!("support-facts.md");
 const ERAVON: &str = include_str!("support-eravon.md");
 
 /// The language an answer is to be in: `say` for the model; `zh` whether that is Chinese.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub struct ReplyIn {
     say: &'static str,
     pub zh: bool,
@@ -221,7 +223,45 @@ fn slipped(text: &str) -> Option<bool> {
     (han + other >= 24).then_some(han > other)
 }
 
-fn system(app: &App, lang: &'static str, reply: Option<ReplyIn>) -> Result<Value> {
+/// Where an answer goes, and with that what the model may do.
+#[derive(Clone, Debug)]
+enum Kit {
+    /// A draft for the help desk: lookups, and nothing shown.
+    Draft,
+    /// The site's window.
+    Web(ReplyIn),
+    /// A chat of the Telegram bot: all that its keys do.
+    Bot(ReplyIn, Seat),
+}
+
+impl Kit {
+    fn reply(&self) -> Option<ReplyIn> {
+        match self {
+            Kit::Draft => None,
+            Kit::Web(r) | Kit::Bot(r, _) => Some(*r),
+        }
+    }
+
+    fn tools(&self) -> Value {
+        let mut t = crate::lookup::tools(!matches!(self, Kit::Draft));
+        if let (Kit::Bot(..), Some(l)) = (self, t.as_array_mut()) {
+            l.extend(crate::telegram::tools());
+        }
+        t
+    }
+
+    async fn run(&self, app: &Arc<App>, name: &str, input: &Value) -> (Value, bool, Vec<Value>) {
+        if let Kit::Bot(_, seat) = self {
+            if let Some(done) = crate::telegram::run_tool(app, seat, name, input).await {
+                return done;
+            }
+        }
+        let r = self.reply();
+        crate::lookup::run(app, name, input, r.is_some(), r.is_none_or(|r| r.zh)).await
+    }
+}
+
+fn system(app: &App, lang: &'static str, kit: &Kit) -> Result<Value> {
     let trading = if app.cfg.trading {
         "交易已开放。"
     } else {
@@ -240,8 +280,11 @@ fn system(app: &App, lang: &'static str, reply: Option<ReplyIn>) -> Result<Value
         "text": format!("{RULES}\n【目前】\n{trading}\n\n{}\n{ERAVON}\n{FACTS}{mail}", texts(app, lang)?),
         "cache_control": {"type": "ephemeral"}
     })];
+    if matches!(kit, Kit::Bot(..)) {
+        s.push(json!({"type": "text", "text": BOT}));
+    }
     // Last, where it weighs most: a model may otherwise slip into the language of these rules.
-    s.push(json!({"type": "text", "text": reply.map(|r| r.say).unwrap_or(DRAFTING)}));
+    s.push(json!({"type": "text", "text": kit.reply().map(|r| r.say).unwrap_or(DRAFTING)}));
     Ok(json!(s))
 }
 
@@ -304,7 +347,8 @@ fn falls_back(model: &str) -> bool {
 /// Ask, and hand the pieces on. The answer begins before this returns, so a service that cannot
 /// be reached is an error and not an empty answer. `chat` is the visitor's chat the answer is
 /// kept in, and its language.
-async fn stream(app: &Arc<App>, ai: Ai, system: Value, turns: Vec<Value>, chat: Option<(String, &'static str)>, reply: Option<ReplyIn>) -> ApiResult<Response> {
+/// Begin an answer: its pieces come through the channel, and it is kept when it ends.
+async fn begin(app: &Arc<App>, ai: Ai, system: Value, turns: Vec<Value>, chat: Option<(String, &'static str)>, kit: Kit) -> ApiResult<mpsc::Receiver<Piece>> {
     let sorry = |e: String| {
         tracing::warn!("ai: {e}");
         app.market.said(0, "ai", Some(e));
@@ -316,14 +360,14 @@ async fn stream(app: &Arc<App>, ai: Ai, system: Value, turns: Vec<Value>, chat: 
         .redirect(reqwest::redirect::Policy::none())
         .build()
         .map_err(|e| sorry(e.to_string()))?;
-    let tools = crate::lookup::tools(reply.is_some());
+    let tools = kit.tools();
     let first = call(&http, &ai, &request(&ai, &system, &tools, &turns, false)).await.map_err(sorry)?;
     app.market.said(0, "ai", None);
     let (tx, rx) = mpsc::channel(32);
     let app = app.clone();
     tokio::spawn(async move {
         let mut a = Answer::default();
-        let how = match converse(&app, &http, &ai, (&system, &tools, reply), turns, first, &tx, &mut a).await {
+        let how = match converse(&app, &http, &ai, (&system, &tools, &kit), turns, first, &tx, &mut a).await {
             Ok(how) => how,
             Err(e) => {
                 tracing::warn!("ai: {e:#}");
@@ -354,6 +398,11 @@ async fn stream(app: &Arc<App>, ai: Ai, system: Value, turns: Vec<Value>, chat: 
             tracing::warn!("ai: an answer was not kept: {e:?}");
         }
     });
+    Ok(rx)
+}
+
+async fn stream(app: &Arc<App>, ai: Ai, system: Value, turns: Vec<Value>, chat: Option<(String, &'static str)>, kit: Kit) -> ApiResult<Response> {
+    let rx = begin(app, ai, system, turns, chat, kit).await?;
     let mut out = Body::new(Pieces(rx)).into_response();
     let h = out.headers_mut();
     h.insert(header::CONTENT_TYPE, HeaderValue::from_static("text/event-stream; charset=utf-8"));
@@ -401,7 +450,7 @@ async fn converse(
     app: &Arc<App>,
     http: &reqwest::Client,
     ai: &Ai,
-    (system, tools, reply): (&Value, &Value, Option<ReplyIn>),
+    (system, tools, kit): (&Value, &Value, &Kit),
     mut turns: Vec<Value>,
     mut res: reqwest::Response,
     tx: &mpsc::Sender<Piece>,
@@ -409,6 +458,7 @@ async fn converse(
 ) -> Result<&'static str> {
     // A visitor who writes in another language is not answered in Chinese: the first words are
     // held until they show their language, and a slip is asked for once more.
+    let reply = kit.reply();
     let mut guard = reply.is_some_and(|r| !r.zh);
     let mut round = 0;
     loop {
@@ -434,14 +484,7 @@ async fn converse(
         round += 1;
         let mut told = Vec::new();
         for b in blocks.iter().filter(|b| b["type"] == "tool_use") {
-            let (said, bad, show) = crate::lookup::run(
-                app,
-                b["name"].as_str().unwrap_or_default(),
-                &b["input"],
-                reply.is_some(),
-                reply.is_none_or(|r| r.zh),
-            )
-            .await;
+            let (said, bad, show) = kit.run(app, b["name"].as_str().unwrap_or_default(), &b["input"]).await;
             let text = said.as_str().map(str::to_string).unwrap_or_else(|| said.to_string());
             let text = reply.map(|r| format!("{text}\n{}", r.say)).unwrap_or(text);
             told.push(json!({"type": "tool_result", "tool_use_id": b["id"], "content": text, "is_error": bad}));
@@ -658,6 +701,74 @@ fn push(out: &mut Vec<Value>, role: &str, text: String) {
     }
 }
 
+/// Count a question against its asker's day (a network address, or a chat of the bot).
+fn may_ask(app: &App, who: &str, now: i64) -> bool {
+    let mut had = app.help.had.lock().unwrap_or_else(|e| e.into_inner());
+    if had.len() > 10_000 {
+        had.retain(|_, (since, _)| *since > now - 86_400);
+    }
+    let h = had.entry(who.to_string()).or_insert((now, 0));
+    if h.0 <= now - 86_400 {
+        *h = (now, 0);
+    }
+    h.1 += 1;
+    h.1 <= DAILY_EACH
+}
+
+/// Answer one of the Telegram bot's chats: the words, and what the tools left to show, with
+/// whether the visitor is asked which it is. Err: the text of the bot that says why there is none.
+pub async fn reply(
+    app: &Arc<App>,
+    who: &str,
+    lang: &'static str,
+    before: Vec<(bool, String)>,
+    question: &str,
+    chat: String,
+    seat: Seat,
+) -> Result<(String, Vec<(Value, bool)>), &'static str> {
+    let ai = app.cfg.ai.clone().filter(|_| offered(app)).ok_or("ai-off")?;
+    let question: String = question.chars().take(ASK_MAX).collect();
+    let now = db::now();
+    if !may_ask(app, who, now) {
+        return Err("ai-day");
+    }
+    let mut turns: Vec<Value> = Vec::new();
+    for (mine, text) in before {
+        push(&mut turns, if mine { "user" } else { "assistant" }, text);
+    }
+    push(&mut turns, "user", question.clone());
+    let kit = Kit::Bot(reply_in(lang, &question), seat);
+    let system = system(app, lang, &kit).map_err(|e| {
+        tracing::warn!("ai: {e:#}");
+        "ai-fail"
+    })?;
+    let (a, k, per_day) = (app.clone(), chat.clone(), ai.per_day);
+    let room = app.store.write(move |c| {
+        if !count(c, per_day, now)? {
+            return Ok(false);
+        }
+        crate::asked::keep(&a, c, &k, lang, None, &question, now)?;
+        Ok::<_, ApiError>(true)
+    });
+    if !room.await.map_err(|_| "ai-fail")? {
+        return Err("ai-day");
+    }
+    let mut rx = begin(app, ai, system, turns, Some((chat, lang)), kit).await.map_err(|_| "ai-fail")?;
+    let (mut said, mut shows, mut end) = (String::new(), Vec::new(), "error");
+    while let Some(p) = rx.recv().await {
+        match p {
+            Piece::Text(t) => said.push_str(&t),
+            Piece::Orders(l, ask) => shows.extend(l.into_iter().map(|x| (x, ask))),
+            Piece::Again => said.clear(),
+            Piece::End(how) => end = how,
+        }
+    }
+    match end {
+        "ok" | "cut" => Ok((said.replace("**", "").trim().to_string(), shows)),
+        _ => Err("ai-fail"),
+    }
+}
+
 async fn ask(State(app): State<Arc<App>>, _who: Visitor, ip: Option<Extension<ClientIp>>, JsonBody(req): JsonBody<AskReq>) -> ApiResult<Response> {
     let Some(ai) = app.cfg.ai.clone().filter(|_| offered(&app)) else {
         return Err(ApiError::not_found("this site has no AI to ask"));
@@ -670,21 +781,12 @@ async fn ask(State(app): State<Arc<App>>, _who: Visitor, ip: Option<Extension<Cl
     let turns = talk(req.turns)?;
     let now = db::now();
     if let Some(Extension(ClientIp(ip))) = ip {
-        let mut had = app.help.had.lock().unwrap_or_else(|e| e.into_inner());
-        if had.len() > 10_000 {
-            had.retain(|_, (since, _)| *since > now - 86_400);
-        }
-        let h = had.entry(ip).or_insert((now, 0));
-        if h.0 <= now - 86_400 {
-            *h = (now, 0);
-        }
-        if h.1 >= DAILY_EACH {
+        if !may_ask(&app, &ip.to_string(), now) {
             return Err(ApiError::rate(format!("at most {DAILY_EACH} answers a day")));
         }
-        h.1 += 1;
     }
-    let reply = reply_in(lang, &question);
-    let system = system(&app, lang, Some(reply))?;
+    let kit = Kit::Web(reply_in(lang, &question));
+    let system = system(&app, lang, &kit)?;
     let per_day = ai.per_day;
     let (a, chat) = (app.clone(), req.chat.clone());
     let room = app
@@ -702,7 +804,7 @@ async fn ask(State(app): State<Arc<App>>, _who: Visitor, ip: Option<Extension<Cl
     if !room {
         return Err(ApiError::rate("the day's answers are used up; try again tomorrow, or write to support"));
     }
-    stream(&app, ai, system, turns, req.chat.map(|c| (c, lang)), Some(reply)).await
+    stream(&app, ai, system, turns, req.chat.map(|c| (c, lang)), kit).await
 }
 
 // ---------------------------------------------------------------- the help desk's page
@@ -789,12 +891,12 @@ async fn draft(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody<
     if turns.last().is_none_or(|t| t["role"] != "user") {
         return Err(ApiError::form("the last word in this conversation is the help desk's"));
     }
-    let system = system(&app, "zh", None)?;
+    let system = system(&app, "zh", &Kit::Draft)?;
     let (now, per_day) = (db::now(), ai.per_day);
     if !app.store.write(move |c| Ok::<_, ApiError>(count(c, per_day, now)?)).await? {
         return Err(ApiError::rate("the day's answers are used up"));
     }
-    stream(&app, ai, system, turns, None, None).await
+    stream(&app, ai, system, turns, None, Kit::Draft).await
 }
 
 #[cfg(test)]

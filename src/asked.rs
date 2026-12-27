@@ -62,21 +62,51 @@ pub fn keep(app: &App, c: &Connection, chat: &str, lang: &str, end: Option<&str>
     Ok(())
 }
 
+/// The last turns of a chat since a moment, oldest first: whether the visitor's, and the words.
+/// An answer that failed is left out with its question.
+pub fn recent(app: &App, c: &Connection, chat: &str, n: usize, since: i64) -> ApiResult<Vec<(bool, String)>> {
+    let id: Option<i64> = c
+        .query_row("SELECT id FROM ai_chats WHERE key = ?", [tag(app, chat)], |r| r.get(0))
+        .optional()?;
+    let Some(id) = id else { return Ok(Vec::new()) };
+    type Row = (Option<String>, Vec<u8>, Vec<u8>);
+    let mut rows: Vec<Row> = c
+        .prepare("SELECT how, nonce, body FROM ai_turns WHERE chat = ? AND at >= ? ORDER BY id DESC LIMIT ?")?
+        .query_map(params![id, since, n as i64], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+        .collect::<rusqlite::Result<_>>()?;
+    rows.reverse();
+    let mut out: Vec<(bool, String)> = Vec::new();
+    for (how, nonce, body) in rows {
+        let text = String::from_utf8(app.records.open(&format!("ai chat:{id}"), &nonce, &body)?).unwrap_or_default();
+        match how.as_deref() {
+            None => out.push((true, text)),
+            Some("ok" | "cut") if !text.is_empty() => out.push((false, text)),
+            Some(_) => {
+                if out.last().is_some_and(|t| t.0) {
+                    out.pop();
+                }
+            }
+        }
+    }
+    Ok(out)
+}
+
+pub fn forget(app: &App, c: &mut Connection, chat: &str) -> ApiResult<()> {
+    let key = tag(app, chat);
+    let tx = c.transaction()?;
+    tx.execute("DELETE FROM ai_turns WHERE chat IN (SELECT id FROM ai_chats WHERE key = ?)", [&key])?;
+    tx.execute("DELETE FROM ai_chats WHERE key = ?", [&key])?;
+    tx.commit()?;
+    Ok(())
+}
+
 /// The visitor clears the chat: it goes here too.
 async fn clear(State(app): State<Arc<App>>, Path(chat): Path<String>) -> ApiResult<Json<Value>> {
     if !chat_ok(&chat) {
         return Err(ApiError::form("chat is 32 hexadecimal digits"));
     }
-    let key = tag(&app, &chat);
-    app.store
-        .write(move |c| {
-            let tx = c.transaction()?;
-            tx.execute("DELETE FROM ai_turns WHERE chat IN (SELECT id FROM ai_chats WHERE key = ?)", [&key])?;
-            tx.execute("DELETE FROM ai_chats WHERE key = ?", [&key])?;
-            tx.commit()?;
-            Ok::<_, ApiError>(())
-        })
-        .await?;
+    let a = app.clone();
+    app.store.write(move |c| forget(&a, c, &chat)).await?;
     Ok(Json(json!({"cleared": true})))
 }
 
