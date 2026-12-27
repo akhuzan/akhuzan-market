@@ -41,7 +41,8 @@ L = {
                  ('¿Cuesta algo pedir un reembolso?', 'Primero depositas la tasa de litigio: el 5 % del precio, lo mismo que el vendedor depositó al abrir el pedido. Paga quien no tenga razón. Si te conceden un reembolso, el vendedor te la devuelve; si no, corre por tu cuenta; si el pedido se cierra sin decisión, vuelve a ti. Si el vendedor no entrega a tiempo, recuperas todo sin depositar nada. Guarda esos USDC y un poco de ETH en tu billetera.'),
                  ('¿Qué pasa si no confirmo?', 'Cuando vence el plazo de confirmación, el vendedor puede cerrar el pedido y cobrar.'),
                  ('¿A dónde vuelve el dinero?', 'A la dirección de reembolso que indicaste al pagar o, si la dejaste vacía, a tu dirección de comprador.'),
-                 ('¿Qué no se puede enviar?', 'Cada agente publica su lista en «Artículos restringidos». Revísala antes de pagar.')],
+                 ('¿Qué no se puede enviar?', 'Cada agente publica su lista en «Artículos restringidos». Revísala antes de pagar.'),
+                 ('¿Puedo mantener en privado lo que compro?', 'Sí. Marca «No publicar el artículo» en la solicitud: en la cadena solo se publica el hash de la descripción, y el artículo, los enlaces y las variantes se entregan solo a ti y al agente. El precio y las dos direcciones siguen siendo públicos. Al pagar, la página muestra los resúmenes de la descripción y de las notas de entrega: compáralos con los de Eravon y paga solo si coinciden. El sitio guarda el original, que puedes descargar en la conversación o en el pedido; en una disputa el juez lo lee del sitio, sin que tengas que presentarlo. En Mi cuenta › Privacidad puedes dejar las opciones marcadas.')],
     },
     'ar': {
         'html': 'ar', 'langL': 'اللغة', 'brand': 'سوق أخوزان', 'search': 'بحث', 'searchL': 'بحث', 'searchB': 'بحث', 'zBuyer': 'شراء', 'zSeller': 'بيع', 'zone': 'الشراء والبيع',
@@ -73,7 +74,8 @@ L = {
                  ('هل يكلّف طلب الاسترداد شيئًا؟', 'تودع أولًا رسم التقاضي: 5% من الثمن، وهو ما أودعه البائع عند فتح الطلب، ويدفعه من يثبت خطؤه. فإن حُكم لك باسترداد ردّه إليك البائع، وإلا تحمّلته أنت، وإن أُغلق الطلب دون حكم عاد إليك. وإن فات البائعَ موعدُ التسليم استرددت الثمن كاملًا دون أن تودع شيئًا. فأبقِ هذا المبلغ وقليلًا من ETH في محفظتك.'),
                  ('ماذا لو لم أؤكد؟', 'بعد انتهاء مهلة التأكيد يستطيع البائع إغلاق الطلب واستلام المال.'),
                  ('إلى أين يعود المال؟', 'إلى عنوان الاسترداد الذي كتبته عند الدفع، أو إلى عنوانك كمشترٍ إن تركته فارغًا.'),
-                 ('ما الذي لا يمكن شحنه؟', 'ينشر كل وكيل قائمته في «مواد ممنوعة». راجعها قبل الدفع.')],
+                 ('ما الذي لا يمكن شحنه؟', 'ينشر كل وكيل قائمته في «مواد ممنوعة». راجعها قبل الدفع.'),
+                 ('هل يمكن أن يبقى ما أشتريه خاصًا؟', 'نعم. حدد «عدم نشر معلومات السلعة» في طلب الشراء: لا يُنشر على السلسلة إلا بصمة الوصف، ولا تُقدَّم السلعة والروابط والمواصفات إلا لك وللوكيل. يبقى السعر والعنوانان منشورين. عند الدفع تعرض الصفحة بصمتي وصف المنتج وتعليمات التسليم: قارنهما بما في Eravon ولا تدفع إلا إذا تطابقتا. يحتفظ الموقع بالأصل ويمكنك تنزيله من المحادثة أو الطلب، وعند النزاع يقرؤه القاضي من الموقع دون أن تقدّمه أنت. في حسابي › الخصوصية يمكنك جعل الخيارين محددين تلقائيًا.')],
     },
     'fr': {
         'html': 'fr', 'langL': 'Langue', 'search': 'Rechercher', 'searchL': 'Rechercher', 'searchB': 'Chercher', 'zBuyer': 'Acheter', 'zSeller': 'Vendre', 'zone': 'Acheter et vendre',
@@ -105,7 +107,8 @@ L = {
                  ('Demander un remboursement coûte-t-il quelque chose ?', 'Vous déposez d’abord les frais de litige : 5 % du prix, la même somme que le vendeur a déposée à l’ouverture. Celui qui a tort les paie. Si un remboursement est accordé, le vendeur vous les rend ; sinon, ils restent à votre charge ; si la commande se clôt sans décision, ils vous reviennent. Si le vendeur ne livre pas dans le délai, vous récupérez tout sans rien déposer. Gardez ces USDC et un peu d’ETH dans votre portefeuille.'),
                  ('Que se passe-t-il si je ne confirme pas ?', 'Après le délai de confirmation, le vendeur peut clore la commande et être payé.'),
                  ('Où l’argent est-il remboursé ?', 'À l’adresse de remboursement indiquée au paiement ou, à défaut, à votre adresse d’acheteur.'),
-                 ('Qu’est-ce qui ne peut pas être envoyé ?', 'Chaque agent publie sa liste sous « Articles interdits ». Consultez-la avant de payer.')],
+                 ('Qu’est-ce qui ne peut pas être envoyé ?', 'Chaque agent publie sa liste sous « Articles interdits ». Consultez-la avant de payer.'),
+                 ('Puis-je garder mon achat confidentiel ?', 'Oui. Cochez « Ne pas publier l’article » dans la demande : seule l’empreinte de la description est publiée sur la chaîne ; l’article, les liens et les variantes ne sont fournis qu’à vous et à l’agent. Le prix et les deux adresses restent publics. Au moment de payer, la page affiche les empreintes de la description et des notes de livraison : comparez-les à celles d’Eravon et ne payez que si elles sont identiques. Le site conserve l’original, que vous pouvez télécharger dans la conversation ou la commande ; en cas de litige, le juge le lit sur le site, sans démarche de votre part. Dans Mon compte › Confidentialité, vous pouvez cocher ces options d’avance.')],
     },
     'id': {
         'html': 'id', 'langL': 'Bahasa', 'search': 'Cari', 'searchL': 'Cari', 'searchB': 'Cari', 'zBuyer': 'Beli', 'zSeller': 'Jual', 'zone': 'Beli dan jual',
@@ -137,6 +140,7 @@ L = {
                  ('Apakah meminta dana kembali ada biayanya?', 'Anda lebih dulu menaruh biaya perkara: 5% dari harga, sama dengan yang ditaruh penjual saat pesanan dibuka. Yang salah yang membayar. Jika dana kembali dikabulkan, penjual menggantinya; jika tidak, Anda yang menanggung; jika pesanan ditutup tanpa putusan, uang itu kembali kepada Anda. Jika penjual melewati tenggat pengiriman, uang Anda kembali penuh tanpa menaruh apa pun. Sisakan USDC itu dan sedikit ETH di dompet.'),
                  ('Bagaimana jika saya tidak konfirmasi?', 'Setelah masa konfirmasi lewat, penjual bisa menutup pesanan dan menerima uangnya.'),
                  ('Dana kembali ke mana?', 'Ke alamat pengembalian yang Anda isi saat membayar, atau ke alamat pembeli Anda jika dikosongkan.'),
-                 ('Apa yang tidak boleh dikirim?', 'Setiap agen memuat daftarnya di “Barang terlarang”. Periksa sebelum membayar.')],
+                 ('Apa yang tidak boleh dikirim?', 'Setiap agen memuat daftarnya di “Barang terlarang”. Periksa sebelum membayar.'),
+                 ('Bisakah pembelian saya dirahasiakan?', 'Bisa. Centang “Jangan publikasikan barang” pada permintaan: hanya hash deskripsi yang dicatat di rantai, sedangkan barang, tautan, dan varian hanya diberikan kepada Anda dan agen. Harga dan kedua alamat tetap publik. Saat membayar, halaman menampilkan ringkasan deskripsi dan catatan pengiriman: cocokkan dengan yang ada di Eravon dan bayar hanya jika sama. Situs menyimpan naskah asli, yang dapat Anda unduh dari percakapan atau pesanan; jika terjadi sengketa, hakim membacanya dari situs sehingga Anda tidak perlu menyerahkannya. Di Akun › Privasi pilihan ini bisa dicentang sejak awal.')],
     },
 }

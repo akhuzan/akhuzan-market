@@ -62,6 +62,8 @@ struct Raw {
     #[serde(default)]
     support: RawSupport,
     #[serde(default)]
+    judge: RawJudge,
+    #[serde(default)]
     ai: Option<RawAi>,
     #[serde(default)]
     test: RawTest,
@@ -132,6 +134,14 @@ fn default_effort() -> String {
 
 fn default_answers() -> i64 {
     200
+}
+
+/// `[judge]`: who may read the originals of private orders in dispute.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawJudge {
+    #[serde(default)]
+    account: String,
 }
 
 /// `[support]`: whom a user may write to about using the site.
@@ -583,6 +593,8 @@ pub struct Config {
     /// The service reminders by mail go through; None: the site sends no mail.
     pub mail: Option<crate::mail::Mail>,
     pub support: Support,
+    /// The account of the judge's page (`[judge]`; spec §5.5.1); None: nobody opens it.
+    pub judge: Option<String>,
     /// The model a visitor may ask about using the site; None: there is none to ask.
     pub ai: Option<crate::help::Ai>,
     /// TEST FACILITY: take postings without the market block or the guild as listings.
@@ -628,6 +640,7 @@ impl std::fmt::Debug for Config {
             .field("notify", &self.notify)
             .field("mail", &self.mail)
             .field("support", &self.support)
+            .field("judge", &self.judge)
             .field("ai", &self.ai)
             .field("admit_unmarked", &self.admit_unmarked)
             .field("rehearsal", &self.rehearsal.is_some())
@@ -685,6 +698,10 @@ impl Config {
         let notify = parse_notify(raw.notify, raw.telegram, &site_origin)?;
         let mail = raw.mail.map(parse_mail).transpose()?;
         let support = parse_support(raw.support)?;
+        let judge = match resolve(&raw.judge.account)?.trim() {
+            "" => None,
+            a => Some(crate::eth::parse_address(a).ok_or_else(|| anyhow!("judge.account is not an address"))?),
+        };
         let ai = raw.ai.map(parse_ai).transpose()?;
         let mut connect_src = Vec::new();
         for s in &raw.connect_src {
@@ -815,6 +832,7 @@ impl Config {
             notify,
             mail,
             support,
+            judge,
             ai,
             admit_unmarked,
             rehearsal,

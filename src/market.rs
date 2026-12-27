@@ -951,7 +951,7 @@ async fn orders(State(app): State<Arc<App>>, headers: HeaderMap, RawQuery(q): Ra
         .collect();
     mine.sort_by(|a, b| (b.events[0].time, b.chain, &b.instance).cmp(&(a.events[0].time, a.chain, &a.instance)));
     let keys: Vec<(u64, String)> = mine.iter().map(|o| (o.chain, o.instance.clone())).collect();
-    let (views, reviewed, steps) = app
+    let (views, reviewed, steps, asked) = app
         .store
         .read(move |c| {
             let steps = crate::parcels::dates(c, &keys)?;
@@ -965,7 +965,7 @@ async fn orders(State(app): State<Arc<App>>, headers: HeaderMap, RawQuery(q): Ra
                     views.insert((chain, a), v);
                 }
             }
-            Ok::<_, ApiError>((views, derive::reviewed_orders(c)?, steps))
+            Ok::<_, ApiError>((views, derive::reviewed_orders(c)?, steps, crate::originals::digest_asked(c)?))
         })
         .await?;
     let out: Vec<Value> = mine
@@ -982,6 +982,7 @@ async fn orders(State(app): State<Arc<App>>, headers: HeaderMap, RawQuery(q): Ra
             // Its newest event is above the settled blocks: shown now, final once they settle.
             v["settling"] = json!(live.as_ref().is_some_and(|l| l.settling.contains(&key)));
             v["steps"] = json!(steps.get(&key).cloned().unwrap_or_default());
+            v["digestAsked"] = json!(asked.contains(&key));
             v
         })
         .collect();

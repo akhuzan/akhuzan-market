@@ -413,6 +413,8 @@ struct Srv {
     cfg_text: String,
 }
 
+/// The seed of the account `[judge]` names.
+const JUDGE_KEY: u8 = 174;
 const ADMIN_TOKEN: &str = "chain-test-admin-token-0123";
 /// The listed referrer and its declarations: two on alpha (a high share and a low one), one
 /// on beta.
@@ -451,6 +453,7 @@ fn read_proof_link(link: &str) -> BTreeMap<String, String> {
 }
 
 fn config_text(dir: &Path, site: &str, a: &str, b: &str) -> String {
+    let judge = address_of(&SigningKey::from_slice(&[JUDGE_KEY; 32]).unwrap());
     let chain = |key: &str, id: u64, usdc: &str, url: &str| {
         format!(
             "[chains.{key}]\nid = {id}\nname = \"{key}\"\nname_zh = \"{key}链\"\nshort = \"{key}\"\nshort_zh = \"{key}\"\nexplorer = \"https://{key}.example\"\n\
@@ -460,7 +463,7 @@ fn config_text(dir: &Path, site: &str, a: &str, b: &str) -> String {
         )
     };
     format!(
-        "data_dir = {:?}\nweb_dir = {:?}\nsite_origin = \"{site}\"\nsecret = \"{SECRET}\"\nadmin_token = \"{ADMIN_TOKEN}\"\nbuyer_proofs = true\n{}{}\
+        "data_dir = {:?}\nweb_dir = {:?}\nsite_origin = \"{site}\"\nsecret = \"{SECRET}\"\nadmin_token = \"{ADMIN_TOKEN}\"\nbuyer_proofs = true\n[judge]\naccount = \"{judge}\"\n{}{}\
          [[referrers]]\naddress = \"{REFERRER}\"\nname = \"阿中\"\n\
          [[referrers.declarations]]\nchain = {ALPHA}\nid = \"{}\"\nbps = 5000\nclient_days = 90\nfrom = \"2026-11-01T00:00:00Z\"\nuntil = \"2099-12-31T00:00:00Z\"\n\
          [[referrers.declarations]]\nchain = {ALPHA}\nid = \"{}\"\nbps = 1000\nclient_days = 3650\nfrom = \"2026-11-01T00:00:00Z\"\nuntil = \"2099-12-31T00:00:00Z\"\n\
@@ -1800,6 +1803,8 @@ async fn sample_mode() {
             "get_quotes",
             "list_rulings",
             "make_listing_block",
+            "ask_private_ruling",
+            "list_originals",
             "keep_original",
             "my_account",
             "send_request",
@@ -3659,7 +3664,7 @@ async fn requests_and_quotes() {
 
 /// A private quote (spec §5.5.1): the chain holds the goods text's hash and the fixed clause;
 /// the two parties read the text, nobody else learns what was bought, and in a dispute the
-/// buyer is told to hand the judge the original until evidence is on record.
+/// judge reads the original.
 #[tokio::test]
 async fn private_quotes() {
     let (a, a_url) = start_mock(ALPHA, true).await;
@@ -3717,7 +3722,7 @@ async fn private_quotes() {
     assert_eq!(st, 200, "{terms}");
     let clause = terms["clause"].as_str().unwrap();
     assert!(terms["texts"][0].as_str().unwrap().starts_with("【约定条款】"), "{terms}");
-    assert!(clause.contains("20 天") && !clause.contains("耳机"), "{clause}");
+    assert!(clause.contains("由圣山市场保存") && !clause.contains("耳机"), "{clause}");
 
     // Only the agent the request went to hands in its text, and only for a private request.
     let keep = |token: String, g: String| {
@@ -3790,22 +3795,17 @@ async fn private_quotes() {
     );
     assert!(srv.catalog()["items"].as_array().unwrap().is_empty());
 
-    // Bought, delivered, in dispute; the times are now, for the reminder to be due.
-    {
-        let c = rusqlite::Connection::open(srv.data().join("akhuzan-market.db")).unwrap();
-        c.busy_timeout(Duration::from_secs(5)).unwrap();
-        c.execute(
-            "INSERT INTO telegram_links (account, chat, lang, created_at) VALUES (?, 971, 'zh', 1)",
-            [&buyer],
-        )
-        .unwrap();
-    }
+    // Bought and delivered: not yet the judge's to read.
     let inst = format!("0x{}", "e5".repeat(20));
     open_order(&a, &inst, &seller, &q.terms_hash, 25_000_000, 110, true);
     event(&a, &inst, "DeliveryClaimed(bytes32)", &[5], 111);
-    event(&a, &inst, "Disputed()", &[], 112);
-    set_latest(&a, 116);
+    set_latest(&a, 113);
+    let (_, judge_token) = srv.sign_in(JUDGE_KEY).await;
     let order = || async { srv.get(&format!("/api/orders?order={inst}")).await.1["orders"][0].clone() };
+    wait("the delivery", || async { order().await["status"] == "delivered" }).await;
+    assert_eq!(srv.get_as("/api/judge", &judge_token).await, (200, json!({"orders": []})));
+    event(&a, &inst, "Disputed()", &[], 114);
+    set_latest(&a, 118);
     wait("the dispute", || async { order().await["status"] == "disputed" }).await;
     let o = order().await;
     quiet(&json!({"orders": o}), "the order");
@@ -3815,18 +3815,31 @@ async fn private_quotes() {
         "{o}"
     );
     assert_eq!(o["goodsSha"], sha.as_str());
-    assert!(o["originalBy"].is_string() && o["evidenceAt"].is_null(), "{o}");
-    let notes = || {
-        let c = rusqlite::Connection::open(srv.data().join("akhuzan-market.db")).unwrap();
-        let mut st = c.prepare("SELECT kind FROM notes WHERE account = ?").unwrap();
-        st.query_map([&buyer], |r| r.get::<_, String>(0))
-            .unwrap()
-            .map(|r| r.unwrap())
-            .collect::<Vec<_>>()
-    };
-    if o["originalBy"].as_str().unwrap() > &akhuzan_market::db::iso(akhuzan_market::db::now())[..] {
-        wait("the reminder", || async { notes().iter().any(|k| k == "buy-original") }).await;
-    }
+    // The judge's page: this order with its original, for the one account the configuration names.
+    let (st, v) = srv.get_as("/api/judge", &buyer_token).await;
+    assert_eq!((st, v["orders"].is_null()), (404, true), "{v}");
+    assert_eq!(srv.get("/api/judge").await.0, 401);
+    let (st, v) = srv.get_as("/api/judge", &judge_token).await;
+    assert_eq!((st, v["orders"].as_array().map(Vec::len)), (200, Some(1)), "{v}");
+    let j = &v["orders"][0];
+    assert_eq!(
+        (
+            j["order"].as_str(),
+            j["original"].as_str(),
+            j["goodsSha"].as_str(),
+            j["title"].as_str(),
+            j["status"].as_str()
+        ),
+        (
+            Some(inst.as_str()),
+            Some(original.as_str()),
+            Some(sha.as_str()),
+            Some("降噪耳机 黑色"),
+            Some("disputed")
+        ),
+        "{j}"
+    );
+    assert!(j["disputedAt"].is_string());
 
     // Both sides read back what it was; a stranger has none.
     for (token, role) in [(&buyer_token, "buyer"), (&agent_token, "seller")] {
@@ -3851,23 +3864,6 @@ async fn private_quotes() {
     }
     assert_eq!(srv.get_as("/api/me/originals", &stranger_token).await.1["originals"], json!([]));
     assert_eq!(srv.get("/api/me/originals").await.0, 401);
-
-    // The seller's evidence is not the buyer's; the buyer's closes the matter.
-    let commit = |by: &str, block: u64| {
-        a.lock().unwrap().push(
-            &inst,
-            vec![topic(consts::SIG_COMMITTED), format!("0x{}", "ca".repeat(32)), format!("0x{}", pad(by))],
-            format!("0x{}", "ab".repeat(32)),
-            block,
-        );
-    };
-    commit(&seller, 117);
-    set_latest(&a, 121);
-    srv.indexed(121, 100).await;
-    assert!(order().await["evidenceAt"].is_null());
-    commit(BUYER, 122);
-    set_latest(&a, 126);
-    wait("the buyer's evidence", || async { order().await["evidenceAt"].is_string() }).await;
 
     // Ruled on: the public record names no goods. The whole is derived again from the chain
     // alone, without the texts, to the same catalog.

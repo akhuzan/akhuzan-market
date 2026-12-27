@@ -291,8 +291,21 @@ fn tools() -> Value {
             }}
         },
         {
+            "name": "ask_private_ruling",
+            "description": "Needs --token-file. For an order whose digest is ask: the buyer asks the judge to publish the ruling as its hash only. The account must have proven the order's buyer address; works until the ruling.",
+            "inputSchema": {"type": "object", "additionalProperties": false, "required": ["chain", "order"], "properties": {
+                "chain": {"type": "integer", "description": "The order's chain id."},
+                "order": {"type": "string", "description": "The order's address."}
+            }}
+        },
+        {
+            "name": "list_originals",
+            "description": "Needs --token-file. The original goods descriptions of this account's private quotes, as buyer or as agent, each with its sha256 (the goodsSha of the quote and of its order). In a dispute the judge reads it from the site; either side may also submit it in Eravon.",
+            "inputSchema": {"type": "object", "additionalProperties": false, "properties": {}}
+        },
+        {
             "name": "keep_original",
-            "description": "Needs --token-file. For a private quote: hand the site the goods text whose hash alone goes on chain, exactly as Eravon hashes it: the item's name, an empty line, the description, byte for byte. The site gives it to the buyer who asked and to this account, and to nobody else. Do this before publishing. Compare the returned sha256 with the goods description hash Eravon shows.",
+            "description": "Needs --token-file. For a private quote: hand the site the goods text whose hash alone goes on chain, exactly as Eravon hashes it: the item's name, an empty line, the description, byte for byte. The site gives it to the buyer who asked and to this account, and to the judge if the order is in dispute. Do this before publishing. Compare the returned sha256 with the goods description hash Eravon shows.",
             "inputSchema": {"type": "object", "additionalProperties": false, "required": ["name", "description"], "properties": {
                 "name": {"type": "string", "description": "The item's name in the Eravon draft."},
                 "description": {"type": "string", "description": "The whole description in the draft, market block and picture block included."}
@@ -315,7 +328,7 @@ fn tools() -> Value {
                 "spec": {"type": "string", "description": "Variant and quantity for the request as a whole, when the links do not say it."},
                 "city": {"type": "string", "description": "Delivery city (for freight); no street address."},
                 "note": {"type": "string", "description": "Anything else the agent should know."},
-                "private_goods": {"type": "boolean", "description": "True: what is bought stays off the chain. The quote carries only the SHA-256 of the goods description, the site gives the text to the buyer and the agent alone, and in a dispute the buyer must hand the original to the judge within 20 days of asking for a refund. A judgment is then published as its hash only."},
+                "private_goods": {"type": "boolean", "description": "True: what is bought stays off the chain. The quote carries only the SHA-256 of the goods description, the site keeps the text and gives it to the buyer and the agent, and to the judge if the order is in dispute. A judgment is then published as its hash only."},
                 "private_ruling": {"type": "boolean", "description": "True: the goods are public, and a judgment is published as its hash only."}
             }}
         },
@@ -772,7 +785,12 @@ async fn get_shop(site: &Site, args: &Map<String, Value>) -> Result<Value, Fault
 async fn get_quotes(site: &Site, args: &Map<String, Value>) -> Result<Value, Fault> {
     check_keys(args, &["ref"])?;
     let r = ref_arg(args)?;
-    let v = site.json(&format!("/api/quotes?ref={r}")).await?;
+    // With a token, so that a private quote shows to the account it is for.
+    let path = format!("/api/quotes?ref={r}");
+    let v = match site.token {
+        Some(_) => site.act(reqwest::Method::GET, &path, None).await?,
+        None => site.json(&path).await?,
+    };
     Ok(json!({"site": site.base, "now": v["now"], "quotes": v["quotes"]}))
 }
 
@@ -1518,6 +1536,18 @@ async fn call_tool(site: &Site, name: &str, args: &Map<String, Value>) -> Result
         "list_rulings" => list_rulings(site, args).await,
         "make_listing_block" => listing_block(site, args).await,
         "send_request" => send_request(site, args).await,
+        "ask_private_ruling" => {
+            check_keys(args, &["chain", "order"])?;
+            let chain = int_arg(args, "chain")?.ok_or_else(|| Fault::Params("chain is required".into()))?;
+            let path = format!("/api/digest/{chain}/{}", addr_arg(args, "order")?);
+            let v = site.act(reqwest::Method::PUT, &path, None).await?;
+            Ok(json!({"site": site.base, "asked": v["asked"]}))
+        }
+        "list_originals" => {
+            check_keys(args, &[])?;
+            let v = site.act(reqwest::Method::GET, "/api/me/originals", None).await?;
+            Ok(json!({"site": site.base, "originals": v["originals"]}))
+        }
         "keep_original" => {
             check_keys(args, &["name", "description"])?;
             let part = |k: &str| str_arg(args, k).and_then(|v| v.ok_or_else(|| Fault::Params(format!("{k} is required"))));

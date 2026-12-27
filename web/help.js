@@ -128,7 +128,7 @@
     })();
   }
   A.help = { open: v => { if (!panel) return false; if (panel.hidden) { st.view = v; toggle(true); } else show(v); return true; } };
-  if (!['messages', 'desk', 'signin', 'paid', 'proven', 'mailoff'].includes(PAGE)) A.loadCatalog().then(() => { offers = (A.CONF && A.CONF.support) || {}; if (offers.ai || offers.chat) mount(); }, () => { });
+  if (!['messages', 'desk', 'judge', 'signin', 'paid', 'proven', 'mailoff'].includes(PAGE)) A.loadCatalog().then(() => { offers = (A.CONF && A.CONF.support) || {}; if (offers.ai || offers.chat) mount(); }, () => { });
 
   /* ---------- 后台：只有配置里写明的客服账号打得开，别的账号看到的是没有这一页 ---------- */
   async function desk() {

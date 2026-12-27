@@ -139,6 +139,9 @@
     const picked = new Set(req && req.to ? [req.to] : []);
     const city = el('input', { class: 'inp', id: 'rq-city', maxlength: 40, placeholder: G.cityPh, value: (req && req.city) || '', oninput: e => { req.city = e.target.value; save(); } });
     const note = el('textarea', { class: 'ta sm', id: 'rq-note', maxlength: 500, placeholder: G.notePh, oninput: e => { req.note = e.target.value; save(); } }); note.value = (req && req.note) || '';
+    /* 隐私选项：默认照账号的设置，改过的照改过的 */
+    const pv = () => { if (req && !req.private) req.private = { goods: A.pv.byDefault(), ruling: A.pv.byDefault(), own: false }; return req.private; };
+    let opts = null;
     /* 收货地：这次请求里写的，其次是上次选的 */
     let to = (req && req.country) || A.pl.place.get() || '';
     const dest = A.pl.placeBtn({ id: 'rq-dest', value: () => to, home: true, onpick: c => { to = c; A.pl.place.set(c); if (req) { req.country = c; save(); } if (req && req.links && req.links.length) { paintDest(); refresh(); } } });
@@ -204,6 +207,9 @@
       if (abroad() && req.weight && !grams()) return fail_(T.eWeight);
       if (!picked.size) { fail_(G.ePick); return pickHost.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
       A.needLogin(async () => {
+        /* 刚登录、账号设了默认勾选：替买家勾上，让他看过再发 */
+        await A.syncRecords(); const v = pv();
+        if (!v.own && A.pv.byDefault() && !(v.goods && v.ruling)) { v.goods = v.ruling = true; save(); if (opts) { opts.remake(); opts.el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } return fail_(A.pv.T.turned); }
         sendBtn.disabled = true;
         try {
           const links = [];
@@ -212,7 +218,7 @@
             for (const p of pics.get(l.k) || []) { if (!p.id) p.id = (await api('POST', '/shots', p.u8, 'image/jpeg')).id; shots.push(p.id); }
             links.push(Object.assign(l.link ? { url: l.link } : {}, { spec: (l.spec || '').trim(), qty: l.qty ? +l.qty : 1, shots }));
           }
-          const made = await api('POST', '/requests', { agents: [...picked], links, lang: LANG, country: to, city: city.value.trim(), note: note.value.trim() });
+          const made = await api('POST', '/requests', { agents: [...picked], links, lang: LANG, country: to, city: city.value.trim(), note: note.value.trim(), private: { goods: v.goods, ruling: v.goods || v.ruling } });
           keep(null);
           location.href = 'messages.html#c=' + made[0].id;
         } catch (e) { sendBtn.disabled = false; fail_(e.code === 'E_RATE' ? S.rate : G.eSend); }
@@ -243,6 +249,8 @@
           el('div', { class: 'askwhat' }, A.pasteBox((link, plat) => addItem({ link, platform: plat })), el('button', { type: 'button', class: 'linkbtn nolink', id: 'rq-desc', onclick: describe }, icon('pic', 16), G.noLink)));
       }
       refresh(); paintDest();
+      const v = pv(), host = el('div', {}), put = () => host.replaceChildren(A.pv.options(v, () => { v.own = true; save(); }).el);
+      opts = { el: host, remake: put }; put();
       const add = req.links.length < 10 ? el('details', { class: 'more-opt addlink' }, el('summary', {}, G.addLink),
         A.pasteBox((link, plat) => addItem({ link, platform: plat }), false, G.addBtn), el('button', { type: 'button', class: 'linkbtn nolink', id: 'rq-desc', onclick: describe }, icon('pic', 16), T.addDesc)) : el('p', { class: 'hint' }, G.linkMax);
       box.replaceChildren(
@@ -251,7 +259,8 @@
           el('div', { class: 'form inline' },
             el('div', { class: 'lab' }, el('b', {}, T.item), sumEl), el('div', { class: 'links' }, req.links.map(itemBox)), el('p', { class: 'hint' }, [T.oneOrder, T.priceNote, T.shotNote].join(EN ? ' ' : '')), add,
             weightF,
-            el('label', { for: 'rq-city' }, G.city), city, el('label', { for: 'rq-note' }, G.note), note),
+            el('label', { for: 'rq-city' }, G.city), city, el('label', { for: 'rq-note' }, G.note), note,
+            el('div', { class: 'lab' }, el('b', {}, A.pv.T.k)), host),
           el('div', {}, el('div', { class: 'sech first' }, el('h2', {}, G.pick), el('span', { class: 'faint' }, plats().map(A.platName).join(S.sep))), pickHost,
             el('div', { class: 'sendline' }, err, el('div', { class: 'acts' }, sendBtn)))));
       drawPick();
@@ -410,6 +419,7 @@
     const conv = d.orders.find(o => o.conversation === p.conversation);
     const q = { ref: conv && conv.ref, conv: p.conversation, country: p.country, links: [], parcel: { number: p.number, chain: inside.length ? inside[0].chain : null, orders: inside.map(o => ({ title: o.title, weight: (o.steps.find(s => s.step === 'stored') || {}).weight || 0, rate: o.ship.rate })) } };
     if (!q.ref) return toast(S.netErr);
+    if (conv.request && conv.request.private) q.private = conv.request.private;
     startQuote(q);
   }
   async function pageParcels() {

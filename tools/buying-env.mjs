@@ -26,7 +26,7 @@ const canon = o => JSON.stringify(o, (k, v) => v && typeof v === 'object' && !Ar
 
 /* 模拟链：两秒一块，第 1000 块是此刻 */
 function chain() {
-  const T = { posted: keccak('Posted(address,bytes32,bytes32,bytes)'), opened: keccak('Opened(bytes32,address,address,address,uint256,bytes32)'), claimed: keccak('DeliveryClaimed(bytes32)'), revoked: keccak('Revoked(address,bytes32)'), closed: keccak('Closed(uint8,uint256,uint256,uint256,uint256)') };
+  const T = { posted: keccak('Posted(address,bytes32,bytes32,bytes)'), opened: keccak('Opened(bytes32,address,address,address,uint256,bytes32)'), claimed: keccak('DeliveryClaimed(bytes32)'), revoked: keccak('Revoked(address,bytes32)'), closed: keccak('Closed(uint8,uint256,uint256,uint256,uint256)'), disputed: keccak('Disputed()'), committed: keccak('Committed(bytes32,address,bytes32)'), ruled: keccak('Ruled(uint64,bytes32)') };
   const t0 = Math.floor(Date.now() / 1000) - 2000, latest = () => Math.floor((Date.now() / 1000 - t0) / 2), timeOf = b => t0 + 2 * b;
   const logs = [], orders = new Map(), gone = new Set(), ended = new Map(), stagesOf = new Map(), held = new Map(); let seq = 0, allowed = 500_000_000;
   const status = keccak('status()').slice(0, 10), seatOf = keccak('seatOf(bytes32,uint64)').slice(0, 10), bal = '0x70a08231', alw = '0xdd62ed3e';
@@ -71,12 +71,12 @@ function chain() {
       const guilds = [{ amanahHash: sha('amanah'), pointer: `galeed:guild:${CHAIN}:${GUILD}`, quoteHash: sha('quote') }];
       const order = { amount, buyerMayOpen: false, confirmWindow: Math.round(p.confirmDays * 86400), deliveryWindow: Math.round(p.deliveryDays * 86400), expiry: now + days * 86400, ladder: ladder.map(({ note_md, ...r }) => r), nonce, openWindow: p.openWindowSeconds, sellerFund: SELLER, sellerKey: SELLER, sellerPayout: SELLER };
       const { ladder: _, ...plain } = order;
-      const terms = { v: 'eravon.terms/1', chainId: CHAIN, logic: LOGIC, token: USDC, ...plain, goods_md: goods, delivery_md: `${p.deliveryDays < 1 ? Math.round(p.deliveryDays * 24) + ' 小时' : p.deliveryDays + ' 天'}内交付 · 交付后 ${p.confirmDays} 天内确认` + (p.deliveryNotes ? '\n\n' + p.deliveryNotes : ''), ladder, judges: [], guilds, ...(p.series ? { series: p.series } : {}) };
+      const terms = { v: 'eravon.terms/1', chainId: CHAIN, logic: LOGIC, token: USDC, ...plain, ...(p.goodsPrivate ? { goodsHash: sha(goods) } : { goods_md: goods }), delivery_md: `${p.deliveryDays < 1 ? Math.round(p.deliveryDays * 24) + ' 小时' : p.deliveryDays + ' 天'}内交付 · 交付后 ${p.confirmDays} 天内确认` + (p.deliveryNotes ? '\n\n' + p.deliveryNotes : ''), ladder, judges: [], guilds, ...(p.series ? { series: p.series } : {}) };
       const md = '```eravon.terms/1\n' + canon(terms) + '\n```\n', hash = sha(md);
       const doc = Buffer.from(canon({ v: 'eravon.listing/1', chainId: CHAIN, token: USDC, logic: LOGIC, proxyCodeHash: PCH, terms: { hash, inline_md: md }, order, judges: [], guilds: guilds.map(g => ({ ...g, seq: 1, panelHash: sha('panel'), sig: '0x' })) }));
       const body = Buffer.alloc(Math.ceil(doc.length / 32) * 32); doc.copy(body);
       push(BOARD, [T.posted, '0x' + pad(SELLER), hash, sha(doc)], '0x' + word(32) + word(doc.length) + body.toString('hex'));
-      return { termsHash: hash, amount };
+      return { termsHash: hash, amount, goodsSha: sha(goods) };
     },
     /* 某个地址上有多少 USDC（最小单位）；卖家授权给合约的押金 */
     hold(at, units) { held.set(at.toLowerCase(), units); },
@@ -93,6 +93,10 @@ function chain() {
     revoke(termsHash) { gone.add(termsHash); push(LOGIC, [T.revoked, '0x' + pad(SELLER), termsHash], '0x'); },
     /* 卖家提交交付 */
     deliver(a) { push(a, [T.claimed], '0x' + randomBytes(32).toString('hex')); },
+    /* 买家申请退款；一方把证据的哈希留在链上；判官裁决 */
+    dispute(a) { push(a, [T.disputed], '0x'); },
+    commit(a, by) { push(a, [T.committed, '0x' + 'ca'.repeat(32), '0x' + pad(by)], '0x' + 'ab'.repeat(32)); },
+    rule(a, rung) { push(a, [T.ruled], '0x' + word(rung) + '09'.repeat(32)); },
     close(a, amount) { push(a, [T.closed], '0x' + [1, 0, amount, 0, 0].map(word).join('')); },
     /* 卖家全额退款 */
     refund(a, amount) { push(a, [T.closed], '0x' + [0, amount, 0, 0, 0].map(word).join('')); },

@@ -135,8 +135,10 @@ pub fn reviewed_orders(c: &Connection) -> Result<HashSet<(u64, String)>> {
     Ok(rows)
 }
 
-/// Read every input from the database.
+/// Read every input from the database, all as of one moment: rows stored between two readings
+/// would stand above the heads read first, and be counted a second time from the chain's tip.
 pub fn load(c: &Connection) -> Result<Inputs> {
+    let _moment = c.unchecked_transaction()?;
     let mut inp = Inputs::default();
     let mut st = c.prepare("SELECT chain, indexed, time FROM chain_heads")?;
     for r in st.query_map([], |r| Ok((r.get::<_, i64>(0)? as u64, r.get::<_, i64>(1)? as u64, r.get::<_, i64>(2)?)))? {
@@ -438,10 +440,9 @@ pub struct Order {
     /// A private quote's order: what it sells is for its two parties (spec §5.5.1).
     pub hidden: bool,
     pub goods_sha: String,
+    pub delivery_sha: String,
     /// As in `PostingView`.
     pub digest: Option<&'static str>,
-    /// When the buyer first put evidence on record after asking for a refund.
-    pub evidence_at: Option<i64>,
     /// Names the history the instance's views were read at: changes with every new log.
     pub sig: String,
 }
@@ -456,14 +457,7 @@ impl Order {
         v
     }
 
-    /// The last moment the original of a private order may reach the judge, once a refund has
-    /// been asked for.
-    pub fn original_by(&self) -> Option<i64> {
-        let asked = self.events.iter().find(|e| e.k == "disputed")?.time;
-        (self.hidden && self.status == "disputed").then_some(asked + consts::ORIGINAL_WINDOW)
-    }
-
-    /// For the two parties of a private order.
+    /// For the two parties of a private order, and for the judge once it is in dispute.
     pub fn full_json(&self, deliver_by: Option<i64>, confirm_by: Option<i64>, reviewed: bool) -> Value {
         let events: Vec<Value> = self.events.iter().map(|e| json!({"k": e.k, "at": iso(e.time), "tx": e.tx})).collect();
         json!({
@@ -476,8 +470,7 @@ impl Order {
             "ruling": self.ruling.as_ref().map(|r| json!({"rung": r.rung, "entryId": r.entry_id, "tx": r.tx, "at": iso(r.time)})),
             "nextStage": self.next_stage.as_ref().map(|(s, l, w)| json!({"stage": s, "payLink": l, "openWindow": w})),
             "quote": self.quote, "source": self.source, "proofs": self.proofs, "assurance": self.assurance, "ship": self.ship,
-            "hidden": self.hidden, "goodsSha": self.goods_sha, "digest": self.digest,
-            "originalBy": self.original_by().map(iso), "evidenceAt": self.evidence_at.map(iso),
+            "hidden": self.hidden, "goodsSha": self.goods_sha, "deliverySha": self.delivery_sha, "digest": self.digest,
         })
     }
 }
@@ -629,17 +622,7 @@ fn build_order(o: &OpenedRow, r: &Rec, logs: &[InstLog], names: &HashMap<String,
     let (mut delivered, mut disputed, mut closed) = (false, false, None);
     let (mut cause, mut agreed, mut left) = (None, None, false);
     let mut ruling = None;
-    let mut evidence_at = None;
-    let committed = topic(consts::SIG_COMMITTED);
     for l in logs {
-        // The index keeps who put it on record behind the manifest (`index::kept_data`).
-        if l.topic0 == committed {
-            let by = num::words(&l.data).and_then(|w| w.get(1).and_then(num::word_address));
-            if disputed && evidence_at.is_none() && by.as_deref() == Some(o.buyer.as_str()) {
-                evidence_at = Some(l.time);
-            }
-            continue;
-        }
         let Some(Some(k)) = names.get(&l.topic0) else { continue };
         let words = num::words(&l.data).unwrap_or_default();
         match *k {
@@ -729,8 +712,8 @@ fn build_order(o: &OpenedRow, r: &Rec, logs: &[InstLog], names: &HashMap<String,
         ship: r.block.as_ref().map(|b| b.ship_json()).unwrap_or(Value::Null),
         hidden: r.l.hidden,
         goods_sha: r.l.goods_sha.clone(),
+        delivery_sha: r.l.delivery_sha.clone(),
         digest: ruling_of(r.l.hidden, r.block.as_ref()),
-        evidence_at,
         sig: format!("{}:{}:{}", logs.len(), last.0, last.1),
     }
 }
@@ -1185,7 +1168,7 @@ pub fn derive(cfg: &Config, inp: &Inputs) -> Snapshot {
             "id": r.id, "seller": seller, "item": r.item, "category": category, "sub": sub,
             // Goods sent from somewhere or bought for the buyer are a parcel; anything else, a digital delivery.
             "title": title, "description": r.l.description, "delivery": if physical { "physical" } else { "digital" },
-            "shipFrom": ship_from, "source": source, "proofs": proofs, "assurance": assurance,
+            "shipFrom": ship_from, "source": source, "proofs": proofs, "assurance": assurance, "ruling": ruling_of(false, r.block.as_ref()),
             "opened": item_opened, "soldOut": sold_out,
             "price": num::price(&total, consts::DECIMALS), "currency": consts::CURRENCY,
             "priceTo": parts.iter().map(|p| &p.amount).max_by(|a, b| num::dec_cmp(a, b)).map(|a| num::price(a, consts::DECIMALS)),

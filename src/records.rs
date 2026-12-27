@@ -49,6 +49,8 @@ pub struct Records {
     pub place: String,
     /// The account ranks on its own devices with its own code: no `hist`, no `seen` here.
     pub local: bool,
+    /// The privacy options of a request and of a purchase start ticked (spec §5.5.1).
+    pub private: bool,
     /// The account's own rules (spec/rules.md), when it has set any.
     pub rules: Option<Rules>,
     /// The promoter or referrer whose link brought the account in (spec §十二); set once, empty
@@ -59,7 +61,7 @@ pub struct Records {
 
 impl Records {
     fn json(&self, account: &str) -> Value {
-        json!({ "account": account, "hist": self.hist, "seen": self.seen, "fav": self.fav, "follow": self.follow, "tz": self.tz, "place": self.place, "local": self.local, "rules": self.rules, "referredBy": self.referred_by })
+        json!({ "account": account, "hist": self.hist, "seen": self.seen, "fav": self.fav, "follow": self.follow, "tz": self.tz, "place": self.place, "local": self.local, "private": self.private, "rules": self.rules, "referredBy": self.referred_by })
     }
 
     /// Add one record of an item looked at (`w` 1) or saved (`w` 3).
@@ -176,11 +178,12 @@ struct SetReq {
     tz: Option<String>,
     place: Option<String>,
     local: Option<bool>,
+    private: Option<bool>,
     #[serde(rename = "referredBy")]
     referred_by: Option<String>,
 }
 
-/// `{tz?, place?, local?, referredBy?}`. Turning `local` on drops what the server holds of what the
+/// `{tz?, place?, local?, private?, referredBy?}`. Turning `local` on drops what the server holds of what the
 /// account looked at; `referredBy` is kept only when the account has none yet.
 async fn set(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody<SetReq>) -> ApiResult<Json<Value>> {
     if let Some(tz) = &req.tz {
@@ -207,6 +210,9 @@ async fn set(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody<Se
         }
         if let Some(place) = req.place {
             r.place = place;
+        }
+        if let Some(private) = req.private {
+            r.private = private;
         }
         if let Some(local) = req.local {
             r.local = local;

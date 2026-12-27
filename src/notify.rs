@@ -39,9 +39,6 @@ const STALE: i64 = 3600;
 const KEEP: i64 = 14 * 86_400;
 /// A buyer who named its key hears once when this little of the confirmation window is left.
 pub const CONFIRM_DUE: i64 = 86_400;
-/// A buyer in dispute over a private order hears when this little is left to hand the judge the
-/// original.
-const ORIGINAL_DUE: i64 = 5 * 86_400;
 /// One reminder per conversation in this many seconds.
 const MESSAGE_GAP: i64 = 60;
 
@@ -244,26 +241,6 @@ pub fn from_snapshot(app: &App, c: &Connection, snap: &Snapshot, now: i64) -> Re
             }
         }
     }
-    // A private order in dispute whose original the judge has not been handed: the buyer loses the
-    // claim when the time runs out (spec §5.5.1). The account that asked for the quote is known,
-    // whether or not it named the buyer key.
-    let ahead = if app.cfg.rehearsal.is_some() {
-        crate::consts::ORIGINAL_WINDOW
-    } else {
-        ORIGINAL_DUE
-    };
-    for o in snap.orders.iter().filter(|o| o.evidence_at.is_none()) {
-        let Some(by) = o.original_by().filter(|by| now < *by && *by - now <= ahead) else {
-            continue;
-        };
-        let Some(a) = app.originals.get(&o.goods_sha).map(|x| x.buyer.clone()) else {
-            continue;
-        };
-        if news(&a, now)? {
-            let key = format!("b:{}:{}:original:{}:{a}", o.chain, o.instance, by);
-            n += queue(c, &key, &a, "buy-original", "orders.html", now)? as usize;
-        }
-    }
     n += of_places(c, now)?;
     let decided: Vec<(String, String, String, i64)> = c
         .prepare("SELECT a.account, r.key, r.status, r.at FROM agents a JOIN agent_reviews r ON r.key = a.key WHERE r.status IN ('pass', 'reject')")?
@@ -456,8 +433,6 @@ pub fn words(kind: &str, lang: &str) -> (&'static str, &'static str) {
         ("buy-opened", true) => "Your order's case is open · waiting for delivery",
         ("buy-delivered", false) => "卖家已交付 · 请核对后确认收货或申请退款",
         ("buy-delivered", true) => "The seller has delivered · check it, then confirm receipt or ask for a refund",
-        ("buy-original", false) => "请把商品说明原件交给判官 · 剩余不足 5 天",
-        ("buy-original", true) => "Hand the judge the original goods description · less than 5 days left",
         ("buy-due", false) => "确认期限剩余不足 1 天",
         ("buy-due", true) => "Less than a day is left to confirm receipt",
         ("buy-released", false) => "订单结案 · 货款已付给卖家",

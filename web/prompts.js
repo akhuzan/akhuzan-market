@@ -54,7 +54,10 @@ When done, report the data directory${s ? ', the seller address, the payout addr
 
 付款链接：${p.link}
 ${p.price ? `金额：${p.price} USDC，` : '网络：'}${p.chainName}（链号 ${p.chainId}）${p.count > 1 ? `\n件数：${p.count}（${p.count} 笔独立的订单，每笔 ${p.price} USDC）` : ''}
-判官：${p.guild}
+判官：${p.guild}${p.sums ? `
+商品说明摘要：${p.sums.goods}
+交付说明摘要：${p.sums.note}
+这是一张隐私订单，商品说明在链上只有摘要。第 1 步核验时，商品说明摘要与交付说明正文（UTF-8）的 SHA-256 须与上面两个摘要一致；不一致时，停止并报告，不要付款。` : ''}
 
 1. buyer-open --link "${p.link}"，向我展示核验结果。价格、币种或链与上文不一致时，停止并报告。这条链尚未添加时，先运行 buyer-chain-add。
 2. buyer-choose：选择${p.guild}。
@@ -68,7 +71,10 @@ ${p.count > 1 ? 7 : 6}. 报告${p.count > 1 ? '每一笔的' : ''}订单地址�
 
 Payment link: ${p.link}
 ${p.price ? `Amount: ${p.price} USDC on ` : 'Network: '}${p.chainName} (chain id ${p.chainId})${p.count > 1 ? `\nQuantity: ${p.count} (${p.count} separate orders of ${p.price} USDC each)` : ''}
-Judge: ${p.guild}
+Judge: ${p.guild}${p.sums ? `
+Goods text digest: ${p.sums.goods}
+Delivery text digest: ${p.sums.note}
+This is a private order: only the digest of the goods text is on chain. At step 1 the goods text digest, and the SHA-256 of the delivery note (UTF-8), must equal the two above. If either differs, stop, report it and do not pay.` : ''}
 
 1. buyer-open --link "${p.link}" and show me the verification result. If the price, token or chain differs from the above, stop and report. If the chain has not been added yet, run buyer-chain-add first.
 2. buyer-choose: select ${p.guild}.

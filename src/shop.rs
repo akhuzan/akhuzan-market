@@ -184,7 +184,7 @@ pub fn content(snap: &Snapshot, id: &str) -> Option<Value> {
         "id": id, "seller": l.seller, "item": newest.item, "category": b.category, "sub": b.sub,
         "title": b.item_title(&l.title), "description": l.description,
         "how": if b.physical() { "physical" } else { "digital" }, "shipFrom": b.ship_from, "quote": b.quote,
-        "source": b.source_json(), "proofs": b.proofs, "referrer": b.referrer,
+        "source": b.source_json(), "proofs": b.proofs, "referrer": b.referrer, "ruling": b.ruling,
         "images": l.refs.images.iter().map(|i| json!({"sha256": i.sha256, "name": i.name})).collect::<Vec<_>>(),
         "price": price(newest), "limit": limit(newest), "opened": total, "postedAt": posted(newest),
         "freight": if shape.is_none() { freight(newest) } else { None },

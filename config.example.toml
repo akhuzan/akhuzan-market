@@ -125,6 +125,12 @@ keep = 8
 # That account also opens /desk.html: every question users asked it, replies, the AI's switch
 # and drafts. Nobody else is shown that the page exists.
 
+# The judge (spec §5.5.1). account: an account of this site that opens /judge.html, where the
+# private orders in dispute are listed with their original goods descriptions. Give it an account
+# of its own, apart from the help desk's. Nobody else is shown that the page exists.
+# [judge]
+# account = "0x…"
+
 # The AI a visitor may choose to ask instead (spec §5.3): a model of the Claude API, which
 # answers from the site's own guides and terms. Without this table there is none to ask.
 #   model     claude-sonnet-5-6 when left out

@@ -2183,3 +2183,45 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 .dkside .clist{flex:1;border:0}
 .dkdot{width:9px;height:9px;border-radius:50%;background:var(--accent-line)}
 @media (max-width:760px){.msgs.dk .dkside{border:0}.msgs.dk.open{height:auto;min-height:0}.msgs.dk.open .dkside{display:none}.dk .composer{flex-wrap:wrap;justify-content:flex-end}.dk .composer .ta{flex:1 0 100%}}
+
+/* ---------- 隐私模式 ---------- */
+.pvopts{display:flex;flex-direction:column;gap:12px}
+#request .form .lab:has(+div>.pvopts){margin-top:10px}
+.pvopt{display:flex;align-items:flex-start;gap:10px;font-size:14px;cursor:pointer}
+.pvopt input{flex:none;width:16px;height:16px;margin:3px 0 0;accent-color:var(--accent-line)}
+.pvopt span{display:flex;flex-direction:column;gap:3px;min-width:0}
+.pvopt b{font-weight:500}
+.pvopt small{font-weight:400;font-size:12.5px;line-height:1.55;color:var(--ink3)}
+.pvopt:has(input:disabled){cursor:default}
+.pvnote{display:flex;align-items:flex-start;gap:9px;margin:0 0 18px;padding:12px 14px;border-radius:var(--r-s);background:var(--accent-soft);font-size:13.5px;line-height:1.6}
+.pvnote svg{flex:none;margin-top:3px;color:var(--accent-ink)}
+.quote .q .pvacts{display:flex;gap:14px}
+.pvsums{display:flex;flex-direction:column;gap:10px;padding:10px 12px;border-radius:var(--r-s);background:var(--bg2)}
+.pvsum{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 8px;font-size:12px}
+.pvsum span{color:var(--ink3)}
+.pvsum code{grid-row:2;font:12px/1.55 var(--mono);overflow-wrap:anywhere;color:var(--ink)}
+.pvsum .mini{grid-row:1/3;grid-column:2}
+.pvhand{display:flex;flex-direction:column;gap:8px;margin-top:12px;padding:14px 0;border-top:1px solid var(--line);font-size:13.5px;line-height:1.6}
+.pvhand h4,.pvhand p,.pvhand ol,.pvhand blockquote{margin:0}
+.pvhand h4{font-size:14px;font-weight:600}
+.pvhand ol{padding-inline-start:18px}
+.pvhand blockquote{padding-inline-start:12px;border-inline-start:2px solid var(--accent-line)}
+.pvhand .pvdone{display:flex;align-items:center;gap:7px;color:var(--accent-ink)}
+.pvask{display:flex;flex-direction:column;gap:8px}
+.pvask[hidden]{display:none}
+#f-proofs .netck{height:46px}
+.pvcheck{display:flex;flex-direction:column;gap:16px;font-size:14.5px;line-height:1.65}
+.pvcheck p{margin:0}
+.pvsums.big{gap:18px;padding:18px 20px;background:var(--accent-soft)}
+.pvsums.big .pvsum span{font-size:14px;font-weight:600;color:var(--ink)}
+.pvsums.big code{font-size:16px;line-height:1.7;max-width:33.5ch;overflow-wrap:break-word;word-break:break-all}
+@media (max-width:480px){.pvsums.big code{font-size:14px}}
+.ocard>.pvhand{margin:0;padding:16px 20px}
+.pvdetail{display:flex;flex-direction:column;gap:10px;margin-top:14px}
+.pvhand .acts:empty{display:none}
+.jdlist{display:flex;flex-direction:column;gap:16px;margin-top:18px}
+.jd p{margin:0;font-size:13.5px}
+.jd{display:flex;flex-direction:column;gap:12px}
+.jdsame{display:flex;align-items:center;gap:7px}.jdsame.ok{color:var(--accent-ink)}.jdsame.bad{color:var(--red)}
+.info>.pvopt{margin-top:14px}
+.jdlist{max-width:860px}

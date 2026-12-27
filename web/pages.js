@@ -351,6 +351,7 @@
       el('div', { class: 'actions' }, el('span', { class: 'payslot' }), el('span', { class: 'payalso' }), favBtn(), shareBtn('pk lg icon-only')),
       el('p', { class: 'hint warn', id: 'dephint', hidden: true }, S.depNoPayHint),
       full || shut ? null : A.bu.ethNote(),
+      it.ruling === 'ask' && !full && !shut ? A.pv.digestTick(it.id) : null,
       it.delivery === 'digital' && !full && !shut ? el('p', { class: 'digpay' }, icon('chat', 15), el('span', {}, S.digPay)) : null,
       el('dl', { class: 'keyfacts' },
         el('div', {}, el('dt', {}, S.deliver), el('dd', {}, isStaged ? S.phases(it.phases.length) : dur(ph0.deliveryWindow))),

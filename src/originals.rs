@@ -1,6 +1,7 @@
 //! Private quotes (spec §5.5.1): the goods text stays off the chain, which holds its SHA-256
 //! only. The agent's page hands the text here when it makes the product bundle; it is sealed in
-//! the database and given to the two parties of the request, and to nobody else.
+//! the database and given to the two parties of the request, and to the judge once their order is
+//! in dispute.
 //!
 //! Which postings are private quotes is told from the chain alone, by the fixed clause their
 //! delivery note carries, so that anyone deriving the market again counts the same orders. What
@@ -8,17 +9,17 @@
 //! hash is held.
 
 use anyhow::Result;
-use axum::extract::State;
-use axum::routing::get;
+use axum::extract::{Path, State};
+use axum::routing::{get, put};
 use axum::{Json, Router};
 use rusqlite::{params, Connection};
 use serde::Deserialize;
 use serde_json::{json, Value};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, RwLock};
 
 use crate::app::App;
-use crate::auth::Actor;
+use crate::auth::{Actor, Auth};
 use crate::crypto::{hex_encode, sha256, RecordCipher};
 use crate::db::{self, iso};
 use crate::error::{ApiError, ApiResult, JsonBody};
@@ -29,14 +30,12 @@ use crate::listing;
 /// used stays in this list: postings on chain carry it.
 pub const CLAUSES: [&str; 2] = [
     "【隐私条款】
-商品说明只公布 SHA-256，原件由买卖双方各自保存。
-买家申请退款的，须在申请后 20 天内，用 Eravon 的「上交证据」把商品说明原件交给判官；卖家也可以提交。SHA-256 与条款所载一致的，即为原件。
-原件逾期未交到判官的，判官驳回买家的请求，不因此辞任。
+商品说明只公布 SHA-256，原件由圣山市场保存，买卖双方可以下载。
+发生争议的，判官向圣山市场调取原件；买卖双方也可以自行提交。SHA-256 与条款所载一致的，即为原件。
 双方同意判决书以摘要模式公布：链上只公布判决书原件的 SHA-256。",
     "[Privacy terms]
-Only the SHA-256 of the goods description is published; buyer and seller each keep the original.
-A buyer who asks for a refund must hand the original goods description to the judge within 20 days of asking, with Submit evidence in Eravon; the seller may also submit it. A text whose SHA-256 is the one in these terms is the original.
-If the original has not reached the judge in that time, the judge dismisses the buyer's claim and does not resign over it.
+Only the SHA-256 of the goods description is published. The Akhuzan Market keeps the original, and buyer and seller can download it.
+In a dispute the judge obtains the original from the Akhuzan Market; buyer and seller may also submit it themselves. A text whose SHA-256 is the one in these terms is the original.
 Both sides agree that the judgment is published in digest form: only the SHA-256 of the original judgment goes on chain.",
 ];
 
@@ -139,7 +138,10 @@ impl Originals {
 }
 
 pub fn routes() -> Router<Arc<App>> {
-    Router::new().route("/me/originals", get(list).post(keep))
+    Router::new()
+        .route("/me/originals", get(list).post(keep))
+        .route("/judge", get(judge))
+        .route("/digest/{chain}/{order}", put(ask_digest).delete(unask_digest))
 }
 
 #[derive(Deserialize)]
@@ -225,6 +227,98 @@ async fn list(State(app): State<Arc<App>>, Actor(auth): Actor) -> ApiResult<Json
         })
         .collect();
     Ok(Json(json!({"originals": out})))
+}
+
+/// The buyer of an order whose terms leave it to the buyer (`ruling ask`) asks for the judgment to
+/// be published as its hash only: the judge's page shows it. Until the ruling it can be taken
+/// back.
+async fn ask_digest(State(app): State<Arc<App>>, Actor(auth): Actor, Path((chain, order)): Path<(u64, String)>) -> ApiResult<Json<Value>> {
+    set_digest(app, auth, chain, &order, true).await
+}
+
+async fn unask_digest(State(app): State<Arc<App>>, Actor(auth): Actor, Path((chain, order)): Path<(u64, String)>) -> ApiResult<Json<Value>> {
+    set_digest(app, auth, chain, &order, false).await
+}
+
+async fn set_digest(app: Arc<App>, auth: Auth, chain: u64, order: &str, on: bool) -> ApiResult<Json<Value>> {
+    let order = crate::eth::parse_address(order).ok_or_else(|| ApiError::form("order must be 0x and 40 hexadecimal digits"))?;
+    let case = {
+        let (live, settled) = (app.market.live(), app.market.snapshot());
+        live.as_ref()
+            .map(|l| &l.snap)
+            .or(settled.as_deref())
+            .ok_or_else(|| ApiError::unavailable("the chains are not read yet"))?
+            .orders
+            .iter()
+            .find(|o| o.chain == chain && o.instance == order)
+            .map(|o| (o.digest, o.status == "closed" || o.ruling.is_some(), o.case_id.clone()))
+    };
+    let Some((digest, over, case)) = case else {
+        return Err(ApiError::not_found("this is not an order of the market"));
+    };
+    if digest != Some("ask") || over {
+        return Err(ApiError::form("the terms of this order do not leave it to the buyer, or it is over"));
+    }
+    let (key, payout) = crate::feedback::buyer_addresses(&app, chain, &order, &case).await?;
+    if crate::feedback::author_of(&app, &auth.address, &key, &payout).await?.is_none() {
+        return Err(ApiError::forbidden("the account has not proven that the order's buyer address is its own"));
+    }
+    app.store
+        .write(move |c| {
+            if on {
+                c.execute(
+                    "INSERT OR IGNORE INTO digest_asks (chain, instance, at) VALUES (?,?,?)",
+                    params![chain as i64, order, db::now()],
+                )?;
+            } else {
+                c.execute("DELETE FROM digest_asks WHERE chain = ? AND instance = ?", params![chain as i64, order])?;
+            }
+            Ok::<_, ApiError>(())
+        })
+        .await?;
+    Ok(Json(json!({"asked": on})))
+}
+
+/// The orders whose buyer has asked for it.
+pub fn digest_asked(c: &Connection) -> rusqlite::Result<HashSet<(u64, String)>> {
+    c.prepare("SELECT chain, instance FROM digest_asks")?
+        .query_map([], |r| Ok((r.get::<_, i64>(0)? as u64, r.get(1)?)))?
+        .collect()
+}
+
+/// Orders the judge's page lists at most.
+const JUDGE_MAX: usize = 200;
+
+/// The orders in dispute, or closed after one, whose terms keep something from the public: a
+/// private goods text, with its original, or a judgment to be published as its hash only. For the
+/// account `[judge]` names, signed in; an agent token of it is not enough, and to everyone else
+/// there is nothing here.
+async fn judge(State(app): State<Arc<App>>, auth: Auth) -> ApiResult<Json<Value>> {
+    if app.cfg.judge.as_deref() != Some(auth.address.as_str()) {
+        return Err(ApiError::not_found("no such endpoint"));
+    }
+    let wants = app.store.read(|c| Ok::<_, ApiError>(digest_asked(c)?)).await?;
+    let (live, settled) = (app.market.live(), app.market.snapshot());
+    let snap = live
+        .as_ref()
+        .map(|l| &l.snap)
+        .or(settled.as_deref())
+        .ok_or_else(|| ApiError::unavailable("the chains are not read yet"))?;
+    let asked = |o: &crate::derive::Order| o.events.iter().find(|e| e.k == "disputed").map_or(0, |e| e.time);
+    let mut l: Vec<_> = snap.orders.iter().filter(|o| o.disputed && (o.hidden || o.digest.is_some())).collect();
+    l.sort_by_key(|o| (o.status != "disputed", std::cmp::Reverse(asked(o))));
+    let out: Vec<Value> = l
+        .into_iter()
+        .take(JUDGE_MAX)
+        .map(|o| {
+            let mut v = o.full_json(None, None, false);
+            v["digestAsked"] = json!(wants.contains(&(o.chain, o.instance.clone())));
+            v["disputedAt"] = json!(iso(asked(o)));
+            v["original"] = json!(app.originals.get(&o.goods_sha).filter(|_| o.hidden).map(|x| x.text.clone()));
+            v
+        })
+        .collect();
+    Ok(Json(json!({"orders": out})))
 }
 
 /// What a goods text sells, in the fields an order or a posting shows.

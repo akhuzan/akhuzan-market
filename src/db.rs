@@ -711,6 +711,13 @@ CREATE TABLE originals (
   body   BLOB    NOT NULL,
   at     INTEGER NOT NULL
 ) WITHOUT ROWID;
+-- Orders whose buyer asked for the judgment to be published as its hash only.
+CREATE TABLE digest_asks (
+  chain    INTEGER NOT NULL,
+  instance TEXT    NOT NULL,
+  at       INTEGER NOT NULL,
+  PRIMARY KEY (chain, instance)
+) WITHOUT ROWID;
 "#,
 ];
 
