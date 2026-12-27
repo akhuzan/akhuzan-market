@@ -19,7 +19,9 @@ writeFileSync(join(out, 'words.json'), JSON.stringify(words));
 
 /* 脚本：网站各份照原来的次序，前后与中间插上应用的三份 */
 const js = f => `/* ${f} */\n` + read(join(web, f)).replace(/\r/g, '') + '\n;\n', own = f => `/* app/${f} */\n` + read(join(app, f)).replace('__WORDMARK__', () => read(join(app, 'wordmark.svg')).trim()) + '\n;\n';
-const order = ['keys.js', 'verify.js', 'vendor/qrcode.js', 'qr.js', '|lang', '|pre', 'base.js', 'places.js', 'translate.js', 'worldmap.js', '|mid', 'pages.js', 'buying.js', 'goods.js', 'pages2.js', '|post'];
+const order = ['keys.js', 'verify.js', 'vendor/qrcode.js', 'qr.js', '|lang', '|pre', 'base.js', 'places.js', 'translate.js', 'worldmap.js', '|mid', 'private.js', 'pages.js', 'buying.js', 'goods.js', 'pages2.js', 'help.js', '|post'];
+/* 网站添了脚本或换了次序，这里没跟上就停下来 */
+const listed = [...read(join(web, 'index.html')).matchAll(/<script src="([^"]*)"><\/script>/g)].map(m => m[1]).filter(f => f !== 'prompts.js').join(' '), packed = order.filter(f => f[0] !== '|').join(' '); if (listed !== packed) throw new Error(`脚本与网站不一致\n网站：${listed}\n应用：${packed}`);
 for (const l of LANGS) put(`app-${l}.js`, order.map(f => f === '|lang' ? (['zh', 'en'].includes(l) ? '' : js(`lang/${l}.js`) + js(`lang/${l}-more.js`)) : f === '|pre' ? own('text.js') + own('pre.js') : f === '|mid' ? own('mid.js') : f === '|post' ? own('post.js') + own('screens.js') : js(f)).join(''));
 /* 旧一些的网页内核不认 color-mix：另出一份样式，把它换成其中较重的那个颜色；给哪一份由外壳按内核版本定 */
 const plain = v => { for (;;) { const i = v.indexOf('color-mix('); if (i < 0) return v; let d = 0, j = i + 9, parts = [], from = i + 10; for (; j < v.length; j++) { if (v[j] === '(') d++; else if (v[j] === ')') { if (--d === 0) break; } else if (v[j] === ',' && d === 1) { parts.push(v.slice(from, j)); from = j + 1; } } parts.push(v.slice(from, j)); const pc = x => (/\s([\d.]+)%\s*$/.exec(x) || [])[1], bare = x => x.replace(/\s[\d.]+%\s*$/, '').trim(), a = parts[1], b = parts[2], w = pc(a) != null ? +pc(a) : pc(b) != null ? 100 - pc(b) : 50; v = v.slice(0, i) + bare(bare(b) === 'transparent' && w >= 12 ? a : bare(a) === 'transparent' || w < 50 ? b : a) + v.slice(j + 1); } };
@@ -42,6 +44,6 @@ for (const l of LANGS) for (const f of pages) {
 /* 应用自己的两页：帮助与关于、第一次打开时的欢迎。骨架借「我的」那一页 */
 for (const l of LANGS) for (const [f, id] of [['about', 'about'], ['hello', 'hello']]) put((l === 'zh' ? '' : l + '/') + f + '.html', must(read(join(site, l === 'zh' ? '' : l, 'me.html')), /data-page="me"/, `data-page="${id}"`, '页名').replace(/<div id="me"><\/div>/, `<div id="${id}"></div>`).replace(/<title>[^<]*<\/title>/, `<title>${appWords.APPTEXT[l].about.t}</title>`));
 /* 其余照搬：图标、字体、地图、隔离排序的那一份、助记词表 */
-const copy = d => { for (const e of readdirSync(join(web, d), { withFileTypes: true })) { const p = join(d, e.name); if (e.isDirectory()) { if (!LANGS.includes(e.name) && e.name !== 'lang') copy(p); } else if (!/\.html$|llms\.txt$|^(base|pages|pages2|buying|goods|places|translate|worldmap|prompts|keys|verify|qr|sw|wallet)\.js$|style\.css$|webmanifest$|og\.png$/.test(p)) { mkdirSync(dirname(join(site, p)), { recursive: true }); copyFileSync(join(web, p), join(site, p)); } } };
+const copy = d => { for (const e of readdirSync(join(web, d), { withFileTypes: true })) { const p = join(d, e.name); if (e.isDirectory()) { if (!LANGS.includes(e.name) && e.name !== 'lang') copy(p); } else if (!/\.html$|llms\.txt$|^(base|private|help|pages|pages2|buying|goods|places|translate|worldmap|prompts|keys|verify|qr|sw|wallet)\.js$|style\.css$|webmanifest$|og\.png$/.test(p)) { mkdirSync(dirname(join(site, p)), { recursive: true }); copyFileSync(join(web, p), join(site, p)); } } };
 copy('');
 console.log(`页面做好：${pages.length} 页 × ${LANGS.length} 种语言`);

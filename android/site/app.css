@@ -306,3 +306,35 @@ html.app main.wrap>*,html.app.ready main.wrap>:not(.buybar){animation:none}
 .app .row .k{min-width:min-content}
 .app .gline .pick{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.app .gline .picker{flex:1;min-width:0;max-width:none;width:100%}
 .app .cfee{flex-wrap:wrap}
+
+/* ---------- 客服：不放悬在页面上的圆键，从「联系客服」点开，对话占满一屏 ---------- */
+.app .hpkey{display:none}
+.app .hppanel{inset:0;width:auto;height:auto;padding:var(--sat) 0 var(--sab);border:0;border-radius:0;box-shadow:none;background:var(--bg);z-index:60}
+.app .hppanel>header{min-height:54px;padding-inline:8px}
+.app .hppanel>header b{font-size:17px}
+.app .hppanel>header .hpback{margin:0}
+.app .hppanel .iconbtn{width:44px;height:44px;color:var(--ink)}
+.app .hppanel .iconbtn svg{width:22px;height:22px}
+.app .hppanel:not([data-view=pick]) .hpx{display:none}
+.app .hppanel .msg .b{font-size:15px}
+.app .hppanel .composer .btn{width:48px;padding:0}
+.app .hppanel>.linkbtn{min-height:44px;padding-inline:16px}
+.app .hppanel .log{-webkit-user-select:text;user-select:text}
+
+/* 后台的一条会话占满一屏 */
+.app .msgs.dk.open{padding:var(--sat) 0 var(--sab)}
+.app .dk .chead{min-height:54px;padding:0 8px}
+.app .dk .chead .iconbtn{width:44px;height:44px;color:var(--ink)}
+/* 后台里接入 MCP 要在电脑上做 */
+.app .dkbar .row:has(#dk-mcp){display:none}
+
+/* 商品说明原件：整份随弹层滚，不在框里再滚一层 */
+.app .rawdoc .rawtext{max-height:none}
+.app .jd>header{flex-wrap:wrap;gap:4px 12px}
+.app .jd>header .what{order:-1;flex:1 0 100%}
+/* 字长的语言在窄屏上：两枚键换行，左边的名称可折行 */
+.app .quote .q .pvacts{flex-wrap:wrap;justify-content:flex-end;gap:2px 14px}
+.app #support .row .k{flex:1;min-width:0;white-space:normal}
+.app #support .row .v{flex:0 1 auto}
+/* 「我的」上面那一格只留收藏、足迹、关注：消息在底栏，联系客服在下面的列表里 */
+.app .mine3>:is([href="messages.html"],[href="support.html"]){display:none}

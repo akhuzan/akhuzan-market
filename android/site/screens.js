@@ -4,7 +4,7 @@
   const X = window.AMX, A = window.AM, { N, T, abs, tab } = X, P = X.post, { $, $$, el, icon, S, store, toast, sheetOf, LANG, PAGE, ZONE } = A, main = $('main');
   const row = (k, v, href, f, ic) => el(href ? 'a' : 'button', Object.assign({ class: 'mrow' }, href ? { href } : { type: 'button', onclick: f }), ic ? icon(ic, 22) : null, el('span', { class: 'k' }, k), v ? el('span', { class: 'v' }, v) : null, icon('right', 16));
 
-  const more = () => el('div', { class: 'mlist' }, row(T.about.t, null, 'about.html', null, 'shield'));
+  const more = () => el('div', { class: 'mlist' }, row(S.sup.t, null, 'support.html', null, 'help'), row(T.about.t, null, 'about.html', null, 'shield'));
 
   if (PAGE === 'me' && tab) { $('#me').after(more()); }
   if (PAGE === 'sshop') { $('#sshop').after(more()); }
@@ -49,7 +49,7 @@
   if (PAGE === 'sell') P.watch(main, () => {
     const f = $('#sellform'); if (!f || f.dataset.w || !$('.netck,.nets label,#f-nets input', f)) return; f.dataset.w = '1'; N.keep(true);
     const of = q => { const n = $(q, f); return n && (n.closest('.field') || n); }, put = (i, ...qs) => qs.forEach(q => { const n = typeof q === 'string' ? of(q) : q; if (n) n.dataset.step = i; });
-    const kids = [...f.children], g3 = $('.grid3', f), g2 = $('.grid2', f);
+    const kids = [...f.children], g3 = kids.find(k => k.matches('.grid3')), g2 = kids.find(k => k.matches('.grid2'));
     kids.forEach(k => { k.dataset.step = '4'; });
     put(0, '#fw-how', '#f-img', '#f-name', '#f-cat', '#f-source'); const src = $('#f-source'); if (src) src.dataset.step = 0;
     put(1, '#f-price', $('#f-varslot') || $('[id^=gopt]', f), '#f-from', '#fw-from', $('#f-freightslot')); put(2, '#f-desc', '#f-termslot', '#fw-del', '#f-del', '#f-digslot'); put(3, '#f-dd', '#f-cd', '#f-far', '#f-open', '#f-phased', '#tiers');
@@ -100,7 +100,7 @@
     const ver = el('span', { class: 'v' }), up = el('button', { type: 'button', class: 'mrow', onclick: () => check(true) }, el('span', { class: 'k' }, B.check), ver, icon('right', 16)); let fresh = null;
     async function check(say) { ver.textContent = ''; try { const r = await (await fetch('/app/latest.json', { cache: 'no-store' })).json(); fresh = r.code > N.code() ? r : null; } catch (e) { if (say) toast(S.netErr); return; } ver.textContent = fresh ? B.fresh(fresh.name) : B.newest; ver.classList.toggle('hot', !!fresh); if (fresh && say) update(fresh); }
     host.replaceChildren(
-      group(B.help, sell ? null : row(B.guideB, null, 'start.html'), sell ? row(B.guideS, null, 'seller-start.html') : null, row(B.faq, null, sell ? 'seller-start.html#faq' : 'start.html#faq')),
+      group(B.help, sell ? null : row(B.guideB, null, 'start.html'), sell ? row(B.guideS, null, 'seller-start.html') : null, row(B.faq, null, sell ? 'seller-start.html#faq' : 'start.html#faq'), row(S.sup.t, null, 'support.html')),
       group(B.rules, row(B.covenant, null, A.GUILD_SITE + 'covenant.html'), row(B.fees, null, 'fees.html'), row(B.rulings, null, 'rulings.html'), row(B.legal, null, 'legal.html'), row(B.data, null, 'data.html')),
       group(B.app, row(B.lang, { zh: '简体中文', en: 'English', es: 'Español', ar: 'العربية', fr: 'Français', id: 'Bahasa Indonesia' }[LANG], null, langSheet), el('button', { type: 'button', class: 'mrow', onclick: () => N.hasEravon() ? N.eravon('eravon://') : X.installSheet(null) }, el('span', { class: 'k' }, B.eravon), el('span', { class: 'v' }, N.hasEravon() ? B.installed : B.install), icon('right', 16)), up, row(B.market, 'akhuzanmarket.xyz', 'https://akhuzanmarket.xyz/?web=1', null)),
       el('p', { class: 'aver' }, `${A.BRAND} ${B.ver(N.version())}`));

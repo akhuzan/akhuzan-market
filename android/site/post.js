@@ -79,7 +79,8 @@
   /* ---------- 返回键与弹层：有弹层先收弹层 ---------- */
   let wizard = null;
   const masks = () => $$('.mask').filter(m => m.classList.contains('on') || !m.dataset.seen);
-  const held = () => N.hold(!!masks().length || !!(wizard && wizard.at > 0));
+  const talk = () => $('.hppanel.on, .msgs.dk.open'), endTalk = () => $('.hpx, .chead .back', talk()).click();
+  const held = () => N.hold(!!masks().length || !!talk() || !!(wizard && wizard.at > 0));
   new MutationObserver(l => { for (const m of l) for (const n of m.addedNodes) if (n.nodeType === 1 && n.classList.contains('mask')) dress(n); held(); root.classList.toggle('masked', !!masks().length); }).observe(document.body, { childList: true, attributes: true, subtree: false });
   const shut = m => { const x = $('header .x', m); x ? x.click() : m.click(); setTimeout(held, 30); };
   /* 弹层跟手：按住顶上往下拖，过了四分之一或甩得快就收起来 */
@@ -93,12 +94,21 @@
     new MutationObserver(() => setTimeout(held, 0)).observe(m, { attributes: true, attributeFilter: ['class'] });
   }
 
+  /* 客服对话占满一屏：左上角的返回与返回键都是回到「联系客服」那一页 */
+  if (PAGE === 'support') {
+    document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.hpback') && talk()) { e.preventDefault(); e.stopPropagation(); endTalk(); } }, true);
+    const seen = new MutationObserver(() => { const p = $('.hppanel'); if (!p) return; seen.disconnect(); new MutationObserver(held).observe(p, { attributes: true, attributeFilter: ['class'] }); }); seen.observe(document.body, { childList: true });
+  }
+
+  /* 客服后台：一条会话也占满一屏，进出都在这一页里 */
+  if (PAGE === 'desk') { document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('.msgs.dk a[href^="#"]'); if (a) { e.preventDefault(); e.stopPropagation(); location.hash = a.getAttribute('href'); } }, true); watch(main, held); }
+
   /* 点开另一屏的那一下：新一屏画好之前，点的这一项保持按下的样子 */
   document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href],.crow2,.ptile,[role=button]'); if (!a || e.defaultPrevented && !a.matches('.crow2')) return; a.classList.add('going'); setTimeout(() => a.classList.remove('going'), 650); });
 
   /* ---------- 外壳传来的话 ---------- */
   const on = {
-    back() { if (menu) return X.shutMenu(); const m = masks().at(-1); if (m) return shut(m); if (wizard && wizard.at > 0) return wizard.go(wizard.at - 1); N.hold(false); N.back(); },
+    back() { if (menu) return X.shutMenu(); const m = masks().at(-1); if (m) return shut(m); if (talk()) return endTalk(); if (wizard && wizard.at > 0) return wizard.go(wizard.at - 1); N.hold(false); N.back(); },
     top() { if (scrollY > 4) scrollTo({ top: 0, behavior: 'smooth' }); else refresh(); },
     insets(i) { X.inset(i); }, resume() { document.dispatchEvent(new Event('visibilitychange')); unread(); offline(); }, needEravon(d) { X.installSheet(d.link); },
     installed() { }, notify(d) { if (X.notified) X.notified(d.allowed); },
