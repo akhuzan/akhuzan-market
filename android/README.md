@@ -36,7 +36,7 @@ node tools/build-site.mjs <目录>                                         # 只
 node tools/dev.mjs --site <目录>/site --api <服务器> --port 8781          # 电脑上打开 /__phone 看样机
 node tools/tidy.mjs --site <目录>/site --bin <服务器程序> [--lang ar] [--dark]   # 版面巡查：六种语言、两种宽度
 node tools/device.mjs --serial emulator-5580 --bin <服务器程序>             # 整机验收：真的触摸，Eravon 与钱包用 stand-ins/ 里的替身
-node tools/device.mjs … --update <新一版的调试包>                          # 真的更新一次本应用；新包用 gradle assembleDebug -Pcode=2 -Pname=0.1.1 编
+node tools/device.mjs … --update <新一版的调试包>                          # 真的更新一次本应用；新包用 gradle assembleDebug -PappCode=2 -PappName=0.1.1 编
 ```
 
 ## 与网站约好的几处

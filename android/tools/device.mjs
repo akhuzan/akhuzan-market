@@ -47,7 +47,7 @@ const crawl = async tabs => { let n = 0; const wrong = [], pg = x => { const u =
   ok(!wrong.length, `点了 ${n} 个` + (wrong.length ? '：' + wrong.join('；') : '')); };
 /* 系统界面上按文字或编号找一处点 */
 const sys = (what, re) => until(what, () => { const x = adb('shell', 'uiautomator dump /sdcard/u.xml >/dev/null; cat /sdcard/u.xml'), n = (x.match(/<node [^>]*>/g) || []).find(n => re.test(n)), m = n && /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(n); if (!m) return null; adb('shell', 'input', 'tap', String((+m[1] + +m[3]) >> 1), String((+m[2] + +m[4]) >> 1)); return true; }, 25);
-/* 本应用更新自己；--update <新一版的调试包> 只走这一段。新包先编好：gradle assembleDebug -Pcode=2 -Pname=0.1.1，另存一份，再编回原来的 */
+/* 本应用更新自己；--update <新一版的调试包> 只走这一段。新包先编好：gradle assembleDebug -PappCode=2 -PappName=0.1.1，另存一份，再编回原来的 */
 const renewApp = async next => {
   console.log('· 更新本应用：服务器放上新版，在「帮助与关于」里装上，登录还在'); const code = () => +/versionCode=(\d+)/.exec(adb('shell', 'dumpsys', 'package', PKG))[1], P = 'about.html', say = () => ev(P, `document.querySelector('.instate')?.innerText || ''`), label = () => ev(P, `document.querySelector('#app-go')?.textContent || ''`);
   adb('shell', 'appops', 'set', PKG, 'REQUEST_INSTALL_PACKAGES', 'default'); await sleep(1500); adb('shell', 'am', 'force-stop', PKG); await open('agents.html'); const was = code(), r = JSON.parse(env.cli('app', 'publish', next, '--code', String(was + 1), '--name', '0.1.1')); ok(r.code === was + 1, '服务器收下新版');
