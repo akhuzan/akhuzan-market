@@ -754,11 +754,18 @@ pub async fn reply(
         return Err("ai-day");
     }
     let mut rx = begin(app, ai, system, turns, Some((chat, lang)), kit).await.map_err(|_| "ai-fail")?;
-    let (mut said, mut shows, mut end) = (String::new(), Vec::new(), "error");
+    let (mut said, mut shows, mut end) = (String::new(), Vec::<(Value, bool)>::new(), "error");
     while let Some(p) = rx.recv().await {
         match p {
             Piece::Text(t) => said.push_str(&t),
-            Piece::Orders(l, ask) => shows.extend(l.into_iter().map(|x| (x, ask))),
+            // Two tools may leave the same thing to show: once is enough.
+            Piece::Orders(l, ask) => {
+                for x in l {
+                    if !shows.iter().any(|(y, _)| *y == x) {
+                        shows.push((x, ask));
+                    }
+                }
+            }
             Piece::Again => said.clear(),
             Piece::End(how) => end = how,
         }
