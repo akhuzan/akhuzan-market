@@ -65,10 +65,10 @@ try {
   step('买家：浏览器重算哈希，一致才给付款键；下载的原件同一个哈希');
   await B.go('/messages.html#c=' + conv, `!!document.querySelector('.quote .pvsum code')`); await B.has('.quote', '降噪耳机 黑色 256GB'); await B.has('.quote', '商品说明摘要');
   ok((await B.ev(`document.querySelector('.quote .pvsum code').textContent`)) === q.goodsSha, '卡上的就是链上的哈希'); await B.until('付款键', `!!document.querySelector('.quote [data-check]')`);
-  const noteSha = await B.ev(`document.querySelectorAll('.quote .pvsum code')[1].textContent`), onchain = (await B.api('GET', '/quotes?ref=' + ref)).body.quotes[0].delivery; ok(noteSha === sha(onchain), '交付说明的哈希也对得上');
+  const onchain = (await B.api('GET', '/quotes?ref=' + ref)).body.quotes[0].delivery;
   await B.ev(`(() => { const make = URL.createObjectURL.bind(URL); window.__txt = []; URL.createObjectURL = b => { if (b.type.startsWith('text/plain')) window.__txt.push(b); return make(b); }; document.querySelector('.quote [data-save]').click(); })()`);
   ok(sha(await B.ev(`window.__txt[0].text()`)) === q.goodsSha, '下载的原件与链上同一个哈希'); await both(B, 'p5-quote');
-  await B.click('.quote [data-check]'); await B.has('.sheet', '付款前核对摘要'); ok((await B.ev(`[...document.querySelectorAll('.sheet .pvsum code')].map(c => c.textContent).join()`)) === q.goodsSha + ',' + sha(onchain), '付款前的窗口列着两个摘要'); ok(await B.ev(`!!document.querySelector('.sheet a.btn.primary[href^="eravon:"]')`), '付款键在窗口里'); await both(B, 'p5-check'); await B.click('.sheet .x'); await B.until('窗口收起', `!document.querySelector('.mask')`); await B.click('.quote [data-read]'); await B.has('.sheet', '未拆封'); await B.shot('p6-original'); await B.click('.sheet .x');
+  await B.click('.quote [data-check]'); await B.has('.sheet', '付款前核对'); ok((await B.ev(`document.querySelector('.sheet .pvsum code').textContent`)) === q.goodsSha && (await B.ev(`document.querySelector('.sheet .pvnotebox p').textContent`)) === onchain, '付款前的窗口列着商品说明的摘要与交付说明的全文'); ok(await B.ev(`!!document.querySelector('.sheet a.btn.primary[href^="eravon:"]')`), '付款键在窗口里'); await both(B, 'p5-check'); await B.click('.sheet .x'); await B.until('窗口收起', `!document.querySelector('.mask')`); await B.click('.quote [data-read]'); await B.has('.sheet', '未拆封'); await B.shot('p6-original'); await B.click('.sheet .x');
 
   step('旁人：看不到买了什么');
   const at = env.chain.open(q); await sleep(4500);

@@ -2224,3 +2224,5 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 .jdsame{display:flex;align-items:center;gap:7px}.jdsame.ok{color:var(--accent-ink)}.jdsame.bad{color:var(--red)}
 .info>.pvopt{margin-top:14px}
 .jdlist{max-width:860px}
+.pvnotebox{padding:16px 20px;border-radius:var(--r-s);background:var(--bg2)}
+.pvcheck .pvnotebox p{margin-top:6px;font-size:13.5px;line-height:1.7;white-space:pre-wrap;color:var(--ink2)}

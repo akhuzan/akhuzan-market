@@ -965,7 +965,7 @@
       const ag = q.agreed, over = ag && !ag.expired ? A.bu.cents(q.price) - A.bu.cents(ag.price) : 0;
       const dep = A.CAT.sample || !q.payLink ? true : A.depositFor(q.chain, q.amount, q.fund);
       const why = q.order || q.paid ? null : A.locked() ? S.locked : q.payLink ? (dep === true || mineAs !== 'buyer' ? null : dep === false ? S.depNoQuote : S.depChecking) : q.stopped ? G.quoteStopped : q.review.result === 'invalid' ? G.quoteBad : G.quoteOff;
-      const buy = () => A.openPrompt('buy', { physical: !q.digital, id: q.item, link: q.payLink, price: q.price, chainId: q.chain, chainName: netName(q.chain), guild: EN ? A.CAT.guild.nameEn : A.CAT.guild.name, sums: q.hidden ? { goods: q.sum, note: q.noteSum } : null }, { title: S.payTitle, refund: true });
+      const buy = () => A.openPrompt('buy', { physical: !q.digital, id: q.item, link: q.payLink, price: q.price, chainId: q.chain, chainName: netName(q.chain), guild: EN ? A.CAT.guild.nameEn : A.CAT.guild.name, sums: q.hidden ? { goods: q.sum, note: q.delivery } : null }, { title: S.payTitle, refund: true });
       /* 隐私报价：浏览器重算的哈希与链上的对不上，就不给付款键 */
       const asked = (refsOf().find(m => m.request.ref === q.quote) || { request: {} }).request.private;
       const payKey = () => isIOS ? el('button', { type: 'button', class: 'btn primary', onclick: buy }, S.pay)

@@ -380,7 +380,7 @@ back:<回跳地址原文字节的 SHA-256，小写十六进制>
 
 原件是 `名称 + 两个换行 + 说明` 的 UTF-8 字节，与 Eravon 计算 `goodsHash` 所用的相同。代购的上架页在给出商品包之前先交上原件：`POST /api/me/originals` `{goods: [原件…]}`，交回 `{sha256: […]}`。服务器核对：标记块有效，写的账号是交的人，`quote` 指的请求发给了这位代购并且要了 `goods`。原件加密存放，钥匙由服务器的密钥导出，服务器可以解开。`GET /api/me/originals` 交回账号作为买家或代购的各份原件。
 
-`GET /api/quotes` 与 `GET /api/postings` 带登录身份时，隐私报价只给这两方，带 `original`、`goodsSha` 与各项内容；别人问到的答复里没有它。公开的答复（`/api/orders`、`/api/seller/<钥>/listings`、`rulings.json`）里它写作 `hidden: true`，商品、来源、账号与编号都空着。买家的网页自己计算原件与交付说明的哈希：与链上的 `goodsSha` 不同时不给付款键；付款前列出两个摘要，供买家与 Eravon 显示的对照。商品包导入后改动过的，哈希与任何原件都对不上，买家看不到，代购的发布核对会写明。
+`GET /api/quotes` 与 `GET /api/postings` 带登录身份时，隐私报价只给这两方，带 `original`、`goodsSha` 与各项内容；别人问到的答复里没有它。公开的答复（`/api/orders`、`/api/seller/<钥>/listings`、`rulings.json`）里它写作 `hidden: true`，商品、来源、账号与编号都空着。买家的网页自己计算原件的哈希：与链上的 `goodsSha` 不同时不给付款键；付款前列出它与交付说明的全文，供买家与 Eravon 显示的对照（交付说明全文在链上，Eravon 显示的就是全文）。商品包导入后改动过的，哈希与任何原件都对不上，买家看不到，代购的发布核对会写明。
 
 **判决书只公布哈希摘要**（`ruling`）。标记块的 `ruling digest` 表示双方在条款里已同意；`ruling ask` 表示卖家同意由买家决定，买家在裁决前用 `PUT /api/digest/<链号>/<订单>` 提出、`DELETE` 撤回，账号须已证明这张订单的买家地址是自己的（第七节的同一条规矩）。公开条款里各有一行。订单的 `digest` 是 `digest`、`ask` 或 `null`，`digestAsked` 是买家是否提出。隐私报价的条款本身就写明 `digest`。
 
