@@ -18,7 +18,9 @@ for (const src of [words, appWords.APPTEXT]) { const flat = (o, at = '') => Obje
 writeFileSync(join(out, 'words.json'), JSON.stringify(words));
 
 /* 脚本：网站各份照原来的次序，前后与中间插上应用的三份 */
-const js = f => `/* ${f} */\n` + read(join(web, f)).replace(/\r/g, '') + '\n;\n', own = f => `/* app/${f} */\n` + read(join(app, f)).replace('__WORDMARK__', () => read(join(app, 'wordmark.svg')).trim()) + '\n;\n';
+/* 应用里几屏同时留着，网站是一次一页：客服小窗每次打开时，对话从存着的那一份读起 */
+const HELP = s => must(must(must(must(s, /(const keep = \(\) => \{[^\n]*\n)/, "$1  const reread = () => { try { const k = JSON.parse(box_().getItem(KEY)); if (k) { st.turns = Array.isArray(k.turns) ? k.turns : []; st.chat = k.chat || null; } } catch (e) { } };\n", '客服对话的存法'), /function show\(v\) \{\n    leave\(\);/, 'function show(v) {\n    leave(); reread();', '客服小窗的打开'), /(function toggle\([^)]*\) \{\n    )st\.open = on;/, '$1reread(); st.open = on;', '客服小窗的开合'), /last: \(\) => \(/, 'last: () => (reread(), ', '客服对话的末一句');
+const js = f => `/* ${f} */\n` + (f === 'help.js' ? HELP : s => s)(read(join(web, f)).replace(/\r/g, '')) + '\n;\n', own = f => `/* app/${f} */\n` + read(join(app, f)).replace('__WORDMARK__', () => read(join(app, 'wordmark.svg')).trim()) + '\n;\n';
 const order = ['keys.js', 'verify.js', 'vendor/qrcode.js', 'qr.js', '|lang', '|pre', 'base.js', 'places.js', 'translate.js', 'worldmap.js', '|mid', 'private.js', 'pages.js', 'buying.js', 'goods.js', 'pages2.js', 'help.js', '|post'];
 /* 网站添了脚本或换了次序，这里没跟上就停下来 */
 const listed = [...read(join(web, 'index.html')).matchAll(/<script src="([^"]*)"><\/script>/g)].map(m => m[1]).filter(f => f !== 'prompts.js').join(' '), packed = order.filter(f => f[0] !== '|').join(' '); if (listed !== packed) throw new Error(`脚本与网站不一致\n网站：${listed}\n应用：${packed}`);

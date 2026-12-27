@@ -6,7 +6,7 @@ html.app{--hh:54px;--sat:0px;--sab:0px;--pad:20px;--r:16px;--r-card:18px;scroll-
 .app body{padding-bottom:calc(28px + var(--sab));font-size:15.5px;line-height:1.62;overscroll-behavior-y:none;-webkit-user-select:none;user-select:none}
 .app :is(input,textarea,pre,code,.mono,.msg .b,p,h1,h3,.crow .v){-webkit-user-select:text;user-select:text}
 .app main.wrap,.app main.wrap.col,.app main.wrap.pair,.app main.wrap.list{padding:6px var(--pad) 0;margin:0;max-width:none;width:100%}
-.app .totop,.app .langsw{display:none}
+.app .langsw{display:none}
 /* 一点就有反应：按下去略沉、略暗，抬手弹回 */
 .app :is(.btn,.card,.ag,.agcard,.cat,.ptile,.opt,.akey,.row[href],a.oshort,.crow2,.subtile,.hit,.filerow,.rolecard,.oitem[href],.chip,.pmore,.seg button,.linkbtn,.gkind,.shoprow){transition:transform .16s cubic-bezier(.2,.8,.2,1),background-color .16s,opacity .16s}
 .app :is(.btn,.chip,.akey,.pmore,.seg button):active{transform:scale(.955)}
@@ -107,7 +107,6 @@ html.app{--hh:54px;--sat:0px;--sab:0px;--pad:20px;--r:16px;--r-card:18px;scroll-
 .app .dg :is(.dgmain,.dgtop){display:block;padding:0;margin:0;background:none;border:0;border-radius:0}
 .app .dg h1{display:block;font-size:26px;line-height:1.32;margin:0 0 10px;letter-spacing:-.01em}
 .app .dg .dgtop p{font-size:15px;color:var(--ink2);margin:0 0 18px;line-height:1.65}
-.app .dg .plats{display:none}
 .app .paste .pin{flex-direction:column;gap:12px;align-items:stretch}
 .app .paste .pinw input,.app .paste .pin>input{height:54px;border-radius:16px;background:var(--bg);font-size:16px;padding-inline-start:18px}
 .app .paste .pin .btn{height:54px;border-radius:16px;font-size:17px;font-weight:650;justify-content:center}
@@ -117,7 +116,6 @@ html.app{--hh:54px;--sat:0px;--sab:0px;--pad:20px;--r:16px;--r-card:18px;scroll-
 .app :is(.whereto h3,.sech h2){font-size:19px;font-weight:650;margin:0 0 14px;line-height:1.35}
 .app .sech{margin:0 0 14px;align-items:baseline}.app .sech h2{margin:0}
 .app .pgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.app .whereto .pgrid>:nth-child(n+7){display:none}
 .app .ptile{min-height:72px;padding:12px 14px;border:0;background:var(--bg2);border-radius:16px;gap:12px}
 .app .ptile b{font-size:15.5px;font-weight:600}.app .ptile small{font-size:13px}
 .app .ptile.on{background:var(--accent)}
@@ -132,7 +130,6 @@ html.app{--hh:54px;--sat:0px;--sab:0px;--pad:20px;--r:16px;--r-card:18px;scroll-
 .app .cats{display:block;margin:0 0 20px}
 .app .cats .cat{display:grid;place-items:center;min-height:46px;padding:0 6px;border:0;border-radius:14px;background:var(--bg2);font-size:14.5px;text-align:center}
 .app .cats .cat.all{margin-top:10px;color:var(--accent-ink);font-weight:600}
-.app .feedhead .tools{display:none}
 .app .previewnote{border-radius:16px;padding:16px 18px;gap:12px;font-size:15px;line-height:1.55}
 .app main>.previewnote:last-child{margin:26px 0 6px}
 .app .feed{gap:14px}
@@ -145,7 +142,6 @@ html.app{--hh:54px;--sat:0px;--sab:0px;--pad:20px;--r:16px;--r-card:18px;scroll-
 /* ---------- 订单 ---------- */
 .addrfold .addrbar{display:none}
 .app .addrbar{padding:18px;border-radius:var(--r-card);background:var(--bg2);margin-bottom:20px}
-.app .oside{display:none}
 .app .opage .subnav.static .in{display:flex;flex-wrap:wrap;gap:10px;overflow:visible;border:0;padding:0}
 .app .subnav.static{margin-inline:0;padding-inline:0}
 .app .opage .subnav.static{border:0;margin:0 0 18px;position:static;background:none}
@@ -166,7 +162,6 @@ html.app{--hh:54px;--sat:0px;--sab:0px;--pad:20px;--r:16px;--r-card:18px;scroll-
 .fold>:not(.fh){display:none!important}
 .app #sagent section.sec{margin:14px 0 0;padding:0;border:0}
 .app #sagent section.sec:not(.fold)>:not(.fh){margin-top:18px}
-.app #sagent .guide.side{display:none}
 
 /* ---------- 上架分步 ---------- */
 .app .steps{display:none}
@@ -309,19 +304,23 @@ html.app main.wrap>*,html.app.ready main.wrap>:not(.buybar){animation:none}
 .app .gline .pick{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.app .gline .picker{flex:1;min-width:0;max-width:none;width:100%}
 .app .cfee{flex-wrap:wrap}
 
-/* ---------- 客服：不放悬在页面上的圆键，从「联系客服」点开，对话占满一屏 ---------- */
-.app :is(.hpkey,#hp-wide){display:none}
-.app .hppanel{inset:0;width:auto;height:auto;padding:var(--sat) 0 var(--sab);border:0;border-radius:0;box-shadow:none;background:var(--bg);z-index:60}
-.app .hppanel>header{min-height:54px;padding-inline:8px}
-.app .hppanel>header b{font-size:17px}
-.app .hppanel>header .hpback{margin:0}
-.app .hppanel .iconbtn{width:44px;height:44px;color:var(--ink)}
-.app .hppanel .iconbtn svg{width:22px;height:22px}
-.app .hppanel:not([data-view=pick]) .hpx{display:none}
+/* ---------- 客服悬浮窗：与网站手机版相同，只把离底的距离换成应用自己的。页签页的网页止于底栏上沿 ---------- */
+html.app{--fab:16px}
+html.app:has(body.has-buybar,.wfoot,.sendline){--fab:92px}
+.app .hpkey{bottom:calc(var(--fab) + var(--sab))}
+/* 滚到底时，圆键不压着最后一行 */
+html.app:not(.conv) body.has-help:not([data-page=messages],[data-page=hello]){padding-bottom:calc(var(--fab) + 62px + var(--sab))}
+.app body[data-page=hello] .hpkey{display:none}
+.app .totop,.app .has-help .totop,.app body.has-buybar.has-help .totop{bottom:calc(var(--fab) + 56px + var(--sab));inset-inline-end:17px}
+.app .hppanel,.app body.has-buybar .hppanel{inset-inline:10px;bottom:calc(var(--fab) + var(--sab));height:min(580px,calc(100dvh - var(--sat) - var(--sab) - var(--fab) - 66px))}
+.app .hppanel[data-view=pick]{height:auto}
+.app .hppanel .iconbtn{width:42px;height:42px}
 .app .hppanel .msg .b{font-size:15px}
 .app .hppanel .composer .btn{width:48px;padding:0}
 .app .hppanel>.linkbtn{min-height:44px;padding-inline:16px}
-.app .hppanel .log{-webkit-user-select:text;user-select:text}
+.app .hppanel .log{-webkit-user-select:text;user-select:text;overscroll-behavior:contain}
+/* 键盘出来：圆键让开，小窗用满剩下的高度 */
+@media (max-height:560px){.app :is(.hpkey,.totop){display:none}.app .hppanel:not([data-view=pick]){bottom:8px;height:calc(100dvh - var(--sat) - 16px)}}
 
 /* 后台的一条会话占满一屏 */
 .app .msgs.dk.open{padding:var(--sat) 0 var(--sab)}
@@ -334,3 +333,9 @@ html.app main.wrap>*,html.app.ready main.wrap>:not(.buybar){animation:none}
 .app .rawdoc .rawtext{max-height:none}
 .app .jd>header{flex-wrap:wrap;gap:4px 12px}
 .app .jd>header .what{order:-1;flex:1 0 100%}
+/* 选国家的键随字长短，靠行尾，不拉满一行 */
+.app :is(.whereline,.askhead){display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px}
+.app :is(.whereline,.askhead) .pbox{flex:0 1 auto;min-width:0;max-width:100%}
+.app :is(.whereline,.askhead) .pbtn{flex:0 1 auto;height:44px;padding-inline:14px;gap:8px}
+.app :is(.whereline,.askhead) .pbtn .ic{margin-inline-start:2px}
+.app :is(.whereline,.askhead) .pbox:has(.px:not([hidden])) .pbtn{padding-inline-end:46px}

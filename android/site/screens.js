@@ -22,7 +22,6 @@
     /* 中文标题在逗号处断行，不把一个词劈开 */
     const h = $('#dg h1'); if (h && LANG === 'zh' && h.textContent.includes('，')) { const [a, b] = h.textContent.split('，'); h.replaceChildren(a + '，', el('br'), b); }
     $('#dg').after(w); homeAt(w); if (how) { const s = el('section', { class: 'howsec' }, el('div', { class: 'sech' }, el('h2', {}, T.howT)), how); $('#agentsec').after(s); }
-    const n = $('#promonote'); if (n) main.append(n);
   });
 
   /* ---------- 订单：买家地址平时不用改，收在右上角 ---------- */

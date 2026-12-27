@@ -94,11 +94,12 @@
     new MutationObserver(() => setTimeout(held, 0)).observe(m, { attributes: true, attributeFilter: ['class'] });
   }
 
-  /* 客服对话占满一屏：左上角的返回与返回键都是回到「联系客服」那一页 */
-  if (PAGE === 'support') {
-    document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.hpback') && talk()) { e.preventDefault(); e.stopPropagation(); endTalk(); } }, true);
-    const seen = new MutationObserver(() => { const p = $('.hppanel'); if (!p) return; seen.disconnect(); new MutationObserver(held).observe(p, { attributes: true, attributeFilter: ['class'] }); }); seen.observe(document.body, { childList: true });
-  }
+  /* 客服小窗开着时，返回键先收小窗。应用里几屏同时留着：在另一屏接着聊过的，回到这一屏时重画 */
+  { const seen = new MutationObserver(() => { const p = $('.hppanel'); if (!p) return; seen.disconnect(); new MutationObserver(held).observe(p, { attributes: true, attributeFilter: ['class'] }); }); seen.observe(document.body, { childList: true });
+    const kept = () => localStorage.getItem('am.help'); let was = kept();
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { was = kept(); return; } const p = $('.hppanel.on'); if (p && was !== kept()) A.help.open(p.dataset.view); was = kept(); });
+    /* 「在消息页打开」是另开一屏，这一屏的小窗收起 */
+    document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.hppanel #hp-wide')) setTimeout(() => { if ($('.hppanel.on')) endTalk(); }, 0); }); }
 
   /* 客服后台：一条会话也占满一屏，进出都在这一页里 */
   if (PAGE === 'desk') { document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('.msgs.dk a[href^="#"]'); if (a) { e.preventDefault(); e.stopPropagation(); location.hash = a.getAttribute('href'); } }, true); watch(main, held); }
@@ -129,7 +130,7 @@
   if (tab || ['list', 'shop', 'agent', 'item', 'parcels', 'rulings', 'data', 'fees'].includes(PAGE)) {
     const p = el('div', { class: 'pull', 'aria-hidden': 'true' }, icon('refresh', 20)); bar.after(p);
     let y0 = null, x0 = 0, d = 0, live = false;
-    addEventListener('touchstart', e => { y0 = scrollY <= 0 && !$('.mask') && e.touches.length === 1 && !e.target.closest('.wmap,.hscroll,.log') ? e.touches[0].clientY : null; x0 = e.touches[0].clientX; d = 0; live = false; }, { passive: true });
+    addEventListener('touchstart', e => { y0 = scrollY <= 0 && !$('.mask') && e.touches.length === 1 && !e.target.closest('.wmap,.hscroll,.log,.hppanel') ? e.touches[0].clientY : null; x0 = e.touches[0].clientX; d = 0; live = false; }, { passive: true });
     addEventListener('touchmove', e => { if (y0 == null) return; const dy = e.touches[0].clientY - y0, dx = e.touches[0].clientX - x0; if (!live) { if (dy < 8) { if (dy < -4) y0 = null; return; } if (Math.abs(dx) > dy) { y0 = null; return; } live = true; p.classList.add('live'); } const was = d; d = Math.min(92, dy * .42); p.style.transform = `translate(-50%, ${d}px) rotate(${d * 3.4}deg)`; p.style.opacity = Math.min(1, d / 46); if (was < 58 !== d < 58 && d >= 58) N.tick(); }, { passive: true });
     const end = () => { if (y0 == null) return; y0 = null; p.classList.remove('live'); if (d >= 58) { p.classList.add('go'); p.style.transform = 'translate(-50%, 58px)'; setTimeout(refresh, 160); } else { p.style.transform = ''; p.style.opacity = 0; } };
     addEventListener('touchend', end); addEventListener('touchcancel', end);
