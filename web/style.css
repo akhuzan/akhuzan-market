@@ -2136,9 +2136,8 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 .hpbody{flex:1;overflow:auto;padding:18px;display:flex;flex-direction:column;gap:10px}
 .hphi{margin:2px 0 4px;color:var(--ink2);font-size:14px}
 .hpway{display:flex;align-items:center;gap:13px;width:100%;padding:15px 14px;border:1px solid var(--line);border-radius:16px;background:var(--bg);text-align:start;color:var(--ink);transition:background .15s,border-color .15s}
-.hpway:hover{background:var(--accent-soft);border-color:var(--accent)}
+.hpway:hover{background:var(--bg2);border-color:var(--accent-line)}
 .hpway .hpic{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent-ink)}
-.hpway:hover .hpic{background:var(--accent)}
 .hpway .hpic svg{width:21px;height:21px}
 .hpway .m{flex:1;min-width:0;display:grid;gap:2px}
 .hpway b{font-size:15px;font-weight:600}
