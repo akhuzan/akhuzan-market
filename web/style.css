@@ -53,6 +53,13 @@ main.col.pair{--col:1120px}
 main.wrap{min-height:60vh}
 
 /* 样张提示 */
+.appbar{display:flex;align-items:center;gap:11px;padding-block:9px;padding-inline:14px 6px;background:var(--accent-soft);color:var(--ink)}
+.appbar img{flex:none;border-radius:9px}
+.appbar .m{flex:1;min-width:0;display:grid;gap:1px}
+.appbar b{font-size:14px;font-weight:600;line-height:1.35}
+.appbar small{font-size:12px;line-height:1.4;color:var(--ink2)}
+.appbar .btn,.appbar .iconbtn{flex:none}
+.appbar .iconbtn{width:40px;height:40px;background:none;border:0;color:var(--ink3)}
 .sample{background:var(--bg2);color:var(--ink2);font-size:12px;text-align:center;padding:5px 12px;border-bottom:1px solid var(--line)}
 
 /* ---------- 顶栏 ---------- */

@@ -6,6 +6,7 @@
 // 首页选国家 → 没有代购时登记等候 → 代购加上这个国家，等的人清掉 → 只列能寄到的代购，写每千克运费与时效
 // 没有链接的请求（文字或图片）→ 到手总价 → 代购填上找到的来源链接报价 → 买家付款
 // 安卓：没装 Eravon 时点付款出安装说明，装好回来同一枚键接着付；六种语言各页打得开、排得对
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { start, REPO, SELLER } from './buying-env.mjs';
 import { browser, step, ok } from './ui-tab.mjs';
@@ -107,6 +108,16 @@ try {
     await B.has('.appsheet', '安装 Eravon'.slice(0, 2), 6); ok((await B.ev(`document.querySelector('.appsheet [data-pc]').href`)).endsWith(f), f); ok(await B.ev(`!!document.querySelector('.appsheet .evq') && document.getElementById('app-go').getAttribute('href').startsWith('eravon://')`), '能看 Eravon 是什么，装好回来接着付');
   }
   await B.shot('w4-pc'); await B.click('.sheet .x');
+
+  step('安卓：顶上一条应用下载；关了不再出现，页脚还能下；电脑与应用里没有');
+  { const wait = ms => new Promise(r => setTimeout(r, ms)), apk = join(env.dir, 'x.apk'); writeFileSync(apk, Buffer.concat([Buffer.from('PK\x03\x04'), Buffer.alloc(2900000), Buffer.from('APK Sig Block 42')]));
+    const C = await tab(); await C.go('/'); ok(!(await C.ev(`fetch('/app/latest.json').then(r => r.ok)`)), '还没发布'); env.cli('app', 'publish', apk, '--code', '1', '--name', '0.1.0');
+    await C.go('/'); await wait(600); ok(!(await C.ev(`!!document.querySelector('.appbar')`)), '电脑上没有');
+    const droid = x => C.cdp('Emulation.setUserAgentOverride', { userAgent: 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36', userAgentMetadata: { platform: 'Android', platformVersion: x, architecture: '', model: '', mobile: true, brands: [{ brand: 'Chromium', version: '140' }], fullVersionList: [] } });
+    await droid('10.0.0'); await C.go('/'); await wait(600); ok(!(await C.ev(`!!document.querySelector('.appbar')`)), '安卓 10 装不上，不提'); await droid('14.0.0');
+    for (const l of ['', '/en', '/es', '/ar', '/fr', '/id']) { await C.go(l + '/', `!!document.querySelector('.appbar')`); await C.shot('ab' + l.replace('/', '-'), 375, 760); ok(await C.ev(`(() => { const b = document.querySelector('.appbar').getBoundingClientRect(), h = document.querySelector('.top').getBoundingClientRect(); return b.top === 0 && Math.abs(h.top - b.bottom) < 1 && b.height < 90 && document.querySelector('.appbar .btn').href.endsWith('/app/akhuzan-market-0.1.0.apk') && !!document.querySelector('.foot [data-app]'); })()`), (l || '/zh') + ' 在最顶上'); }
+    await C.go('/'); await C.click('.appbar .iconbtn'); await C.go('/start.html'); await wait(600); ok(await C.ev(`!document.querySelector('.appbar') && !!document.querySelector('.foot [data-app]')`), '关了，换一页也没有，页脚还能下'); await C.shot('ab-foot', 375, 760);
+    await C.ev(`localStorage.removeItem('am.appbarOff')`); await C.cdp('Page.addScriptToEvaluateOnNewDocument', { source: 'window.AkhuzanApp = {}' }); await C.go('/start.html'); await wait(600); ok(!(await C.ev(`!!document.querySelector('.appbar, [data-app]')`)), '应用里没有'); ok(!C.errs.length, '没有报错 ' + (C.errs[0] || '')); }
 
   step('安卓：没装 Eravon，点付款出安装说明；装好回来接着付');
   await B.cdp('Emulation.setUserAgentOverride', { userAgent: 'Mozilla/5.0 (Linux; Android 13; Pixel 6) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Mobile Safari/537.36' }); await B.cdp('Emulation.setFocusEmulationEnabled', { enabled: true });

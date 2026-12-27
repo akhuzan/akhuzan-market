@@ -303,6 +303,7 @@
       eDd: '交付期限无效。请填写至少 1 天。', eCd: '确认期限无效。请填写至少 1 天。', eT2: '退款档位不足。请至少设置 2 档。', eT: '退款档位不完整。请为每档填写 0 至 100 的比例与适用情形。', eTdup: '退款比例重复。请为每档设置不同的比例。', eTends: '退款档位须从 0% 起、到 100% 止。请补上这两档。', ePh: '分期信息不完整。请为每期填写名称、金额与期限。',
       of: { btn: '报价', t: '单独报价', opt: '规格', qty: '件数', total: '总价', to: '寄往', days: '交付期限', note: '备注', notePh: '选填', make: '生成商品包', next: '商品包已下载。请在 Eravon 中导入并发布，买家随即可以在会话里付款。', eOpt: '请选择规格', eQty: '件数为 1 至 99 的整数', ePrice: '请填写大于 0 的总价，最多两位小数', eTo: '请选择收货地', net: '网络',
         card: '报价', waitB: '等待卖家发布', waitS: '尚未发布', again: '重新生成', live: '已发布', ref: '报价编号', hint: '总价含运费。一份报价成交一单。' },
+      gapp: { t: '圣山市场应用', os: '安卓 11 或更高版本', dl: '下载', foot: '下载圣山市场应用', go: '正在下载。完成后从通知栏打开；手机询问时，允许本浏览器安装应用。' },
       evq: { t: 'Eravon 是什么？', p: ['Eravon 是一个基于以太坊虚拟机的开源托管交易协议，由圣山契约行会开发，并免费提供给所有人使用。你在 Eravon 使用自己的私钥，安全且隐私地进行买卖交易。', '圣山市场是基于 Eravon 搭建的开源担保交易市场，如果你愿意，你也可以基于 Eravon 开发一座属于自己的市场。'] },
       kinds: { t: '提醒内容', messages: '新消息', trade: '代购请求与报价', orders: '订单进度', due: '期限提醒', watch: '收藏的商品与关注的店铺', dueT: '关闭期限提醒', dueW: '确认收货的期限将到、商品将到期时，不再通知你。过了确认期限，货款会付给卖家。', dueOff: '关闭提醒' },
       rehearsal: '演练站：只用测试网，这里的代币没有价值，数据随时会清空。', copyLink: '复制链接',
@@ -551,6 +552,7 @@
       eDd: 'Invalid delivery window. Please enter at least 1 day.', eCd: 'Invalid confirmation window. Please enter at least 1 day.', eT2: 'Too few refund tiers. Please set at least 2.', eT: 'Incomplete refund tier. Please enter a share from 0 to 100 and when it applies.', eTdup: 'Duplicate refund share. Please use a different share for each tier.', eTends: 'Refund tiers must start at 0% and end at 100%. Please add both.', ePh: 'Incomplete phase. Please enter a name, amount and days for each phase.',
       of: { btn: 'Quote', t: 'Quote for this buyer', opt: 'Variant', qty: 'Quantity', total: 'Total', to: 'Ships to', days: 'Delivery within', note: 'Note', notePh: 'Optional', make: 'Create package', next: 'The package has been downloaded. Import and publish it in Eravon; the buyer can then pay in this conversation.', eOpt: 'Choose a variant', eQty: 'Quantity is a whole number from 1 to 99', ePrice: 'Enter a total above 0 with at most two decimals', eTo: 'Choose where to ship', net: 'Network',
         card: 'Quote', waitB: 'Waiting for the seller to publish', waitS: 'Not published yet', again: 'Create again', live: 'Published', ref: 'Quote number', hint: 'The total includes freight. A quote is for one order.' },
+      gapp: { t: 'Akhuzan Market app', os: 'Android 11+', dl: 'Download', foot: 'Download the market app', go: 'Downloading. Open it from the notification bar; if the phone asks, allow this browser to install apps.' },
       evq: { t: 'What is Eravon?', p: ['Eravon is an open-source escrow trading protocol built on the Ethereum Virtual Machine. It is developed by The Akhuzan Covenant Guild and free for everyone to use. In Eravon you buy and sell with your own private key, safely and privately.', 'Akhuzan Market is an open-source escrow marketplace built on Eravon, and if you wish, you can build a market of your own on Eravon too.'] },
       kinds: { t: 'What to remind me of', messages: 'New messages', trade: 'Buying requests and quotes', orders: 'Order progress', due: 'Deadlines', watch: 'Saved items and followed shops', dueT: 'Switch off deadline reminders', dueW: 'You will no longer hear when the time to confirm receipt, or an item’s listing, is about to end. Once the time to confirm has passed, the payment goes to the seller.', dueOff: 'Switch off' },
       rehearsal: 'Rehearsal site: test networks only. Tokens here are worth nothing and data is cleared at any time.', copyLink: 'Copy link',
@@ -643,9 +645,9 @@
   const icon = (name, size) => el('span', { class: 'ic', 'data-i': name, 'aria-hidden': 'true', html: size ? ICON[name].replace('<svg', `<svg width="${size}" height="${size}"`) : ICON[name] });
   const short = h => h.length > 16 ? h.slice(0, 8) + '…' + h.slice(-6) : h;
   const num = n => Number(n).toLocaleString('en-US', { maximumFractionDigits: 6 });
-  const toast = (msg) => {
+  const toast = (msg, ms = 2400) => {
     let t = $('.toast'); if (!t) { t = el('div', { class: 'toast', role: 'status' }); document.body.append(t); }
-    t.textContent = msg; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 2400);
+    t.textContent = msg; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), ms);
   };
   const store = {
     get(k, d) { try { const v = localStorage.getItem('am.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
@@ -946,6 +948,30 @@
     if (p && p.matches('p')) return p.append(' ', evAsk());
     const s = el('span', { class: 'evdl' }); a.replaceWith(s); s.append(a, evAsk());
   });
+  /* 安卓手机的浏览器里：页面顶上一条应用下载，可以关。安装包与它的版本由服务器给；还没发布时没有这一条。
+     记着上次读到的版本，下一页一打开就画上，不等网络，页面不往下跳 */
+  const appLatest = async () => {
+    if (!isAndroid || window.AkhuzanApp || ['paid', 'proven', 'signin', 'mailoff', 'desk', 'judge'].includes(PAGE)) return;
+    /* 浏览器说得出安卓版本、又低于 11 的，装不上，不提 */
+    const v = navigator.userAgentData && navigator.userAgentData.getHighEntropyValues ? await navigator.userAgentData.getHighEntropyValues(['platformVersion']).then(x => parseInt(x.platformVersion, 10), () => 0) : 0;
+    if (v && v < 11) return;
+    const A_ = S.gapp, drawn = [];
+    const draw = r => {
+      drawn.splice(0).forEach(n => n.remove()); if (!r) return;
+      const key = (cls, words) => el('a', { class: cls, href: r.url, 'data-app': r.name, onclick: () => toast(A_.go, 7000) }, words);
+      if (!store.get('appbarOff', 0)) {
+        const bar = el('aside', { class: 'appbar', 'aria-label': A_.t }, el('img', { src: ROOT + 'icon.svg', alt: '', width: 36, height: 36 }), el('div', { class: 'm' }, el('b', {}, A_.t), el('small', {}, el('bdi', { dir: 'ltr' }, `${num((r.size / 1e6).toFixed(1))} MB`), S.sep, A_.os)), key('btn primary sm', A_.dl),
+          el('button', { type: 'button', class: 'iconbtn', 'aria-label': S.close, title: S.close, html: ICON.x, onclick: () => { store.set('appbarOff', 1); bar.remove(); } }));
+        document.body.prepend(bar); drawn.push(bar);
+      }
+      const at = $('.foot a[href$="/download"]'); if (at) { const a = key('', A_.foot); (at.closest('.evdl') || at).after(a); drawn.push(a); }
+    };
+    const had = store.get('appLatest', null); draw(had);
+    let r; try { const x = await fetch('/app/latest.json', { cache: 'no-cache' }); r = x.ok ? await x.json() : x.status === 404 ? null : undefined; } catch (e) { return; }
+    if (r === undefined || JSON.stringify(r) === JSON.stringify(had)) return;
+    store.set('appLatest', r); draw(r);
+  };
+  appLatest();
   function pasteBox(go, big, label) {
     const G = S.ag, inp = el('input', { class: big ? '' : 'inp', placeholder: G.pastePh, 'aria-label': G.pastePh, spellcheck: 'false', autocomplete: 'off', enterkeyhint: 'go' });
     const err = el('div', { class: 'err' }, G.eLink);

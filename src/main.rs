@@ -1,4 +1,4 @@
-//! Command line: `akhuzan-market [--config PATH] [run|check|version|review …|buyer-review …|agent …|stop …|referrer …|backup …|verify …|chains …|mcp …|rank …]`.
+//! Command line: `akhuzan-market [--config PATH] [run|check|version|review …|buyer-review …|agent …|stop …|referrer …|backup …|verify …|app …|chains …|mcp …|rank …]`.
 
 use anyhow::{bail, Context, Result};
 use std::path::PathBuf;
@@ -8,7 +8,7 @@ use akhuzan_market::config::Config;
 use akhuzan_market::{agents, backup, feedback, mcp, review, verify};
 
 const USAGE: &str =
-    "akhuzan-market [--config PATH] [run|check|version|review …|buyer-review …|agent …|stop …|referrer …|backup …|verify …|chains …|mcp …|rank …]
+    "akhuzan-market [--config PATH] [run|check|version|review …|buyer-review …|agent …|stop …|referrer …|backup …|verify …|app …|chains …|mcp …|rank …]
 
   run           start the server (default)
   check         validate the config, open the database, print what would be served
@@ -21,6 +21,7 @@ const USAGE: &str =
   backup        encrypted backups: now, list, verify <file>, restore <file> --into <dir>
   verify        re-derive a published catalog from the chains: verify --catalog <file or URL> [--images]
   evidence      check a conversation exported for the judge, offline: evidence verify <file> [--signer 0x…]
+  app           the Android app people download: app publish <file.apk> --code <n> --name <x.y.z>, app show
   mail          reach the configured mail service and sign in, sending nothing: mail check
   chains        read every chain once: what the market's steps cost now and the block interval: chains [--json]
   mcp           a read-only MCP server on stdin and stdout for AI agents: mcp --site <base URL> [--rpc <chain id>=<URL>]...
@@ -73,7 +74,8 @@ async fn real_main() -> Result<bool> {
                 return Ok(true);
             }
             "run" | "check" | "version" => cmd = a,
-            "review" | "buyer-review" | "agent" | "stop" | "referrer" | "backup" | "verify" | "evidence" | "mcp" | "notify" | "mail" | "chains" | "rank" => {
+            "review" | "buyer-review" | "agent" | "stop" | "referrer" | "backup" | "verify" | "evidence" | "mcp" | "app" | "notify" | "mail" | "chains"
+            | "rank" => {
                 cmd = a;
                 rest = args.by_ref().collect();
             }
@@ -105,6 +107,7 @@ async fn real_main() -> Result<bool> {
         "stop" => agents::run_stop(&cfg, &rest).map(|_| true),
         "referrer" => akhuzan_market::referrers::run(&cfg, &rest).map(|_| true),
         "notify" => akhuzan_market::notify::run_cli(&cfg, &rest).map(|_| true),
+        "app" => akhuzan_market::phone::run_cli(&cfg, &rest).map(|_| true),
         "mail" => akhuzan_market::mail::run_cli(&cfg, &rest).await.map(|_| true),
         "backup" => backup::run(&cfg, &rest).map(|_| true),
         "evidence" => akhuzan_market::transcript::run(&cfg, &rest),

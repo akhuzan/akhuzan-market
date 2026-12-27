@@ -890,6 +890,10 @@ impl Config {
     pub fn img_dir(&self) -> PathBuf {
         self.data_dir.join("img")
     }
+    /// The market's Android app as people download it (spec §5.6.1).
+    pub fn app_dir(&self) -> PathBuf {
+        self.data_dir.join("app")
+    }
     pub fn public_dir(&self) -> PathBuf {
         self.data_dir.join("public")
     }
