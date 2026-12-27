@@ -104,6 +104,7 @@ const WORDS: &[(&str, Six)] = &[
     ("st-lapsed", ["已结案 · 逾期未判，退 {}%", "Closed · not ruled in time, {}% refunded", "Cerrado · sin decisión a tiempo, reembolso del {} %", "مغلق · لم يصدر حكم في الوقت، استرداد {}%", "Close · sans décision à temps, {} % remboursés", "Selesai · tidak diputus tepat waktu, {}% kembali"]),
     ("request-link", ["商品链接已填好，接着写规格、数量，选代购。", "The link is filled in. Add the variant and quantity, then choose an agent.", "El enlace ya está puesto. Añade variante y cantidad y elige un agente.", "الرابط مكتوب. أضف المواصفة والكمية ثم اختر وكيل الشراء.", "Le lien est rempli. Ajoutez la variante et la quantité, puis choisissez un agent.", "Tautan sudah terisi. Tambahkan varian dan jumlah, lalu pilih agen."]),
     ("request-new", ["写明要买的商品，再选代购。", "Say what you want to buy, then choose an agent.", "Indica qué quieres comprar y elige un agente.", "اكتب ما تريد شراءه ثم اختر وكيل الشراء.", "Indiquez ce que vous voulez acheter, puis choisissez un agent.", "Tulis barang yang ingin dibeli, lalu pilih agen."]),
+    ("want", ["有代购时通知我", "Notify me", "Avísame", "أخبرني", "Me prévenir", "Beri tahu saya"]),
     ("s-handed", ["交付", "Delivered", "Entrega", "التسليم", "Livrée", "Serah"]),
     ("s-paid", ["付款", "Paid", "Pago", "الدفع", "Payée", "Bayar"]),
     ("s-opened", ["开案", "Opened", "Apertura", "الفتح", "Ouverte", "Buka"]),

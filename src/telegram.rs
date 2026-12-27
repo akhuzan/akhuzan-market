@@ -620,7 +620,9 @@ fn agents(app: &App, lang: &str, cc: &str, link: Option<&str>) -> Msg {
     let l = agents_for(app, cc);
     let place = place_name(cc, lang);
     if l.is_empty() {
-        return Msg::of(format!("<b>{}</b>\n{}", esc(&place), w("agents-0", lang))).row(vec![data(w("menu", lang), "m:home")]);
+        return Msg::of(format!("<b>{}</b>\n{}", esc(&place), w("agents-0", lang)))
+            .row(vec![(w("want", lang).to_string(), site(app, lang, &format!("agents.html?to={cc}")))])
+            .row(vec![data(w("menu", lang), "m:home")]);
     }
     let mut text = format!("<b>{}</b>\n{}", esc(&place), wf("agents-n", lang, l.len()));
     let mut m = Msg::default();
@@ -1144,11 +1146,19 @@ pub async fn run_tool(app: &Arc<App>, seat: &Seat, name: &str, input: &Value) ->
                 vec![json!({"show": "agents", "country": cc, "link": link()})],
             )
         }
-        "make_request" => (
-            json!("shown"),
-            false,
-            vec![json!({"show": "request", "country": place("country"), "link": link()})],
-        ),
+        "make_request" => match place("country").filter(|cc| agents_for(app, cc).is_empty()) {
+            // A request goes to agents chosen on its page: with none, it cannot be sent.
+            Some(cc) => (
+                json!("no agent ships there, so a request cannot be sent; shown a key to be told when one does"),
+                false,
+                vec![json!({"show": "agents", "country": cc})],
+            ),
+            None => (
+                json!("shown"),
+                false,
+                vec![json!({"show": "request", "country": place("country"), "link": link()})],
+            ),
+        },
         "my_orders" => match seat.account {
             Some(_) => (json!("shown to the user"), false, vec![json!({"show": "mine"})]),
             None => (
@@ -1302,19 +1312,22 @@ impl Bot {
         };
         match got {
             Ok((said, shows)) => {
-                let mut out = Vec::new();
-                if !said.is_empty() {
-                    let mut m = Msg::of(esc(&said.chars().take(3900).collect::<String>()));
-                    if shows.is_empty() {
-                        m = m.row(vec![(w("human", lang).to_string(), site(app, lang, "support.html")), menu]);
-                    }
-                    out.push(Out::Send(m));
-                }
-                // It may have changed the language: what is shown comes in the new one.
+                // It may have changed the language: keys and what is shown come in the new one.
                 let mut chat = chat.clone();
                 let (a, id) = (app.clone(), chat.id);
                 if let Ok(c) = app.store.read(move |c| load(&a, c, id, lang)).await {
                     chat = c;
+                }
+                let mut out = Vec::new();
+                if !said.is_empty() {
+                    let mut m = Msg::of(esc(&said.chars().take(3900).collect::<String>()));
+                    if shows.is_empty() {
+                        m = m.row(vec![
+                            (w("human", chat.lang).to_string(), site(app, chat.lang, "support.html")),
+                            data(w("menu", chat.lang), "m:home"),
+                        ]);
+                    }
+                    out.push(Out::Send(m));
                 }
                 for (x, ask) in shows {
                     out.extend(shown(app, &chat, &x, ask).await.map(Out::Send));

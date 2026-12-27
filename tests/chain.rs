@@ -6279,7 +6279,11 @@ async fn the_telegram_bot() {
         .write(7, r#"TOOL make_request {"link": "https://item.jd.com/1.html", "country": "德国"}"#, 2)
         .await;
     let url = got[1]["reply_markup"]["inline_keyboard"][0][0]["url"].as_str().unwrap();
-    assert!(url.ends_with("request.html#link=https%3A%2F%2Fitem.jd.com%2F1.html&to=DE"), "{url}");
+    // No agent ships there: no request to send, but a key to be told of one.
+    assert!(url.ends_with("agents.html?to=DE"), "{url}");
+    let got = tg.write(7, r#"TOOL make_request {"link": "https://item.jd.com/1.html"}"#, 2).await;
+    let url = got[1]["reply_markup"]["inline_keyboard"][0][0]["url"].as_str().unwrap();
+    assert!(url.ends_with("request.html#link=https%3A%2F%2Fitem.jd.com%2F1.html"), "{url}");
     let got = tg.write(7, "TOOL my_orders {}", 2).await;
     assert_eq!(words(&got[1]), w("need-link", "zh"));
 
@@ -6301,7 +6305,8 @@ async fn the_telegram_bot() {
     let (_, v) = srv.get_json("/api/me/notify", &seller_token).await;
     assert_eq!(v["off"], json!(["messages", "watch"]));
     // The language, by the AI: what follows is in it.
-    tg.write(7, r#"TOOL set_language {"language": "id"}"#, 1).await;
+    let got = tg.write(7, r#"TOOL set_language {"language": "id"}"#, 1).await;
+    assert!(got[0]["reply_markup"].to_string().contains(w("menu", "id")), "{got:?}");
     let m = tg.write(7, "/menu", 1).await.remove(0);
     assert!(words(&m).contains(w("hello", "id")), "{m}");
 
