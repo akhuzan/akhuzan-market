@@ -178,8 +178,7 @@ pub enum Outcome {
     Sent(String),
     /// Not sent; the reason, for the operator.
     Failed(String),
-    /// Galeed answered that a note already covers this client under this declaration (it adds a root-chain note
-    /// again under each added chain's declaration by itself): nothing to send.
+    /// The note is on this chain already, and Galeed named no transaction for it: nothing to send.
     Covered,
     /// Back in the queue (after the cause of a failure is fixed).
     Retry,

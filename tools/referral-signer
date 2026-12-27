@@ -8,8 +8,15 @@ admin listener, sends each with
 
     galeed referral-client-add --data <guild home> --declaration <id> --client <seller key>
 
-and posts the transaction hash (or the failure) back. The guild's key never leaves this
-computer: Galeed opens it as it always does (the running desktop's credential, or the
+and posts the transaction hash (or the failure) back. It needs Galeed 0.1.5 or later, and the
+guild's share declarations published with it: the ones Galeed 0.1.4 published are no longer
+read. A home with several chains puts one note on every chain the declaration stands on, so
+before sending, and after, the script reads what is on chain with
+
+    galeed referral-list --data <guild home> --declaration <id>
+
+and records a note already there by its own transaction instead of sending it again. The
+guild's key never leaves this computer: Galeed opens it as it always does (the running desktop's credential, or the
 program key in GALEED_DESK_CLI_PASS, which Galeed reads from the environment it inherits).
 This script reads no key, prints no key and sends no key anywhere.
 
@@ -47,8 +54,14 @@ chain first). When a client's note fails, that client's remaining notes on that 
 a failed note stays failed until the operator puts it back in the queue
 (POST /admin/referrals/<id> with {"retry": true}), and lower notes wait behind it.
 
+A note Galeed could not put on one of the chains (`owedOn` in its answer) is recorded as
+failed: send what is missing with `galeed chain-align --data <home> --fix on`, then put the
+note back in the queue. When the notes on chain do not read, nothing is sent for that client
+and its notes stay in the queue for the next round.
+
 Exit status: 0 when every note it tried went on chain (or there was nothing to do), 1 when
-any failed or the server could not be read, 2 on bad arguments.
+any failed, the notes on chain did not read or the server could not be read, 2 on bad
+arguments.
 """
 
 import argparse
@@ -163,6 +176,46 @@ def command(galeed, data, row):
     return [galeed, "referral-client-add", "--data", data, "--declaration", row["declaration"], "--client", row["client"]]
 
 
+def run(cmd):
+    """Run galeed; its exit, and its answer when that is an object."""
+    p = subprocess.run(cmd, capture_output=True, text=True, timeout=GALEED_TIMEOUT)
+    try:
+        v = json.loads(p.stdout) if p.stdout.strip() else None
+    except ValueError:
+        v = None
+    return p, v if isinstance(v, dict) else None
+
+
+def rows_of(v, key):
+    a = v.get(key) if isinstance(v, dict) else None
+    return [x for x in a if isinstance(x, dict)] if isinstance(a, list) else []
+
+
+def on_chain(args, row):
+    """This row's note as the chain has it: None when it is not there, else its transaction
+    ("" when Galeed does not name one). Raises RuntimeError when that did not read."""
+    try:
+        p, v = run([args.galeed, "referral-list", "--data", args.data, "--declaration", row["declaration"]])
+    except (OSError, subprocess.TimeoutExpired) as e:
+        raise RuntimeError("galeed did not run: %s" % e.__class__.__name__) from None
+    if p.returncode != 0 or v is None or v.get("ok") is not True:
+        raise RuntimeError(describe(p))
+    if any(x.get("chain") == row["chain"] for x in rows_of(v, "unreadOn")):
+        raise RuntimeError("chain %d did not read" % row["chain"])
+    found = None
+    for c in rows_of(v, "clients"):
+        if str(c.get("client", "")).lower() != row["client"] or c.get("status") in ("not-standing", "unplaced"):
+            continue
+        for cell in [c] + rows_of(c, "chains"):
+            # A chain the note is not on has a cell too, with nothing in it.
+            if cell.get("chain") != row["chain"] or not cell.get("id"):
+                continue
+            if hex_tx(cell.get("tx")):
+                return cell["tx"].lower()
+            found = ""
+    return found
+
+
 def describe(p):
     """Galeed's answer on failure: its reason, token and detail, never more."""
     try:
@@ -233,33 +286,51 @@ def run_round(server, args):
             if args.dry_run:
                 print(" ".join(cmd))
                 continue
+            name = "note %d: client %s under %s on chain %s" % (row["id"], row["client"], row["declaration"], row["chain"])
             try:
-                p = subprocess.run(cmd, capture_output=True, text=True, timeout=GALEED_TIMEOUT)
-                try:
-                    answer = json.loads(p.stdout) if p.stdout.strip() else None
-                except ValueError:
-                    answer = None
-                tx = find_tx(answer) if p.returncode == 0 and isinstance(answer, dict) and answer.get("ok") is True else None
-                # Galeed refuses with referral-overlap when a note already covers this client under the
-                # declaration (it adds a root-chain note again under each added chain's declaration itself).
-                covered = tx is None and "referral-overlap" in (p.stdout or "")
-                why = None if tx or covered else describe(p)
+                tx = on_chain(args, row)
+            except RuntimeError as e:
+                print("%s: not sent, the notes on chain did not read (%s)" % (name, e), file=sys.stderr)
+                failed += 1
+                break
+            if tx is not None:
+                server.call("POST", "/admin/referrals/%d" % row["id"], {"tx": tx} if tx else {"covered": True})
+                print("%s: on chain already%s" % (name, ", %s" % tx if tx else ""))
+                continue
+            why = None
+            try:
+                p, answer = run(cmd)
+                if p.returncode != 0 or answer is None or answer.get("ok") is not True:
+                    why = describe(p)
+                elif any(x.get("chain") == row["chain"] for x in rows_of(answer, "owedOn")) or row["chain"] in (answer.get("owedOn") or []):
+                    why = "not on chain %d yet: run galeed chain-align --fix on, then put the note back in the queue" % row["chain"]
             except (OSError, subprocess.TimeoutExpired) as e:
-                tx, covered, why = None, False, "galeed did not run: %s" % e.__class__.__name__
-            if tx is None and why is None:
-                server.call("POST", "/admin/referrals/%d" % row["id"], {"covered": True})
-                print("note %d: client %s under %s on chain %s: already covered by an earlier note" % (row["id"], row["client"], row["declaration"], row["chain"]))
-            elif tx:
-                write_journal(args.journal, row, tx)
-                server.call("POST", "/admin/referrals/%d" % row["id"], {"tx": tx})
-                sent += 1
-                print("note %d: client %s under %s on chain %s: %s" % (row["id"], row["client"], row["declaration"], row["chain"], tx))
-            else:
+                why = "galeed did not run: %s" % e.__class__.__name__
+            if why is None and not rows_of(answer, "chains"):
+                # One chain: the transaction in the answer is this note's.
+                tx = find_tx(answer)
+                if tx:
+                    write_journal(args.journal, row, tx)
+            if tx is None:
+                # Several chains (the answer's transaction may be another chain's), or a failure
+                # that may be about another chain: what is on this one decides.
+                try:
+                    tx = on_chain(args, row)
+                    why = why if tx is None else None
+                except RuntimeError:
+                    tx = None
+            if why is not None:
                 server.call("POST", "/admin/referrals/%d" % row["id"], {"error": why})
                 failed += 1
-                print("note %d: client %s under %s on chain %s FAILED: %s" % (row["id"], row["client"], row["declaration"], row["chain"], why), file=sys.stderr)
+                print("%s FAILED: %s" % (name, why), file=sys.stderr)
                 # The rest of this client's notes on this chain wait behind it.
                 break
+            sent += 1
+            if tx:
+                server.call("POST", "/admin/referrals/%d" % row["id"], {"tx": tx})
+                print("%s: %s" % (name, tx))
+            else:
+                print("%s: sent; its transaction does not read yet, the next round records it" % name)
     waiting = sum(1 for r in rows if r["status"] == "failed")
     if not args.dry_run:
         print("sent %d, failed %d; %d note(s) failed earlier wait for the operator" % (sent, failed, waiting))

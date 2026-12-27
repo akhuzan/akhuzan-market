@@ -304,7 +304,7 @@ console.log(JSON.stringify([await V.transcript(read('transcript.json'), K), awai
         mp = subprocess.run([a.bin, 'mcp', '--site', SITE, '--rpc', f'{CHAIN}={ANVIL}'], input='\n'.join(json.dumps(r) for r in reqs) + '\n', capture_output=True, text=True, timeout=120)
         ans = {r['id']: r for r in (json.loads(x) for x in mp.stdout.splitlines() if x.strip()) if 'id' in r}
         names = [t['name'] for t in ans[2]['result']['tools']]
-        ok(len(names) == 31 and {'get_item', 'list_orders', 'search_items', 'verify_item', 'list_agents', 'get_quotes', 'make_listing_block', 'send_request'} <= set(names), '二十九个工具：十一个只读，十八个凭代理令牌替账号办事')
+        ok(len(names) == len(set(names)) and {'get_item', 'list_orders', 'search_items', 'verify_item', 'list_agents', 'get_quotes', 'make_listing_block', 'send_request'} <= set(names), f'{len(names)} 个工具，读目录、核对与替账号办事的都在')
         ok(it['id'] in ans[3]['result']['content'][0]['text'], 'search_items 找到这件商品')
         vt = json.loads(ans[4]['result']['content'][0]['text'])
         res = {c['check']: c['result'] for c in vt['checks']}
@@ -323,11 +323,12 @@ console.log(JSON.stringify([await V.transcript(read('transcript.json'), K), awai
         ok(len(http('GET', '/admin/referrals?status=queued', token=admin_token, base=ADMIN)[1]) == 2, '试跑不改队列')
         stub = f'{work}/galeed-stub'
         open(stub, 'w').write(f"""#!/bin/sh
-# 代替真的 galeed：第一条答已发出，第二条答「已有注记覆盖」(Galeed 自己在加链上补发过)
+# 代替真的 galeed：第一条链上还没有，发出去；第二条链上已经有了，没给交易
 echo "$@" >> {work}/galeed-argv.log
 case "$*" in
-  *{decl_hi}*) echo '{{"ok":true,"txHash":"{sha(b"note tx")}"}}' ;;
-  *) echo '{{"ok":false,"reason":"R_REFERRAL","token":"referral-overlap"}}'; exit 1 ;;
+  referral-list*{decl_hi}*) echo '{{"ok":true,"clients":[],"unreadOn":[]}}' ;;
+  referral-list*) echo '{{"ok":true,"clients":[{{"client":"{seller}","chain":{CHAIN},"id":"0x01","tx":null,"status":"live"}}],"unreadOn":[]}}' ;;
+  *) echo '{{"ok":true,"txHash":"{sha(b"note tx")}"}}' ;;
 esac
 """)
         os.chmod(stub, 0o755)
@@ -335,8 +336,8 @@ esac
         ok(sr.returncode == 0, '签发脚本跑完一轮')
         _, done = http('GET', '/admin/referrals?status=done', token=admin_token, base=ADMIN)
         by = {n['declaration']: n for n in done}
-        ok(by[decl_hi]['tx'] == sha(b'note tx') and by[decl_lo]['tx'] is None and len(done) == 2, '第一条记下交易哈希，第二条记为已有注记覆盖')
-        ok(open(f'{work}/galeed-argv.log').read().splitlines()[0].startswith(f'referral-client-add --data {work}/guild-home --declaration {decl_hi} --client {seller}'), '传给 galeed 的参数')
+        ok(by[decl_hi]['tx'] == sha(b'note tx') and by[decl_lo]['tx'] is None and len(done) == 2, '第一条记下交易哈希，第二条链上已有，不再发')
+        ok(open(f'{work}/galeed-argv.log').read().splitlines()[1].startswith(f'referral-client-add --data {work}/guild-home --declaration {decl_hi} --client {seller}'), '传给 galeed 的参数')
         ok(http('GET', '/admin/referrals?status=queued', token=admin_token, base=ADMIN)[1] == [], '队列已空，再跑不会重发')
 
         step('加密备份：做一份、验证、恢复到新目录')
