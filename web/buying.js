@@ -259,7 +259,7 @@
           el('div', { class: 'form inline' },
             el('div', { class: 'lab' }, el('b', {}, T.item), sumEl), el('div', { class: 'links' }, req.links.map(itemBox)), el('p', { class: 'hint' }, [T.oneOrder, T.priceNote, T.shotNote].join(EN ? ' ' : '')), add,
             weightF,
-            el('label', { for: 'rq-city' }, G.city), city, el('label', { for: 'rq-note' }, G.note), note,
+            el('label', { for: 'rq-city' }, G.city), city, el('p', { class: 'digpay', id: 'rq-addr' }, icon('pin', 15), el('span', {}, G.addrAsk)), el('label', { for: 'rq-note' }, G.note), note,
             el('div', { class: 'lab' }, el('b', {}, A.pv.T.k)), host),
           el('div', {}, el('div', { class: 'sech first' }, el('h2', {}, G.pick), el('span', { class: 'faint' }, plats().map(A.platName).join(S.sep))), pickHost,
             el('div', { class: 'sendline' }, err, el('div', { class: 'acts' }, sendBtn)))));
