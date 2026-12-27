@@ -882,29 +882,91 @@ fn reply(kind: &str, lang: &str) -> &'static str {
         return t;
     }
     match (kind, lang != "zh") {
-        ("linked", false) => "已绑定。圣山市场的通知会发到这里。发送 /stop 解除绑定。",
-        ("linked", true) => "Linked. Akhuzan Market notifications will arrive here. Send /stop to unlink.",
+        ("linked", false) => "已绑定。圣山市场的通知会发到这里。发送 /language 更改语言，发送 /stop 解除绑定。",
+        ("linked", true) => "Linked. Akhuzan Market notifications will arrive here. Send /language to change the language, /stop to unlink.",
         ("stopped", false) => "已解除绑定。",
         ("stopped", true) => "Unlinked.",
+        ("pick", false) => "选择语言：",
+        ("pick", true) => "Choose a language:",
+        ("picked", false) => "语言：中文",
+        ("picked", true) => "Language: English",
+        ("menu-lang", false) => "更改语言",
+        ("menu-lang", true) => "Change the language",
+        ("menu-stop", false) => "解除绑定",
+        ("menu-stop", true) => "Unlink",
         (_, false) => "请从圣山市场「我的 › 通知」里的绑定链接打开本机器人。",
         (_, true) => "Please open this bot from the link under Me › Notifications on Akhuzan Market.",
     }
 }
 
+/// The language keys under the bot's messages, each in its own language, two to a row.
+const LANG_KEYS: [(&str, &str); 6] = [
+    ("zh", "中文"),
+    ("en", "English"),
+    ("es", "Español"),
+    ("ar", "العربية"),
+    ("fr", "Français"),
+    ("id", "Bahasa Indonesia"),
+];
+
+fn lang_keys() -> Value {
+    let rows: Vec<Value> = LANG_KEYS
+        .chunks(2)
+        .map(|r| r.iter().map(|(l, name)| json!({"text": name, "callback_data": format!("lang:{l}")})).collect())
+        .collect();
+    json!({"inline_keyboard": rows})
+}
+
+/// The bot's answer to one update.
+#[derive(Debug, PartialEq)]
+struct Said {
+    chat: i64,
+    text: String,
+    /// With the language keys under it.
+    keys: bool,
+    /// A language key was pressed: the press to acknowledge, the message it was under, the notice.
+    press: Option<(String, i64, &'static str)>,
+}
+
+/// Where a chat stands (`linked` or `how`), and the way to another language.
+fn standing(kind: &str, lang: &str) -> String {
+    format!("{}\n\n{}", reply(kind, lang), reply("pick", lang))
+}
+
 /// Act on one update: `/start <code>` links the chat to the account the code was made for,
-/// `/stop` unlinks it. Returns (chat, what to answer, its language).
-fn act(c: &mut Connection, update: &Value, now: i64) -> Result<Option<(i64, &'static str, &'static str)>> {
-    let m = &update["message"];
-    let (Some(chat), Some(text)) = (m["chat"]["id"].as_i64(), m["text"].as_str()) else {
-        return Ok(None);
-    };
+/// `/stop` unlinks it, a language key sets the language of a linked chat. Whatever else is
+/// written is answered with where the chat stands, and the language keys.
+fn act(c: &mut Connection, update: &Value, now: i64) -> Result<Option<Said>> {
+    let press = &update["callback_query"];
+    let m = if press.is_object() { &press["message"] } else { &update["message"] };
+    let Some(chat) = m["chat"]["id"].as_i64() else { return Ok(None) };
     // Only a private chat with one person can be linked.
     if m["chat"]["type"] != "private" {
         return Ok(None);
     }
-    // Telegram's own language of the sender: `es-419`, `zh-hans`; one the site has, else English.
+    let linked: Option<String> = c.query_row("SELECT lang FROM telegram_links WHERE chat = ?", [chat], |r| r.get(0)).optional()?;
+    let stand = if linked.is_some() { "linked" } else { "how" };
+    if let (Some(id), Some(data), Some(under)) = (press["id"].as_str(), press["data"].as_str(), m["message_id"].as_i64()) {
+        let Some(lang) = data.strip_prefix("lang:").and_then(|l| LANG_KEYS.iter().find(|k| k.0 == l)).map(|k| k.0) else {
+            return Ok(None);
+        };
+        c.execute("UPDATE telegram_links SET lang = ? WHERE chat = ?", params![lang, chat])?;
+        return Ok(Some(Said {
+            chat,
+            text: standing(stand, lang),
+            keys: true,
+            press: Some((id.to_string(), under, reply("picked", lang))),
+        }));
+    }
+    let Some(text) = m["text"].as_str() else { return Ok(None) };
+    // The language chosen for a linked chat; else Telegram's own of the sender (`es-419`,
+    // `zh-hans`), when the site has it; else English.
     let said = m["from"]["language_code"].as_str().unwrap_or("zh");
-    let lang = crate::consts::lang_of(said.split(['-', '_']).next().unwrap_or("en")).unwrap_or("en");
+    let lang = match &linked {
+        Some(l) => kept_lang(l),
+        None => crate::consts::lang_of(said.split(['-', '_']).next().unwrap_or("en")).unwrap_or("en"),
+    };
+    let say = |text: String, keys: bool| Ok(Some(Said { chat, text, keys, press: None }));
     let mut words = text.split_whitespace();
     match words.next() {
         Some("/start") => {
@@ -918,7 +980,7 @@ fn act(c: &mut Connection, update: &Value, now: i64) -> Result<Option<(i64, &'st
                 )
                 .optional()?;
             let Some((account, page_lang)) = found else {
-                return Ok(Some((chat, reply("how", lang), lang)));
+                return say(standing(stand, lang), true);
             };
             tx.execute("DELETE FROM telegram_codes WHERE code = ?", [code])?;
             // One chat for an account, one account for a chat.
@@ -928,14 +990,58 @@ fn act(c: &mut Connection, update: &Value, now: i64) -> Result<Option<(i64, &'st
                 params![account, chat, page_lang, now],
             )?;
             tx.commit()?;
-            let lang = kept_lang(&page_lang);
-            Ok(Some((chat, reply("linked", lang), lang)))
+            say(standing("linked", kept_lang(&page_lang)), true)
         }
         Some("/stop") => {
             c.execute("DELETE FROM telegram_links WHERE chat = ?", [chat])?;
-            Ok(Some((chat, reply("stopped", lang), lang)))
+            say(reply("stopped", lang).to_string(), false)
         }
-        _ => Ok(Some((chat, reply("how", lang), lang))),
+        _ => say(standing(stand, lang), true),
+    }
+}
+
+/// The bot's menu of commands, for each language Telegram may be set to; English for the rest.
+async fn menu(http: &reqwest::Client, t: &crate::config::Telegram) {
+    for l in std::iter::once("").chain(crate::consts::LANGS) {
+        let say = if l.is_empty() { "en" } else { l };
+        let mut body = json!({
+            "scope": {"type": "all_private_chats"},
+            "commands": [
+                {"command": "language", "description": reply("menu-lang", say)},
+                {"command": "stop", "description": reply("menu-stop", say)},
+            ],
+        });
+        if !l.is_empty() {
+            body["language_code"] = json!(l);
+        }
+        if let Err(e) = telegram_call(http, t, "setMyCommands", &body).await {
+            tracing::warn!("telegram setMyCommands: {e}");
+            return;
+        }
+    }
+}
+
+/// Send the bot's answer: a new message, or, for a language key, the message it is under again in
+/// that language.
+async fn say(http: &reqwest::Client, t: &crate::config::Telegram, s: Said) {
+    let mut body = json!({"chat_id": s.chat, "text": s.text});
+    if s.keys {
+        body["reply_markup"] = lang_keys();
+    }
+    let mut method = "sendMessage";
+    if let Some((id, under, notice)) = s.press {
+        body["message_id"] = json!(under);
+        method = "editMessageText";
+        let seen = json!({"callback_query_id": id, "text": notice});
+        if let Err(e) = telegram_call(http, t, "answerCallbackQuery", &seen).await {
+            tracing::warn!("telegram answerCallbackQuery: {e}");
+        }
+    }
+    match telegram_call(http, t, method, &body).await {
+        // The language it is in already was pressed: Telegram refuses an edit that changes nothing.
+        Ok(_) | Err(TelegramError::Refused(400)) if method == "editMessageText" => {}
+        Ok(_) => {}
+        Err(e) => tracing::warn!("telegram {method}: {e}"),
     }
 }
 
@@ -943,13 +1049,14 @@ fn act(c: &mut Connection, update: &Value, now: i64) -> Result<Option<(i64, &'st
 pub async fn telegram_run(app: Arc<App>) {
     let Some(t) = app.cfg.notify.telegram.clone() else { return };
     let Ok(http) = client(40) else { return };
+    menu(&http, &t).await;
     let mut offset: i64 = 0;
     loop {
         let got = telegram_call(
             &http,
             &t,
             "getUpdates",
-            &json!({"timeout": 25, "offset": offset, "allowed_updates": ["message"]}),
+            &json!({"timeout": 25, "offset": offset, "allowed_updates": ["message", "callback_query"]}),
         )
         .await;
         let updates = match got {
@@ -967,11 +1074,7 @@ pub async fn telegram_run(app: Arc<App>) {
             let now = db::now();
             let done = app.store.write(move |c| act(c, &u, now)).await;
             match done {
-                Ok(Some((chat, text, _))) => {
-                    if let Err(e) = telegram_call(&http, &t, "sendMessage", &json!({"chat_id": chat, "text": text})).await {
-                        tracing::warn!("telegram sendMessage: {e}");
-                    }
-                }
+                Ok(Some(s)) => say(&http, &t, s).await,
                 Ok(None) => {}
                 Err(e) => tracing::warn!("telegram: {e:#}"),
             }
@@ -1054,29 +1157,43 @@ mod tests {
         )
         .unwrap();
         let msg =
-            |text: &str, kind: &str| json!({"update_id": 1, "message": {"chat": {"id": 42, "type": kind}, "from": {"language_code": "en"}, "text": text}});
-        assert_eq!(act(&mut c, &msg("/start abc", "group"), 500).unwrap(), None, "not in a group");
-        assert_eq!(act(&mut c, &msg("/start nope", "private"), 500).unwrap().unwrap().1, reply("how", "en"));
-        assert_eq!(
-            act(&mut c, &msg("/start abc", "private"), 1001).unwrap().unwrap().1,
-            reply("how", "en"),
-            "expired"
-        );
-        assert_eq!(
-            act(&mut c, &msg("/start abc", "private"), 500).unwrap(),
-            Some((42, reply("linked", "zh"), "zh"))
-        );
-        assert_eq!(
-            act(&mut c, &msg("/start abc", "private"), 501).unwrap().unwrap().1,
-            reply("how", "en"),
-            "used once"
-        );
-        let chat: i64 = c.query_row("SELECT chat FROM telegram_links WHERE account = '0xa'", [], |r| r.get(0)).unwrap();
-        assert_eq!(chat, 42);
-        assert_eq!(act(&mut c, &msg("hello", "private"), 502).unwrap().unwrap().1, reply("how", "en"));
-        assert_eq!(act(&mut c, &msg("/stop", "private"), 503).unwrap().unwrap().1, reply("stopped", "en"));
+            |text: &str, kind: &str| json!({"update_id": 1, "message": {"chat": {"id": 42, "type": kind}, "from": {"language_code": "es-419"}, "text": text}});
+        let mut told = |u: &Value, now: i64| act(&mut c, u, now).unwrap().map(|s| (s.text, s.keys));
+        let how = |l: &str| Some((standing("how", l), true));
+        assert_eq!(told(&msg("/start abc", "group"), 500), None, "not in a group");
+        assert_eq!(told(&msg("/start nope", "private"), 500), how("es"));
+        assert_eq!(told(&msg("/start abc", "private"), 1001), how("es"), "expired");
+        assert_eq!(told(&msg("/start abc", "private"), 500), Some((standing("linked", "zh"), true)));
+        // Linked: any other word, a used code too, is answered with that, in the chat's language.
+        for t in ["/start abc", "hello", "/language"] {
+            assert_eq!(told(&msg(t, "private"), 501), Some((standing("linked", "zh"), true)), "{t}");
+        }
+        assert_eq!(told(&msg("/stop", "private"), 503), Some((reply("stopped", "zh").to_string(), false)));
         let n: i64 = c.query_row("SELECT COUNT(*) FROM telegram_links", [], |r| r.get(0)).unwrap();
         assert_eq!(n, 0);
         forget(&c, "0xa").unwrap();
+    }
+
+    #[test]
+    fn a_language_key_sets_the_language_of_the_chat() {
+        let mut c = db();
+        let press = |data: &str, chat: i64| json!({"update_id": 1, "callback_query": {"id": "q", "data": data, "from": {"language_code": "en"}, "message": {"message_id": 9, "chat": {"id": chat, "type": "private"}}}});
+        // Every key the bot shows is a language of the site.
+        assert_eq!(LANG_KEYS.map(|k| k.0), crate::consts::LANGS);
+        // Not linked: the same message in that language, nothing kept.
+        let s = act(&mut c, &press("lang:fr", 42), 1).unwrap().unwrap();
+        assert_eq!((s.text, s.press), (standing("how", "fr"), Some(("q".to_string(), 9, reply("picked", "fr")))));
+        c.execute_batch("INSERT INTO telegram_links (account, chat, lang, created_at) VALUES ('0xa', 42, 'zh', 1), ('0xb', 43, 'zh', 1)")
+            .unwrap();
+        assert_eq!(act(&mut c, &press("lang:ar", 42), 2).unwrap().unwrap().text, standing("linked", "ar"));
+        assert_eq!(act(&mut c, &press("lang:xx", 42), 3).unwrap(), None);
+        let l: Vec<String> = c
+            .prepare("SELECT lang FROM telegram_links ORDER BY chat")
+            .unwrap()
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .collect::<rusqlite::Result<_>>()
+            .unwrap();
+        assert_eq!(l, ["ar", "zh"], "that chat alone");
     }
 }

@@ -392,17 +392,33 @@ const WORDS: [(&str, [&str; 4]); 42] = [
 /// What the bot answers in Spanish, Arabic, French or Indonesian; None for the other languages.
 pub fn bot(kind: &str, lang: &str) -> Option<&'static str> {
     Some(match (lang, kind) {
-        ("es", "linked") => "Vinculado. Las notificaciones de Akhuzan Market llegarán aquí. Envía /stop para desvincular.",
+        ("es", "linked") => "Vinculado. Las notificaciones de Akhuzan Market llegarán aquí. Envía /language para cambiar el idioma y /stop para desvincular.",
         ("es", "stopped") => "Desvinculado.",
+        ("es", "pick") => "Elige un idioma:",
+        ("es", "picked") => "Idioma: español",
+        ("es", "menu-lang") => "Cambiar el idioma",
+        ("es", "menu-stop") => "Desvincular",
         ("es", _) => "Abre este bot desde el enlace en Yo › Notificaciones de Akhuzan Market.",
-        ("ar", "linked") => "تم الربط. ستصل إشعارات سوق أخوزان إلى هنا. أرسل ‎/stop لإلغاء الربط.",
+        ("ar", "linked") => "تم الربط. ستصل إشعارات سوق أخوزان إلى هنا. أرسل ‎/language لتغيير اللغة، و‎/stop لإلغاء الربط.",
         ("ar", "stopped") => "أُلغي الربط.",
+        ("ar", "pick") => "اختر اللغة:",
+        ("ar", "picked") => "اللغة: العربية",
+        ("ar", "menu-lang") => "تغيير اللغة",
+        ("ar", "menu-stop") => "إلغاء الربط",
         ("ar", _) => "افتح هذا البوت من الرابط في «حسابي › الإشعارات» في سوق أخوزان.",
-        ("fr", "linked") => "Associé. Les notifications d’Akhuzan Market arriveront ici. Envoyez /stop pour dissocier.",
+        ("fr", "linked") => "Associé. Les notifications d’Akhuzan Market arriveront ici. Envoyez /language pour changer de langue, /stop pour dissocier.",
         ("fr", "stopped") => "Dissocié.",
+        ("fr", "pick") => "Choisissez une langue :",
+        ("fr", "picked") => "Langue : français",
+        ("fr", "menu-lang") => "Changer de langue",
+        ("fr", "menu-stop") => "Dissocier",
         ("fr", _) => "Ouvrez ce bot depuis le lien dans Moi › Notifications sur Akhuzan Market.",
-        ("id", "linked") => "Terhubung. Notifikasi Akhuzan Market akan masuk ke sini. Kirim /stop untuk memutuskan.",
+        ("id", "linked") => "Terhubung. Notifikasi Akhuzan Market akan masuk ke sini. Kirim /language untuk mengganti bahasa, /stop untuk memutuskan.",
         ("id", "stopped") => "Sudah diputuskan.",
+        ("id", "pick") => "Pilih bahasa:",
+        ("id", "picked") => "Bahasa: Indonesia",
+        ("id", "menu-lang") => "Ganti bahasa",
+        ("id", "menu-stop") => "Putuskan tautan",
         ("id", _) => "Buka bot ini dari tautan di Saya › Notifikasi pada Akhuzan Market.",
         _ => return None,
     })
@@ -426,7 +442,9 @@ mod tests {
         names.dedup();
         assert_eq!(names.len(), WORDS.len());
         for l in ["es", "ar", "fr", "id"] {
-            assert!(["linked", "stopped", "how"].iter().all(|k| bot(k, l).is_some()));
+            assert!(["linked", "stopped", "how", "pick", "picked", "menu-lang", "menu-stop"]
+                .iter()
+                .all(|k| bot(k, l).is_some()));
         }
     }
 }

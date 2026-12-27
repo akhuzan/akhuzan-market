@@ -1689,6 +1689,8 @@ struct Seen {
     pushes: Vec<(String, String, String, String, Vec<u8>)>,
     /// Bodies of sendMessage.
     sent: Vec<Value>,
+    /// The bot's other calls: method and body.
+    calls: Vec<(String, Value)>,
     /// Updates getUpdates hands out once.
     updates: Vec<Value>,
 }
@@ -1722,8 +1724,12 @@ async fn mock_services() -> (String, std::sync::Arc<std::sync::Mutex<Seen>>) {
                 }
                 axum::Json(json!({"ok": true, "result": got}))
             }
-            _ => {
+            "sendMessage" => {
                 s.lock().unwrap().sent.push(body);
+                axum::Json(json!({"ok": true, "result": {}}))
+            }
+            _ => {
+                s.lock().unwrap().calls.push((method, body));
                 axum::Json(json!({"ok": true, "result": {}}))
             }
         }
@@ -1867,6 +1873,34 @@ async fn reminders() {
     assert_eq!(told["chat_id"], 777);
     assert_eq!(told["text"], format!("You have a new message\n{}/en/messages.html#c={id}", srv.base));
     assert!(!told.to_string().contains("200 毫升"));
+    // A language key under the bot's message: the message again, and the next notice, in that language.
+    {
+        let got = seen.lock().unwrap();
+        assert_eq!(got.sent[1]["reply_markup"]["inline_keyboard"][1][1]["callback_data"], "lang:ar");
+        let menus: Vec<&Value> = got.calls.iter().filter(|c| c.0 == "setMyCommands").map(|c| &c.1).collect();
+        assert_eq!(menus.len(), 7);
+        assert_eq!(menus[1]["commands"][0]["description"], "更改语言");
+    }
+    seen.lock().unwrap().updates.push(json!({"update_id": 7, "callback_query": {"id": "q1", "data": "lang:fr", "from": {"language_code": "en"}, "message": {"message_id": 9, "chat": {"id": 777, "type": "private"}}}}));
+    let edit = until("the message in French", || {
+        let got = seen.lock().unwrap();
+        got.calls.iter().find(|c| c.0 == "editMessageText").map(|c| c.1.clone())
+    })
+    .await;
+    assert_eq!((&edit["chat_id"], &edit["message_id"]), (&json!(777), &json!(9)));
+    assert!(edit["text"].as_str().unwrap().starts_with("Associé."), "{edit}");
+    let noted = seen
+        .lock()
+        .unwrap()
+        .calls
+        .iter()
+        .find(|c| c.0 == "answerCallbackQuery")
+        .map(|c| c.1.clone())
+        .unwrap();
+    assert_eq!(noted, json!({"callback_query_id": "q1", "text": "Langue : français"}));
+    assert_eq!(srv.post("/api/me/notify/test", b, json!({})).await.1["queued"], true);
+    let told = until("the notice in French", || seen.lock().unwrap().sent.get(3).cloned()).await;
+    assert!(told["text"].as_str().unwrap().contains("/fr/me.html#notify"), "{told}");
 
     // A subscription the push service says is gone is dropped.
     assert_eq!(
@@ -1910,7 +1944,7 @@ async fn reminders() {
         false,
         "no channel, nothing to send"
     );
-    seen.lock().unwrap().updates.push(update(7, 777, "/stop"));
+    seen.lock().unwrap().updates.push(update(8, 777, "/stop"));
     until("the unlink", || {
         let n: i64 = srv.db().query_row("SELECT COUNT(*) FROM telegram_links", [], |r| r.get(0)).unwrap();
         (n == 0).then_some(())
