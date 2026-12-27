@@ -20,7 +20,7 @@ const asked = []; const model = httpServer((q, r) => { let b = ''; q.on('data', 
   const v = JSON.parse(b); asked.push(v); const last = v.messages.at(-1).content, ev = o => r.write('data: ' + JSON.stringify(o) + '\n\n'), say = t => ev({ type: 'content_block_delta', delta: { type: 'text_delta', text: t } });
   if (last.includes('坏')) { r.writeHead(529, { 'content-type': 'application/json' }); return r.end('{"error":{"message":"x"}}'); }
   r.writeHead(200, { 'content-type': 'text/event-stream' }); ev({ type: 'message_start', message: { usage: { input_tokens: 9 } } });
-  for (const t of (v.system.length > 1 ? ['你好，', '请在「我的 › 资料」中更换。'] : ['1. 在商品页或报价上点「在 Eravon 中付款」。\n', '2. 核对条款后付款。', '货款存入该订单的合约。'])) { await new Promise(x => setTimeout(x, 250)); say(t); }
+  for (const t of (v.system.at(-1).text.includes('拟回信') ? ['你好，', '请在「我的 › 资料」中更换。'] : ['1. 在商品页或报价上点「在 Eravon 中付款」。\n', '2. 核对条款后付款。', '货款存入该订单的合约。'])) { await new Promise(x => setTimeout(x, 250)); say(t); }
   ev({ type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 5 } }); ev({ type: 'message_stop' }); r.end();
 }); }).listen(0, '127.0.0.1'); await new Promise(r => model.on('listening', r));
 const desk = await K.generate(), IN = 'in-'.repeat(12);

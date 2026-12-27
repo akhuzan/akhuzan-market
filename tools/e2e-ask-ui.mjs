@@ -12,7 +12,8 @@ const asked = []; const model = httpServer((q, r) => { let b = ''; q.on('data', 
   const say = t => { ev({ type: 'content_block_start', content_block: { type: 'text', text: '' } }); ev({ type: 'content_block_delta', delta: { type: 'text_delta', text: t } }); ev({ type: 'content_block_stop' }); ev({ type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 5 } }); };
   const n = /0x[0-9a-f]+/.exec(said), found = Array.isArray(last) ? (() => { try { return JSON.parse(last[0].content); } catch (e) { return null; } })() : null;
   if (!Array.isArray(last) && n) use('find_orders', { number: n[0] });
-  else if (found && found.orders.length && !said.includes('是这张')) use('show_orders', { orders: found.orders.map(o => o.order) });
+  else if (found && found.orders.length && !said.includes('是这张')) use('show_orders', { orders: found.orders.map(o => o.order), ask: true });
+  else if (found && found.orders.length && !v.messages.some(m => Array.isArray(m.content) && m.content.some(c => c.name === 'show_orders'))) use('show_orders', { orders: found.orders.map(o => o.order), ask: false });
   else if (found && !found.orders.length) say('没有查到这张订单。');
   else if (said.includes('是这张')) say('这张订单已开案，等待卖家交付。');
   else say(n ? '是下面哪一张？' : '请给出订单地址、案件编号或买家地址。');
@@ -31,13 +32,14 @@ try {
   await say('.hppanel', '买家地址 ' + BUYER); await A.has('.hppanel .log', '是下面哪一张？'); await A.until('两张卡', `document.querySelectorAll('.hppanel .hpord').length === 2`); await A.has('.hpords', '白瓷杯'); await A.has('.hpords', '紫砂壶'); await A.has('.hpords', '已开案 · 等待交付'); await A.has('.hpords', '都不是');
   await A.shot('ask1-cards'); await A.shot('ask1-cards', 375, 760);
   ok(!J(asked.at(-1).messages.slice(1)).includes(SELLER), '模型没有拿到对方的地址'); const n = asked.length;
-  await A.ev(`document.querySelector('[data-order="${one}"] .btn').click()`); await A.has('.hppanel .log', '这张订单已开案，等待卖家交付'); ok(asked.length === n + 2 && asked.at(-1).messages.some(m => m.content === '是这张订单：' + one), '点的那一张的地址写进问句'); ok(await A.ev(`!document.querySelector('.hpords button')`), '选过以后，卡片上不再有按键');
-  await say('.hppanel', '还有 0x' + '7'.repeat(40)); await A.has('.hppanel .log', '没有查到这张订单'); ok(await A.ev(`document.querySelectorAll('.hppanel .hpord').length === 2`), '查不到就没有卡片');
+  await A.ev(`document.querySelector('[data-order="${one}"] .btn').click()`); await A.has('.hppanel .log', '这张订单已开案，等待卖家交付'); ok(asked.length === n + 3 && asked.at(-1).messages.some(m => m.content === '是这张订单：' + one), '点的那一张的地址写进问句'); ok(await A.ev(`!document.querySelector('.hpords button')`), '选过以后，卡片上不再有按键');
+  ok(await A.ev(`[...document.querySelectorAll('.hppanel .msg.mine')].at(-1).innerText === '是这张：白瓷杯' && !/0x[0-9a-f]{12}/.test(document.querySelector('.hppanel .log').innerText)`), '对话里写商品名，不露长编号'); await A.until('答的那一张出整张卡，带进度', `!!document.querySelector('.hpords:last-of-type .btrack .cur')`); await A.shot('ask1-one'); await A.shot('ask1-one', 375, 760);
+  await say('.hppanel', '还有 0x' + '7'.repeat(40)); await A.has('.hppanel .log', '没有查到这张订单'); ok(await A.ev(`document.querySelectorAll('.hppanel .hpord').length === 3`), '查不到就没有卡片');
 
   step('问 AI 转到「消息」页，对话接着；不用登录');
-  await A.set({ '.hppanel .composer textarea': '写了一半' }); await A.click('#hp-wide'); await A.until('到了消息页', `location.pathname === '/messages.html' && !!document.querySelector('.cpane .composer')`); await A.has('.cpane .log', '这张订单已开案'); ok(await A.ev(`document.querySelector('.cpane textarea').value === '写了一半' && document.querySelectorAll('.cpane .hpord').length === 2 && !document.querySelector('.hpkey')`), '写了一半的话、卡片都带过来了'); await A.has('.clist', '问 AI'); await A.shot('ask2-wide'); await A.shot('ask2-wide', 375, 760);
+  await A.set({ '.hppanel .composer textarea': '写了一半' }); await A.click('#hp-wide'); await A.until('到了消息页', `location.pathname === '/messages.html' && !!document.querySelector('.cpane .composer')`); await A.has('.cpane .log', '这张订单已开案'); ok(await A.ev(`document.querySelector('.cpane textarea').value === '写了一半' && document.querySelectorAll('.cpane .hpord').length === 3 && !document.querySelector('.hpkey')`), '写了一半的话、卡片都带过来了'); await A.has('.clist', '问 AI'); await A.shot('ask2-wide'); await A.shot('ask2-wide', 375, 760);
   await say('.cpane', '订单 ' + two); await A.until('大屏上也出卡片', `document.querySelectorAll('.cpane .hpords:last-of-type button').length === 2`); await A.shot('ask3-wide-card');
-  await A.go('/fees.html', `!!document.querySelector('.hpkey')`); await A.click('.hpkey'); await A.until('回到别的页，还是同一段', `document.querySelectorAll('.hppanel .hpord').length === 3`);
+  await A.go('/fees.html', `!!document.querySelector('.hpkey')`); await A.click('.hpkey'); await A.until('回到别的页，还是同一段', `document.querySelectorAll('.hppanel .hpord').length === 4`);
 
   step('转给客服与问客服：在「消息」页里是一段普通会话');
   const B = await tab(); await B.signUp({ nickname: '旅人' }); await B.go('/', `!!document.querySelector('.hpkey')`); await B.click('.hpkey'); await B.click('#hp-man'); await B.until('输入框', `!!document.querySelector('.hppanel .composer textarea')`); await B.set({ '.hppanel .composer textarea': '怎样更换收货国家？' }); await B.shot('ask4-man'); await B.click('#hp-wide');

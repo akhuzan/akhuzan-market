@@ -3822,8 +3822,8 @@ async fn private_quotes() {
     let got = ask_ai(&srv, format!("地址 {BUYER} 的订单")).await;
     let card = &got[0]["orders"][0];
     assert_eq!(
-        (card["order"].as_str(), &card["private"], &card["title"], card["status"].as_str()),
-        (Some(inst.as_str()), &json!(true), &Value::Null, Some("disputed"))
+        (card["order"].as_str(), &card["hidden"], &card["title"], card["status"].as_str()),
+        (Some(inst.as_str()), &json!(true), &json!(""), Some("disputed"))
     );
     quiet(&json!(*told.lock().unwrap()), "what the model was told");
     quiet(&json!(got), "what the visitor was shown");
@@ -6000,7 +6000,10 @@ async fn mock_model() -> (String, Arc<Mutex<Vec<Value>>>) {
         } else {
             let found: Value = serde_json::from_str(last[0]["content"].as_str().unwrap()).unwrap_or(Value::Null);
             match found["orders"].as_array().filter(|l| can_show && !l.is_empty() && rounds == 2) {
-                Some(l) => ask("show_orders", json!({"orders": l.iter().map(|o| o["order"].clone()).collect::<Vec<_>>()})),
+                Some(l) => ask(
+                    "show_orders",
+                    json!({"orders": l.iter().map(|o| o["order"].clone()).collect::<Vec<_>>(), "ask": true}),
+                ),
                 None => (None, "end_turn"),
             }
         };
@@ -6080,14 +6083,10 @@ async fn the_ai_looks_up_orders_on_chain() {
     assert_eq!(got.len(), 3, "{got:?}");
     let card = &got[0]["orders"][0];
     assert_eq!(
-        (
-            card["order"].as_str(),
-            card["title"].as_str(),
-            card["status"].as_str(),
-            card["network"].as_str()
-        ),
-        (Some(one.as_str()), Some("台灯"), Some("opened"), Some("alpha"))
+        (card["order"].as_str(), card["title"].as_str(), card["status"].as_str(), card["seller"].as_str()),
+        (Some(one.as_str()), Some("台灯"), Some("opened"), Some(seller.as_str()))
     );
+    assert_eq!(got[0]["ask"], true);
     assert_eq!((&got[1]["t"], &got[2]["end"]), (&json!("是这张吗？"), &json!("ok")));
     let sent = std::mem::take(&mut *seen.lock().unwrap());
     assert_eq!(sent.len(), 3);
@@ -6098,6 +6097,7 @@ async fn the_ai_looks_up_orders_on_chain() {
     );
     let told = sent[2].to_string();
     assert!(!told.contains(BUYER) && !told.contains(&seller), "{told}");
+    assert!(told.contains("台灯") && told.contains("已开案"), "{told}");
 
     // Nothing found: no card, and the model is told so.
     let got = ask_ai(&srv, format!("订单 0x{} 呢", "77".repeat(20))).await;

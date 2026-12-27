@@ -163,6 +163,10 @@ fn read_texts(web: &Path, lang: &str) -> Result<String> {
 /// What the AI is, may see and may say; and what is added when it drafts for the help desk.
 const RULES: &str = include_str!("support-prompt.md");
 const DRAFTING: &str = include_str!("support-draft.md");
+/// Public facts of the site that its guides do not carry; and Eravon, the trade and the guild's
+/// covenant, from their public manuals.
+const FACTS: &str = include_str!("support-facts.md");
+const ERAVON: &str = include_str!("support-eravon.md");
 
 fn system(app: &App, lang: &'static str, drafting: bool) -> Result<Value> {
     let trading = if app.cfg.trading {
@@ -170,14 +174,27 @@ fn system(app: &App, lang: &'static str, drafting: bool) -> Result<Value> {
     } else {
         "本站目前是预览：交易还没有开放，不能付款，也没有公布开放日期。"
     };
+    let mail = app.cfg.support.email.as_ref().map(|m| format!("- 客服邮箱：{m}\n")).unwrap_or_default();
     // The same bytes for every question in a language, so the service reads them from its cache.
     let mut s = vec![json!({
         "type": "text",
-        "text": format!("{RULES}\n【目前】\n{trading}\n\n{}", texts(app, lang)?),
+        "text": format!("{RULES}\n【目前】\n{trading}\n\n{}\n{ERAVON}\n{FACTS}{mail}", texts(app, lang)?),
         "cache_control": {"type": "ephemeral"}
     })];
     if drafting {
         s.push(json!({"type": "text", "text": DRAFTING}));
+    } else {
+        // Last, where it weighs most: a model may otherwise slip into the language of these rules.
+        let name = match lang {
+            "zh" => "中文",
+            "es" => "西班牙语",
+            "ar" => "阿拉伯语",
+            "fr" => "法语",
+            "id" => "印度尼西亚语",
+            _ => "英语",
+        };
+        let say = format!("用户看的是{name}网页。回答用用户最后一句话的语言；那句话里只有编号、看不出语言的，用{name}。");
+        s.push(json!({"type": "text", "text": say}));
     }
     Ok(json!(s))
 }
@@ -187,8 +204,8 @@ fn system(app: &App, lang: &'static str, drafting: bool) -> Result<Value> {
 /// A piece of the answer on its way to the page.
 enum Piece {
     Text(String),
-    /// Cards of orders to show under the answer (`lookup`).
-    Orders(Vec<Value>),
+    /// Cards of orders to show under the answer (`lookup`), and whether to ask which is meant.
+    Orders(Vec<Value>, bool),
     /// What was written so far does not stand; a new answer follows.
     Again,
     End(&'static str),
@@ -198,7 +215,7 @@ impl Piece {
     fn line(&self) -> Bytes {
         let v = match self {
             Piece::Text(t) => json!({"t": t}),
-            Piece::Orders(l) => json!({"orders": l}),
+            Piece::Orders(l, ask) => json!({"orders": l, "ask": ask}),
             Piece::Again => json!({"again": true}),
             Piece::End(how) => json!({"end": how}),
         };
@@ -356,7 +373,7 @@ async fn converse(
             told.push(json!({"type": "tool_result", "tool_use_id": b["id"], "content": text, "is_error": bad}));
             if !cards.is_empty() {
                 a.shown.extend(cards.iter().filter_map(|o| o["order"].as_str().map(str::to_string)));
-                if tx.send(Piece::Orders(cards)).await.is_err() {
+                if tx.send(Piece::Orders(cards, b["input"]["ask"] == true)).await.is_err() {
                     return Ok("left");
                 }
             }

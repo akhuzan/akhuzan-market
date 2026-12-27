@@ -18,7 +18,7 @@
       buf += dec.decode(value, { stream: true });
       for (let i; (i = buf.indexOf('\n\n')) >= 0;) {
         const l = buf.slice(0, i); buf = buf.slice(i + 2); if (!l.startsWith('data: ')) continue;
-        const d = JSON.parse(l.slice(6)); if (d.again) { text = ''; on(text); } else if (d.orders) { if (cards) cards(d.orders); } else if (d.t) { text += d.t; on(text); } else if (d.end) end = d.end;
+        const d = JSON.parse(l.slice(6)); if (d.again) { text = ''; on(text); } else if (d.orders) { if (cards) cards(d.orders, d.ask); } else if (d.t) { text += d.t; on(text); } else if (d.end) end = d.end;
       }
     }
     return { text: text.trim(), end };
@@ -87,14 +87,39 @@
     try { const id = (await A.api('POST', '/support', {})).id; if (text) A.draft.set('say', { id, text: text.slice(0, 2000) }); if (PAGE === 'messages' && A.ZONE === 'buyer') { leave(); if (location.hash === '#c=' + id) location.reload(); else location.hash = 'c=' + id; } else depart('messages.html#c=' + id); } catch (e) { toast(e.code === 'E_RATE' ? S.rate : S.netErr); }
   }
 
-  /* AI 从链上查到的订单：一张一张卡，由用户点哪张是他的。卡上的内容由服务器从链上读来，不是 AI 写的 */
+  /* 气泡里的长编号只露头尾；模型偶尔写的星号去掉 */
+  const neat = s => String(s || '').replace(/\*\*/g, '').replace(/0x[0-9a-fA-F]{40,64}/g, short);
+
+  /* AI 查到的订单，一张卡一单：图、商品名、店铺、价格、进度、期限与结果。内容取自本站公开的订单记录，不是 AI 写的，AI 也没有这张卡。
+     登录后看自己的单，补上只有当事人看得到的：隐私订单的商品名与图、代购填的进度与运单 */
+  const SEND = new Set(['ordered', 'packed', 'quoted', 'paid', 'stored', 'checked']), OUT = new Set(['shipped', 'sent', 'customs']);
+  let mineP = null; const mineOf = () => mineP || (mineP = A.session.token ? A.api('GET', '/buying').catch(() => null) : Promise.resolve(null));
+  function orderCard(o, foot) {
+    const box = el('article', { class: 'hpord', 'data-order': o.order }), usdc = n => `${A.num(String(+Number(n).toFixed(6)))} USDC`;
+    const paint = (mine, all) => {
+      const sp = A.shopOf(A.sellerOf(o.seller) || { address: o.seller }), it = A.itemOf(o.item), closed = o.status === 'closed', price = Number(o.price);
+      const due = o.status === 'opened' ? [S.deliver, o.deliverBy] : o.status === 'delivered' ? [S.confirm, o.confirmBy] : null, secs = due && due[1] ? (Date.parse(due[1]) - Date.now()) / 1000 : null;
+      const said = (o.steps || []).filter(s => OUT.has(s.step) || s.step === 'received').map(s => ({ step: s.step === 'received' ? 'received' : 'shipped', at: s.at })), one = said.filter((s, i) => said.findIndex(x => x.step === s.step) === i);
+      const track = foot || o.stages > 1 && !mine ? null : mine && !A.bu.shipsOwn(mine.kind) && mine.kind !== 'digital' ? A.bu.track(mine, all) : A.bu.ownTrack(Object.assign({}, o, { steps: one }), !!mine && mine.kind === 'digital', mine && A.bu.shipsOwn(mine.kind) ? mine : null);
+      const bps = closed && o.refundBps != null && !['released', 'refunded', 'resigned'].includes(o.outcome) ? o.refundBps : null;
+      box.replaceChildren(...[
+        el('div', { class: 'hpot' }, o.image ? el('img', { src: A.imgSha(o.image, 480), alt: '', loading: 'lazy' }) : el('span', { class: 'noimg' }, icon(o.hidden ? 'shield' : 'box', 22)),
+          el('div', { class: 'm' }, el(it ? 'a' : 'b', { class: 't', dir: 'auto', href: it ? 'item.html?id=' + it.id : null }, o.title || (o.hidden ? S.pv.order : H.ord)),
+            el('span', { class: 'by' }, avatarOf(sp), el('span', { dir: 'auto' }, sp.nickname)),
+            el('span', { class: 'pr' }, el('b', {}, A.num(o.price)), ' USDC'))),
+        el('div', { class: 'hpos' }, el('span', { class: 'st' + (closed ? ' end' : o.status === 'disputed' ? ' hot' : '') }, closed ? A.outcomeText(o) : S.stLine[o.status] || ''), secs == null ? null : el('span', { class: 'due' + (secs < 86400 ? ' hot' : '') }, due[0] + S.sep + (secs > 0 ? S.leftT(A.dur(secs >= 2 * 86400 ? Math.floor(secs / 86400) * 86400 : secs >= 7200 ? Math.floor(secs / 3600) * 3600 : Math.max(60, Math.floor(secs / 60) * 60))) : S.overdue))),
+        bps == null ? null : el('div', { class: 'hpsplit' }, el('i', { 'aria-hidden': 'true' }, el('u', { style: `width:${bps / 100}%` })), el('span', {}, `${H.toBuyer} `, el('b', {}, usdc(price * bps / 1e4))), el('span', {}, `${H.toSeller} `, el('b', {}, usdc(price - price * bps / 1e4)))),
+        track ? el('div', { class: 'hptrack' }, track) : null,
+        el('div', { class: 'hpof' }, el('a', { class: 'net', href: A.scan('address', o.order, o.chain), target: '_blank', rel: 'noopener', title: S.scan || S.open }, A.netName(o.chain), icon('ext', 12)), o.events.length ? el('span', { class: 'when' }, A.fmtDate(o.events[0].at)) : null,
+          foot || (mine ? el('a', { class: 'btn sm', href: mine.role === 'buyer' ? 'orders.html' : 'seller-orders.html' }, A.bu.T.seeOrder) : null))].filter(Boolean));
+    };
+    paint();
+    if (A.session.token) mineOf().then(async d => { const m = d && d.orders.find(x => x.order === o.order && x.chain === o.chain); if (o.hidden) await A.pv.fill([o]).catch(() => { }); if (m || o.hidden) paint(m, d); });
+    return box;
+  }
+  /* pickOne 有的，是在问「是哪一张」：每张卡一枚「是这张」 */
   function orderCards(l, pickOne) {
-    const net = o => A.netName(o.chain), state = o => o.status === 'closed' ? A.outcomeText(o) : S.stLine[o.status] || o.status;
-    return el('div', { class: 'hpords' }, l.map(o => el('article', { class: 'hpord', 'data-order': o.order },
-      el('b', { dir: 'auto' }, o.private ? S.pv.order : o.title || short(o.order)),
-      el('span', {}, [`${A.num(o.price)} USDC`, net(o), o.events.length ? A.fmtDate(o.events[0].at) : null].filter(Boolean).join(S.sep)), el('span', { class: 'st' }, state(o)),
-      el('div', { class: 'hpof' }, el('a', { class: 'mono', dir: 'ltr', href: A.scan('address', o.order, o.chain), target: '_blank', rel: 'noopener' }, short(o.order), icon('ext', 12)),
-        pickOne ? el('button', { type: 'button', class: 'btn sm primary', onclick: () => pickOne(H.isIt(o.order)) }, H.yes) : null))),
+    return el('div', { class: 'hpords' }, l.map(o => orderCard(Object.assign({}, o), pickOne ? el('button', { type: 'button', class: 'btn sm primary', onclick: () => pickOne(H.isIt(o.order), `${H.yes}${H.colon}${o.title || (o.hidden ? S.pv.order : H.ord)}`) }, H.yes) : null)),
       pickOne ? el('button', { type: 'button', class: 'linkbtn', onclick: () => pickOne(H.notIt) }, H.no) : null);
   }
 
@@ -106,20 +131,21 @@
     const paint = () => { wipe.hidden = !st.turns.length; eg.hidden = !!st.turns.length; over.hidden = !offers.chat || !st.turns.length; };
     const fail = m => { err.textContent = m; err.classList.add('on'); log.scrollTop = log.scrollHeight; };
     /* 最后一次回答带着的卡片才有键；往下聊了就只留卡片 */
-    const pickOne = q => { if (st.turns.at(-1)?.from !== 'ai') return; box.set(q); box.go(); };
-    const cardsOf = (t, last) => t.orders ? orderCards(t.orders, last ? pickOne : null) : null;
+    let shows = null;
+    const pickOne = (q, show) => { if (st.turns.at(-1)?.from !== 'ai') return; shows = show || null; box.set(q); box.go(); };
+    const cardsOf = (t, last) => t.orders ? orderCards(t.orders, last && t.ask ? pickOne : null) : null, words = t => neat(t.show || t.text);
     const box = composer(H.ph, async q => {
-      $$('.hpords button', log).forEach(b => b.remove());
+      const show = shows; shows = null; $$('.hpords button', log).forEach(b => b.remove());
       err.classList.remove('on'); const ctl = new AbortController(); leave(); stop = () => ctl.abort();
-      const was = st.turns.slice(); st.turns.push({ from: 'me', text: q }); if (!st.chat) st.chat = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''); keep(); paint();
-      const mine = bubble(true, q), out = bubble(false, ''), b = $('.b', out); b.classList.add('wait'); b.setAttribute('aria-label', H.busy); b.append(el('i'), el('i'), el('i')); log.append(mine, out); log.scrollTop = log.scrollHeight; let orders = null, shown = null;
-      let r; try { r = await streamed('/support/ask', { lang: LANG, turns: st.turns.slice(-20).map(t => ({ from: t.from, text: t.text })), chat: st.chat }, t => { const end = atEnd(log); if (t) { b.classList.remove('wait'); b.textContent = t; } if (end) log.scrollTop = log.scrollHeight; }, ctl.signal, l => { orders = (orders || []).concat(l).filter((o, i, a) => a.findIndex(x => x.order === o.order) === i).slice(0, 3); const n = orderCards(orders); if (shown) shown.replaceWith(n); else out.after(n); shown = n; }); }
+      const was = st.turns.slice(); st.turns.push(Object.assign({ from: 'me', text: q }, show ? { show } : {})); if (!st.chat) st.chat = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''); keep(); paint();
+      const mine = bubble(true, neat(show || q)), out = bubble(false, ''), b = $('.b', out); b.classList.add('wait'); b.setAttribute('aria-label', H.busy); b.append(el('i'), el('i'), el('i')); log.append(mine, out); log.scrollTop = log.scrollHeight; let orders = null, shown = null, ask = false;
+      let r; try { r = await streamed('/support/ask', { lang: LANG, turns: st.turns.slice(-20).map(t => ({ from: t.from, text: t.text })), chat: st.chat }, t => { const end = atEnd(log); if (t) { b.classList.remove('wait'); b.textContent = neat(t); } if (end) log.scrollTop = log.scrollHeight; }, ctl.signal, (l, a) => { ask = !!a; orders = (orders || []).concat(l).filter((o, i, a) => a.findIndex(x => x.order === o.order) === i).slice(0, 3); const n = orderCards(orders, ask ? () => { } : null); $$('button', n).forEach(b => { b.disabled = true; }); if (shown) shown.replaceWith(n); else out.after(n); shown = n; }); }
       catch (e) { if (e.name === 'AbortError') { st.turns = was; keep(); return; } r = { text: '', end: e.code === 'E_RATE' ? 'day' : 'error' }; }
-      if ((r.end === 'ok' || r.end === 'cut') && r.text) { b.classList.remove('wait'); b.textContent = r.text; const t = { from: 'ai', text: r.text.slice(0, 6000) }; if (orders) t.orders = orders; st.turns.push(t); keep(); if (shown) { shown.replaceWith(cardsOf(t, true)); log.scrollTop = log.scrollHeight; } if (r.end === 'cut') fail(H.cut); return; }
+      if ((r.end === 'ok' || r.end === 'cut') && r.text) { b.classList.remove('wait'); b.textContent = neat(r.text); const t = { from: 'ai', text: r.text.slice(0, 6000) }; if (orders) { t.orders = orders; t.ask = ask; } st.turns.push(t); keep(); if (shown) { shown.replaceWith(cardsOf(t, true)); log.scrollTop = log.scrollHeight; } if (r.end === 'cut') fail(H.cut); return; }
       /* 没答成：问题留在输入框里，可以再试或转给客服 */
       mine.remove(); out.remove(); if (shown) shown.remove(); st.turns = was; keep(); paint(); fail(r.end === 'declined' ? H.eNo : r.end === 'day' ? H.eDay : H.eAi); return false;
     });
-    log.append(el('p', { class: 'hint hpnote' }, H.aiNote), ...st.turns.flatMap((t, i) => [bubble(t.from === 'me', t.text), cardsOf(t, i === st.turns.length - 1)]).filter(Boolean), eg);
+    log.append(el('p', { class: 'hint hpnote' }, H.aiNote), ...st.turns.flatMap((t, i) => [bubble(t.from === 'me', words(t)), cardsOf(t, i === st.turns.length - 1)]).filter(Boolean), eg);
     if (h.wide) { box.ta.placeholder = H.ph; $('.btn', box.el).replaceChildren(S.send); }
     h.el.replaceChildren(h.head(H.ai, h.wide ? null : wideKey(() => { const t = box.ta.value.trim(); if (t) A.draft.set('ask', t); depart('messages.html#ai'); }), wipe), log, err, over, box.el);
     if (h.wide) { const t = A.draft.get('ask'); if (t) { A.draft.del('ask'); box.set(t); } } paint(); log.scrollTop = log.scrollHeight; if (innerWidth > 760) box.ta.focus();
@@ -196,7 +222,7 @@
     async function openChat(id) {
       let t; try { t = await A.api('GET', '/desk/ai/' + id.slice(1)); } catch (e) { return pane.replaceChildren(emptyState(e.code === 'E_NOT_FOUND' ? D.chatGone : S.netErr)); } if (id !== cur) return;
       const ENDS = { cut: D.endCut, declined: D.endNo, error: D.endBad, left: D.endLeft };
-      log = el('div', { class: 'log' }, el('p', { class: 'hint hpnote' }, D.chatNote), ...t.turns.map(x => { const n = bubble(x.from === 'ai', x.text || '—', x.at); if (ENDS[x.end]) $('.b', n).append(el('p', { class: 'dkf warn' }, ENDS[x.end])); return n; }));
+      log = el('div', { class: 'log' }, el('p', { class: 'hint hpnote' }, D.chatNote), ...t.turns.map(x => { const n = bubble(x.from === 'ai', neat(x.text) || '—', x.at); if (ENDS[x.end]) $('.b', n).append(el('p', { class: 'dkf warn' }, ENDS[x.end])); return n; }));
       pane.replaceChildren(el('header', { class: 'chead' }, el('a', { class: 'back iconbtn', href: '#', 'aria-label': H.back, html: ICON.left }), el('div', { class: 'dkwho' }, el('b', {}, D.chats), el('small', {}, LANGS[t.lang] || t.lang))), log); log.scrollTop = 0;
     }
     async function load() {
