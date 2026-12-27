@@ -3821,6 +3821,7 @@ async fn private_quotes() {
     // The AI finds it by the buyer's address, as any other visitor would.
     let got = ask_ai(&srv, format!("地址 {BUYER} 的订单")).await;
     let card = &got[0]["orders"][0];
+    assert_eq!(got[0]["ask"], true);
     assert_eq!(
         (card["order"].as_str(), &card["hidden"], &card["title"], card["status"].as_str()),
         (Some(inst.as_str()), &json!(true), &json!(""), Some("disputed"))
@@ -5998,8 +5999,11 @@ async fn mock_model() -> (String, Arc<Mutex<Vec<Value>>>) {
             let n = q.split_whitespace().find(|w| w.starts_with("0x"));
             n.map(|n| ask("find_orders", json!({"number": n}))).unwrap_or((None, "end_turn"))
         } else {
-            let found: Value = serde_json::from_str(last[0]["content"].as_str().unwrap()).unwrap_or(Value::Null);
-            match found["orders"].as_array().filter(|l| can_show && !l.is_empty() && rounds == 2) {
+            let found: Value = serde_json::from_str(last[0]["content"].as_str().unwrap().lines().next().unwrap()).unwrap_or(Value::Null);
+            match found["orders"]
+                .as_array()
+                .filter(|l| can_show && !l.is_empty() && rounds == 2 && found["卡片"].is_null())
+            {
                 Some(l) => ask(
                     "show_orders",
                     json!({"orders": l.iter().map(|o| o["order"].clone()).collect::<Vec<_>>(), "ask": true}),
@@ -6078,7 +6082,7 @@ async fn the_ai_looks_up_orders_on_chain() {
     set_latest(&a, 108);
     srv.indexed(108, 100).await;
 
-    // By the case ID: its card, then the answer.
+    // By the case ID: its card at once, then the answer.
     let got = ask_ai(&srv, format!("我的订单 {case} 怎么样了")).await;
     assert_eq!(got.len(), 3, "{got:?}");
     let card = &got[0]["orders"][0];
@@ -6086,16 +6090,16 @@ async fn the_ai_looks_up_orders_on_chain() {
         (card["order"].as_str(), card["title"].as_str(), card["status"].as_str(), card["seller"].as_str()),
         (Some(one.as_str()), Some("台灯"), Some("opened"), Some(seller.as_str()))
     );
-    assert_eq!(got[0]["ask"], true);
+    assert_eq!(got[0]["ask"], false);
     assert_eq!((&got[1]["t"], &got[2]["end"]), (&json!("是这张吗？"), &json!("ok")));
     let sent = std::mem::take(&mut *seen.lock().unwrap());
-    assert_eq!(sent.len(), 3);
+    assert_eq!(sent.len(), 2);
     // The model's own blocks go back as they came, its signed thinking included.
     assert_eq!(
         sent[1]["messages"][1]["content"],
         json!([{"type": "thinking", "thinking": "", "signature": "SIGNED"}, {"type": "tool_use", "id": "toolu_1", "name": "find_orders", "input": {"number": case}}])
     );
-    let told = sent[2].to_string();
+    let told = sent[1].to_string();
     assert!(!told.contains(BUYER) && !told.contains(&seller), "{told}");
     assert!(told.contains("台灯") && told.contains("已开案"), "{told}");
 

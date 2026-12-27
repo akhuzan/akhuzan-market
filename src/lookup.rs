@@ -210,7 +210,8 @@ async fn find(app: &App, numbers: &[String]) -> ApiResult<Vec<Value>> {
 }
 
 /// One call of the model's: what it is told, whether that is an error, and the cards to show.
-pub async fn run(app: &Arc<App>, name: &str, input: &Value) -> (Value, bool, Vec<Value>) {
+/// An order named by its own number is shown at once; one of a party's is for the model to pick.
+pub async fn run(app: &Arc<App>, name: &str, input: &Value, cards: bool) -> (Value, bool, Vec<Value>) {
     let no = |m: &str| (json!(m), true, Vec::new());
     let numbers: Vec<String> = match name {
         "find_orders" => input["number"].as_str().and_then(number).into_iter().collect(),
@@ -246,6 +247,15 @@ pub async fn run(app: &Arc<App>, name: &str, input: &Value) -> (Value, bool, Vec
     };
     let now = crate::db::now();
     let orders: Vec<Value> = found.iter().map(|o| told(o, &name(o), now)).collect();
+    let party = |o: &Value| {
+        ["buyer", "seller"]
+            .iter()
+            .any(|k| o[*k].as_str().is_some_and(|a| a.eq_ignore_ascii_case(&numbers[0])))
+    };
+    if cards && all == 1 && !party(&found[0]) {
+        let told = json!({"found": all, "orders": orders, "卡片": "已经显示给用户，不用再调用 show_orders"});
+        return (told, false, vec![card(&found[0])]);
+    }
     (json!({"found": all, "orders": orders}), false, Vec::new())
 }
 

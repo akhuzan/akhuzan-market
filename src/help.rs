@@ -168,13 +168,44 @@ const DRAFTING: &str = include_str!("support-draft.md");
 const FACTS: &str = include_str!("support-facts.md");
 const ERAVON: &str = include_str!("support-eravon.md");
 
-fn system(app: &App, lang: &'static str, drafting: bool) -> Result<Value> {
+/// Which language to answer in, said for the model: that of the visitor's words, by their script;
+/// the page's where the script does not tell (a bare number, or Latin letters).
+fn reply_in(lang: &str, question: &str) -> &'static str {
+    let words = question.split_whitespace().filter(|w| !w.contains("0x"));
+    let (mut arabic, mut han, mut latin) = (false, false, false);
+    for c in words.flat_map(str::chars) {
+        match c as u32 {
+            0x0600..=0x06ff | 0x0750..=0x077f => arabic = true,
+            0x3400..=0x9fff => han = true,
+            _ => latin |= c.is_alphabetic(),
+        }
+    }
+    match (arabic, han, latin, lang) {
+        (true, ..) => "全文用阿拉伯语回答。",
+        (_, true, ..) => "全文用中文回答。",
+        (_, _, true, "zh" | "ar") => "全文用用户那句话的语言回答（用拉丁字母写的，多半是英语），不要用中文。",
+        (_, _, _, "zh") => "全文用中文回答。",
+        (_, _, _, "ar") => "全文用阿拉伯语回答。",
+        (_, _, _, "es") => "全文用西班牙语回答；用户那句话是别的语言的，用那种语言。不要用中文。",
+        (_, _, _, "fr") => "全文用法语回答；用户那句话是别的语言的，用那种语言。不要用中文。",
+        (_, _, _, "id") => "全文用印度尼西亚语回答；用户那句话是别的语言的，用那种语言。不要用中文。",
+        _ => "全文用英语回答；用户那句话是别的语言的，用那种语言。不要用中文。",
+    }
+}
+
+fn system(app: &App, lang: &'static str, drafting: bool, reply_in: &str) -> Result<Value> {
     let trading = if app.cfg.trading {
         "交易已开放。"
     } else {
         "本站目前是预览：交易还没有开放，不能付款，也没有公布开放日期。"
     };
-    let mail = app.cfg.support.email.as_ref().map(|m| format!("- 客服邮箱：{m}\n")).unwrap_or_default();
+    let mail = app
+        .cfg
+        .support
+        .email
+        .as_ref()
+        .map(|m| format!("- 客服邮箱是 {m}。条款页末尾的另一个邮箱是运营方的，用户问客服邮箱时不要给它。\n"))
+        .unwrap_or_default();
     // The same bytes for every question in a language, so the service reads them from its cache.
     let mut s = vec![json!({
         "type": "text",
@@ -185,16 +216,7 @@ fn system(app: &App, lang: &'static str, drafting: bool) -> Result<Value> {
         s.push(json!({"type": "text", "text": DRAFTING}));
     } else {
         // Last, where it weighs most: a model may otherwise slip into the language of these rules.
-        let name = match lang {
-            "zh" => "中文",
-            "es" => "西班牙语",
-            "ar" => "阿拉伯语",
-            "fr" => "法语",
-            "id" => "印度尼西亚语",
-            _ => "英语",
-        };
-        let say = format!("用户看的是{name}网页。回答用用户最后一句话的语言；那句话里只有编号、看不出语言的，用{name}。");
-        s.push(json!({"type": "text", "text": say}));
+        s.push(json!({"type": "text", "text": reply_in}));
     }
     Ok(json!(s))
 }
@@ -258,7 +280,14 @@ fn falls_back(model: &str) -> bool {
 /// Ask, and hand the pieces on. The answer begins before this returns, so a service that cannot
 /// be reached is an error and not an empty answer. `chat` is the visitor's chat the answer is
 /// kept in, and its language.
-async fn stream(app: &Arc<App>, ai: Ai, system: Value, turns: Vec<Value>, chat: Option<(String, &'static str)>, cards: bool) -> ApiResult<Response> {
+async fn stream(
+    app: &Arc<App>,
+    ai: Ai,
+    system: Value,
+    turns: Vec<Value>,
+    chat: Option<(String, &'static str)>,
+    cards: Option<&'static str>,
+) -> ApiResult<Response> {
     let sorry = |e: String| {
         tracing::warn!("ai: {e}");
         app.market.said(0, "ai", Some(e));
@@ -270,14 +299,14 @@ async fn stream(app: &Arc<App>, ai: Ai, system: Value, turns: Vec<Value>, chat: 
         .redirect(reqwest::redirect::Policy::none())
         .build()
         .map_err(|e| sorry(e.to_string()))?;
-    let tools = crate::lookup::tools(cards);
+    let tools = crate::lookup::tools(cards.is_some());
     let first = call(&http, &ai, &request(&ai, &system, &tools, &turns, false)).await.map_err(sorry)?;
     app.market.said(0, "ai", None);
     let (tx, rx) = mpsc::channel(32);
     let app = app.clone();
     tokio::spawn(async move {
         let mut a = Answer::default();
-        let how = match converse(&app, &http, &ai, (&system, &tools), turns, first, &tx, &mut a).await {
+        let how = match converse(&app, &http, &ai, (&system, &tools, cards), turns, first, &tx, &mut a).await {
             Ok(how) => how,
             Err(e) => {
                 tracing::warn!("ai: {e:#}");
@@ -355,7 +384,7 @@ async fn converse(
     app: &Arc<App>,
     http: &reqwest::Client,
     ai: &Ai,
-    (system, tools): (&Value, &Value),
+    (system, tools, cards): (&Value, &Value, Option<&str>),
     mut turns: Vec<Value>,
     mut res: reqwest::Response,
     tx: &mpsc::Sender<Piece>,
@@ -368,12 +397,18 @@ async fn converse(
         }
         let mut told = Vec::new();
         for b in blocks.iter().filter(|b| b["type"] == "tool_use") {
-            let (said, bad, cards) = crate::lookup::run(app, b["name"].as_str().unwrap_or_default(), &b["input"]).await;
+            let (said, bad, show) = crate::lookup::run(app, b["name"].as_str().unwrap_or_default(), &b["input"], cards.is_some()).await;
             let text = said.as_str().map(str::to_string).unwrap_or_else(|| said.to_string());
+            // Said again here: what a lookup returns is in Chinese, and a model may answer in kind.
+            let text = cards.map(|r| format!("{text}\n{r}")).unwrap_or(text);
             told.push(json!({"type": "tool_result", "tool_use_id": b["id"], "content": text, "is_error": bad}));
-            if !cards.is_empty() {
-                a.shown.extend(cards.iter().filter_map(|o| o["order"].as_str().map(str::to_string)));
-                if tx.send(Piece::Orders(cards, b["input"]["ask"] == true)).await.is_err() {
+            let show: Vec<Value> = show
+                .into_iter()
+                .filter(|o| o["order"].as_str().is_none_or(|x| !a.shown.iter().any(|y| y == x)))
+                .collect();
+            if !show.is_empty() {
+                a.shown.extend(show.iter().filter_map(|o| o["order"].as_str().map(str::to_string)));
+                if tx.send(Piece::Orders(show, b["input"]["ask"] == true)).await.is_err() {
                     return Ok("left");
                 }
             }
@@ -585,7 +620,8 @@ async fn ask(State(app): State<Arc<App>>, _who: Visitor, ip: Option<Extension<Cl
         }
         h.1 += 1;
     }
-    let system = system(&app, lang, false)?;
+    let reply_in = reply_in(lang, &question);
+    let system = system(&app, lang, false, reply_in)?;
     let per_day = ai.per_day;
     let (a, chat) = (app.clone(), req.chat.clone());
     let room = app
@@ -603,7 +639,7 @@ async fn ask(State(app): State<Arc<App>>, _who: Visitor, ip: Option<Extension<Cl
     if !room {
         return Err(ApiError::rate("the day's answers are used up; try again tomorrow, or write to support"));
     }
-    stream(&app, ai, system, turns, req.chat.map(|c| (c, lang)), true).await
+    stream(&app, ai, system, turns, req.chat.map(|c| (c, lang)), Some(reply_in)).await
 }
 
 // ---------------------------------------------------------------- the help desk's page
@@ -690,12 +726,12 @@ async fn draft(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody<
     if turns.last().is_none_or(|t| t["role"] != "user") {
         return Err(ApiError::form("the last word in this conversation is the help desk's"));
     }
-    let system = system(&app, "zh", true)?;
+    let system = system(&app, "zh", true, "")?;
     let (now, per_day) = (db::now(), ai.per_day);
     if !app.store.write(move |c| Ok::<_, ApiError>(count(c, per_day, now)?)).await? {
         return Err(ApiError::rate("the day's answers are used up"));
     }
-    stream(&app, ai, system, turns, None, false).await
+    stream(&app, ai, system, turns, None, None).await
 }
 
 #[cfg(test)]
@@ -718,6 +754,21 @@ mod tests {
                 t.chars().count() > 5000 && t.contains("Eravon") && !t.contains("</p>") && !t.contains("href="),
                 "{l}"
             );
+        }
+    }
+
+    #[test]
+    fn the_answer_s_language() {
+        let at = "0x3e5a4a407c63849c2b148974357cd4e2daff0100";
+        for (page, q, want) in [
+            ("ar", at.to_string(), "阿拉伯语"),
+            ("zh", at.to_string(), "用中文"),
+            ("en", format!("{at} 到哪了"), "用中文"),
+            ("zh", "ما حالة الطلب؟".into(), "阿拉伯语"),
+            ("fr", format!("Où en est {at} ?"), "法语"),
+            ("zh", "Where is my order?".into(), "英语"),
+        ] {
+            assert!(reply_in(page, &q).contains(want), "{page} {q}");
         }
     }
 
