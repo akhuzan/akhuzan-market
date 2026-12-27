@@ -236,6 +236,7 @@
       /* 付款结果 */
       st_opened: '已开案 · 等待交付', st_paid: '已付款 · 等待卖家开案', st_none: '尚未付款', orderAddr: '订单地址', goOrders: '查看订单', goOn: '继续浏览',
       /* 卖家中心 */
+      oldKeyT: '已解除绑定', oldKeyS: '还有未了结的订单，请在期限内开案、交付。了结后不再显示。',
       bindT: '绑定 Eravon 卖家地址', bindHint: 'Eravon 卖家身份的地址，用于发布商品与接单。绑定后，其上架记录与订单同步到本站。用外部钱包或本站账号登录的，登录地址仅作站内账号，不用于交易。', bindBtn: '绑定', bindDone: '已绑定', addKey: '添加地址', stLive: '已绑定 · 店铺已生效', stWait: '已绑定 · 商品写明本账号后生效', stOther: a => `已绑定 · 商品写的是另一个账号 ${a}`, otherHint: '请登录商品里写的那个账号，或在上架页用本账号重新生成标记块。', keysMax: '卖家地址已达 20 个。请先解除不再使用的地址。', unbind: '解除', unbindDone: '已解除',
       sellerT: '卖家中心', sellerAddr: 'Eravon 卖家地址', sellerPh: '0x…', listingsT: '上架记录', noListings: '该地址暂无上架记录', onSale: '在售', offSale: '未在售', sellerOrders: '订单',
       rv: { pending: '待审核', pass: '已通过', reject: '已驳回', invalid: '格式无效', quote: '报价 · 不进目录' },
@@ -302,6 +303,7 @@
       eDd: '交付期限无效。请填写至少 1 天。', eCd: '确认期限无效。请填写至少 1 天。', eT2: '退款档位不足。请至少设置 2 档。', eT: '退款档位不完整。请为每档填写 0 至 100 的比例与适用情形。', eTdup: '退款比例重复。请为每档设置不同的比例。', eTends: '退款档位须从 0% 起、到 100% 止。请补上这两档。', ePh: '分期信息不完整。请为每期填写名称、金额与期限。',
       of: { btn: '报价', t: '单独报价', opt: '规格', qty: '件数', total: '总价', to: '寄往', days: '交付期限', note: '备注', notePh: '选填', make: '生成商品包', next: '商品包已下载。请在 Eravon 中导入并发布，买家随即可以在会话里付款。', eOpt: '请选择规格', eQty: '件数为 1 至 99 的整数', ePrice: '请填写大于 0 的总价，最多两位小数', eTo: '请选择收货地', net: '网络',
         card: '报价', waitB: '等待卖家发布', waitS: '尚未发布', again: '重新生成', live: '已发布', ref: '报价编号', hint: '总价含运费。一份报价成交一单。' },
+      evq: { t: 'Eravon 是什么？', p: ['Eravon 是一个基于以太坊虚拟机的开源托管交易协议，由圣山契约行会开发，并免费提供给所有人使用。你在 Eravon 使用自己的私钥，安全且隐私地进行买卖交易。', '圣山市场是基于 Eravon 搭建的开源担保交易市场，如果你愿意，你也可以基于 Eravon 开发一座属于自己的市场。'] },
       kinds: { t: '提醒内容', messages: '新消息', trade: '代购请求与报价', orders: '订单进度', due: '期限提醒', watch: '收藏的商品与关注的店铺', dueT: '关闭期限提醒', dueW: '确认收货的期限将到、商品将到期时，不再通知你。过了确认期限，货款会付给卖家。', dueOff: '关闭提醒' },
       rehearsal: '演练站：只用测试网，这里的代币没有价值，数据随时会清空。', copyLink: '复制链接',
       gsl: { mine: '我的商品', title: { edit: '修改商品', renew: '续期', copy: '复制一件' }, edit: '修改', renew: '续期', copy: '复制一件', gone: '未找到这件商品', expired: '已到期', until: d => `有效至 ${d}`, soon: t => `${t}后到期，到期后不再接单`, packs: n => `${n} 个商品包`, posting: (n, t) => `已发布 ${n}/${t} 条`, allMatch: n => `${n} 条均与商品包一致`,
@@ -483,6 +485,7 @@
       rankT: 'Custom ranking code', rankPh: 'function rank(items, ctx) {\n  return items;\n}', rankUse: 'Use', rankReset: 'Clear the code', rankBad: 'The code does not run. Please check it and try again.', rankOff: 'Custom ranking is not available on this site.', rankSet: 'Ranking code saved', rankUnset: 'Ranking code cleared',
       clearAll: 'Local data', clearAll2: 'Click again to clear', cleared: 'Local data cleared', notSet: 'Not set', sellerCenter: 'Seller centre', sellItem: 'Sell an item',
       st_opened: 'Opened · waiting for delivery', st_paid: 'Paid · waiting for the seller to open', st_none: 'Not paid yet', orderAddr: 'Order address', goOrders: 'View orders', goOn: 'Keep browsing',
+      oldKeyT: 'Unlinked', oldKeyS: 'Orders under it are still open. Open and deliver them in time; it goes away once they close.',
       bindT: 'Link your Eravon seller address', bindHint: 'The address of your Eravon seller identity, which publishes items and takes orders. Once linked, its listings and orders sync here. The wallet or recovery words you sign in with are only your account on this site and are not used for trading.', bindBtn: 'Link', bindDone: 'Linked', addKey: 'Add address', stLive: 'Linked · shop is live', stWait: 'Linked · takes effect once an item names this account', stOther: a => `Linked · the items name another account ${a}`, otherHint: 'Please sign in with the account the items name, or regenerate the block on the sell page with this account.', keysMax: 'This account has 20 seller addresses. Please unbind one you no longer use.', unbind: 'Remove', unbindDone: 'Removed',
       sellerT: 'Seller centre', sellerAddr: 'Eravon seller address', sellerPh: '0x…', listingsT: 'Listings', noListings: 'No listings for this address', onSale: 'On sale', offSale: 'Not on sale', sellerOrders: 'Orders',
       rv: { pending: 'In review', pass: 'Passed', reject: 'Rejected', invalid: 'Invalid format', quote: 'Quote · not in the catalog' },
@@ -548,6 +551,7 @@
       eDd: 'Invalid delivery window. Please enter at least 1 day.', eCd: 'Invalid confirmation window. Please enter at least 1 day.', eT2: 'Too few refund tiers. Please set at least 2.', eT: 'Incomplete refund tier. Please enter a share from 0 to 100 and when it applies.', eTdup: 'Duplicate refund share. Please use a different share for each tier.', eTends: 'Refund tiers must start at 0% and end at 100%. Please add both.', ePh: 'Incomplete phase. Please enter a name, amount and days for each phase.',
       of: { btn: 'Quote', t: 'Quote for this buyer', opt: 'Variant', qty: 'Quantity', total: 'Total', to: 'Ships to', days: 'Delivery within', note: 'Note', notePh: 'Optional', make: 'Create package', next: 'The package has been downloaded. Import and publish it in Eravon; the buyer can then pay in this conversation.', eOpt: 'Choose a variant', eQty: 'Quantity is a whole number from 1 to 99', ePrice: 'Enter a total above 0 with at most two decimals', eTo: 'Choose where to ship', net: 'Network',
         card: 'Quote', waitB: 'Waiting for the seller to publish', waitS: 'Not published yet', again: 'Create again', live: 'Published', ref: 'Quote number', hint: 'The total includes freight. A quote is for one order.' },
+      evq: { t: 'What is Eravon?', p: ['Eravon is an open-source escrow trading protocol built on the Ethereum Virtual Machine. It is developed by The Akhuzan Covenant Guild and free for everyone to use. In Eravon you buy and sell with your own private key, safely and privately.', 'Akhuzan Market is an open-source escrow marketplace built on Eravon, and if you wish, you can build a market of your own on Eravon too.'] },
       kinds: { t: 'What to remind me of', messages: 'New messages', trade: 'Buying requests and quotes', orders: 'Order progress', due: 'Deadlines', watch: 'Saved items and followed shops', dueT: 'Switch off deadline reminders', dueW: 'You will no longer hear when the time to confirm receipt, or an item’s listing, is about to end. Once the time to confirm has passed, the payment goes to the seller.', dueOff: 'Switch off' },
       rehearsal: 'Rehearsal site: test networks only. Tokens here are worth nothing and data is cleared at any time.', copyLink: 'Copy link',
       gsl: { mine: 'My items', title: { edit: 'Edit item', renew: 'Renew item', copy: 'Copy item' }, edit: 'Edit', renew: 'Renew', copy: 'Copy', gone: 'Item not found', expired: 'Expired', until: d => `valid to ${d}`, soon: t => `Expires in ${t}; it takes no orders after that`, packs: n => `${n} packages`, posting: (n, t) => `${n} of ${t} posted`, allMatch: n => `All ${n} match the package`,
@@ -920,6 +924,28 @@
       shops.length ? el('a', { class: 'linkbtn', href: 'shop.html?s=' + shops[0] }, G.viewShop) : null);
   }
   /* 粘贴链接的框：认出链接与平台后交给 go。链接只记在这个标签页里，不进网址 */
+  /* 下载 Eravon 的地方，旁边一个小问号：点开说明它是什么。说明浮在最上面，点别处、按 Esc 或滚动就收起 */
+  const GET = `https://galeed.xyz/${LANG === 'zh' ? '' : LANG + '/'}download`;
+  function evAsk() {
+    const Q = S.evq; let pop = null;
+    const b = el('button', { type: 'button', class: 'evq', 'aria-label': Q.t, title: Q.t, 'aria-expanded': 'false', onclick: e => { e.preventDefault(); e.stopPropagation(); pop ? shut() : open(); } }, LANG === 'ar' ? '؟' : '?');
+    const away = e => { if (e.type === 'keydown') { if (e.key !== 'Escape') return; e.stopPropagation(); } else if (pop.contains(e.target) || b.contains(e.target)) return; shut(); };
+    function open() {
+      pop = el('div', { class: 'evpop', role: 'note' }, el('b', {}, Q.t), Q.p.map(x => el('p', {}, x))); document.body.append(pop); b.setAttribute('aria-expanded', 'true');
+      /* 上下让开整枚下载键，左右对着问号 */
+      const r = b.getBoundingClientRect(), row = (b.closest('.evdl') || b).getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight, under = row.bottom + 8 + h <= innerHeight - 10;
+      pop.style.left = Math.max(12, Math.min(innerWidth - w - 12, r.left + r.width / 2 - w / 2)) + 'px'; pop.style.top = Math.max(12, under ? row.bottom + 8 : row.top - 8 - h) + 'px';
+      for (const k of ['pointerdown', 'keydown', 'scroll', 'resize']) addEventListener(k, away, true);
+    }
+    function shut() { for (const k of ['pointerdown', 'keydown', 'scroll', 'resize']) removeEventListener(k, away, true); if (pop) pop.remove(); pop = null; b.setAttribute('aria-expanded', 'false'); }
+    return b;
+  }
+  /* 写在网页里的：上手步骤的，跟在那一段说明的末尾，不夹在两枚键中间；页脚的跟在链接后面。下载页用本站此刻的语言 */
+  document.querySelectorAll('a[href="https://galeed.xyz/download"]').forEach(a => {
+    a.href = GET; const acts = a.closest('.acts'), p = acts && acts.previousElementSibling;
+    if (p && p.matches('p')) return p.append(' ', evAsk());
+    const s = el('span', { class: 'evdl' }); a.replaceWith(s); s.append(a, evAsk());
+  });
   function pasteBox(go, big, label) {
     const G = S.ag, inp = el('input', { class: big ? '' : 'inp', placeholder: G.pastePh, 'aria-label': G.pastePh, spellcheck: 'false', autocomplete: 'off', enterkeyhint: 'go' });
     const err = el('div', { class: 'err' }, G.eLink);
@@ -1568,7 +1594,7 @@
       const stop = () => { window.removeEventListener('storage', look); document.removeEventListener('visibilitychange', look); };
       window.addEventListener('storage', look); document.addEventListener('visibilitychange', look);
       put(el('div', { class: 'form', id: 'lg-wait' }, el('b', {}, G.ev.waitT), el('p', { class: 'hint', role: 'status' }, G.ev.wait),
-        el('p', { class: 'hint' }, G.ev.none, ' ', el('a', { class: 'more', href: 'https://galeed.xyz/download', target: '_blank', rel: 'noopener' }, G.ev.get)),
+        el('p', { class: 'hint' }, G.ev.none, ' ', el('span', { class: 'evdl' }, el('a', { class: 'more', href: GET, target: '_blank', rel: 'noopener' }, G.ev.get), evAsk())),
         el('div', { class: 'acts' }, el('button', { type: 'button', class: 'btn', onclick: () => { stop(); show(reset ? 'forgot' : 'in'); } }, G.back), go)));
       go.click();
     }
@@ -1672,7 +1698,7 @@
       let gone = false; waitFor('sign:' + r.nonce, () => look(), () => gone || (sh.mask.isConnected && go.isConnected));
       window.addEventListener('storage', look); document.addEventListener('visibilitychange', look);
       put(el('div', { class: 'form' }, el('b', {}, B.waitT), el('p', { class: 'hint', role: 'status' }, B.wait),
-        el('p', { class: 'hint' }, G.ev.none, ' ', el('a', { class: 'more', href: 'https://galeed.xyz/download', target: '_blank', rel: 'noopener' }, G.ev.get)),
+        el('p', { class: 'hint' }, G.ev.none, ' ', el('span', { class: 'evdl' }, el('a', { class: 'more', href: GET, target: '_blank', rel: 'noopener' }, G.ev.get), evAsk())),
         el('div', { class: 'acts' }, el('button', { type: 'button', class: 'btn', onclick: () => { stop(); pick(); } }, G.back), go)));
       go.click();
     }
@@ -1971,7 +1997,7 @@
   window.AM = { $, $$, qs, B, PAGE, ROOT, LANG, EN, DL, GUILD_SITE, LOC, SORT, words, S, ICON, catIcon, el, icon, short, num, toast, store, isAddr, fmtTime, fmtDate, tzOf, sysTz, tzOffset, tzList, dur, isAndroid, isIOS, isMobile, copyText, avatarOf, crow, emptyState, segOf, sheetOf,
     loadCatalog, get CAT() { return CAT; }, get PROF() { return PROF; }, get STATE() { return STATE; }, get CONF() { return CONF; }, get PHOTOS() { return PHOTOS; },
     locked, previewUrl: () => CONF.previewUrl || '', transcriptSigner: () => CONF.transcriptSigner || '', L, itemOf, sellerOf, shopOf, catOf, catName, subOf, subName, chainOf, netName, netShort, prefChain, scan, netSeg, img, imgSha, staged, fundAvail, depositNeed, depositOk, depositAny, BRAND,
-    platOf, platName, platformOfUrl, findLink, hostOf, asrBadge, loadAgents, rankedAgents, ccName, countries, placeName, places, shipText, scopeOf, capText, needsAddr, avatarRow, avatarBlob, chainCards, liveSub, liveOf, feeText, scopeTag, agentCard, agentView, agentHref, agentUrl, copyAgentLink, agentName, agentProfile, agentRecord, openAgent, pasteBox, pastedReq, get AGENTS() { return AGENTS; },
+    evAsk, GET, platOf, platName, platformOfUrl, findLink, hostOf, asrBadge, loadAgents, rankedAgents, ccName, countries, placeName, places, shipText, scopeOf, capText, needsAddr, avatarRow, avatarBlob, chainCards, liveSub, liveOf, feeText, scopeTag, agentCard, agentView, agentHref, agentUrl, copyAgentLink, agentName, agentProfile, agentRecord, openAgent, pasteBox, pastedReq, get AGENTS() { return AGENTS; },
     ZONE, session, api, watch, ApiError, say, me, myProfile, shopProfile, buyerProfile, openLogin, openPassword, openBind, ownAddrs, needLogin, logout, eravonFinish, vaultKey, vaultSave, wordsView, openReport, openPrompt, promptKey, paintAccount, paintUnread,
     logEvent, ranked, order, similarTo, sandboxReady, runCustom, card, toggleFav, toggleFollow, syncRecords, dropRecords, rankLocal, setRankLocal, clearHistory, setTz, setRegion, setPrivate, get REC() { return REC; },
     waitFor, handTo, closeTab, depositFor, litigationFee, freshState, leftOfSet, durUp, priceSpan, tiny, rehearse, draft, kept, RULES_FORMAT, ASSURANCES, cleanRules, rulesOf, rulesOn, rulesPaused, setRules, screen, sellerShort, agentShort, rulesNote, verdictTag, toggleBlock, rulesToLink, rulesFromLink, rulesSummary, itemHidden, feedInto, skeleton, payHref, payToken, appKey, stockLeft, optionLeft, soldOut, get STOCK() { return STOCK; }, set STOCK(v) { STOCK = v; } };

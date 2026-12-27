@@ -6326,3 +6326,52 @@ async fn the_telegram_bot() {
     assert!(got.iter().all(|m| m["chat_id"] == 8));
     assert_eq!(got.iter().filter(|m| words(m) == w("slow", "en")).count(), 1);
 }
+
+/// A key a shop unlinks keeps its unfinished orders in the shop's sight until they close; one who
+/// linked somebody else's key and let it go sees nothing of it.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_unlinked_key_s_orders_stay() {
+    let (a, a_url) = start_mock(ALPHA, true).await;
+    let (_b, b_url) = start_mock(BETA, true).await;
+    let srv = start(&a_url, &b_url).await;
+    let (shop, token) = srv.sign_in(41).await;
+    let (_, other) = srv.sign_in(42).await;
+    let seller = format!("0x{}", "5e".repeat(20));
+    let link = |t: String, on: bool| {
+        let m = if on { reqwest::Method::PUT } else { reqwest::Method::DELETE };
+        srv.http.request(m, format!("{}/api/me/sellers/{seller}", srv.base)).bearer_auth(t).send()
+    };
+    for t in [&token, &other] {
+        assert_eq!(link(t.clone(), true).await.unwrap().status(), 200);
+    }
+    let block = format!("item lamp0001\ncategory home/tableware\naccount {shop}");
+    let pic = srv.upload(&token, 9).await["sha256"].as_str().unwrap().to_string();
+    let text = goods("台灯", "黄铜。", &block, &[(&pic, "图.jpg")]);
+    let lamp = post_listing(&a, &spec(ALPHA, &seller, &text), 101);
+    let one = format!("0x{}", "e1".repeat(20));
+    open_order(&a, &one, &seller, &lamp.terms_hash, 25_000_000, 102, true);
+    set_latest(&a, 108);
+    srv.indexed(108, 100).await;
+
+    let former = |t: String| {
+        let srv = &srv;
+        async move { srv.get_json("/api/me/former", &t).await.1["former"].clone() }
+    };
+    assert_eq!(former(token.clone()).await, json!([]), "still linked");
+    for t in [&token, &other] {
+        assert_eq!(link(t.clone(), false).await.unwrap().status(), 200);
+    }
+    assert_eq!(former(token.clone()).await, json!([{"address": seller, "open": 1}]));
+    assert_eq!(former(other.clone()).await, json!([]));
+    let (_, v) = srv.get_json("/api/buying", &token).await;
+    assert_eq!(
+        (v["orders"][0]["order"].as_str(), v["orders"][0]["role"].as_str()),
+        (Some(one.as_str()), Some("seller")),
+        "{v}"
+    );
+    assert_eq!(srv.get_json("/api/buying", &other).await.1["orders"], json!([]));
+    let step = json!({"chain": ALPHA, "order": one, "step": "shipped", "number": "SF100200300"});
+    let put = |t: String| srv.http.put(format!("{}/api/progress", srv.base)).bearer_auth(t).json(&step).send();
+    assert_eq!(put(token.clone()).await.unwrap().status(), 200);
+    assert_eq!(put(other.clone()).await.unwrap().status(), 403);
+}

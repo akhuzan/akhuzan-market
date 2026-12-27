@@ -1370,10 +1370,14 @@
     const acct = await A.me();
     if (!acct) return sellerLogin(box, title);
     const mine = () => (A.session.account && A.session.account.sellers) || [];
-    const pickOf = k => mine().includes(k) ? k : null;
-    let addr = pickOf((qs.get('k') || '').toLowerCase()) || pickOf(store.get('sellerKey', '')) || mine()[0] || '', listings = null, orders = null, err = false;
+    /* 解除了绑定、名下还有未了结订单的地址：订单页照样列出，开案、交付的期限不会从眼前消失 */
+    let left = [];
+    const former = async () => { if (view === 'orders' && !A.CAT.sample) try { left = (await A.api('GET', '/me/former')).former.map(x => x.address).filter(k => !mine().includes(k)); } catch (e) { } };
+    await former();
+    const all = () => mine().concat(left), pickOf = k => all().includes(k) ? k : null;
+    let addr = pickOf((qs.get('k') || '').toLowerCase()) || pickOf(store.get('sellerKey', '')) || all()[0] || '', listings = null, orders = null, err = false;
     /* 从报价来的，带着还没绑定的那个地址：直接填好，只差点「绑定」 */
-    const asked = (qs.get('k') || '').toLowerCase(), due = isAddr(asked) && !mine().includes(asked) ? asked : '';
+    const asked = (qs.get('k') || '').toLowerCase(), due = isAddr(asked) && !all().includes(asked) ? asked : '';
     let adding = !!due;
     const reason = r => (r.codes || []).map(c => /^R\d+$/.test(c) ? S.rcR(c) : S.rc[c] || c).join('；') + (r.note ? (r.codes && r.codes.length ? ' · ' : '') + r.note : '');
     async function load() {
@@ -1406,11 +1410,12 @@
     }
     const pubs = () => pubHost.children.length ? el('section', { class: 'sec' }, el('h2', {}, W.title), pubHost) : null;
     async function unbind() {
-      try { A.session.account = await A.api('DELETE', '/me/sellers/' + addr); A.paintAccount(); toast(S.unbindDone); addr = mine()[0] || ''; store.set('sellerKey', addr); history.replaceState(null, '', location.pathname); load(); }
+      try { A.session.account = await A.api('DELETE', '/me/sellers/' + addr); A.paintAccount(); toast(S.unbindDone); await former(); addr = pickOf(addr) || all()[0] || ''; store.set('sellerKey', addr); history.replaceState(null, '', location.pathname); load(); }
       catch (e) { toast(S.netErr); }
     }
     function stateRow() {
       if (!listings) return null;
+      if (left.includes(addr)) return el('div', { class: 'bindrow', id: 'leftkey' }, el('div', {}, el('span', { class: 'tag' }, S.oldKeyT), el('small', {}, S.oldKeyS)));
       /* 店铺资料认的是目录里这家店最新一版商品写的账号；还没上目录的，看上架记录 */
       const s_ = A.CAT._sellers.get(addr), named = s_ && s_.account ? [s_.account] : [...new Set(listings.map(l => l.account).filter(Boolean))];
       const st = bindState(named, A.session.account.address);
@@ -1439,7 +1444,7 @@
         : el('div', { class: 'empty-s' }, S.noListings));
     }
     function draw() {
-      const keys = mine();
+      const keys = all();
       if (!keys.length) {
         return box.replaceChildren(el('div', { class: 'pagehead' }, el('h1', {}, title)), el('div', {}, wrongDoor(A.session.account), bindForm(k => pick(k), { card: true, value: due }), pubs()));
       }

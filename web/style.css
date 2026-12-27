@@ -2114,6 +2114,16 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 .otp input::selection{background:none}
 @media (max-width:420px){.otp{gap:7px}.otp i{height:56px;font-size:25px}}
 /* 客服小窗：右下角一枚安静的圆键，点开是一张卡 */
+.appsteps .pcdl .btn{margin-top:0}
+.pcdl{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-top:10px}
+.evdl{display:inline-flex;align-items:center;gap:7px}
+.evq{flex:none;display:inline-grid;place-items:center;width:18px;height:18px;padding:0;border:1px solid var(--line);border-radius:50%;background:none;color:var(--ink3);font-size:11.5px;font-weight:600;line-height:1;cursor:pointer;vertical-align:middle;position:relative}
+/* 手指按得准：圈小，能按的范围大一圈 */
+.evq::after{content:"";position:absolute;inset:-9px}
+.evq:hover,.evq[aria-expanded=true]{color:var(--accent-ink);border-color:var(--accent-line);background:var(--accent-soft)}
+.evpop{position:fixed;z-index:95;width:min(360px,calc(100vw - 24px));padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink2);font-size:13.5px;line-height:1.7;box-shadow:0 14px 48px rgba(20,40,32,.16)}
+.evpop b{display:block;margin-bottom:4px;font-size:14px;font-weight:600;color:var(--ink)}
+.evpop p{margin:0}.evpop p+p{margin-top:8px}
 .hpkey{position:fixed;inset-inline-end:24px;bottom:28px;z-index:46;width:50px;height:50px;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--glass-pop);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);color:var(--accent-ink);display:grid;place-items:center;box-shadow:0 4px 18px rgba(20,40,32,.09),var(--glass-in);transition:background .15s,color .15s,transform .12s}
 .hpkey:hover{background:var(--accent-soft)}
 .hpkey:active{transform:scale(.96)}

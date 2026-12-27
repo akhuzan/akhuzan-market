@@ -7,6 +7,13 @@
   const errBox = () => el('div', { class: 'err', role: 'alert' });
   /* 正看着末尾时，新来的内容跟着留在末尾 */
   const atEnd = log => log.scrollHeight - log.scrollTop - log.clientHeight < 60;
+  /* 停在底部的，内容后来变高（订单卡片补上进度）或窗口变矮时仍停在底部；自己往上翻过的不动 */
+  function stay(log) {
+    let end = true; log.addEventListener('scroll', () => { end = atEnd(log); }, { passive: true });
+    const hold = () => { if (end) log.scrollTop = log.scrollHeight; };
+    new ResizeObserver(hold).observe(log); new MutationObserver(() => requestAnimationFrame(hold)).observe(log, { childList: true, subtree: true });
+    return log;
+  }
 
   /* 边写边读的回答。on(全文) 随到随画；交回 { text, end }，end 是 ok、cut、declined 或 error */
   async function streamed(path, body, on, signal, cards) {
@@ -125,7 +132,7 @@
   }
 
   function ai(h = small()) {
-    const log = el('div', { class: 'log', 'aria-live': 'polite' }), err = errBox();
+    const log = stay(el('div', { class: 'log', 'aria-live': 'polite' })), err = errBox();
     const over = el('button', { type: 'button', class: 'linkbtn', id: 'hp-over', onclick: () => handOver(h) }, H.over);
     const wipe = el('button', { type: 'button', class: 'iconbtn', id: 'hp-wipe', 'aria-label': H.wipe, title: H.wipe, html: ICON.trash, onclick: () => { leave(); if (st.chat) A.api('DELETE', '/support/ask/' + st.chat).catch(() => toast(S.netErr)); st.turns = []; st.chat = null; keep(); ai(h); } });
     const eg = el('div', { class: 'hpeg' }, H.eg.map(q => el('button', { type: 'button', class: 'chip', onclick: () => { box.set(q); box.go(); } }, q)));

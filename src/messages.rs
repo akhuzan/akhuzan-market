@@ -654,12 +654,16 @@ async fn requests(State(app): State<Arc<App>>, Actor(auth): Actor) -> ApiResult<
 async fn list(State(app): State<Arc<App>>, Actor(auth): Actor) -> ApiResult<Json<Value>> {
     let me = auth.address;
     // When each request was last answered with a quote, by its number and the account quoting.
-    let mut answered: std::collections::HashMap<(String, String), i64> = std::collections::HashMap::new();
+    // With the key that quoted, and whether its case has opened.
+    type Quoted = Vec<(i64, String, bool)>;
+    let mut answered: std::collections::HashMap<(String, String), Quoted> = std::collections::HashMap::new();
     let (live, snap) = (app.market.live(), app.market.snapshot());
-    for v in live.as_ref().map(|l| &l.snap).or(snap.as_deref()).map(|s| s.postings.as_slice()).unwrap_or(&[]) {
-        if let (Some(n), Some(a)) = (&v.quote, &v.account) {
-            let at = answered.entry((n.clone(), a.clone())).or_default();
-            *at = (*at).max(v.time);
+    if let Some(s) = live.as_ref().map(|l| &l.snap).or(snap.as_deref()) {
+        for v in &s.postings {
+            if let (Some(n), Some(a)) = (&v.quote, &v.account) {
+                let taken = s.orders.iter().any(|o| o.chain == v.chain && o.terms_hash == v.terms_hash);
+                answered.entry((n.clone(), a.clone())).or_default().push((v.time, v.seller.clone(), taken));
+            }
         }
     }
     let a = app.clone();
@@ -701,9 +705,12 @@ async fn list(State(app): State<Arc<App>>, Actor(auth): Actor) -> ApiResult<Json
                 .query_map([&me], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, String>(2)?)))?
             {
                 let (number, conv, agent) = r?;
-                if let Some(at) = answered.get(&(number, agent)) {
-                    let slot = quoted_at.entry(conv).or_default();
-                    *slot = (*slot).max(*at);
+                for (at, key, taken) in answered.get(&(number, agent.clone())).into_iter().flatten() {
+                    // A key the agent has unlinked quotes no more (`market::quotes`).
+                    if *taken || *key == agent || crate::accounts::bound(c, &agent, key)? {
+                        let slot = quoted_at.entry(conv).or_default();
+                        *slot = (*slot).max(*at);
+                    }
                 }
             }
             let mut out = Vec::new();

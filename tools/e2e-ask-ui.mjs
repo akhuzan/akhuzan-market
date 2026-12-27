@@ -1,6 +1,7 @@
 /* 问 AI 查订单、订单卡片，与转到「消息」页接着聊：起真服务器、假链与假模型，用浏览器走一遍。
    用法：node tools/e2e-ask-ui.mjs --bin <程序> [--shots <目录>] */
 import { createServer as httpServer } from 'node:http';
+import { writeFileSync } from 'node:fs';
 import { start, SELLER, BUYER } from './buying-env.mjs';
 import { browser, step, ok } from './ui-tab.mjs';
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; }, J = JSON.stringify;
@@ -26,6 +27,17 @@ try {
   await A.go('/'); await A.until('两张订单都读到了', `fetch('/api/orders?buyer=${BUYER}').then(r => r.json()).then(j => j.orders.length === 2)`, 20);
   const say = async (box, t) => { await A.set({ [box + ' .composer textarea']: t }); await A.click(box + ' .composer .btn'); };
 
+  step('下载 Eravon 旁边的小问号：上手步骤、页脚、登录窗口里都有');
+  for (const [l, w] of [['', '以太坊虚拟机'], ['/ar', 'إيثيريوم'], ['/fr', 'séquestre']]) {
+    await A.go(l + '/start.html', `!!document.querySelector('.evq')`); ok(await A.ev(`(() => { const u = 'https://galeed.xyz${l}/download', n = [...document.querySelectorAll('a[href$="/download"]')]; return n.length > 1 && n.every(a => a.href === u) && !!document.querySelector('.acts a[href="' + u + '"]').closest('.acts').previousElementSibling.querySelector('.evq') && !document.querySelector('.acts .evq') && !!document.querySelector('.foot a[href="' + u + '"] + .evq'); })()`), '跟在说明末尾与页脚链接后面，不夹在两枚键中间；下载页是这种语言的');
+    for (const [q, n] of [['main .evq', 'step'], ['.foot .evq', 'foot']]) for (const [wd, h] of [[1280, 900], [375, 760]]) {
+      await A.cdp('Emulation.setDeviceMetricsOverride', { width: wd, height: h, deviceScaleFactor: 1, mobile: wd < 500 }); await A.ev(`document.querySelector(${J(q)}).scrollIntoView({ block: 'center' })`); await A.ev(`new Promise(r => setTimeout(r, 200))`); await A.click(q);
+      ok(await A.ev(`(() => { const p = document.querySelector('.evpop'), r = p.getBoundingClientRect(); return p.innerText.includes(${J(w)}) && r.left >= 8 && r.right <= innerWidth - 8 && r.top >= 8 && r.bottom <= innerHeight; })()`), `${l || '/zh'} ${n} ${wd} 说明整块在屏幕里`);
+      const png = await A.cdp('Page.captureScreenshot', { format: 'png' }); if (arg('--shots')) writeFileSync(`${arg('--shots')}/evq${l.replace('/', '-')}-${n}-${wd}.png`, Buffer.from(png.result.data, 'base64'));
+      await A.ev(`dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))`); ok(await A.ev(`!document.querySelector('.evpop')`), '按 Esc 收起');
+    }
+  }
+  await A.go('/');
   step('没登录的人也能查：给出买家地址，出两张卡，点「是这张」再说情况');
   await A.click('.hpkey'); await A.click('#hp-ai'); await A.has('.hppanel', '我的订单到哪一步了？'); await A.ev(`[...document.querySelectorAll('.hpeg .chip')].at(-1).click()`); await A.has('.hppanel .log', '请给出订单地址');
   await say('.hppanel', '买家地址 ' + BUYER); await A.has('.hppanel .log', '是下面哪一张？'); await A.until('两张卡', `document.querySelectorAll('.hppanel .hpord').length === 2`); await A.has('.hpords', '白瓷杯'); await A.has('.hpords', '紫砂壶'); await A.has('.hpords', '已开案 · 等待交付'); await A.has('.hpords', '都不是');
@@ -44,6 +56,11 @@ try {
   const B = await tab(); await B.signUp({ nickname: '旅人' }); await B.go('/', `!!document.querySelector('.hpkey')`); await B.click('.hpkey'); await B.click('#hp-man'); await B.until('输入框', `!!document.querySelector('.hppanel .composer textarea')`); await B.set({ '.hppanel .composer textarea': '怎样更换收货国家？' }); await B.shot('ask4-man'); await B.click('#hp-wide');
   await B.until('客服会话打开', `location.pathname === '/messages.html' && (document.querySelector('.cpane .composer textarea') || {}).value === '怎样更换收货国家？'`); await B.has('.clist .on', '客服'); await B.press('.cpane .composer .btn', '发送'); await B.has('.cpane .log', '怎样更换收货国家？'); await B.shot('ask5-man-wide'); await B.shot('ask5-man-wide', 375, 760);
   await B.go('/messages.html#ai', `!!document.querySelector('.cpane .hpeg')`); await B.has('.clist .on', '问 AI'); await B.set({ '.cpane .composer textarea': '怎样付款' }); await B.click('.cpane .composer .btn'); await B.has('.cpane .log', '请给出订单地址'); await B.click('#hp-over'); await B.until('转到客服会话', `/^#c=/.test(location.hash) && ((document.querySelector('.cpane .composer textarea') || {}).value || '').includes('以下是我与 AI 的对话')`);
+  /* 登录后卡片先画一版，自己的记录晚一秒才到，卡片变高：仍停在底部，不被输入区挡住；往上翻过的不拉回来 */
+  await B.cdp('Emulation.setDeviceMetricsOverride', { width: 392, height: 700, deviceScaleFactor: 1, mobile: true }); await B.go('/messages.html#ai', `!!document.querySelector('.cpane .composer textarea')`);
+  await B.ev(`(() => { const f = window.fetch, late = r => new Promise(k => setTimeout(() => k(r), 1000)); window.fetch = (u, o) => String(u).endsWith('/buying') ? late(new Response(JSON.stringify({ now: '', parcels: [], orders: [{ order: ${J(two)}, chain: 8453, role: 'buyer', kind: 'own', status: 'opened', steps: [{ step: 'shipped', at: new Date().toISOString(), number: 'SF100200300', note: '顺丰' }] }] }))) : f(u, o); })()`);
+  await B.set({ '.cpane .composer textarea': '订单 ' + two }); await B.click('.cpane .composer .btn'); await B.until('卡片先出来', `!!document.querySelector('.cpane .hpord')`); const h1 = await B.ev(`document.querySelector('.cpane .hpord').offsetHeight`); await B.until('补上运单', `document.querySelector('.cpane .hpord').innerText.includes('SF100200300')`); await B.ev(`new Promise(r => setTimeout(r, 200))`);
+  ok(await B.ev(`(() => { const l = document.querySelector('.cpane .log'); return document.querySelector('.cpane .hpord').offsetHeight > ${h1} && l.scrollHeight - l.scrollTop - l.clientHeight < 2; })()`), '卡片变高后仍停在底部');
   for (const l of ['en', 'ar']) { await A.go(`/${l}/messages.html#ai`, `!!document.querySelector('.cpane .hpord')`); await A.shot('ask6-' + l, 375, 760); await A.shot('ask6-' + l); }
   for (const t of [A, B]) ok(!t.errs.length, '页面没有报错 ' + (t.errs[0] || '')); ok(!rough.length, '版面没有毛边 ' + rough.join('；'));
   console.log('问 AI 全检通过'); code = 0;
