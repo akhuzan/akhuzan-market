@@ -419,6 +419,13 @@ async fn told(State(app): State<Arc<App>>, headers: HeaderMap, RawQuery(q): RawQ
     Ok(crate::market::tagged(&headers, "told", out))
 }
 
+/// Paid orders whose cases the account's shop has still to open.
+pub fn waiting(c: &rusqlite::Connection, account: &str, now: i64) -> rusqlite::Result<i64> {
+    c.query_row("SELECT COUNT(*) FROM receipts WHERE account = ? AND open_by > ?", params![account, now], |r| {
+        r.get(0)
+    })
+}
+
 /// `GET /api/me/receipts`: the paid orders of the account's shop whose cases are not open,
 /// oldest first, each with the receipt its Eravon takes.
 async fn mine(State(app): State<Arc<App>>, Actor(auth): Actor, headers: HeaderMap) -> ApiResult<Response> {

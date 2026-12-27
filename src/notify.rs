@@ -45,7 +45,37 @@ const MESSAGE_GAP: i64 = 60;
 /// The kinds an account can turn off one by one; the rest are about its own orders and
 /// messages. A shop it follows has something new; something it saved is cheaper or back in
 /// stock; its own item is about to expire.
-pub const KINDS: [&str; 4] = ["shop-new", "price-drop", "restock", "expiring"];
+pub const KINDS: [&str; 5] = ["messages", "trade", "orders", "due", "watch"];
+
+/// The switch a notice is under; None for one that always comes (a review's outcome, a test).
+fn switch_of(kind: &str) -> Option<&'static str> {
+    Some(match kind {
+        "message" => "messages",
+        "request" | "quote" | "declined" | "parcel" => "trade",
+        "buy-due" | "expiring" => "due",
+        "shop-new" | "price-drop" | "restock" | "place" => "watch",
+        k if k.starts_with("step-") || k.starts_with("buy-") || k == "order" || k.starts_with("order-") => "orders",
+        _ => return None,
+    })
+}
+
+/// The kinds an account switched off.
+pub fn off(c: &Connection, account: &str) -> rusqlite::Result<Vec<String>> {
+    c.prepare("SELECT kind FROM notes_off WHERE account = ? ORDER BY kind")?
+        .query_map([account], |r| r.get(0))?
+        .collect()
+}
+
+pub fn switch(c: &Connection, account: &str, kind: &str, on: bool) -> rusqlite::Result<()> {
+    if !KINDS.contains(&kind) {
+        return Ok(());
+    }
+    match on {
+        true => c.execute("DELETE FROM notes_off WHERE account = ? AND kind = ?", params![account, kind])?,
+        false => c.execute("INSERT OR IGNORE INTO notes_off (account, kind) VALUES (?,?)", params![account, kind])?,
+    };
+    Ok(())
+}
 /// A shop hears of an item running out this many seconds before, and once more a day before.
 pub const EXPIRY_DUE: [i64; 2] = [86_400, 7 * 86_400];
 
@@ -77,8 +107,8 @@ pub fn queue(c: &Connection, key: &str, account: &str, kind: &str, link: &str, n
     if !has_channel(c, account)? {
         return Ok(false);
     }
-    if KINDS.contains(&kind) {
-        let off: bool = c.query_row("SELECT EXISTS (SELECT 1 FROM notes_off WHERE account = ? AND kind = ?)", [account, kind], |r| {
+    if let Some(k) = switch_of(kind) {
+        let off: bool = c.query_row("SELECT EXISTS (SELECT 1 FROM notes_off WHERE account = ? AND kind = ?)", [account, k], |r| {
             r.get(0)
         })?;
         if off {
@@ -138,7 +168,10 @@ pub fn from_snapshot(app: &App, c: &Connection, snap: &Snapshot, now: i64) -> Re
                         Ok((r.get(0)?, r.get(1)?, r.get(2)?))
                     })
                     .optional()?;
+                // A key the agent has unlinked quotes no more (`market::quotes`).
+                let linked = *account == v.seller || crate::accounts::bound(c, account, &v.seller)?;
                 if let Some((id, buyer, _)) = conv
+                    .filter(|_| linked)
                     .filter(|(_, _, agent)| agent == account)
                     .filter(|(_, b, _)| news(b, v.time).unwrap_or(false))
                 {
@@ -389,6 +422,8 @@ pub fn words(kind: &str, lang: &str) -> (&'static str, &'static str) {
         ("place", true) => "An agent now sends to your country",
         ("message", false) => "有新消息",
         ("message", true) => "You have a new message",
+        ("mail-in", false) => "客服邮箱有新邮件",
+        ("mail-in", true) => "New mail to support",
         ("request", false) => "收到代购请求",
         ("request", true) => "You have a new buying request",
         ("quote", false) => "代购已报价",
@@ -485,10 +520,7 @@ async fn status(State(app): State<Arc<App>>, auth: Auth) -> ApiResult<Json<Value
                 .optional()?
                 .is_some();
             let email = crate::mail::shown(&a, c, &account)?;
-            let off: Vec<String> = c
-                .prepare("SELECT kind FROM notes_off WHERE account = ? ORDER BY kind")?
-                .query_map([&account], |r| r.get(0))?
-                .collect::<rusqlite::Result<_>>()?;
+            let off = off(c, &account)?;
             Ok::<_, ApiError>((devices, phones, linked, email, off))
         })
         .await?;
@@ -652,6 +684,8 @@ async fn test(State(app): State<Arc<App>>, auth: Auth) -> ApiResult<Json<Value>>
 
 /// Everything an account left here goes with the account.
 pub fn forget(c: &Connection, account: &str) -> rusqlite::Result<()> {
+    let chat = "SELECT chat FROM telegram_links WHERE account = ?";
+    c.execute(&format!("DELETE FROM telegram_chats WHERE chat IN ({chat})"), [account])?;
     for t in ["push_subs", "telegram_links", "telegram_codes", "notes", "notes_off", "place_wants"] {
         c.execute(&format!("DELETE FROM {t} WHERE account = ?"), [account])?;
     }
@@ -699,9 +733,14 @@ fn take(app: Option<&App>, c: &mut Connection, now: i64) -> Result<Vec<Due>> {
             .collect::<rusqlite::Result<_>>()?;
         let telegram: Option<(i64, &'static str)> = tx
             .query_row("SELECT chat, lang FROM telegram_links WHERE account = ?", [&account], |r| {
-                Ok((r.get(0)?, kept_lang(&r.get::<_, String>(1)?)))
+                Ok((r.get::<_, rusqlite::types::Value>(0)?, kept_lang(&r.get::<_, String>(1)?)))
             })
-            .optional()?;
+            .optional()?
+            .and_then(|(chat, lang)| match (chat, app) {
+                (rusqlite::types::Value::Text(t), Some(a)) => Some((crate::telegram::open_chat(&a.cfg.secret, &t)?, lang)),
+                (rusqlite::types::Value::Integer(n), _) => Some((n, lang)),
+                _ => None,
+            });
         let email = match app {
             Some(a) => crate::mail::due(a, &tx, &account, &kind, &link, now)?,
             None => None,
@@ -718,11 +757,14 @@ fn take(app: Option<&App>, c: &mut Connection, now: i64) -> Result<Vec<Due>> {
     tx.execute("DELETE FROM notes WHERE at <= ? AND (key LIKE 'm:%' OR key LIKE 't:%')", [now - KEEP])?;
     crate::phone::sweep(&tx, now)?;
     crate::mail::sweep(&tx, now)?;
+    crate::inbox::sweep(&tx, now)?;
+    crate::asked::sweep(&tx, now)?;
+    crate::telegram::sweep(&tx, now)?;
     tx.commit()?;
     Ok(out)
 }
 
-fn client(timeout: u64) -> Result<reqwest::Client> {
+pub fn client(timeout: u64) -> Result<reqwest::Client> {
     Ok(reqwest::Client::builder()
         .timeout(Duration::from_secs(timeout))
         .connect_timeout(Duration::from_secs(10))
@@ -794,18 +836,10 @@ async fn flush(app: &Arc<App>, http: &reqwest::Client, vapid: &Vapid) -> Result<
         }
         if let (Some((chat, lang)), Some(t)) = (d.telegram, app.cfg.notify.telegram.as_ref()) {
             let (_, body) = words(&d.kind, lang);
-            let text = format!("{body}\n{}{}", app.cfg.site_origin, crate::consts::page_in(lang, &d.link));
-            match telegram_call(
-                http,
-                t,
-                "sendMessage",
-                &json!({"chat_id": chat, "text": text, "disable_web_page_preview": true}),
-            )
-            .await
-            {
+            match crate::telegram::notice(app, http, t, chat, lang, body, &d.link).await {
                 Ok(_) => {}
                 // The user blocked the bot or deleted the chat: the link is no more.
-                Err(TelegramError::Refused(403)) => {
+                Err(crate::telegram::BotError::Refused(403)) => {
                     let a = d.account.clone();
                     app.store
                         .write(move |c| Ok::<_, anyhow::Error>(c.execute("DELETE FROM telegram_links WHERE account = ?", [a])?))
@@ -831,146 +865,6 @@ pub async fn run(app: Arc<App>) {
         app.market.said(0, "reminders", done.as_ref().err().map(|e| format!("{e:#}")));
         if let Err(e) = done {
             tracing::warn!("reminders: {e:#}");
-        }
-    }
-}
-
-// ---------------------------------------------------------------- the Telegram bot
-
-#[derive(Debug)]
-enum TelegramError {
-    /// Telegram answered with this HTTP status.
-    Refused(u16),
-    Other(String),
-}
-
-impl std::fmt::Display for TelegramError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            TelegramError::Refused(s) => write!(f, "HTTP {s}"),
-            TelegramError::Other(m) => f.write_str(m),
-        }
-    }
-}
-
-/// One call of the Bot API. The token is part of the address, so no error carries the address.
-async fn telegram_call(http: &reqwest::Client, t: &crate::config::Telegram, method: &str, body: &Value) -> Result<Value, TelegramError> {
-    let res = http
-        .post(format!("{}/bot{}/{method}", t.api, t.token))
-        .json(body)
-        .send()
-        .await
-        .map_err(|e| TelegramError::Other(e.without_url().to_string()))?;
-    let status = res.status().as_u16();
-    if !(200..300).contains(&status) {
-        return Err(TelegramError::Refused(status));
-    }
-    let v: Value = res.json().await.map_err(|e| TelegramError::Other(e.without_url().to_string()))?;
-    if v["ok"] != true {
-        return Err(TelegramError::Other("the Bot API answered ok: false".into()));
-    }
-    Ok(v["result"].clone())
-}
-
-/// What the bot answers.
-fn reply(kind: &str, lang: &str) -> &'static str {
-    if let Some(t) = crate::words::bot(kind, lang) {
-        return t;
-    }
-    match (kind, lang != "zh") {
-        ("linked", false) => "已绑定。圣山市场的通知会发到这里。发送 /stop 解除绑定。",
-        ("linked", true) => "Linked. Akhuzan Market notifications will arrive here. Send /stop to unlink.",
-        ("stopped", false) => "已解除绑定。",
-        ("stopped", true) => "Unlinked.",
-        (_, false) => "请从圣山市场「我的 › 通知」里的绑定链接打开本机器人。",
-        (_, true) => "Please open this bot from the link under Me › Notifications on Akhuzan Market.",
-    }
-}
-
-/// Act on one update: `/start <code>` links the chat to the account the code was made for,
-/// `/stop` unlinks it. Returns (chat, what to answer, its language).
-fn act(c: &mut Connection, update: &Value, now: i64) -> Result<Option<(i64, &'static str, &'static str)>> {
-    let m = &update["message"];
-    let (Some(chat), Some(text)) = (m["chat"]["id"].as_i64(), m["text"].as_str()) else {
-        return Ok(None);
-    };
-    // Only a private chat with one person can be linked.
-    if m["chat"]["type"] != "private" {
-        return Ok(None);
-    }
-    // Telegram's own language of the sender: `es-419`, `zh-hans`; one the site has, else English.
-    let said = m["from"]["language_code"].as_str().unwrap_or("zh");
-    let lang = crate::consts::lang_of(said.split(['-', '_']).next().unwrap_or("en")).unwrap_or("en");
-    let mut words = text.split_whitespace();
-    match words.next() {
-        Some("/start") => {
-            let code = words.next().unwrap_or_default();
-            let tx = c.transaction()?;
-            let found: Option<(String, String)> = tx
-                .query_row(
-                    "SELECT account, lang FROM telegram_codes WHERE code = ? AND expires_at > ?",
-                    params![code, now],
-                    |r| Ok((r.get(0)?, r.get(1)?)),
-                )
-                .optional()?;
-            let Some((account, page_lang)) = found else {
-                return Ok(Some((chat, reply("how", lang), lang)));
-            };
-            tx.execute("DELETE FROM telegram_codes WHERE code = ?", [code])?;
-            // One chat for an account, one account for a chat.
-            tx.execute("DELETE FROM telegram_links WHERE chat = ? OR account = ?", params![chat, account])?;
-            tx.execute(
-                "INSERT INTO telegram_links (account, chat, lang, created_at) VALUES (?,?,?,?)",
-                params![account, chat, page_lang, now],
-            )?;
-            tx.commit()?;
-            let lang = kept_lang(&page_lang);
-            Ok(Some((chat, reply("linked", lang), lang)))
-        }
-        Some("/stop") => {
-            c.execute("DELETE FROM telegram_links WHERE chat = ?", [chat])?;
-            Ok(Some((chat, reply("stopped", lang), lang)))
-        }
-        _ => Ok(Some((chat, reply("how", lang), lang))),
-    }
-}
-
-/// Read the bot's updates by long polling, for as long as the server runs.
-pub async fn telegram_run(app: Arc<App>) {
-    let Some(t) = app.cfg.notify.telegram.clone() else { return };
-    let Ok(http) = client(40) else { return };
-    let mut offset: i64 = 0;
-    loop {
-        let got = telegram_call(
-            &http,
-            &t,
-            "getUpdates",
-            &json!({"timeout": 25, "offset": offset, "allowed_updates": ["message"]}),
-        )
-        .await;
-        let updates = match got {
-            Ok(v) => v.as_array().cloned().unwrap_or_default(),
-            Err(e) => {
-                tracing::warn!("telegram getUpdates: {e}");
-                tokio::time::sleep(Duration::from_secs(5)).await;
-                continue;
-            }
-        };
-        for u in updates {
-            if let Some(id) = u["update_id"].as_i64() {
-                offset = offset.max(id + 1);
-            }
-            let now = db::now();
-            let done = app.store.write(move |c| act(c, &u, now)).await;
-            match done {
-                Ok(Some((chat, text, _))) => {
-                    if let Err(e) = telegram_call(&http, &t, "sendMessage", &json!({"chat_id": chat, "text": text})).await {
-                        tracing::warn!("telegram sendMessage: {e}");
-                    }
-                }
-                Ok(None) => {}
-                Err(e) => tracing::warn!("telegram: {e:#}"),
-            }
         }
     }
 }
@@ -1042,37 +936,28 @@ mod tests {
     }
 
     #[test]
-    fn the_bot_links_a_chat_by_a_one_time_code() {
-        let mut c = db();
-        c.execute(
-            "INSERT INTO telegram_codes (code, account, lang, expires_at) VALUES ('abc', '0xa', 'zh', 1000)",
-            [],
-        )
-        .unwrap();
-        let msg =
-            |text: &str, kind: &str| json!({"update_id": 1, "message": {"chat": {"id": 42, "type": kind}, "from": {"language_code": "en"}, "text": text}});
-        assert_eq!(act(&mut c, &msg("/start abc", "group"), 500).unwrap(), None, "not in a group");
-        assert_eq!(act(&mut c, &msg("/start nope", "private"), 500).unwrap().unwrap().1, reply("how", "en"));
-        assert_eq!(
-            act(&mut c, &msg("/start abc", "private"), 1001).unwrap().unwrap().1,
-            reply("how", "en"),
-            "expired"
-        );
-        assert_eq!(
-            act(&mut c, &msg("/start abc", "private"), 500).unwrap(),
-            Some((42, reply("linked", "zh"), "zh"))
-        );
-        assert_eq!(
-            act(&mut c, &msg("/start abc", "private"), 501).unwrap().unwrap().1,
-            reply("how", "en"),
-            "used once"
-        );
-        let chat: i64 = c.query_row("SELECT chat FROM telegram_links WHERE account = '0xa'", [], |r| r.get(0)).unwrap();
-        assert_eq!(chat, 42);
-        assert_eq!(act(&mut c, &msg("hello", "private"), 502).unwrap().unwrap().1, reply("how", "en"));
-        assert_eq!(act(&mut c, &msg("/stop", "private"), 503).unwrap().unwrap().1, reply("stopped", "en"));
-        let n: i64 = c.query_row("SELECT COUNT(*) FROM telegram_links", [], |r| r.get(0)).unwrap();
-        assert_eq!(n, 0);
+    fn every_notice_is_under_a_switch_or_always_comes() {
+        let c = db();
+        c.execute("INSERT INTO telegram_links (account, chat, lang, created_at) VALUES ('0xa', 7, 'zh', 1)", [])
+            .unwrap();
+        for (kind, k) in [
+            ("message", "messages"),
+            ("quote", "trade"),
+            ("step-sent", "orders"),
+            ("order-ruled", "orders"),
+            ("buy-due", "due"),
+            ("place", "watch"),
+        ] {
+            assert_eq!(switch_of(kind), Some(k));
+            switch(&c, "0xa", k, false).unwrap();
+            assert!(!queue(&c, &format!("{kind}1"), "0xa", kind, "orders.html", 100).unwrap(), "{kind}");
+            switch(&c, "0xa", k, true).unwrap();
+            assert!(queue(&c, &format!("{kind}2"), "0xa", kind, "orders.html", 100).unwrap(), "{kind}");
+        }
+        for kind in ["listed", "agent-pass", "test", "mail-in"] {
+            assert_eq!(switch_of(kind), None);
+        }
+        assert_eq!(off(&c, "0xa").unwrap(), Vec::<String>::new());
         forget(&c, "0xa").unwrap();
     }
 }

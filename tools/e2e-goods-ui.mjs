@@ -133,8 +133,12 @@ try {
   const row = JSON.parse(await B.ev(`(() => { const r = e => e.getBoundingClientRect(), p = r(document.querySelector('.actions .paylink')), c = r(document.querySelector('.actions .rlink')), card = r(document.querySelector('#buycard')); return JSON.stringify({ same: Math.abs(p.height - c.height) < 1.5 && Math.abs(p.top - c.top) < 1.5, gap: Math.round(c.left - p.right), inside: [...document.querySelectorAll('#buycard .btn, #buycard .pk')].every(e => r(e).right <= card.right - 8) }); })()`));
   ok(row.same && row.gap >= 8 && row.inside, '同高、有间隔、都在卡片里 ' + J(row)); await B.shot('u1-pay'); await B.shot('u1-pay', 375, 760);
 
-  step('提醒内容：四样各有开关');
-  await A.go('/me.html#notify', `!!document.querySelector('#nt-kinds input')`); await A.click('[data-kind=restock]'); await A.until('存好', `fetch('/api/me/notify', { headers: { authorization: 'Bearer ' + JSON.parse(localStorage.getItem('am.session')) } }).then(r => r.json()).then(v => v.off.join() === 'restock')`); await A.shot('n1-notify'); await A.shot('n1-notify', 375, 760);
+  step('提醒内容：五类各有开关，关期限提醒前再问一次');
+  await A.go('/me.html#notify', `!!document.querySelector('#nt-kinds input')`); await A.click('[data-kind=watch]'); await A.until('存好', `fetch('/api/me/notify', { headers: { authorization: 'Bearer ' + JSON.parse(localStorage.getItem('am.session')) } }).then(r => r.json()).then(v => v.off.join() === 'watch')`); await A.shot('n1-notify'); await A.shot('n1-notify', 375, 760);
+  await A.click('[data-kind=due]'); await A.until('先说明后果', `!!document.querySelector('.sheet #nt-due-off')`); ok(await A.ev(`document.querySelector('[data-kind=due]').checked`), '没确认以前还开着'); await A.shot('n2-due', 375, 760); await A.click('#nt-due-off'); await A.until('关了期限提醒', `!document.querySelector('[data-kind=due]').checked && fetch('/api/me/notify', { headers: { authorization: 'Bearer ' + JSON.parse(localStorage.getItem('am.session')) } }).then(r => r.json()).then(v => v.off.join() === 'due,watch')`);
+
+  step('Telegram 机器人给的链接：代购请求页自动填好，地址栏里不留');
+  await B.go('/request.html#link=' + encodeURIComponent('https://item.jd.com/100012043978.html') + '&to=DE', `!!document.querySelector('.reqitem')`); ok(await B.ev(`document.querySelector('.reqitem .ih a').href === 'https://item.jd.com/100012043978.html' && document.querySelector('#rq-dest').textContent.includes('德国') && !location.hash`), '链接与收货地都填好了'); await B.shot('n3-request'); await B.shot('n3-request', 375, 760); await B.ev(`localStorage.removeItem('am.place')`);
 
   step('按规格改库存');
   await A.go('/seller.html', `!!document.querySelector('.goodsr')`); await A.click('[data-stock]'); ok(await A.ev(`document.querySelectorAll('.stkrows label').length`) === 3, '三种规格各一格'); await A.shot('s6-stock');

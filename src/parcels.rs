@@ -551,6 +551,8 @@ async fn buying(State(app): State<Arc<App>>, Actor(auth): Actor, headers: Header
                 m.remove(k);
             }
             m.insert("openedAt".into(), json!(o.events.first().map(|e| iso(e.time))));
+            let delivered = o.events.iter().find(|e| e.k == "delivered");
+            m.insert("deliveredAt".into(), json!(delivered.map(|e| iso(e.time))));
             m.insert("kind".into(), json!(kind_of(v)));
             m.insert(
                 "settling".into(),

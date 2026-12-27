@@ -43,28 +43,28 @@
   const seenSums = new Map();
   const sumOf = async t => { if (!seenSums.has(t)) seenSums.set(t, await sha(t)); return seenSums.get(t); };
   async function check(quotes) {
-    for (const q of quotes) if (q.hidden) { q.sum = q.original == null ? null : await sumOf(q.original); q.noteSum = q.delivery == null ? null : await sumOf(q.delivery); q.same = q.sum === q.goodsSha; }
+    for (const q of quotes) if (q.hidden) { q.sum = q.original == null ? null : await sumOf(q.original); q.same = q.sum === q.goodsSha; }
     return quotes;
   }
   const save = o => { const a = el('a', { href: URL.createObjectURL(new Blob([o.text], { type: 'text/plain;charset=utf-8' })), download: `goods-${o.sha256.slice(2, 10)}.txt` }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); };
   const saveKey = (o, cls) => el('button', { type: 'button', class: cls || 'btn', 'data-save': o.sha256, onclick: () => save(o) }, T.save);
   const read = o => { const pre = el('pre', { class: 'code rawtext', tabindex: '0' }, o.text); sheetOf(T.text, el('div', { class: 'rawdoc' }, pre), saveKey(o, 'btn primary')).mask.classList.add('wide'); };
   const sumRow = (k, v) => el('div', { class: 'pvsum' }, el('span', {}, k), el('code', { dir: 'ltr' }, v), el('button', { type: 'button', class: 'mini', 'aria-label': S.copyV, title: S.copyV, html: A.ICON.copy, onclick: e => copyText(v, e.currentTarget) }));
-  const sums = (goods, note, cls) => el('div', { class: 'pvsums' + (cls ? ' ' + cls : '') }, sumRow(T.sumK, goods || ''), note ? sumRow(T.noteK, note) : null);
-  /* 点付款时先弹出：两个摘要用大字列着，付款键在这里。Eravon 打开后它仍留在页面上，两边对着看。pay 是付款键 */
+  const sums = (goods, cls) => el('div', { class: 'pvsums' + (cls ? ' ' + cls : '') }, sumRow(T.sumK, goods || ''));
+  /* 点付款时先弹出：商品说明的摘要用大字列着；交付说明在 Eravon 里是全文，所以列全文。付款键在这里。Eravon 打开后它仍留在页面上，两边对着看。pay 是付款键 */
   function paySheet(q, pay) {
-    sheetOf(T.checkT, el('div', { class: 'pvcheck' }, el('p', {}, T.compare), sums(q.sum, q.noteSum, 'big')), pay);
+    sheetOf(T.checkT, el('div', { class: 'pvcheck' }, el('p', {}, T.compare), sums(q.sum, 'big'), el('div', { class: 'pvnotebox' }, el('b', {}, A.gd.T.note), el('p', { dir: 'auto' }, q.delivery || ''))), pay);
   }
   /* 报价卡里的一段。asked 是请求里勾选的，role 是正看着的一方 */
   function quoteBox(q, asked, role) {
     const out = [], warn = t => el('p', { class: 'hint warn', role: 'alert' }, t);
-    if (q.unlinked) out.push(warn(T.unlinked), el('div', { class: 'acts' }, el('a', { class: 'btn sm', href: 'seller.html' }, T.link)));
+    if (q.unlinked) out.push(warn(T.unlinked), el('div', { class: 'acts' }, el('a', { class: 'btn sm', href: 'seller.html?k=' + q.seller }, T.link)));
     if (asked && asked.goods && !q.hidden) out.push(warn(T.open));
     else if (asked && asked.ruling && q.ruling !== 'digest') out.push(warn(T.noDigest));
     if (!q.hidden) { if (q.ruling === 'digest') out.push(el('div', { class: 'q' }, el('span', {}, T.rulingK), el('span', {}, T.digest))); return out; }
     const o = { text: q.original, sha256: q.goodsSha };
     out.push(el('div', { class: 'q' }, el('span', {}, T.text), el('span', { class: 'pvacts' }, el('button', { type: 'button', class: 'linkbtn', 'data-read': '', onclick: () => read(o) }, T.read), saveKey(o, 'linkbtn'))),
-      sums(q.sum, q.noteSum));
+      sums(q.sum));
     if (!q.same) out.push(warn(T.differs));
     return out;
   }
@@ -78,21 +78,24 @@
     return el('label', { class: 'pvopt' }, i, el('span', {}, el('b', {}, T.ruling), el('small', {}, T.rulingS)));
   }
   /* 订单上的勾：交到本站，判官后台随即看得到。要先认得出这张单是这个账号买的；认不出的，给出验证地址的去处 */
-  const sent = new Set(), blocked = new Set();
+  const sent = new Set(), blocked = new Set(), boxes = new Map();
   function askBox(o) {
     if (o.digest !== 'ask' || !o.events.some(e => e.k === 'opened') || o.status === 'closed') return null;
+    /* 争议之前，只给勾过的人看：提过没有、送到没有，当时就知道 */
+    if (o.status !== 'disputed' && !o.digestAsked && !wants(o.item) && !(o.item in store.get('digest', {}))) return null;
     const k = o.chain + ':' + o.order, note = el('p', { class: 'hint', role: 'status' }), i = el('input', { type: 'checkbox', 'data-digest': o.item }), acts = el('div', { class: 'acts' });
     const say = (t, bad) => { note.textContent = t || ''; note.hidden = !t; note.classList.toggle('warn', !!bad); };
     const show = () => { i.checked = !!o.digestAsked; acts.replaceChildren(); say(o.digestAsked ? T.asked : ''); };
     const put = async on => {
       i.disabled = true; say('');
-      try { await A.api(on ? 'PUT' : 'DELETE', `/digest/${o.chain}/${o.order}`); o.digestAsked = on; blocked.delete(k); show(); }
-      catch (e) { o.digestAsked = !on; show(); if (e.code === 'E_FORBIDDEN') { blocked.add(k); lack(); } else say(e.code === 'E_RATE' ? S.rate : S.netErr, true); }
+      try { await A.api(on ? 'PUT' : 'DELETE', `/digest/${o.chain}/${o.order}`); blocked.delete(k); const b = boxes.get(k); b.o.digestAsked = on; b.show(); }
+      catch (e) { const b = boxes.get(k); b.o.digestAsked = !on; b.show(); if (e.code === 'E_FORBIDDEN') { blocked.add(k); b.lack(); } else b.say(e.code === 'E_RATE' ? S.rate : S.netErr, true); }
       i.disabled = false;
     };
     const lack = () => { say(session.token ? T.prove : T.signIn, true); acts.replaceChildren(session.token ? el('a', { class: 'btn sm', href: 'me.html#security' }, T.proveGo) : el('button', { type: 'button', class: 'btn sm', onclick: () => A.openLogin(() => location.reload()) }, S.login)); };
     i.onchange = () => { store.set('digest', Object.assign({}, store.get('digest', {}), { [o.item]: i.checked })); session.token ? put(i.checked) : (i.checked = false, lack()); };
-    show();
+    /* 等回音时页面可能重画过：结果写到眼下看得见的那一份上 */
+    boxes.set(k, { o, show, lack, say }); show();
     /* 买的时候就勾了的，替买家交一次 */
     if (!o.digestAsked && wants(o.item)) { if (!session.token || blocked.has(k)) lack(); else if (!sent.has(k)) { sent.add(k); put(true); } }
     return el('section', { class: 'pvhand' }, el('label', { class: 'pvopt' }, i, el('span', {}, el('b', {}, T.ruling), el('small', {}, T.rulingS))), note, acts);
@@ -101,7 +104,7 @@
   function detail(o) {
     if (!o.hidden) return null;
     const x = held.get(o.goodsSha);
-    return el('div', { class: 'pvdetail' }, sums(o.goodsSha, o.deliverySha), x ? el('div', { class: 'acts' }, el('button', { type: 'button', class: 'btn sm', 'data-read': '', onclick: () => read(x) }, T.view), saveKey(x, 'btn sm')) : el('p', { class: 'hint' }, session.token ? T.noText : T.login));
+    return el('div', { class: 'pvdetail' }, sums(o.goodsSha), x ? el('div', { class: 'acts' }, el('button', { type: 'button', class: 'btn sm', 'data-read': '', onclick: () => read(x) }, T.view), saveKey(x, 'btn sm')) : el('p', { class: 'hint' }, session.token ? T.noText : T.login));
   }
 
   /* ---------- 判官后台（judge.html）：只有配置里写的判官账号打得开。列出争议中的隐私订单、原件，与买家要求判决书不公开的订单 ---------- */

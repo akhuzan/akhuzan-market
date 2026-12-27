@@ -235,9 +235,9 @@
       el(it ? 'a' : 'div', { class: 'oitem', href: it ? 'item.html?id=' + it.id : null }, o.image ? el('img', { src: imgSha(o.image, 480), alt: '' }) : el('span', { class: 'noimg' }, icon(o.ship && o.ship.stage === 'freight' ? 'plane' : 'box', 24)),
         el('div', { class: 'ot' }, el('b', {}, L(o, 'title') || short(o.order)), el('span', { class: 'faint' }, [netName(o.chain), o.stages > 1 ? S.stageOf(o.stage, o.stages) : null].filter(Boolean).join(' · '))),
         el('div', { class: 'price' }, el('b', {}, num(o.price)), el('small', {}, 'USDC'))),
-      o.ended ? null : bought ? (t => t && el('div', { class: 'otrack' }, t))(A.bu.track(bought.o, bought.d)) : o.stages > 1 || (o.source && o.quote) ? null : el('div', { class: 'otrack' }, A.bu.ownTrack(o.pay ? Object.assign({}, o, { events: [] }) : o, digital, more && more.o),
-        !more && (o.steps || []).some(s => s.step === 'shipped') ? el('p', { class: 'hint prove' }, A.bu.T.proveHint, ' ', el('a', { class: 'linkbtn', href: 'me.html#security' }, A.bu.T.proveGo)) : null),
-      o.status === 'disputed' ? A.pv.askBox(o) : null,
+      o.ended ? null : bought ? (t => t && el('div', { class: 'otrack' }, t))(A.bu.track(bought.o, bought.d)) : o.stages > 1 || (o.source && o.quote) ? null : (t => t && el('div', { class: 'otrack' }, t,
+        !more && (o.steps || []).some(s => s.step === 'shipped') ? el('p', { class: 'hint prove' }, A.bu.T.proveHint, ' ', el('a', { class: 'linkbtn', href: 'me.html#security' }, A.bu.T.proveGo)) : null))(A.bu.ownTrack(o.pay ? Object.assign({}, o, { events: [] }) : o, digital, more && more.o)),
+      A.pv.askBox(o),
       digital && (o.status === 'pending' || o.status === 'opened') ? el('p', { class: 'oaddr' }, icon('chat', 14), el('span', {}, S.digNote)) : null,
       physical && (o.status === 'pending' || o.status === 'opened') ? el('p', { class: 'oaddr' }, icon('pin', 14), el('span', {}, S.addrNote)) : null,
       next && next.openWindow && !A.locked() ? el('p', { class: 'oaddr' }, icon('clock', 14), el('span', {}, (next.again ? S.nextBackN(next.stage) : S.phaseN(next.stage)) + S.sep + S.phaseOpen(A.durUp(next.openWindow)))) : null,
@@ -472,9 +472,15 @@
             el('button', { type: 'button', 'aria-label': S.bw.turnOff, title: S.bw.turnOff, html: ICON.x, onclick: async () => { try { buyers = (await A.api('DELETE', '/me/buyers/' + b)).buyers || []; } catch (e) { toast(S.netErr); } draw(); } })))
             : el('span', { class: 'faint' }, S.bw.none)))),
         el('h3', { class: 'ntk' }, S.kinds.t), el('div', { class: 'box', id: 'nt-kinds' }, (st.kinds || []).map(k => el('label', { class: 'row swrow' }, el('span', { class: 'k' }, S.kinds[k]), el('span', { class: 'v' },
-          el('span', { class: 'switch solo' }, el('input', { type: 'checkbox', role: 'switch', 'data-kind': k, checked: !st.off.includes(k), 'aria-label': S.kinds[k], onchange: async e => {
-            const want = e.target.checked ? st.off.filter(x => x !== k) : [...st.off, k];
-            try { st.off = (await A.api('PUT', '/me/notify', { off: want })).off; } catch (x) { e.target.checked = !e.target.checked; toast(S.netErr); }
+          el('span', { class: 'switch solo' }, el('input', { type: 'checkbox', role: 'switch', 'data-kind': k, checked: !st.off.includes(k), 'aria-label': S.kinds[k], onchange: e => {
+            const box = e.target, put = async on => {
+              box.checked = on;
+              try { st.off = (await A.api('PUT', '/me/notify', { off: on ? st.off.filter(x => x !== k) : [...st.off, k] })).off; } catch (x) { box.checked = !on; toast(S.netErr); }
+            };
+            if (k !== 'due' || box.checked) return put(box.checked);
+            /* 期限提醒关了可能误事：说明后果，再问一次 */
+            box.checked = true;
+            const sh = sheetOf(S.kinds.dueT, el('p', {}, S.kinds.dueW), el('button', { type: 'button', class: 'btn primary', id: 'nt-due-off', onclick: () => { sh.close(); put(false); } }, S.kinds.dueOff));
           } }), el('span', { class: 'knob', 'aria-hidden': 'true' })))))),
         err, el('p', { class: 'note' }, N.ios));
     }
@@ -662,7 +668,7 @@
         el('div', { class: 'box mine3' },
           secRow('fav', S.favT, String(fav.length)), secRow('seen', S.seenT, String(seen.length)), secRow('follow', S.followT, String(follow.length)),
           linkRow(S.msgs, 'messages.html'), linkRow(S.sup.t, 'support.html')),
-        el('div', { class: 'box setlist' }, SETS.map(([k, t]) => secRow(k, t))));
+        el('div', { class: 'box setlist' }, SETS.map(([k, t]) => secRow(k, t)), linkRow(S.sup.t, 'support.html')));
     }
     function saved(which) {
       if (which === 'follow') {
@@ -904,7 +910,9 @@
     const acct = await A.me();
     /* 买家区：我问店铺的；卖家区：买家问我店铺的。同一个账号的两边不混在一列里 */
     const mineAs = A.ZONE, title = mineAs === 'seller' ? S.sMsgsT : S.msgs;
-    if (!acct) { box.replaceChildren(el('div', { class: 'pagehead' }, el('h1', {}, title)), emptyState(mineAs === 'seller' ? S.needLoginSeller : S.needLogin, null, el('button', { type: 'button', class: 'btn primary', onclick: () => A.openLogin() }, S.login))); return; }
+    /* 问 AI 也在这一列里，不用登录 */
+    const aiOn = mineAs === 'buyer' && !!(A.CONF && A.CONF.support && A.CONF.support.ai), atAi = () => aiOn && location.hash === '#ai';
+    if (!acct && !atAi()) { addEventListener('hashchange', () => { if (atAi()) location.reload(); }); box.replaceChildren(el('div', { class: 'pagehead' }, el('h1', {}, title)), emptyState(mineAs === 'seller' ? S.needLoginSeller : S.needLogin, null, el('button', { type: 'button', class: 'btn primary', onclick: () => A.openLogin() }, S.login))); return; }
     let convs = [], cur = null, thread = null, timer = null, lastId = 0, tr = null;
     await A.loadAgents();
     const listEl = el('div', { class: 'clist' }), paneEl = el('div', { class: 'cpane' });
@@ -913,7 +921,9 @@
     const peerProf = (p, sup) => { if (sup && mineAs === 'buyer') return { address: p.address, nickname: S.sup.desk, avatar: null }; const q = mineAs === 'buyer' ? A.PROF[p.address] || {} : {}; return { address: p.address, nickname: p.nickname || L(q, 'nickname') || short(p.address), avatar: p.avatar ? ROOT + p.avatar.replace(/^\//, '') : null }; };
     const idOfHash = () => { const m = /c=(\d+)/.exec(location.hash); return m ? +m[1] : null; };
     function drawList() {
-      listEl.replaceChildren(...(convs.length ? convs.map(c => { const p = peerProf(c.peer, c.support); return el('a', { class: 'crow2' + (c.id === cur ? ' on' : ''), href: '#c=' + c.id },
+      const aiRow = aiOn ? el('a', { class: 'crow2' + (cur === 'ai' ? ' on' : ''), href: '#ai', id: 'row-ai' }, el('span', { class: 'hpic' }, icon('bot', 22)), el('div', { class: 'meta' }, el('b', {}, S.hp.ai), el('span', { dir: 'auto' }, A.help.last() || S.hp.aiS)), el('div', { class: 'side' })) : null;
+      if (!acct) return listEl.replaceChildren(aiRow, el('div', { class: 'empty-s' }, el('p', {}, S.needLogin), el('button', { type: 'button', class: 'btn sm', onclick: () => A.openLogin(() => location.reload()) }, S.login)));
+      listEl.replaceChildren(...[aiRow].filter(Boolean), ...(convs.length ? convs.map(c => { const p = peerProf(c.peer, c.support); return el('a', { class: 'crow2' + (c.id === cur ? ' on' : ''), href: '#c=' + c.id },
         avatarOf(p, 'lg'), el('div', { class: 'meta' }, el('b', {}, p.nickname), el('span', { dir: 'auto' }, c.quoted ? U.quoted : c.lastText ? A.tr.plain(c.lastText) : c.itemTitle || (c.support ? S.sup.ask : c.declined ? U.declinedTag : c.agent ? G.reqT : ''))),
         el('div', { class: 'side' }, el('small', {}, c.lastAt ? fmtTime(c.lastAt).slice(5) : ''), c.unread ? el('i', { class: 'unread', 'data-own': '' }, c.unread > 99 ? '99+' : c.unread) : null)); })
         : [el('div', { class: 'empty-s' }, mineAs === 'seller' ? S.noConvSeller : S.noConvBuyer)]));
@@ -965,7 +975,7 @@
       const ag = q.agreed, over = ag && !ag.expired ? A.bu.cents(q.price) - A.bu.cents(ag.price) : 0;
       const dep = A.CAT.sample || !q.payLink ? true : A.depositFor(q.chain, q.amount, q.fund);
       const why = q.order || q.paid ? null : A.locked() ? S.locked : q.payLink ? (dep === true || mineAs !== 'buyer' ? null : dep === false ? S.depNoQuote : S.depChecking) : q.stopped ? G.quoteStopped : q.review.result === 'invalid' ? G.quoteBad : G.quoteOff;
-      const buy = () => A.openPrompt('buy', { physical: !q.digital, id: q.item, link: q.payLink, price: q.price, chainId: q.chain, chainName: netName(q.chain), guild: EN ? A.CAT.guild.nameEn : A.CAT.guild.name, sums: q.hidden ? { goods: q.sum, note: q.noteSum } : null }, { title: S.payTitle, refund: true });
+      const buy = () => A.openPrompt('buy', { physical: !q.digital, id: q.item, link: q.payLink, price: q.price, chainId: q.chain, chainName: netName(q.chain), guild: EN ? A.CAT.guild.nameEn : A.CAT.guild.name, sums: q.hidden ? { goods: q.sum, note: q.delivery } : null }, { title: S.payTitle, refund: true });
       /* 隐私报价：浏览器重算的哈希与链上的对不上，就不给付款键 */
       const asked = (refsOf().find(m => m.request.ref === q.quote) || { request: {} }).request.private;
       const payKey = () => isIOS ? el('button', { type: 'button', class: 'btn primary', onclick: buy }, S.pay)
@@ -1044,16 +1054,17 @@
         fd(O.note, note), el('p', { class: 'hint' }, O.hint), err), go);
       ['input', 'change'].forEach(k => sh.mask.addEventListener(k, () => err.classList.remove('on')));
     }
-    async function loadList() { try { convs = (await A.api('GET', '/conversations')).filter(c => c.role === mineAs); drawList(); A.paintUnread(); } catch (e) { if (!convs.length) listEl.replaceChildren(emptyState(S.netErr)); } }
+    async function loadList() { if (!acct) return drawList(); try { convs = (await A.api('GET', '/conversations')).filter(c => c.role === mineAs); drawList(); A.paintUnread(); } catch (e) { if (!convs.length) listEl.replaceChildren(emptyState(S.netErr)); } }
     async function poll() {
-      if (cur == null || document.hidden) return;
+      if (cur == null || cur === 'ai' || document.hidden) return;
       try {
         const d = await A.api('GET', `/conversations/${cur}?after=${lastId}`);
         if (d.messages.length) { const log = $('.log', paneEl); const stick = log.scrollHeight - log.scrollTop - log.clientHeight < 80; for (const m of d.messages) { thread.messages.push(m); log.append(bubble(m)); lastId = Math.max(lastId, m.id); } if (thread.agent || refsOf().length) paintDeal(log); if (stick) log.scrollTop = log.scrollHeight; loadList(); }
       } catch (e) { }
     }
     async function openConv(id) {
-      clearInterval(timer); clearInterval(depTimer); if (quoteWatch) { quoteWatch.stop(); quoteWatch = null; } cur = id; wrap.classList.toggle('open', id != null); drawList();
+      clearInterval(timer); clearInterval(depTimer); if (quoteWatch) { quoteWatch.stop(); quoteWatch = null; } cur = id; A.help.leave(); wrap.classList.toggle('open', id != null); drawList();
+      if (id === 'ai') return A.help.fill(paneEl, el('a', { class: 'back iconbtn', href: acct ? '#' : 'index.html', 'aria-label': S.msgs, html: ICON.left }));
       if (id == null) { paneEl.replaceChildren(el('div', { class: 'empty' }, el('p', {}, S.pickConv))); return; }
       quotes = [];
       try { thread = await A.api('GET', '/conversations/' + id); } catch (e) { paneEl.replaceChildren(emptyState(e.code === 'E_NOT_FOUND' || e.code === 'E_FORBIDDEN' ? S.noMsgs : S.netErr)); return; }
@@ -1123,15 +1134,15 @@
       timer = setInterval(poll, 8000);
       loadList();
     }
-    box.replaceChildren(el('div', { class: 'pagehead' }, el('h1', {}, title)), await notifyBar(), wrap);
+    box.replaceChildren(el('div', { class: 'pagehead' }, el('h1', {}, title)), acct ? await notifyBar() : '', wrap);
     /* 会话框占满标题以下的一屏：输入框总在屏内，不随上面多一条少一条而掉出去 */
     const fit = () => { wrap.style.height = innerWidth > 760 ? Math.max(400, innerHeight - Math.round(wrap.getBoundingClientRect().top + scrollY) - 22) + 'px' : ''; };
     addEventListener('resize', fit); new ResizeObserver(fit).observe($('.top') || document.body); $$('.sample,.ntbar').forEach(x => new ResizeObserver(fit).observe(x)); fit();
     await loadList();
     /* 另一个区的会话从这里打不开：链接带着别的会话号时，退回列表 */
     const mineOnly = id => (id != null && convs.some(c => c.id === id)) ? id : null;
-    addEventListener('hashchange', () => openConv(mineOnly(idOfHash())));
-    openConv(mineOnly(idOfHash()));
+    const go = async () => { const id = idOfHash(); if (atAi()) return openConv('ai'); if (!acct) return location.reload(); if (id != null && !convs.some(c => c.id === id)) await loadList(); openConv(mineOnly(id)); };
+    addEventListener('hashchange', go); go();
   }
 
   /* ---------- 发布中：下载商品包后，按「商品号 + 账号」每秒问一次服务器；链上读到这条上架记录，就拿包里的内容逐项对照 ---------- */
@@ -1236,6 +1247,8 @@
       const isOn = res === 'pass' && p.onSale;
       const list = invalid || res === 'reject' ? line('wait', W.list)
         : !p.onSale ? line('bad', S.offSale)
+        : res === 'quote' && p.unlinked ? line('bad', A.pv.T.unlinked, el('a', { class: 'linkbtn', href: 'seller.html?k=' + p.seller }, A.pv.T.link))
+        : res === 'quote' && p.hidden && bad.length ? null
         : res === 'quote' ? line('ok', S.ag.quoteReady, rec.conv ? el('a', { class: 'linkbtn', href: 'seller-messages.html#c=' + rec.conv }, S.ag.backConv) : null)
         : isOn && listed.has(key(p)) ? line('ok', W.listed, el('a', { class: 'linkbtn', href: 'item.html?id=' + p.item }, W.view))
         : isOn ? line('run', p.settling ? W.listSoon : W.listing)
@@ -1297,9 +1310,10 @@
   }
   function bindForm(onBound, opts = {}) {
     const inp = el('input', { class: 'inp mono', placeholder: S.sellerPh, spellcheck: 'false', autocomplete: 'off', 'aria-label': S.sellerAddr });
+    if (opts.value) inp.value = opts.value;
     /* 用 Eravon 卖家身份登录的，地址已经知道 */
     const es = store.get('eseller', null), acc = A.session.account;
-    if (es && acc && es.account === acc.address && !(acc.sellers || []).includes(es.address)) inp.value = es.address;
+    if (!opts.value && es && acc && es.account === acc.address && !(acc.sellers || []).includes(es.address)) inp.value = es.address;
     const bad = errBox(S.addrErr);
     const go = el('button', { type: 'button', class: 'btn primary', onclick: async () => {
       const v = inp.value.trim().toLowerCase(); bad.classList.remove('on');
@@ -1357,7 +1371,10 @@
     if (!acct) return sellerLogin(box, title);
     const mine = () => (A.session.account && A.session.account.sellers) || [];
     const pickOf = k => mine().includes(k) ? k : null;
-    let addr = pickOf((qs.get('k') || '').toLowerCase()) || pickOf(store.get('sellerKey', '')) || mine()[0] || '', listings = null, orders = null, err = false, adding = false;
+    let addr = pickOf((qs.get('k') || '').toLowerCase()) || pickOf(store.get('sellerKey', '')) || mine()[0] || '', listings = null, orders = null, err = false;
+    /* 从报价来的，带着还没绑定的那个地址：直接填好，只差点「绑定」 */
+    const asked = (qs.get('k') || '').toLowerCase(), due = isAddr(asked) && !mine().includes(asked) ? asked : '';
+    let adding = !!due;
     const reason = r => (r.codes || []).map(c => /^R\d+$/.test(c) ? S.rcR(c) : S.rc[c] || c).join('；') + (r.note ? (r.codes && r.codes.length ? ' · ' : '') + r.note : '');
     async function load() {
       listings = orders = null; err = false; draw();
@@ -1424,7 +1441,7 @@
     function draw() {
       const keys = mine();
       if (!keys.length) {
-        return box.replaceChildren(el('div', { class: 'pagehead' }, el('h1', {}, title)), el('div', {}, wrongDoor(A.session.account), bindForm(k => pick(k), { card: true }), pubs()));
+        return box.replaceChildren(el('div', { class: 'pagehead' }, el('h1', {}, title)), el('div', {}, wrongDoor(A.session.account), bindForm(k => pick(k), { card: true, value: due }), pubs()));
       }
       const now = orders ? Date.parse(orders.now) : Date.now();
       box.replaceChildren(
@@ -1433,7 +1450,7 @@
           el('div', { class: 'addrbar' },
             el('div', { class: 'addrs' }, el('span', { class: 'faint lb' }, S.myKeys), keys.map(k => el('button', { type: 'button', class: 'addr' + (k === addr ? ' on' : ''), onclick: () => pick(k) }, el('span', { class: 'mono' }, short(k)))),
               adding ? null : el('button', { type: 'button', class: 'linkbtn', onclick: () => { adding = true; draw(); } }, S.addKey)),
-            adding ? bindForm(k => pick(k), { title: false }) : null),
+            adding ? bindForm(k => pick(k), { title: false, value: due }) : null),
           err ? emptyState(S.netErr, null, el('button', { type: 'button', class: 'btn', onclick: load }, S.retry)) : null,
           stateRow(),
           pubs(),
@@ -1643,7 +1660,7 @@
             el('div', { class: 'cbox' },
               crow(S.rulOrder, r.order, { copy: r.order, link: X('address', r.order) }),
               crow(S.rulTx, r.tx, { copy: r.tx, link: X('tx', r.tx) }),
-              crow(S.rulEntry, r.entryId, { copy: r.entryId, full: 'SHA-256 ' + r.entryId })));
+              crow(S.rulEntry, r.entryId, { copy: r.entryId })));
         })) : el('div', { class: 'empty-s' }, S.rulNone)));
     const at = location.hash && document.getElementById(location.hash.slice(1)); if (at) at.scrollIntoView({ block: 'center' });
   }

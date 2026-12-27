@@ -125,7 +125,7 @@ try {
   await until('已绑定', async () => (await text('#nt-tg')) === '已绑定');
   ok(seen.sent.some(m => m.chat_id === 4242 && m.text.startsWith('已绑定')), '机器人在那个聊天里答「已绑定」');
   await click('#nt-test');
-  await until('Telegram 测试通知', () => seen.sent.some(m => m.text === `通知已开启\n${SITE}/me.html#notify`));
+  await until('Telegram 测试通知', () => seen.sent.some(m => m.text === '通知已开启' && m.reply_markup.inline_keyboard[0][0].url === `${SITE}/me.html#notify`));
   ok(true, '「发送测试通知」：聊天里收到「通知已开启」与页面地址');
   await shot('n2-telegram');
 

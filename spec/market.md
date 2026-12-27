@@ -326,11 +326,23 @@ back:<回跳地址原文字节的 SHA-256，小写十六进制>
 
 **客服。** 运营方在配置里给出一个本站账号（`[support] account`）与一个邮箱（`email`），两样都可以不给；`GET /api/config` 的 `support` 是 `{chat, email}`。`support.html` 列出这两条路，页脚与「我的」都通到那里。`POST /api/support` 交回登录账号与客服账号的会话 `{id}`，一个账号只有一个；会话里 `support` 为 `true`，买家那边对方一律写作「客服」。行会同时是判官，所以客服只答使用问题：这种会话不能发报价，也不能导出为证据，页面写明争议中的案情请在 Eravon 的案内消息里说。
 
-**小窗。** 有客服或 AI 的站，每页右下角有一枚圆键（消息页、登录与付款的返回页、后台除外），点开先选「问 AI」还是「问客服」，不替用户选，也不在客服会话里自动插入 AI 的回答。
+**小窗。** 有客服或 AI 的站，每页右下角有一枚圆键（消息页、登录与付款的返回页、后台除外），点开先选「问 AI」还是「问客服」，不替用户选，也不在客服会话里自动插入 AI 的回答。标题栏的「在消息页打开」转到 `messages.html` 用大屏接着聊：问 AI 是 `messages.html#ai`，同一段对话、写了一半的话都带过去，不要登录；问客服就是「消息」里那段普通会话。
 
-**问 AI。** 配置了模型（`[ai]`）并且后台没有关掉时才有，不要登录。`POST /api/support/ask` `{lang, turns:[{from:"me"|"ai", text}…]}`，最后一条是这次的问题，至多带二十条前文；答复是 `text/event-stream`，一条一条 `data:`：`{t}` 是接着写的文字，`{again:true}` 是前面写的作废、从头来，`{end}` 是 `ok`、`cut`（没写完）、`declined`（不答）或 `error`。模型读的只有本站该语言的上手页、常见问题与条款，没有工具，看不到账号与订单；不评判争议、不预测裁决、不索要密码与助记词。服务器不存问与答，只按天记次数与用量；一位访客一分钟至多十二次、一天四十次，全站一天的次数由 `per_day` 定。对话留在浏览器的那个标签页里，用户可以「转给客服」：文字放进客服会话的输入框，由他看过再发。
+**问 AI。** 配置了模型（`[ai]`）并且后台没有关掉时才有，不要登录。`POST /api/support/ask` `{lang, turns:[{from:"me"|"ai", text}…]}`，最后一条是这次的问题，至多带二十条前文；答复是 `text/event-stream`，一条一条 `data:`：`{t}` 是接着写的文字，`{orders:[…]}` 是查到的订单，页面画成卡片、由用户点哪一张是他的，`{again:true}` 是前面写的作废、从头来，`{end}` 是 `ok`、`cut`（没写完）、`declined`（不答）或 `error`。它能说什么、不能说什么写在 `src/support-prompt.md`。模型读到的只有本站该语言的上手页、常见问题与条款，另有两样工具：`find_orders` 按用户写出的一个编号（订单地址、案件编号、交易哈希、买家或卖家地址）查订单，`show_orders` 把其中至多三张显示成卡片。交给模型与卡片的只有链上公开的几项（订单地址、网络、商品名、价格、状态、各步的时间、期限、结果），逐项列明，没列的不给：买卖双方地址、账号、运单、站内记录都不在内；隐私订单没有商品名。卡片的内容由服务器从链上读来，不经模型改写。一次回答至多查四轮。问与答加密保存 90 天供客服查看，不带账号（5.3.2），另按天记次数与用量；一位访客一分钟至多十二次、一天两百次，全站一天的次数由 `per_day` 定。对话显示在浏览器的那个标签页里，用户可以「转给客服」：文字放进客服会话的输入框，由他看过再发。
 
 **后台（`desk.html`）。** 只给 `[support] account` 那个账号的登录会话，代理令牌不行；别的账号问 `/api/desk` 答 `404`，页面写「未找到该页面」。列出所有问客服的会话（`GET /api/conversations` 里 `support` 为 `true` 的，`waiting` 是对方说了最后一句），逐条回复；`GET /api/desk` 交回 `{ai:{model, on, today, perDay, input, output} | null, email}`，`PUT /api/desk` `{ai}` 开关「问 AI」；`POST /api/desk/draft` `{id}` 让 AI 按这段会话拟一份回复，答复的形与问 AI 相同，只进输入框，不会自己发出。客服账号建的代理令牌接上 MCP（5.7）之后，`list_conversations`、`read_conversation`、`send_message` 就能读咨询、发回复。
+
+### 5.3.1 客服邮箱
+
+写到 `[support] email` 的信由邮件服务商那一侧的小程序（`deploy/mail-worker.js`，Cloudflare Email Routing 的 Worker）接手：先原样转给运营方自己的邮箱，再把读出来的内容交给本站 `POST /api/mail/in`，凭 `[support] inbound` 的密钥（至少 32 个字符，两边相同）。没配这把密钥时本站没有这个接口。交来的是 `{from, name, subject, text, id, refs, files, verified, auto}`：正文取纯文字那一份，没有的从网页那一份取字，至多 60000 字；附件只交名字，文件在运营方的邮箱里；`verified` 是服务商对发件域名的核对（DMARC），没有结论为空。机器发的信（自动答复、退信、邮件列表）与本站自己域名发的不收，免得来回不止。
+
+本站按发件地址把信归成往来：信里点名的前几封在哪一次往来里就归哪里，没有的按同一地址、同一标题归，不同地址的绝不归到一起。一个地址一天至多收 40 封，全站 400 封，超出的只在运营方的邮箱里。地址、标题与正文加密存放，最后一封满一年后删除。
+
+`GET /api/desk/mail` 列出往来，`GET /api/desk/mail/<id>` 读一次往来，`POST /api/desk/mail/<id>` `{text}` 回信，`DELETE` 同址删除；只有客服账号，前三个代理令牌可用。回信从客服邮箱发出，带 `In-Reply-To` 与 `References`，原信引在下面；发信服务收下之后才记作已回。`POST /api/desk/draft` 收 `{id}`（站内会话）或 `{mail}`。
+
+### 5.3.2 与 AI 的对话
+
+`POST /api/support/ask` 带 `chat`（浏览器标签页自己起的 32 位十六进制编号）时，这次的问题与回答加密保存 90 天，供客服查看；不记是哪个账号、来自哪个网络地址，本站只留编号的摘要。`DELETE /api/support/ask/<chat>` 是用户清除对话，服务器上的随即删除。`GET /api/desk/ai` 与 `GET /api/desk/ai/<id>` 只有客服账号登录后读得到，代理令牌不行。
 
 ### 5.4 代购声明与停用名单
 
@@ -366,7 +378,7 @@ back:<回跳地址原文字节的 SHA-256，小写十六进制>
 
 **不接。** 代购可以不接一条请求：`POST /api/requests/<ref>/decline` `{note}`（原因，至多 200 字，可空，代理令牌可用），一次请求只能不接一次。它作为一条消息留在会话里，读出来是 `declined:{ref, note}`；会话最后一条是它时，会话列表里带 `declined:true`。会话照旧可以继续，之后仍可以为它报价。导出的会话记录里写作 `[declined <ref>] <原因>`。
 
-**报价。** 代购为这位买家发一条上架记录，标记块带 `quote <编号>`、`limit 1`、`source` 与承诺的 `proof`（第二节）；寄往海外的另带 `ship-to` 与 `stage` 等行；几件商品要合箱的，一件一张货款单，入库合箱后再发一张运费单（5.13）。`GET /api/quotes?ref=<编号>`（几个编号用逗号分开，至多 40 个）读到链头，交回 `{now, quotes:[…]}`：标记块带这个编号、并且写的账号正是这次请求所发给的那位代购的各条上架记录，每条带 listings 的各项以及 `seller, tx, block, settling, price, amount, deliveryWindow, confirmWindow, expiry, fund, payLink, paid`。`paid` 为真：买家已付款、回执已在卖家那里、还没开案，这时 `payLink` 为 `null`；撤单或退回之后又可付款。别的卖家钥带着同一个编号发的不算：报价的卖家钥须是这位代购的账号绑定过的，还没绑定的只有代购自己看得到，带 `unlinked: true`。`order` 是在这条报价下已经开案的订单（退款结案的不算），没有为 `null`；`payLink` 在还没有这样的订单、这条记录在售、格式有效、未被驳回、卖家未被停用时给出，否则为 `null`。运费单另带 `parcelOrders`（箱里几张货款单）与 `agreed`：`{price, rate, expired}`，箱里各货款单写的运价按这个计费重量算出的运费，几张不同时取最高的；`expired` 是运费单发布时有运价已过期。编号只有买家与这位代购知道，公开的报价不另验登录，读到的本来就是链上公开的内容；隐私报价见 §5.5.1。带 `ETag`。
+**报价。** 代购为这位买家发一条上架记录，标记块带 `quote <编号>`、`limit 1`、`source` 与承诺的 `proof`（第二节）；寄往海外的另带 `ship-to` 与 `stage` 等行；几件商品要合箱的，一件一张货款单，入库合箱后再发一张运费单（5.13）。`GET /api/quotes?ref=<编号>`（几个编号用逗号分开，至多 40 个）读到链头，交回 `{now, quotes:[…]}`：标记块带这个编号、并且写的账号正是这次请求所发给的那位代购的各条上架记录，每条带 listings 的各项以及 `seller, tx, block, settling, price, amount, deliveryWindow, confirmWindow, expiry, fund, payLink, paid`。`paid` 为真：买家已付款、回执已在卖家那里、还没开案，这时 `payLink` 为 `null`；撤单或退回之后又可付款。别的卖家钥带着同一个编号发的不算：报价的卖家钥须是这位代购的账号绑定过的，还没绑定的只有代购自己看得到，带 `unlinked: true`，没有 `payLink`。绑定过又解除的钥同样处理：它发出、还没付款的报价从此只有代购自己看得到，不能再付；已付款或已开案的不受影响。`order` 是在这条报价下已经开案的订单（退款结案的不算），没有为 `null`；`payLink` 在还没有这样的订单、这条记录在售、格式有效、未被驳回、卖家未被停用时给出，否则为 `null`。运费单另带 `parcelOrders`（箱里几张货款单）与 `agreed`：`{price, rate, expired}`，箱里各货款单写的运价按这个计费重量算出的运费，几张不同时取最高的；`expired` 是运费单发布时有运价已过期。编号只有买家与这位代购知道，公开的报价不另验登录，读到的本来就是链上公开的内容；隐私报价见 §5.5.1。带 `ETag`。
 
 报价在会话里按上链时间与消息排在一起。买家看到报价卡（平台标价与 USDC 报价并排、其余链接、凭证、寄往、国际运费、放款时点、运价与有效期、免费仓储、计费重量、与约定运价是否一致、关税由谁付、期限、网络），从卡上付款；订单与普通订单一样进 `/api/orders`，带 `quote: true`。报价不进公开目录、不排审核（第六节）；该不该受理由判官在接案时定。
 
@@ -380,7 +392,7 @@ back:<回跳地址原文字节的 SHA-256，小写十六进制>
 
 原件是 `名称 + 两个换行 + 说明` 的 UTF-8 字节，与 Eravon 计算 `goodsHash` 所用的相同。代购的上架页在给出商品包之前先交上原件：`POST /api/me/originals` `{goods: [原件…]}`，交回 `{sha256: […]}`。服务器核对：标记块有效，写的账号是交的人，`quote` 指的请求发给了这位代购并且要了 `goods`。原件加密存放，钥匙由服务器的密钥导出，服务器可以解开。`GET /api/me/originals` 交回账号作为买家或代购的各份原件。
 
-`GET /api/quotes` 与 `GET /api/postings` 带登录身份时，隐私报价只给这两方，带 `original`、`goodsSha` 与各项内容；别人问到的答复里没有它。公开的答复（`/api/orders`、`/api/seller/<钥>/listings`、`rulings.json`）里它写作 `hidden: true`，商品、来源、账号与编号都空着。买家的网页自己计算原件与交付说明的哈希：与链上的 `goodsSha` 不同时不给付款键；付款前列出两个摘要，供买家与 Eravon 显示的对照。商品包导入后改动过的，哈希与任何原件都对不上，买家看不到，代购的发布核对会写明。
+`GET /api/quotes` 与 `GET /api/postings` 带登录身份时，隐私报价只给这两方，带 `original`、`goodsSha` 与各项内容；别人问到的答复里没有它。公开的答复（`/api/orders`、`/api/seller/<钥>/listings`、`rulings.json`）里它写作 `hidden: true`，商品、来源、账号与编号都空着。买家的网页自己计算原件的哈希：与链上的 `goodsSha` 不同时不给付款键；付款前列出它与交付说明的全文，供买家与 Eravon 显示的对照（交付说明全文在链上，Eravon 显示的就是全文）。商品包导入后改动过的，哈希与任何原件都对不上，买家看不到，代购的发布核对会写明。
 
 **判决书只公布哈希摘要**（`ruling`）。标记块的 `ruling digest` 表示双方在条款里已同意；`ruling ask` 表示卖家同意由买家决定，买家在裁决前用 `PUT /api/digest/<链号>/<订单>` 提出、`DELETE` 撤回，账号须已证明这张订单的买家地址是自己的（第七节的同一条规矩）。公开条款里各有一行。订单的 `digest` 是 `digest`、`ask` 或 `null`，`digestAsked` 是买家是否提出。隐私报价的条款本身就写明 `digest`。
 
@@ -391,12 +403,12 @@ back:<回跳地址原文字节的 SHA-256，小写十六进制>
 账号不在网页上时，可以让服务器通知它：关注的店铺上新、收藏的商品降价或补货（同一家店每样一天至多一条）；自己的商品距到期不足 7 天、不足 1 天各一次；有新消息、收到代购请求、请求未被接下、报价上了链、登记等候的国家有了代购、代购更新了一步进度、买家申请合箱、商品或代购声明的审核有了结果；买家可以在「我的订单」里逐个为买家地址开订单通知（`PUT /api/me/buyers/<地址>`，`DELETE` 关掉；一个账号至多 20 个，不要求证明地址归属：订单本来公开在链上，开通知只让自己多知道这张单的公开进展）。开了，服务器就知道这个地址属于这个账号，此后这个地址的订单每一步都通知：已开案、卖家已交付、确认期限只剩不到一天、结案及怎么结的；开之前发生的不补发；关掉或删账号即删。卖家还会收到自己订单的几步：买家已付款（收到回执，当即通知）、有新订单（开案）、买家申请退款、订单结案及怎么结的（买家确认收货、和解、判官裁决、退款、判官辞任、判官逾期），结案的那一步只发一条。链上的事在落定之后才通知。通知用开通它时那一页的语言；西班牙文、阿拉伯文、法文、印度尼西亚文只有买家的通知，卖家的用英文。两个渠道，各由账号自己开关：
 
 - **浏览器推送（Web Push）。** 浏览器向它自己的推送服务订阅（`applicationServerKey` 是服务器的推送公钥），把订阅的地址与两把钥交给服务器：`POST /api/me/push` `{endpoint, p256dh, auth, lang}`，`DELETE /api/me/push` `{endpoint}` 取消。服务器按 RFC 8291 把通知加密给这个订阅，按 RFC 8292（VAPID）给请求签名，推送服务转交时读不到内容。`endpoint` 只收几家浏览器的推送服务（Chrome 与 Edge 的 FCM、Firefox、Safari、Windows），别的地址一律拒收：它是服务器要去发请求的地址。每个账号至多 5 个订阅，多了挤掉最早的；推送服务答复订阅已失效（404、410）时，服务器删掉它。服务器的推送钥由 `secret` 派生，不另存。
-- **Telegram。** 运营方在配置里给出自己的机器人（`[telegram]`）后才有。`POST /api/me/telegram` `{lang}` 交回一条一次性的链接 `https://t.me/<机器人>?start=<32 位十六进制>`，十分钟内有效；账号在 Telegram 里打开它、点「开始」，机器人收到 `/start <码>`，把那个聊天与账号绑在一起并答复。`DELETE /api/me/telegram` 或在聊天里发 `/stop` 解除。一个账号一个聊天，一个聊天一个账号；只认私聊。
+- **Telegram。** 运营方在配置里给出自己的机器人（`[telegram]`）后才有。`POST /api/me/telegram` `{lang}` 交回一条一次性的链接 `https://t.me/<机器人>?start=<32 位十六进制>`，十分钟内有效；账号在 Telegram 里打开它、点「开始」，机器人收到 `/start <码>`，把那个聊天与账号绑在一起并答复。`DELETE /api/me/telegram` 或在聊天里发 `/stop` 解除。一个账号一个聊天，一个聊天一个账号；只认私聊。机器人的其余功能见 §5.6.2。
 - **邮箱。** 运营方配置了发信服务（`[mail]`，SMTP，自始至终走 TLS）后才有。`POST /api/me/email` `{email, lang}` 往这个邮箱发一个六位验证码，发信服务收下才答 `{sent, expiresAt}`，不收这个地址的当场答 `E_FORM`；`POST /api/me/email/confirm` `{code}` 填对了才绑定，交回 `{address}`（只露头两个字）。验证码十分钟内有效，填错五次作废；一个账号、一个邮箱每天各至多五个。`DELETE /api/me/email` 解除绑定。邮箱加密存放，只用来发通知，不能登录，也不能找回账号。每封通知信末尾有一条关闭链接（`mail-off.html#t=<钥>`），信头带 RFC 8058 的一键退订；两样都只是 `POST /api/mail/off?t=<钥>`，不用登录，关闭即删去邮箱，预先打开链接的程序碰不到它。同一个会话的消息一小时至多一封，一个账号一天至多三十封；全站一天的封数由 `per_day` 定，留五分之一给验证码。
 
-`GET /api/me/notify` 交回 `{kinds, off, push:{key, devices}, telegram:{bot, linked} | null, email:{address | null} | null}`；`PUT /api/me/notify` `{off:[…]}` 关掉其中几样，`kinds` 是可以单独关的：`shop-new`（关注的店铺上新）、`price-drop`（收藏的商品降价）、`restock`（收藏的商品补货）、`expiring`（自己的商品即将到期）；`POST /api/me/notify/test` 给自己发一条测试通知（三十秒一条）。
+`GET /api/me/notify` 交回 `{kinds, off, push:{key, devices}, telegram:{bot, linked} | null, email:{address | null} | null}`；`PUT /api/me/notify` `{off:[…]}` 关掉其中几样，`kinds` 是可以单独关的五类：`messages`（新消息）、`trade`（代购请求、报价、谢绝、合箱）、`orders`（订单的各步与进度）、`due`（确认收货的期限、自己的商品即将到期）、`watch`（关注的店铺上新、收藏的商品降价或补货、登记等候的国家有了代购）。审核结果、测试通知与客服信箱的提醒不能单独关。`POST /api/me/notify/test` 给自己发一条测试通知（三十秒一条）。
 
-通知只有一句话与要打开的页面，**不带消息内容、金额与地址**：浏览器推送的明文是 `{title, body, url, tag}`，Telegram 的是那句话加页面地址。语言照开启时页面的语言。
+通知只有一句话与要打开的页面，**不带消息内容、金额与地址**：浏览器推送的明文是 `{title, body, url, tag}`，Telegram 的是那句话，下面一枚打开那一页的键。语言照开启时页面的语言，Telegram 的可以在聊天里另选。
 
 每件事只通知一次。发现事件的地方（发消息的接口、读链的一趟、运营方的命令行）往 `notes` 表写一行，键是事件本身（如 `q:<链号>:<条款哈希>`），同一个键写不进第二行；服务器里一个循环每两秒把没发的发出去，一行只试一次。消息的通知每个会话每分钟至多一条。链上来的事件（报价、订单、审核结果）在所在的块沉下去之后才通知，并且只通知账号开启通知之后发生的：之前的是它的历史。账号一个渠道都没开时不写行。
 
@@ -413,6 +425,16 @@ back:<回跳地址原文字节的 SHA-256，小写十六进制>
 **回到应用。** 配置了 `app_certs`（安装包证书的 SHA-256 指纹）时，网站给出 `/.well-known/assetlinks.json`，安卓据它把本站的链接直接交给应用。没认上的手机会先开在浏览器里：`signin.html`、`proven.html` 与 `paid.html` 认不出是自己发起的那一次时，给一枚「在应用中继续」，把整条地址原样带回应用；没有配置 `app_certs`（应用还没发布）时不给，`GET /api/config` 的 `app` 说的就是这一项。
 
 **新版。** 应用读 `/app/latest.json` `{code, name, url, sha256, size}`，`code` 比自己大就提示更新；安装包核对过 SHA-256 才交给系统安装。
+
+### 5.6.2 Telegram 机器人
+
+绑不绑定都能用，只认私聊。菜单打开时是手动：查订单、找代购、搜商品、我的订单、设置、语言；最上面整行是「问 AI」（本站开了 AI 才有）。按过之后写的话都交给 AI，直到回菜单。命令：`/menu`、`/ask`、`/order`、`/agents`、`/search`、`/my`、`/settings`、`/language`、`/stop`。手动时直接发来的话自己认：带 `0x` 与 40 或 64 位十六进制的按订单查；购物平台的链接先问寄到哪里，再列出代购；国家或地区的名称列出代购；其余的问是交给 AI 还是搜商品。
+
+机器人给出的都是网页上任何人看得到的：订单卡片读链上，商品与代购照本站的排序。数字商品不在机器人里列出。它不签名、不收款，也不收收货地址；要做这些的一律给一枚打开相应网页的键。「填写代购请求」的键打开 `request.html#link=<链接>&to=<国家代码>`，写在 `#` 后面，网页读到即填入并从地址栏抹去。「我的订单」只有已绑定账号的聊天才有：待办（待付款的报价、待确认收货、待发货、待开案、待报价、未读消息）与进行中的订单。
+
+AI 用 §5.3.2 的模型、规则与当天的总次数，每个聊天一天至多 200 次。第一次用之前先说明话会交给谁，同意了才发出；在「设置」里随时撤回。它在这里另有几样工具：搜商品、找代购、给代购请求的键、显示我的订单、改语言、开关通知、打开网页。**账号自己的内容由机器人直接显示给用户，模型只被告知已经显示。**
+
+服务器为一个聊天保存的（`telegram_chats`、`telegram_links`）：聊天号、所绑账号、语言、是否同意 AI、是否正在问 AI、正在等哪一句。聊天号用由 `secret` 派生的钥加密，同一个号加密后相同，所以查得到、读不出；等着的那一句另行加密。没有绑定的聊天 90 天不用即删。「删除我的数据」删去以上全部与 AI 对话。一个聊天一分钟至多 30 条，同一个聊天的话按次序处理。
 
 ### 5.7 代理令牌与 MCP
 
@@ -523,7 +545,7 @@ back:<回跳地址原文字节的 SHA-256，小写十六进制>
 
 **放款与逾期。** 货款单与运费单都在海外签收后由代购提交交付，买家确认后放款。运价与免费仓储天数写进货款单的条款；代购已按写明的运价开出运费单，买家逾免费仓储期仍未付款的，按入库视为交付。这一条由上架页写进货款单的退款档位与交付说明，由判官据此裁决；本站的程序不替任何一方提交交付。
 
-**读。** `GET /api/buying`（代理令牌可用，带 `ETag`）交回 `{now, orders:[…], parcels:[…]}`：账号的代购请求下的全部订单，两边的都在；目录商品的订单，买家地址证明过归这个账号的、卖家钥与它互认的，也在（没有 `conversation`、`ref`、`peer`、`request`）。`role` 是 `buyer` 或 `seller`。订单带 `/api/orders` 的主要各项，另有 `kind`（`own` 店铺自己的商品、`digital` 数字商品、`home`、`all`、`goods`、`freight`）、`conversation`、`ref`（所答复的请求）、`peer`、`steps:[{step, at, link, number, note, weight}]`、`storedUntil`（免费仓储到何时）、`parcel`（所在包裹）与 `request`（那次请求的内容，再买一次用）。包裹是 `{number, ref, conversation, role, peer, country, byBuyer, at, orders:[{chain, order}], quotes:[{chain, termsHash, postedAt, onSale, weight}]}`。
+**读。** `GET /api/buying`（代理令牌可用，带 `ETag`）交回 `{now, orders:[…], parcels:[…]}`：账号的代购请求下的全部订单，两边的都在；目录商品的订单，买家地址证明过归这个账号的、卖家钥与它互认的，也在（没有 `conversation`、`ref`、`peer`、`request`）。`role` 是 `buyer` 或 `seller`。订单带 `/api/orders` 的主要各项，另有 `kind`（`own` 店铺自己的商品、`digital` 数字商品、`home`、`all`、`goods`、`freight`）、`conversation`、`ref`（所答复的请求）、`peer`、`steps:[{step, at, link, number, note, weight}]`、`storedUntil`（免费仓储到何时）、`deliveredAt`（卖家在链上声明交付的时间，没有为 `null`；代购没填进度时，页面据它把进度画到至少已发货一步）、`parcel`（所在包裹）与 `request`（那次请求的内容，再买一次用）。包裹是 `{number, ref, conversation, role, peer, country, byBuyer, at, orders:[{chain, order}], quotes:[{chain, termsHash, postedAt, onSale, weight}]}`。
 
 ## 六、审核
 
@@ -605,7 +627,7 @@ services    服务       Services                 dev 开发 Development · desi
 - `stock.json`（`akhuzan.market.stock/1`）：卖家在本站设的库存（5.8）。
 - `profiles.json`（`akhuzan.market.profiles/1`）：店铺账号的公开资料（链下，可改）：`accounts.<账号> = {nickname, bio, city, avatar, sellers}`，`sellers` 是该账号确认过、且在目录里写了该账号的卖家钥。只有卖家钥单方写了账号的，不在其内。
 - `state.json`（`akhuzan.market.state/1`）：随时变动的读数（各店铺押金金库的可用押金、生成时间），以及行会对 USDC 订单的报价 `deposit: {premiumBps, feeBps, feeFixed, feeMin, feeMax}`（取自服务器配置，须与行会发在链上的报价一致）。卖家的押金付的是待命费与诉讼费，开一个案所需 = 金额 × premiumBps ÷ 10000 + 夹在 feeMin 与 feeMax 之间的（feeFixed + 金额 × feeBps ÷ 10000）；页面据此说一家店的押金对某件商品「足够」或「不足」，不足时卖家开不了案。
-- `rulings.json`（`akhuzan.market.rulings/1`）：判官对本站订单作出的全部裁决，新的在前：`{guild, rulings:[{chain, order, caseId, item, title, seller, price, rung, refundBps, entryId, tx, block, at}]}`。`rung` 是所判的档，`entryId` 是判决书条目的 SHA-256（条目的字节随判决交易锚定在链上），`tx` 是判决交易。`guild` 是行会公布判决书全文的网址；本站只列裁决与链上锚定，不存判决书。
+- `rulings.json`（`akhuzan.market.rulings/1`）：判官对本站订单作出的全部裁决，新的在前：`{guild, rulings:[{chain, order, caseId, item, title, seller, price, rung, refundBps, entryId, tx, block, at}]}`。`rung` 是所判的档，`entryId` 是账本里这条裁决的编号（账本条目的 SHA-256）（条目的字节随判决交易锚定在链上），`tx` 是判决交易。`guild` 是行会公布判决书全文的网址；本站只列裁决与链上锚定，不存判决书。
 - `items/<id>.json`：单件商品（目录里的那一项加上它的店铺）。
 - `agents.json`、`stops.json`：代购名单与停用名单（5.4）。
 - `search.json`：搜索索引（每件一行：`id`、`title`、`category`、`sub`、`price`、`seller`、店名）。
@@ -728,8 +750,11 @@ JSON 进出。出错：HTTP 状态码加 `{"error":{"code":"E_…","message":"�
 | `POST /api/me/email` `{email, lang}`、`POST /api/me/email/confirm` `{code}`、`DELETE /api/me/email` | 是 | 发验证码；绑定；解除绑定（5.6） |
 | `POST /api/mail/off?t=<钥>` | | 从通知信里关闭邮箱通知 `{off:true}`；钥不认得答 `E_NOT_FOUND` |
 | `POST /api/support` | 是 | 与客服的会话 `{id}`（5.3） |
-| `POST /api/support/ask` `{lang, turns}` | | 问 AI，边写边答（5.3） |
-| `GET /api/desk`、`PUT /api/desk` `{ai}`、`POST /api/desk/draft` `{id}` | 是 | 客服后台，只给客服账号（5.3） |
+| `POST /api/support/ask` `{lang, turns, chat?}`、`DELETE /api/support/ask/<chat>` | | 问 AI，边写边答；清除对话（5.3、5.3.2） |
+| `GET /api/desk`、`PUT /api/desk` `{ai}`、`POST /api/desk/draft` `{id}` 或 `{mail}` | 是 | 客服后台，只给客服账号（5.3） |
+| `GET /api/desk/mail`、`GET`、`POST {text}`、`DELETE /api/desk/mail/<id>` | 是 | 客服邮箱的往来，只给客服账号（5.3.1） |
+| `GET /api/desk/ai`、`GET /api/desk/ai/<id>` | 是 | 用户与 AI 的对话，只给客服账号（5.3.2） |
+| `POST /api/mail/in` | 收信小程序的密钥 | 客服邮箱的来信（5.3.1） |
 | `DELETE /api/me` | 是 | 删除账号：资料、头像与全部会话令牌即刻删除；已发出的咨询消息保留给对方（对方看到的是地址）。`{ok:true}` |
 | `GET /api/accounts/<地址>` | | 公开资料 `{address, nickname, bio, city, avatar}`；没有账号时 404 |
 | `POST /api/images`（JPEG 字节） | 是 | `{sha256, w, h, bytes, url, variants:{"480":…, "960":…}}`；已有同样字节时照旧交回 |
@@ -767,7 +792,7 @@ JSON 进出。出错：HTTP 状态码加 `{"error":{"code":"E_…","message":"�
   "events": [ { "k": "opened", "at": "…", "tx": "0x…" }, { "k": "delivered", … } ],   // k: opened delivered confirmed disputed settled ruled resigned lapsed refunded closed
   "reviewed": false, "settling": false,   // settling：最新事件还在沉块线以上（4.1）
   "quote": false, "source": { … } | null, "proofs": [ … ], "assurance": "…",   // quote：开在一条报价之下（目录里没有它的商品页）；后三项同目录里的商品
-  "ruling": { "rung": 1, "entryId": "0x…", "tx": "0x…", "at": "…" } | null,   // 有裁决时：所判的档、判决书条目的 SHA-256、判决交易
+  "ruling": { "rung": 1, "entryId": "0x…", "tx": "0x…", "at": "…" } | null,   // 有裁决时：所判的档、账本里这条裁决的编号（账本条目的 SHA-256，不是判决书原件的哈希）、判决交易
   "nextStage": { "stage": 2, "payLink": "eravon://open?e=…", "openWindow": 1474201 } | null }
 ```
 

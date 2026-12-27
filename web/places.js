@@ -231,5 +231,5 @@
       installSheet(a.getAttribute('href'), !!store.get('eravonHere', 0)); }, 1800);
   });
 
-  A.pl = { T, placeFacts, REG, REGS, chunks, coverText, destField, wordOf, region, openRegion, regionField, paintHead, place, openPicker, placeBtn, homeEntry, flag, nameOf, serving, waiting, wantBox, shipRows, tile, guess, known, APK, dlKey, installSheet, rateP, get cnyUsd() { return rate; } };
+  A.pl = { T, served, placeFacts, REG, REGS, chunks, coverText, destField, wordOf, region, openRegion, regionField, paintHead, place, openPicker, placeBtn, homeEntry, flag, nameOf, serving, waiting, wantBox, shipRows, tile, guess, known, APK, dlKey, installSheet, rateP, get cnyUsd() { return rate; } };
 })();

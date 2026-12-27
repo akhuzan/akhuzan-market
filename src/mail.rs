@@ -184,7 +184,13 @@ pub fn due(app: &App, c: &Connection, account: &str, kind: &str, link: &str, now
     Ok(Some(to))
 }
 
-fn note(c: &Connection, account: &str, what: &str, tag: &str, now: i64) -> rusqlite::Result<()> {
+/// Whether the day has room for a letter somebody wrote. A fifth is kept for codes.
+pub(crate) fn room(app: &App, c: &Connection, now: i64) -> rusqlite::Result<bool> {
+    let Some(m) = app.cfg.mail.as_ref() else { return Ok(false) };
+    Ok(sent(c, now)? < m.per_day - m.per_day / 5)
+}
+
+pub(crate) fn note(c: &Connection, account: &str, what: &str, tag: &str, now: i64) -> rusqlite::Result<()> {
     c.execute(
         "INSERT INTO mail_log (at, account, what, tag) VALUES (?,?,?,?)",
         params![now, account, what, tag],
@@ -356,6 +362,72 @@ pub struct Letter {
     go: Option<(String, &'static str)>,
     /// The page that takes the address off, and the address a mail program posts to.
     off: Option<(String, String)>,
+    /// Written by the help desk in answer to a letter; the parts above except `to`, `subject`
+    /// and `lines` are then unused.
+    answer: Option<Answer>,
+}
+
+/// What a reply of the help desk carries besides its words.
+#[derive(Clone, Debug)]
+struct Answer {
+    /// The support address the letter comes from.
+    from: String,
+    /// The letter it answers, and those before it (`<…>`).
+    to_id: String,
+    refs: Vec<String>,
+    /// When that letter came, and what it said.
+    quoted: Option<(String, String)>,
+}
+
+impl Letter {
+    /// The help desk's answer to a letter (`inbox`).
+    pub fn answer(to: String, from: String, subject: String, text: String, quoted: Option<(String, String)>, to_id: String, refs: Vec<String>) -> Letter {
+        Letter {
+            to,
+            lang: "en",
+            subject,
+            lines: vec![text],
+            big: None,
+            go: None,
+            off: None,
+            answer: Some(Answer { from, to_id, refs, quoted }),
+        }
+    }
+}
+
+/// How much of the letter answered is quoted under the answer.
+const QUOTE_MAX: usize = 4000;
+
+/// A help desk's answer as it goes over the wire: plain text, with what it answers quoted below.
+fn compose_answer(l: &Letter, a: &Answer, id: &str, now: SystemTime) -> String {
+    let mut text = l.lines.join("\n");
+    if let Some((at, said)) = &a.quoted {
+        let cut: String = said.chars().take(QUOTE_MAX).collect();
+        let on = at.get(..16).unwrap_or(at).replace('T', " ");
+        text.push_str(&format!("\n\nOn {on} UTC, {} wrote:\n", l.to));
+        for q in cut.lines() {
+            text.push_str(&format!("> {q}\n"));
+        }
+    }
+    let host = a.from.rsplit('@').next().unwrap_or("localhost");
+    let mut h = format!(
+        "From: {} <{}>\r\nTo: <{}>\r\nSubject: {}\r\nDate: {}\r\nMessage-ID: <{id}@{host}>\r\nMIME-Version: 1.0\r\n",
+        header_text("圣山市场 Akhuzan Market"),
+        a.from,
+        l.to,
+        header_text(&l.subject),
+        httpdate::fmt_http_date(now).replace("GMT", "+0000"),
+    );
+    if !a.to_id.is_empty() {
+        h.push_str(&format!("In-Reply-To: {}\r\n", a.to_id));
+    }
+    if !a.refs.is_empty() {
+        h.push_str(&format!("References: {}\r\n", a.refs.join("\r\n ")));
+    }
+    format!(
+        "{h}Content-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n{}\r\n",
+        wrapped(&text.replace('\n', "\r\n"))
+    )
 }
 
 struct Words {
@@ -440,6 +512,7 @@ fn code_letter(code: &str, lang: &'static str, to: &str) -> Letter {
         big: Some(code.to_string()),
         go: None,
         off: None,
+        answer: None,
     }
 }
 
@@ -458,6 +531,7 @@ pub fn reminder(app: &App, to: &Letterbox, kind: &str, link: &str) -> Letter {
             page(&format!("mail-off.html#t={}", to.off)),
             format!("{}/api/mail/off?t={}", app.cfg.site_origin, to.off),
         )),
+        answer: None,
     }
 }
 
@@ -492,6 +566,9 @@ fn escape(s: &str) -> String {
 
 /// The letter as it goes over the wire: headers, then the same words as plain text and as HTML.
 fn compose(m: &Mail, l: &Letter, id: &str, now: SystemTime) -> String {
+    if let Some(a) = &l.answer {
+        return compose_answer(l, a, id, now);
+    }
     let w = say(l.lang);
     let brand = crate::notify::words("test", l.lang).0;
     let mut text = Vec::new();
@@ -620,7 +697,8 @@ async fn session<S: AsyncRead + AsyncWrite + Unpin>(m: &Mail, stream: S, letters
         w.want("the sign-in", &format!("AUTH PLAIN {key}"), 235).await?;
     }
     for l in letters {
-        w.want("MAIL FROM", &format!("MAIL FROM:<{}>", m.from), 250).await?;
+        w.want("MAIL FROM", &format!("MAIL FROM:<{}>", l.answer.as_ref().map_or(&m.from, |a| &a.from)), 250)
+            .await?;
         let took = w.say(&format!("RCPT TO:<{}>", l.to)).await?;
         if !matches!(took, 250 | 251) {
             out.push(Err(match took {

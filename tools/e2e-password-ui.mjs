@@ -35,7 +35,7 @@ async function tab(ctx, url, ua) {
   const raw = (method, params = {}, s) => new Promise(r => { const i = ++id; waiting.set(i, r); ws.send(J({ id: i, method, params, ...(s ? { sessionId: s } : {}) })); });
   if (ctx === 'new') ctx = (await raw('Target.createBrowserContext')).result.browserContextId;
   const target = (await raw('Target.createTarget', { url: 'about:blank', ...(ctx ? { browserContextId: ctx } : {}) })).result.targetId; sid = (await raw('Target.attachToTarget', { targetId: target, flatten: true })).result.sessionId;
-  const cdp = (m, p) => raw(m, p, sid), ev = async x => { const r = await cdp('Runtime.evaluate', { expression: x, awaitPromise: true, returnByValue: true }); if (r.result.exceptionDetails) throw new Error(x.slice(0, 80) + J(r.result.exceptionDetails).slice(0, 400)); return r.result.result.value; };
+  const cdp = (m, p) => raw(m, p, sid), ev = async x => { const r = await cdp('Runtime.evaluate', { expression: x, awaitPromise: true, returnByValue: true }); if (r.error && /navigated|context/i.test(r.error.message)) return undefined; /* 这一下点得页面换了：没有回值 */ if (r.result.exceptionDetails) throw new Error(x.slice(0, 80) + J(r.result.exceptionDetails).slice(0, 400)); return r.result.result.value; };
   for (const d of ['Page', 'Runtime', 'Network']) await cdp(d + '.enable'); await cdp('Emulation.setFocusEmulationEnabled', { enabled: true }); if (ua) await cdp('Emulation.setUserAgentOverride', { userAgent: ua, platform: 'iPhone' });
   const fresh = () => cdp('Network.setExtraHTTPHeaders', { headers: { 'X-Visitor': `198.51.100.${++visitor}` } }); await fresh();
   const until = async (what, x, secs = 12) => { const at = Date.now(); for (;;) { const v = await ev(x).catch(() => null); if (v) return v; if (Date.now() - at > secs * 1000) { console.error(await ev(`document.querySelector('.sheet,main')?.innerText`), errs); throw new Error('等不到：' + what); } await sleep(80); } };
@@ -43,7 +43,9 @@ async function tab(ctx, url, ua) {
   const fill = vs => ev(`(() => { const I = [...document.querySelectorAll('.sheet .mask, .sheet input')]; ${J(vs)}.forEach((v, i) => { I[i].value = v; I[i].dispatchEvent(new Event('input', { bubbles: true })); }); })()`);
   const go = async (path, ready) => { await cdp('Page.navigate', { url: path.startsWith('http') ? path : SITE + path }); await sleep(250); await until(path, ready || `!!window.AM`); };
   const shot = async (name, w = 1280, h = 860) => { if (!SHOTS) return; mkdirSync(SHOTS, { recursive: true }); await cdp('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 2, mobile: w < 500 }); await sleep(450); ok(await ev(`document.documentElement.scrollWidth <= innerWidth`), `${name} ${w} 不溢出`); writeFileSync(join(SHOTS, `${name}-${w}.png`), Buffer.from((await cdp('Page.captureScreenshot', { format: 'png' })).result.data, 'base64')); };
-  const me = () => ev(`(async () => { const t = JSON.parse(localStorage.getItem('am.session') || 'null'); if (!t) return null; const r = await fetch('/api/me', { headers: { authorization: 'Bearer ' + t } }); return r.ok ? r.json() : null; })()`);
+  /* 登录之后页面会自己重载，正赶上时读不到：再读一次 */
+  const me1 = () => ev(`(async () => { const t = JSON.parse(localStorage.getItem('am.session') || 'null'); if (!t) return null; const r = await fetch('/api/me', { headers: { authorization: 'Bearer ' + t } }); return r.ok ? r.json() : null; })()`);
+  const me = async () => { for (let i = 0; ; i++) { const v = await me1().catch(() => undefined); if (v !== undefined || i > 20) return v; await new Promise(r => setTimeout(r, 200)); } };
   return { cdp, ev, until, click, text, fill, go, shot, errs, me, fresh, ctx, close: () => cdp('Page.close') };
 }
 try {

@@ -97,7 +97,7 @@ function chain() {
     dispute(a) { push(a, [T.disputed], '0x'); },
     commit(a, by) { push(a, [T.committed, '0x' + 'ca'.repeat(32), '0x' + pad(by)], '0x' + 'ab'.repeat(32)); },
     rule(a, rung) { push(a, [T.ruled], '0x' + word(rung) + '09'.repeat(32)); },
-    close(a, amount) { push(a, [T.closed], '0x' + [1, 0, amount, 0, 0].map(word).join('')); },
+    close(a, amount, outcome = 1) { push(a, [T.closed], '0x' + [outcome, 0, amount, 0, 0].map(word).join('')); },
     /* 卖家全额退款 */
     refund(a, amount) { push(a, [T.closed], '0x' + [0, amount, 0, 0, 0].map(word).join('')); },
   };

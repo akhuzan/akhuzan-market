@@ -173,7 +173,7 @@ fn list(cfg: &Config, args: &[String]) -> Result<()> {
         let Some(r) = r else { continue };
         let row = d.inp.reviews.get(*key);
         // A quote waits for no review (spec §六); a decision an operator gave it still shows.
-        let quote = rs.iter().all(|x| x.block.as_ref().is_some_and(|b| b.quote.is_some()));
+        let quote = rs.iter().all(|x| x.l.hidden || x.block.as_ref().is_some_and(|b| b.quote.is_some()));
         let st = row.map(|x| x.status.clone()).unwrap_or_else(|| if quote { "quote" } else { "pending" }.into());
         let missing = rs.iter().any(|x| image_missing.contains_key(x.l.terms_hash.as_str()));
         let mut v = json!({"key": key, "status": st, "item": r.id, "title": r.l.title, "postedAt": iso(r.l.time),

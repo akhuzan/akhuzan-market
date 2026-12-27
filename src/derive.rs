@@ -440,7 +440,6 @@ pub struct Order {
     /// A private quote's order: what it sells is for its two parties (spec §5.5.1).
     pub hidden: bool,
     pub goods_sha: String,
-    pub delivery_sha: String,
     /// As in `PostingView`.
     pub digest: Option<&'static str>,
     /// Names the history the instance's views were read at: changes with every new log.
@@ -470,7 +469,7 @@ impl Order {
             "ruling": self.ruling.as_ref().map(|r| json!({"rung": r.rung, "entryId": r.entry_id, "tx": r.tx, "at": iso(r.time)})),
             "nextStage": self.next_stage.as_ref().map(|(s, l, w)| json!({"stage": s, "payLink": l, "openWindow": w})),
             "quote": self.quote, "source": self.source, "proofs": self.proofs, "assurance": self.assurance, "ship": self.ship,
-            "hidden": self.hidden, "goodsSha": self.goods_sha, "deliverySha": self.delivery_sha, "digest": self.digest,
+            "hidden": self.hidden, "goodsSha": self.goods_sha, "digest": self.digest,
         })
     }
 }
@@ -712,7 +711,6 @@ fn build_order(o: &OpenedRow, r: &Rec, logs: &[InstLog], names: &HashMap<String,
         ship: r.block.as_ref().map(|b| b.ship_json()).unwrap_or(Value::Null),
         hidden: r.l.hidden,
         goods_sha: r.l.goods_sha.clone(),
-        delivery_sha: r.l.delivery_sha.clone(),
         digest: ruling_of(r.l.hidden, r.block.as_ref()),
         sig: format!("{}:{}:{}", logs.len(), last.0, last.1),
     }

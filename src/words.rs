@@ -1,4 +1,4 @@
-//! What reminders and the Telegram bot say in Spanish, Arabic, French and Indonesian (spec §5.6).
+//! What reminders say in Spanish, Arabic, French and Indonesian (spec §5.6).
 //! Chinese and English are in notify.rs.
 
 /// A reminder in Spanish, Arabic, French or Indonesian; None for any other kind or language.
@@ -13,7 +13,7 @@ pub fn reminder(kind: &str, lang: &str) -> Option<&'static str> {
     WORDS.iter().find(|(n, _)| *n == kind).map(|(_, t)| t[k])
 }
 
-const WORDS: [(&str, [&str; 4]); 41] = [
+const WORDS: [(&str, [&str; 4]); 42] = [
     (
         "message",
         [
@@ -138,6 +138,15 @@ const WORDS: [(&str, [&str; 4]); 41] = [
             "أبلغ البائع بالتسليم · افحص ثم أكّد الاستلام أو اطلب استرداد المال",
             "Le vendeur a livré · vérifiez, puis confirmez ou demandez un remboursement",
             "Penjual sudah mengirim · periksa, lalu konfirmasi atau minta dana kembali",
+        ],
+    ),
+    (
+        "mail-in",
+        [
+            "Correo nuevo en soporte",
+            "رسالة بريد جديدة إلى الدعم",
+            "Nouvel e-mail à l’assistance",
+            "Email baru untuk layanan bantuan",
         ],
     ),
     (
@@ -380,25 +389,6 @@ const WORDS: [(&str, [&str; 4]); 41] = [
     ),
 ];
 
-/// What the bot answers in Spanish, Arabic, French or Indonesian; None for the other languages.
-pub fn bot(kind: &str, lang: &str) -> Option<&'static str> {
-    Some(match (lang, kind) {
-        ("es", "linked") => "Vinculado. Las notificaciones de Akhuzan Market llegarán aquí. Envía /stop para desvincular.",
-        ("es", "stopped") => "Desvinculado.",
-        ("es", _) => "Abre este bot desde el enlace en Yo › Notificaciones de Akhuzan Market.",
-        ("ar", "linked") => "تم الربط. ستصل إشعارات سوق أخوزان إلى هنا. أرسل ‎/stop لإلغاء الربط.",
-        ("ar", "stopped") => "أُلغي الربط.",
-        ("ar", _) => "افتح هذا البوت من الرابط في «حسابي › الإشعارات» في سوق أخوزان.",
-        ("fr", "linked") => "Associé. Les notifications d’Akhuzan Market arriveront ici. Envoyez /stop pour dissocier.",
-        ("fr", "stopped") => "Dissocié.",
-        ("fr", _) => "Ouvrez ce bot depuis le lien dans Moi › Notifications sur Akhuzan Market.",
-        ("id", "linked") => "Terhubung. Notifikasi Akhuzan Market akan masuk ke sini. Kirim /stop untuk memutuskan.",
-        ("id", "stopped") => "Sudah diputuskan.",
-        ("id", _) => "Buka bot ini dari tautan di Saya › Notifikasi pada Akhuzan Market.",
-        _ => return None,
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -416,8 +406,5 @@ mod tests {
         names.sort();
         names.dedup();
         assert_eq!(names.len(), WORDS.len());
-        for l in ["es", "ar", "fr", "id"] {
-            assert!(["linked", "stopped", "how"].iter().all(|k| bot(k, l).is_some()));
-        }
     }
 }

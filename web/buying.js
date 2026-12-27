@@ -129,6 +129,11 @@
     await A.loadAgents();
     /* 请求在这个标签页里记着；截图只在内存里，发送时才上传 */
     let req = A.pastedReq();
+    /* 从 Telegram 机器人来的：链接与收货地写在 # 后面，只有这个浏览器看得到 */
+    const given = new URLSearchParams(location.hash.slice(1)), gLink = given.get('link') && A.findLink(given.get('link')), gTo = given.get('to');
+    if (gLink || gTo) history.replaceState(null, '', location.pathname);
+    if (gTo && A.pl.served(gTo)) { A.pl.place.set(gTo); if (req) req.country = gTo; }
+    if (gLink && !JSON.stringify(req || {}).includes(JSON.stringify(gLink))) { const p = A.platformOfUrl(gLink); req = Object.assign({}, req, { links: ((req && (req.links || (req.link ? [{ link: req.link, platform: req.platform }] : []))) || []).slice(0, 9).concat({ link: gLink, platform: p ? p.id : 'other' }) }); delete req.link; }
     if (req && req.link && !req.links) req = { links: [{ link: req.link, platform: req.platform }], country: req.country, to: req.to };
     const pics = new Map();
     let n = 0;
@@ -313,7 +318,13 @@
   /* 一张单走过的各步：货款单装进包裹之后，接着看包裹的运费订单 */
   function stepsOf(o, d) {
     const f = o.kind === 'goods' && o.parcel ? freightOf(d, o.parcel) : null;
-    return o.steps.concat(f ? f.steps : []);
+    return declared(o).concat(f ? declared(f) : []);
+  }
+  /* 代购没在本站填、但已在 Eravon 中声明交付的，至少走到这一步 */
+  const AT_LEAST = { home: 'shipped', all: 'sent', goods: 'stored', freight: 'sent' };
+  function declared(o) {
+    const all = KIND[o.kind], want = AT_LEAST[o.kind], last = lastStep(o.steps);
+    return !o.deliveredAt || !want || last && (last.step === 'lost' || all.indexOf(last.step) >= all.indexOf(want)) ? o.steps : o.steps.concat({ step: want, at: o.deliveredAt });
   }
   const lastStep = steps => steps.length ? steps[steps.length - 1] : null;
   /* 进度：一步一个图标，走过的连成实线，此刻这一步实心；图标下是名称与日期。下面一栏是最近一步的备注，右边是运单号与查物流 */
@@ -333,7 +344,7 @@
   const PARCEL = ['packed', 'quoted', 'paid', 'sent', 'customs', 'received'];
   function parcelTrack(p, d) {
     const f = freightOf(d, p.number), q = p.quotes.length ? p.quotes[p.quotes.length - 1].postedAt : null;
-    return drawTrack(PARCEL, [{ step: 'packed', at: p.at }, q ? { step: 'quoted', at: q } : null, f ? { step: 'paid', at: f.openedAt } : null].filter(Boolean).concat(f ? f.steps : []));
+    return drawTrack(PARCEL, [{ step: 'packed', at: p.at }, q ? { step: 'quoted', at: q } : null, f ? { step: 'paid', at: f.openedAt } : null].filter(Boolean).concat(f ? declared(f) : []));
   }
   function track(o, d) {
     const p = o.kind === 'freight' && d.parcels.find(x => x.number === o.ship.parcel);
@@ -348,7 +359,10 @@
     if (!o.pay) steps.push({ step: 'bought', at: at('paid') || null }); /* 还没付齐的，第一格不亮；链上读不出付款那一刻的，不写时间 */
     if (open) steps.push({ step: 'opened', at: open });
     if (digital) { if (at('delivered')) steps.push({ step: 'handed', at: at('delivered') }); }
-    else said.forEach(s => steps.push(s));
+    /* 卖家没在本站填发货、但已在 Eravon 中声明交付的，至少已经发货 */
+    else { said.forEach(s => steps.push(s)); if (!said.length && at('delivered')) steps.push({ step: 'shipped', at: at('delivered') }); }
+    /* 退款、裁决等结束的单，没有发货记录就不画进度：上面的状态已经写明结果 */
+    if (o.status === 'closed' && o.outcome !== 'released' && !said.length) return null;
     if (o.status === 'closed' && o.outcome === 'released') steps.push({ step: 'done', at: at('confirmed') || at('closed') });
     return drawTrack(digital ? ['bought', 'opened', 'handed', 'done'] : ['bought', 'opened', 'shipped', 'received', 'done'], steps, '', T.bySeller);
   }
