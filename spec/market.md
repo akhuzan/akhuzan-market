@@ -617,7 +617,7 @@ services    服务       Services                 dev 开发 Development · desi
 - `stock.json`（`akhuzan.market.stock/1`）：卖家在本站设的库存（5.8）。
 - `profiles.json`（`akhuzan.market.profiles/1`）：店铺账号的公开资料（链下，可改）：`accounts.<账号> = {nickname, bio, city, avatar, sellers}`，`sellers` 是该账号确认过、且在目录里写了该账号的卖家钥。只有卖家钥单方写了账号的，不在其内。
 - `state.json`（`akhuzan.market.state/1`）：随时变动的读数（各店铺押金金库的可用押金、生成时间），以及行会对 USDC 订单的报价 `deposit: {premiumBps, feeBps, feeFixed, feeMin, feeMax}`（取自服务器配置，须与行会发在链上的报价一致）。卖家的押金付的是待命费与诉讼费，开一个案所需 = 金额 × premiumBps ÷ 10000 + 夹在 feeMin 与 feeMax 之间的（feeFixed + 金额 × feeBps ÷ 10000）；页面据此说一家店的押金对某件商品「足够」或「不足」，不足时卖家开不了案。
-- `rulings.json`（`akhuzan.market.rulings/1`）：判官对本站订单作出的全部裁决，新的在前：`{guild, rulings:[{chain, order, caseId, item, title, seller, price, rung, refundBps, entryId, tx, block, at}]}`。`rung` 是所判的档，`entryId` 是判决书条目的 SHA-256（条目的字节随判决交易锚定在链上），`tx` 是判决交易。`guild` 是行会公布判决书全文的网址；本站只列裁决与链上锚定，不存判决书。
+- `rulings.json`（`akhuzan.market.rulings/1`）：判官对本站订单作出的全部裁决，新的在前：`{guild, rulings:[{chain, order, caseId, item, title, seller, price, rung, refundBps, entryId, tx, block, at}]}`。`rung` 是所判的档，`entryId` 是账本里这条裁决的编号（账本条目的 SHA-256）（条目的字节随判决交易锚定在链上），`tx` 是判决交易。`guild` 是行会公布判决书全文的网址；本站只列裁决与链上锚定，不存判决书。
 - `items/<id>.json`：单件商品（目录里的那一项加上它的店铺）。
 - `agents.json`、`stops.json`：代购名单与停用名单（5.4）。
 - `search.json`：搜索索引（每件一行：`id`、`title`、`category`、`sub`、`price`、`seller`、店名）。
@@ -782,7 +782,7 @@ JSON 进出。出错：HTTP 状态码加 `{"error":{"code":"E_…","message":"�
   "events": [ { "k": "opened", "at": "…", "tx": "0x…" }, { "k": "delivered", … } ],   // k: opened delivered confirmed disputed settled ruled resigned lapsed refunded closed
   "reviewed": false, "settling": false,   // settling：最新事件还在沉块线以上（4.1）
   "quote": false, "source": { … } | null, "proofs": [ … ], "assurance": "…",   // quote：开在一条报价之下（目录里没有它的商品页）；后三项同目录里的商品
-  "ruling": { "rung": 1, "entryId": "0x…", "tx": "0x…", "at": "…" } | null,   // 有裁决时：所判的档、判决书条目的 SHA-256、判决交易
+  "ruling": { "rung": 1, "entryId": "0x…", "tx": "0x…", "at": "…" } | null,   // 有裁决时：所判的档、账本里这条裁决的编号（账本条目的 SHA-256，不是判决书原件的哈希）、判决交易
   "nextStage": { "stage": 2, "payLink": "eravon://open?e=…", "openWindow": 1474201 } | null }
 ```
 
