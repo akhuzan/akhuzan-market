@@ -64,8 +64,8 @@ async function renew(f, url, y) {
 /* 换到另一半：头一次要读，读好才动；换下来的一半留着，再点就是现成的 */
 async function flip(f, url) {
   const want = split(url).page, old = f; let g = f.half && split(urlOf(f.half)).page === want ? f.half : null; if (!g) { if (f.half) f.half.remove(); g = make(f.parentElement, url, { ...f.dataset }); g.className = f.classList.contains('sub') ? 'sub' : ''; }
-  await until(g, 1500); if (!old.isConnected || seen !== old && !stack.includes(old)) return; g.half = old; old.half = null; put(old, g); g.style.zIndex = 2; old.style.zIndex = 1; g.classList.add('on');
-  const dir = (/parcels/.test(want) ? 1 : -1) * (lang === 'ar/' ? -1 : 1); busy = [g.animate([{ transform: `translateX(${dir * 34}px)`, opacity: 0 }, { opacity: 1, offset: .6 }, { transform: 'none', opacity: 1 }], { duration: 190, easing: EASE })]; await busy[0].finished.catch(() => { }); busy = null; if (g.isConnected) old.classList.remove('on');
+  await until(g, 1500); if (!old.isConnected || seen !== old && !stack.includes(old)) return; g.half = old; old.half = null; put(old, g); const z = g.className === 'sub' ? 5 : 1; g.style.zIndex = z + 1; old.style.zIndex = z; g.classList.add('on');
+  const dir = (/parcels/.test(want) ? 1 : -1) * (lang === 'ar/' ? -1 : 1); busy = [g.animate([{ transform: `translateX(${dir * 34}px)`, opacity: 0 }, { opacity: 1, offset: .6 }, { transform: 'none', opacity: 1 }], { duration: 190, easing: EASE })]; await busy[0].finished.catch(() => { }); busy = null; if (g.isConnected) old.classList.remove('on'); g.style.zIndex = old.style.zIndex = '';
 }
 function paintNav(dir) {
   const W = WORDS[lang.slice(0, 2) || 'zh']; nav.dir = lang === 'ar/' ? 'rtl' : 'ltr';

@@ -39,6 +39,7 @@ const SETS = { buyer: [
 ], agent: [
   [['底栏 商品到代购', nav(1)], ['底栏 代购到消息', nav(2)], ['底栏 消息到订单', nav(3)], ['底栏 订单到店铺', nav(4)], ['底栏 店铺到商品', nav(0)], ['上架商品', click('a[href*="sell.html"]')], ['下一步', click('.wfoot .btn.primary')], ['上架返回', back]],
   [['底栏到订单', nav(3)], ['订单到包裹', click('.optabs a[href*="parcels"]')], ['包裹到订单', click('.optabs a[href*="orders"]')], ['更新进度', click('[data-upd]')], ['收起进度', back], ['底栏到消息', nav(2)], ['点开会话', click('.clist .crow2[href^="#c="]')], ['会话返回', back], ['底栏到代购', nav(1)], ['展开声明', click('.fh')], ['去报价', click('.reqs .btn.primary, [data-quote], .btn.sm.primary')], ['报价返回', back]],
+  [['底栏到消息', nav(2)], ['点开会话', click('.clist .crow2[href^="#c="]')], ['会话到订单', click('.acts a[href*="seller-orders.html?k="]')], ['里页订单到包裹', click('.optabs a[href*="parcels"]')], ['里页包裹到订单', click('.optabs a[href*="orders"]')], ['订单返回', back], ['会话再返回', back]],
 ], sample: [
   [['底栏到商品', nav(1)], ['点开商品', click('#feed .card')], ['商品返回', back], ['点最新', click('.ftabs button:nth-child(2)')], ['点推荐', click('.ftabs button:nth-child(1)')], ['点分类', click('.cats .cat')], ['点小类', click('.chips .chip:nth-child(2)')], ['点筛选', click('.fbtn')], ['分类里点商品', click('#list a[href*="item.html"]')], ['点店铺', click('a[href*="shop.html"]')], ['店铺返回', back], ['商品退回', back], ['分类返回', back], ['全部分类', click('.cats .cat.all')], ['换大类', click('#rail button:nth-child(3)')], ['全部分类返回', back]],
 ] };

@@ -109,7 +109,8 @@ const smooth = async () => {
   for (const [n, x] of [['到第二格', 324], ['到消息', 540], ['到订单', 756], ['到第五格', 972], ['到第一格', 108]]) await act(n, async () => at(x, 2280));
   await act('连点两格', async () => { at(756, 2280); at(324, 2280); }); at(756, 2280); await sleep(1500);
   await act('订单到包裹', go('.optabs a[href*="parcels"]')); await act('包裹到订单', go('.optabs a[href*="orders"]')); at(540, 2280); await sleep(1500);
-  await act('点开会话', go('.clist .crow2[href^="#c="]')); await act('会话返回', async () => key(4)); at(972, 2280); await sleep(1500);
+  await act('点开会话', go('.clist .crow2[href^="#c="]')); if (arg('--as') === 'agent') { await ev('seller-messages.html#c=', `document.querySelector('.acts a[href*="seller-orders.html?k="]').scrollIntoView({ block: 'center' }), 1`); await sleep(500); await act('会话到订单', go('.acts a[href*="seller-orders.html?k="]')); await act('里页订单到包裹', go('.optabs a[href*="parcels"]')); await act('里页包裹到订单', go('.optabs a[href*="orders"]')); shot('t-inner'); await act('订单返回', async () => key(4)); }
+  await act('会话返回', async () => key(4)); at(972, 2280); await sleep(1500);
   if (arg('--as', 'buyer') === 'buyer') { await act('我的到通知', go('.setlist a[href="#notify"]')); await act('通知返回', async () => key(4)); at(108, 2280); await sleep(800); await ev('agents.html', `AM.pl.place.set(''), AMApp.again(), 1`); await sleep(3000); await act('没有链接', go('.nolink')); await act('请求返回', async () => key(4)); }
   await act('整页重读', async () => { const u = new URL((await top()).url); await ev(u.pathname, 'setTimeout(() => location.reload(), 50), 1'); }); await act('换到卖家或买家', async () => { const u = new URL((await top()).url); await ev(u.pathname, `setTimeout(() => AkhuzanApp.role('${arg('--as', 'buyer') === 'buyer' ? 'seller' : 'buyer'}'), 50), 1`); });
   kill();
@@ -120,7 +121,7 @@ try {
   console.log('· 第一次打开：选语言与要做什么'); await open('hello.html'); await ev('hello', `AkhuzanApp.language('zh')`).catch(() => { }); await until('中文', () => vis('xyz/hello.html')); await sleep(700); shot('hello'); await tap('.rolecard', 'hello'); await until('首页', () => vis('agents.html')); ok(await until('欢迎页收起', async () => !(await vis('hello'))), '选好就到首页'); await sleep(900);
   if (process.argv.includes('--install')) { await session('buyer', 'agents.html'); at(756, 2280); await until('订单卡', () => ev('orders.html', `!!document.querySelector('.ocard a[href^="eravon:"]')`)); await noEravon(); throw 0; }
   if (process.argv.includes('--rest')) { await session('buyer', 'agents.html'); await rest(); throw 0; }
-  if (process.argv.includes('--smooth')) { await session(arg('--as', 'buyer'), arg('--as', 'buyer') === 'agent' ? 'seller.html' : 'agents.html'); await smooth(); throw 0; }
+  if (process.argv.includes('--smooth')) { await session(arg('--as', 'buyer'), 'agents.html'); if (arg('--as') === 'agent') { await ev('agents.html', `setTimeout(() => AkhuzanApp.role('seller'), 50), 1`); await until('卖家', () => vis('seller.html')); await sleep(3000); } await smooth(); throw 0; }
   if (process.argv.includes('--links')) { await session('buyer', 'agents.html'); if (arg('--only') === 'orders') { at(756, 2280); await until('订单', () => vis('orders.html')); await sleep(1500); await tap('.ocard a[href*="agent.html"]', 'orders.html'); await until('代购页', () => vis('agent.html')).catch(() => 0); shot('agent'); ok(await vis('agent.html'), '手指点代购名字，打开代购页'); key(4); await sleep(900); } await crawl(ROW.filter(r => !arg('--only') || r[1] === arg('--only'))); throw 0; }
 
   console.log('· 第一个页签是代购：选国家，别的几屏跟着换；两张可以关的，关了不再出现');
