@@ -25,9 +25,10 @@ nav i[hidden] { display: none }
 </style>
 <div class="ph"><div class="base"><div class="tabs"></div><nav></nav></div></div>
 <script>
-const I = { home: 'M4 10.5 12 4l8 6.5V20H4z', link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1', chat: 'M4.5 5.5h15v11h-8.2L7 20v-3.5H4.5z', orders: 'M5.5 3.5h13v17l-2.6-1.6-2.3 1.6-2.1-1.6-2.1 1.6-2.3-1.6-2.6 1.6zM9 8.5h6M9 12.5h6', me: 'M12 4.7a3.8 3.8 0 1 0 0 7.6a3.8 3.8 0 1 0 0-7.6zM4.8 20.2a7.2 7.2 0 0 1 14.4 0', grid: 'M5 4h5v7H4V5zM14 4h6v7h-6zM4 13h7v7H4zM14 13h6v7h-6z', shop: 'M4 9.5 5.5 4.5h13L20 9.5M4 9.5a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0M5.5 12v7.5h13V12' };
+/* 与应用底栏同一份图形（res/drawable/ic_*.xml） */
+const I = { home: 'M4 10.5 12 4l8 6.5V20H4z', link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1', chat: 'M4.5 5.5h15v11h-8.2L7 20v-3.5H4.5z', orders: 'M5.5 3.5h13v17l-2.6-1.6-2.3 1.6-2.1-1.6-2.1 1.6-2.3-1.6-2.6 1.6zM9 8.5h6M9 12.5h6', me: 'M12 4.7a3.8 3.8 0 1 0 0 7.6a3.8 3.8 0 1 0 0-7.6zM4.8 20.2a7.2 7.2 0 0 1 14.4 0', grid: 'M6 4h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM15 4h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM6 13h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2zM15 13h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2z', shop: 'M4 9.5 5.5 4.5h13L20 9.5M4 9.5a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0M5.5 12v7.5h13V12' };
 const SIDES = {
-  buyer: [['index', 'home', '首页'], ['agents', 'link', '代购'], ['messages', 'chat', '消息'], ['orders', 'orders', '订单'], ['me', 'me', '我的']],
+  buyer: [['agents', 'home', '代购'], ['goods', 'grid', '商品'], ['messages', 'chat', '消息'], ['orders', 'orders', '订单'], ['me', 'me', '我的']],
   seller: [['seller', 'grid', '商品'], ['seller-agent', 'link', '代购'], ['seller-messages', 'chat', '消息'], ['seller-orders', 'orders', '订单'], ['seller-shop', 'shop', '店铺']],
   promote: [['promote', 'link', '推广'], ['me', 'me', '我的']],
 };
@@ -43,7 +44,7 @@ const make = (host, url, set) => { const f = document.createElement('iframe'); O
 const HALVES = [['orders', 'parcels'], ['seller-orders', 'seller-parcels']], halves = (a, b) => HALVES.some(h => h.includes(a) && h.includes(b));
 const tabUrl = p => `/${lang}${p}.html`;
 const tab = (r, i) => { const k = r + i; if (!frames.has(k)) frames.set(k, make(tabs, tabUrl(SIDES[r][i][0]), { role: r, tab: '1', home: tabUrl(SIDES[r][i][0]) })); return frames.get(k); };
-const split = u => { const x = new URL(u, location.href), m = /^\/((?:en|es|ar|fr|id)\/)?([a-z0-9-]*?)(?:\.html)?$/.exec(x.pathname) || []; return { x, lang: m[1] || '', page: m[2] || 'index', bare: !x.search && !x.hash }; };
+const split = u => { const x = new URL(u, location.href), m = /^\/((?:en|es|ar|fr|id)\/)?([a-z0-9-]*?)(?:\.html)?$/.exec(x.pathname) || []; return { x, lang: m[1] || '', page: !m[2] || m[2] === 'index' ? 'agents' : m[2], bare: !x.search && !x.hash }; };
 const sideOf = p => [role, ...ROLES.filter(r => r !== role)].find(r => SIDES[r].some(t => t[0] === p));
 
 /* 页面脚本自己换了地址：页签那一屏留在原处，去的那一页照点链接的办法开 */

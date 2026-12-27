@@ -5,7 +5,7 @@
 | 目录 | 里面是什么 |
 |---|---|
 | `app/` | 外壳（Kotlin）：各屏的叠放与滑动、底栏、返回手势、去 Eravon 与钱包、安装包下载与核对、文件、拍照、通知 |
-| `site/` | 应用自己的界面层：`app.css` 样式，`pre.js` `mid.js` `post.js` `screens.js` 四段脚本，`text.js` 与 `words.json` 六种语言的文字，`wordmark.svg` 首页的细体字标（字形取自 Noto Sans CJK，SIL OFL 1.1，按网站的细字收细；安卓自带的中文字体没有细体） |
+| `site/` | 应用自己的界面层：`app.css` 样式，`pre.js` `mid.js` `post.js` `screens.js` 四段脚本，`text.js` 与 `words.json` 六种语言的文字，`wordmark.svg` 细体字标，目前没有页面用到（字形取自 Noto Sans CJK，SIL OFL 1.1，按网站的细字收细；安卓自带的中文字体没有细体） |
 | `tools/` | 做页面、本机调试、版面巡查、整机验收 |
 
 改了网站的页面或文字，重新编一次应用就跟上；`site/` 只写手机上要另摆的地方。

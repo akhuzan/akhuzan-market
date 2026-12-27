@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.net.Uri
 import android.os.Build
+import android.os.storage.StorageManager
 import android.provider.Settings
 import org.json.JSONObject
 import java.io.File
@@ -17,7 +18,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 /**
  * 装 Eravon，装本应用的新版。安装包断了能接着下，下完核对 SHA-256，对上了才交给系统的安装界面，由人确认。
- * 状态：none 没有 · get 下载中 · bad 校验不符 · net 连不上 · ok 下好了 · allow 要先允许本应用安装 · ask 等人确认 · done 装好了 · no 没装上
+ * 状态：none 没有 · get 下载中 · bad 校验不符 · net 连不上 · space 空间不够 · ok 下好了 · allow 要先允许本应用安装 · ask 等人确认 · done 装好了 · no 没装上 · fit 这台手机装不了
  */
 object Apk {
     const val ACTION = "xyz.akhuzanmarket.app.INSTALLED"
@@ -35,11 +36,34 @@ object Apk {
     private fun file(id: String): File = File(File(App.it.cacheDir, "apk").apply { mkdirs() }, "$id.apk")
 
     fun state(id: String): String {
-        val j = jobs[id] ?: return JSONObject().put("s", "none").toString()
-        return JSONObject().put("s", j.state).put("got", j.got).put("size", j.size).toString()
+        val o = JSONObject().put("allowed", App.it.packageManager.canRequestPackageInstalls())
+        // Eravon 只有 64 位 ARM 的安装包：别的手机在下载之前就说明
+        if (id == "eravon" && "arm64-v8a" !in Build.SUPPORTED_ABIS) return o.put("s", "fit").toString()
+        val j = jobs[id] ?: return o.put("s", "none").toString()
+        return o.put("s", j.state).put("got", j.got).put("size", j.size).toString()
     }
 
     fun stop(id: String) { jobs[id]?.let { it.stop = true; it.state = "none" } }
+
+    /** 还能用多少字节，系统能腾出来的缓存也算上。 */
+    private fun room(): Long = runCatching { App.it.getSystemService(StorageManager::class.java).let { it.getAllocatableBytes(it.getUuidForPath(App.it.cacheDir)) } }.getOrElse { App.it.cacheDir.usableSpace }
+
+    /** 打开系统里「允许安装应用」的那一页。下载不停；允许之后回来，下好了的接着装。 */
+    fun allow(act: MainActivity, id: String, link: String) {
+        allowing = id
+        App.prefs.edit().putString("wait", JSONObject().put("link", link).put("at", System.currentTimeMillis()).put("id", id).apply { jobs[id]?.let { put("url", it.url).put("sha", it.sha).put("size", it.size) } }.toString()).commit()
+        runCatching { act.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${act.packageName}"))) }
+    }
+
+    /** 有的系统在人打开「允许安装」时会把本应用关掉。重开之后接着下、接着装，把当时那一条链接交回来，只交一次。 */
+    @Synchronized fun waited(act: MainActivity): String {
+        if (allowing != null || jobs.isNotEmpty()) return ""
+        val o = JSONObject(App.prefs.getString("wait", null) ?: return "")
+        App.prefs.edit().remove("wait").apply()
+        if (!o.has("url") || System.currentTimeMillis() - o.getLong("at") > 30 * 60_000 || Outside.hasEravon(act)) return ""
+        start(act, o.getString("id"), o.getString("url"), o.getString("sha"), o.getLong("size"))
+        return o.toString()
+    }
 
     fun start(act: MainActivity, id: String, url: String, sha: String, size: Long) {
         if (!Regex("[a-z]{1,20}").matches(id) || !Regex("[0-9a-f]{64}").matches(sha) || (Uri.parse(url).scheme != "https" && !BuildConfig.DEBUG)) return
@@ -63,12 +87,15 @@ object Apk {
         f.parentFile!!.listFiles()?.filter { it.name.startsWith("$id.apk") && it != f && it != part }?.forEach { it.delete() }
         if (!(f.exists() && f.length() > 0 && hash(f) == j.sha)) {
             f.delete()
+            // 下载一份，交给系统时再写一份
+            if (room() < j.size * 2 - part.length()) { j.state = "space"; return }
             var tries = 0
             while (!j.stop) {
                 val before = part.length()
                 val whole = runCatching { pull(j, part) }.getOrElse { false }
                 if (j.stop) return
                 if (whole) break
+                if (room() < 4L shl 20) { j.state = "space"; return }
                 if (part.length() > before) tries = 0
                 if (++tries > 4) { j.state = "net"; return }
                 Thread.sleep(1200L * tries)
@@ -119,8 +146,6 @@ object Apk {
     private fun hand(act: MainActivity, id: String, j: Job) {
         if (!act.packageManager.canRequestPackageInstalls()) {
             j.state = "allow"
-            allowing = id
-            runCatching { act.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${act.packageName}"))) }
             return
         }
         j.state = "ask"
@@ -146,8 +171,9 @@ object Apk {
     fun back(act: MainActivity) {
         val id = allowing ?: return
         allowing = null
+        App.prefs.edit().remove("wait").apply()
         val j = jobs[id] ?: return
-        if (act.packageManager.canRequestPackageInstalls()) hand(act, id, j)
+        if (j.state == "allow" && act.packageManager.canRequestPackageInstalls()) hand(act, id, j)
     }
 
     fun landed(act: MainActivity, i: Intent): Boolean {
@@ -159,6 +185,8 @@ object Apk {
                 if (ask != null) runCatching { act.startActivity(ask) }
             }
             PackageInstaller.STATUS_SUCCESS -> { jobs[id]?.state = "done"; file(id).delete(); act.stage.tell("installed", JSONObject().put("id", id)) }
+            PackageInstaller.STATUS_FAILURE_STORAGE -> jobs[id]?.state = "space"
+            PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> jobs[id]?.state = "fit"
             else -> jobs[id]?.state = "no"
         }
         return true

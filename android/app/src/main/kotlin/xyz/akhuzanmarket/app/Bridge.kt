@@ -18,6 +18,8 @@ class Bridge(private val page: Page) {
     @JavascriptInterface fun ready() = ui { page.ready() }
     @JavascriptInterface fun open(url: String) = ui { act.stage.open(url, page, tapped = true) }
     @JavascriptInterface fun replace(url: String) = ui { act.stage.replace(url, page) }
+    /** 光标已经放进框里：等这一屏滑进来，把键盘也叫出来。网页自己放光标叫不出键盘。 */
+    @JavascriptInterface fun keyboard() = ui { page.keyboard(0) }
     @JavascriptInterface fun back() = ui { act.back() }
     /** 有弹层、或表单走到第几步：返回键先交给页面。 */
     @JavascriptInterface fun hold(on: Boolean) = ui { page.holds = on; act.stage.held(page); act.syncBack() }
@@ -43,6 +45,8 @@ class Bridge(private val page: Page) {
     // ---- 装 Eravon、装本应用的新版：下载、核对校验和、交给系统的安装界面
     @JavascriptInterface fun install(id: String, url: String, sha: String, size: String) = Apk.start(act, id, url, sha, size.toLongOrNull() ?: 0)
     @JavascriptInterface fun installState(id: String): String = Apk.state(id)
+    @JavascriptInterface fun installAllow(id: String, link: String) = ui { Apk.allow(act, id, link) }
+    @JavascriptInterface fun installWaited(): String = Apk.waited(act)
     @JavascriptInterface fun installStop(id: String) = Apk.stop(id)
 
     // ---- 文件与分享

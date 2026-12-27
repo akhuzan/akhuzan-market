@@ -50,7 +50,7 @@ class Stage(private val act: MainActivity) : FrameLayout(act) {
         Tab("seller.html", R.drawable.ic_grid, App.w("items")), Tab("seller-agent.html", R.drawable.ic_link, App.w("agents")),
         Tab("seller-messages.html", R.drawable.ic_chat, App.w("messages"), true), Tab("seller-orders.html", R.drawable.ic_orders, App.w("orders")), Tab("seller-shop.html", R.drawable.ic_shop, App.w("shop")),
     ) else listOf(
-        Tab("index.html", R.drawable.ic_home, App.w("home")), Tab("agents.html", R.drawable.ic_link, App.w("agents")),
+        Tab("agents.html", R.drawable.ic_home, App.w("agents")), Tab("goods.html", R.drawable.ic_grid, App.w("items")),
         Tab("messages.html", R.drawable.ic_chat, App.w("messages"), true), Tab("orders.html", R.drawable.ic_orders, App.w("orders")), Tab("me.html", R.drawable.ic_me, App.w("me")),
     )
 
@@ -173,6 +173,8 @@ class Stage(private val act: MainActivity) : FrameLayout(act) {
     /** 走完就不该再回去的页：从这里走开时，新的一页顶替它。 */
     private val PASSING = setOf("request.html", "signin.html", "proven.html", "paid.html")
     private fun name(u: Uri) = (u.lastPathSegment ?: "").let { if (it.endsWith(".html")) it else "index.html" }
+    /** 网站的首页在应用里就是代购那一页。 */
+    private fun mapped(u: Uri): Uri = if (Site.ours(u) && name(u) == "index.html") u.buildUpon().path((if (langOf(u) == "zh") "/" else "/${langOf(u)}/") + "agents.html").build() else u
     private fun langOf(u: Uri) = u.pathSegments.firstOrNull()?.takeIf { it in App.LANGS && it != "zh" } ?: "zh"
     private fun bare(u: String) = u.substringBefore('#')
 
@@ -191,8 +193,8 @@ class Stage(private val act: MainActivity) : FrameLayout(act) {
         return true
     }
 
-    fun open(url: String, from: Page? = null, tapped: Boolean = false) {
-        val u = Uri.parse(url)
+    fun open(link: String, from: Page? = null, tapped: Boolean = false) {
+        val u = mapped(Uri.parse(link)); val url = u.toString()
         if (!Site.ours(u)) { Outside.open(act, url); return }
         // 连点两下只开一次
         val now = SystemClock.uptimeMillis()
@@ -202,7 +204,7 @@ class Stage(private val act: MainActivity) : FrameLayout(act) {
         val want = App.ROLES.sortedBy { it != App.role }.firstOrNull { isTabOf(it, u) >= 0 }
         if (want != null) { val was = App.role; clear(true); if (want != was) came = was; go(want, isTabOf(want, u)); act.syncBack(); return }
         // 卖家的内页：底下那一边也换成卖家的，退回来才对得上
-        if (App.role != "seller" && name(u).let { it.startsWith("seller") || it == "sell.html" }) go("seller", sides.getValue("seller").at)
+        if (App.role != "seller" && name(u).let { it.startsWith("seller") || it == "sell.html" }) { val was = App.role; go("seller", sides.getValue("seller").at); came = was }
         if (from != null && !tapped && stack.lastOrNull() == from && name(Uri.parse(from.url)) in PASSING) return replace(url, from)
         push(url)
     }

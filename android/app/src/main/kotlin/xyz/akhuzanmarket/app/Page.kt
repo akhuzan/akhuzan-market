@@ -141,6 +141,14 @@ class Page(val act: MainActivity, val tab: String?, val side: String? = null) : 
     }
 
     fun js(code: String, then: ((String) -> Unit)? = null) { web?.evaluateJavascript(code, then) ?: then?.invoke("null") }
+    fun keyboard(n: Int) {
+        val w = web ?: return
+        if (n > 12) return
+        if (act.stage.top() !== this || !w.isShown || !w.hasWindowFocus()) { w.postDelayed({ keyboard(n + 1) }, 100); return }
+        w.requestFocus()
+        w.postDelayed({ if (act.stage.top() === this) act.getSystemService(android.view.inputmethod.InputMethodManager::class.java).showSoftInput(w, 0) }, 120)
+    }
+
     fun tell(name: String, data: JSONObject = JSONObject()) = js("window.AMApp && AMApp.on(${JSONObject.quote(name)}, $data)")
     fun tick() { performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
 

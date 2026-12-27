@@ -11,9 +11,7 @@
   const headKey = (ic, label, f, id) => el('button', { type: 'button', class: 'akey', 'aria-label': label, title: label, id, onclick: f }, icon(ic, 22));
   const back = el('button', { type: 'button', class: 'akey aback', 'aria-label': T.back, onclick: () => N.back() }, icon('left', 24));
   bar.append(...(tab ? [] : [back]), title, acts);
-  /* 首页用网站的字标：细字的名字，下面一行小字。安卓自带的中文字体没有细体，四个字用图形（取自 Noto Sans CJK，SIL OFL 1.1） */
-  if (PAGE === 'feed') { bar.classList.add('mark'); title.replaceChildren(LANG === 'zh' ? el('span', { class: 'wm', html: '__WORDMARK__' }) : el('span', { class: 'wm' }, A.BRAND), el('small', {}, bar.dataset.tag)); }
-  else watch(main, () => {
+  watch(main, () => {
     const h = $('.pagehead h1', main); let t = h ? h.textContent : document.title.split(' · ')[0];
     if (conv) t = ($('.chead b') || {}).textContent || S.msgs;
     if (PAGE === 'item') t = ''; if (PAGE === 'me') t = tab ? document.body.dataset.tMe : ($('.acctmain h2') || {}).textContent || ''; if (PAGE === 'hello') t = '';
@@ -48,22 +46,28 @@
     const fit = () => { for (const s of ['', '21px', '18.5px', '16.5px']) { title.style.fontSize = s; if (title.scrollWidth <= title.clientWidth + 1) break; } };
     watch(bar, fit); addEventListener('resize', fit);
   }
+  /* 推荐的搜索词。有货的先荐：预置的词里本站搜得到的，加上有商品的小类；不够几样才用预置的词 */
+  X.hints = () => { const C = A.CAT, l = C ? T.hints.filter(h => C.items.some(i => String(A.L(i, 'title')).toLowerCase().includes(h.toLowerCase()))).concat(C.categories.flatMap(c => c.subs.filter(s => C.items.some(i => i.sub === s.id && i.category === c.id)).map(s => s.label))) : []; return l.length > 2 ? [...new Set(l)] : T.hints; };
   const search = () => N.open(abs('list.html?find=1'));
-  if (['feed', 'category', 'list'].includes(PAGE) && !qs.has('find')) acts.append(headKey('search', T.search, search, 'a-search'));
+  if (['category', 'list'].includes(PAGE) && !qs.has('find')) acts.append(headKey('search', T.search, search, 'a-search'));
   if (['item', 'shop', 'agent'].includes(PAGE)) acts.append(headKey('share', T.share, () => X.share(document.title.split(' · ')[0], location.href)));
   addEventListener('scroll', () => bar.classList.toggle('up', scrollY > 4), { passive: true });
 
   /* ---------- 搜索页：点放大镜进来，光标已经在框里 ---------- */
   if (PAGE === 'list' && (qs.has('find') || qs.get('q'))) {
-    const inp = el('input', { type: 'search', placeholder: T.searchPh, 'aria-label': T.search, enterkeyhint: 'search', value: qs.get('q') || '' }), hits = el('div', { class: 'hits' });
-    const go = q => { q = q.trim(); if (!q) return; store.set('qs', [q, ...store.get('qs', []).filter(x => x !== q)].slice(0, 8)); N.replace(abs('list.html?q=' + encodeURIComponent(q))); };
+    const inp = el('input', { type: 'search', placeholder: qs.get('hint') || T.searchPh, 'aria-label': T.search, enterkeyhint: 'search', value: qs.get('q') || '' }), hits = el('div', { class: 'hits' });
+    /* 什么都没打就按搜索，搜的是框里那几个浅灰的字 */
+    const go = q => { q = q.trim() || qs.get('hint') || ''; if (!q) return; store.set('qs', [q, ...store.get('qs', []).filter(x => x !== q)].slice(0, 8)); N.replace(abs('list.html?q=' + encodeURIComponent(q))); };
     title.replaceWith(el('form', { class: 'asearch', onsubmit: e => { e.preventDefault(); go(inp.value); } }, icon('search', 18), inp)); acts.replaceChildren();
     if (qs.has('find')) {
       main.replaceChildren(hits); let n = 0;
       const row = (href, ic, t) => el('a', { class: 'hit', href }, icon(ic, 20), el('span', {}, t));
       const draw = async () => {
         const q = inp.value.trim(), mine = ++n;
-        if (!q) { const r = store.get('qs', []); hits.replaceChildren(...(r.length ? [el('h2', {}, T.recent), el('div', { class: 'chipset' }, r.map(x => el('button', { type: 'button', class: 'chip', onclick: () => go(x) }, x)))] : [])); return; }
+        if (!q) {
+          const r = store.get('qs', []), set = (t, l, key) => l.length ? [el('div', { class: 'hith' }, el('h2', {}, t), key || null), el('div', { class: 'chipset' }, l.map(x => el('button', { type: 'button', class: 'chip', onclick: () => go(x) }, x)))] : [];
+          return hits.replaceChildren(...set(T.recent, r, el('button', { type: 'button', class: 'linkbtn', id: 'qs-clear', onclick: () => { store.del('qs'); draw(); } }, A.pl.T.clear)), ...set(T.hintT, X.hints().filter(x => !r.includes(x)).slice(0, 8)));
+        }
         try { await A.loadCatalog(); } catch (e) { return; }
         const ql = q.toLowerCase(), l = [];
         for (const c of A.CAT.categories) { if (c.label.toLowerCase().includes(ql)) l.push(row(`list.html?c=${c.id}`, 'grid', c.label)); for (const s of c.subs) if (s.label.toLowerCase().includes(ql)) l.push(row(`list.html?c=${c.id}&s=${s.id}`, 'grid', `${c.label} › ${s.label}`)); }
@@ -72,7 +76,7 @@
         const found = await A.ranked(A.screen(A.CAT.items).keep, { query: q, quiet: true }); if (mine !== n) return;
         hits.append(...found.slice(0, 10).map(it => row('item.html?id=' + it.id, 'search', A.L(it, 'title'))));
       };
-      let t; inp.addEventListener('input', () => { clearTimeout(t); t = setTimeout(draw, 120); }); draw(); inp.focus();
+      let t; inp.addEventListener('input', () => { clearTimeout(t); t = setTimeout(draw, 120); }); draw(); inp.focus(); N.keyboard(); A.loadCatalog().then(() => { if (!inp.value.trim()) draw(); }, () => { });
     }
   }
 
@@ -95,6 +99,8 @@
     new MutationObserver(() => setTimeout(held, 0)).observe(m, { attributes: true, attributeFilter: ['class'] });
   }
 
+  /* 正在打字：悬在页面上的圆键让开 */
+  const typed = e => root.classList.toggle('typing', e.type === 'focusin' && e.target.matches('textarea,input:not([type=checkbox],[type=radio],[type=file],[type=range])')); addEventListener('focusin', typed); addEventListener('focusout', typed);
   /* 客服小窗开着时，返回键先收小窗。应用里几屏同时留着：在另一屏接着聊过的，回到这一屏时重画 */
   { const seen = new MutationObserver(() => { const p = $('.hppanel'); if (!p) return; seen.disconnect(); new MutationObserver(held).observe(p, { attributes: true, attributeFilter: ['class'] }); }); seen.observe(document.body, { childList: true });
     const kept = () => localStorage.getItem('am.help'); let was = kept();
@@ -174,6 +180,8 @@
   const SECS = /^#(fav|seen|follow|account|notify|security|rules|privacy)$/;
   if (PAGE === 'me' && tab) document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href^="#"]'); if (a && SECS.test(a.getAttribute('href'))) { e.preventDefault(); e.stopPropagation(); N.open(abs('me.html' + a.getAttribute('href'))); } }, true);
   document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('.langlist a'); if (a) { e.preventDefault(); e.stopPropagation(); store.set('lang', a.lang); N.language(a.lang); } }, true);
+  /* 去打开「允许安装」时被系统关掉过的：接着装，装好还用原来那一条链接 */
+  if (tab) { const w = N.installWaited(); if (w) later(() => X.installSheet(JSON.parse(w).link || null)); }
   /* 登录后网站会整页重读，应用里也一样；别的几屏由外壳重读 */
-  X.post = { headKey, watch, later, acts, title, set wizard(w) { wizard = w; held(); }, get wizard() { return wizard; }, held, refresh, bar };
+  X.post = { abs, headKey, watch, later, acts, title, set wizard(w) { wizard = w; held(); }, get wizard() { return wizard; }, held, refresh, bar };
 })();

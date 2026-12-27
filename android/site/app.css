@@ -66,7 +66,7 @@ html.app{--hh:54px;--sat:0px;--sab:0px;--pad:20px;--r:16px;--r-card:18px;scroll-
 .optlist .opt{display:flex;align-items:center;gap:16px;width:100%;min-height:60px;padding:0;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;text-align:start;font-size:16.5px}
 .optlist .opt:last-child{border:0}.optlist .opt b{flex:1;font-weight:500}.optlist .opt svg{width:24px;height:24px;color:var(--ink2)}
 .inbar{height:8px;border-radius:9px;background:var(--bg3);overflow:hidden;margin:4px 0 14px}.inbar i{display:block;height:100%;width:0;border-radius:9px;background:var(--accent-line);transition:width .4s linear}
-.instate{min-height:26px;margin:0 0 6px;color:var(--ink2);font-size:15px}
+.instate{font-variant-numeric:tabular-nums;min-height:26px;margin:0 0 6px;color:var(--ink2);font-size:15px}.inallow{display:block;margin-top:8px;color:var(--ink)}
 .waitbox{display:flex;flex-direction:column;align-items:center;gap:20px;text-align:center;padding:22px 8px 10px}.waitbox .spin{width:34px;height:34px}
 .filelist{display:flex;flex-direction:column;gap:10px;margin-bottom:14px}
 .filerow{display:flex;align-items:center;gap:14px;width:100%;min-height:58px;padding:0 16px;border:0;border-radius:14px;background:var(--bg2);text-align:start;font-size:15px}.filerow span:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere}
@@ -122,16 +122,34 @@ html.app{--hh:54px;--sat:0px;--sab:0px;--pad:20px;--r:16px;--r-card:18px;scroll-
 .app .pmore{width:100%;justify-content:center;min-height:48px;margin-top:12px;border:0;border-radius:16px;background:var(--bg2);color:var(--accent-ink);font-weight:600;font-size:15px;display:flex;align-items:center;gap:6px}
 .app #agentsec,.app .howsec{margin:0 0 32px}
 .app .ags{display:flex;flex-direction:column;gap:14px}
-.app .howsec .how3{display:flex;flex-direction:column;gap:20px;margin:0;padding:22px 20px;border-radius:var(--r-card);background:var(--bg2);list-style:none}
-.app .howsec .how3 li{display:flex;gap:16px;font-size:14.5px;line-height:1.6;color:var(--ink2);padding:0;border:0}
-.app .howsec .how3 li b{display:block;font-size:16px;color:var(--ink);margin-bottom:2px}
-.app .howsec .how3 i{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--accent);color:var(--on-accent);font-style:normal;font-weight:650}
-.app .cats .catlist{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
-.app .cats{display:block;margin:0 0 20px}
-.app .cats .cat{display:grid;place-items:center;min-height:46px;padding:0 6px;border:0;border-radius:14px;background:var(--bg2);font-size:14.5px;text-align:center}
-.app .cats .cat.all{margin-top:10px;color:var(--accent-ink);font-weight:600}
+.app .howsec{position:relative;margin:0;padding:20px;border-radius:24px;background:var(--bg2)}
+.app .howsec h2{margin:0 34px 16px 0;font-size:17px;font-weight:650;line-height:1.35}[dir=rtl] .howsec h2{margin:0 0 16px 34px}
+.app .howsec .how3{display:flex;flex-direction:column;gap:16px;margin:0;padding:0;list-style:none}
+.app .howsec .how3 li{display:flex;gap:14px;font-size:14.5px;line-height:1.55;color:var(--ink2);padding:0;border:0}
+.app .howsec .how3 li b{display:block;font-size:15.5px;color:var(--ink);margin-bottom:1px}
+.app .howsec .how3 i{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--accent);color:var(--on-accent);font-style:normal;font-weight:650}
+/* 右上角的叉：看着小，按得着 */
+.shutx{position:absolute;top:8px;inset-inline-end:8px;width:40px;height:40px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:none;color:inherit;opacity:.6}
+.shutx svg{width:17px;height:17px}
+.canshut{position:relative;transition:opacity .18s,transform .18s}.canshut.gone{opacity:0;transform:scale(.98)}
+.app .previewnote.canshut>span{flex:1 0 100%;padding-inline-end:30px}
+/* 商品页签的分类：两排，每排五个；字长的语言改成两排横着滑 */
+.app .cats{display:block;margin:0 0 10px}
+.app .cats .catlist{flex:none;width:100%;max-width:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px 4px}
+.app .cats .cat{display:flex;flex-direction:column;align-items:center;gap:8px;width:auto;height:auto;min-width:0;min-height:0;padding:0;border:0;border-radius:0;box-shadow:none;background:none;color:var(--ink2);font-size:13px;line-height:1.3;text-align:center;white-space:normal}
+.app .cats .ci{flex:none;display:grid;place-items:center;width:54px;height:54px;border-radius:18px;background:var(--accent-soft);color:var(--accent-ink)}.app .cats .ci svg{width:25px;height:25px}
+.app .cats .cat.all{margin:0;font-weight:400}.app .cats .cat.all .ci{background:var(--bg2);color:var(--ink2)}
+.app .cats .cat:active .ci{background:var(--accent)}
+.app:not(:lang(zh)) .cats{margin-inline:calc(-1 * var(--pad))}
+.app:not(:lang(zh)) .cats .catlist{grid-template-columns:none;grid-template-rows:auto auto;grid-auto-flow:column;grid-auto-columns:92px;gap:16px 6px;overflow-x:auto;scrollbar-width:none;padding-inline:var(--pad);scroll-padding-inline:var(--pad);scroll-snap-type:x proximity}
+.app:not(:lang(zh)) .cats .cat{scroll-snap-align:start;hyphens:auto;overflow-wrap:break-word}
+.app body[data-page=feed] .feedhead{top:calc(56px + var(--sat));padding:14px 0 12px;background:var(--bg);backdrop-filter:none;-webkit-backdrop-filter:none}.app body[data-page=feed] #feed>.empty{padding-top:34px}
+.hith{display:flex;align-items:center;justify-content:space-between}.app .chipset+.hith{margin-top:22px}
+/* 商品页签：网站首页上半（代购）不在这里放 */
+.app body[data-page=feed] :is(#dg,#agentsec,#promonote,main>.sech){display:none}
+.gsearch{display:flex;align-items:center;gap:10px;width:100%;height:50px;margin:4px 0 18px;padding:0 18px;border:0;border-radius:var(--r-pill);background:var(--bg2);color:var(--ink3);font:inherit;font-size:16px;text-align:start}
+.gsearch span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gsearch:active{background:var(--bg3)}
 .app .previewnote{border-radius:16px;padding:16px 18px;gap:12px;font-size:15px;line-height:1.55}
-.app main>.previewnote:last-child{margin:26px 0 6px}
 .app .feed{gap:14px}
 
 /* ---------- 代购 ---------- */
@@ -216,7 +234,6 @@ html.app{--hh:54px;--sat:0px;--sab:0px;--pad:20px;--r:16px;--r-card:18px;scroll-
 .app .chips{flex-wrap:wrap;overflow:visible;gap:10px}
 .app .chip{height:38px;padding:0 15px;border:0;background:var(--bg2);font-size:14.5px}
 .app .chip.on{background:var(--accent);color:var(--on-accent);font-weight:600}
-.app .cats .catlist{width:100%;max-width:none;flex:none}
 .app .subnav.static .in{margin:0!important;max-width:none}
 .app #dl{width:100%;justify-content:center}
 .app .out{display:block}
@@ -287,8 +304,6 @@ html.app main.wrap>*,html.app.ready main.wrap>:not(.buybar){animation:none}
 .rmenu small{min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--red);color:#fff;font-size:12px;line-height:20px;text-align:center}
 
 /* 首页的字标：与网站页头同一写法 */
-.istab .abar.mark .at{display:flex;flex-direction:column;align-items:flex-start;gap:6px;line-height:1;letter-spacing:0;overflow:visible}
-.wm{font-weight:300;font-size:20px;color:var(--ink2);white-space:nowrap}.wm svg{display:block;height:21px;width:auto;fill:currentColor}
 .abar .at small{font-size:11px;font-weight:600;letter-spacing:calc(.21em * var(--cjk));color:var(--ink);white-space:nowrap}
 /* 一整句话的链接要能折行，别的短链接不折 */
 .app .linkbtn.nolink{display:block;width:100%;max-width:100%;flex:0 1 auto;padding:11px 0;text-align:center;white-space:normal}.app .nolink :is(.ic,svg){display:inline-block;vertical-align:-3px;margin-inline-end:7px}.app .nolink .ic svg{margin:0;vertical-align:0}
@@ -320,7 +335,8 @@ html.app:not(.conv) body.has-help:not([data-page=messages],[data-page=hello]){pa
 .app .hppanel>.linkbtn{min-height:44px;padding-inline:16px}
 .app .hppanel .log{-webkit-user-select:text;user-select:text;overscroll-behavior:contain}
 /* 键盘出来：圆键让开，小窗用满剩下的高度 */
-@media (max-height:560px){.app :is(.hpkey,.totop){display:none}.app .hppanel:not([data-view=pick]){bottom:8px;height:calc(100dvh - var(--sat) - 16px)}}
+@media (max-height:660px){.typing.app :is(.hpkey,.totop){display:none}}
+@media (max-height:560px){.app .hppanel:not([data-view=pick]){bottom:8px;height:calc(100dvh - var(--sat) - 16px)}}
 
 /* 后台的一条会话占满一屏 */
 .app .msgs.dk.open{padding:var(--sat) 0 var(--sab)}
@@ -339,3 +355,20 @@ html.app:not(.conv) body.has-help:not([data-page=messages],[data-page=hello]){pa
 .app :is(.whereline,.askhead) .pbtn{flex:0 1 auto;height:44px;padding-inline:14px;gap:8px}
 .app :is(.whereline,.askhead) .pbtn .ic{margin-inline-start:2px}
 .app :is(.whereline,.askhead) .pbox:has(.px:not([hidden])) .pbtn{padding-inline-end:46px}
+/* 代购页的大卡片：标题、寄到哪里、要买什么、支持的平台收在一张里 */
+.app .agask{gap:16px;padding:20px 18px 18px;justify-content:flex-start}
+.app .askh1{margin:0;font-size:23px;font-weight:700;line-height:1.35;letter-spacing:-.01em;text-wrap:balance}.app .askh1 span{white-space:nowrap}
+.app .agask section{gap:12px}.app .agask section+section{padding-top:16px}
+.app .agask .pquick{gap:8px}
+.app .agask .ptile{display:flex;flex-direction:row;align-items:center;gap:10px;min-height:54px;padding:7px 12px;border-radius:14px}
+.app .agask .ptile b{font-size:14.5px;line-height:1.3}.app .agask .ptile small{font-size:12.5px;line-height:1.3}
+.app .agask .paste .pin{gap:10px}.app .agask .paste .pin .btn,.app .agask .paste .pin input,.app #agentspage .agask .paste .pin input{height:48px}
+.app .agask .nolink{min-height:38px;margin:0;align-self:center}
+.app .agask .takes h2{font-size:13px;font-weight:500;color:var(--ink3)}.app .agask section.takes{gap:10px;padding-top:14px}
+.app .agask .plats{display:flex;flex-wrap:wrap;gap:8px 6px;margin:0;padding:0}
+.app .agask .plats span{flex:1 1 auto;display:flex;align-items:center;justify-content:center;height:30px;padding:0 8px;border-radius:15px;font-size:12.5px;line-height:1;white-space:nowrap}
+/* 中文名都不过四个字：十个一样宽，两排 */
+.app:lang(zh) .agask .plats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}.app:lang(zh) .agask .plats span{padding:0}
+.app .how3 span{text-wrap:pretty}
+.app #list.nohit :is(.lhead,.lbar,.chips){display:none}
+.app main>.previewnote:first-child{margin-top:6px}

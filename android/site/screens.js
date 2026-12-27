@@ -1,7 +1,7 @@
 /* 应用里的第四段：几页照手机重排。只动摆法与分步，内容、读数与动作都是网站那一份。 */
 (function () {
   'use strict';
-  const X = window.AMX, A = window.AM, { N, T, abs, tab } = X, P = X.post, { $, $$, el, icon, S, store, toast, sheetOf, LANG, PAGE, ZONE } = A, main = $('main');
+  const X = window.AMX, A = window.AM, { N, T, abs, tab } = X, P = X.post, { $, $$, qs, el, icon, S, store, toast, sheetOf, LANG, PAGE, ZONE } = A, main = $('main');
   const row = (k, v, href, f, ic) => el(href ? 'a' : 'button', Object.assign({ class: 'mrow' }, href ? { href } : { type: 'button', onclick: f }), ic ? icon(ic, 22) : null, el('span', { class: 'k' }, k), v ? el('span', { class: 'v' }, v) : null, icon('right', 16));
 
   const more = sup => el('div', { class: 'mlist' }, sup ? row(S.sup.t, null, 'support.html', null, 'help') : null, row(T.about.t, null, 'about.html', null, 'shield'));
@@ -14,15 +14,43 @@
   /* 卖家地址绑好了、又只有一个：商品与订单两页不再重复说，在「店铺」里管 */
   if (['seller', 'sorders'].includes(PAGE)) P.watch(main, () => { const b = $('#seller .bindrow'), k = $$('#seller .addrs .addr'); const ok = b && b.textContent.includes(S.stLive); if (b) b.classList.toggle('off', ok); const a = $('#seller .addrbar'); if (a) a.classList.toggle('off', ok && k.length === 1 && !$('input', a)); });
 
-  /* 「寄到哪里」右边写着所在地，点开就换；没选过时不写，点一个国家就记下了 */
-  function homeAt(w) { const h = $('h3', w), v = A.pl.region.get(); if (!h || $('.atkey', w)) return; if (v) h.append(el('button', { type: 'button', class: 'atkey', id: 'home-at', onclick: () => A.pl.openRegion() }, icon('pin', 15), el('span', {}, A.pl.nameOf(v)))); P.watch(w, () => homeAt(w)); }
-  /* ---------- 首页：先说能做什么、直接开始，再选国家，再看代购与商品 ---------- */
-  if (PAGE === 'feed') P.watch($('#dg'), () => {
-    const w = $('#whereto'), how = $('#dg .how3'); if (!w || w.dataset.m) return; w.dataset.m = '1';
-    /* 中文标题在逗号处断行，不把一个词劈开 */
-    const h = $('#dg h1'); if (h && LANG === 'zh' && h.textContent.includes('，')) { const [a, b] = h.textContent.split('，'); h.replaceChildren(a + '，', el('br'), b); }
-    $('#dg').after(w); homeAt(w); if (how) { const s = el('section', { class: 'howsec' }, el('div', { class: 'sech' }, el('h2', {}, T.howT)), how); $('#agentsec').after(s); }
-  });
+  /* ---------- 可以关掉的条带与卡片：关了，这台手机上就不再出现 ---------- */
+  const shut = k => store.get('shut', []).includes(k), closing = (k, n) => { n.append(el('button', { type: 'button', class: 'shutx', 'aria-label': S.close, title: S.close, html: A.ICON.x, onclick: () => { store.set('shut', [...new Set([...store.get('shut', []), k])]); n.classList.add('gone'); setTimeout(() => n.remove(), 200); } })); return n; };
+
+  /* ---------- 第一个页签：代购。最上面是推广条，大卡片与地图之间是四步流程 ---------- */
+  if (PAGE === 'agents' && tab) {
+    const box = $('#agentspage'), G = S.ag;
+    A.loadCatalog().then(() => {
+      if (A.locked() && !$('#preview')) { const pv = A.previewUrl(); box.before(el('div', { class: 'previewnote', id: 'preview' }, el('span', {}, S.preview), pv ? el('a', { class: 'btn sm', id: 'enterpreview', href: pv + (LANG === 'zh' ? '/' : `/${LANG}/`) }, S.enterPreview, icon('right', 14)) : null)); }
+      if (!shut('promo')) box.before(closing('promo', el('div', { class: 'previewnote canshut', id: 'promonote' }, el('span', {}, S.promoNote), el('a', { class: 'btn sm', href: 'promote.html' }, S.fe.refGo, icon('right', 14)))));
+    }, () => { });
+    const how = shut('how') ? null : closing('how', el('section', { class: 'howsec canshut', id: 'howsec' }, el('h2', {}, T.howT), el('ol', { class: 'how3' }, G.how.map(([h, t], i, l) => el('li', {}, el('i', {}, String(i + 1)), el('span', {}, el('b', {}, h), t, i === l.length - 1 ? el('a', { class: 'more', href: 'rulings.html' }, S.rulAll, icon('right', 13)) : null))))));
+    /* 大卡片：标题在最上，支持的平台在最下 */
+    P.watch(box, () => {
+      const a = $('.agtop .agask', box); if (!a) return;
+      if (!$('.askh1', a)) { const t = G.hero.split('，'); a.prepend(el('h1', { class: 'askh1' }, LANG === 'zh' && t.length === 2 ? [t[0] + '，', el('wbr'), el('span', {}, t[1])] : G.hero)); a.append(el('section', { class: 'takes' }, el('h2', {}, T.takes), el('div', { class: 'plats' }, (A.CAT.platforms || []).slice(0, 9).map(p => el('span', {}, A.platName(p.id))), el('span', {}, A.platName('other'))))); }
+      if (how && a.nextElementSibling !== how && !shut('how')) a.after(how);
+    });
+  }
+
+  /* 本站没有的，引到代购那边去买 */
+  const ebox = (ic, t, sub, ...acts) => el('div', { class: 'empty' }, el('span', { class: 'eic' }, icon(ic, 30)), el('b', {}, t), el('p', {}, sub), el('div', { class: 'acts' }, acts));
+  /* ---------- 第二个页签：商品。圆角搜索框，两排分类，推荐与最新。搜索框滚出屏外时，标题栏上出一枚搜索键 ---------- */
+  if (PAGE === 'feed') {
+    const G = T.goods, hint = el('span', {}), find = () => N.open(P.abs('list.html?find=1&hint=' + encodeURIComponent(hint.textContent)));
+    const box = el('button', { type: 'button', class: 'gsearch', id: 'g-search', 'aria-label': T.search, onclick: find }, icon('search', 20), hint), up = P.headKey('search', T.search, find, 'a-search');
+    /* 框里的浅灰字每次来换一样 */
+    const turn = () => { const l = X.hints().filter(x => x !== hint.textContent); hint.textContent = l[Math.floor(Math.random() * l.length)]; };
+    turn(); main.prepend(box); A.loadCatalog().then(turn, () => { }); document.addEventListener('visibilitychange', () => { if (!document.hidden) turn(); });
+    up.hidden = true; P.acts.append(up); new IntersectionObserver(l => { up.hidden = l[0].isIntersecting; }, { rootMargin: '-70px 0px 0px' }).observe(box);
+    /* 分类：图标在上，字在下，「全部分类」并在一起，正好两排 */
+    P.watch($('#cats'), () => { const l = $('#cats .catlist'), all = $('#cats>.cat.all'); if (!l || !all) return; $$('.cat', l).forEach(a => a.prepend(el('span', { class: 'ci', html: A.catIcon(new URL(a.href).searchParams.get('c')) }))); all.prepend(el('span', { class: 'ci', html: A.ICON.grid })); l.append(all); });
+    P.watch($('#feed'), () => { const e = $('#feed>.empty:not(:has(.eic))'); if (!e) return; const none = !!A.CAT && !A.CAT.items.length; $('#feedhead').hidden = none; if (none) e.replaceWith(ebox('box', G.none, G.noneS, el('a', { class: 'btn primary', href: 'agents.html' }, G.ask), el('a', { class: 'btn', href: 'sell.html' }, G.sell))); });
+  }
+  /* 搜不到的：带着刚才的字去请代购 */
+  if (PAGE === 'list' && qs.get('q')) P.watch(main, () => { const e = $('#list .empty:not(:has(.eic))'); if (!e) return;
+    /* 开着筛选的，先让人改筛选 */
+    if ([...new URLSearchParams(location.search).keys()].some(k => !['q', 'sort'].includes(k))) return; $('#list').classList.add('nohit'); const q = qs.get('q').trim(), G = T.goods; e.replaceWith(ebox('search', G.noHit, G.noHitS, el('button', { type: 'button', class: 'btn primary', id: 'ask-agent', onclick: () => { A.draft.set('req', { links: [{ spec: q }] }); N.open(P.abs('request.html')); } }, G.askThis))); });
 
   /* ---------- 订单：买家地址平时不用改，收在右上角 ---------- */
   if (PAGE === 'orders') {

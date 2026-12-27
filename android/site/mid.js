@@ -33,25 +33,31 @@
   HTMLAnchorElement.prototype.click = function () { if (this.hasAttribute('download') && this.href.startsWith('blob:')) return void saveFile(this.href, this.download); return click.call(this); };
   document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[download]'); if (a && a.href.startsWith('blob:')) { e.preventDefault(); e.stopPropagation(); saveFile(a.href, a.download); } }, true);
 
-  /* ---------- 装 Eravon：在应用里下载、核对、交给系统装，装好接着做刚才的事 ---------- */
+  /* ---------- 装 Eravon：在应用里下载、核对、交给系统装，装好接着做刚才的事。
+     还没允许本应用安装的，下载的同时就请人去打开，不等下完了再卡一次 ---------- */
   function installSheet(link, next) {
     if ($('.appsheet')) return;
-    const V = T.ev, K = A.pl.APK, mb = n => Math.round(n / 1048576), bar = el('i'), say = el('p', { class: 'instate', role: 'status' }), box = el('div', { class: 'appsheet' }, el('p', { class: 'lead' }, V.s), el('div', { class: 'inbar', hidden: true }, bar), say);
-    const run = () => { N.install('eravon', K.url, K.sha, String(K.mb * 1048576)); look(); };
-    const go = el('button', { type: 'button', class: 'btn primary lg copy', id: 'app-go', onclick: () => run() }, V.get(K.mb));
-    const sh = sheetOf(V.t, box, go);
-    const finish = () => { if (next) { sh.close(); return next(); } if (link && link !== 'eravon://') { sh.close(); return N.eravon(link); } sh.close(); toast(V.done); };
-    function look() {
-      if (!sh.mask.isConnected) return;
-      if (N.hasEravon()) { say.textContent = V.done; $('.inbar', box).hidden = true; go.disabled = false; go.textContent = link || next ? V.go : T.done; go.onclick = finish; return; }
-      const s = JSON.parse(N.installState('eravon')), busy = s.s === 'get';
+    const V = T.ev, K = A.pl.APK, W = A.pl.T.app, mb = n => +(n / 1048576).toFixed(2), whole = Math.round(K.mb * 1048576), bar = el('i'), say = el('p', { class: 'instate', role: 'status' }), after = el('ol', { class: 'appsteps', hidden: true }, W.slice(2).map(([h, p], i) => el('li', {}, el('i', {}, String(i + 1)), el('div', {}, el('b', {}, h), el('p', {}, p)))));
+    const box = el('div', { class: 'appsheet' }, el('p', { class: 'lead' }, V.s, ' ', A.evAsk()), el('div', { class: 'inbar', hidden: true }, bar), say, after);
+    const st = () => JSON.parse(N.installState('eravon')); let last = null;
+    const run = () => { N.install('eravon', K.url, K.sha, String(whole)); paint(); };
+    const go = el('button', { type: 'button', class: 'btn primary lg copy', id: 'app-go' }), sh = sheetOf(V.t, box, go);
+    const set = (text, f, off) => { if (go.textContent !== text) go.textContent = text; go.disabled = !!off; go.onclick = f || null; };
+    const finish = () => { sh.close(); if (next) return next(); if (link && link !== 'eravon://') return N.eravon(link); N.eravon('eravon://'); };
+    function paint() {
+      const s = st(), busy = s.s === 'get', off = navigator.onLine === false; last = s.s;
+      if (N.hasEravon()) { say.textContent = V.done; $('.inbar', box).hidden = true; after.hidden = false; return set(V.open, finish); }
       $('.inbar', box).hidden = !busy; if (busy) bar.style.width = Math.min(100, s.got / (s.size || 1) * 100) + '%';
-      say.textContent = busy ? (s.got >= s.size * .999 && s.got ? V.chk : V.dl(mb(s.got), K.mb)) : ({ ok: V.chk, allow: V.allow, ask: V.ask, net: V.net, bad: V.bad, no: V.no })[s.s] || '';
-      go.disabled = busy || s.s === 'ok'; go.textContent = busy || s.s === 'none' || s.s === 'bad' ? V.get(K.mb) : V.again;
-      setTimeout(look, 400);
+      const line = busy ? (s.got >= s.size * .999 && s.got ? V.chk : V.dl(mb(s.got), mb(whole))) : ({ ok: V.chk, ask: V.ask, net: off ? V.off : V.net, space: V.space(K.mb * 2), bad: V.bad, no: V.no, fit: V.fit })[s.s] || '';
+      say.replaceChildren(...[line, (busy || s.s === 'allow') && !s.allowed ? el('span', { class: 'inallow' }, V.allow) : null].filter(Boolean));
+      if ((busy || s.s === 'allow') && !s.allowed) return set(V.toAllow, () => N.installAllow('eravon', next || !link ? '' : link));
+      if (s.s === 'fit') return set(T.done, () => sh.close());
+      set(busy || s.s === 'none' || s.s === 'ok' ? V.get(mb(whole)) : s.s === 'net' || s.s === 'space' || s.s === 'bad' ? V.retry : V.again, run, busy || s.s === 'ok');
     }
-    if (JSON.parse(N.installState('eravon')).s !== 'none') look();
-    return sh;
+    const tick = () => { if (!sh.mask.isConnected) return removeEventListener('online', on); paint(); setTimeout(tick, 400); };
+    /* 断在没有网的，连上就接着下 */
+    const on = () => { if (last === 'net') run(); }; addEventListener('online', on);
+    tick(); return sh;
   }
   A.pl.installSheet = installSheet; X.installSheet = installSheet;
   /* 去 Eravon 的每一枚键。网站里「没装就等一会儿再提示」那一套不用：外壳当场知道装没装。
@@ -60,7 +66,7 @@
   /* 登录链接只有十分钟有效，装完多半过期了：退回上一步重新要一条 */
   const again = link => () => { const x = +(new URL(link).searchParams.get('x') || 0) * 1000; if (x > Date.now() + 5000) return N.eravon(link); const w = $('#lg-wait .acts .btn'); if (w) { w.click(); setTimeout(() => { const b = $('#lg-eravon'); if (b) b.click(); }, 50); } };
   window.addEventListener('click', e => {
-    const a = e.target.closest && e.target.closest('a[href^="eravon://"],a[href="https://galeed.xyz/download"]'); if (!a) return;
+    const a = e.target.closest && e.target.closest('a[href^="eravon://"],a[href="' + A.GET + '"]'); if (!a) return;
     if (a.getAttribute('href').startsWith('https')) { e.preventDefault(); e.stopImmediatePropagation(); return void (N.hasEravon() ? N.eravon('eravon://') : installSheet(null)); }
   }, true);
   X.onEravonLink = e => { const a = e.target.closest && e.target.closest('a[href^="eravon://"]'); if (!a || e.defaultPrevented) return; e.preventDefault(); toEravon(a.getAttribute('href')); };

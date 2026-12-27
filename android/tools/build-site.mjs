@@ -20,7 +20,7 @@ writeFileSync(join(out, 'words.json'), JSON.stringify(words));
 /* 脚本：网站各份照原来的次序，前后与中间插上应用的三份 */
 /* 应用里几屏同时留着，网站是一次一页：客服小窗每次打开时，对话从存着的那一份读起 */
 const HELP = s => must(must(must(must(s, /(const keep = \(\) => \{[^\n]*\n)/, "$1  const reread = () => { try { const k = JSON.parse(box_().getItem(KEY)); if (k) { st.turns = Array.isArray(k.turns) ? k.turns : []; st.chat = k.chat || null; } } catch (e) { } };\n", '客服对话的存法'), /function show\(v\) \{\n    leave\(\);/, 'function show(v) {\n    leave(); reread();', '客服小窗的打开'), /(function toggle\([^)]*\) \{\n    )st\.open = on;/, '$1reread(); st.open = on;', '客服小窗的开合'), /last: \(\) => \(/, 'last: () => (reread(), ', '客服对话的末一句');
-const js = f => `/* ${f} */\n` + (f === 'help.js' ? HELP : s => s)(read(join(web, f)).replace(/\r/g, '')) + '\n;\n', own = f => `/* app/${f} */\n` + read(join(app, f)).replace('__WORDMARK__', () => read(join(app, 'wordmark.svg')).trim()) + '\n;\n';
+const js = f => `/* ${f} */\n` + (f === 'help.js' ? HELP : s => s)(read(join(web, f)).replace(/\r/g, '')) + '\n;\n', own = f => `/* app/${f} */\n` + read(join(app, f)) + '\n;\n';
 const order = ['keys.js', 'verify.js', 'vendor/qrcode.js', 'qr.js', '|lang', '|pre', 'base.js', 'places.js', 'translate.js', 'worldmap.js', '|mid', 'private.js', 'pages.js', 'buying.js', 'goods.js', 'pages2.js', 'help.js', '|post'];
 /* 网站添了脚本或换了次序，这里没跟上就停下来 */
 const listed = [...read(join(web, 'index.html')).matchAll(/<script src="([^"]*)"><\/script>/g)].map(m => m[1]).filter(f => f !== 'prompts.js').join(' '), packed = order.filter(f => f[0] !== '|').join(' '); if (listed !== packed) throw new Error(`脚本与网站不一致\n网站：${listed}\n应用：${packed}`);
@@ -36,8 +36,7 @@ for (const l of LANGS) for (const f of pages) {
   let s = read(src); const root = l === 'zh' ? '' : '../';
   s = must(s, /<script type="speculationrules">[\s\S]*?<\/script>\n?/, '', '预渲染规则'); s = s.replace(/<link rel="alternate"[^>]*>/g, '').replace(/<link rel="(icon|apple-touch-icon|manifest)"[^>]*>/g, '');
   s = must(s, /<link rel="stylesheet" href="[^"]*style\.css">/, `<link rel="stylesheet" href="${root}app.css">`, '样式');
-  const tag = (/<a class="brand"[^>]*><b>[^<]*<\/b><small>([^<]*)<\/small>/.exec(s) || [])[1]; if (!tag) throw new Error('页头里没找到字标下的小字：' + src);
-  s = must(s, /<header class="top[\s\S]*?<\/header>/, `<header class="abar" id="abar" data-tag="${tag}"></header>`, '顶栏');
+  s = must(s, /<header class="top[\s\S]*?<\/header>/, '<header class="abar" id="abar"></header>', '顶栏');
   s = must(s, /<footer class="foot">[\s\S]*?<\/footer>\n?/, '', '页脚'); s = must(s, /<nav class="tabbar"[^>]*><\/nav>\n?/, '', '页签');
   s = must(s, /(<script src="[^"]*"><\/script>)+/, `<script src="${root}app-${l}.js"></script>`, '脚本');
   s = must(s, /<html lang="([^"]*)"/, '<html class="app" lang="$1"', 'html');
@@ -45,6 +44,8 @@ for (const l of LANGS) for (const f of pages) {
 }
 /* 应用自己的两页：帮助与关于、第一次打开时的欢迎。骨架借「我的」那一页 */
 for (const l of LANGS) for (const [f, id] of [['about', 'about'], ['hello', 'hello']]) put((l === 'zh' ? '' : l + '/') + f + '.html', must(read(join(site, l === 'zh' ? '' : l, 'me.html')), /data-page="me"/, `data-page="${id}"`, '页名').replace(/<div id="me"><\/div>/, `<div id="${id}"></div>`).replace(/<title>[^<]*<\/title>/, `<title>${appWords.APPTEXT[l].about.t}</title>`));
+/* 商品页签：网站首页里商品的那一半，代购的那一半归第一个页签 */
+for (const l of LANGS) { const d = l === 'zh' ? '' : l + '/', t = /<a href="category\.html"><span>([^<]*)</.exec(read(join(web, d, 'index.html'))); if (!t) throw new Error('没找到「商品」的字：' + l); put(d + 'goods.html', must(read(join(site, d, 'index.html')), /<title>[^<]*<\/title>/, `<title>${t[1]}</title>`, '标题')); }
 /* 其余照搬：图标、字体、地图、隔离排序的那一份、助记词表 */
 const copy = d => { for (const e of readdirSync(join(web, d), { withFileTypes: true })) { const p = join(d, e.name); if (e.isDirectory()) { if (!LANGS.includes(e.name) && e.name !== 'lang') copy(p); } else if (!/\.html$|llms\.txt$|^(base|private|help|pages|pages2|buying|goods|places|translate|worldmap|prompts|keys|verify|qr|sw|wallet)\.js$|style\.css$|webmanifest$|og\.png$/.test(p)) { mkdirSync(dirname(join(site, p)), { recursive: true }); copyFileSync(join(web, p), join(site, p)); } } };
 copy('');
