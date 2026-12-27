@@ -14,8 +14,10 @@
   /* 卖家地址绑好了、又只有一个：商品与订单两页不再重复说，在「店铺」里管 */
   if (['seller', 'sorders'].includes(PAGE)) P.watch(main, () => { const b = $('#seller .bindrow'), k = $$('#seller .addrs .addr'); const ok = b && b.textContent.includes(S.stLive); if (b) b.classList.toggle('off', ok); const a = $('#seller .addrbar'); if (a) a.classList.toggle('off', ok && k.length === 1 && !$('input', a)); });
 
+  /* 收掉一块：它先淡掉，下面的几块随即滑上来补位，不是一跳 */
+  const gone = n => { n.classList.add('gone'); setTimeout(() => { const l = []; for (let x = n; x && x !== main; x = x.parentElement) for (let y = x.nextElementSibling; y; y = y.nextElementSibling) l.push([y, y.getBoundingClientRect().top]); n.remove(); for (const [y, t] of l) { const d = t - y.getBoundingClientRect().top; if (d) y.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 230, easing: 'cubic-bezier(.2,.8,.2,1)' }); } }, 130); };
   /* ---------- 可以关掉的条带与卡片：关了，这台手机上就不再出现 ---------- */
-  const shut = k => store.get('shut', []).includes(k), closing = (k, n) => { n.append(el('button', { type: 'button', class: 'shutx', 'aria-label': S.close, title: S.close, html: A.ICON.x, onclick: () => { store.set('shut', [...new Set([...store.get('shut', []), k])]); n.classList.add('gone'); setTimeout(() => n.remove(), 200); } })); return n; };
+  const shut = k => store.get('shut', []).includes(k), closing = (k, n) => { n.append(el('button', { type: 'button', class: 'shutx', 'aria-label': S.close, title: S.close, html: A.ICON.x, onclick: () => { store.set('shut', [...new Set([...store.get('shut', []), k])]); gone(n); } })); return n; };
 
   /* ---------- 第一个页签：代购。最上面是推广条，大卡片与地图之间是四步流程 ---------- */
   if (PAGE === 'agents' && tab) {
@@ -28,7 +30,7 @@
     /* 大卡片：标题在最上，支持的平台在最下 */
     P.watch(box, () => {
       const a = $('.agtop .agask', box); if (!a) return;
-      if (!$('.askh1', a)) { const t = G.hero.split('，'); a.prepend(el('h1', { class: 'askh1' }, LANG === 'zh' && t.length === 2 ? [t[0] + '，', el('wbr'), el('span', {}, t[1])] : G.hero)); a.append(el('section', { class: 'takes' }, el('h2', {}, T.takes), el('div', { class: 'plats' }, (A.CAT.platforms || []).slice(0, 9).map(p => el('span', {}, A.platName(p.id))), el('span', {}, A.platName('other'))))); }
+      if (!$('.askh1', a)) { const t = G.hero.split('，'); a.prepend(el('h1', { class: 'askh1' }, LANG === 'zh' && t.length === 2 ? [t[0] + '，', el('wbr'), el('span', {}, t[1])] : G.hero)); a.append(el('section', { class: 'takes' }, el('h2', {}, T.takes), el('div', { class: 'plats' }, (A.CAT.platforms || []).slice(0, 9).map(p => el('span', {}, A.platName(p.id))), el('span', { class: 'rest' }, A.platName('other'))))); }
       if (how && a.nextElementSibling !== how && !shut('how')) a.after(how);
     });
   }
@@ -45,8 +47,13 @@
     up.hidden = true; P.acts.append(up); new IntersectionObserver(l => { up.hidden = l[0].isIntersecting; }, { rootMargin: '-70px 0px 0px' }).observe(box);
     /* 分类：图标在上，字在下，「全部分类」并在一起，正好两排 */
     P.watch($('#cats'), () => { const l = $('#cats .catlist'), all = $('#cats>.cat.all'); if (!l || !all) return; $$('.cat', l).forEach(a => a.prepend(el('span', { class: 'ci', html: A.catIcon(new URL(a.href).searchParams.get('c')) }))); all.prepend(el('span', { class: 'ci', html: A.ICON.grid })); l.append(all); });
-    P.watch($('#feed'), () => { const e = $('#feed>.empty:not(:has(.eic))'); if (!e) return; const none = !!A.CAT && !A.CAT.items.length; $('#feedhead').hidden = none; if (none) e.replaceWith(ebox('box', G.none, G.noneS, el('a', { class: 'btn primary', href: 'agents.html' }, G.ask), el('a', { class: 'btn', href: 'sell.html' }, G.sell))); });
+    P.watch($('#feed'), () => { const e = $('#feed>.empty:not(:has(.eic))'); if (!e) return; const none = !!A.CAT && !A.CAT.items.length; $('#feedhead').hidden = none; if (none) e.replaceWith(ebox('box', G.none, G.noneS, el('a', { class: 'btn primary', href: 'agents.html' }, G.ask))); });
   }
+  /* 换大类、换排序、换小类：旧的先淡下去，新的到了整块淡入，不一件件往外蹦 */
+  if (['category', 'list', 'feed', 'shop'].includes(PAGE)) document.addEventListener('click', e => {
+    if (!e.target.closest || !e.target.closest('#rail button,.lbar .seg button,.ftabs button,.chips .chip,.seg button')) return; const f = $('main .feed'); if (!f) return;
+    f.classList.add(e.target.closest('#rail') ? 'gone' : 'dim'); const back = () => { o.disconnect(); clearTimeout(t); P.later(() => f.classList.remove('gone', 'dim')); }, o = new MutationObserver(back), t = setTimeout(back, 1500); setTimeout(() => o.observe(f, { childList: true }), 0);
+  }, true);
   /* 搜不到的：带着刚才的字去请代购 */
   if (PAGE === 'list' && qs.get('q')) P.watch(main, () => { const e = $('#list .empty:not(:has(.eic))'); if (!e) return;
     /* 开着筛选的，先让人改筛选 */

@@ -3,8 +3,10 @@
   'use strict';
   const X = window.AMX, A = window.AM, { N, T, tab, abs, returned } = X, { $, $$, el, icon, S, store, toast, sheetOf, LANG, PAGE, ZONE, qs } = A, main = $('main'), root = document.documentElement;
   const later = f => requestAnimationFrame(() => requestAnimationFrame(f));
+  /* 看不见的一屏内核不给画帧，改走消息通道：备着的几屏也照样排好，露面时不再挪动 */
+  const soon = f => { if (!document.hidden) return requestAnimationFrame(f); const c = new MessageChannel(); c.port1.onmessage = f; c.port2.postMessage(0); };
   /* 盯着一处，内容变了就叫一次（同一帧只叫一次） */
-  const watch = (n, f) => { let on = false; const run = () => { if (on) return; on = true; requestAnimationFrame(() => { on = false; f(); }); }; new MutationObserver(run).observe(n, { childList: true, subtree: true }); run(); };
+  const watch = (n, f) => { let on = false; const run = () => { if (on) return; on = true; soon(() => { on = false; f(); }); }; new MutationObserver(run).observe(n, { childList: true, subtree: true }); run(); };
 
   /* ---------- 标题栏：页签页左边是大标题，点进来的页左边是返回 ---------- */
   const bar = $('#abar'), title = el('b', { class: 'at' }), acts = el('div', { class: 'aacts' }), conv = PAGE === 'messages' && /^#(ai$|c=\d+)/.test(location.hash);
@@ -119,19 +121,20 @@
     back() { if (menu) return X.shutMenu(); const m = masks().at(-1); if (m) return shut(m); if (talk()) return endTalk(); if (wizard && wizard.at > 0) return wizard.go(wizard.at - 1); N.hold(false); N.back(); },
     top() { if (scrollY > 4) scrollTo({ top: 0, behavior: 'smooth' }); else refresh(); },
     insets(i) { X.inset(i); }, resume() { document.dispatchEvent(new Event('visibilitychange')); unread(); offline(); }, needEravon(d) { X.installSheet(d.link); },
-    installed() { }, notify(d) { if (X.notified) X.notified(d.allowed); },
+    installed() { }, late() { root.classList.add('late'); }, notify(d) { if (X.notified) X.notified(d.allowed); },
   };
-  const spot = 'am.y.' + location.pathname + location.search;
   window.AMApp = {
     on: (k, d) => { if (on[k]) on[k](d); }, returned,
-    again() { try { sessionStorage.setItem(spot, String(scrollY)); } catch (e) { } location.reload(); },
+    again() { N.again(Math.round(scrollY)); },
   };
   const refresh = () => { N.fresh(); N.tick(); window.AMApp.again(); };
 
   /* 画好第一屏：告诉外壳可以滑进来，再回到重读之前的位置 */
   let told = false; const settled = () => !$('main .sk, main .skl') && main.children.length && main.textContent.trim().length > 1;
-  const ready = () => { if (told || !settled()) return; told = true; let y = 0; try { y = +sessionStorage.getItem(spot) || 0; sessionStorage.removeItem(spot); } catch (e) { } if (y) scrollTo(0, y); root.classList.add('ready'); N.ready(); };
-  watch(main, ready); setTimeout(() => { N.ready(); }, 700);
+  /* 首批内容都到了、再安静一小会儿才算；有一样迟迟不来的，至多多等 0.9 秒 */
+  let since = 0, again = null; const quiet = () => X.load.n === 0 && performance.now() - X.load.at > 45;
+  const ready = () => { if (told || !settled()) return; const now = performance.now(); since = since || now; if (!quiet() && now - since < 900) { clearTimeout(again); again = setTimeout(ready, 30); return; } told = true; X.load.open = false; const y = N.spot() || 0; if (y) scrollTo(0, y); root.classList.add('drawn'); N.ready(); };
+  watch(main, ready); setTimeout(ready, 60); setTimeout(ready, 1500); setTimeout(() => { if (told) return; told = true; X.load.open = false; root.classList.add('drawn'); N.ready(); }, 6000);
 
   /* ---------- 下拉刷新：页签页与列表页。拉多少转多少，松手才读 ---------- */
   if (tab || ['list', 'shop', 'agent', 'item', 'parcels', 'rulings', 'data', 'fees'].includes(PAGE)) {
@@ -182,6 +185,8 @@
   document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('.langlist a'); if (a) { e.preventDefault(); e.stopPropagation(); store.set('lang', a.lang); N.language(a.lang); } }, true);
   /* 去打开「允许安装」时被系统关掉过的：接着装，装好还用原来那一条链接 */
   if (tab) { const w = N.installWaited(); if (w) later(() => X.installSheet(JSON.parse(w).link || null)); }
+  /* 订单与包裹互换：点的那一下，分段键当场换过去 */
+  document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('.optabs a'); if (a) $$('.optabs a').forEach(x => x.classList.toggle('on', x === a)); }, true);
   /* 登录后网站会整页重读，应用里也一样；别的几屏由外壳重读 */
   X.post = { abs, headKey, watch, later, acts, title, set wizard(w) { wizard = w; held(); }, get wizard() { return wizard; }, held, refresh, bar };
 })();

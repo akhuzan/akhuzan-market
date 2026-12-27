@@ -131,7 +131,7 @@ html.app{--hh:54px;--sat:0px;--sab:0px;--pad:20px;--r:16px;--r-card:18px;scroll-
 /* 右上角的叉：看着小，按得着 */
 .shutx{position:absolute;top:8px;inset-inline-end:8px;width:40px;height:40px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:none;color:inherit;opacity:.6}
 .shutx svg{width:17px;height:17px}
-.canshut{position:relative;transition:opacity .18s,transform .18s}.canshut.gone{opacity:0;transform:scale(.98)}
+.canshut{position:relative;transition:opacity .13s,transform .13s}.canshut.gone{opacity:0;transform:scale(.98)}
 .app .previewnote.canshut>span{flex:1 0 100%;padding-inline-end:30px}
 /* 商品页签的分类：两排，每排五个；字长的语言改成两排横着滑 */
 .app .cats{display:block;margin:0 0 10px}
@@ -325,6 +325,9 @@ html.app:has(body.has-buybar,.wfoot,.sendline){--fab:92px}
 .app .hpkey{bottom:calc(var(--fab) + var(--sab))}
 /* 滚到底时，圆键不压着最后一行 */
 html.app:not(.conv) body.has-help:not([data-page=messages],[data-page=hello]){padding-bottom:calc(var(--fab) + 62px + var(--sab))}
+/* 底部贴着一条键的页，那一条就是页面的末尾，下面不再留空 */
+html.app:not(.conv) body.has-help:has(.sendline):not([data-page=messages],[data-page=hello]){padding-bottom:0}
+.app main:has(.sendline){padding-bottom:0}
 .app body[data-page=hello] .hpkey{display:none}
 .app .totop,.app .has-help .totop,.app body.has-buybar.has-help .totop{bottom:calc(var(--fab) + 56px + var(--sab));inset-inline-end:17px}
 .app .hppanel,.app body.has-buybar .hppanel{inset-inline:10px;bottom:calc(var(--fab) + var(--sab));height:min(580px,calc(100dvh - var(--sat) - var(--sab) - var(--fab) - 66px))}
@@ -367,8 +370,21 @@ html.app:not(.conv) body.has-help:not([data-page=messages],[data-page=hello]){pa
 .app .agask .takes h2{font-size:13px;font-weight:500;color:var(--ink3)}.app .agask section.takes{gap:10px;padding-top:14px}
 .app .agask .plats{display:flex;flex-wrap:wrap;gap:8px 6px;margin:0;padding:0}
 .app .agask .plats span{flex:1 1 auto;display:flex;align-items:center;justify-content:center;height:30px;padding:0 8px;border-radius:15px;font-size:12.5px;line-height:1;white-space:nowrap}
+.app .agask .plats .rest{background:none;color:var(--ink3)}
 /* 中文名都不过四个字：十个一样宽，两排 */
 .app:lang(zh) .agask .plats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}.app:lang(zh) .agask .plats span{padding:0}
 .app .how3 span{text-wrap:pretty}
 .app #list.nohit :is(.lhead,.lbar,.chips){display:none}
 .app main>.previewnote:first-child{margin-top:6px}
+/* 筛选面板：两个价格框平分剩下的宽度 */
+.app .fpanel .prange{display:flex;align-items:center;gap:8px;width:100%;min-width:0}
+.app .fpanel .prange .inp{flex:1 1 0;width:0;min-width:0;padding-inline:14px}
+.app .fpanel .prange :is(.lb,.dash){flex:none}
+/* 画好之前不露半成品：整块一起出来。已经滑进来还没齐的（late），先垫几条灰底，齐了淡入 */
+.app:not(.drawn) :is(main,.hpkey){opacity:0}
+.app.late main{transition:opacity .16s ease-out}
+.app.late body::after{content:"";opacity:0;transition:opacity .2s;pointer-events:none;position:fixed;inset:calc(76px + var(--sat)) var(--pad) auto;height:260px;border-radius:18px;background:linear-gradient(var(--bg2) 0 0) 0 0/100% 72px no-repeat,linear-gradient(var(--bg2) 0 0) 0 88px/100% 72px no-repeat,linear-gradient(var(--bg2) 0 0) 0 176px/64% 20px no-repeat,linear-gradient(var(--bg2) 0 0) 0 208px/82% 20px no-repeat}
+.app.late:not(.drawn) body::after{opacity:1;transition:none}
+.app .feed{transition:opacity .13s ease-out}.app .feed.dim{opacity:.4}.app .feed.gone{opacity:0}
+.app .feed>*{animation:none!important}
+@media (max-width:360px){.app:lang(zh) .agask .plats{gap:8px 4px}.app:lang(zh) .agask .plats span{font-size:11.5px}}

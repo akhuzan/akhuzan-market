@@ -27,81 +27,102 @@ nav i[hidden] { display: none }
 <script>
 /* 与应用底栏同一份图形（res/drawable/ic_*.xml） */
 const I = { home: 'M4 10.5 12 4l8 6.5V20H4z', link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1', chat: 'M4.5 5.5h15v11h-8.2L7 20v-3.5H4.5z', orders: 'M5.5 3.5h13v17l-2.6-1.6-2.3 1.6-2.1-1.6-2.1 1.6-2.3-1.6-2.6 1.6zM9 8.5h6M9 12.5h6', me: 'M12 4.7a3.8 3.8 0 1 0 0 7.6a3.8 3.8 0 1 0 0-7.6zM4.8 20.2a7.2 7.2 0 0 1 14.4 0', grid: 'M6 4h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM15 4h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM6 13h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2zM15 13h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2z', shop: 'M4 9.5 5.5 4.5h13L20 9.5M4 9.5a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0M5.5 12v7.5h13V12' };
+/* 底栏的字与应用同一份（site/words.json），由 dev.mjs 放进来 */
+const WORDS = __WORDS__;
 const SIDES = {
-  buyer: [['agents', 'home', '代购'], ['goods', 'grid', '商品'], ['messages', 'chat', '消息'], ['orders', 'orders', '订单'], ['me', 'me', '我的']],
-  seller: [['seller', 'grid', '商品'], ['seller-agent', 'link', '代购'], ['seller-messages', 'chat', '消息'], ['seller-orders', 'orders', '订单'], ['seller-shop', 'shop', '店铺']],
-  promote: [['promote', 'link', '推广'], ['me', 'me', '我的']],
+  buyer: [['agents', 'home', 'agents'], ['goods', 'grid', 'items'], ['messages', 'chat', 'messages'], ['orders', 'orders', 'orders'], ['me', 'me', 'me']],
+  seller: [['seller', 'grid', 'items'], ['seller-agent', 'link', 'agents'], ['seller-messages', 'chat', 'messages'], ['seller-orders', 'orders', 'orders'], ['seller-shop', 'shop', 'shop']],
+  promote: [['promote', 'link', 'promote'], ['me', 'me', 'me']],
 };
 const ROLES = Object.keys(SIDES), EASE = 'cubic-bezier(.22,.9,.24,1)', $ = q => document.querySelector(q), ph = $('.ph'), base = $('.base'), tabs = $('.tabs'), nav = $('nav');
 const frames = new Map(), at = { buyer: 0, seller: 0, promote: 0 }, stack = [], sleep = ms => new Promise(r => setTimeout(r, ms));
-let came = null, role = 'buyer', lang = '', shown = null, unread = [0, 0], busy = null;
+/* shown 是该露面的一屏，seen 是此刻真露着的一屏：连着点几下时，两者会差一会儿 */
+let came = null, role = 'buyer', lang = '', shown = null, seen = null, unread = [0, 0], busy = null;
 const fit = () => { ph.style.zoom = Math.min(1, (innerHeight - 24) / 850); }; fit(); addEventListener('resize', fit);
 
-const ready = f => { try { return f.contentDocument.documentElement.classList.contains('ready'); } catch (e) { return false; } };
-const until = async (f, ms) => { for (let t = 0; t < ms && !ready(f); t += 16) await sleep(16); };
-const make = (host, url, set) => { const f = document.createElement('iframe'); Object.assign(f.dataset, set); f.src = url; f.addEventListener('load', () => moved(f)); host.append(f); return f; };
+const ready = f => { try { return f.contentDocument.documentElement.classList.contains('drawn'); } catch (e) { return false; } };
+const until = async (f, ms) => { for (const end = performance.now() + ms; performance.now() < end && !ready(f);) await sleep(16); };
+/* 等不及了就先上，页面自己垫着灰底，齐了再淡入 */
+const late = f => { if (!ready(f)) try { f.contentWindow.AMApp.on('late'); } catch (e) { } };
+const drawn = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+const make = (host, url, set) => { const f = document.createElement('iframe'); Object.assign(f.dataset, set); f.src = url; host.append(f); return f; };
+const urlOf = f => { try { return f.contentWindow.location.href; } catch (e) { return f.src; } };
 /* 同一页的两半：就地换，不另开一屏（与 Stage.kt 的 SIBLINGS 一致） */
 const HALVES = [['orders', 'parcels'], ['seller-orders', 'seller-parcels']], halves = (a, b) => HALVES.some(h => h.includes(a) && h.includes(b));
 const tabUrl = p => `/${lang}${p}.html`;
-const tab = (r, i) => { const k = r + i; if (!frames.has(k)) frames.set(k, make(tabs, tabUrl(SIDES[r][i][0]), { role: r, tab: '1', home: tabUrl(SIDES[r][i][0]) })); return frames.get(k); };
+const tab = (r, i) => { const k = r + i; if (!frames.has(k)) frames.set(k, make(tabs, tabUrl(SIDES[r][i][0]), { role: r, tab: '1' })); return frames.get(k); };
 const split = u => { const x = new URL(u, location.href), m = /^\/((?:en|es|ar|fr|id)\/)?([a-z0-9-]*?)(?:\.html)?$/.exec(x.pathname) || []; return { x, lang: m[1] || '', page: !m[2] || m[2] === 'index' ? 'agents' : m[2], bare: !x.search && !x.hash }; };
 const sideOf = p => [role, ...ROLES.filter(r => r !== role)].find(r => SIDES[r].some(t => t[0] === p));
 
-/* 页面脚本自己换了地址：页签那一屏留在原处，去的那一页照点链接的办法开 */
-function moved(f) {
-  let u; try { u = split(f.contentWindow.location.href); } catch (e) { return; }
-  if (f.dataset.tab) { const home = split(f.dataset.home).page; if (u.page === home || halves(u.page, home)) return; const to = u.x.href; f.contentWindow.location.replace(f.dataset.home); return open(to, f); }
-  if (stack.includes(f) && u.bare && sideOf(u.page)) open(u.x.href);
+/* 重读与就地换页都不当着人的面：新的一份在背后读好、画好，再换上来，旧的随即收掉 */
+function put(f, g) { for (const [k, v] of frames) if (v === f) frames.set(k, g); const i = stack.indexOf(f); if (i >= 0) stack[i] = g; if (shown === f) shown = g; if (seen === f) seen = g; }
+async function renew(f, url, y) {
+  if (f.next) f.next.remove(); const g = make(f.parentElement, url, { ...f.dataset }); f.next = g; g.y = y; g.half = f.half; g.className = f.classList.contains('sub') ? 'sub' : '';
+  await until(g, 6000); if (f.next !== g || !f.isConnected) return g.remove(); if (busy) await Promise.all(busy.map(a => a.finished)).catch(() => { });
+  if (f.classList.contains('on')) { const z = +getComputedStyle(f).zIndex || 0; f.style.zIndex = z + 1; g.style.zIndex = z; g.classList.add('on'); await drawn(); } if (f.next !== g || !f.isConnected) return g.remove(); put(f, g); f.remove();
+}
+/* 换到另一半：头一次要读，读好才动；换下来的一半留着，再点就是现成的 */
+async function flip(f, url) {
+  const want = split(url).page, old = f; let g = f.half && split(urlOf(f.half)).page === want ? f.half : null; if (!g) { if (f.half) f.half.remove(); g = make(f.parentElement, url, { ...f.dataset }); g.className = f.classList.contains('sub') ? 'sub' : ''; }
+  await until(g, 1500); if (!old.isConnected || seen !== old && !stack.includes(old)) return; g.half = old; old.half = null; put(old, g); g.style.zIndex = 2; old.style.zIndex = 1; g.classList.add('on');
+  const dir = (/parcels/.test(want) ? 1 : -1) * (lang === 'ar/' ? -1 : 1); busy = [g.animate([{ transform: `translateX(${dir * 34}px)`, opacity: 0 }, { opacity: 1, offset: .6 }, { transform: 'none', opacity: 1 }], { duration: 190, easing: EASE })]; await busy[0].finished.catch(() => { }); busy = null; if (g.isConnected) old.classList.remove('on');
 }
 function paintNav(dir) {
-  nav.replaceChildren(...SIDES[role].map(([, icon, label], i) => {
+  const W = WORDS[lang.slice(0, 2) || 'zh']; nav.dir = lang === 'ar/' ? 'rtl' : 'ltr';
+  nav.replaceChildren(...SIDES[role].map(([, icon, key], i) => {
     const b = document.createElement('button'), n = icon === 'chat' ? unread[role === 'seller' ? 1 : 0] : 0, dot = document.createElement('i');
-    b.className = i === at[role] ? 'on' : ''; b.innerHTML = `<svg viewBox="0 0 24 24"><path d="${I[icon]}"/></svg>`; b.append(label, dot); dot.hidden = !n; dot.textContent = n; b.onclick = () => i === at[role] ? shown.contentWindow.scrollTo({ top: 0, behavior: 'smooth' }) : (came = null, go(role, i));
+    b.className = i === at[role] ? 'on' : ''; b.innerHTML = `<svg viewBox="0 0 24 24"><path d="${I[icon]}"/></svg>`; b.append(W[key], dot); dot.hidden = !n; dot.textContent = n; b.onclick = () => i === at[role] ? shown.contentWindow.scrollTo({ top: 0, behavior: 'smooth' }) : (came = null, go(role, i));
     if (dir) b.animate([{ opacity: 0, transform: `translateX(${dir * 22}px)` }, { opacity: 1, transform: 'none' }], { duration: 240, easing: EASE });
     return b;
   }));
 }
-/* 换一边：两屏并排整页滑过去；换页签：新的一屏顺着方向轻轻推上来 */
+/* 底下那一边悄悄换好，上面还盖着一屏，看不见 */
+function quiet(r, i) { role = r; at[r] = i; shown = seen = tab(r, i); paintNav(0); for (const f of frames.values()) f.classList.toggle('on', f === shown); }
+/* 换一边：两屏并排整页滑过去；换页签：新的一屏顺着方向轻轻推上来。没读好就先留在原处，底栏当场换 */
 async function go(r, i) {
   if (busy) busy.forEach(a => a.finish());
-  const old = shown, turned = r !== role, flip = lang === 'ar/' ? -1 : 1, dir = Math.sign(turned ? ROLES.indexOf(r) - ROLES.indexOf(role) : i - at[role]) * flip, p = tab(r, i);
-  role = r; at[r] = i; shown = p; paintNav(turned ? dir : 0);
-  if (old === p) return p.classList.add('on');
-  await until(p, 250); if (shown !== p) return;
+  const turned = r !== role, flip = lang === 'ar/' ? -1 : 1, from = role, dir = Math.sign(turned ? ROLES.indexOf(r) - ROLES.indexOf(role) : i - at[role]) * flip; tab(r, i);
+  role = r; at[r] = i; shown = tab(r, i); paintNav(turned ? dir : 0);
+  if (!seen) { await until(shown, 1500); seen = shown; return shown.classList.add('on'); }
+  if (seen === shown) return;
+  const key = r + i; await until(frames.get(key), 1200); const p = frames.get(key), old = seen; if (shown !== p || old === p) return; late(p); seen = p;
   for (const f of frames.values()) { f.classList.toggle('on', f === p || f === old); f.style.zIndex = f === p ? 2 : f === old ? 1 : 0; }
-  if (!old) return;
   const opt = { duration: turned ? 270 : 190, easing: EASE }, w = turned ? '100%' : '34px';
   busy = [p.animate([{ transform: `translateX(calc(${dir} * ${w}))`, opacity: turned ? 1 : 0 }, { opacity: 1, offset: turned ? 1 : .6 }, { transform: 'none', opacity: 1 }], opt)];
   if (turned) busy.push(old.animate([{ transform: 'none' }, { transform: `translateX(calc(${-dir} * 100%))` }], opt));
-  await Promise.all(busy.map(a => a.finished)).catch(() => { }); busy = null; if (shown === p) old.classList.remove('on');
+  await Promise.all(busy.map(a => a.finished)).catch(() => { }); busy = null; if (seen === p || seen !== old) old.classList.remove('on');
 }
 const under = () => stack.length > 1 ? stack[stack.length - 2] : base;
-async function push(url) {
-  const f = make(ph, url, { role }); f.className = 'sub'; const shade = document.createElement('div'), below = stack.length ? stack[stack.length - 1] : base, flip = lang === 'ar/' ? -1 : 1; shade.className = 'shade sub'; stack.push(f);
-  await until(f, 450); if (!stack.includes(f)) return; f.before(shade); f.classList.add('on'); const opt = { duration: 260, easing: EASE };
+/* 新开一屏。gone 是走完就不再回去的那一屏，滑完收掉 */
+async function push(url, r = role, gone) {
+  const below = stack.length ? stack[stack.length - 1] : base, flip = lang === 'ar/' ? -1 : 1, f = make(ph, url, { role: r }); f.className = 'sub'; const shade = document.createElement('div'); shade.className = 'shade sub'; stack.push(f);
+  await until(f, 420); if (!stack.includes(f)) return; f.style.transform = `translateX(${100 * flip}%)`; late(f); f.before(shade); f.classList.add('on'); await drawn(); const opt = { duration: 260, easing: EASE }; f.style.transform = '';
   below.animate([{ transform: 'none' }, { transform: `translateX(${-22 * flip}%)` }], opt); shade.animate([{ opacity: 0 }, { opacity: .16 }], opt); await f.animate([{ transform: `translateX(${100 * flip}%)` }, { transform: 'none' }], opt).finished; shade.remove();
+  if (gone) { const i = stack.indexOf(gone); if (i >= 0) stack.splice(i, 1); gone.remove(); }
+  if (r !== role && stack.includes(f)) { came = role; quiet(r, at[r]); }
 }
-async function pop() {
-  const f = stack[stack.length - 1]; if (!f) return; const below = under(), flip = lang === 'ar/' ? -1 : 1, opt = { duration: 220, easing: EASE }; stack.pop();
-  below.animate([{ transform: `translateX(${-22 * flip}%)` }, { transform: 'none' }], opt); await f.animate([{ transform: 'none' }, { transform: `translateX(${100 * flip}%)` }], opt).finished; f.remove();
-}
+async function away(f, below) { const flip = lang === 'ar/' ? -1 : 1, opt = { duration: 220, easing: EASE }; below.animate([{ transform: `translateX(${-22 * flip}%)` }, { transform: 'none' }], opt); await f.animate([{ transform: 'none' }, { transform: `translateX(${100 * flip}%)` }], opt).finished; f.remove(); }
+async function pop() { const f = stack[stack.length - 1]; if (!f) return; const below = under(); stack.pop(); await away(f, below); }
 const drop = () => { stack.splice(0).forEach(f => f.remove()); };
+/* 从点进去的一屏回到某个页签：底下先换好，再把上面这一屏滑开 */
+async function land(r, i) { const f = stack[stack.length - 1]; if (r !== role) came = role; await until(tab(r, i), 900); if (stack[stack.length - 1] !== f) return; stack.splice(0).forEach(x => x === f || x.remove()); quiet(r, i); await drawn(); await away(f, base); }
+/* 换语言、欢迎页选完：各屏重开，旧的盖着，新的画好再淡开 */
+async function anew(r, i, l) { const f = stack.at(-1) || seen, olds = [...frames.values(), ...stack]; stack.length = 0; frames.clear(); lang = l; role = r; at[r] = i; shown = seen = null; if (f) { f.style.zIndex = 9; if (f.parentElement !== ph) f.style.pointerEvents = 'none'; } await go(r, i); await drawn(); if (f) await f.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160 }).finished; olds.forEach(x => x.remove()); for (const x of ROLES) tab(x, 0); }
 function open(url, from) {
   const u = split(url); if (u.x.origin !== location.origin) return window.open(url, '_blank');
-  if (u.lang !== lang) { lang = u.lang; for (const f of frames.values()) f.remove(); frames.clear(); shown = null; }
-  if (from && u.lang === lang && halves(u.page, split(from.contentWindow.location.href).page)) { from.contentWindow.location.href = url; return; }
-  const r = u.bare && sideOf(u.page); if (r) { drop(); if (r !== role) came = role; return go(r, SIDES[r].findIndex(t => t[0] === u.page)); }
-  if (role !== 'seller' && (u.page.startsWith('seller') || u.page === 'sell')) go('seller', at.seller);
-  if (from && !from.dataset.tab && from === stack[stack.length - 1] && /^(request|signin|proven|paid)$/.test(split(from.contentWindow.location.href).page)) { from.src = url; return; }
-  push(url);
+  const r = u.bare && sideOf(u.page), i = r ? SIDES[r].findIndex(t => t[0] === u.page) : -1;
+  if (u.lang !== lang) return r ? anew(r, i, u.lang) : anew(role, at[role], u.lang).then(() => push(url));
+  if (from && halves(u.page, split(urlOf(from)).page)) return flip(from, url);
+  if (r) { if (stack.length) return land(r, i); if (r !== role) came = role; return go(r, i); }
+  push(url, u.page.startsWith('seller') || u.page === 'sell' ? 'seller' : role, from && !from.dataset.tab && from === stack[stack.length - 1] && /^(request|signin|proven|paid)$/.test(split(urlOf(from)).page) ? from : null);
 }
 /* 页面里的外壳替身（site/pre.js）问到这里来 */
 window.PHONE = {
-  open: (f, u) => open(u, f), replace: (f, u) => { const s = split(u); s.bare && sideOf(s.page) ? open(u) : (f.src = u); }, isTab: f => !!f.dataset.tab,
-  back: () => { if (stack.length) return pop(); const c = came; came = null; return c ? go(c, at[c]) : go(role, 0); }, role: (f, r) => r === undefined ? f.dataset.role : (came = null, drop(), go(r, at[r])), met: (f, r) => { drop(); go(r, 0); },
-  language: (f, l) => open('/' + (l === 'zh' ? '' : l + '/') + (stack.some(s => /hello/.test(s.src)) ? 'hello' : SIDES[role][at[role]][0]) + '.html'),
-  badge: (f, b, s) => { if (b !== unread[0] || s !== unread[1]) { unread = [b, s]; paintNav(0); } },
-  changed: f => { for (const x of [...frames.values(), ...stack]) if (x !== f) try { x.contentWindow.AMApp.again(); } catch (e) { } },
+  open: (f, u) => open(u, f), replace: (f, u) => { const s = split(u); s.bare && sideOf(s.page) ? open(u) : renew(f, u); }, isTab: f => !!f.dataset.tab, again: (f, y) => renew(f, urlOf(f), y), spot: f => f.y || 0,
+  back: () => { if (stack.length) return pop(); const c = came; came = null; return c ? go(c, at[c]) : go(role, 0); }, role: (f, r) => r === undefined ? f.dataset.role : (came = null, stack.length ? land(r, at[r]) : go(r, at[r])), met: (f, r) => anew(r, 0, lang),
+  language: (f, l) => { l = l === 'zh' ? '' : l + '/'; if (l === lang) return; const hello = stack.some(s => /hello/.test(urlOf(s))); return anew(role, at[role], l).then(() => hello && push(`/${lang}hello.html`)); },
+  badge: (f, b, s) => { if (b !== unread[0] || s !== unread[1]) { unread = [b, s]; [...nav.children].forEach((x, i) => { const n = SIDES[role][i][1] === 'chat' ? unread[role === 'seller' ? 1 : 0] : 0, d = x.querySelector('i'); d.hidden = !n; d.textContent = n; }); } },
+  changed: f => { clearTimeout(PHONE.t); PHONE.t = setTimeout(async () => { for (const x of [...stack, ...frames.values()].filter(x => x !== f)) if (x.isConnected) { if (x.half) { x.half.remove(); x.half = null; } let y = 0; try { y = x.contentWindow.scrollY; } catch (e) { } await renew(x, urlOf(x), y); } }, 500); },
 };
 (async () => {
   const as = new URLSearchParams(location.search).get('as');
