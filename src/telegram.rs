@@ -209,8 +209,20 @@ fn picture(app: &App, sha: &Value) -> Option<String> {
     Some(format!("{}/img/{}.jpg", app.cfg.site_origin, sha.as_str()?))
 }
 
+fn market(lang: &str) -> &'static str {
+    match lang {
+        "zh" => "圣山市场",
+        "ar" => "سوق أخوزان",
+        _ => "Akhuzan Market",
+    }
+}
+
 fn home(app: &App, lang: &str) -> Msg {
-    let mut text = format!("<b>{}</b>\n{}", if lang == "zh" { "圣山市场" } else { "Akhuzan Market" }, w("hello", lang));
+    let mut text = format!(
+        "<b>{}</b>\n{}",
+        market(lang),
+        w(if crate::help::offered(app) { "hello" } else { "hello-keys" }, lang)
+    );
     if !app.cfg.trading {
         text.push_str(&format!("\n\n{}", w("closed", lang)));
     }
@@ -231,7 +243,7 @@ const LANG_KEYS: [(&str, &str); 6] = [
     ("es", "Español"),
     ("ar", "العربية"),
     ("fr", "Français"),
-    ("id", "Bahasa Indonesia"),
+    ("id", "Indonesia"),
 ];
 
 fn languages(lang: &str) -> Msg {
@@ -248,6 +260,20 @@ fn languages(lang: &str) -> Msg {
 
 /// A span in days, hours or minutes, rounded down.
 fn span(lang: &str, secs: i64) -> String {
+    if lang == "ar" {
+        // One, two, three to ten, and more, each with a form of its own.
+        let (n, [one, two, few, many]) = match secs {
+            s if s >= 2 * 86_400 => (s / 86_400, ["يوم واحد", "يومان", "أيام", "يومًا"]),
+            s if s >= 3_600 => (s / 3_600, ["ساعة واحدة", "ساعتان", "ساعات", "ساعة"]),
+            s => ((s / 60).max(1), ["دقيقة واحدة", "دقيقتان", "دقائق", "دقيقة"]),
+        };
+        return match n {
+            1 => one.to_string(),
+            2 => two.to_string(),
+            3..=10 => format!("{n} {few}"),
+            _ => format!("{n} {many}"),
+        };
+    }
     match secs {
         s if s >= 2 * 86_400 => wf("days", lang, s / 86_400),
         s if s >= 3_600 => wf("hours", lang, s / 3_600),
@@ -264,6 +290,15 @@ fn due(lang: &str, at: &Value, now: i64) -> Option<String> {
     })
 }
 
+/// A name in its own writing direction, inside words written from right to left.
+fn apart(lang: &str, s: &str) -> String {
+    if lang == "ar" {
+        format!("\u{2068}{s}\u{2069}")
+    } else {
+        s.to_string()
+    }
+}
+
 /// An amount that stays in one piece inside words written from right to left.
 fn usdc(lang: &str, n: &str) -> String {
     if lang == "ar" {
@@ -273,8 +308,19 @@ fn usdc(lang: &str, n: &str) -> String {
     }
 }
 
-fn title(o: &Value, lang: &str) -> String {
-    match o["title"].as_str().filter(|t| !t.is_empty()) {
+/// The catalog's entry of the item an order is for.
+fn item_of<'a>(snap: Option<&'a crate::derive::Snapshot>, o: &Value) -> Option<&'a Value> {
+    snap?.catalog["items"].as_array()?.iter().find(|i| i["id"] == o["item"])
+}
+
+/// What the order is for: as the shop translated it, when the item is still listed.
+fn title(app: &App, o: &Value, lang: &str) -> String {
+    let snap = app.market.snapshot();
+    let name = item_of(snap.as_deref(), o)
+        .filter(|_| lang != "zh")
+        .and_then(|i| i["l10n"]["en"]["title"].as_str())
+        .or(o["title"].as_str());
+    match name.filter(|t| !t.is_empty()) {
         Some(t) if o["hidden"] != true => t.chars().take(120).collect(),
         _ => w("private", lang).to_string(),
     }
@@ -302,7 +348,7 @@ fn deadline(o: &Value, lang: &str, now: i64) -> Option<String> {
 fn order_card(app: &App, lang: &str, o: &Value, shop: Option<&str>, ask: bool) -> Msg {
     let now = db::now();
     let usdc = |x: f64| usdc(lang, &((x * 1e6).round() / 1e6).to_string());
-    let mut l = vec![format!("<b>{}</b>", esc(&title(o, lang)))];
+    let mut l = vec![format!("<b>{}</b>", esc(&title(app, o, lang)))];
     let price = o["price"].as_str().unwrap_or("0");
     l.push(
         [shop.map(esc), Some(self::usdc(lang, price))]
@@ -319,9 +365,12 @@ fn order_card(app: &App, lang: &str, o: &Value, shop: Option<&str>, ask: bool) -
         let back = p * b as f64 / 10_000.0;
         l.push(format!("{}\n{}", wf("to-buyer", lang, usdc(back)), wf("to-seller", lang, usdc(p - back))));
     }
-    if !ask && (!closed || o["outcome"] == "released") {
+    if !ask && o["stages"].as_u64().unwrap_or(1) <= 1 && (!closed || o["outcome"] == "released") {
+        let snap = app.market.snapshot();
+        let item = item_of(snap.as_deref(), o);
+        let digital = item.is_some_and(|i| i["delivery"] == "digital");
         l.push(String::new());
-        l.push(progress(o, lang));
+        l.push(progress(o, lang, digital));
     }
     let id = o["chain"].as_u64().unwrap_or(0);
     let chain = app.cfg.chain(id);
@@ -342,7 +391,7 @@ fn order_card(app: &App, lang: &str, o: &Value, shop: Option<&str>, ask: bool) -
 }
 
 /// `● 付款 ─ ● 开案 ─ ○ 发货 …`: how far the order has come, from the chain and the seller's steps.
-fn progress(o: &Value, lang: &str) -> String {
+fn progress(o: &Value, lang: &str, digital: bool) -> String {
     let had = |k: &str| o["events"].as_array().is_some_and(|l| l.iter().any(|e| e["k"] == k));
     let step = |names: &[&str]| {
         o["steps"]
@@ -352,17 +401,17 @@ fn progress(o: &Value, lang: &str) -> String {
     let received = step(&["received"]);
     let done = o["outcome"] == "released";
     let shipped = received || had("delivered") || step(&["shipped", "sent", "customs"]);
-    [
-        ("s-paid", true),
-        ("s-opened", had("opened")),
-        ("s-shipped", shipped || done),
-        ("s-received", received || done),
-        ("s-done", done),
-    ]
-    .iter()
-    .map(|(k, on)| format!("{} {}", if *on { "●" } else { "○" }, w(k, lang)))
-    .collect::<Vec<_>>()
-    .join("  ")
+    let mut all = vec![("s-paid", true), ("s-opened", had("opened"))];
+    if digital {
+        all.push(("s-handed", had("delivered") || done));
+    } else {
+        all.extend([("s-shipped", shipped || done), ("s-received", received || done)]);
+    }
+    all.push(("s-done", done));
+    all.iter()
+        .map(|(k, on)| format!("{} {}", if *on { "●" } else { "○" }, w(k, lang)))
+        .collect::<Vec<_>>()
+        .join("  ")
 }
 
 /// The name a shop goes by, from the account its newest posting names.
@@ -395,7 +444,12 @@ async fn orders(app: &Arc<App>, lang: &str, number: &str) -> Msg {
         many => {
             let mut m = Msg::of(wf("which-order", lang, many.len()));
             for o in many.iter().take(PICK_MAX) {
-                let t = format!("{} · {} · {}", title(o, lang), usdc(lang, o["price"].as_str().unwrap_or("0")), state(o, lang));
+                let t = format!(
+                    "{} · {} · {}",
+                    title(app, o, lang),
+                    usdc(lang, o["price"].as_str().unwrap_or("0")),
+                    state(o, lang)
+                );
                 m = m.row(vec![data(
                     &t.chars().take(60).collect::<String>(),
                     &format!("o:{}", o["order"].as_str().unwrap_or_default()),
@@ -699,7 +753,9 @@ async fn mine(app: &Arc<App>, lang: &str, account: &str) -> Result<Msg, ApiError
         })
         .await?;
     let now = db::now();
-    let (mut todo, mut open, mut keys): (Vec<(i64, String)>, Vec<String>, Vec<Vec<Key>>) = Default::default();
+    let mut todo: Vec<(i64, String)> = Vec::new();
+    let mut open: Vec<String> = Vec::new();
+    let mut keys: Vec<Vec<Key>> = Vec::new();
     let mut orders = Vec::new();
     for (who, l) in [("buyer", &held), ("seller", &sellers)] {
         if !l.is_empty() {
@@ -711,7 +767,7 @@ async fn mine(app: &Arc<App>, lang: &str, account: &str) -> Result<Msg, ApiError
         if o["status"] == "closed" {
             continue;
         }
-        let (name, left) = (esc(&title(o, lang)), |k: &str| {
+        let (name, left) = (apart(lang, &esc(&title(app, o, lang))), |k: &str| {
             db::parse_iso(o[k].as_str().unwrap_or_default()).map(|t| t - now)
         });
         match (*who, o["status"].as_str().unwrap_or_default()) {
@@ -778,7 +834,7 @@ async fn mine(app: &Arc<App>, lang: &str, account: &str) -> Result<Msg, ApiError
                 } else {
                     q.title.chars().take(60).collect()
                 };
-                todo.push((i64::MAX - 1, format!("{} · {}", esc(&name), w("t-pay", lang))));
+                todo.push((i64::MAX - 1, format!("{} · {}", apart(lang, &esc(&name)), w("t-pay", lang))));
                 if keys.len() < 3 {
                     keys.push(vec![(w("see-quote", lang).to_string(), conv_of("messages.html", *conv))]);
                 }
@@ -798,7 +854,10 @@ async fn mine(app: &Arc<App>, lang: &str, account: &str) -> Result<Msg, ApiError
         if l.is_empty() {
             w(none, lang).to_string()
         } else {
-            l.iter().map(|x| format!("• {x}")).collect::<Vec<_>>().join("\n")
+            l.iter()
+                .map(|x| format!("{}• {x}", if lang == "ar" { "\u{200f}" } else { "" }))
+                .collect::<Vec<_>>()
+                .join("\n")
         }
     };
     let mut text = format!(
@@ -978,7 +1037,7 @@ async fn settings(app: &Arc<App>, chat: &Chat) -> Msg {
             .await
             .unwrap_or_default();
         m.text.push_str(&format!("\n{}", w("s-notices", lang)));
-        for r in crate::notify::KINDS.chunks(2) {
+        for r in crate::notify::KINDS.chunks(1) {
             m = m.row(
                 r.iter()
                     .map(|k| {
@@ -993,13 +1052,14 @@ async fn settings(app: &Arc<App>, chat: &Chat) -> Msg {
     }
     m = m.row(vec![data(w("language", lang), "m:lang")]);
     if chat.agreed {
-        m = m.row(vec![data(w("clear", lang), "ai:clear"), data(w("ai-withdraw", lang), "ai:off")]);
+        m = m
+            .row(vec![data(w("clear", lang), "ai:clear")])
+            .row(vec![data(w("ai-withdraw", lang), "ai:off")]);
     }
-    let mut last = vec![data(w("delete", lang), "del:ask")];
     if chat.account.is_some() {
-        last.insert(0, data(w("unlink", lang), "m:stop"));
+        m = m.row(vec![data(w("unlink", lang), "m:stop")]);
     }
-    m.row(last).row(vec![data(w("menu", lang), "m:home")])
+    m.row(vec![data(w("delete", lang), "del:ask")]).row(vec![data(w("menu", lang), "m:home")])
 }
 
 // ---------------------------------------------------------------- the AI's tools here
@@ -1151,7 +1211,9 @@ async fn shown(app: &Arc<App>, chat: &Chat, x: &Value, ask: bool) -> Option<Msg>
         None => order_msg(app, lang, x, ask).await,
         Some("goods") => goods(app, lang, s("query")?, 0).await,
         Some("agents") => agents(app, lang, s("country")?, s("link")),
-        Some("request") => Msg::of(w("p-start", lang).to_string()).row(vec![request_page(app, lang, s("link"), s("country"))]),
+        Some("request") => {
+            Msg::of(w(if s("link").is_some() { "request-link" } else { "request-new" }, lang)).row(vec![request_page(app, lang, s("link"), s("country"))])
+        }
         Some("mine") => mine(app, lang, chat.account.as_deref()?).await.ok()?,
         Some("link") => ask_link(app, lang),
         Some("page") => {
@@ -1273,9 +1335,7 @@ impl Bot {
         if !chat.agreed {
             chat.body = text.to_string();
             return vec![Out::Send(
-                Msg::of(w("consent", lang))
-                    .row(vec![data(w("agree", lang), "ai:yes")])
-                    .row(vec![data(w("refuse", lang), "m:home")]),
+                Msg::of(w("consent", lang)).row(vec![data(w("refuse", lang), "m:home"), data(w("agree", lang), "ai:yes")]),
             )];
         }
         chat.ai = true;
@@ -1712,6 +1772,20 @@ mod tests {
             assert!(s == seal_chat(&a, n) && s != seal_chat(&b, n) && !s.contains(&n.to_string()));
         }
         assert_eq!(open_chat(&a, "42"), None);
+    }
+
+    #[test]
+    fn a_span_in_words() {
+        for (s, w) in [
+            (2 * 86_400, "يومان"),
+            (6 * 86_400 + 5, "6 أيام"),
+            (12 * 86_400, "12 يومًا"),
+            (3 * 3_600, "3 ساعات"),
+            (30, "دقيقة واحدة"),
+        ] {
+            assert_eq!(span("ar", s), w);
+        }
+        assert_eq!((span("zh", 47 * 3_600), span("en", 5 * 86_400)), ("47 小时".to_string(), "5 d".to_string()));
     }
 
     #[test]

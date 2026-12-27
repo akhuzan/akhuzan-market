@@ -169,7 +169,7 @@ pub fn from_snapshot(app: &App, c: &Connection, snap: &Snapshot, now: i64) -> Re
                     })
                     .optional()?;
                 // A key the agent has unlinked quotes no more (`market::quotes`).
-                let linked = account == &v.seller || crate::accounts::bound(c, account, &v.seller)?;
+                let linked = *account == v.seller || crate::accounts::bound(c, account, &v.seller)?;
                 if let Some((id, buyer, _)) = conv
                     .filter(|_| linked)
                     .filter(|(_, _, agent)| agent == account)
