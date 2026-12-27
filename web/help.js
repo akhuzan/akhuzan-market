@@ -119,7 +119,7 @@
         bps == null ? null : el('div', { class: 'hpsplit' }, el('i', { 'aria-hidden': 'true' }, el('u', { style: `width:${bps / 100}%` })), el('span', {}, `${H.toBuyer} `, el('b', {}, usdc(price * bps / 1e4))), el('span', {}, `${H.toSeller} `, el('b', {}, usdc(price - price * bps / 1e4)))),
         track ? el('div', { class: 'hptrack' }, track) : null,
         el('div', { class: 'hpof' }, el('a', { class: 'net', href: A.scan('address', o.order, o.chain), target: '_blank', rel: 'noopener', title: S.scan || S.open }, A.netName(o.chain), icon('ext', 12)), o.events.length ? el('span', { class: 'when' }, A.fmtDate(o.events[0].at)) : null,
-          foot || (mine ? el('a', { class: 'btn sm', href: mine.role === 'buyer' ? 'orders.html' : 'seller-orders.html' }, A.bu.T.seeOrder) : null))].filter(Boolean));
+          foot || (mine ? el('a', { class: 'btn sm', href: mine.role === 'buyer' ? 'orders.html' : 'seller-orders.html?k=' + o.seller }, A.bu.T.seeOrder) : null))].filter(Boolean));
     };
     paint();
     if (A.session.token) mineOf().then(async d => { const m = d && d.orders.find(x => x.order === o.order && x.chain === o.chain); if (o.hidden) await A.pv.fill([o]).catch(() => { }); if (m || o.hidden) paint(m, d); });
