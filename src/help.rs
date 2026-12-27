@@ -40,7 +40,7 @@ const SAID_MAX: usize = 6000;
 /// Room for the model's thinking and its answer.
 const MAX_TOKENS: u32 = 4000;
 /// Answers one visitor may have in a day.
-const DAILY_EACH: u32 = 40;
+const DAILY_EACH: u32 = 50;
 /// How long the model may take to begin, and to finish.
 const BEGIN: Duration = Duration::from_secs(25);
 const FINISH: Duration = Duration::from_secs(90);
