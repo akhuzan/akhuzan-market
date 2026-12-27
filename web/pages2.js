@@ -924,7 +924,7 @@
       const aiRow = aiOn ? el('a', { class: 'crow2' + (cur === 'ai' ? ' on' : ''), href: '#ai', id: 'row-ai' }, el('span', { class: 'hpic' }, icon('bot', 22)), el('div', { class: 'meta' }, el('b', {}, S.hp.ai), el('span', { dir: 'auto' }, A.help.last() || S.hp.aiS)), el('div', { class: 'side' })) : null;
       if (!acct) return listEl.replaceChildren(aiRow, el('div', { class: 'empty-s' }, el('p', {}, S.needLogin), el('button', { type: 'button', class: 'btn sm', onclick: () => A.openLogin(() => location.reload()) }, S.login)));
       listEl.replaceChildren(...[aiRow].filter(Boolean), ...(convs.length ? convs.map(c => { const p = peerProf(c.peer, c.support); return el('a', { class: 'crow2' + (c.id === cur ? ' on' : ''), href: '#c=' + c.id },
-        avatarOf(p, 'lg'), el('div', { class: 'meta' }, el('b', {}, p.nickname), el('span', { dir: 'auto' }, c.quoted ? U.quoted : c.lastText ? A.tr.plain(c.lastText) : c.itemTitle || (c.support ? S.sup.ask : c.declined ? U.declinedTag : c.agent ? G.reqT : ''))),
+        avatarOf(p, 'lg'), el('div', { class: 'meta' }, el('b', {}, p.nickname), el('span', { dir: 'auto' }, c.quoted ? (c.paid ? U.paid : U.quoted) : c.lastText ? A.tr.plain(c.lastText) : c.itemTitle || (c.support ? S.sup.ask : c.declined ? U.declinedTag : c.agent ? G.reqT : ''))),
         el('div', { class: 'side' }, el('small', {}, c.lastAt ? fmtTime(c.lastAt).slice(5) : ''), c.unread ? el('i', { class: 'unread', 'data-own': '' }, c.unread > 99 ? '99+' : c.unread) : null)); })
         : [el('div', { class: 'empty-s' }, mineAs === 'seller' ? S.noConvSeller : S.noConvBuyer)]));
     }
@@ -1003,7 +1003,7 @@
         q.delivery ? Q(A.gd.T.note, el('button', { type: 'button', class: 'linkbtn', 'data-terms': q.termsHash || '', onclick: () => sheetOf(A.gd.T.note, el('pre', { class: 'gterms' }, q.delivery)) }, A.gd.T.full)) : null,
         sh && sh.stage === 'goods' ? el('p', { class: 'hint' }, U.freightPaid + (EN ? ' ' : '') + U.freeLate) : null,
         ...A.pv.quoteBox(q, asked, mineAs),
-        why ? el('p', { class: 'hint warn' }, why) : null, q.order || q.paid ? el('div', { class: 'acts' }, el('span', { class: 'tag ok' }, icon('check', 13), q.order ? U.paid : S.stLine.pending), el('a', { class: 'btn sm', href: mineAs === 'buyer' ? 'orders.html' : 'seller-orders.html' }, U.seeOrder)) : null,
+        why ? el('p', { class: 'hint warn' }, why) : null, q.order || q.paid ? el('div', { class: 'acts' }, el('span', { class: 'tag ok' }, icon('check', 13), q.order ? U.paid : S.stLine.pending), el('a', { class: 'btn sm', href: mineAs === 'buyer' ? 'orders.html' : 'seller-orders.html?k=' + q.seller }, U.seeOrder)) : null,
         pay ? el('div', { class: 'acts' }, pay) : null, pay && !q.digital ? el('p', { class: 'digpay' }, icon('pin', 15), el('span', {}, S.addrNote)) : null, pay ? A.bu.ethNote() : null, pay ? el('p', { class: 'hint' }, el('button', { type: 'button', class: 'linkbtn', 'data-claim': '', onclick: async () => { let l = []; try { l = await A.gd.ladderOf(q); } catch (e) { } sheetOf(S.fd.t, A.gd.claimFacts(q.amount, l)); } }, S.fd.t)) : null);
     }
     let quoteWatch = null, depTimer = null;

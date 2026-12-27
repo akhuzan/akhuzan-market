@@ -3787,8 +3787,21 @@ async fn private_quotes() {
         );
         r.bearer_auth(&agent_token).send()
     };
+    let listed = || async {
+        let (_, v) = srv.get_json("/api/conversations", &buyer_token).await;
+        let c = v.as_array().unwrap().iter().find(|c| c["peer"]["address"] == agent.as_str()).unwrap().clone();
+        (c["quoted"] == true, c["paid"] == true)
+    };
+    // The mock chain's clock is behind: the quote is the newest thing said.
+    {
+        let c = rusqlite::Connection::open(srv.data().join("akhuzan-market.db")).unwrap();
+        c.busy_timeout(Duration::from_secs(10)).unwrap();
+        c.execute("UPDATE conversations SET last_at = 1", []).unwrap();
+    }
+    assert_eq!(listed().await, (true, false));
     assert_eq!(link(false).await.unwrap().status(), 200);
     assert!(seen(buyer_token.clone()).await.is_empty());
+    assert_eq!(listed().await, (false, false));
     let own = seen(agent_token.clone()).await[0].clone();
     assert!(own["unlinked"] == true && own["payLink"].is_null(), "{own}");
     assert_eq!(link(true).await.unwrap().status(), 200);
@@ -3826,6 +3839,7 @@ async fn private_quotes() {
     let (_, judge_token) = srv.sign_in(JUDGE_KEY).await;
     let order = || async { srv.get(&format!("/api/orders?order={inst}")).await.1["orders"][0].clone() };
     wait("the delivery", || async { order().await["status"] == "delivered" }).await;
+    assert_eq!(listed().await, (true, true), "paid, no longer a quote to answer");
     assert_eq!(srv.get_as("/api/judge", &judge_token).await, (200, json!({"orders": []})));
     event(&a, &inst, "Disputed()", &[], 114);
     set_latest(&a, 118);

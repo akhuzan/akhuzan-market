@@ -758,7 +758,7 @@ JSON 进出。出错：HTTP 状态码加 `{"error":{"code":"E_…","message":"�
 | `DELETE /api/me` | 是 | 删除账号：资料、头像与全部会话令牌即刻删除；已发出的咨询消息保留给对方（对方看到的是地址）。`{ok:true}` |
 | `GET /api/accounts/<地址>` | | 公开资料 `{address, nickname, bio, city, avatar}`；没有账号时 404 |
 | `POST /api/images`（JPEG 字节） | 是 | `{sha256, w, h, bytes, url, variants:{"480":…, "960":…}}`；已有同样字节时照旧交回 |
-| `GET /api/conversations` | 是 | `[{id, item, itemTitle, itemImage, peer:{address,nickname,avatar}, role:"buyer"|"seller", lastAt, lastText, quoted, declined, unread}]`，按 `lastAt` 倒序。最后一条消息之后链上有了报价的，`quoted` 为真、`lastAt` 是报价上链的时刻，此前的「不接」不再算数。`peer` 是店铺时给店铺资料；是买家时 `nickname` 给买家昵称、`avatar` 为 `null` |
+| `GET /api/conversations` | 是 | `[{id, item, itemTitle, itemImage, peer:{address,nickname,avatar}, role:"buyer"|"seller", lastAt, lastText, quoted, paid, declined, unread}]`，按 `lastAt` 倒序。最后一条消息之后链上有了报价的，`paid` 为真时那份报价已付款、已开案，`quoted` 为真、`lastAt` 是报价上链的时刻，此前的「不接」不再算数。`peer` 是店铺时给店铺资料；是买家时 `nickname` 给买家昵称、`avatar` 为 `null` |
 | `POST /api/conversations` `{item}` | 是 | 就该商品向店铺账号开会话（已有则交回原来的）`{id}`；店铺没有账号、或账号没绑定这个卖家地址时 `E_FORM`，自己的店铺 `E_FORBIDDEN` |
 | `GET /api/conversations/<id>?after=<消息号>` | 是 | `{id, item, peer, role, messages:[{id, from, text, at}]}`；读即记为已读 |
 | `POST /api/conversations/<id>/messages` `{text}` | 是 | `{id, at}` |

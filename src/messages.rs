@@ -661,7 +661,10 @@ async fn list(State(app): State<Arc<App>>, Actor(auth): Actor) -> ApiResult<Json
     if let Some(s) = live.as_ref().map(|l| &l.snap).or(snap.as_deref()) {
         for v in &s.postings {
             if let (Some(n), Some(a)) = (&v.quote, &v.account) {
-                let taken = s.orders.iter().any(|o| o.chain == v.chain && o.terms_hash == v.terms_hash);
+                let taken = s
+                    .orders
+                    .iter()
+                    .any(|o| o.chain == v.chain && o.terms_hash == v.terms_hash && o.outcome != Some("refunded"));
                 answered.entry((n.clone(), a.clone())).or_default().push((v.time, v.seller.clone(), taken));
             }
         }
@@ -699,7 +702,7 @@ async fn list(State(app): State<Arc<App>>, Actor(auth): Actor) -> ApiResult<Json
                     r.get::<_, i64>(11)?,
                 ))
             })?;
-            let mut quoted_at: std::collections::HashMap<i64, i64> = std::collections::HashMap::new();
+            let mut quoted_at: std::collections::HashMap<i64, (i64, bool)> = std::collections::HashMap::new();
             for r in c
                 .prepare("SELECT number, conversation, agent FROM requests WHERE buyer = ?1 OR agent = ?1")?
                 .query_map([&me], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, String>(2)?)))?
@@ -709,15 +712,15 @@ async fn list(State(app): State<Arc<App>>, Actor(auth): Actor) -> ApiResult<Json
                     // A key the agent has unlinked quotes no more (`market::quotes`).
                     if *taken || *key == agent || crate::accounts::bound(c, &agent, key)? {
                         let slot = quoted_at.entry(conv).or_default();
-                        *slot = (*slot).max(*at);
+                        *slot = (*slot).max((*at, *taken));
                     }
                 }
             }
             let mut out = Vec::new();
             for row in rows {
                 let (conv, last_at, title, image, last, unread) = row?;
-                let quoted = quoted_at.get(&conv.id).copied().filter(|at| *at >= last_at);
-                let last_at = quoted.unwrap_or(last_at);
+                let quoted = quoted_at.get(&conv.id).copied().filter(|q| q.0 >= last_at);
+                let last_at = quoted.map(|q| q.0).unwrap_or(last_at);
                 let mut declined = false;
                 // Whose turn it is: the other side spoke last.
                 let waiting = last.as_ref().is_some_and(|l| l.0 != me);
@@ -741,6 +744,7 @@ async fn list(State(app): State<Arc<App>>, Actor(auth): Actor) -> ApiResult<Json
                     "support": conv.support(),
                     "declined": declined && quoted.is_none(),
                     "quoted": quoted.is_some(),
+                    "paid": quoted.is_some_and(|q| q.1),
                     "itemTitle": title,
                     "itemImage": image.map(|s| App::img_url(&format!("{s}-480.webp"))),
                     "peer": peer_json(c, conv.peer(&me), conv.role(&me) == "seller")?,
