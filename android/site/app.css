@@ -209,7 +209,7 @@ html.app{--hh:54px;--sat:0px;--sab:0px;--pad:20px;--r:16px;--r-card:18px;scroll-
 /* 一行会话：按下去是一块圆角的底，左右与屏边、与头像都留够 */
 .app .clist{padding:0;display:grid;gap:4px;align-content:start}.app .crow2{min-height:78px;padding:13px 16px;gap:14px;border-radius:18px}
 .app .crow2:active,.app .crow2.going{background:var(--bg2);opacity:1!important}
-.app .crow2 .av.lg{width:50px;height:50px}
+.app .crow2 :is(.av.lg,.hpic){width:50px;height:50px}
 .app .crow2 b{font-size:16.5px}.app .crow2 .meta span{font-size:14.5px}
 
 /* ---------- 收拾 ---------- */
@@ -246,6 +246,8 @@ html.app main.wrap>*,html.app.ready main.wrap>:not(.buybar){animation:none}
 .app .promo{display:flex;flex-direction:column}.app .promo>.fees{display:contents}.app .promo .lede{order:0;margin:0 0 20px}.app .promo #rf-card{order:1;margin:0 0 28px}.app .promo .fees>:not(.lede){order:2}
 
 .app .row .k{flex:1 1 auto;min-width:0}.app .row .v{flex:0 1 auto}.app .row:has(input.sm,.inp) .v{flex:0 0 auto}
+/* 状态写成一个词的，不从词中间断开 */
+.app .row:has(#nt-app) .v{overflow-wrap:normal;min-width:min-content}
 /* 六步的进度条在这几种文字里写不下六个名字：只写走到的这一步，别的看图标 */
 .app:is(:lang(en),:lang(es),:lang(fr),:lang(id),:lang(ar)) .btrack ol:has(li:nth-child(5)) li:not(.cur):not(.bad) :is(b,small){visibility:hidden;width:0;white-space:nowrap}
 .app .btrack ol:has(li:nth-child(5)) li:is(.cur,.bad) :is(b,small){white-space:nowrap}
@@ -308,7 +310,7 @@ html.app main.wrap>*,html.app.ready main.wrap>:not(.buybar){animation:none}
 .app .cfee{flex-wrap:wrap}
 
 /* ---------- 客服：不放悬在页面上的圆键，从「联系客服」点开，对话占满一屏 ---------- */
-.app .hpkey{display:none}
+.app :is(.hpkey,#hp-wide){display:none}
 .app .hppanel{inset:0;width:auto;height:auto;padding:var(--sat) 0 var(--sab);border:0;border-radius:0;box-shadow:none;background:var(--bg);z-index:60}
 .app .hppanel>header{min-height:54px;padding-inline:8px}
 .app .hppanel>header b{font-size:17px}
@@ -332,9 +334,3 @@ html.app main.wrap>*,html.app.ready main.wrap>:not(.buybar){animation:none}
 .app .rawdoc .rawtext{max-height:none}
 .app .jd>header{flex-wrap:wrap;gap:4px 12px}
 .app .jd>header .what{order:-1;flex:1 0 100%}
-/* 字长的语言在窄屏上：两枚键换行，左边的名称可折行 */
-.app .quote .q .pvacts{flex-wrap:wrap;justify-content:flex-end;gap:2px 14px}
-.app #support .row .k{flex:1;min-width:0;white-space:normal}
-.app #support .row .v{flex:0 1 auto}
-/* 「我的」上面那一格只留收藏、足迹、关注：消息在底栏，联系客服在下面的列表里 */
-.app .mine3>:is([href="messages.html"],[href="support.html"]){display:none}

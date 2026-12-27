@@ -7,7 +7,7 @@
   const watch = (n, f) => { let on = false; const run = () => { if (on) return; on = true; requestAnimationFrame(() => { on = false; f(); }); }; new MutationObserver(run).observe(n, { childList: true, subtree: true }); run(); };
 
   /* ---------- 标题栏：页签页左边是大标题，点进来的页左边是返回 ---------- */
-  const bar = $('#abar'), title = el('b', { class: 'at' }), acts = el('div', { class: 'aacts' }), conv = PAGE === 'messages' && /c=\d+/.test(location.hash);
+  const bar = $('#abar'), title = el('b', { class: 'at' }), acts = el('div', { class: 'aacts' }), conv = PAGE === 'messages' && /^#(ai$|c=\d+)/.test(location.hash);
   const headKey = (ic, label, f, id) => el('button', { type: 'button', class: 'akey', 'aria-label': label, title: label, id, onclick: f }, icon(ic, 22));
   const back = el('button', { type: 'button', class: 'akey aback', 'aria-label': T.back, onclick: () => N.back() }, icon('left', 24));
   bar.append(...(tab ? [] : [back]), title, acts);
@@ -164,7 +164,7 @@
     document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('.clist a.crow2'); if (a && !conv) { e.preventDefault(); e.stopPropagation(); N.open(abs(a.getAttribute('href'))); } }, true);
     if (conv) {
       const tell = () => { N.changed(); }; let first = true; watch(main, () => { if (first && $('.log')) { first = false; tell(); } });
-      watch(main, () => { const h = $('.chead'); if (!h || h.dataset.m) return; h.dataset.m = '1'; const more = [...h.querySelectorAll(':scope > :not(.back):not(.av):not(b)')]; acts.replaceChildren(...more); });
+      watch(main, () => { const h = $('.chead'); if (!h || h.dataset.m) return; h.dataset.m = '1'; const more = [...h.querySelectorAll(':scope > :not(.back):not(.av):not(.hpic):not(b)')]; acts.replaceChildren(...more); });
     }
   }
 

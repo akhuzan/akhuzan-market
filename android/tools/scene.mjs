@@ -4,9 +4,18 @@ import { createRequire } from 'node:module'; import { createServer } from 'node:
 createRequire(import.meta.url)('../../web/keys.js'); const K = globalThis.AMKeys; K._use(secp);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 export async function scene() {
-  /* AI 的替身：不管问什么，分几段答同一句 */
-  const model = createServer((q, r) => { q.resume(); q.on('end', async () => { const ev = o => r.write('data: ' + JSON.stringify(o) + '\n\n'); r.writeHead(200, { 'content-type': 'text/event-stream' }); ev({ type: 'message_start', message: { usage: { input_tokens: 9 } } });
-    for (const t of ['在商品页或报价上点付款键，', '核对条款后付款。']) { await sleep(200); ev({ type: 'content_block_delta', delta: { type: 'text_delta', text: t } }); } ev({ type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 5 } }); ev({ type: 'message_stop' }); r.end(); }); }).listen(0, '127.0.0.1');
+  /* AI 的替身：问句里有 0x 的就去查订单，查到了出卡片；别的分几段答同一句 */
+  const model = createServer((q, r) => { let b = ''; q.on('data', d => { b += d; }); q.on('end', async () => {
+    const v = JSON.parse(b), last = v.messages.at(-1).content, said = String(v.messages.filter(m => m.role === 'user' && typeof m.content === 'string').at(-1).content), ev = o => r.write('data: ' + JSON.stringify(o) + '\n\n');
+    const end = why => { ev({ type: 'message_delta', delta: { stop_reason: why }, usage: { output_tokens: 5 } }); ev({ type: 'message_stop' }); r.end(); };
+    const use = (name, input) => { ev({ type: 'content_block_start', content_block: { type: 'tool_use', id: 't1', name, input: {} } }); ev({ type: 'content_block_delta', delta: { type: 'input_json_delta', partial_json: JSON.stringify(input) } }); ev({ type: 'content_block_stop' }); end('tool_use'); };
+    r.writeHead(200, { 'content-type': 'text/event-stream' }); ev({ type: 'message_start', message: { usage: { input_tokens: 9 } } });
+    const n = /0x[0-9a-f]+/.exec(said); let found = null; if (Array.isArray(last)) try { found = JSON.parse(last[0].content.split('\n')[0]); } catch (e) { }
+    if (n && !Array.isArray(last)) return use('find_orders', { number: n[0] });
+    if (found && found.orders && found.orders.length && !found.card) return use('show_orders', { orders: found.orders.slice(0, 3).map(o => o.order), ask: found.orders.length > 1 });
+    const say = said.startsWith('是这张') ? ['这张订单', '已开案。'] : n ? ['是下面', '哪一张？'] : ['在商品页或报价上点付款键，', '核对条款后付款。'];
+    ev({ type: 'content_block_start', content_block: { type: 'text', text: '' } }); for (const t of say) { await sleep(200); ev({ type: 'content_block_delta', delta: { type: 'text_delta', text: t } }); } ev({ type: 'content_block_stop' }); end('end_turn');
+  }); }).listen(0, '127.0.0.1');
   await new Promise(r => model.on('listening', r)); const desk = await K.generate(), judge = await K.generate();
   const extra = `[mail]\nsmtp = "smtp://127.0.0.1:9"\nuser = "u"\npassword = "p"\nfrom = "noreply@example.org"\n[support]\naccount = "${desk.address}"\nemail = "support@example.org"\n[judge]\naccount = "${judge.address}"\n[ai]\nkey = "test"\napi = "http://127.0.0.1:${model.address().port}"\n`;
   /* demo() 之后叫它：who 里添上 desk 与 judge 两个登录 */

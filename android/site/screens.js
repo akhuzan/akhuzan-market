@@ -4,10 +4,10 @@
   const X = window.AMX, A = window.AM, { N, T, abs, tab } = X, P = X.post, { $, $$, el, icon, S, store, toast, sheetOf, LANG, PAGE, ZONE } = A, main = $('main');
   const row = (k, v, href, f, ic) => el(href ? 'a' : 'button', Object.assign({ class: 'mrow' }, href ? { href } : { type: 'button', onclick: f }), ic ? icon(ic, 22) : null, el('span', { class: 'k' }, k), v ? el('span', { class: 'v' }, v) : null, icon('right', 16));
 
-  const more = () => el('div', { class: 'mlist' }, row(S.sup.t, null, 'support.html', null, 'help'), row(T.about.t, null, 'about.html', null, 'shield'));
+  const more = sup => el('div', { class: 'mlist' }, sup ? row(S.sup.t, null, 'support.html', null, 'help') : null, row(T.about.t, null, 'about.html', null, 'shield'));
 
   if (PAGE === 'me' && tab) { $('#me').after(more()); }
-  if (PAGE === 'sshop') { $('#sshop').after(more()); }
+  if (PAGE === 'sshop') { $('#sshop').after(more(true)); }
   /* 标题右边放得下的动作搬上去：上架、接单开关 */
   P.watch(main, () => { const h = $('.pagehead.flat', main); if (!h) return; const k = [...h.children].filter(n => n.tagName !== 'H1'); if (k.length) P.acts.replaceChildren(...k); h.classList.add('bare'); });
 

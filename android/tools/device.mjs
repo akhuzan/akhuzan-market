@@ -104,7 +104,7 @@ try {
 
   await session('buyer', 'index.html');
   console.log('· 消息：点一行滑进会话，键盘出来时输入框贴着键盘');
-  at(540, 2280); await until('消息', () => vis('messages.html')); await sleep(600); await tap('.crow2', 'messages.html'); await until('会话', () => vis('messages.html#c=')); await sleep(1200); shot('u1');
+  at(540, 2280); await until('消息', () => vis('messages.html')); await sleep(600); await tap('.crow2[href^="#c="]', 'messages.html'); await until('会话', () => vis('messages.html#c=')); await sleep(1200); shot('u1');
   await tap('.composer .ta', '#c='); await sleep(1500); shot('u2');
   adb('shell', 'input', 'text', 'hello'); await sleep(400); await tap('.composer .btn', '#c='); await until('发出', () => ev('#c=', `document.querySelector('.log').innerText.includes('hello')`));
   ok(true, '发出一条'); key(4); await sleep(500); if (await vis('#c=')) { key(4); await sleep(600); }
@@ -131,15 +131,21 @@ try {
   await tap('.acts .btn.primary', 'paid.html'); await until('回到订单', async () => await vis('orders.html') && !(await vis('paid.html'))); ok(true, '看完回到订单页签，结果页不留在后面');
   console.log('· 隐私报价：先核对摘要，再去 Eravon 付款');
   at(540, 2280); await until('消息', () => vis('messages.html')); await sleep(600); const cv = await ev('messages.html', `[...document.querySelectorAll('.clist .crow2')].find(a => a.textContent.includes('木棉')).getAttribute('href')`); await tap(`.crow2[href="${cv}"]`, 'messages.html');
-  await until('隐私报价', () => ev('#c=', `!!document.querySelector('[data-check]')`)); await tap('[data-check]', '#c='); await until('核对窗', () => ev('#c=', `document.querySelectorAll('.pvcheck .pvsum').length === 2`)); await sleep(500); shot('v1');
+  await until('隐私报价', () => ev('#c=', `!!document.querySelector('[data-check]')`)); await tap('[data-check]', '#c='); await until('核对窗', () => ev('#c=', `document.querySelectorAll('.pvcheck .pvsum').length === 1 && !!document.querySelector('.pvcheck .pvnotebox p').textContent.trim()`)); await sleep(500); shot('v1');
   adb('logcat', '-c'); await tap('.mask.on .sheet a[href^="eravon:"]', '#c='); await sleep(1200); ok(topApp().includes('kaptonia.eravon') && (await linkOf('')).startsWith('eravon://'), '核对之后付款链接交给 Eravon'); key(4); await sleep(900);
   ok(await ev('#c=', `!!document.querySelector('.mask.on .pvcheck')`), '回来核对窗还在，两边可以对着看'); key(4); await sleep(600); ok(!(await ev('#c=', `!!document.querySelector('.mask.on')`)), '返回键收起核对窗'); key(4); await sleep(700);
 
   console.log('· 联系客服：问 AI、转给客服，返回键先收对话');
-  at(972, 2280); await until('我的', () => vis('me.html')); await sleep(600); await tap('.mlist a[href="support.html"]', 'me.html'); await until('客服', () => ev('support.html', `!!document.querySelector('#sup-ai') && !!document.querySelector('.hppanel')`)); await tap('#sup-ai', 'support.html'); await sleep(500);
+  at(972, 2280); await until('我的', () => vis('me.html')); await sleep(600); await tap('.setlist a[href="support.html"]', 'me.html'); await until('客服', () => ev('support.html', `!!document.querySelector('#sup-ai') && !!document.querySelector('.hppanel')`)); await tap('#sup-ai', 'support.html'); await sleep(500);
   await tap('.hpeg .chip', 'support.html'); await until('AI 答了', () => ev('support.html', `document.querySelector('.hppanel .log').innerText.includes('核对条款后付款')`)); await sleep(500); shot('v2'); ok(true, '回答边写边显示'); 
   await tap('#hp-over', 'support.html'); await until('转给客服', () => ev('support.html', `document.querySelector('.hppanel .ta').value.includes('AI')`)); await sleep(900); await tap('.hppanel .composer .btn', 'support.html'); await until('发给了客服', () => ev('support.html', `[...document.querySelectorAll('.hppanel .msg.mine')].some(m => m.innerText.includes('我与 AI 的对话')) && !document.querySelector('.hppanel .ta').value`)); await sleep(400); shot('v3'); ok(true, '对话转给了客服');
   key(4); await sleep(600); if (await ev('support.html', `!!document.querySelector('.hppanel.on')`)) { key(4); await sleep(600); } ok(await vis('support.html') && !(await ev('support.html', `!!document.querySelector('.hppanel.on')`)), '返回键收起对话，还在这一页'); key(4); await sleep(700); ok(!(await vis('support.html')), '再按一次回到「我的」');
+  console.log('· 消息里的问 AI：接着刚才的对话，查订单出卡片');
+  const A = 'messages.html#ai', cards = n => `document.querySelectorAll('.cpane .hpord').length === ${n}`;
+  at(540, 2280); await until('消息', () => vis('messages.html')); await sleep(600); await tap('#row-ai', 'messages.html'); await until('问 AI', () => ev(A, `document.documentElement.classList.contains('conv') && document.querySelector('.cpane .log').innerText.includes('核对条款后付款')`)); await sleep(500); ok(await vis(A), '另开一屏，刚才的对话还在');
+  await ev(A, `(() => { const t = document.querySelector('.cpane .ta'); t.value = '0x' + 'b2'.repeat(20); t.dispatchEvent(new Event('input', { bubbles: true })); return 1; })()`); await tap('.cpane .composer .btn', A); await until('三张卡', () => ev(A, cards(3) + ` && !!document.querySelector('.hpords .btn.primary:not(:disabled)')`)); await sleep(900); shot('v4'); ok(true, '按地址查到订单，出了卡片');
+  await ev(A, `document.querySelector('.hpords').lastElementChild.scrollIntoView({ block: 'center' }), 1`); await sleep(400); await tap('.hpords .hpord:nth-child(3) .btn.primary', A); await until('答的那一张', () => ev(A, cards(4) + ` && !document.querySelector('.cpane .composer .btn').disabled`)); await sleep(1200); shot('v5'); ok(true, '选了「是这张」，只剩这一张');
+  await tap('#hp-over', A); await until('转到客服会话', () => ev('messages.html#c=', `(document.querySelector('.cpane .composer textarea') || {}).value?.includes('我与 AI 的对话')`)); await sleep(500); shot('v6'); ok(true, '转给客服：对话放进客服会话的输入框'); key(4); await sleep(700); if (!(await top()).url.endsWith('messages.html')) key(4); await sleep(800); ok((await top()).url.endsWith('messages.html'), '返回键先收键盘，再回到消息列表');
   at(756, 2280); await until('订单', () => vis('orders.html')); await sleep(500);
 
   console.log('· 没装 Eravon');
