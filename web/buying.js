@@ -348,7 +348,10 @@
     if (!o.pay) steps.push({ step: 'bought', at: at('paid') || null }); /* 还没付齐的，第一格不亮；链上读不出付款那一刻的，不写时间 */
     if (open) steps.push({ step: 'opened', at: open });
     if (digital) { if (at('delivered')) steps.push({ step: 'handed', at: at('delivered') }); }
-    else said.forEach(s => steps.push(s));
+    /* 卖家没在本站填发货、但已在 Eravon 中声明交付的，至少已经发货 */
+    else { said.forEach(s => steps.push(s)); if (!said.length && at('delivered')) steps.push({ step: 'shipped', at: at('delivered') }); }
+    /* 退款、裁决等结束的单，没有发货记录就不画进度：上面的状态已经写明结果 */
+    if (o.status === 'closed' && o.outcome !== 'released' && !said.length) return null;
     if (o.status === 'closed' && o.outcome === 'released') steps.push({ step: 'done', at: at('confirmed') || at('closed') });
     return drawTrack(digital ? ['bought', 'opened', 'handed', 'done'] : ['bought', 'opened', 'shipped', 'received', 'done'], steps, '', T.bySeller);
   }

@@ -27,7 +27,7 @@ let code = 1;
 try {
   const A = await tab(), B = await tab(), C = await tab(), J_ = await tab();
   const agent = await A.signUp({ nickname: '木棉代购' }); const buyer = await B.signUp({ buyerNickname: '旅人' });
-  await A.api('PUT', '/me/sellers/' + SELLER);
+  if (PART !== '1') await A.api('PUT', '/me/sellers/' + SELLER);
   const key = (await A.api('PUT', '/me/agent', { platforms: ['jd', 'taobao'], rule: '标价的 8%', proofs: ['waybill'] })).body.agent.key; env.cli('agent', 'pass', key);
   await A.until('进名单', `fetch('/data/agents.json', { cache: 'no-store' }).then(r => r.json()).then(j => j.agents.length === 1)`);
   const judging = async () => { await J_.go('/'); await J_.ev(`(async () => { const j = (p, b) => fetch('/api' + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }).then(r => r.json()), ch = await j('/auth/challenge', { address: '${who.address}' }), r = await j('/auth/login', { address: '${who.address}', nonce: ch.nonce, signature: await AMKeys.signPersonal('${who.priv}', ch.message) }); localStorage.setItem('am.session', JSON.stringify(r.token)); })()`); await J_.go('/judge.html', `!!document.querySelector('.jdlist')`); };
@@ -60,7 +60,9 @@ try {
   ok(p.goodsPrivate === true && p.deliveryNote.startsWith('【隐私条款】') && p.deliveryNote.includes('原件由圣山市场保存'), '商品说明不公开，交付说明是隐私条款');
   ok(!/耳机|jd\.com|周末|152|1000/.test(p.deliveryNote + J(p.ladder)), '会上链的文字里没有商品');
   ok(p.description.includes('【约定条款】') && p.description.includes('周末不发货') && p.description.indexOf('【约定条款】') < p.description.indexOf('```akhuzan.market/1'), '条款与补充说明在商品说明里');
-  const q = env.chain.publish(p); ok(q.goodsSha === sha(whole), '原样导入，哈希就是网页算的这一个'); await A.has('.pubwatch', '核对无误', 20); await both(A, 'p4-watch');
+  const q = env.chain.publish(p); ok(q.goodsSha === sha(whole), '原样导入，哈希就是网页算的这一个'); await A.has('.pubwatch', '核对无误', 20);
+  await A.has('.pubwatch', '卖家地址未绑定到你的账号'); ok(!(await A.text('.pubwatch')).includes('买家可在会话里付款'), '地址没绑定时，不说买家可以付款'); await A.shot('p4-unlinked'); await A.click('.pubwatch a[href*="seller.html?k="]'); await A.until('地址已填好', `(document.querySelector('.bindform input') || {}).value === ${J(SELLER)}`); await A.shot('p4-bind');
+  await A.click('.bindform .btn.primary'); await A.until('绑好了', `!document.querySelector('.bindform')`); await A.go('/seller-messages.html#c=' + conv); await both(A, 'p4-watch');
 
   step('买家：浏览器重算哈希，一致才给付款键；下载的原件同一个哈希');
   await B.go('/messages.html#c=' + conv, `!!document.querySelector('.quote .pvsum code')`); await B.has('.quote', '降噪耳机 黑色 256GB'); await B.has('.quote', '商品说明摘要');
@@ -79,7 +81,7 @@ try {
   await C.ev(`localStorage.setItem('am.buyers', ${J(J([BUYER]))})`); await C.go('/orders.html', `!!document.querySelector('.ocard')`); await C.has('.ocard', '隐私订单'); ok(!(await C.text('.ocard')).includes('耳机'), '订单页只写隐私订单'); await C.shot('p7-stranger');
 
   step('买家的订单页写着商品；申请退款后给出原件、步骤与截止时间');
-  env.chain.deliver(at); await B.ev(`localStorage.setItem('am.buyers', ${J(J([BUYER]))})`); await B.go('/orders.html', `!!document.querySelector('[data-claim]')`); await B.has('.ocard', '降噪耳机 黑色 256GB');
+  env.chain.deliver(at); await B.ev(`localStorage.setItem('am.buyers', ${J(J([BUYER]))})`); await B.go('/orders.html', `!!document.querySelector('[data-claim]')`); await B.has('.ocard', '降噪耳机 黑色 256GB'); await C.go('/orders.html', `!!document.querySelector('.otrack .cur')`); await C.has('.otrack .cur', '已发货', 20);
   await judging(); await J_.has('#judge', '没有争议中的隐私订单'); await B.click('.ocard footer [aria-expanded]'); await B.has('.pvdetail', q.goodsSha); await B.has('.pvdetail', '下载原件'); await both(B, 'p8-detail');
   env.chain.dispute(at); await B.has('.ocard', '争议中', 20); await both(B, 'p9-dispute');
   await A.go('/seller-orders.html', `!!document.querySelector('.sorders')`); await A.has('.sorders', '降噪耳机', 20); await both(A, 'p10-seller');
@@ -92,8 +94,9 @@ try {
   await C.go('/judge.html', `!!document.querySelector('#judge .empty')`); await C.has('#judge', '请登录判官账号');
 
   step('裁决：公开的判决记录不写商品');
-  env.chain.rule(at, 1); env.chain.close(at, Number(q.amount)); await C.until('判决记录', `fetch('/data/rulings.json', { cache: 'no-store' }).then(r => r.json()).then(j => j.rulings.length === 1)`, 20);
-  await C.go('/rulings.html', `!!document.querySelector('.rul')`); await C.has('.rul', '隐私订单'); await C.shot('p12-rulings');
+  env.chain.rule(at, 1); env.chain.close(at, Number(q.amount), 3); await C.until('判决记录', `fetch('/data/rulings.json', { cache: 'no-store' }).then(r => r.json()).then(j => j.rulings.length === 1)`, 20);
+  await C.go('/rulings.html', `!!document.querySelector('.rul')`); await C.has('.rul', '隐私订单'); await C.has('.rul', '裁决记录编号'); await C.shot('p12-rulings');
+  await C.go('/orders.html', `!!document.querySelector('.ocard')`); await C.has('.ocard', '裁决'); await C.shot('p12-order'); await C.until('已裁决的单不留着停在半路的进度', `!document.querySelector('.otrack')`);
   await J_.has('#judge', '没有争议中的隐私订单', 20); await J_.press('#judge .seg button', '已结案'); await J_.has('.jd', '降噪耳机');
 
   step('手机宽度与六种语言');
@@ -125,7 +128,9 @@ try {
   await C.until('上架', `fetch('/data/items/${id}.json', { cache: 'no-store' }).then(r => r.ok)`, 20); await C.go('/item.html?id=' + id, `!!document.querySelector('[data-digest]')`);
   ok(!(await C.ev(`document.querySelector('[data-digest]').checked`)), '没有设置默认的，不勾'); await C.click('[data-digest]'); await both(C, 'p16-item');
   await B.go('/item.html?id=' + id, `!!document.querySelector('[data-digest]')`); ok(await B.ev(`document.querySelector('[data-digest]').checked`), '开了默认勾选的，已勾上');
-  const cupAt = env.chain.open(cup); env.chain.deliver(cupAt); await sleep(4500); env.chain.dispute(cupAt); await C.go('/orders.html', `[...document.querySelectorAll('.ocard')].some(o => o.innerText.includes('白瓷杯'))`);
+  const cupAt = env.chain.open(cup); env.chain.deliver(cupAt); await sleep(4500);
+  await B.ev(`localStorage.setItem('am.buyers', ${J(J([BUYER]))})`); await B.go('/orders.html', `[...document.querySelectorAll('.ocard')].some(o => o.innerText.includes('白瓷杯') && o.innerText.includes('请先验证这张订单的买家地址'))`); ok(true, '申请退款之前就写明要求送到没有'); await both(B, 'p17-early');
+  env.chain.dispute(cupAt); await C.go('/orders.html', `[...document.querySelectorAll('.ocard')].some(o => o.innerText.includes('白瓷杯'))`);
   await C.until('没登录的', `[...document.querySelectorAll('.ocard')].some(o => o.innerText.includes('白瓷杯') && o.innerText.includes('登录后可以提出要求'))`, 20); await both(C, 'p17-signin');
   await judging(); await J_.until('判官看到这张', `!!document.querySelector('[data-order="${cupAt}"]')`, 20); await J_.has(`[data-order="${cupAt}"]`, '目前没有要求');
   await B.ev(`localStorage.setItem('am.buyers', ${J(J([BUYER]))})`); const cupCard = s => `[...document.querySelectorAll('.ocard')].some(o => o.innerText.includes('白瓷杯') && o.innerText.includes('${s}'))`;

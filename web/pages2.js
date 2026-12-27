@@ -235,9 +235,9 @@
       el(it ? 'a' : 'div', { class: 'oitem', href: it ? 'item.html?id=' + it.id : null }, o.image ? el('img', { src: imgSha(o.image, 480), alt: '' }) : el('span', { class: 'noimg' }, icon(o.ship && o.ship.stage === 'freight' ? 'plane' : 'box', 24)),
         el('div', { class: 'ot' }, el('b', {}, L(o, 'title') || short(o.order)), el('span', { class: 'faint' }, [netName(o.chain), o.stages > 1 ? S.stageOf(o.stage, o.stages) : null].filter(Boolean).join(' · '))),
         el('div', { class: 'price' }, el('b', {}, num(o.price)), el('small', {}, 'USDC'))),
-      o.ended ? null : bought ? (t => t && el('div', { class: 'otrack' }, t))(A.bu.track(bought.o, bought.d)) : o.stages > 1 || (o.source && o.quote) ? null : el('div', { class: 'otrack' }, A.bu.ownTrack(o.pay ? Object.assign({}, o, { events: [] }) : o, digital, more && more.o),
-        !more && (o.steps || []).some(s => s.step === 'shipped') ? el('p', { class: 'hint prove' }, A.bu.T.proveHint, ' ', el('a', { class: 'linkbtn', href: 'me.html#security' }, A.bu.T.proveGo)) : null),
-      o.status === 'disputed' ? A.pv.askBox(o) : null,
+      o.ended ? null : bought ? (t => t && el('div', { class: 'otrack' }, t))(A.bu.track(bought.o, bought.d)) : o.stages > 1 || (o.source && o.quote) ? null : (t => t && el('div', { class: 'otrack' }, t,
+        !more && (o.steps || []).some(s => s.step === 'shipped') ? el('p', { class: 'hint prove' }, A.bu.T.proveHint, ' ', el('a', { class: 'linkbtn', href: 'me.html#security' }, A.bu.T.proveGo)) : null))(A.bu.ownTrack(o.pay ? Object.assign({}, o, { events: [] }) : o, digital, more && more.o)),
+      A.pv.askBox(o),
       digital && (o.status === 'pending' || o.status === 'opened') ? el('p', { class: 'oaddr' }, icon('chat', 14), el('span', {}, S.digNote)) : null,
       physical && (o.status === 'pending' || o.status === 'opened') ? el('p', { class: 'oaddr' }, icon('pin', 14), el('span', {}, S.addrNote)) : null,
       next && next.openWindow && !A.locked() ? el('p', { class: 'oaddr' }, icon('clock', 14), el('span', {}, (next.again ? S.nextBackN(next.stage) : S.phaseN(next.stage)) + S.sep + S.phaseOpen(A.durUp(next.openWindow)))) : null,
@@ -1236,6 +1236,8 @@
       const isOn = res === 'pass' && p.onSale;
       const list = invalid || res === 'reject' ? line('wait', W.list)
         : !p.onSale ? line('bad', S.offSale)
+        : res === 'quote' && p.unlinked ? line('bad', A.pv.T.unlinked, el('a', { class: 'linkbtn', href: 'seller.html?k=' + p.seller }, A.pv.T.link))
+        : res === 'quote' && p.hidden && bad.length ? null
         : res === 'quote' ? line('ok', S.ag.quoteReady, rec.conv ? el('a', { class: 'linkbtn', href: 'seller-messages.html#c=' + rec.conv }, S.ag.backConv) : null)
         : isOn && listed.has(key(p)) ? line('ok', W.listed, el('a', { class: 'linkbtn', href: 'item.html?id=' + p.item }, W.view))
         : isOn ? line('run', p.settling ? W.listSoon : W.listing)
@@ -1297,9 +1299,10 @@
   }
   function bindForm(onBound, opts = {}) {
     const inp = el('input', { class: 'inp mono', placeholder: S.sellerPh, spellcheck: 'false', autocomplete: 'off', 'aria-label': S.sellerAddr });
+    if (opts.value) inp.value = opts.value;
     /* 用 Eravon 卖家身份登录的，地址已经知道 */
     const es = store.get('eseller', null), acc = A.session.account;
-    if (es && acc && es.account === acc.address && !(acc.sellers || []).includes(es.address)) inp.value = es.address;
+    if (!opts.value && es && acc && es.account === acc.address && !(acc.sellers || []).includes(es.address)) inp.value = es.address;
     const bad = errBox(S.addrErr);
     const go = el('button', { type: 'button', class: 'btn primary', onclick: async () => {
       const v = inp.value.trim().toLowerCase(); bad.classList.remove('on');
@@ -1357,7 +1360,10 @@
     if (!acct) return sellerLogin(box, title);
     const mine = () => (A.session.account && A.session.account.sellers) || [];
     const pickOf = k => mine().includes(k) ? k : null;
-    let addr = pickOf((qs.get('k') || '').toLowerCase()) || pickOf(store.get('sellerKey', '')) || mine()[0] || '', listings = null, orders = null, err = false, adding = false;
+    let addr = pickOf((qs.get('k') || '').toLowerCase()) || pickOf(store.get('sellerKey', '')) || mine()[0] || '', listings = null, orders = null, err = false;
+    /* 从报价来的，带着还没绑定的那个地址：直接填好，只差点「绑定」 */
+    const asked = (qs.get('k') || '').toLowerCase(), due = isAddr(asked) && !mine().includes(asked) ? asked : '';
+    let adding = !!due;
     const reason = r => (r.codes || []).map(c => /^R\d+$/.test(c) ? S.rcR(c) : S.rc[c] || c).join('；') + (r.note ? (r.codes && r.codes.length ? ' · ' : '') + r.note : '');
     async function load() {
       listings = orders = null; err = false; draw();
@@ -1424,7 +1430,7 @@
     function draw() {
       const keys = mine();
       if (!keys.length) {
-        return box.replaceChildren(el('div', { class: 'pagehead' }, el('h1', {}, title)), el('div', {}, wrongDoor(A.session.account), bindForm(k => pick(k), { card: true }), pubs()));
+        return box.replaceChildren(el('div', { class: 'pagehead' }, el('h1', {}, title)), el('div', {}, wrongDoor(A.session.account), bindForm(k => pick(k), { card: true, value: due }), pubs()));
       }
       const now = orders ? Date.parse(orders.now) : Date.now();
       box.replaceChildren(
@@ -1433,7 +1439,7 @@
           el('div', { class: 'addrbar' },
             el('div', { class: 'addrs' }, el('span', { class: 'faint lb' }, S.myKeys), keys.map(k => el('button', { type: 'button', class: 'addr' + (k === addr ? ' on' : ''), onclick: () => pick(k) }, el('span', { class: 'mono' }, short(k)))),
               adding ? null : el('button', { type: 'button', class: 'linkbtn', onclick: () => { adding = true; draw(); } }, S.addKey)),
-            adding ? bindForm(k => pick(k), { title: false }) : null),
+            adding ? bindForm(k => pick(k), { title: false, value: due }) : null),
           err ? emptyState(S.netErr, null, el('button', { type: 'button', class: 'btn', onclick: load }, S.retry)) : null,
           stateRow(),
           pubs(),
@@ -1643,7 +1649,7 @@
             el('div', { class: 'cbox' },
               crow(S.rulOrder, r.order, { copy: r.order, link: X('address', r.order) }),
               crow(S.rulTx, r.tx, { copy: r.tx, link: X('tx', r.tx) }),
-              crow(S.rulEntry, r.entryId, { copy: r.entryId, full: 'SHA-256 ' + r.entryId })));
+              crow(S.rulEntry, r.entryId, { copy: r.entryId })));
         })) : el('div', { class: 'empty-s' }, S.rulNone)));
     const at = location.hash && document.getElementById(location.hash.slice(1)); if (at) at.scrollIntoView({ block: 'center' });
   }

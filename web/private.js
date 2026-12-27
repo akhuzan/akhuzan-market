@@ -58,7 +58,7 @@
   /* 报价卡里的一段。asked 是请求里勾选的，role 是正看着的一方 */
   function quoteBox(q, asked, role) {
     const out = [], warn = t => el('p', { class: 'hint warn', role: 'alert' }, t);
-    if (q.unlinked) out.push(warn(T.unlinked), el('div', { class: 'acts' }, el('a', { class: 'btn sm', href: 'seller.html' }, T.link)));
+    if (q.unlinked) out.push(warn(T.unlinked), el('div', { class: 'acts' }, el('a', { class: 'btn sm', href: 'seller.html?k=' + q.seller }, T.link)));
     if (asked && asked.goods && !q.hidden) out.push(warn(T.open));
     else if (asked && asked.ruling && q.ruling !== 'digest') out.push(warn(T.noDigest));
     if (!q.hidden) { if (q.ruling === 'digest') out.push(el('div', { class: 'q' }, el('span', {}, T.rulingK), el('span', {}, T.digest))); return out; }
@@ -78,21 +78,24 @@
     return el('label', { class: 'pvopt' }, i, el('span', {}, el('b', {}, T.ruling), el('small', {}, T.rulingS)));
   }
   /* 订单上的勾：交到本站，判官后台随即看得到。要先认得出这张单是这个账号买的；认不出的，给出验证地址的去处 */
-  const sent = new Set(), blocked = new Set();
+  const sent = new Set(), blocked = new Set(), boxes = new Map();
   function askBox(o) {
     if (o.digest !== 'ask' || !o.events.some(e => e.k === 'opened') || o.status === 'closed') return null;
+    /* 争议之前，只给勾过的人看：提过没有、送到没有，当时就知道 */
+    if (o.status !== 'disputed' && !o.digestAsked && !wants(o.item) && !(o.item in store.get('digest', {}))) return null;
     const k = o.chain + ':' + o.order, note = el('p', { class: 'hint', role: 'status' }), i = el('input', { type: 'checkbox', 'data-digest': o.item }), acts = el('div', { class: 'acts' });
     const say = (t, bad) => { note.textContent = t || ''; note.hidden = !t; note.classList.toggle('warn', !!bad); };
     const show = () => { i.checked = !!o.digestAsked; acts.replaceChildren(); say(o.digestAsked ? T.asked : ''); };
     const put = async on => {
       i.disabled = true; say('');
-      try { await A.api(on ? 'PUT' : 'DELETE', `/digest/${o.chain}/${o.order}`); o.digestAsked = on; blocked.delete(k); show(); }
-      catch (e) { o.digestAsked = !on; show(); if (e.code === 'E_FORBIDDEN') { blocked.add(k); lack(); } else say(e.code === 'E_RATE' ? S.rate : S.netErr, true); }
+      try { await A.api(on ? 'PUT' : 'DELETE', `/digest/${o.chain}/${o.order}`); blocked.delete(k); const b = boxes.get(k); b.o.digestAsked = on; b.show(); }
+      catch (e) { const b = boxes.get(k); b.o.digestAsked = !on; b.show(); if (e.code === 'E_FORBIDDEN') { blocked.add(k); b.lack(); } else b.say(e.code === 'E_RATE' ? S.rate : S.netErr, true); }
       i.disabled = false;
     };
     const lack = () => { say(session.token ? T.prove : T.signIn, true); acts.replaceChildren(session.token ? el('a', { class: 'btn sm', href: 'me.html#security' }, T.proveGo) : el('button', { type: 'button', class: 'btn sm', onclick: () => A.openLogin(() => location.reload()) }, S.login)); };
     i.onchange = () => { store.set('digest', Object.assign({}, store.get('digest', {}), { [o.item]: i.checked })); session.token ? put(i.checked) : (i.checked = false, lack()); };
-    show();
+    /* 等回音时页面可能重画过：结果写到眼下看得见的那一份上 */
+    boxes.set(k, { o, show, lack, say }); show();
     /* 买的时候就勾了的，替买家交一次 */
     if (!o.digestAsked && wants(o.item)) { if (!session.token || blocked.has(k)) lack(); else if (!sent.has(k)) { sent.add(k); put(true); } }
     return el('section', { class: 'pvhand' }, el('label', { class: 'pvopt' }, i, el('span', {}, el('b', {}, T.ruling), el('small', {}, T.rulingS))), note, acts);
