@@ -257,6 +257,16 @@
     else for (const [h, ...d] of Object.values(OLD)) { const i = rest.indexOf(h + '\n'); if (i >= 0) body = rest.split('\n').filter(l => d.includes(l)).concat(rest.slice(i + h.length + 1).split('\n')).join('\n'); }
     return { lead, own, rows: body.split('\n').filter(l => l.trim()).map(l => { const m = /^([^：:。]{1,40})(：|: )(.+)$/.exec(l); return m ? [m[1], m[3]] : ['', l]; }) };
   }
+  /* 签署的条款里讲退货的几行：公开条款里的，或隐私报价写进商品说明的约定条款里的 */
+  const BACK = ['退货', '商品与描述不符', '无理由退货', '寄回原平台', '免寄回', 'Returns', 'Goods not as described', 'Returns without a reason', 'Back to the platform', 'No need to send back'];
+  function backRows(text) {
+    const l = (text || '').split('\n'), i = l.findIndex(x => ['【公开条款】', '【约定条款】', '[Public terms]', '[Agreed terms]'].includes(x)); if (i < 0) return [];
+    const j = l.findIndex((x, k) => k > i && Object.values(NOTE).some(n => n.own === x));
+    return l.slice(i + 1, j < 0 ? undefined : j).map(x => /^([^：:。]{1,40})(?:：|: )(.+)$/.exec(x)).filter(m => m && BACK.includes(m[1])).map(m => [m[1], m[2]]);
+  }
+  const backView = rows => el('div', { class: 'notedoc' }, el('dl', {}, rows.map(([k, v]) => el('div', {}, el('dt', {}, k), el('dd', {}, v)))));
+  /* 一句话：承诺了无理由退货的写天数，没有承诺的只写不符可退 */
+  const backWord = rows => { const r = rows.find(([k]) => k === BACK[2] || k === BACK[7]), d = r && /\d+/.exec(r[1]); return d ? A.rt.T.brief.days(+d[0]) : A.rt.T.brief.bad; };
   /* 一条上架记录的三份原文，向本站要；摘要在这台设备上重算，所以不必相信本站 */
   const textsP = new Map();
   const textsOf = l => { const k = l.chain + ':' + l.termsHash; if (!textsP.has(k)) { const p = A.api('GET', `/texts?chain=${l.chain}&terms=${l.termsHash}`); p.catch(() => textsP.delete(k)); textsP.set(k, p); } return textsP.get(k); };
@@ -446,5 +456,5 @@
   /* 一份草稿的第一行：名称、规格、含运费 */
   const partTitle = (title, values, postage) => title + (values.length ? ' · ' + values.join(' / ') : '') + (postage !== '0' ? (EN ? ` · incl. freight ${postage} USDC` : ` · 含运费 ${postage} USDC`) : '');
 
-  A.gd = { T, CONFIRM, reach, spanAt, nearBy, nearNote, landOf, centersP, windowFor, publicTerms, timed, noteOf, goodsOf, plainNote, pubBox, splitNote, textsOf, openRaw, claimFacts, ladderOf, lap, UNIT, unitOf, unitWord, MONEY, units, usdc, plus, EVERY, placeWord, placesWord, fit, placeList, freightEditor, variantEditor, digitalFields, lawLang, termsSheet, termsBox, ownNote, partsOf, optOf, chooser, freightRows, needsPlace, bundles, updates, partTitle };
+  A.gd = { T, CONFIRM, reach, spanAt, nearBy, nearNote, landOf, centersP, windowFor, publicTerms, timed, noteOf, goodsOf, plainNote, pubBox, splitNote, BACK, backRows, backView, backWord, textsOf, openRaw, claimFacts, ladderOf, lap, UNIT, unitOf, unitWord, MONEY, units, usdc, plus, EVERY, placeWord, placesWord, fit, placeList, freightEditor, variantEditor, digitalFields, lawLang, termsSheet, termsBox, ownNote, partsOf, optOf, chooser, freightRows, needsPlace, bundles, updates, partTitle };
 })();

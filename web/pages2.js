@@ -1028,11 +1028,12 @@
         el('div', { class: 'q' }, el('span', {}, S.deliver), el('span', {}, dur(q.deliveryWindow))),
         el('div', { class: 'q' }, el('span', {}, S.confirm), el('span', {}, dur(q.confirmWindow))),
         el('div', { class: 'q' }, el('span', {}, G.network), el('span', {}, netName(q.chain))),
+        (r => r.length ? Q(A.rt.T.rules, el('button', { type: 'button', class: 'linkbtn', 'data-back': '', onclick: () => sheetOf(A.rt.T.rules, A.gd.backView(r)) }, A.gd.backWord(r))) : null)(A.gd.backRows(q.hidden ? q.original : q.delivery)),
         q.delivery ? Q(A.gd.T.note, el('button', { type: 'button', class: 'linkbtn', 'data-terms': q.termsHash || '', onclick: () => sheetOf(A.gd.T.note, el('pre', { class: 'gterms' }, q.delivery)) }, A.gd.T.full)) : null,
         sh && sh.stage === 'goods' ? el('p', { class: 'hint' }, U.freightPaid + (EN ? ' ' : '') + U.freeLate) : null,
         ...A.pv.quoteBox(q, asked, mineAs),
         why ? el('p', { class: 'hint warn' }, why) : null, q.order || q.paid ? el('div', { class: 'acts' }, el('span', { class: 'tag ok' }, icon('check', 13), q.order ? U.paid : S.stLine.pending), el('a', { class: 'btn sm', href: mineAs === 'buyer' ? 'orders.html' : 'seller-orders.html?k=' + q.seller }, U.seeOrder)) : null,
-        pay ? el('div', { class: 'acts' }, pay) : null, pay && !q.digital ? el('p', { class: 'digpay' }, icon('pin', 15), el('span', {}, S.addrNote)) : null, pay ? A.bu.ethNote() : null, pay ? el('p', { class: 'hint' }, el('button', { type: 'button', class: 'linkbtn', 'data-claim': '', onclick: async () => { let l = []; try { l = await A.gd.ladderOf(q); } catch (e) { } sheetOf(S.fd.t, A.gd.claimFacts(q.amount, l)); } }, S.fd.t)) : null);
+        pay ? el('div', { class: 'acts' }, pay) : null, pay && !q.digital ? el('p', { class: 'digpay' }, icon('pin', 15), el('span', {}, S.addrNote)) : null, pay ? A.bu.ethNote() : null, pay ? el('p', { class: 'hint' }, el('button', { type: 'button', class: 'linkbtn', 'data-claim': '', onclick: async () => { let l = []; try { l = await A.gd.ladderOf(q); } catch (e) { } sheetOf(S.fd.k, A.gd.claimFacts(q.amount, l)); } }, S.fd.k)) : null);
     }
     let quoteWatch = null, depTimer = null;
     /* 单独报价：选规格、件数、总价与收货地，发到会话里，再生成一份只给这位买家的商品包 */

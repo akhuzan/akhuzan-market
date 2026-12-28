@@ -2353,3 +2353,4 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 .waypick .netck input{position:absolute;opacity:0;width:1px;height:1px}
 .waypick .netck:has(input:checked){background:var(--accent);border-color:transparent;color:var(--on-accent);font-weight:600}
 .waypick .netck:has(input:focus-visible){outline:2px solid var(--accent-line);outline-offset:2px}
+.more.backlink{margin:0;font-size:inherit}

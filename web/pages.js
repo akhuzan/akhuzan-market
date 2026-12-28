@@ -338,6 +338,9 @@
 
     const how = it.delivery === 'digital' ? S.digital : [S.physical, it.source ? S.ag.sc.home : it.shipFrom ? S.fromCity(A.placeName(it.shipFrom)) : null].filter(Boolean).join(S.sep);
     /* 第一屏摘录卖家自己写的补充说明；整份交付说明在下面的「交付」一节 */
+    /* 退货条例：取自这件商品签署的条款原文，换规格时跟着换 */
+    let backs = ph0.delivery.onBoard ? A.gd.backRows((lp(0) && lp(0).delivery) || ph0.delivery.text) : [];
+    const backLink = () => el('a', { class: 'more backlink', href: '#returns' }, A.gd.backWord(backs), icon('right', 13));
     const noteText = isStaged || !ph0.delivery.onBoard ? '' : A.gd.splitNote((lp(0) && lp(0).delivery) || ph0.delivery.text).own;
     const info = el('div', { class: 'info' },
       el('h1', {}, L(it, 'title')),
@@ -361,13 +364,14 @@
         A.gd.freightRows(it).list.length ? el('div', {}, el('dt', {}, A.gd.T.ships), el('dd', { class: 'two' }, A.gd.freightRows(it).list.map(([p, f], i) => el('span', { class: 'gfr' }, `${p}${S.sep}${f}`)))) : null,
         it.duty ? el('div', {}, el('dt', {}, A.gd.T.dutyT), el('dd', {}, A.gd.T.duty[it.duty])) : null,
         el('div', {}, el('dt', {}, S.howK), el('dd', {}, how)),
+        backs.length ? el('div', {}, el('dt', {}, A.rt.T.t), el('dd', { id: 'backfact' }, backLink())) : null,
         A.needsAddr(it) ? el('div', {}, el('dt', {}, S.addrK), el('dd', {}, S.addrV)) : null,
         el('div', {}, el('dt', {}, S.src.k), el('dd', {}, it.source ? [el('a', { class: 'srclink', href: it.source.url, target: '_blank', rel: 'noopener noreferrer nofollow' }, A.platName(it.source.platform), icon('ext', 13)), it.source.price ? el('span', { class: 'faint' }, `${S.sep}${S.src.price} ${S.src.yuan(num(it.source.price))}`) : null] : S.src.own)),
         it.proofs && it.proofs.length ? el('div', {}, el('dt', {}, S.src.proofsK), el('dd', {}, it.proofs.map(k => S.src.proof[k]).join(S.sep), it.assurance === 'verifiable' || it.assurance === 'recorded' ? el('span', { class: 'asr inline asr-' + it.assurance, title: S.src.asrHint[it.assurance] }, S.src.asr[it.assurance]) : null)) : null,
         el('div', {}, el('dt', {}, S.settle), el('dd', { class: 'settle' })),
         el('div', {}, el('dt', {}, S.depK), el('dd', { class: 'dep' }))),
       sameTiers(it) ? el('div', { class: 'first' }, el('h3', {}, S.tiers), tiersView(ph0, lp(0))) : null,
-      el('div', { class: 'first', id: 'claimbox' }, el('h3', {}, S.fd.t), A.gd.claimFacts(Lg.amount || ph0.amount, ph0.tiers)),
+      el('div', { class: 'first', id: 'claimbox' }, el('h3', {}, S.fd.k), A.gd.claimFacts(Lg.amount || ph0.amount, ph0.tiers)),
       noteText ? el('div', { class: 'first' }, el('h3', {}, S.ownT), el('p', { class: 'excerpt' }, noteText), el('a', { class: 'more', href: '#delivery' }, S.fullText, icon('right', 14))) : null,
       el('a', { class: 'more', href: '#terms' }, S.viewTerms, icon('right', 14)),
       el('div', { class: 'seller' }, el('a', { class: 'sl', href: 'shop.html?s=' + s.address }, avatarOf(sp), el('div', { class: 'meta' }, el('b', {}, sp.nickname), el('div', {}, [sp.city, S.completedV(s.completed), S.disputes(s.disputes.length)].filter(Boolean).join(' · ')))),
@@ -381,14 +385,14 @@
     const docHead = (t, d, key) => el('div', { class: 'dochead' }, el('h3', {}, t), d && d.onBoard ? el('span', { class: 'tag ok' }, icon('check', 12), el('span', {}, S.onBoard)) : null, key);
     /* 交付说明分三段：期限、公开条款、补充说明 */
     /* 期限一行 Eravon 只写中文；别的语言的页面用本页的说法写同样的两个期限 */
-    const noteView = (text, q = ph0) => { const n = A.gd.splitNote(text), part = (h, ...x) => el('section', {}, el('h4', {}, h), ...x); return el('div', { class: 'notedoc' }, n.lead ? part(S.leadT, el('p', {}, LANG === 'zh' ? n.lead : `${S.deliver}: ${S.deliverV(dur(q.deliveryWindow))} · ${S.confirm}: ${S.confirmV(dur(q.confirmWindow))}`)) : null, n.rows.length ? part(S.pubT, el('dl', {}, n.rows.map(([k, v]) => el('div', {}, k ? el('dt', {}, k) : null, el('dd', {}, v))))) : null, n.own ? part(S.ownT, el('p', { class: 'own' }, n.own)) : null); };
+    const noteView = (text, q = ph0) => { const n = A.gd.splitNote(text), rows = n.rows.filter(([k]) => !A.gd.BACK.includes(k)), part = (h, ...x) => el('section', {}, el('h4', {}, h), ...x); return el('div', { class: 'notedoc' }, n.lead ? part(S.leadT, el('p', {}, LANG === 'zh' ? n.lead : `${S.deliver}: ${S.deliverV(dur(q.deliveryWindow))} · ${S.confirm}: ${S.confirmV(dur(q.confirmWindow))}`)) : null, rows.length ? part(S.pubT, el('dl', {}, rows.map(([k, v]) => el('div', {}, k ? el('dt', {}, k) : null, el('dd', {}, v))))) : null, n.own ? part(S.ownT, el('p', { class: 'own' }, n.own)) : null); };
     const hashOnly = d => el('div', { class: 'docoff' }, el('span', {}, S.hashOnly), el('div', { class: 'cbox' }, crow('SHA-256', d.sha256, { copy: d.sha256, full: 'SHA-256 ' + d.sha256 })));
     const deliveryOf = (p, k) => p.delivery.onBoard ? ((lp(k) && lp(k).delivery) || p.delivery.text ? noteView((lp(k) && lp(k).delivery) || p.delivery.text, p) : null) : hashOnly(p.delivery);
     const phases = isStaged ? el('ol', { class: 'phlist' }, it.phases.map((p, k) => el('li', {},
       el('div', { class: 'ph-h' }, el('span', { class: 'n' }, S.phaseN(p.stage)), el('b', {}, (lp(k) && lp(k).title) || p.title), el('span', { class: 'ph-m' }, `${num(p.price)} USDC · ${dur(p.deliveryWindow)}`), rawKey('delivery', () => [p.listings.find(l => l.chain === Lg.chain) || p.listings[0], p])),
       k ? el('p', { class: 'hint' }, S.phaseOpen(A.durUp(p.openWindow))) : null, deliveryOf(p, k)))) : null;
     const photos = A.PHOTOS[it.id] || [];
-    const SECS = [['detail', S.detail], ['delivery', S.delivery], ['terms', S.terms], ['reviews', S.reviews], ['chain', S.chain]];
+    const SECS = [['detail', S.detail], ['delivery', S.delivery], ...(backs.length ? [['returns', A.rt.T.rules]] : []), ['terms', S.terms], ['reviews', S.reviews], ['chain', S.chain]];
     const sec = (id, title, ...body) => el('section', { class: 'sec', id }, el('h2', {}, title), ...body);
     const verifyBtn = el('button', { type: 'button', class: 'btn sm' }, icon('shield', 15), el('span', {}, S.verify));
     const verifyOut = el('div', { class: 'vout', hidden: true });
@@ -402,6 +406,7 @@
         el('div', { class: 'box' }, isStaged ? null : R(S.deliver, S.deliverV(dur(ph0.deliveryWindow))), R(S.confirm, S.confirmV(dur(ph0.confirmWindow))), R(S.openK, S.openV(dur(ph0.openWindow)) + (ph0.buyerMayOpen ? S.sep + S.buyerOpen : '')), R(S.howK, how), A.needsAddr(it) ? R(S.addrK, S.addrV) : null,
           ...(!isStaged && A.gd.splitNote(ph0.delivery.text).rows.length ? [] : [...A.gd.freightRows(it).list.map(([p, f]) => R(`${A.gd.T.ships} ${p}`, f)), A.gd.freightRows(it).other ? R(A.gd.T.other, A.gd.freightRows(it).other) : null, it.duty ? R(A.gd.T.dutyT, A.gd.T.duty[it.duty]) : null])),
         el('div', { class: 'sub-block' }, docHead(S.deliveryT, isStaged ? null : ph0.delivery, isStaged ? null : rawKey('delivery', () => [Lg, ph0])), el('div', { id: 'notehost' }, isStaged ? phases : deliveryOf(ph0, 0)))),
+      backs.length ? sec('returns', A.rt.T.rules, el('div', { id: 'backhost' }, A.gd.backView(backs))) : null,
       sec('terms', S.terms,
         el('div', { class: 'box' }, R(S.price, `${num(it.price)}${it.priceTo && it.priceTo !== it.price ? '–' + num(it.priceTo) : ''} USDC`), isStaged ? R(S.phaseT, S.phases(it.phases.length)) : null),
         sameTiers(it) ? null
@@ -471,6 +476,7 @@
         el('div', { class: 'bpay' }, isIOS || !canPay() ? payBtn() : el('span', { class: 'pkjoin' + (it.phases.length > 1 ? ' slim' : '') }, payBtn(), A.promptKey(buyPrompt))),
         leftN != null && !full ? brow(S.stk.t, S.stk.left(leftN)) : null,
         brow(S.openK, S.openV(dur(ph0.openWindow)), 'two'),
+        backs.length ? brow(A.rt.T.t, backLink()) : null,
         A.needsAddr(it) ? brow(S.addrK, S.addrV) : null);
       const ok = A.depositOk(it, Lg.chain, Lg);
       shopCard.replaceChildren(
@@ -483,7 +489,7 @@
     let noteSha = ph0.delivery.sha256;
     const paintNote = () => {
       const l = Lg, h = shaOf(l, 'delivery', ph0); if (isStaged || !ph0.delivery.onBoard || h === noteSha) return; noteSha = h;
-      const put = t => { if (noteSha === h && t) $('#notehost', lower).replaceChildren(noteView(t)); };
+      const put = t => { if (noteSha !== h || !t) return; $('#notehost', lower).replaceChildren(noteView(t)); const r = A.gd.backRows(t), host = $('#backhost', lower); if (r.length && host) { backs = r; host.replaceChildren(A.gd.backView(r)); $('#backfact', info).replaceChildren(backLink()); drawSide(); } };
       if (h === ph0.delivery.sha256) return put(ph0.delivery.text); A.gd.textsOf(l).then(t => put(t.delivery), () => { noteSha = ''; });
     };
     const setNet = id => {

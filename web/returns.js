@@ -38,7 +38,7 @@
     bid: [x => `The seller offers to refund ${x} USDC`, (p, k) => `That is ${p}% of the price; the seller keeps ${k} USDC. If you agree, the seller sends the settlement in Eravon.`],
     agree: 'Agree', counter: 'Offer another amount', change: 'Change the amount', declinePT: 'Turn the partial refund down',
     suit: { t: 'Returns once in dispute', by: 'The Akhuzan covenant applies.', now: ['In dispute', 'The judge rules on both sides’ evidence.'], l: ['Opening a dispute asks for a return and refund; nothing else needs to be requested.', 'Within 3 days, the seller gives a return address in Eravon’s case messages, or writes why the return is refused.', 'Within 7 days of getting the address, the buyer sends the goods and hands in the waybill.', 'Within 3 days of delivery, the seller checks them. If they are right, or no objection comes in time, the refund the terms provide is ruled.', 'If the seller refuses, does not answer in time or will not take the parcel, the judge rules on the evidence, and a refund no longer depends on sending the goods back.', 'The risk on the way back is the buyer’s, who also shows that the parcel arrived. The two sides settle the return freight between them under the terms.'], no: 'These steps do not apply to disputes with nothing to send back, such as goods that never arrived.', till: d => `If the goods are to go back, the seller gives the address or a reason by ${d}.` },
-    nd: n => `${n} day${n === 1 ? '' : 's'}`, unset: 'No return policy yet.',
+    nd: n => `${n} day${n === 1 ? '' : 's'}`, unset: 'No return policy yet.', brief: { days: d => `Within ${d} days, no reason needed`, bad: 'If not as described' },
     rules: 'Return policy', r: {
       flow: ['Returns', L => `Ask before the time to confirm runs out. The seller gives an address within ${L.give}, the buyer sends the goods within ${L.send} of it, and the seller checks and refunds within ${L.check} of receiving them. Loss or damage on the way back is the buyer’s.`],
       fault: ['Not as described', w => `Refunded in full once sent back. ${w} pays the return freight.`],
@@ -82,7 +82,7 @@
     bid: [x => `卖家提出退还 ${x} USDC`, (p, k) => `占货款的 ${p}%，其余 ${k} USDC 归卖家。你同意后，由卖家在 Eravon 发出和解。`],
     agree: '同意', counter: '提出其他金额', change: '修改金额', declinePT: '驳回部分退款申请',
     suit: { t: '进入争议后的退货', by: '以圣山契约行会约法为准。', now: ['争议中', '由判官依双方证据裁决。'], l: ['提出争议即为要求退货退款，不用另行申请。', '卖家须在 3 天内，经 Eravon 的案内消息提供退货地址，或写明不同意退货的理由。', '买家得到地址后，须在 7 天内寄出并提交运单。', '商品送达后，卖家须在 3 天内核对。核对无误，或逾期没有提出异议的，判给条款约定的退款。', '卖家不同意、逾期不答复或拒收的，由判官依证据裁决；判退款的，不再以寄回为条件。', '寄回途中的风险由买家承担，是否送达由买家证明。寄回运费由双方按条款自行结清。'], no: '没有收到商品等不需要寄回的争议，不适用以上步骤。', till: d => `需要寄回的，卖家须在 ${d} 前提供地址或说明理由。` },
-    nd: n => `${n} 天`, unset: '尚未设置退货条例。',
+    nd: n => `${n} 天`, unset: '尚未设置退货条例。', brief: { days: d => `签收后 ${d} 天内无理由退货`, bad: '与描述不符可退' },
     rules: '退货条例', r: {
       flow: ['退货流程', L => `买家在确认期限内申请。卖家 ${L.give}内提供退货地址，买家收到地址后 ${L.send}内寄出，卖家收到退货后 ${L.check}内核对并退款。退回途中丢失或损坏的，由买家承担。`],
       fault: ['商品与描述不符', w => `寄回后全额退款，寄回运费由${w}承担。`],
