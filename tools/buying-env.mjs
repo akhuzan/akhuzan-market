@@ -11,17 +11,29 @@ import { mkdtempSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import '../web/keys.js';
 
 export const REPO = dirname(dirname(fileURLToPath(import.meta.url)));
-const BOARD = '0x62d4040839c4d4b9480f0fb60028b257acef6420', LOGIC = '0x63c2c2a4b21ad15d68f2a42e746fedb1d8470875';
-const PCH = '0x9fcd87aa6d3f7b07234d4eba0cd8277506802498b41c377764ef05b3afb5583f';
-const CODE = '0x363d3d373d3d3d363d7363c2c2a4b21ad15d68f2a42e746fedb1d84708755af43d82803e903d91602b57fd5bf3';
+const BOARD = '0x62d4040839c4d4b9480f0fb60028b257acef6420', LOGIC = '0xaabe2b547b555d08c26ad09cec4d9436bd5c2f80';
+const PCH = '0x231091139f91a9d0914d6e477cb7b93aaac3dc3bbffd0cf452fe6f1fd0cf5519';
+const CODE = '0x363d3d373d3d3d363d73aabe2b547b555d08c26ad09cec4d9436bd5c2f805af43d82803e903d91602b57fd5bf3';
 const USDC = '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913', GUILD = '0x86d87a330940576b3d33e09add32542412b45931', CHAIN = 8453;
 export const SELLER = '0x' + 'a1'.repeat(20), BUYER = '0x' + 'b2'.repeat(20);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const keccak = s => execFileSync('cast', ['keccak', s], { encoding: 'utf8' }).trim();
 const sha = b => '0x' + createHash('sha256').update(b).digest('hex');
 const pad = h => String(h).replace(/^0x/, '').toLowerCase().padStart(64, '0'), word = n => pad(BigInt(n).toString(16));
+/* 订单实例的地址由案号推出（CREATE2，公共部署器，指向标准合约的代理），站上只认站在这个地址上的单；付款回执所指那张单的案号是订单各项的 EIP-712 结构哈希 */
+const { keccak256, unhex, hex } = globalThis.AMKeys, kec = h => '0x' + hex(keccak256(unhex(h.replace(/^0x/, '')))), kecs = s => kec(Buffer.from(s).toString('hex'));
+const PROXY = kec('3d602d80600a3d3981f3363d3d373d3d3d363d73' + LOGIC.slice(2) + '5af43d82803e903d91602b57fd5bf3');
+const orderAt = id => '0x' + kec('ff4e59b44847b379578588920ca78fbf26c0b4956c' + id.slice(2) + PROXY.slice(2)).slice(26);
+const OUTCOME = 'Outcome(uint16 buyerBps,uint16 sellerBps,uint8 feeBearer)', OFFER = 'Offer(address sellerKey,address judge,address guild,address sellerPayout,address sellerFund,address token,uint256 amount,uint32 deliveryWindow,uint32 confirmWindow,uint32 openWindow,bool buyerMayOpen,Outcome[] ladder,bytes32 termsHash,bytes32 amanahHash,bytes32 quoteHash,uint256 nonce,uint256 expiry)', ORDER = 'OrderTerms(Offer offer,address buyerKey,address buyerPayout,uint64 openBy,address prev)';
+function caseOf(t, termsHash, receipt) {
+  const r = JSON.parse(Buffer.from(receipt.slice('eravon-receipt:'.length), 'base64url')), g = t.guilds[r.candidate], enc = (...v) => kec(v.map(x => typeof x === 'string' ? pad(x) : word(x)).join(''));
+  const rungs = kec(t.ladder.map(x => enc(kecs(OUTCOME), x.buyerBps, x.sellerBps, x.feeBearer).slice(2)).join(''));
+  const offer = enc(kecs(OFFER + OUTCOME), t.sellerKey, '0x', g.pointer.split(':').pop(), t.sellerPayout, t.sellerFund, t.token, +t.amount, t.deliveryWindow, t.confirmWindow, t.openWindow, +t.buyerMayOpen, rungs, termsHash, g.amanahHash, g.quoteHash, t.nonce, t.expiry);
+  return enc(kecs(ORDER + OFFER + OUTCOME), offer, r.buyerKey, r.buyerPayout, r.openBy, r.prev);
+}
 const canon = o => JSON.stringify(o, (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)) : v);
 
 /* 模拟链：两秒一块，第 1000 块是此刻 */
@@ -76,18 +88,18 @@ function chain() {
       const doc = Buffer.from(canon({ v: 'eravon.listing/1', chainId: CHAIN, token: USDC, logic: LOGIC, proxyCodeHash: PCH, terms: { hash, inline_md: md }, order, judges: [], guilds: guilds.map(g => ({ ...g, seq: 1, panelHash: sha('panel'), sig: '0x' })) }));
       const body = Buffer.alloc(Math.ceil(doc.length / 32) * 32); doc.copy(body);
       push(BOARD, [T.posted, '0x' + pad(SELLER), hash, sha(doc)], '0x' + word(32) + word(doc.length) + body.toString('hex'));
-      return { termsHash: hash, amount, goodsSha: sha(goods) };
+      return { termsHash: hash, amount, goodsSha: sha(goods), terms };
     },
     /* 某个地址上有多少 USDC（最小单位）；卖家授权给合约的押金 */
     hold(at, units) { held.set(at.toLowerCase(), units); },
     allow(units) { allowed = units; },
     /* 没开过案就了结的单：4 买家撤单，0 过了开案期限、货款已退 */
     end(at, phase) { ended.set(at.toLowerCase(), phase); },
-    /* 买家付款、卖家开案 */
-    open({ termsHash, amount }, at) {
-      const a = at || '0x' + randomBytes(20).toString('hex');
+    /* 买家付款、卖家开案；给了付款回执，开的就是回执所指的那张单 */
+    open({ termsHash, amount, terms }, receipt) {
+      const id = receipt ? caseOf(terms, termsHash, receipt) : '0x' + randomBytes(32).toString('hex'), a = orderAt(id);
       orders.set(a, { at: Math.floor(Date.now() / 1000) });
-      push(a, [T.opened, '0x' + randomBytes(32).toString('hex'), '0x' + pad(SELLER), '0x' + pad(BUYER)], '0x' + pad('0') + word(amount) + termsHash.slice(2));
+      push(a, [T.opened, id, '0x' + pad(SELLER), '0x' + pad(BUYER)], '0x' + pad('0') + word(amount) + termsHash.slice(2));
       return a;
     },
     revoke(termsHash) { gone.add(termsHash); push(LOGIC, [T.revoked, '0x' + pad(SELLER), termsHash], '0x'); },

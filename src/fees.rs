@@ -72,8 +72,9 @@ pub struct Step {
 }
 
 /// The market's steps and what each uses: the medians over the standard's thirty most recent
-/// orders on Sepolia, rounded up (`tools/gas-measure.py`, 2026-12-20). Measured again when the
-/// standard changes.
+/// orders on Sepolia, rounded up (`tools/gas-measure.py`, 2026-12-20). The logic of
+/// December 2026 changed only the judge's calls and the seat views; measured again when one of
+/// these steps changes.
 pub const STEPS: [Step; 5] = [
     // The buyer's payment: one USDC transfer to the order's address, which has held none before.
     Step {

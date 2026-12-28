@@ -53,7 +53,7 @@
 
 | 字段 | 出处 | 怎么核 |
 |---|---|---|
-| `order` | 发出 `Opened` 的合约地址（订单实例） | 其运行时代码的 keccak256 须等于 `proxyCodeHash` |
+| `order` | 发出 `Opened` 的合约地址（订单实例） | 其运行时代码的 keccak256 须等于 `proxyCodeHash`，地址须等于由 `caseId` 推出的 CREATE2 地址 |
 | `caseId`、`seller`、`buyer` | `Opened` 的 `topic1`、`topic2`、`topic3` | 读日志 |
 | `amount`、`termsHash` | `Opened` 的 `data` | 读日志 |
 | `status`、`events[]` | 该实例的 `DeliveryClaimed`、`Confirmed`、`Disputed`、`Settled`、`Ruled`、`Resigned`、`Lapsed`、`Refunded`、`Closed` 日志 | 按地址取实例的全部日志 |

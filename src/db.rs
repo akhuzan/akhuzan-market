@@ -4,7 +4,7 @@
 //! have run. Never edit a migration that has shipped: add a new one.
 
 use anyhow::{anyhow, Context, Result};
-use rusqlite::{Connection, OpenFlags};
+use rusqlite::{Connection, OpenFlags, OptionalExtension};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 use tokio::sync::Semaphore;
@@ -868,6 +868,27 @@ pub fn migrate(c: &mut Connection) -> Result<()> {
         tx.commit()?;
         tracing::info!(step = i + 1, "database migrated");
     }
+    follow_contracts(c)
+}
+
+/// The market follows one generation of Eravon's contracts. Where this database was read under
+/// another, what it holds of the chains goes, and the indexer starts at the first blocks of the
+/// contracts this program names. What people wrote on the site is not touched.
+fn follow_contracts(c: &mut Connection) -> Result<()> {
+    use crate::consts::{BOARD, LOGIC};
+    let now = format!("{BOARD} {LOGIC}");
+    let tx = c.transaction()?;
+    let was: Option<String> = tx
+        .query_row("SELECT value FROM settings WHERE key = 'contracts'", [], |r| r.get(0))
+        .optional()?;
+    if was.as_deref() != Some(now.as_str()) {
+        for t in ["postings", "revocations", "opened", "instance_logs", "instances", "block_times", "chain_heads"] {
+            tx.execute(&format!("DELETE FROM {t}"), [])?;
+        }
+        tx.execute("INSERT OR REPLACE INTO settings (key, value) VALUES ('contracts', ?)", [&now])?;
+        tracing::info!(contracts = %now, "the chains are read from the start of these contracts");
+    }
+    tx.commit()?;
     Ok(())
 }
 
@@ -983,6 +1004,42 @@ mod tests {
         assert_eq!(parse_iso("2026-02-30T00:00:00Z"), None);
         assert_eq!(parse_iso("2026-12-17 08:00:00Z"), None);
         assert_eq!(parse_iso("2026-12-17T08:00:00"), None);
+    }
+
+    #[test]
+    fn new_contracts_start_the_reading_over() {
+        let mut c = Connection::open_in_memory().unwrap();
+        migrate(&mut c).unwrap();
+        let count = |c: &Connection, t: &str| -> i64 { c.query_row(&format!("SELECT COUNT(*) FROM {t}"), [], |r| r.get(0)).unwrap() };
+        let fill = |c: &Connection| {
+            c.execute_batch(
+                "INSERT INTO chain_heads (chain, indexed, time, latest, updated_at) VALUES (1, 9, 9, 9, 9);
+                 INSERT INTO revocations (chain, block, log_index, seller, terms_hash) VALUES (1, 9, 0, 's', 't');
+                 INSERT INTO instances (chain, address, tracked) VALUES (1, 'i', 1);
+                 INSERT INTO settings (key, value) VALUES ('ai', 'off');",
+            )
+            .unwrap()
+        };
+        fill(&c);
+        migrate(&mut c).unwrap();
+        assert_eq!(
+            (count(&c, "chain_heads"), count(&c, "revocations"), count(&c, "instances")),
+            (1, 1, 1),
+            "the same contracts: kept"
+        );
+        c.execute("UPDATE settings SET value = 'earlier ones' WHERE key = 'contracts'", []).unwrap();
+        migrate(&mut c).unwrap();
+        assert_eq!(
+            (count(&c, "chain_heads"), count(&c, "revocations"), count(&c, "instances")),
+            (0, 0, 0),
+            "other contracts: read afresh"
+        );
+        assert_eq!(count(&c, "settings"), 2, "what the site itself keeps stays");
+        // A database from before this was recorded holds the earlier contracts' reading.
+        c.execute("DELETE FROM settings", []).unwrap();
+        fill(&c);
+        migrate(&mut c).unwrap();
+        assert_eq!(count(&c, "chain_heads"), 0);
     }
 
     #[test]

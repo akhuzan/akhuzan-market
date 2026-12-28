@@ -367,9 +367,9 @@ RULINGS = [('i09', 1, 3000, 9), ('i18', 2, 10000, 4), ('i14', 0, 0, 2)]
 
 
 REAL = {  # Eravon 各链同址的合约(真地址)与圣山行会的地址
-    'board': '0x62d4040839c4d4b9480f0fb60028b257acef6420', 'logic': '0x63c2c2a4b21ad15d68f2a42e746fedb1d8470875',
+    'board': '0x62d4040839c4d4b9480f0fb60028b257acef6420', 'logic': '0xaabe2b547b555d08c26ad09cec4d9436bd5c2f80',
     'verifier': '0x86e73507bb79c888c968fe7ef733688957af18af', 'registry': '0x5da2894fc5260832330305f50f948401b3c904d8',
-    'deployer': '0x4e59b44847b379578588920ca78fbf26c0b4956c', 'proxyCodeHash': '0x9fcd87aa6d3f7b07234d4eba0cd8277506802498b41c377764ef05b3afb5583f',
+    'deployer': '0x4e59b44847b379578588920ca78fbf26c0b4956c', 'proxyCodeHash': '0x231091139f91a9d0914d6e477cb7b93aaac3dc3bbffd0cf452fe6f1fd0cf5519',
 }
 GUILD_ADDR = '0x86d87a330940576b3d33e09add32542412b45931'
 NOW = '2026-12-17T00:00:00Z'

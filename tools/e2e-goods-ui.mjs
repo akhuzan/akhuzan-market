@@ -194,7 +194,7 @@ try {
   const hrefs = JSON.parse(await A.ev(`JSON.stringify([...document.querySelectorAll('#toopen [data-open], #toopen [data-openall]')].map(a => a.getAttribute('href')))`));
   ok(hrefs.length === 4 && hrefs.every(h => /^eravon:\/\/receipt\?r=eravon-receipts?:[\w-]+$/.test(h) && h.length <= 4096), '「在 Eravon 中开案」：回执原样放进链接，三单各一条、合起来一条');
   await A.click('#rc-pk'); await A.has('.sheet', 'seller-receipt-paste'); await A.has('.sheet', '/api/me/receipts');
-  chain.open(d5p, at); await A.until('开案后从待开案里消失', `document.querySelectorAll('[data-rc]').length === 2`, 20);
+  ok(chain.open(d5p, r1) === at, '开出的单就在回执推出的地址上'); await A.until('开案后从待开案里消失', `document.querySelectorAll('[data-rc]').length === 2`, 20);
 
   step('报价用复制的链接付款：付款结果页按报价的价核，报价卡撤下付款键');
   const hand = r => B.ev(`fetch('/api/receipts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: ${J(J({ receipt: r }))} }).then(r => r.json()).then(d => d.orders[0])`);

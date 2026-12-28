@@ -18,13 +18,15 @@ Eravon 的合约在各链同址：
 | 合约 | 地址 |
 |---|---|
 | 公告板 board | `0x62d4040839c4d4b9480f0fb60028b257acef6420` |
-| 标准合约 logic | `0x63c2c2a4b21ad15d68f2a42e746fedb1d8470875` |
+| 标准合约 logic | `0xaabe2b547b555d08c26ad09cec4d9436bd5c2f80` |
 | 验证器 verifier | `0x86e73507bb79c888c968fe7ef733688957af18af` |
 | 判官与行会登记处 registry | `0x5da2894fc5260832330305f50f948401b3c904d8` |
 | 公共部署器 | `0x4e59b44847b379578588920ca78fbf26c0b4956c` |
-| 订单实例代码哈希 proxyCodeHash | `0x9fcd87aa6d3f7b07234d4eba0cd8277506802498b41c377764ef05b3afb5583f` |
+| 订单实例代码哈希 proxyCodeHash | `0x231091139f91a9d0914d6e477cb7b93aaac3dc3bbffd0cf452fe6f1fd0cf5519` |
 
-诞生块（收日志的起点）：board 主网 26496127、OP 160086552、Base 70877536、Sepolia 12010682；logic 主网 26496128、OP 160086565、Base 70877549、Sepolia 12010705。
+收日志的起点是标准合约的诞生块：主网 26717660、OP 161363659、Base 75678669、Sepolia 12419355；公告板更早就在，也从这里读起。
+
+市场只认上表这一代合约，Eravon 0.1.6.1 起的新订单开在它上面。合约换代时，换上新程序的服务器清掉库里从前一代读来的上架、撤回、订单与读链进度，从新一代的起点重读；用户在站上写下的内容不动。
 
 结算币第一版只认各链的 USDC（6 位小数）。
 
@@ -149,7 +151,7 @@ other 其他平台（任何别的主机名，个人）
 
 ## 四、订单
 
-订单实例的出生日志 `Opened(bytes32 indexed caseId, address indexed seller, address indexed buyer, address judge, uint256 amount, bytes32 termsHash)`（topic0 `0x134d4fbd3d49f10c4ceaf0151ac322e34cf9bbb86390fba208bb02246c3022d7`）。市场只收这样的订单：`termsHash` 属于某件市场商品（含旧版）；`Opened` 里的 `seller` 就是那条上架记录的卖家钥，`amount` 等于它的金额；发出者的运行时代码哈希等于 proxyCodeHash。标准允许任何卖家钥在任何条款哈希下开出实例，所以别的卖家钥在别人的条款哈希下开的实例不是那件商品的订单，不计入它的限单、成交与评价。
+订单实例的出生日志 `Opened(bytes32 indexed caseId, address indexed seller, address indexed buyer, address judge, uint256 amount, bytes32 termsHash)`（topic0 `0x134d4fbd3d49f10c4ceaf0151ac322e34cf9bbb86390fba208bb02246c3022d7`）。市场只收这样的订单：`termsHash` 属于某件市场商品（含旧版）；`Opened` 里的 `seller` 就是那条上架记录的卖家钥，`amount` 等于它的金额；发出者的运行时代码哈希等于 proxyCodeHash，它的地址就是由日志里的 `caseId` 推出的那个（CREATE2：公共部署器，盐为 `caseId`，创建代码是指向 logic 的 EIP-1167 代理，Eravon 标准 §1）。只看代码不够：谁都能部署一个合约，在构造时发出任意日志，再留下同样的代码。标准允许任何卖家钥在任何条款哈希下开出实例，所以别的卖家钥在别人的条款哈希下开的实例不是那件商品的订单，不计入它的限单、成交与评价。
 
 实例的其余日志（topic0 见 Eravon 标准）：`DeliveryClaimed(bytes32)`、`Confirmed()`、`Disputed()`、`Settled(uint16)`、`Ruled(uint64,bytes32)`、`Resigned(bytes32,uint8)`、`Lapsed(uint16)`、`Refunded(uint8)`、`Closed(uint8,uint256,uint256,uint256,uint256)`、`Seated(address,bytes32,uint64)`。
 
@@ -179,7 +181,7 @@ other 其他平台（任何别的主机名，个人）
 - 这一层只在内存里，不落库。每次整段重读，所以这一段里发生链重组时，被重组掉的事件在下一次读取后就不在了，没有需要回滚的东西。
 - 公开数据文件（第十节）不受它影响：`catalog.json` 等仍只由沉下去的块推出。
 - 上架记录：沉块线以上发布的，判据与第三节相同，机器审核码当场得出；内容与已有审核结论的版本相同时沿用那个结论，否则待审。接口里它的 `settling` 为真。沉块线以上撤下的，`onSale` 当即为假，`settling` 为真。
-- 属于市场的订单，判据与本节开头相同：条款哈希属于某条上架记录（沉下去的，或沉块线以上刚发布的）、卖家钥与金额相符、发出者的代码是标准实例。
+- 属于市场的订单，判据与本节开头相同：条款哈希属于某条上架记录（沉下去的，或沉块线以上刚发布的）、卖家钥与金额相符、发出者的代码是标准实例且站在由 `caseId` 推出的地址上。
 - 最新事件还在沉块线以上的订单，接口里 `settling` 为真，页面标「确认中」；沉下去后为假。
 - 写入长期记录的动作只认沉下去的块：`settling` 的订单暂不能评价（`409 E_SETTLING`）；目录里的商品、限单余量、成交数、争议记录也只数沉下去的。
 - 期限（`deliverBy`、`confirmBy`）在订单的最新事件沉下去之后才读，此前可能为空。
@@ -511,7 +513,7 @@ AI 用 §5.3.2 的模型、规则与当天的总次数，每个聊天一天至�
 
 服务器每 8 秒把每条链读一遍，供所有访客共用（公共节点限流，不让每个浏览器各读各的）：最新块的基础费与时间、往前 50 块的时间（两者相减得出块间隔；出块快于一秒的链用块里的毫秒时间）、节点建议的小费（`eth_maxPriorityFeePerGas`）、这条链上 Chainlink 的 ETH/USD 价源（`latestRoundData`，两天没更新的不用），OP Stack 的链再向气价预言机问两个尺寸的 L1 数据费（`getL1FeeUpperBound`，数据费对尺寸是一条直线）。一步的费用 = 各笔交易的 gas × (基础费 + 小费) + 各笔的 L1 数据费，按价源折成美元。没有价源的链只给 wei，页面写成 ETH；OP Stack 的链问不到数据费时这一轮不出读数（少算一块比不显示更误导）。
 
-各步的 gas 用量与交易字节数是一张表（`src/fees.rs` 的 `STEPS`），取自标准合约在链上最近三十单的中位数，由 `tools/gas-measure.py` 量出；标准合约换代后重量。现行：付款 62,300（一笔 USDC 转账，转入从未持币的订单地址）、确认收货 486,000、发布 167,000、开案 281,000 + 2,709,000（先部署订单实例，再开案）、提交交付 179,000。
+各步的 gas 用量与交易字节数是一张表（`src/fees.rs` 的 `STEPS`），取自标准合约在链上最近三十单的中位数，由 `tools/gas-measure.py` 量出；标准合约的这几步有改动时重量。现行：付款 62,300（一笔 USDC 转账，转入从未持币的订单地址）、确认收货 486,000、发布 167,000、开案 281,000 + 2,709,000（先部署订单实例，再开案）、提交交付 179,000。
 
 `GET /api/chains/live` 交回 `{now, chains:[{chain, at, block, blockMs, gasWei, ethUsd, cnyUsd, l1, steps:{<步>:{by, txs, wei, usd}}}]}`：`at` 是读数的时刻，`blockMs` 出块间隔（毫秒），`gasWei` 基础费加小费，`ethUsd` 价源的价（两位小数，没有为 `null`），`cnyUsd` 一元人民币合多少美元（八位小数，取自以太坊主网上 Chainlink 的 CNY/USD 价源，五天没更新的不用；只有主网那一项有，别的为 `null`），`l1` 是否含 L1 数据费，`steps` 的键为 `pay`、`confirm`、`post`、`open`、`claim`，`by` 是 `buyer` 或 `seller`，`usd` 没有价源时为 `null`。超过 90 秒没有新读数的链不在答复里。带 `ETag`。`akhuzan-market chains [--json]` 在命令行把每条链读一遍打印出来。价源地址与是否 OP Stack 对链号 1、10、8453、11155111 是内置的，别的链在配置里给 `eth_usd`、`op_stack`。
 

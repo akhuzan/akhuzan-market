@@ -15,10 +15,10 @@ use tokio::task::JoinSet;
 
 use crate::config::{Chain, Config};
 use crate::consts::{self, topic};
-use crate::crypto::hex_encode;
+use crate::crypto::{hex_decode, hex_encode};
 use crate::db::{self, Store};
 use crate::derive;
-use crate::eth::keccak256;
+use crate::eth::{address_bytes, keccak256};
 use crate::listing::Posting;
 use crate::num;
 use crate::rpc::{http_client, Rpc};
@@ -130,10 +130,25 @@ pub fn posting_of(chain: u64, v: &Value) -> Result<(Posting, Option<i64>), &'sta
     ))
 }
 
-/// An `Opened` log as a row (its time left at 0) and the judge it names.
+/// The address of the order instance that holds a case: CREATE2 by the public deployer, of a
+/// proxy to `logic` (EIP-1167), with the case's id as the salt (eravon.standard/1 §1).
+pub fn order_address(logic: &str, case_id: &[u8; 32]) -> Option<String> {
+    let mut code = hex_decode("3d602d80600a3d3981f3363d3d373d3d3d363d73")?;
+    code.extend(address_bytes(logic)?);
+    code.extend(hex_decode("5af43d82803e903d91602b57fd5bf3")?);
+    let mut b = vec![0xff];
+    b.extend(address_bytes(consts::DEPLOYER)?);
+    b.extend(case_id);
+    b.extend(keccak256(&code));
+    Some(format!("0x{}", hex_encode(&keccak256(&b)[12..])))
+}
+
+/// An `Opened` log as a row (its time left at 0) and the judge it names. Only a log from the
+/// address its case derives is an order's: a contract anyone deploys can carry the proxy's code
+/// and emit any log from its constructor, so the code alone proves nothing.
 fn opened_of(chain: u64, l: &RawLog) -> Option<(derive::OpenedRow, String)> {
     let w = num::words(&l.data)?;
-    if l.topics.len() != 4 || w.len() != 3 {
+    if l.topics.len() != 4 || w.len() != 3 || order_address(consts::LOGIC, &l.topics[1])? != l.address {
         return None;
     }
     Some((
@@ -417,7 +432,7 @@ impl Follower {
                     continue;
                 };
                 let Some((row, judge)) = opened_of(c.id, &l) else {
-                    tracing::warn!(chain = c.id, block = l.block, "skipping an Opened log of the wrong shape");
+                    tracing::debug!(chain = c.id, block = l.block, "skipping an Opened log that is no order of the standard's");
                     continue;
                 };
                 note_time(&l, &mut times, &mut need_time);
@@ -790,6 +805,12 @@ mod tests {
         assert!(posted_document("0x").is_none());
         let bad_len = data.replace(&format!("{:064x}", doc.len()), &format!("{:064x}", 99));
         assert!(posted_document(&bad_len).is_none());
+    }
+
+    #[test]
+    fn the_code_hash_is_the_proxy_to_the_logic() {
+        let code = format!("363d3d373d3d3d363d73{}5af43d82803e903d91602b57fd5bf3", &consts::LOGIC[2..]);
+        assert_eq!(format!("0x{}", hex_encode(&keccak256(&hex_decode(&code).unwrap()))), consts::PROXY_CODE_HASH);
     }
 
     #[test]

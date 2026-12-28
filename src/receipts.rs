@@ -27,7 +27,7 @@ use std::time::Duration;
 use crate::app::App;
 use crate::auth::Actor;
 use crate::consts;
-use crate::crypto::{hex_decode, hex_encode};
+use crate::crypto::hex_decode;
 use crate::db::{self, iso};
 use crate::error::{ApiError, ApiResult, JsonBody};
 use crate::eth::{address_bytes, keccak256, parse_address};
@@ -122,10 +122,13 @@ pub fn read(text: &str) -> Option<Vec<Receipt>> {
     Some(vec![one(&object(text.strip_prefix(ONE)?)?)?])
 }
 
-/// The address an order has before its contract is there: CREATE2 by the public deployer, with
-/// the EIP-712 struct hash of the order's terms as the salt (eravon.terms/1 §4). `t` is the
-/// posting's terms block.
+/// The address an order has before its contract is there. `t` is the posting's terms block.
 pub fn address(t: &Map<String, Value>, r: &Receipt) -> Option<String> {
+    crate::index::order_address(consts::LOGIC, &case_id(t, r)?)
+}
+
+/// The order's case: the EIP-712 struct hash of its terms (eravon.terms/1 §4).
+pub fn case_id(t: &Map<String, Value>, r: &Receipt) -> Option<[u8; 32]> {
     fn left(b: &[u8]) -> Option<[u8; 32]> {
         let mut w = [0u8; 32];
         w[32usize.checked_sub(b.len())?..].copy_from_slice(b);
@@ -186,15 +189,7 @@ pub fn address(t: &Map<String, Value>, r: &Receipt) -> Option<String> {
     ] {
         order.extend(w);
     }
-    // The proxy's creation code around the logic's address (EIP-1167).
-    let mut code = hex_decode("3d602d80600a3d3981f3363d3d373d3d3d363d73")?;
-    code.extend(address_bytes(consts::LOGIC)?);
-    code.extend(hex_decode("5af43d82803e903d91602b57fd5bf3")?);
-    let mut b = vec![0xff];
-    b.extend(address_bytes(&parse_address(consts::DEPLOYER)?)?);
-    b.extend(keccak256(&order));
-    b.extend(keccak256(&code));
-    Some(format!("0x{}", hex_encode(&keccak256(&b)[12..])))
+    Some(keccak256(&order))
 }
 
 /// What the site knows of the posting a receipt is for.
@@ -582,11 +577,16 @@ mod tests {
     }
 
     /// The address is the one eravon.terms/1's own reference implementation answers for the
-    /// same terms and order (`ert order`).
+    /// same terms and order (`ert order`), under the logic it was asked with.
     #[test]
     fn the_address_is_eravons() {
         let r = read(&text(&doc(1_800_000_000))).unwrap().remove(0);
-        assert_eq!(address(&terms(), &r).as_deref(), Some("0x4d7e4aae650a41e3fd0b025d68f58fc984c284b6"));
+        let under = |logic: &str| crate::index::order_address(logic, &case_id(&terms(), &r).unwrap());
+        assert_eq!(
+            under("0x63c2c2a4b21ad15d68f2a42e746fedb1d8470875").as_deref(),
+            Some("0x4d7e4aae650a41e3fd0b025d68f58fc984c284b6")
+        );
+        assert_eq!(address(&terms(), &r), under(consts::LOGIC));
         let other = read(&text(&doc(1_800_000_001))).unwrap().remove(0);
         assert_ne!(address(&terms(), &other), address(&terms(), &r));
         assert_eq!(address(&terms(), &Receipt { candidate: 1, ..r }), None, "no such seat");

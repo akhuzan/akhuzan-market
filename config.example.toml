@@ -160,8 +160,8 @@ fee_min = "0"
 fee_max = "0"
 
 # The chains the market reads, in order of preference: an item's price is taken on the
-# first chain it can be paid on. Eravon's contracts, USDC and the blocks they were deployed
-# at are built in for chain ids 1, 10, 8453 and 11155111 (usdc, board_from and logic_from
+# first chain it can be paid on. Eravon's contracts, USDC and the block the reading
+# starts at are built in for chain ids 1, 10, 8453 and 11155111 (usdc, board_from and logic_from
 # may be given to override them).
 #
 #   logs         log-index endpoints: eth_getLogs over wide block ranges, eth_blockNumber.

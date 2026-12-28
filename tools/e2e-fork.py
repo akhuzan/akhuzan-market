@@ -12,8 +12,8 @@ import argparse, base64, hashlib, json, os, shutil, signal, subprocess, sys, tem
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BOARD = '0x62d4040839c4d4b9480f0fb60028b257acef6420'
-LOGIC = '0x63c2c2a4b21ad15d68f2a42e746fedb1d8470875'
-PCH = '0x9fcd87aa6d3f7b07234d4eba0cd8277506802498b41c377764ef05b3afb5583f'
+LOGIC = '0xaabe2b547b555d08c26ad09cec4d9436bd5c2f80'
+PCH = '0x231091139f91a9d0914d6e477cb7b93aaac3dc3bbffd0cf452fe6f1fd0cf5519'
 USDC = '0x1c7d4b196cb0c7b01d743fbc6116a902379c7238'
 GUILD = '0x86d87a330940576b3d33e09add32542412b45931'
 CHAIN = 11155111

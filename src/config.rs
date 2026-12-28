@@ -1169,7 +1169,7 @@ mod tests {
         assert_eq!(c.chains.iter().map(|x| x.confirmations).collect::<Vec<_>>(), vec![2, 3, 30]);
         let base = c.chain(8453).unwrap();
         assert_eq!(base.usdc, "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913");
-        assert_eq!((base.board_from, base.logic_from, base.poll_secs), (70_877_536, 70_877_549, 2));
+        assert_eq!((base.board_from, base.logic_from, base.poll_secs), (75_678_669, 75_678_669, 2));
         assert_eq!(c.chains.iter().map(|x| x.poll_secs).collect::<Vec<_>>(), vec![6, 2, 2]);
         assert_eq!(c.guild.address, consts::GUILD_ADDRESS);
     }
@@ -1181,7 +1181,7 @@ mod tests {
     fn chains_and_test_admission() {
         let c = Config::parse(&base(SEPOLIA)).unwrap();
         let s = &c.chains[0];
-        assert_eq!((s.board_from, s.logic_from, s.confirmations), (12_010_682, 12_010_705, 2));
+        assert_eq!((s.board_from, s.logic_from, s.confirmations), (12_419_355, 12_419_355, 2));
         assert_eq!(s.explorer, "https://sepolia.etherscan.io");
         assert!(
             Config::parse(&base(&format!("{SEPOLIA}[test]\nadmit_unmarked = true\n")))

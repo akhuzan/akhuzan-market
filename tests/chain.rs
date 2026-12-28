@@ -20,9 +20,9 @@ use std::time::Duration;
 use tiny_keccak::{Hasher, Keccak};
 
 const SECRET: &str = "5f1e0c8a9b7d6e3f2a1b0c9d8e7f6a5b4c3d2e1f0a9b8c7d6e5f4a3b2c1d0e9f";
-/// The standard's order instance runtime code (an EIP-1167 proxy to the logic), as read
-/// from a real Sepolia instance: its keccak256 is the proxyCodeHash.
-const PROXY_CODE: &str = "0x363d3d373d3d3d363d7363c2c2a4b21ad15d68f2a42e746fedb1d84708755af43d82803e903d91602b57fd5bf3";
+/// The standard's order instance runtime code, an EIP-1167 proxy to the logic: its keccak256 is
+/// the proxyCodeHash.
+const PROXY_CODE: &str = "0x363d3d373d3d3d363d73aabe2b547b555d08c26ad09cec4d9436bd5c2f805af43d82803e903d91602b57fd5bf3";
 const ALPHA: u64 = 31_337;
 const BETA: u64 = 31_338;
 const USDC_A: &str = "0xa0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0";
@@ -366,11 +366,31 @@ fn revoke(m: &Mock, seller: &str, terms_hash: &str, block: u64) {
     );
 }
 
-/// An order instance with the standard's code (or other code), opened under `terms_hash`.
+/// Where the order instance of a named case stands: the address its case's id derives.
+fn order_at(name: &str) -> String {
+    let case = keccak(name.as_bytes());
+    let at = akhuzan_market::index::order_address(consts::LOGIC, &case).unwrap();
+    known_case(&at, case);
+    at
+}
+fn cases() -> &'static Mutex<HashMap<String, [u8; 32]>> {
+    static CASES: std::sync::OnceLock<Mutex<HashMap<String, [u8; 32]>>> = std::sync::OnceLock::new();
+    CASES.get_or_init(Default::default)
+}
+/// The id of the case an address holds; at one `order_at` did not give, an id that is not its own.
+fn case_of(at: &str) -> String {
+    format!("0x{}", hex(&cases().lock().unwrap().get(at).copied().unwrap_or_else(|| keccak(at.as_bytes()))))
+}
+fn known_case(at: &str, case: [u8; 32]) {
+    cases().lock().unwrap().insert(at.to_string(), case);
+}
+
+/// An order instance with the standard's code (or other code), opened under `terms_hash`. At an
+/// address `order_at` did not give, it is a forgery: the log names a case that stands elsewhere.
 fn open_order(m: &Mock, instance: &str, seller: &str, terms_hash: &str, amount: u128, block: u64, proxy: bool) -> String {
     let mut st = m.lock().unwrap();
     st.code.insert(instance.to_string(), if proxy { PROXY_CODE.into() } else { "0x6000".into() });
-    let case_id = format!("0x{}", hex(&keccak(instance.as_bytes())));
+    let case_id = case_of(instance);
     let data = format!(
         "0x{}{}{}",
         pad("0x0000000000000000000000000000000000000000"),
@@ -1025,42 +1045,20 @@ async fn catalog_from_the_chain() {
     assert_eq!(it["phases"][0]["listings"][1]["termsHash"], on_b.terms_hash);
 
     // Orders under both versions count against the limit.
-    open_order(
-        &a,
-        "0x00000000000000000000000000000000000000a1",
-        &seller,
-        &on_a.terms_hash,
-        25_000_000,
-        116,
-        true,
-    );
-    open_order(
-        &a,
-        "0x00000000000000000000000000000000000000a2",
-        &seller,
-        &on_a2.terms_hash,
-        30_000_000,
-        116,
-        true,
-    );
-    open_order(
-        &b,
-        "0x00000000000000000000000000000000000000b1",
-        &seller,
-        &on_b.terms_hash,
-        25_000_000,
-        105,
-        true,
-    );
+    open_order(&a, &order_at("a1"), &seller, &on_a.terms_hash, 25_000_000, 116, true);
+    open_order(&a, &order_at("a2"), &seller, &on_a2.terms_hash, 30_000_000, 116, true);
+    open_order(&b, &order_at("b1"), &seller, &on_b.terms_hash, 25_000_000, 105, true);
     // Not the standard's code: ignored.
+    open_order(&a, &order_at("a3"), &seller, &on_a2.terms_hash, 30_000_000, 116, false);
+    // The standard's code, at an address its case does not derive: a forgery, ignored.
     open_order(
         &a,
-        "0x00000000000000000000000000000000000000a3",
+        "0x00000000000000000000000000000000000000a4",
         &seller,
         &on_a2.terms_hash,
         30_000_000,
         116,
-        false,
+        true,
     );
     set_latest(&a, 118);
     set_latest(&b, 107);
@@ -1238,7 +1236,7 @@ async fn series_and_orders() {
 
     // One order per outcome, plus open ones. The buyer of a case that was settled, ruled or left
     // to lapse gets 5 USDC of litigation fee back too: that is no part of the refund.
-    let mk = |n: u8| format!("0x{}", format!("{n:02x}").repeat(20));
+    let mk = |n: u8| order_at(&format!("{n:02x}"));
     const AMOUNT: u128 = 100_000_000;
     let cases: [Case; 6] = [
         (
@@ -1337,7 +1335,7 @@ async fn series_and_orders() {
             format!("0x{}", seat_words.iter().map(|x| word(*x)).collect::<String>()),
         );
         st.calls.insert((delivered.clone(), status.clone()), status_words(2, 1, time_of(107) as u128));
-        let case_d1 = format!("0x{}", hex(&keccak(delivered.as_bytes())));
+        let case_d1 = case_of(&delivered);
         st.calls.insert(
             (delivered.clone(), format!("{seat}{}{}", case_d1.trim_start_matches("0x"), word(0))),
             format!("0x{}", seat_words.iter().map(|x| word(*x)).collect::<String>()),
@@ -1608,7 +1606,7 @@ async fn a_shop_keeps_its_record_over_its_keys() {
     })
     .await;
 
-    let order = format!("0x{}", "d1".repeat(20));
+    let order = order_at("d1");
     open_order(&a, &order, &account, &first.terms_hash, 25_000_000, 105, true);
     for (i, (sig, words)) in [
         ("DeliveryClaimed(bytes32)", &[1u128][..]),
@@ -2054,6 +2052,7 @@ async fn reviews_referrals_and_mcp() {
     assert_eq!(health["referrals"], json!({"queued": 3, "failed": 0}));
 
     // ------------------------------------------------ the guild's signer, with a stand-in galeed
+    // whose chain holds no note yet (what it does with the chain's answers: tools/referral-signer-test.py)
     let tools = srv.dir.path().join("signer");
     std::fs::create_dir_all(&tools).unwrap();
     let log = tools.join("argv.jsonl");
@@ -2061,8 +2060,9 @@ async fn reviews_referrals_and_mcp() {
     std::fs::write(
         &stub,
         format!(
-            "#!/usr/bin/env python3\nimport hashlib, json, os, sys\nopen({log:?}, 'a').write(json.dumps(sys.argv[1:]) + '\\n')\n\
-             a = sys.argv[1:]\ndecl = a[a.index('--declaration') + 1]\nclient = a[a.index('--client') + 1]\n\
+            "#!/usr/bin/env python3\nimport hashlib, json, os, sys\na = sys.argv[1:]\n\
+             if a[0] == 'referral-list':\n    print(json.dumps({{'ok': True, 'declarations': [], 'clients': [], 'unreadOn': []}}))\n    sys.exit(0)\n\
+             open({log:?}, 'a').write(json.dumps(a) + '\\n')\ndecl = a[a.index('--declaration') + 1]\nclient = a[a.index('--client') + 1]\n\
              if decl == os.environ.get('STUB_FAIL'):\n    sys.stdout.write(json.dumps({{'ok': False, 'reason': 'E_SEND', 'token': 'node-refused'}}, separators=(',', ':')))\n    sys.exit(1)\n\
              tx = '0x' + hashlib.sha256((decl + client).encode()).hexdigest()\n\
              sys.stdout.write(json.dumps({{'ok': True, 'sent': {{'txHash': tx}}}}, separators=(',', ':')))\n"
@@ -2228,7 +2228,7 @@ async fn reviews_referrals_and_mcp() {
     let eravon_key = SigningKey::from_slice(&[24; 32]).unwrap();
     let eravon = address_of(&eravon_key);
     const AMOUNT: u128 = 25_000_000;
-    let inst = |n: u8| format!("0x{}", format!("{n:02x}").repeat(20));
+    let inst = |n: u8| order_at(&format!("{n:02x}"));
     let released = |n: u8, block: u64| {
         open_order(&a, &inst(n), &seller, &on_a.terms_hash, AMOUNT, block, true);
         event(&a, &inst(n), "DeliveryClaimed(bytes32)", &[1], block + 1);
@@ -2253,8 +2253,9 @@ async fn reviews_referrals_and_mcp() {
             (0xe2u8, [BUYER, seller.as_str(), seller.as_str(), payout.as_str(), seller.as_str()]),
             (0xe3u8, [BUYER, seller.as_str(), seller.as_str(), payout.as_str(), seller.as_str()]),
         ] {
-            let case = hex(&keccak(inst(n).as_bytes()));
-            st.calls.insert((inst(n), format!("{sel}{case}{}", word(0))), seat_answer(parties));
+            let case = case_of(&inst(n));
+            st.calls
+                .insert((inst(n), format!("{sel}{}{}", case.trim_start_matches("0x"), word(0))), seat_answer(parties));
         }
     }
     set_latest(&a, 110);
@@ -2292,12 +2293,18 @@ async fn reviews_referrals_and_mcp() {
     })
     .await;
     let it = srv.item(&cup_id).unwrap();
-    assert_eq!(it["reviews"][0]["text"], "杯子很好，\n包装仔细。");
-    assert_eq!(it["reviews"][0]["author"], payout);
-    assert_eq!(it["reviews"][0]["order"], inst(0xe1));
-    assert_eq!(it["reviews"][0]["chain"], ALPHA);
-    assert_eq!(it["reviews"][0]["amount"], "25000000");
-    assert_eq!(it["reviews"][1]["author"], key);
+    // Written within one second, the two stand in either order.
+    let first = it["reviews"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["text"] == "杯子很好，\n包装仔细。")
+        .unwrap();
+    assert_eq!(first["author"], payout);
+    assert_eq!(first["order"], inst(0xe1));
+    assert_eq!(first["chain"], ALPHA);
+    assert_eq!(first["amount"], "25000000");
+    assert!(it["reviews"].as_array().unwrap().iter().any(|r| r["author"] == key));
     let (_, o) = srv.get(&format!("/api/orders?buyer={BUYER}")).await;
     let reviewed = |n: u8| o["orders"].as_array().unwrap().iter().find(|x| x["order"] == inst(n)).unwrap()["reviewed"].clone();
     assert_eq!((reviewed(0xe1), reviewed(0xe2)), (json!(true), json!(false)));
@@ -2632,11 +2639,11 @@ async fn adversarial_listings() {
     // 2. Another seller key opens instances of the standard under the mug's terms hash, at a
     //    token price: none is the mug's order, and its limit is untouched.
     let other = format!("0x{}", "2b".repeat(20));
-    open_order(&a, &format!("0x{}", "d1".repeat(20)), &other, &p1.terms_hash, 1, 104, true);
-    open_order(&a, &format!("0x{}", "d2".repeat(20)), &other, &p1.terms_hash, 25_000_000, 104, true);
+    open_order(&a, &order_at("d1"), &other, &p1.terms_hash, 1, 104, true);
+    open_order(&a, &order_at("d2"), &other, &p1.terms_hash, 25_000_000, 104, true);
     // The seller's own key at another amount is not an order of this listing either.
-    open_order(&a, &format!("0x{}", "d3".repeat(20)), &seller, &p1.terms_hash, 1, 104, true);
-    open_order(&a, &format!("0x{}", "d4".repeat(20)), &seller, &p1.terms_hash, 25_000_000, 105, true);
+    open_order(&a, &order_at("d3"), &seller, &p1.terms_hash, 1, 104, true);
+    open_order(&a, &order_at("d4"), &seller, &p1.terms_hash, 25_000_000, 105, true);
     set_latest(&a, 107);
     srv.indexed(107, 100).await;
     wait("the one real order", || async { srv.item(&mug).is_some_and(|i| i["limit"]["opened"] == 1) }).await;
@@ -2865,7 +2872,7 @@ async fn transcripts() {
         ),
         104,
     );
-    let (under_quote, of_item) = (format!("0x{}", "f1".repeat(20)), format!("0x{}", "f2".repeat(20)));
+    let (under_quote, of_item) = (order_at("f1"), order_at("f2"));
     open_order(&a, &under_quote, &seller, &q.terms_hash, 25_000_000, 105, true);
     open_order(&a, &of_item, &seller, &listed.terms_hash, 25_000_000, 105, true);
     set_latest(&a, 108);
@@ -2995,20 +3002,12 @@ async fn live_orders() {
     wait("the lamp", || async { srv.item(&id).is_some() }).await;
 
     let mine = || async { srv.get(&format!("/api/orders?seller={seller}")).await.1["orders"].clone() };
-    let inst = format!("0x{}", "e1".repeat(20));
+    let inst = order_at("e1");
     // Opened in block 104; the settled head stays at 102.
     open_order(&a, &inst, &seller, &p.terms_hash, 25_000_000, 104, true);
     // The same block: another seller key under the same terms, and a contract that is not the standard's.
-    open_order(
-        &a,
-        &format!("0x{}", "e2".repeat(20)),
-        &format!("0x{}", "2c".repeat(20)),
-        &p.terms_hash,
-        25_000_000,
-        104,
-        true,
-    );
-    open_order(&a, &format!("0x{}", "e3".repeat(20)), &seller, &p.terms_hash, 25_000_000, 104, false);
+    open_order(&a, &order_at("e2"), &format!("0x{}", "2c".repeat(20)), &p.terms_hash, 25_000_000, 104, true);
+    open_order(&a, &order_at("e3"), &seller, &p.terms_hash, 25_000_000, 104, false);
     set_latest(&a, 104);
     wait("the order above the settled head", || async {
         mine().await.as_array().is_some_and(|o| o.len() == 1)
@@ -3030,7 +3029,7 @@ async fn live_orders() {
     );
     // Asked by the order's own address, the same order: a page that knows only that address
     // (the return from paying) learns the rest from it.
-    let (_, by) = srv.get(&format!("/api/orders?order={inst},0x{}", "e2".repeat(20))).await;
+    let (_, by) = srv.get(&format!("/api/orders?order={inst},{}", order_at("e2"))).await;
     assert_eq!(
         (by["orders"].as_array().unwrap().len(), by["orders"][0]["buyer"].as_str()),
         (1, Some(BUYER)),
@@ -3194,7 +3193,7 @@ async fn live_postings() {
         105,
     );
     // An order under the version posted up here is the market's already.
-    let inst = format!("0x{}", "e4".repeat(20));
+    let inst = order_at("e4");
     open_order(&a, &inst, &seller, &p.terms_hash, 25_000_000, 105, true);
     set_latest(&a, 105);
     wait("the second version", || async { found().await.as_array().is_some_and(|v| v.len() == 2) }).await;
@@ -3310,7 +3309,7 @@ async fn sources_and_quotes() {
         "{l}"
     );
     // An order under the quote shows with what was promised.
-    let inst = format!("0x{}", "e5".repeat(20));
+    let inst = order_at("e5");
     open_order(&a, &inst, &seller, &q.terms_hash, 25_000_000, 104, true);
     set_latest(&a, 106);
     srv.indexed(106, 100).await;
@@ -3832,7 +3831,7 @@ async fn private_quotes() {
     assert!(srv.catalog()["items"].as_array().unwrap().is_empty());
 
     // Bought and delivered: not yet the judge's to read.
-    let inst = format!("0x{}", "e5".repeat(20));
+    let inst = order_at("e5");
     open_order(&a, &inst, &seller, &q.terms_hash, 25_000_000, 110, true);
     event(&a, &inst, "DeliveryClaimed(bytes32)", &[5], 111);
     set_latest(&a, 113);
@@ -4597,7 +4596,7 @@ async fn parcels_and_progress() {
     };
     let rate = "rate express 500 17 500 6.5";
     let posted: Vec<Posted> = (1..=3).map(|n| post_listing(&a, &goods_quote(n, rate), 104)).collect();
-    let at = |n: usize| format!("0x{}", format!("c{n}").repeat(20));
+    let at = |n: usize| order_at(&format!("c{n}"));
     for (i, p) in posted.iter().enumerate() {
         open_order(&a, &at(i + 1), &seller, &p.terms_hash, 25_000_000, 105, true);
     }
@@ -4954,7 +4953,7 @@ async fn variants_and_freight() {
     assert!(srv.cli(&["review", "list", "--status", "pending"]).1.trim().is_empty());
 
     // Orders count by combination; the order carries the variant's words and its picture.
-    let inst = format!("0x{}", "d4".repeat(20));
+    let inst = order_at("d4");
     open_order(&a, &inst, &seller, &posted[3].terms_hash, 34_000_000, 108, true);
     set_latest(&a, 111);
     wait("the order", || async { srv.item(&id).is_some_and(|i| i["opened"] == 1) }).await;
@@ -5111,7 +5110,7 @@ async fn own_orders_offers_and_reminders() {
     };
 
     // Its one piece is sold: the shop reports the sending.
-    let inst = format!("0x{}", "d5".repeat(20));
+    let inst = order_at("d5");
     open_order(&a, &inst, &seller, &cup.terms_hash, 25_000_000, 104, true);
     set_latest(&a, 107);
     wait("the order", || async { srv.item(&cup_id).is_some_and(|i| i["opened"] == 1) }).await;
@@ -5268,6 +5267,10 @@ async fn receipts_reach_the_shop() {
         serde_json::from_str(md.lines().nth(1).unwrap()).unwrap()
     };
     let order = akhuzan_market::receipts::address(t.as_object().unwrap(), &akhuzan_market::receipts::read(&good).unwrap()[0]).unwrap();
+    known_case(
+        &order,
+        akhuzan_market::receipts::case_id(t.as_object().unwrap(), &akhuzan_market::receipts::read(&good).unwrap()[0]).unwrap(),
+    );
     let fund_at = |order: &str, v: u128| {
         a.lock()
             .unwrap()
@@ -5389,7 +5392,7 @@ async fn a_node_behind_the_logs() {
     wait("the vase", || async { srv.item(&id).is_some() }).await;
 
     // The order opens in block 104 and settles at 105, while the node's state stops at 102.
-    let inst = format!("0x{}", "e7".repeat(20));
+    let inst = order_at("e7");
     a.lock().unwrap().behind = 5;
     open_order(&a, &inst, &seller, &p.terms_hash, 25_000_000, 104, true);
     set_latest(&a, 107);
@@ -5600,8 +5603,8 @@ async fn stock_and_sold_out() {
     assert!(stock()["stock"].get(&cup_id).is_none());
 
     // One order each. The cup's limit is used up; it is still on sale until taken down.
-    open_order(&a, &format!("0x{}", "c1".repeat(20)), &seller, &cup.terms_hash, 25_000_000, 104, true);
-    open_order(&a, &format!("0x{}", "c2".repeat(20)), &seller, &pot.terms_hash, 25_000_000, 104, true);
+    open_order(&a, &order_at("c1"), &seller, &cup.terms_hash, 25_000_000, 104, true);
+    open_order(&a, &order_at("c2"), &seller, &pot.terms_hash, 25_000_000, 104, true);
     set_latest(&a, 107);
     wait("the orders counted", || async {
         srv.item(&cup_id).is_some_and(|i| i["opened"] == 1) && srv.item(&pot_id).is_some_and(|i| i["opened"] == 1)
@@ -5877,7 +5880,7 @@ async fn promotion() {
         .unwrap()
         .execute("UPDATE referral_notes SET done_at = ?1 WHERE id = ?2", rusqlite::params![time_of(110), id])
         .unwrap();
-    let inst = |b: &str| format!("0x{}", b.repeat(20));
+    let inst = |b: &str| order_at(b);
     const CLOSED: &str = "Closed(uint8,uint256,uint256,uint256,uint256)";
     // Before the note: not covered, whatever it paid.
     open_order(&a, &inst("c1"), &seller, &vase_posted.terms_hash, 25_000_000, 109, true);
@@ -6110,7 +6113,7 @@ async fn the_ai_looks_up_orders_on_chain() {
     let (seller, _) = srv.sign_in(41).await;
     let block = format!("item lamp0001\ncategory home/tableware\naccount {seller}");
     let lamp = post_listing(&a, &spec(ALPHA, &seller, &goods("台灯", "黄铜。", &block, &[])), 101);
-    let one = format!("0x{}", "e1".repeat(20));
+    let one = order_at("e1");
     let case = open_order(&a, &one, &seller, &lamp.terms_hash, 25_000_000, 102, true);
     set_latest(&a, 108);
     srv.indexed(108, 100).await;
@@ -6234,7 +6237,7 @@ async fn the_telegram_bot() {
     let pic = srv.upload(&seller_token, 9).await["sha256"].as_str().unwrap().to_string();
     let pot = goods("陶壶", "陶土。", &block.replace("lamp0001", "pots0001"), &[(&pic, "图.jpg")]);
     post_listing(&a, &spec(ALPHA, &seller, &pot), 101);
-    let one = format!("0x{}", "e1".repeat(20));
+    let one = order_at("e1");
     let case = open_order(&a, &one, &seller, &lamp.terms_hash, 25_000_000, 102, true);
     set_latest(&a, 108);
     srv.indexed(108, 100).await;
@@ -6362,7 +6365,7 @@ async fn an_unlinked_key_s_orders_stay() {
     let pic = srv.upload(&token, 9).await["sha256"].as_str().unwrap().to_string();
     let text = goods("台灯", "黄铜。", &block, &[(&pic, "图.jpg")]);
     let lamp = post_listing(&a, &spec(ALPHA, &seller, &text), 101);
-    let one = format!("0x{}", "e1".repeat(20));
+    let one = order_at("e1");
     open_order(&a, &one, &seller, &lamp.terms_hash, 25_000_000, 102, true);
     set_latest(&a, 108);
     srv.indexed(108, 100).await;

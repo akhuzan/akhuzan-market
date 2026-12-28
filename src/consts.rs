@@ -4,14 +4,16 @@
 use crate::crypto::hex_encode;
 use crate::eth::keccak256;
 
-/// Eravon's contracts, at the same address on every chain.
+/// Eravon's contracts, at the same address on every chain. The market follows one generation of
+/// them, the one Eravon opens new orders on (from 0.1.6.1): changing `BOARD` or `LOGIC` makes
+/// every database drop what it read under the earlier one and read the chains afresh (`db`).
 pub const BOARD: &str = "0x62d4040839c4d4b9480f0fb60028b257acef6420";
-pub const LOGIC: &str = "0x63c2c2a4b21ad15d68f2a42e746fedb1d8470875";
+pub const LOGIC: &str = "0xaabe2b547b555d08c26ad09cec4d9436bd5c2f80";
 pub const VERIFIER: &str = "0x86e73507bb79c888c968fe7ef733688957af18af";
 pub const REGISTRY: &str = "0x5da2894fc5260832330305f50f948401b3c904d8";
 pub const DEPLOYER: &str = "0x4e59b44847b379578588920ca78fbf26c0b4956c";
 /// keccak256 of an order instance's runtime code.
-pub const PROXY_CODE_HASH: &str = "0x9fcd87aa6d3f7b07234d4eba0cd8277506802498b41c377764ef05b3afb5583f";
+pub const PROXY_CODE_HASH: &str = "0x231091139f91a9d0914d6e477cb7b93aaac3dc3bbffd0cf452fe6f1fd0cf5519";
 
 pub const GUILD_ADDRESS: &str = "0x86d87a330940576b3d33e09add32542412b45931";
 pub const GUILD_NAME: &str = "圣山契约行会";
@@ -22,8 +24,8 @@ pub const GUILD_RULINGS_URL: &str = "https://akhuzan.xyz/rulings.html";
 pub const DECIMALS: usize = 6;
 pub const CURRENCY: &str = "USDC";
 
-/// What the market knows about a chain without being told: USDC, the blocks the board and
-/// the logic were deployed at, its price feed, and how soon its blocks are settled.
+/// What the market knows about a chain without being told: USDC, the block the
+/// logic was deployed at (the board is older and is read from there on too), its price feed, and how soon its blocks are settled.
 pub struct KnownChain {
     pub id: u64,
     pub usdc: &'static str,
@@ -48,8 +50,8 @@ pub const KNOWN_CHAINS: [KnownChain; 6] = [
     KnownChain {
         id: 1,
         usdc: "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
-        board_from: 26_496_127,
-        logic_from: 26_496_128,
+        board_from: 26_717_660,
+        logic_from: 26_717_660,
         eth_usd: "0x5f4ec3df9cbd43714fe2740f5e3616155c5b8419",
         op_stack: false,
         confirmations: 2,
@@ -58,8 +60,8 @@ pub const KNOWN_CHAINS: [KnownChain; 6] = [
     KnownChain {
         id: 10,
         usdc: "0x0b2c639c533813f4aa9d7837caf62653d097ff85",
-        board_from: 160_086_552,
-        logic_from: 160_086_565,
+        board_from: 161_363_659,
+        logic_from: 161_363_659,
         eth_usd: "0x13e3ee699d1909e989722e753853ae30b17e08c5",
         op_stack: true,
         confirmations: 3,
@@ -68,8 +70,8 @@ pub const KNOWN_CHAINS: [KnownChain; 6] = [
     KnownChain {
         id: 8453,
         usdc: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
-        board_from: 70_877_536,
-        logic_from: 70_877_549,
+        board_from: 75_678_669,
+        logic_from: 75_678_669,
         eth_usd: "0x71041dddad3595f9ced3dccfbe3d1f4b0a16bb70",
         op_stack: true,
         confirmations: 30,
@@ -78,8 +80,8 @@ pub const KNOWN_CHAINS: [KnownChain; 6] = [
     KnownChain {
         id: 11_155_111,
         usdc: "0x1c7d4b196cb0c7b01d743fbc6116a902379c7238",
-        board_from: 12_010_682,
-        logic_from: 12_010_705,
+        board_from: 12_419_355,
+        logic_from: 12_419_355,
         eth_usd: "0x694aa1769357215de4fac081bf1f309adc325306",
         op_stack: false,
         confirmations: 2,
@@ -88,8 +90,8 @@ pub const KNOWN_CHAINS: [KnownChain; 6] = [
     KnownChain {
         id: 11_155_420,
         usdc: "0x5fd84259d66cd46123540766be93dfe6d43130d7",
-        board_from: 52_436_780,
-        logic_from: 52_436_783,
+        board_from: 53_261_611,
+        logic_from: 53_261_611,
         eth_usd: "0x61ec26aa57019c486b10502285c5a3d4a4750ad7",
         op_stack: true,
         confirmations: 3,
@@ -98,8 +100,8 @@ pub const KNOWN_CHAINS: [KnownChain; 6] = [
     KnownChain {
         id: 84_532,
         usdc: "0x036cbd53842c5426634e7929541ec2318f3dcf7e",
-        board_from: 74_004_589,
-        logic_from: 74_004_600,
+        board_from: 77_019_497,
+        logic_from: 77_019_497,
         eth_usd: "0x4adc67696ba383f43dd60a9e78f2c97fbbfc7cb1",
         op_stack: true,
         confirmations: 30,

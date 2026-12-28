@@ -12,7 +12,7 @@ gas 用量的中位数与最大值、交易字节数的中位数。合约换代�
 import argparse, json, statistics, subprocess, time
 
 BOARD = '0x62d4040839c4d4b9480f0fb60028b257acef6420'
-LOGIC = '0x63c2c2a4b21ad15d68f2a42e746fedb1d8470875'
+LOGIC = '0xaabe2b547b555d08c26ad09cec4d9436bd5c2f80'
 CHAINS = {
     'mainnet': ('https://logs.galeed.xyz/mainnet', 'https://ethereum-rpc.publicnode.com', 26_496_127),
     'optimism': ('https://logs.galeed.xyz/optimism', 'https://optimism-rpc.publicnode.com', 160_086_552),
