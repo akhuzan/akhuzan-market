@@ -7,6 +7,8 @@
 #   campaign-site reset                           empty it: accounts, items, orders, messages;
 #                                                 the chains are read from their present block on
 #   campaign-site guild <address> [name]          the guild every listing must name; then restarts
+#   campaign-site judge <address>                 the account the judge's page opens to; then restarts
+#   campaign-site support <address>               the account the help desk opens to; then restarts
 #   campaign-site auto on|off                     reviews pass by themselves, or wait for a person
 #   campaign-site admin review list --status pending
 #                                                 the operator's commands, on this site's data
@@ -71,6 +73,23 @@ P
     systemctl restart $NAME
     ready
     ;;
+  judge | support)
+    echo "${2:-}" | grep -qiE '^0x[0-9a-f]{40}$' || { echo "$1: 0x and 40 hexadecimal digits" >&2; exit 1; }
+    A=$(echo "$2" | tr 'A-F' 'a-f') python3 - "$CONF" "$1" <<'P'
+import os, re, sys
+p, name = sys.argv[1:]; s = open(p).read(); line = 'account = "%s"' % os.environ['A']
+m = re.search(r'(?m)^\[%s\]\n' % name, s)
+if not m:
+    s = s.rstrip('\n') + '\n\n[%s]\n%s\n' % (name, line)
+else:
+    end = re.search(r'(?m)^\[', s[m.end():]); end = m.end() + end.start() if end else len(s)
+    body, n = re.subn(r'(?m)^account = ".*"$', line, s[m.end():end], count=1)
+    s = s[:m.end()] + (body if n else line + '\n' + body) + s[end:]
+open(p, 'w').write(s)
+P
+    systemctl restart $NAME
+    ready
+    ;;
   reset)
     systemctl stop $NAME
     python3 - "$CONF" <<'P'
@@ -117,7 +136,7 @@ P
     journalctl -u $NAME -n "${2:-60}" --no-pager
     ;;
   *)
-    sed -n '5,15p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '6,18p' "$0" | sed 's/^# \{0,1\}//'
     exit 1
     ;;
 esac
