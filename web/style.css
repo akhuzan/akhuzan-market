@@ -2107,7 +2107,8 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 [dir=rtl] time{direction:ltr;unicode-bidi:isolate}
 /* 长语言与窄屏：键不折行，数带着单位写全，三格的名称顶端对齐 */
 .linkbtn{white-space:nowrap}
-.linkbtn.nolink,.ethnote .linkbtn{white-space:normal}
+.linkbtn.nolink,.ethnote .linkbtn,.quote .q .linkbtn,.more.backlink{white-space:normal}
+.quote .q .linkbtn{text-align:end;padding:0;font-size:13px}
 .lt .warn{display:block;margin-top:2px;font-size:13px;color:var(--warn)}
 @media (max-width:560px){
   .cbox .crow:not(.longk):has(>.v:not(.mono)){grid-template-columns:fit-content(60%) minmax(0,1fr) auto}
