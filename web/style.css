@@ -1613,6 +1613,12 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 .steps1 .netck:has(input:checked){background:var(--accent);color:var(--on-accent);border-color:transparent;font-weight:600}
 /* 包裹页 */
 .optabs{margin-bottom:22px}
+/* 买家的订单：左边进行中的，右边已结案的 */
+.ordtabs{display:flex;align-items:stretch;gap:12px}
+.ordtabs .in{flex:1;min-width:0;align-items:baseline;margin-inline-end:0}
+.ordtabs a.part{font-size:13px;padding-inline:9px}
+.ordtabs a.part.on::after{inset-inline:9px}
+.ordtabs a.past{flex:none;margin-inline-end:-12px;font-size:13px}
 .parcels{display:flex;flex-direction:column;gap:30px;padding-bottom:40px}
 .parcels .sec{margin:0;padding:0;border:0;display:flex;flex-direction:column;gap:12px}
 .parcels .sec h2{margin:0;font-size:18px}

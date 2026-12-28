@@ -357,14 +357,15 @@
       const at = o => (o.events[0] && o.events[0].at) || '', first = o => o.local && !o.ended ? 1 : 0;
       const list = pendingOrders(data.orders).concat(data.orders).sort((a, b) => first(b) - first(a) || at(b).localeCompare(at(a)));
       const cnt = k => list.filter(o => o.status === k).length;
-      const tabs = [['all', S.ordAll]].concat(KS.map(k => [k, S.st[k]]));
-      const shown = list.filter(o => tab === 'all' || o.status === tab);
+      /* 左边是还在走的：一栏总的，再按阶段分；已结案的单独放在右边，不混在里面 */
+      const tabA = (k, t, cls) => el('a', { href: '#' + k, class: [cls, tab === k ? 'on' : ''].filter(Boolean).join(' '), 'aria-current': tab === k ? 'true' : null, onclick: e => { e.preventDefault(); tab = k; history.replaceState(null, '', '#' + k); drawBody(); } }, t, k !== 'all' && cnt(k) ? el('small', {}, cnt(k)) : null);
+      const shown = list.filter(o => tab === 'all' ? o.status !== 'closed' : o.status === tab);
       const redraw = () => drawBody(); redraw.reload = load; redraw.again = () => bwatch && bwatch.now();
       body.replaceChildren(...[
           loadErr ? emptyState(S.netErr, null, el('button', { type: 'button', class: 'btn', onclick: load }, S.retry)) : null,
-          !loadErr && (addrs.length || list.length) ? el('nav', { class: 'subnav static' }, el('div', { class: 'in' }, tabs.map(([k, t]) => el('a', { href: '#' + k, class: tab === k ? 'on' : '', onclick: e => { e.preventDefault(); tab = k; history.replaceState(null, '', '#' + k); drawBody(); } }, t, k !== 'all' && cnt(k) ? el('small', {}, cnt(k)) : null)))) : null,
+          !loadErr && (addrs.length || list.length) ? el('nav', { class: 'subnav static ordtabs' }, el('div', { class: 'in' }, tabA('all', S.ordAll), KS.filter(k => k !== 'closed').map(k => tabA(k, S.st[k], 'part'))), tabA('closed', S.st.closed, 'past')) : null,
           !loadErr && list.length ? el('p', { class: 'hint' }, S.inEravon) : null,
-          !loadErr && (addrs.length || list.length) ? (shown.length ? el('div', { class: 'olist' }, shown.map(o => orderCard(o, now, openSet, redraw, boughtOf(o), list))) : el('div', { class: 'empty-s' }, read ? S.noOrders : S.readingList)) : null].filter(Boolean));
+          !loadErr && (addrs.length || list.length) ? (shown.length ? el('div', { class: 'olist' }, shown.map(o => orderCard(o, now, openSet, redraw, boughtOf(o), list))) : el('div', { class: 'empty-s' }, read ? (tab === 'all' && list.length ? S.noLive : S.noOrders) : S.readingList)) : null].filter(Boolean));
     }
     /* 代购订单的进度：登录了才有，按订单地址与上面的列表对上 */
     let bd = null;
