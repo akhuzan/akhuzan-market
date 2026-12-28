@@ -219,7 +219,7 @@ LEGAL = {
 <li>Los artículos los ofrecen los vendedores. El sitio y The Akhuzan Covenant Guild no son parte de la venta ni dan garantía; el juez solo decide disputas según las normas.</li>
 <li>Te corresponde conocer y cumplir la ley de donde estás.</li>
 </ul>
-<p class="faint">Contacto: kaptonia@tuta.io</p>
+<p class="faint">Contacto: support@akhuzanmarket.xyz</p>
 </article>""",
     'fr': """<article class="legal">
 <h1>Conditions et confidentialité</h1>
@@ -259,7 +259,7 @@ LEGAL = {
 <li>Les articles sont proposés par les vendeurs. Le site et The Akhuzan Covenant Guild ne sont pas parties à la vente et ne donnent aucune garantie ; le juge tranche seulement les litiges selon les règles.</li>
 <li>Il vous revient de connaître et de respecter la loi de votre lieu de résidence.</li>
 </ul>
-<p class="faint">Contact : kaptonia@tuta.io</p>
+<p class="faint">Contact : support@akhuzanmarket.xyz</p>
 </article>""",
     'id': """<article class="legal">
 <h1>Ketentuan dan privasi</h1>
@@ -299,7 +299,7 @@ LEGAL = {
 <li>Barang ditawarkan oleh penjual. Situs dan The Akhuzan Covenant Guild bukan pihak dalam jual beli dan tidak memberi jaminan; hakim hanya memutus sengketa menurut aturan.</li>
 <li>Anda sendiri yang perlu mengetahui dan mematuhi hukum di tempat Anda.</li>
 </ul>
-<p class="faint">Kontak: kaptonia@tuta.io</p>
+<p class="faint">Kontak: support@akhuzanmarket.xyz</p>
 </article>""",
     'ar': """<article class="legal">
 <h1>الشروط والخصوصية</h1>
@@ -339,6 +339,6 @@ LEGAL = {
 <li>يعرض البائعون المنتجات. والموقع ونقابة The Akhuzan Covenant Guild ليسا طرفًا في البيع ولا يقدمان ضمانًا للبضاعة، والقاضي يفصل في النزاع وفق القواعد فقط.</li>
 <li>عليك معرفة قانون بلدك والالتزام به.</li>
 </ul>
-<p class="faint">للتواصل: kaptonia@tuta.io</p>
+<p class="faint">للتواصل: support@akhuzanmarket.xyz</p>
 </article>""",
 }

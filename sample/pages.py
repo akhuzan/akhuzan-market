@@ -426,7 +426,7 @@ LEGAL = {
 <li>商品由卖家提供。本站与圣山契约行会不是买卖合同的当事方，不对商品本身作保证；判官只按约法就争议作出裁决。</li>
 <li>你有责任了解并遵守所在地的法律。</li>
 </ul>
-<p class="faint">联系：kaptonia@tuta.io</p>
+<p class="faint">联系：support@akhuzanmarket.xyz</p>
 </article>""",
     'en': """<article class="legal">
 <h1>Terms and privacy</h1>
@@ -466,7 +466,7 @@ LEGAL = {
 <li>Items are offered by sellers. The site and The Akhuzan Covenant Guild are not parties to the sale and give no warranty for the goods; a judge only decides disputes under the covenant.</li>
 <li>You are responsible for knowing and following the law where you live.</li>
 </ul>
-<p class="faint">Contact: kaptonia@tuta.io</p>
+<p class="faint">Contact: support@akhuzanmarket.xyz</p>
 </article>""",
 }
 
