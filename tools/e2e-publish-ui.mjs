@@ -153,7 +153,6 @@ try {
   const one = await ev(`document.getElementById('payfee').textContent`);
   ok(/付款\s*\$\d+\.\d{6}/.test(await txt('.netpick .ccard')) && /确认收货\s*\$\d+\.\d{6}/.test(await txt('.netpick .ccard')) && /^\$\d+\.\d{6}$/.test(one), '商品页的网络卡：付款与确认收货各有美元费用；购买卡写着付款手续费 ' + one);
   await ev(`document.querySelectorAll('#qty button')[1].click()`); await sleep(300);
-  ok(/&n=2$/.test(await ev(`document.querySelector('.paylink').getAttribute('href')`)), '数量选 2，付款链接带上 &n=2');
   const two = await ev(`document.getElementById('payfee').textContent`);
   ok(Math.abs(Number(two.slice(1)) - 2 * Number(one.slice(1))) < 0.000002, '买 2 件，付款手续费是两笔：' + two);
   await go('/seller.html');

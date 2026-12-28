@@ -72,7 +72,7 @@ try {
   await pick('米白'); ok(await B.ev(`[...document.querySelectorAll('.gsel')].find(b => b.textContent === '42').disabled`), '没有出售的组合选不了');
   await pick('41'); await B.has('.payslot', '选择收货地'); await B.click('#c-place'); await B.ev(`document.querySelector('.pickpop:not([hidden]) .pickrow[data-v="CN-ZJ"]').click()`);
   await priced('28.5USDC', '寄往浙江：包邮'); await B.has('.gfnote', '包邮');
-  const href = () => B.ev(`(document.querySelector('.payslot a') || {}).href || ''`), h1 = await href(); ok(h1.startsWith('eravon://'), '付款键是这一份的链接');
+  const href = () => B.ev(`(document.querySelector('.payslot a') || {}).href || ''`), h1 = await href(); ok(h1.startsWith('eravon://'), '付款键是这一份的链接'); ok(h1.endsWith('&ship=1'), '实物的付款链接写明要寄送'); await B.ev(`document.querySelectorAll('#qty button')[1].click()`); ok((await href()).endsWith('&n=2&ship=1'), '数量选 2，付款链接带上件数'); await B.ev(`document.querySelectorAll('#qty button')[0].click()`);
   await B.click('#c-place'); await B.ev(`document.querySelector('.pickpop:not([hidden]) .pickrow[data-v=JP]').click()`);
   await priced('34.5USDC', '寄往日本：含运费'); ok((await href()) !== h1, '换成另一条链接'); await B.has('.gfnote', '含运费 6 USDC · 关税自付');
   await B.has('.payslot', '付款'); await B.shot('b2-chosen'); await B.shot('b2-chosen', 375, 760);
@@ -170,7 +170,7 @@ try {
   await A.set({ '#f-what': '3 组笔刷，共 48 支', '#f-form': 'ABR、ZIP', '#f-lic': '可商用，不得转售' }); await A.shot('s7-digital'); await A.shot('s7-digital', 375, 760);
   const [d5] = keep(await A.packs(), 'digital'); ok(d5.t1h === '6' && d5.t1 === '0' && d5.deliveryNote.startsWith('【公开条款】\n其他条款：保修一年') && d5.deliveryNote.includes('【补充说明】\n内容：3 组笔刷') && !d5.deliveryNote.includes('退货') && d5.deliveryNote.includes('保修一年') && /delivery digital\n/.test(d5.description), '六小时内交付；只带条款里自己写的那段');
   const d5p = chain.publish(d5); await A.has('.pubwatch', '核对无误', 25); const id3 = await A.until('第三件', `fetch('/api/seller/${SELLER}/listings').then(r => r.json()).then(l => (l.find(x => x.title === '水彩笔刷') || {}).item)`); await pass(id3); await catalog('第三件进目录', `it.some(i => i.id === ${J(id3)})`);
-  await B.go('/item.html?id=' + id3, `!!document.querySelector('.payslot a')`); ok(!(await B.text('.info')).includes('寄往') && (await B.text('.info')).includes('6 小时'), '商品页写 6 小时交付，不问收货地'); await B.shot('b3-digital');
+  await B.go('/item.html?id=' + id3, `!!document.querySelector('.payslot a')`); ok((await B.ev(`document.querySelector('.payslot a').href`)).endsWith('&ship=0'), '数字商品的付款链接写明不用寄送'); ok(!(await B.text('.info')).includes('寄往') && (await B.text('.info')).includes('6 小时'), '商品页写 6 小时交付，不问收货地'); await B.shot('b3-digital');
 
   await B.ev(`localStorage.setItem('am.paying', JSON.stringify({ item: ${J(id3)}, count: 1, price: '9' }))`); const t = await B.ev(`AM.payToken()`); await B.go(`/paid.html?id=${id3}&t=${t}&eravon_status=paid&eravon_chain=8453&eravon_order=0x${'e1'.repeat(20)}`, `!!document.querySelector('#digstep')`); await B.has('#digstep', '在 Eravon 消息中收取'); await B.shot('b4-paid');
   await A.go('/seller.html', `!!document.querySelector('[data-auto]')`); await A.click('[data-auto]'); await A.has('.sheet', 'seller-message-send-file'); await A.shot('s8-auto');

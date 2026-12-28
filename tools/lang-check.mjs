@@ -15,4 +15,7 @@ const walk = (l, a, b, at, out) => { for (const k of Object.keys(b)) { const p =
 for (const l of Object.keys(packs)) { keys[l] = []; for (const part of Object.keys(EN)) walk(l, EN[part], packs[l][part], part, keys[l]); keys[l].push(...Object.keys(packs[l].cats).map(k => 'cats.' + k)); }
 const all = new Set(Object.values(keys).flat()); for (const k of all) for (const l of Object.keys(packs)) if (!keys[l].includes(k) && !['base.comma', 'base.nt.tg', 'base.ag.kg'].includes(k)) bad.push(`${l} 缺 ${k}`);
 if (process.argv.includes('--missing')) { const miss = []; const list = (a, at) => { for (const k of Object.keys(a)) { const p = at + '.' + k; if (kind(a[k]) === 'object') list(a[k], p); else if (!all.has(p)) miss.push(p); } }; for (const part of Object.keys(EN)) list(EN[part], part); console.log(miss.join(' ')); }
+/* 站上给的 Eravon 安装包写在两处：网页读 places.js，手机应用读 eravon.json。两处须是同一份 */
+const apk = read('places.js').match(/const APK = \{ v: '([^']+)', mb: (\d+), url: '([^']+)', sha: '([0-9a-f]{64})' \}/), ej = JSON.parse(read('eravon.json'));
+if (!apk || apk[1] !== ej.v || apk[3] !== ej.url || apk[4] !== ej.sha256 || +apk[2] !== Math.round(ej.size / 1048576)) bad.push('places.js 与 eravon.json 里的 Eravon 安装包不一致');
 console.log(bad.length ? bad.join('\n') : `语言包齐：每种 ${keys.es.length} 条`); process.exit(bad.length ? 1 : 0);

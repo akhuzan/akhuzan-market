@@ -318,7 +318,7 @@
       if (!full && V.refused) return el('button', { class: 'btn primary lg', type: 'button', disabled: !V.ask || !sp.hasAccount, onclick: () => openAsk(it) }, mainLabel());
       if (full || shut || depOf(Lg) !== true) return el('button', { class: 'btn primary lg', type: 'button', disabled: true }, mainLabel());
       if (isIOS) return el('button', { class: 'btn primary lg', type: 'button', onclick: buyPrompt }, mainLabel());
-      return Object.assign(el('a', { class: 'btn primary lg paylink', href: A.payHref(Lg.payLink, it.id, qty), onclick: e => { if (CAT.sample) { e.preventDefault(); toast(S.samplePay); } } }, mainLabel()), { onpay: () => store.set('paying', { item: it.id, count: qty, price: priceNow(), part: (V.part && V.part.id) || null, title: V.part && V.part.id ? V.part.title : null }) });
+      return Object.assign(el('a', { class: 'btn primary lg paylink', href: A.payHref(Lg.payLink, it.id, qty, A.needsAddr(it)), onclick: e => { if (CAT.sample) { e.preventDefault(); toast(S.samplePay); } } }, mainLabel()), { onpay: () => store.set('paying', { item: it.id, count: qty, price: priceNow(), part: (V.part && V.part.id) || null, title: V.part && V.part.id ? V.part.title : null }) });
     };
     const favBtn = () => {
       const b = el('button', { class: 'pk lg icon-only favbtn', type: 'button', 'aria-label': S.fav, title: S.fav, html: ICON.heart });

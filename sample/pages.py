@@ -24,8 +24,8 @@ L = {
         'tabs': ('首页', '分类', '消息', '订单', '我的'),
         'desc': '用 USDC 购买，货款存入每笔订单的合约，争议按约法裁决。',
         'tag': 'USDC · Ethereum · OP · Base', 'what': 'USDC 担保交易站', 'sub': 'USDC 担保交易', 'eco': '圣山契约行会的担保生态', 'guildHost': 'akhuzan.xyz',
-        'fcols': [('buyer', '帮助', [('start.html', '买家上手'), ('start.html#faq', '常见问题'), ('start.html#agent', '用 AI 代理购买'), ('https://galeed.xyz/download', '下载 Eravon'), ('support.html', '联系客服')]),
-                  ('seller', '帮助', [('seller-start.html', '卖家上手'), ('seller-start.html#faq', '常见问题'), ('seller-start.html#agent', '用 AI 代理出售'), ('https://galeed.xyz/download', '下载 Eravon'), ('support.html', '联系客服')]),
+        'fcols': [('buyer', '帮助', [('start.html', '买家上手'), ('start.html#faq', '常见问题'), ('start.html#agent', '用 AI 代理购买'), ('https://github.com/kaptonia/eravon/releases/tag/v0.1.6.1', '下载 Eravon'), ('support.html', '联系客服')]),
+                  ('seller', '帮助', [('seller-start.html', '卖家上手'), ('seller-start.html#faq', '常见问题'), ('seller-start.html#agent', '用 AI 代理出售'), ('https://github.com/kaptonia/eravon/releases/tag/v0.1.6.1', '下载 Eravon'), ('support.html', '联系客服')]),
                   (None, '规则', [('{covenant}', '约法'), ('fees.html', '费用'), ('promote.html', '帮助推广'), ('rulings.html', '判决记录'), ('legal.html', '条款与隐私')]),
                   (None, '公开数据', [('data.html#stops', '停用名单'), ('data.html#rank', '排序代码'), ('data.html#files', '原始文件'), ('{repo}', '源代码')]),
                   (None, 'Galeed 开源生态', [('https://galeed.xyz/', '系统介绍'), ('https://github.com/kaptonia', '源码仓库'), ('https://kaptonia.github.io/', '去中心化法权'), ('https://kaptonia.github.io/docs/wiki/index.html', 'Wiki'), ('https://kaptonia.github.io/docs/dev/index.html', '开发者说明')])],
@@ -40,16 +40,16 @@ L = {
                   ('准备 USDC', '从交易所提取 USDC。圣山市场支持三条网络：以太坊主网、OP Mainnet 和 Base，选其中一条即可，以商品或报价支持的网络为准。只有波场上的 USDT 时，先转入交易所换成 USDC，再提到其中一条。手续费以 ETH 支付，OP Mainnet 与 Base 每步不到 1 美分，以太坊主网较高。在以太坊主网与 Base 上没有 ETH 时，可在 Eravon 钱包的「兑换」中打开「免 Gas」，用少量 USDC 换取。', 'feebtn'),
                   ('安装 Eravon', '安卓手机安装买家端，电脑安装桌面版；苹果手机请使用 AI 代理。打开后设置口令，把 USDC 转入「收款」里的地址。', 'dlbtn'),
                   ('付款', '在报价或商品页点「在 Eravon 中付款」，核验条款后付款。货款存入该订单的合约。卖家开案前可随时撤单，货款全额退回；逾期未开案，也可全额取回。', None),
-                  ('发收货地址', '开案后在 Eravon 中打开该订单，在「消息」中把收件人、电话与地址发给卖家。首次使用请先点「开通」。数字商品无需发送。', None),
+                  ('发收货地址', '判官接单后，在 Eravon 打开这笔订单的「消息」，点输入框左边的定位图标，选好地址再点「发送」。首次使用请先点「开通」。数字商品无需发送。', None),
                   ('确认收货', '收货无误后确认收货，货款此时才放给卖家。未收到商品或商品有问题，请在「我的订单」中打开「退款与协商」，与卖家协商，或在确认期限内申请退款。申请退款需预付诉讼费，数额为成交价的 5%；裁决退款的，由卖家补还。', 'ordbtn')],
         'seller': [('建立卖家身份', '安装 Eravon，在卖家席建立身份，收款地址填写自己的钱包。', 'dlbtn'),
                    ('绑定卖家地址', '登录后在卖家区绑定 Eravon 卖家地址，只需一次。上架页生成的标记块会写明本账号，商品上链后店铺资料与咨询随即生效。', None),
                    ('准备押金', '每笔订单开案时从金库划出押金，结案后退回。按圣山契约行会现行报价，押金是售价的 7.5%：卖 100 USDC 的商品，备 7.5 USDC。同时出售几单，就备几份。另备少量 ETH 支付手续费。押金不足时无法开案。', None),
                    ('上架', '填写商品、选择发布网络并下载商品包，在 Eravon 中发布。页面每秒读取链上记录，读取到后与商品包逐项核对；审核通过后自动上架。', 'sellbtn'),
-                   ('开通消息', '在 Eravon「设置 › 消息与通知」中打开「接收案内消息」。开案后，买家在消息中发送收货地址，交付凭证也在消息中提供。', None),
+                   ('开通消息', '在 Eravon「设置 › 消息与通知」中打开「接收案内消息」。判官接单后，买家在消息中发送收货地址，交付凭证也在消息中提供。', None),
                    ('接单与开案', '本站默认见款自动开案，开案期限 24 小时，买家不可自行开案。买家付款后，订单出现在本站「订单」页的「待开案」：复制回执，在 Eravon 的「订单」页点「粘贴回执」，随即开案。逾期未开案，买家可全额取回。', None),
                    ('库存', '限量商品请在卖家区「商品 › 库存」中设置剩余件数，并将 Eravon 中的剩余单数改为相同数值。两边均随开案递减；售完后 Eravon 下架该商品，本站显示「无货」。', None),
-                   ('发货', '开案后在消息中查看买家的收货地址，按条款发货并提交交付凭证。买家尚未发送地址的，请在消息中提醒。', None),
+                   ('发货', '判官接单后，在消息中查看买家的收货地址，按条款发货并提交交付凭证。买家尚未发送地址的，请在消息中提醒。', None),
                    ('买家申请退款时', '本站不设「仅退款」。买家需预付诉讼费，数额为成交价的 5%，与你开案时预付的相同。判官依双方证据裁决，诉讼费由败诉方支付。请保留发货与验货凭证。', None),
                    ('不可出售的品类', '约法 R1 至 R10 所列品类；礼品卡与点卡按 R1 处理。', 'covbtn')],
         'agentB': [('安装', '将以下提示词复制给你的 AI 代理。', 'deploy'),
@@ -65,7 +65,7 @@ L = {
                    ('转回本地', '安装本地 Eravon 后换钥，身份与记录保留。', None)],
         'faqB': [('没有银行账户或银行卡，可以买吗？', '可以。只需要一个存有 USDC 的钱包。Eravon 就是这个钱包，装在手机上即可使用，不需要银行账户或银行卡。'),
                  ('我只有波场上的 USDT，怎么办？', '请先兑换。把它转入交易所，换成 USDC，再提到 Eravon 中的收款地址。圣山市场支持三条网络：以太坊主网、OP Mainnet 和 Base，选其中一条即可，以商品或报价支持的网络为准。'),
-                 ('收货地址在哪填？', '付款后在 Eravon 中发送：开案后打开该订单，在「消息」的「全体」中把收件人、电话与地址发给卖家。消息端到端加密，只有该订单的卖家与判官可读，发生争议时可作为证据。请勿在本站的咨询中发送收货地址。'),
+                 ('收货地址在哪填？', '在 Eravon 中填写。判官接单后，打开这笔订单的「消息」，点输入框左边的定位图标，选好地址再点「发送」。判官只看到你发送了地址信息，看不到内容；起了争议，买家或卖家可以把它作为证据交给判官。不想每次手动发的，可以在 Eravon 的「地址簿 › 收货地址」存好地址，再打开列表上面的「自动发送收货地址」。之后付款时，确认单会写明要发哪一条；判官接单后、Eravon 打开时自动发给卖家。请勿在本站的咨询中发送收货地址。'),
                  ('付款后还能撤单吗？', '卖家开案前可随时撤单：在 Eravon 的订单页点「撤单」，已到账的货款全额退回，需支付少量链上手续费。逾期未开案，同样可全额取回。开案后不能撤单，请按确认收货或申请退款处理。'),
                  ('想买的东西不在本站怎么办？', '在首页选好国家，粘贴商品链接；没有链接的，上传图片或写几个字，由代购找到商品。选择一位或几位代购，等待报价，确认后付款。'),
                  ('我在海外，可以买吗？', '可以。在首页选择你所在的国家或地区，名单中只显示寄往该地的代购，并写明每千克运费与时效；填上单价与重量，可以看到到手总价。单件可报一口价，含国际运费。多件合箱的，代购为每件开货款单，付款后由代购买下并送入仓库；你在「我的包裹」中勾选并申请合箱，代购称重后按货款单列明的运价开运费单。货款与运费都在海外签收后放款。'),
@@ -110,8 +110,8 @@ L = {
         'tabs': ('Home', 'Categories', 'Messages', 'Orders', 'Me'),
         'desc': 'Pay in USDC. Each order’s money sits in its own contract, and disputes are decided under a published covenant.',
         'tag': 'USDC · Ethereum · OP · Base', 'what': 'USDC escrow marketplace', 'sub': 'USDC escrow trade', 'eco': 'The Akhuzan Covenant Guild’s escrow ecosystem', 'guildHost': 'akhuzan.xyz/en',
-        'fcols': [('buyer', 'Help', [('start.html', 'Buyer guide'), ('start.html#faq', 'Questions'), ('start.html#agent', 'Buy with an AI agent'), ('https://galeed.xyz/download', 'Download Eravon'), ('support.html', 'Contact support')]),
-                  ('seller', 'Help', [('seller-start.html', 'Seller guide'), ('seller-start.html#faq', 'Questions'), ('seller-start.html#agent', 'Sell with an AI agent'), ('https://galeed.xyz/download', 'Download Eravon'), ('support.html', 'Contact support')]),
+        'fcols': [('buyer', 'Help', [('start.html', 'Buyer guide'), ('start.html#faq', 'Questions'), ('start.html#agent', 'Buy with an AI agent'), ('https://github.com/kaptonia/eravon/releases/tag/v0.1.6.1', 'Download Eravon'), ('support.html', 'Contact support')]),
+                  ('seller', 'Help', [('seller-start.html', 'Seller guide'), ('seller-start.html#faq', 'Questions'), ('seller-start.html#agent', 'Sell with an AI agent'), ('https://github.com/kaptonia/eravon/releases/tag/v0.1.6.1', 'Download Eravon'), ('support.html', 'Contact support')]),
                   (None, 'Rules', [('{covenant}', 'Covenant'), ('fees.html', 'Fees'), ('promote.html', 'Help promote'), ('rulings.html', 'Rulings'), ('legal.html', 'Terms and privacy')]),
                   (None, 'Open data', [('data.html#stops', 'Stop list'), ('data.html#rank', 'Ranking code'), ('data.html#files', 'Raw files'), ('{repo}', 'Source code')]),
                   (None, 'Galeed open ecosystem', [('https://galeed.xyz/', 'Overview'), ('https://github.com/kaptonia', 'Source repositories'), ('https://kaptonia.github.io/en/', 'Decentralized right'), ('https://kaptonia.github.io/en/docs/wiki/index.html', 'Wiki'), ('https://kaptonia.github.io/en/docs/dev/index.html', 'Developer guide')])],
@@ -126,16 +126,16 @@ L = {
                   ('Get USDC', 'Withdraw USDC from an exchange. Akhuzan Market supports three networks: Ethereum, OP Mainnet and Base. Any one of them will do, as long as the item or quote is on it. If you hold USDT on Tron, send it to an exchange, change it into USDC and withdraw that to one of the three. Network fees are paid in ETH: less than a cent a step on OP Mainnet and Base, more on Ethereum. Without ETH on Ethereum or Base, turn on Gas-free under Swap in the Eravon wallet and change a little USDC.', 'feebtn'),
                   ('Install Eravon', 'The buyer app on an Android phone, the desktop app on a computer; on an iPhone, please use an AI agent. Open it, choose a passcode, and send USDC to the address under Receive.', 'dlbtn'),
                   ('Pay', 'On the quote or the item page, choose Pay in Eravon, check the terms and pay. The money goes into the order’s own contract. Until the seller opens the case you can cancel for a full refund; if the case is not opened in time, you can take all of it back.', None),
-                  ('Send your address', 'Once the case is open, open the order in Eravon and send your name, phone and address under Messages. Choose Turn on the first time. Digital goods need none.', None),
+                  ('Send your address', 'After the judge accepts the case, open this order’s Messages in Eravon, tap the location icon next to the message box, choose an address and tap Send. Choose Turn on the first time. Digital goods need none.', None),
                   ('Confirm receipt', 'Confirm once the goods are right; only then is the seller paid. If they never came or something is wrong, open “Refund or settle” under My orders to settle with the seller, or request a refund within the confirmation window. A request prepays a litigation fee of 5% of the price; if a refund is ruled, the seller reimburses you.', 'ordbtn')],
         'seller': [('Set up a seller identity', 'Install Eravon, create an identity in the seller seat and set your own wallet as the payout address.', 'dlbtn'),
                    ('Link your seller address', 'Sign in and link your Eravon seller address on the selling side, once. The block the sell page makes names this account, so your shop profile and enquiries take effect as soon as an item is on chain.', None),
                    ('Fund your deposit', 'Each order takes a deposit from your vault when the case opens and returns it at closing. At the guild’s current quote it is 7.5% of the price: 7.5 USDC for a 100 USDC item, for each order open at the same time. Keep a little ETH for network fees too. Cases cannot open without enough deposit.', None),
                    ('List an item', 'Fill in the item, choose its networks, download the package and publish it in Eravon. The page reads the chain every second and checks the posting against the package; it is listed once review passes.', 'sellbtn'),
-                   ('Set up messages', 'In Eravon, turn on “Receive case messages” under Settings › Messages and notifications. Once the case opens the buyer sends the delivery address in the messages, and you hand over the proofs there too.', None),
+                   ('Set up messages', 'In Eravon, turn on “Receive case messages” under Settings › Messages and notifications. After the judge accepts the case, the buyer sends the delivery address in the messages, and you hand over the proofs there too.', None),
                    ('Taking orders and opening cases', 'The market’s default: open on payment, an opening window of 24 hours, and the buyer may not open the case. Once a buyer has paid, the order appears under To open on your Orders page here: copy its receipt, choose Paste receipt on the Orders page in Eravon, and the case opens at once. If the case has not opened within the window, the buyer can take the money back in full.', None),
                    ('Stock', 'For limited goods, set the pieces left under Items › Stock on the selling side, and set “orders left” in Eravon to the same number. Both count down as cases open; when it runs out, Eravon takes the product down and the site shows “Out of stock”.', None),
-                   ('Ship', 'Once the case opens, read the buyer’s delivery address in the messages, ship under the terms and submit the proofs of delivery. If the buyer has not sent an address, ask for one there.', None),
+                   ('Ship', 'After the judge accepts the case, read the buyer’s delivery address in the messages, ship under the terms and submit the proofs of delivery. If the buyer has not sent an address, ask for one there.', None),
                    ('When a buyer asks for a refund', 'This site has no refunds without a ruling or your consent. The buyer prepays a litigation fee of 5% of the price, the same amount you prepaid when the case opened. The judge rules on both sides’ evidence, and the losing party pays the fee. Please keep proof of dispatch and inspection.', None),
                    ('What you cannot sell', 'Anything in covenant items R1 to R10. Gift cards and game credits fall under R1.', 'covbtn')],
         'agentB': [('Install', 'Copy this prompt to your AI agent.', 'deploy'),
@@ -151,7 +151,7 @@ L = {
                    ('Move to your device', 'Install Eravon locally and rotate the key; your identity and records carry over.', None)],
         'faqB': [('I have no bank account or card. Can I buy?', 'Yes. All you need is USDC in a wallet. Eravon is that wallet: install it on your phone; it asks for no bank and no card.'),
                  ('I only have USDT on Tron. What now?', 'Change it first. Send it to an exchange, change it into USDC, and withdraw that to your receiving address in Eravon. Akhuzan Market supports three networks: Ethereum, OP Mainnet and Base. Any one of them will do, as long as the item or quote is on it.'),
-                 ('Where do I give my delivery address?', 'In Eravon, after paying: once the case opens, open the order and send the name, phone number and address to the seller on the “All” line under Messages. Messages are end-to-end encrypted, only this order’s seller and judge can read them, and they count as evidence in a dispute. This site never takes delivery addresses; please keep them out of enquiries here as well.'),
+                 ('Where do I give my delivery address?', 'In Eravon. After the judge accepts the case, open this order’s Messages, tap the location icon next to the message box, choose an address and tap Send. The judge sees only that you sent address information, not the address itself; in a dispute the buyer or the seller can hand it over as evidence. To skip this step next time, save your address in Eravon under Address book › Shipping addresses and turn on Send shipping address automatically above the list. From then on the payment confirmation names the address that will be sent, and Eravon sends it once the judge has accepted the case and the app is open. Please keep your address out of enquiries on this site.'),
                  ('Can I cancel after paying?', 'Yes, at any time before the seller opens the case: press Cancel on the order in Eravon and the money you paid returns in full. Cancelling is a transaction on chain and costs a little gas. If the opening window passes and the seller has not opened the case, you can take the money back in full as well. Once the case is open there is no cancelling; confirm receipt or request a refund instead.'),
                  ('What if what I want is not on this market?', 'Choose your country on the home page and paste the item’s link; without a link, add a picture or describe it and the agent finds it. Pick one or more agents, wait for their quotes, and pay if you agree.'),
                  ('I am abroad. Can I buy?', 'Yes. Choose your country or region on the home page and the list keeps only agents who ship there, with their freight per kilogram and transit time; fill in prices and weight to see the total to your door. A single item may be quoted at one price, freight included. For several items packed together, the agent quotes each item, buys it once you have paid and brings it to the warehouse; under “My parcels” you tick what goes together and ask for it to be sent, and the agent weighs it and quotes the freight at the rate given in the item’s quote. Both goods and freight are released after delivery abroad.'),
@@ -355,7 +355,7 @@ def build(lang):
         for i, (h, p, extra) in enumerate(rows):
             x = ''
             if extra == 'dlbtn':
-                x = f'<div class="acts"><a class="btn" href="https://galeed.xyz/download">{t["dlE"]}</a><a class="btn" href="#agent" data-goagent>{t["useA"]}</a></div>'
+                x = f'<div class="acts"><a class="btn" href="https://github.com/kaptonia/eravon/releases/tag/v0.1.6.1">{t["dlE"]}</a><a class="btn" href="#agent" data-goagent>{t["useA"]}</a></div>'
             elif extra == 'askbtn':
                 x = f'<div class="acts"><a class="btn primary" href="request.html">{t["askB"]}</a></div>'
             elif extra == 'feebtn':
@@ -413,7 +413,7 @@ LEGAL = {
 <li><b>问 AI：</b>你输入的问题与这次对话发给 Anthropic 的 Claude 模型作答，Anthropic 按其政策保留一段时间。本站把对话加密保存 90 天，供客服查看，不记录是哪个账号、来自哪个网络地址；你点「清除对话」时随即删除。你的账号不随问题发出；你写出订单地址、案件编号、交易哈希或买卖双方地址时，AI 会查询相应订单在链上公开的内容，一并发给该模型。选「问客服」时不经过 AI，除非客服用它草拟回复：那时会把这段会话的文字发给同一个模型。</li>
 <li>你与客服的站内消息由客服阅读；写给客服邮箱的邮件经 Cloudflare 转交到运营方的邮箱，并加密保存在本站供客服回信，最后一封往来满一年后删除；回信经 Resend 发出。</li>
 <li><b>隐私报价：</b>买家要求商品信息不公开的，商品说明原件加密存放在本站（钥匙在服务器上，服务器可以解开），只提供给这位买家与这位代购；订单进入争议后，提供给判官。页面与接口上其他人只看到「隐私订单」。原件在链上只有哈希；价格、双方地址与订单的进展在链上公开。原件供双方核对、供判官裁决，删除账号后仍为对方保留。请求与报价的内容在会话里，由双方可读。</li>
-<li>收货地址不经本站：付款后在 Eravon 的案内消息里加密发给卖家。</li>
+<li>收货地址不经本站：判官接单后，在 Eravon 的案内消息里加密发给卖家。</li>
 <li>服务器不保存访问者的 IP 地址。本站经 Cloudflare 提供服务，Cloudflare 会处理连接信息。</li>
 <li>通知经第三方转交：浏览器推送经你的浏览器厂商的推送服务，内容加密，推送服务无法读取；Telegram 的通知经 Telegram 转交，Telegram 可见通知文字与页面地址；邮件经发信服务 Resend 转交，Resend 可见你的邮箱、通知文字与页面地址。邮箱由你自愿绑定，加密存放，只用于发送通知，解除绑定即删除。通知只说发生了什么、去哪里看，不带消息内容、金额与地址。安卓应用的通知由应用自己定时来取，不经第三方；服务器只存这台手机设备号的哈希与所用语言，关闭通知即删除。</li>
 <li><b>Telegram 机器人：</b>你发给机器人的话经 Telegram 传到本站。本站保存加密的聊天号、所绑定的账号、语言、是否同意使用 AI，以及正在处理的那一句；没有绑定账号的，90 天不用即删除。问 AI 需先在机器人里同意，对话的处理与上面的「问 AI」相同。在机器人的「设置」里可以撤回同意、清除对话、删除全部数据。</li>
@@ -453,7 +453,7 @@ LEGAL = {
 <li><b>Asking the AI:</b> your question and that chat go to Anthropic’s Claude model for an answer, and Anthropic keeps them for a time under its policy. This site keeps the chat encrypted for 90 days for support to read, without recording which account or network address it came from; it is deleted as soon as you clear the chat. Your account is not sent along. When you write an order address, case ID, transaction hash or a party’s address, the AI looks up what the chain shows publicly about those orders, and that is sent to the model too. “Ask support” does not go through the AI, unless support uses it to draft a reply: the text of that conversation is then sent to the same model.</li>
 <li>Messages you send to support on the site are read by support; mail to the support address is passed by Cloudflare to the operator’s mailbox and kept encrypted on this site for support to answer, until a year after the last letter; answers go out through Resend.</li>
 <li><b>Private quotes:</b> when a buyer asks to keep the goods private, the original goods description is stored encrypted on this site (the server holds the key and can open it) and given to that buyer and that agent only, and to the judge once the order is in dispute; everyone else sees “Private order” on the pages and in the API. Only its hash is on chain. The price, both addresses and the course of the order are public on chain. The original is kept for both sides to check and for the judge to rule by, and stays available to the other side after an account is deleted. The request and the quote are in the conversation, readable by both sides.</li>
-<li>Delivery addresses never pass through this site: after paying, you send yours to the seller, encrypted, in Eravon’s case messages.</li>
+<li>Delivery addresses never pass through this site: after the judge accepts the case, you send yours to the seller, encrypted, in Eravon’s case messages.</li>
 <li>The server does not store visitors’ IP addresses. The site is served through Cloudflare, which processes connection data.</li>
 <li>Notifications travel through third parties: browser push goes through your browser vendor’s push service, encrypted so that it cannot read them; Telegram notifications go through Telegram, which sees the one sentence and the page address; emails go through the mail service Resend, which sees your email address, the sentence and the page address. Linking an email address is your choice; it is stored encrypted, used for notifications only, and deleted when you unlink it. A notification says what happened and where to look, never what a message says, an amount or an address. The Android app fetches its notifications itself, with no third party; the server keeps only a hash of that phone’s device number and its language, deleted when you turn them off.</li>
 <li><b>The Telegram bot:</b> what you write to the bot reaches this site through Telegram. This site keeps the chat’s number encrypted, the account it is linked to, its language, whether you agreed to the AI, and the words being dealt with; for a chat not linked to an account, all of it is deleted after 90 days without use. The AI is asked only after you agree in the bot, and that chat is handled as under “Asking the AI” above. In the bot’s Settings you can withdraw consent, clear the chat and delete all of your data.</li>
@@ -488,7 +488,7 @@ LLMS = {
 ## 操作
 - 购买：有规格或几档运费的商品（parts 不为空），先按用户选的规格与收货地定下是哪一种组合，取它的 payLink；其余的取商品第 1 期在用户所选网络上的 payLink。交给 Eravon 买家席（buyer-open、buyer-choose、buyer-order-sign、buyer-pay）。付款前向用户展示核验结果并等待确认。付款后把 buyer-order-sign 答复里的 receiptText 交给卖家：POST api/receipts {"receipt":"…"}，答复的 state 为 told 即已交到，为 unpaid 的隔几秒再交。
 - 订单：buyer-show 读状态；buyer-confirm 确认收货；buyer-dispute 申请退款；buyer-cancel 开案前取消。发送交易前等待用户确认。
-- 出售：上架页生成 Eravon 的商品包（eravon.goods.bundle/2，需 Eravon 0.1.6 或更新版本）。用 Eravon 卖家席导入（seller-product-import，先加 --dry-run true 看一遍）再发布（seller-product-publish --bundle <指纹>），候选行会的指针形如 galeed:guild:<链号>:<行会地址>。
+- 出售：上架页生成 Eravon 的商品包（eravon.goods.bundle/2，需 Eravon 0.1.6.1 或更新版本）。用 Eravon 卖家席导入（seller-product-import，先加 --dry-run true 看一遍）再发布（seller-product-publish --bundle <指纹>），候选行会的指针形如 galeed:guild:<链号>:<行会地址>。
 - 参数以 eravon contract 为准。
 
 ## 规则
@@ -525,7 +525,7 @@ The storefront of The Akhuzan Covenant Guild. Buy and sell in USDC on Ethereum (
 ## Actions
 - Buy: for an item in variants or freight tiers (parts is not empty), settle first which part the user’s choice and delivery place make it, and take that part’s payLink; otherwise take the payLink of the item’s phase 1 on the user’s chosen network. Hand it to the Eravon buyer seat (buyer-open, buyer-choose, buyer-order-sign, buyer-pay). Show the user the verification result and wait for approval before paying. After paying, pass receiptText from buyer-order-sign on to the seller: POST ../api/receipts {"receipt":"…"}; a state of told means the seller has it, on unpaid send it again after a few seconds.
 - Orders: buyer-show reads the state; buyer-confirm confirms receipt; buyer-dispute requests a refund; buyer-cancel cancels before the case opens. Wait for the user’s approval before sending.
-- Sell: the sell page produces an Eravon product bundle (eravon.goods.bundle/2, for Eravon 0.1.6 or later). Import it with the Eravon seller seat (seller-product-import, first with --dry-run true), then publish it (seller-product-publish --bundle <fingerprint>); a candidate guild’s pointer has the form galeed:guild:<chain id>:<guild address>.
+- Sell: the sell page produces an Eravon product bundle (eravon.goods.bundle/2, for Eravon 0.1.6.1 or later). Import it with the Eravon seller seat (seller-product-import, first with --dry-run true), then publish it (seller-product-publish --bundle <fingerprint>); a candidate guild’s pointer has the form galeed:guild:<chain id>:<guild address>.
 - Parameters follow eravon contract.
 
 ## Rules

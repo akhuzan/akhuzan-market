@@ -219,8 +219,8 @@
         quick: s => `最快确认 约 ${s} 秒`, none: '暂无数据', loading: '读取中', feeK: '付款手续费',
         sellHint: '手续费按当前链上价格估算，由所在链收取。发布、开案与提交交付由卖家支付，付款与确认收货由买家支付。',
         buyHint: '手续费由所在链收取，从你的 Eravon 钱包以 ETH 支付。' },
-      digPay: '卖家在 Eravon 消息中交付。付款前请先在 Eravon 中开通消息。', digT: '在 Eravon 消息中收取', digNext: '开案后，卖家在消息中发来文件或内容。请先开通消息。', digNote: '交付内容：在 Eravon 消息中收取', autoK: '自动交付', autoT: '用 AI 代理自动交付', addrK: '收货地址', addrV: '开案后在 Eravon 的加密消息中发给卖家', addrNote: '收货地址不在本站填写：开案后在 Eravon 打开该订单，在「消息」的「全体」中发给卖家。消息端到端加密，只有卖家与判官可读。',
-      addrT: '下一步：发收货地址', addrNext: '开案后请在 Eravon 中打开该订单，在「消息」的「全体」中把收货人、电话与详细地址发给卖家。消息端到端加密，只有卖家与判官可读。',
+      digPay: '卖家在 Eravon 消息中交付。付款前请先在 Eravon 中开通消息。', digT: '在 Eravon 消息中收取', digNext: '开案后，卖家在消息中发来文件或内容。请先开通消息。', digNote: '交付内容：在 Eravon 消息中收取', autoK: '自动交付', autoT: '用 AI 代理自动交付', addrK: '收货地址', addrV: '判官接单后在 Eravon 的加密消息中发给卖家', addrNote: '收货地址不在本站填写。判官接单后，在 Eravon 打开该订单的「消息」，点输入框左边的定位图标，选好地址再点「发送」。判官只看到你发送了地址信息，看不到内容。',
+      addrT: '下一步：发收货地址', addrNext: '判官接单后，在 Eravon 打开这笔订单的「消息」，点输入框左边的定位图标，选好地址再点「发送」。收货地址只保存在你自己的设备上，经端到端加密的消息发给卖家。判官只看到你发送了地址信息，看不到内容。',
       qty: '数量', qtyNote: (n, total) => `${n} 笔独立的订单 · 合计 ${total} USDC`, qtyMax: n => `至多 ${n} 件`, paidOf: (k, n) => `已付 ${k} / ${n} 单`, payRest: n => `继续付余下 ${n} 单`,
       phaseOpen: t => `上一期结束后开案。付款后最久等 ${t}，未开案则全额退回；开案前可随时撤单。`, phaseOpenHint: '开案期限只用于第 1 期。其后各期由 Eravon 按上一期推算，上一期结束后才开案。', byPrev: '按上一期推算',
       openK: '开案', openV: t => `付款后 ${t}内开案，否则全额退回\n开案前可随时撤单`, eOpen: '开案期限无效。请填写 1 至 72 的整数，或留空。', buyerOpen: '买家可自行开案',
@@ -254,7 +254,7 @@
         byUser: u => `用户名 · ${u}`, byWallet: '钱包签名', change: '修改密码', cur: '当前密码', changed: '已修改密码', showWords: '查看助记词', show: '查看', wordsNote: '请勿将助记词交给任何人，也请勿向该地址转入资产。' },
       ag: { nav: '代购',
         destK: '寄往', home: '中国境内', sc: { home: '国内代购', abroad: '跨境代购', both: '国内 · 跨境' }, scopeL: '代购范围', anyScope: '全部范围', eScope: '尚未选择代购范围。请至少选择 1 项。', buyKindL: '代购类型', noneScope: '暂无该类代购', destL: '收货地', moreDest: n => ` 等 ${n} 地`,
-        destHint: '关税由买家承担，报价注明含税的除外。', addrAsk: '此处只写城市。收货人、电话与详细地址，请在付款开案后通过 Eravon 的案内消息发给代购。案内消息端到端加密，只有代购与判官可读。',
+        destHint: '关税由买家承担，报价注明含税的除外。', addrAsk: '此处只写城市。收货人、电话与详细地址，请在判官接单后通过 Eravon 的案内消息发给代购。消息端到端加密，判官只看到你发送了地址信息，看不到内容。',
         linksL: '链接', addLink: '添加商品', addBtn: '添加', linkMax: '链接已达 10 条。请分次发送。', removeLink: '移除', linkDup: '该链接已在列表中',
         noneForDest: (p, c) => `暂无接${p}并寄往${c}的代购`,
         ch: { post: '邮政小包与 EMS', express: '国际快递', line: '专线与集运' }, channelsK: '渠道', forwarderK: '合作转运', mergeK: '合箱', storageK: '免费仓储', storageN: n => `${n} 天`, yes: '可以', no: '不可以',
@@ -472,8 +472,8 @@
         quick: s => `Confirms in about ${s} s`, none: 'No data', loading: 'Reading', feeK: 'Fee to pay',
         sellHint: 'Fees are estimated at current chain prices and go to the chain. The seller pays to publish, open and submit delivery; the buyer pays to pay and confirm receipt.',
         buyHint: 'Fees go to the chain and are paid in ETH from your Eravon wallet.' },
-      digPay: 'The seller delivers in Eravon messages. Turn messages on in Eravon before you pay.', digT: 'Receive it in Eravon messages', digNext: 'Once the case opens, the seller sends the files or content in messages. Turn messages on first.', digNote: 'Your purchase: receive it in Eravon messages', autoK: 'Automatic delivery', autoT: 'Deliver automatically with an AI agent', addrK: 'Delivery address', addrV: 'Send it to the seller in Eravon’s encrypted messages once the order opens', addrNote: 'Your delivery address is not entered on this site. Once the order opens, open it in Eravon and send the address to the seller under “Messages”. Messages are end-to-end encrypted: only the seller and the judge can read them.',
-      addrT: 'Next: send your delivery address', addrNext: 'Once the order is open, open it in Eravon and send the recipient’s name, phone and full address to the seller under “Messages”. Messages are end-to-end encrypted: only the seller and the judge can read them.',
+      digPay: 'The seller delivers in Eravon messages. Turn messages on in Eravon before you pay.', digT: 'Receive it in Eravon messages', digNext: 'Once the case opens, the seller sends the files or content in messages. Turn messages on first.', digNote: 'Your purchase: receive it in Eravon messages', autoK: 'Automatic delivery', autoT: 'Deliver automatically with an AI agent', addrK: 'Delivery address', addrV: 'Send it to the seller in Eravon’s encrypted messages after the judge accepts the case', addrNote: 'Your delivery address is not entered on this site. After the judge accepts the case, open this order’s Messages in Eravon, tap the location icon next to the message box, choose an address and tap Send. The judge sees only that you sent address information, not the address itself.',
+      addrT: 'Next: send your delivery address', addrNext: 'After the judge accepts the case, open this order’s Messages in Eravon, tap the location icon next to the message box, choose an address and tap Send. Your address is kept only on your own device and goes to the seller in an end-to-end encrypted message. The judge sees only that you sent address information, not the address itself.',
       qty: 'Quantity', qtyNote: (n, total) => `${n} separate orders · ${total} USDC in all`, qtyMax: n => `Up to ${n}`, paidOf: (k, n) => `Paid ${k} of ${n} orders`, payRest: n => `Pay the remaining ${n}`,
       phaseOpen: t => `Opens once the phase before it has ended. At most ${t} after payment, or the money returns in full; you can cancel any time before it opens.`, phaseOpenHint: 'The opening window is for phase 1. Eravon works out the later ones from the phase before; each opens once that phase has ended.', byPrev: 'Worked out from the phase before',
       openK: 'Opening', openV: t => `The case opens within ${t} of payment, or the money returns in full\nYou can cancel any time before it opens`, eOpen: 'Invalid opening window. Please enter a whole number from 1 to 72, or leave it empty.', buyerOpen: 'The buyer may open the case',
@@ -504,7 +504,7 @@
         byUser: u => `User name · ${u}`, byWallet: 'A wallet signature', change: 'Change password', cur: 'Current password', changed: 'Password changed', showWords: 'Show recovery words', show: 'Show', wordsNote: 'Never give these words to anyone, and never send assets to this address.' },
       ag: { nav: 'Agents',
         destK: 'Ships to', home: 'Within China', sc: { home: 'Domestic', abroad: 'Cross-border', both: 'Domestic · Cross-border' }, scopeL: 'Scope', anyScope: 'Any scope', eScope: 'No scope chosen. Please choose at least 1.', buyKindL: 'Kind of buying', noneScope: 'No agents of this kind', destL: 'Deliver to', moreDest: n => ` and ${n} more`,
-        destHint: 'The buyer pays import duty unless the quote says duty is included.', addrAsk: 'Write only the city here. After you pay and the order opens, send the recipient’s name, phone and full address to the agent in Eravon’s case messages. They are end-to-end encrypted: only the agent and the judge can read them.',
+        destHint: 'The buyer pays import duty unless the quote says duty is included.', addrAsk: 'Write only the city here. After the judge accepts the case, send the recipient’s name, phone and full address to the agent in Eravon’s case messages. They are end-to-end encrypted, and the judge sees only that you sent address information, not the address itself.',
         linksL: 'Links', addLink: 'Add another item', addBtn: 'Add', linkMax: 'This request has 10 links. Please send the rest separately.', removeLink: 'Remove', linkDup: 'This link is already listed',
         noneForDest: (p, c) => `No agents yet for ${p} who ship to ${c}`,
         ch: { post: 'Postal parcels and EMS', express: 'International express', line: 'Dedicated lines and consolidators' }, channelsK: 'Channels', forwarderK: 'Forwarder', mergeK: 'Packs orders together', storageK: 'Free storage', storageN: n => `${n} days`, yes: 'Yes', no: 'No',
@@ -927,7 +927,8 @@
   }
   /* 粘贴链接的框：认出链接与平台后交给 go。链接只记在这个标签页里，不进网址 */
   /* 下载 Eravon 的地方，旁边一个小问号：点开说明它是什么。说明浮在最上面，点别处、按 Esc 或滚动就收起 */
-  const GET = `https://galeed.xyz/${LANG === 'zh' ? '' : LANG + '/'}download`;
+  /* 本站的订单开在 Eravon 0.1.6.1 起的合约上，更早的版本付不了款：直接给这一版的发布页 */
+  const GET = 'https://github.com/kaptonia/eravon/releases/tag/v0.1.6.1';
   function evAsk() {
     const Q = S.evq; let pop = null;
     const b = el('button', { type: 'button', class: 'evq', 'aria-label': Q.t, title: Q.t, 'aria-expanded': 'false', onclick: e => { e.preventDefault(); e.stopPropagation(); pop ? shut() : open(); } }, LANG === 'ar' ? '؟' : '?');
@@ -942,9 +943,9 @@
     function shut() { for (const k of ['pointerdown', 'keydown', 'scroll', 'resize']) removeEventListener(k, away, true); if (pop) pop.remove(); pop = null; b.setAttribute('aria-expanded', 'false'); }
     return b;
   }
-  /* 写在网页里的：上手步骤的，跟在那一段说明的末尾，不夹在两枚键中间；页脚的跟在链接后面。下载页用本站此刻的语言 */
-  document.querySelectorAll('a[href="https://galeed.xyz/download"]').forEach(a => {
-    a.href = GET; const acts = a.closest('.acts'), p = acts && acts.previousElementSibling;
+  /* 写在网页里的：上手步骤的，跟在那一段说明的末尾，不夹在两枚键中间；页脚的跟在链接后面 */
+  document.querySelectorAll(`a[href="${GET}"]`).forEach(a => {
+    const acts = a.closest('.acts'), p = acts && acts.previousElementSibling;
     if (p && p.matches('p')) return p.append(' ', evAsk());
     const s = el('span', { class: 'evdl' }); a.replaceWith(s); s.append(a, evAsk());
   });
@@ -1996,11 +1997,12 @@
     return t;
   }
   /* count 大于 1 时在调起链接上带件数（&n=）：Eravon 照它一单接一单地下；不认这一项的旧版只下一单 */
+  /* ship：这件要不要寄送（&ship=1、&ship=0），Eravon 凭它提醒买家发收货地址，或收起那一键 */
   /* 内部锁：服务器配置 trading = false 时本站是预览版，不给任何付款入口。读不到配置也当作锁着 */
   const locked = () => CONF.trading !== true;
-  function payHref(link, itemId, count) {
+  function payHref(link, itemId, count, ship) {
     if (locked()) return null; /* 预览版：任何付款入口都没有去处 */
-    const e = link.split('?e=')[1], n = count > 1 ? '&n=' + count : '';
+    const e = link.split('?e=')[1], n = (count > 1 ? '&n=' + count : '') + (ship == null ? '' : ship ? '&ship=1' : '&ship=0');
     const back = `${location.origin}${location.pathname.replace(/[^/]*$/, '')}paid.html?id=${encodeURIComponent(itemId)}&t=${payToken()}`;
     const u = new URL(back);
     const okHost = u.protocol === 'https:' && u.hostname.split('.').length >= 2 && /^[a-z]/i.test(u.hostname.split('.').pop()) && back.length <= 2048;
