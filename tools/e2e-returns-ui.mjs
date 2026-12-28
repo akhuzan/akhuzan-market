@@ -69,7 +69,7 @@ try {
   ok(await B.ev(`!!document.querySelector('.sheet .hint[hidden]')`), '承诺了的，不再写须经卖家同意'); await B.click('#rt-plat'); await B.click('#rt-go'); await inCard('降噪耳机', '等待卖家提供退货地址');
   await A.go('/seller-orders.html', `document.querySelectorAll('.sorders [data-return="asked"]').length === 1`); await inCard('降噪耳机', '买家希望直接寄回原平台的商家', A); ok(!(await A.ev(`!!document.querySelector('[data-rt="decline"]')`)), '没有驳回键');
 
-  step('卖家发送地址逾期：买家那边写明可以提起诉讼；补发地址后照常往下走');
+  step('卖家发送地址逾期：买家那边写明可以发起争议；补发地址后照常往下走');
   sql(`UPDATE returns SET asked_at = asked_at - 4 * ${DAY} WHERE address = '${ear}'`); await inCard('降噪耳机', '卖家发送地址逾期'); await inCard('降噪耳机', '垫付的诉讼费会返还给你'); await both(B, 'r8-late'); await inCard('降噪耳机', '提供退货地址已逾期', A);
   await hit(A, '降噪耳机', 'given'); await A.until('弹窗', `!!document.querySelector('#rt-whose')`); ok(await A.ev(`document.querySelector('#rt-whose').value === '1'`), '寄往哪里，先照买家选的'); await A.shot('r9-given'); await A.click('#rt-go'); await inCard('降噪耳机', '等待买家寄出', A);
   await inCard('降噪耳机', '请寄出退货'); await hit(B, '降噪耳机', 'sent'); await B.click('#rt-go'); await B.has('.sheet .err.on', '请填写运单号'); await B.set({ '#rt-num': 'SF1002003004', '#rt-link': 'https://www.sf-express.com/chn/sc/waybill?no=SF1002003004' }); await B.click('#rt-go'); await inCard('降噪耳机', '退货运输中'); await inCard('降噪耳机', 'SF1002003004');

@@ -179,10 +179,10 @@ const WORDS: [(&str, [&str; 4]); 58] = [
     (
         "return-no-address",
         [
-            "El vendedor no dio la dirección a tiempo · puedes demandar el reembolso",
-            "لم يعطِ البائع عنوان الإرجاع في موعده · يمكنك رفع دعوى لاسترداد المال",
-            "Le vendeur n’a pas donné l’adresse à temps · vous pouvez saisir le juge",
-            "Penjual tidak memberi alamat tepat waktu · Anda bisa menggugat untuk pengembalian dana",
+            "El vendedor no dio la dirección a tiempo · puedes abrir una disputa",
+            "لم يعطِ البائع عنوان الإرجاع في موعده · يمكنك فتح نزاع لاسترداد المال",
+            "Le vendeur n’a pas donné l’adresse à temps · vous pouvez ouvrir un litige",
+            "Penjual tidak memberi alamat tepat waktu · Anda bisa membuka sengketa",
         ],
     ),
     (
@@ -215,10 +215,10 @@ const WORDS: [(&str, [&str; 4]); 58] = [
     (
         "return-no-refund",
         [
-            "El vendedor recibió la devolución y no reembolsó a tiempo · puedes demandar el reembolso",
-            "استلم البائع البضاعة ولم يرد المال في موعده · يمكنك رفع دعوى لاسترداد المال",
-            "Le vendeur a reçu le retour sans rembourser à temps · vous pouvez saisir le juge",
-            "Penjual menerima barang tetapi belum mengembalikan dana · Anda bisa menggugat",
+            "El vendedor recibió la devolución y no reembolsó a tiempo · puedes abrir una disputa",
+            "استلم البائع البضاعة ولم يرد المال في موعده · يمكنك فتح نزاع لاسترداد المال",
+            "Le vendeur a reçu le retour sans rembourser à temps · vous pouvez ouvrir un litige",
+            "Penjual menerima barang tetapi belum mengembalikan dana · Anda bisa membuka sengketa",
         ],
     ),
     (
