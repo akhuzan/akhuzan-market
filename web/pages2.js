@@ -10,6 +10,16 @@
 
   /* ---------- 订单：按买家地址读链上订单(服务器从日志推出)；还没开案的已付款订单记在本机 ---------- */
   const KS = ['pending', 'opened', 'delivered', 'disputed', 'closed'];
+  /* 订单的分栏，买卖两边同一套。左边是还在走的：一栏总的，再按阶段分；已结案的单独放在右边，不混在里面 */
+  const tabNow = ks => { const h = location.hash.slice(1); return ks.includes(h) ? h : 'all'; };
+  const inTab = (list, tab) => list.filter(o => tab === 'all' ? o.status !== 'closed' : o.status === tab);
+  function orderTabs(list, ks, tab, set) {
+    const one = (k, t, cls) => { const n = k === 'all' ? 0 : inTab(list, k).length; return el('a', { href: '#' + k, class: [cls, tab === k ? 'on' : ''].filter(Boolean).join(' '), 'aria-current': tab === k ? 'true' : null, onclick: e => { e.preventDefault(); history.replaceState(null, '', '#' + k); set(k); } }, t, n ? el('small', {}, n) : null); };
+    /* 窄屏上左边这几栏可以横着滑；列表自己重画时停在原处 */
+    const row = el('div', { class: 'in' }, one('all', S.ordAll), ks.filter(k => k !== 'closed').map(k => one(k, S.st[k], 'part')));
+    const old = $('.ordtabs .in'), at = old ? old.scrollLeft : 0; if (at) queueMicrotask(() => { row.scrollLeft = at; });
+    return el('nav', { class: 'subnav static ordtabs' }, row, one('closed', S.st.closed, 'past'));
+  }
   function statusLine(o) {
     if (o.status === 'closed') return o.local && o.refundCause === 4 && !o.funded ? S.cancelOnly : A.outcomeText(o);
     /* 本机记下的单照链上读到的写：到齐了才写已付款 */
@@ -302,7 +312,7 @@
   async function pageOrders() {
     const box = $('#orders');
     try { await A.loadCatalog(); } catch (e) { return fail(box); }
-    let tab = KS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'all';
+    let tab = tabNow(KS);
     const openSet = new Set();
     let data = { now: new Date().toISOString(), orders: [] }, loadErr = false, skew = 0, body = null, read = false;
     const took = d => { data = d; read = true; skew = (Date.parse(d.now) || Date.now()) - Date.now(); };
@@ -356,14 +366,11 @@
       /* 还在等开案的排最前；其余不分链上与本机记下的(开案前就撤单、退款的)，一律新的在前 */
       const at = o => (o.events[0] && o.events[0].at) || '', first = o => o.local && !o.ended ? 1 : 0;
       const list = pendingOrders(data.orders).concat(data.orders).sort((a, b) => first(b) - first(a) || at(b).localeCompare(at(a)));
-      const cnt = k => list.filter(o => o.status === k).length;
-      /* 左边是还在走的：一栏总的，再按阶段分；已结案的单独放在右边，不混在里面 */
-      const tabA = (k, t, cls) => el('a', { href: '#' + k, class: [cls, tab === k ? 'on' : ''].filter(Boolean).join(' '), 'aria-current': tab === k ? 'true' : null, onclick: e => { e.preventDefault(); tab = k; history.replaceState(null, '', '#' + k); drawBody(); } }, t, k !== 'all' && cnt(k) ? el('small', {}, cnt(k)) : null);
-      const shown = list.filter(o => tab === 'all' ? o.status !== 'closed' : o.status === tab);
+      const shown = inTab(list, tab);
       const redraw = () => drawBody(); redraw.reload = load; redraw.again = () => bwatch && bwatch.now();
       body.replaceChildren(...[
           loadErr ? emptyState(S.netErr, null, el('button', { type: 'button', class: 'btn', onclick: load }, S.retry)) : null,
-          !loadErr && (addrs.length || list.length) ? el('nav', { class: 'subnav static ordtabs' }, el('div', { class: 'in' }, tabA('all', S.ordAll), KS.filter(k => k !== 'closed').map(k => tabA(k, S.st[k], 'part'))), tabA('closed', S.st.closed, 'past')) : null,
+          !loadErr && (addrs.length || list.length) ? orderTabs(list, KS, tab, k => { tab = k; drawBody(); }) : null,
           !loadErr && list.length ? el('p', { class: 'hint' }, S.inEravon) : null,
           !loadErr && (addrs.length || list.length) ? (shown.length ? el('div', { class: 'olist' }, shown.map(o => orderCard(o, now, openSet, redraw, boughtOf(o), list))) : el('div', { class: 'empty-s' }, read ? (tab === 'all' && list.length ? S.noLive : S.noOrders) : S.readingList)) : null].filter(Boolean));
     }
@@ -1388,6 +1395,8 @@
     const acct = await A.me();
     if (!acct) return sellerLogin(box, title);
     const mine = () => (A.session.account && A.session.account.sellers) || [];
+    /* 待开案的在上面自成一块，分栏从待交付起 */
+    const SK = KS.slice(1); let tab = tabNow(SK);
     /* 解除了绑定、名下还有未了结订单的地址：订单页照样列出，开案、交付的期限不会从眼前消失 */
     let left = [];
     const former = async () => { if (view === 'orders' && !A.CAT.sample) try { left = (await A.api('GET', '/me/former')).former.map(x => x.address).filter(k => !mine().includes(k)); } catch (e) { } };
@@ -1480,13 +1489,13 @@
           view === 'items' && listings ? goodsList() : null,
           view === 'orders' ? toOpen() : null,
           view === 'orders' && !orders && !err ? el('div', { class: 'empty-s' }, S.readingList) : null,
-          view === 'orders' && orders ? (orders.orders.length ? el('div', { class: 'box sorders' }, orders.orders.map(o => ({ o, b: bd && bd.orders.find(x => x.chain === o.chain && x.order === o.order) })).map(({ o, b }) => el('div', { class: 'lrow' + (b ? ' withtrack' : '') },
+          view === 'orders' && orders ? (orders.orders.length ? [orderTabs(orders.orders, SK, tab, k => { tab = k; draw(); }), !inTab(orders.orders, tab).length ? el('div', { class: 'empty-s' }, tab === 'all' ? S.noLive : S.noSOrders) : el('div', { class: 'box sorders' }, inTab(orders.orders, tab).map(o => ({ o, b: bd && bd.orders.find(x => x.chain === o.chain && x.order === o.order) })).map(({ o, b }) => el('div', { class: 'lrow' + (b ? ' withtrack' : '') },
               el('div', { class: 'lt' }, el('b', {}, L(o, 'title') || short(o.order)), el('span', { class: 'faint' }, [netName(o.chain), `${num(o.price)} USDC`, o.status === 'closed' ? null : (o.deliverBy ? `${S.dl.deliverBy} · ${leftOf(o.deliverBy, now)}` : o.confirmBy ? `${S.dl.confirmBy} · ${leftOf(o.confirmBy, now)}` : null)].filter(Boolean).join(' · '))),
               el('div', { class: 'lr' }, o.settling ? el('span', { class: 'tag settling' }, S.settling) : null, el('span', { class: 'ost st-' + o.status }, statusLine(o)),
                 b && b.kind !== 'digital' && o.status !== 'closed' ? el('button', { type: 'button', class: 'btn sm primary', 'data-upd': o.order, onclick: () => A.bu.openUpdate(b, bd, () => bw.now()) }, A.bu.T.upd) : null,
                 el('button', { type: 'button', class: 'pk', onclick: () => orderPrompt(o, { opened: (A.needsAddr(A.itemOf(o.item), o.quote) ? ['saddr'] : []).concat(['claim', 'refund', 'show']), delivered: ['settle', 'refund', 'show'], disputed: ['settle', 'show'] }[o.status] || ['show'], 'sorder') }, icon('term'), el('span', {}, S.promptKey)),
                 el('a', { class: 'mini', href: scan('address', o.order, o.chain), target: '_blank', rel: 'noopener', title: S.open, 'aria-label': S.open, html: ICON.ext })),
-              b ? (b.kind === 'own' || b.kind === 'digital' ? (o.stages > 1 ? null : A.bu.ownTrack(o, b.kind === 'digital', b)) : A.bu.track(b, bd)) : null, A.rt.panel(o, b, true, () => bw.now()))))
+              b ? (b.kind === 'own' || b.kind === 'digital' ? (o.stages > 1 ? null : A.bu.ownTrack(o, b.kind === 'digital', b)) : A.bu.track(b, bd)) : null, A.rt.panel(o, b, true, () => bw.now()))))]
             : rcsRead ? el('div', { class: 'empty-s' }, S.noSOrders) : el('div', { class: 'empty-s' }, S.readingList)) : null));
     }
     let bd = null, bw = null;
