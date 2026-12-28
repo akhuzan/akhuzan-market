@@ -26,6 +26,8 @@ token = "env:AKHUZAN_CAMPAIGN_TOKEN"
 # expires its shop is told, in seconds.
 confirm_due_secs = 300
 expiry_due_secs = [300, 1200]
+# How long a day is in the times a return allows: 3 days to give an address, 7 to send.
+return_day_secs = 300
 
 [guild]
 address = "0x86d87a330940576b3d33e09add32542412b45931"

@@ -53,6 +53,7 @@ pub mod referrals;
 pub mod referrers;
 pub mod rehearsal;
 pub mod reports;
+pub mod returns;
 pub mod review;
 pub mod rpc;
 pub mod rules;

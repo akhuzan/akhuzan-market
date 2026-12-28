@@ -13,7 +13,7 @@ pub fn reminder(kind: &str, lang: &str) -> Option<&'static str> {
     WORDS.iter().find(|(n, _)| *n == kind).map(|(_, t)| t[k])
 }
 
-const WORDS: [(&str, [&str; 4]); 42] = [
+const WORDS: [(&str, [&str; 4]); 58] = [
     (
         "message",
         [
@@ -105,12 +105,156 @@ const WORDS: [(&str, [&str; 4]); 42] = [
         ],
     ),
     (
+        "return-asked",
+        [
+            "Un comprador pide devolver la compra · da la dirección en 3 días",
+            "طلب مشترٍ إرجاع البضاعة · أعطِ عنوان الإرجاع خلال 3 أيام",
+            "Un acheteur demande un retour · donnez l’adresse sous 3 jours",
+            "Pembeli meminta pengembalian barang · beri alamat dalam 3 hari",
+        ],
+    ),
+    (
+        "return-decline",
+        [
+            "El vendedor rechazó la devolución",
+            "رفض البائع طلب الإرجاع",
+            "Le vendeur a refusé le retour",
+            "Penjual menolak pengembalian barang",
+        ],
+    ),
+    (
+        "return-object",
+        [
+            "El vendedor objeta la devolución",
+            "للبائع اعتراض على البضاعة المرتجعة",
+            "Le vendeur conteste le retour",
+            "Penjual keberatan atas barang yang kembali",
+        ],
+    ),
+    (
+        "return-given",
+        [
+            "La dirección de devolución está en tus mensajes de Eravon · envía en 7 días",
+            "عنوان الإرجاع في رسائل Eravon · أرسل البضاعة خلال 7 أيام",
+            "L’adresse de retour est dans vos messages Eravon · expédiez sous 7 jours",
+            "Alamat pengembalian ada di pesan Eravon · kirim dalam 7 hari",
+        ],
+    ),
+    (
+        "return-sent",
+        [
+            "El comprador envió la devolución",
+            "أرسل المشتري البضاعة المرتجعة",
+            "L’acheteur a renvoyé les articles",
+            "Pembeli sudah mengirim kembali barangnya",
+        ],
+    ),
+    (
+        "return-got",
+        [
+            "El vendedor recibió la devolución · el reembolso llega en 3 días",
+            "استلم البائع البضاعة · يُسترد المال خلال 3 أيام",
+            "Le vendeur a reçu le retour · remboursement sous 3 jours",
+            "Penjual menerima barang kembali · dana dikembalikan dalam 3 hari",
+        ],
+    ),
+    (
+        "return-cancelled",
+        [
+            "El comprador retiró la devolución",
+            "سحب المشتري طلب الإرجاع",
+            "L’acheteur a annulé le retour",
+            "Pembeli membatalkan pengembalian barang",
+        ],
+    ),
+    (
+        "return-address-due",
+        [
+            "Debes dar la dirección de devolución en 1 día",
+            "يجب إعطاء عنوان الإرجاع خلال يوم واحد",
+            "L’adresse de retour est attendue sous 1 jour",
+            "Alamat pengembalian harus diberikan dalam 1 hari",
+        ],
+    ),
+    (
+        "return-no-address",
+        [
+            "El vendedor no dio la dirección a tiempo · puedes demandar el reembolso",
+            "لم يعطِ البائع عنوان الإرجاع في موعده · يمكنك رفع دعوى لاسترداد المال",
+            "Le vendeur n’a pas donné l’adresse à temps · vous pouvez saisir le juge",
+            "Penjual tidak memberi alamat tepat waktu · Anda bisa menggugat untuk pengembalian dana",
+        ],
+    ),
+    (
+        "return-send-due",
+        [
+            "Debes enviar la devolución en 1 día",
+            "يجب إرسال البضاعة خلال يوم واحد",
+            "Le retour doit partir sous 1 jour",
+            "Barang harus dikirim kembali dalam 1 hari",
+        ],
+    ),
+    (
+        "return-lapsed",
+        [
+            "El comprador no envió a tiempo · la devolución se cerró",
+            "لم يرسل المشتري البضاعة في موعدها · أُغلق طلب الإرجاع",
+            "L’acheteur n’a pas expédié à temps · le retour est clos",
+            "Pembeli tidak mengirim tepat waktu · pengembalian ditutup",
+        ],
+    ),
+    (
+        "return-refund-due",
+        [
+            "El reembolso de la devolución vence en 1 día",
+            "يجب رد المال خلال يوم واحد",
+            "Le remboursement du retour est attendu sous 1 jour",
+            "Pengembalian dana harus selesai dalam 1 hari",
+        ],
+    ),
+    (
+        "return-no-refund",
+        [
+            "El vendedor recibió la devolución y no reembolsó a tiempo · puedes demandar el reembolso",
+            "استلم البائع البضاعة ولم يرد المال في موعده · يمكنك رفع دعوى لاسترداد المال",
+            "Le vendeur a reçu le retour sans rembourser à temps · vous pouvez saisir le juge",
+            "Penjual menerima barang tetapi belum mengembalikan dana · Anda bisa menggugat",
+        ],
+    ),
+    (
+        "return-window7",
+        [
+            "Devolución en curso · quedan menos de 7 días para confirmar",
+            "الإرجاع جارٍ · بقي أقل من 7 أيام لتأكيد الاستلام",
+            "Retour en cours · moins de 7 jours pour confirmer",
+            "Pengembalian berjalan · sisa kurang dari 7 hari untuk konfirmasi",
+        ],
+    ),
+    (
+        "return-window3",
+        [
+            "Devolución en curso · quedan menos de 3 días para confirmar",
+            "الإرجاع جارٍ · بقي أقل من 3 أيام لتأكيد الاستلام",
+            "Retour en cours · moins de 3 jours pour confirmer",
+            "Pengembalian berjalan · sisa kurang dari 3 hari untuk konfirmasi",
+        ],
+    ),
+    (
+        "return-window1",
+        [
+            "Devolución en curso · queda menos de 1 día para confirmar",
+            "الإرجاع جارٍ · بقي أقل من يوم لتأكيد الاستلام",
+            "Retour en cours · moins d’un jour pour confirmer",
+            "Pengembalian berjalan · sisa kurang dari 1 hari untuk konfirmasi",
+        ],
+    ),
+    (
         "step-received",
         [
-            "Tu paquete fue entregado",
-            "تم تسليم طردك",
-            "Votre colis a été livré",
-            "Paket Anda sudah diterima",
+            "Tu paquete fue entregado · revísalo y confirma",
+            "تم تسليم طردك · افحصه ثم أكّد الاستلام",
+            "Votre colis a été livré · vérifiez-le, puis confirmez",
+            "Paket Anda sudah diterima · periksa, lalu konfirmasi",
         ],
     ),
     (

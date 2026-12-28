@@ -2287,3 +2287,36 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 .dk .msg .b{white-space:pre-wrap;overflow-wrap:anywhere}
 .dkq{margin-top:8px;font-size:13px;color:var(--ink3)}.dkq summary{cursor:pointer}
 .dk .msg .dkf{display:flex;gap:6px;align-items:flex-start;margin:8px 0 0;font-size:12.5px;color:var(--ink3);white-space:normal}.dk .msg .dkf.warn{color:var(--red)}
+
+/* 退货：条例的几行，与订单里走到哪一步的一块 */
+.retrules{display:grid;gap:14px;margin:0;font:14px/1.7 var(--font)}
+.retrules>div{display:grid;gap:2px}
+.retrules dt{font-weight:600;color:var(--ink)}
+.retrules dd{margin:0;color:var(--ink2);white-space:pre-wrap;overflow-wrap:anywhere}
+.box.retbox{padding:20px}
+.gterms .retrules{gap:10px;font-size:13.5px;white-space:normal}
+.rtbox{display:grid;gap:8px;padding:16px 20px;border-top:1px solid var(--line);font-size:13.5px;line-height:1.65}
+.rtbox h4{display:flex;align-items:center;gap:7px;margin:0;font-size:14.5px;font-weight:600}
+.rtbox h4 .ic{flex:none;color:var(--accent-ink)}
+.rtbox.late h4,.rtbox.late h4 .ic{color:var(--warn)}
+.rtbox p{margin:0;color:var(--ink2)}
+.rtbox dl{display:grid;gap:4px;margin:0}
+.rtbox dl>div{display:flex;gap:10px}
+.rtbox dt{flex:none;color:var(--ink3)}
+.rtbox dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.rtbox .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.rthow{display:grid;gap:8px}
+.rthow details{display:grid;gap:8px}
+.rthow summary{cursor:pointer;font-weight:600}
+.rthow details[open]>*+*{margin-top:8px}
+.rthow label{display:block;color:var(--ink3)}
+.rthow .unit{max-width:220px}
+.rthow .share{font-weight:600;color:var(--ink)}
+.ocard>.rtbox{margin-top:10px}
+.sorders .lrow>.rtbox{flex:1 0 100%;padding:16px 0 0}
+.rtbox dd .mono{display:inline-flex;align-items:center;gap:6px}
+
+.stuck{margin:0}.stuck .linkbtn{padding:0;font-size:inherit}
+.claimdoc>.stuck{border-top:1px solid var(--line);padding-top:14px}
+.claimdoc .form{gap:10px}
+.rtbox .warnp{color:var(--warn)}

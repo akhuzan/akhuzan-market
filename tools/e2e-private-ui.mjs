@@ -81,7 +81,7 @@ try {
   await C.ev(`localStorage.setItem('am.buyers', ${J(J([BUYER]))})`); await C.go('/orders.html', `!!document.querySelector('.ocard')`); await C.has('.ocard', '隐私订单'); ok(!(await C.text('.ocard')).includes('耳机'), '订单页只写隐私订单'); await C.shot('p7-stranger');
 
   step('买家的订单页写着商品；申请退款后给出原件、步骤与截止时间');
-  env.chain.deliver(at); await B.ev(`localStorage.setItem('am.buyers', ${J(J([BUYER]))})`); await B.go('/orders.html', `!!document.querySelector('[data-claim]')`); await B.has('.ocard', '降噪耳机 黑色 256GB'); await C.go('/orders.html', `!!document.querySelector('.otrack .cur')`); await C.has('.otrack .cur', '已发货', 20);
+  env.chain.deliver(at); await B.ev(`localStorage.setItem('am.buyers', ${J(J([BUYER]))})`); await B.go('/orders.html', `!!document.querySelector('[data-return-ask]')`); await B.has('.ocard', '降噪耳机 黑色 256GB'); await C.go('/orders.html', `!!document.querySelector('.otrack .cur')`); await C.has('.otrack .cur', '已发货', 20);
   await judging(); await J_.has('#judge', '没有争议中的隐私订单'); await B.click('.ocard footer [aria-expanded]'); await B.has('.pvdetail', q.goodsSha); await B.has('.pvdetail', '下载原件'); await both(B, 'p8-detail');
   env.chain.dispute(at); await B.has('.ocard', '争议中', 20); await both(B, 'p9-dispute');
   await A.go('/seller-orders.html', `!!document.querySelector('.sorders')`); await A.has('.sorders', '降噪耳机', 20); await both(A, 'p10-seller');

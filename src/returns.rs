@@ -1,0 +1,444 @@
+//! Returns between the two sides of an order (spec §5.14): the buyer asks, the seller gives an
+//! address in the case messages, the buyer sends the goods, the seller has them and refunds.
+//!
+//! What is kept here moves no money and decides nothing: the refund is the seller's own act in
+//! Eravon, and where the two do not agree the judge rules on the terms and the case messages.
+//! The site keeps the times, tells each side what is due, and says when the other let it pass.
+
+use axum::extract::{Path, State};
+use axum::routing::{post, put};
+use axum::{Json, Router};
+use rusqlite::{params, Connection, OptionalExtension};
+use serde::Deserialize;
+use serde_json::{json, Value};
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use crate::app::App;
+use crate::auth::Actor;
+use crate::db::{self, iso};
+use crate::derive::Snapshot;
+use crate::error::{ApiError, ApiResult, JsonBody};
+use crate::messages::{clean_text, sender_bytes};
+use crate::parcels::{asked, name_order, Named};
+
+/// Days the seller has to give an address, the buyer to send, the seller to refund.
+pub const ADDRESS_DAYS: i64 = 3;
+pub const SEND_DAYS: i64 = 7;
+pub const REFUND_DAYS: i64 = 3;
+/// Reasons a buyer picks from: what is wrong with the goods, a change of mind, and its own words.
+pub const FAULTS: [&str; 6] = ["wrong", "broken", "differs", "missing", "quality", "fake"];
+pub const MINDS: [&str; 2] = ["unwanted", "size"];
+pub const OTHER: &str = "other";
+const NOTE_MAX: usize = 300;
+const NUMBER_MAX: usize = 40;
+const LINK_MAX: usize = 300;
+/// Times one order may be asked about.
+const PER_ORDER: i64 = 5;
+const DAY: i64 = 86_400;
+
+pub fn routes() -> Router<Arc<App>> {
+    Router::new().route("/returns", post(ask)).route("/returns/{id}", put(act))
+}
+
+/// The length of a day in the three times above: a rehearsal's is shorter.
+fn day(app: &App) -> i64 {
+    app.cfg.rehearsal.as_ref().map(|r| r.return_day).unwrap_or(DAY)
+}
+
+/// One return as kept, its words still sealed.
+#[derive(Clone, Debug)]
+struct Row {
+    id: i64,
+    room: i64,
+    buyer: String,
+    seller: String,
+    reason: String,
+    platform: bool,
+    asked: i64,
+    declined: Option<i64>,
+    given: Option<i64>,
+    sent: Option<i64>,
+    got: Option<i64>,
+    ended: Option<i64>,
+    sender: String,
+    sealed_at: i64,
+    nonce: Vec<u8>,
+    body: Vec<u8>,
+}
+
+const COLS: &str =
+    "id, conversation, buyer, seller, reason, platform, asked_at, declined_at, given_at, sent_at, got_at, ended_at, sender, sealed_at, nonce, body";
+
+fn row(r: &rusqlite::Row) -> rusqlite::Result<Row> {
+    Ok(Row {
+        id: r.get(0)?,
+        room: r.get(1)?,
+        buyer: r.get(2)?,
+        seller: r.get(3)?,
+        reason: r.get(4)?,
+        platform: r.get(5)?,
+        asked: r.get(6)?,
+        declined: r.get(7)?,
+        given: r.get(8)?,
+        sent: r.get(9)?,
+        got: r.get(10)?,
+        ended: r.get(11)?,
+        sender: r.get(12)?,
+        sealed_at: r.get(13)?,
+        nonce: r.get(14)?,
+        body: r.get(15)?,
+    })
+}
+
+impl Row {
+    /// Where it stands, and when the side whose turn it is has to have acted. `late`: the buyer
+    /// let the time to send pass, which closes it.
+    fn stands(&self, now: i64, day: i64) -> (&'static str, Option<i64>) {
+        if self.declined.is_some() {
+            // Turned down before anything was sent; or, once it was, what came back is not right.
+            return (if self.sent.is_some() { "objected" } else { "declined" }, None);
+        }
+        if self.ended.is_some() {
+            return ("ended", None);
+        }
+        match (self.got, self.sent, self.given) {
+            (Some(t), _, _) => ("got", Some(t + REFUND_DAYS * day)),
+            (_, Some(_), _) => ("sent", None),
+            (_, _, Some(t)) if now > t + SEND_DAYS * day => ("late", None),
+            (_, _, Some(t)) => ("given", Some(t + SEND_DAYS * day)),
+            _ => ("asked", Some(self.asked + ADDRESS_DAYS * day)),
+        }
+    }
+
+    fn open(&self, now: i64, day: i64) -> bool {
+        !matches!(self.stands(now, day).0, "declined" | "objected" | "ended" | "late")
+    }
+}
+
+fn latest(c: &Connection, chain: u64, address: &str) -> rusqlite::Result<Option<Row>> {
+    c.prepare_cached(&format!("SELECT {COLS} FROM returns WHERE chain = ? AND address = ? ORDER BY id DESC LIMIT 1"))?
+        .query_row(params![chain as i64, address], row)
+        .optional()
+}
+
+fn words(app: &App, r: &Row) -> ApiResult<Value> {
+    let text = app.cipher.open(r.room, &sender_bytes(&r.sender)?, r.sealed_at, &r.nonce, &r.body)?;
+    Ok(serde_json::from_str(&text).unwrap_or(Value::Null))
+}
+
+/// Whether the seller may turn a return down: it promised none without a reason, or the days it
+/// promised had passed when the buyer asked. Until it reports the parcel received, nobody can
+/// say they have.
+fn may_decline(days: u32, received: Option<i64>, asked: i64) -> bool {
+    days == 0 || received.is_some_and(|t| asked > t + i64::from(days) * DAY)
+}
+
+fn received_at(c: &Connection, chain: u64, address: &str) -> rusqlite::Result<Option<i64>> {
+    c.prepare_cached("SELECT at FROM order_steps WHERE chain = ? AND address = ? AND step = 'received'")?
+        .query_row(params![chain as i64, address], |r| r.get(0))
+        .optional()
+}
+
+/// The order's newest return as its two sides see it, or null.
+pub fn json_of(app: &App, c: &Connection, chain: u64, address: &str, days: u32) -> ApiResult<Value> {
+    let Some(r) = latest(c, chain, address)? else { return Ok(Value::Null) };
+    let now = db::now();
+    let (phase, due) = r.stands(now, day(app));
+    let w = words(app, &r)?;
+    Ok(json!({
+        "id": r.id, "phase": phase, "due": due.map(iso), "over": due.is_some_and(|t| now > t),
+        "reason": r.reason, "note": w["note"], "platform": r.platform, "why": w["why"], "number": w["number"], "link": w["link"],
+        "askedAt": iso(r.asked), "declinedAt": r.declined.map(iso), "givenAt": r.given.map(iso), "sentAt": r.sent.map(iso),
+        "gotAt": r.got.map(iso), "endedAt": r.ended.map(iso),
+        "canDecline": phase == "asked" && may_decline(days, received_at(c, chain, address)?, r.asked),
+    }))
+}
+
+/// The two accounts of an order: its request's, or for goods from the catalog the account that
+/// has shown the buyer address to be its own.
+fn sides(c: &Connection, n: &Named, me: &str) -> ApiResult<(i64, String)> {
+    if let Some(number) = &n.number {
+        let a = asked(c, number, &n.account)?;
+        return Ok((a.id, a.buyer));
+    }
+    if crate::proofs::holds(c, me, &n.buyer)? {
+        return Ok((0, me.to_string()));
+    }
+    Err(ApiError::forbidden(
+        "only the order's buyer asks for a return; show that the buyer address is yours first",
+    ))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AskReq {
+    chain: u64,
+    order: String,
+    reason: String,
+    #[serde(default)]
+    note: String,
+    /// Straight back to the platform's shop the goods were bought from.
+    #[serde(default)]
+    platform: bool,
+}
+
+async fn ask(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): JsonBody<AskReq>) -> ApiResult<Json<Value>> {
+    let n = name_order(&app, req.chain, &req.order)?;
+    if matches!(n.kind.as_str(), "digital" | "freight") {
+        return Err(ApiError::form("only goods can be sent back"));
+    }
+    let known = FAULTS.iter().chain(&MINDS).any(|r| *r == req.reason) || req.reason == OTHER;
+    let note = note_of(&req.note)?;
+    if !known || (req.reason == OTHER && note.is_empty()) {
+        return Err(ApiError::form(format!(
+            "reason is one of {}, {} or other; other says what it is in note",
+            FAULTS.join(", "),
+            MINDS.join(", ")
+        )));
+    }
+    if req.platform && !n.promise.platform {
+        return Err(ApiError::form("this order's terms do not take goods back at the platform"));
+    }
+    let now = db::now();
+    let open = n.status == "disputed" || (n.status == "delivered" && n.confirm_by.is_some_and(|t| now < t));
+    if !open {
+        return Err(ApiError::form(
+            "a return is asked for after the delivery and before the time to confirm runs out",
+        ));
+    }
+    let (a, me, d) = (app.clone(), auth.address.clone(), day(&app));
+    let sender = auth.address_bytes()?;
+    let out = app
+        .store
+        .write(move |c| {
+            let (room, buyer) = sides(c, &n, &me)?;
+            if buyer != me {
+                return Err(ApiError::forbidden("only the order's buyer asks for a return"));
+            }
+            let tx = c.transaction()?;
+            if let Some(r) = latest(&tx, n.chain, &n.address)? {
+                if r.open(now, d) {
+                    return Err(ApiError::form("a return is already under way on this order"));
+                }
+                if r.stands(now, d).0 == "late" {
+                    tx.execute("UPDATE returns SET ended_at = ? WHERE id = ?", params![now, r.id])?;
+                }
+            }
+            let asked: i64 = tx.query_row(
+                "SELECT COUNT(*) FROM returns WHERE chain = ? AND address = ?",
+                params![n.chain as i64, n.address],
+                |r| r.get(0),
+            )?;
+            if asked >= PER_ORDER {
+                return Err(ApiError::form(format!("an order takes at most {PER_ORDER} requests for a return")));
+            }
+            let sealed = a.cipher.seal(room, &sender, now, &json!({"note": note}).to_string())?;
+            tx.execute(
+                "INSERT INTO returns (chain, address, conversation, buyer, seller, reason, platform, asked_at, sender, sealed_at, nonce, body) VALUES (?,?,?,?,?,?,?,?8,?4,?8,?9,?10)",
+                params![n.chain as i64, n.address, room, me, n.account, req.reason, req.platform, now, &sealed.nonce[..], sealed.body],
+            )?;
+            let id = tx.last_insert_rowid();
+            tell(&tx, id, "asked", &n.account, false, now)?;
+            let out = json_of(&a, &tx, n.chain, &n.address, n.promise.days)?;
+            tx.commit()?;
+            Ok::<_, ApiError>(out)
+        })
+        .await?;
+    Ok(Json(json!({"return": out})))
+}
+
+fn note_of(s: &str) -> ApiResult<String> {
+    let s = clean_text(s);
+    if s.chars().count() > NOTE_MAX {
+        return Err(ApiError::form(format!("note is at most {NOTE_MAX} characters")));
+    }
+    Ok(s)
+}
+
+/// Leave one side a notice about the return, once per thing told.
+fn tell(c: &Connection, id: i64, what: &str, to: &str, buyer: bool, now: i64) -> rusqlite::Result<bool> {
+    let page = if buyer { "orders.html" } else { "seller-orders.html" };
+    crate::notify::queue(c, &format!("rt:{id}:{what}"), to, &format!("return-{what}"), page, now)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ActReq {
+    /// The seller's `decline`, `given`, `got`, `object`; the buyer's `sent`, `cancel`.
+    #[serde(rename = "do")]
+    what: String,
+    /// Why it is turned down, or what is wrong with what came back.
+    #[serde(default)]
+    note: String,
+    /// The tracking number and page, with `sent`.
+    #[serde(default)]
+    number: String,
+    #[serde(default)]
+    link: String,
+    /// With `given`: whether the address given is the platform's shop.
+    #[serde(default)]
+    platform: Option<bool>,
+}
+
+async fn act(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): Path<i64>, JsonBody(req): JsonBody<ActReq>) -> ApiResult<Json<Value>> {
+    let none = || ApiError::not_found("no such return of yours");
+    let me = auth.address.clone();
+    let (chain, address, r): (u64, String, Row) = {
+        let me = me.clone();
+        app.store
+            .read(move |c| {
+                let at: Option<(i64, String)> = c
+                    .query_row("SELECT chain, address FROM returns WHERE id = ?", [id], |r| Ok((r.get(0)?, r.get(1)?)))
+                    .optional()?;
+                let Some((chain, address)) = at else { return Err(none()) };
+                let r = latest(c, chain as u64, &address)?
+                    .filter(|r| r.id == id && (r.buyer == me || r.seller == me))
+                    .ok_or_else(none)?;
+                Ok::<_, ApiError>((chain as u64, address, r))
+            })
+            .await?
+    };
+    let n = name_order(&app, chain, &address)?;
+    if n.closed {
+        return Err(ApiError::form("the order is closed"));
+    }
+    let note = note_of(&req.note)?;
+    let number = req.number.trim().to_string();
+    let link = req.link.trim().to_string();
+    if number.len() > NUMBER_MAX || !number.bytes().all(|b| b.is_ascii_graphic() || b == b' ') {
+        return Err(ApiError::form(format!("number is at most {NUMBER_MAX} characters of printable ASCII")));
+    }
+    let web = link.starts_with("https://") || link.starts_with("http://");
+    if !link.is_empty() && !(web && link.len() <= LINK_MAX && link.bytes().all(|b| b.is_ascii_graphic())) {
+        return Err(ApiError::form(format!("link is an http(s) link of printable ASCII, at most {LINK_MAX} bytes")));
+    }
+    let (a, d, sender) = (app.clone(), day(&app), auth.address_bytes()?);
+    let out = app
+        .store
+        .write(move |c| {
+            let now = db::now();
+            let tx = c.transaction()?;
+            // Read again inside the write: the other side may just have acted.
+            let r = latest(&tx, chain, &address)?.filter(|x| x.id == r.id).ok_or_else(none)?;
+            let (phase, _) = r.stands(now, d);
+            let seller = r.seller == me;
+            let turn = |ok: bool, m: &str| if ok { Ok(()) } else { Err(ApiError::form(m.to_string())) };
+            let mut w = words(&a, &r)?;
+            let (col, to, buyer) = match (req.what.as_str(), seller) {
+                ("decline", true) => {
+                    turn(phase == "asked", "only a return just asked for can be turned down")?;
+                    turn(
+                        may_decline(n.promise.days, received_at(&tx, chain, &address)?, r.asked),
+                        "these terms promise returns without a reason and the days have not passed: give an address",
+                    )?;
+                    turn(!note.is_empty(), "say why in note")?;
+                    w["why"] = json!(note);
+                    ("declined_at", &r.buyer, true)
+                }
+                ("object", true) => {
+                    turn(matches!(phase, "sent" | "got"), "an objection is about goods that came back")?;
+                    turn(!note.is_empty(), "say what is wrong in note")?;
+                    w["why"] = json!(note);
+                    ("declined_at", &r.buyer, true)
+                }
+                ("given", true) => {
+                    turn(phase == "asked", "the address is given once, after the buyer asks")?;
+                    if let Some(p) = req.platform {
+                        turn(!p || n.promise.platform, "this order's terms do not take goods back at the platform")?;
+                        tx.execute("UPDATE returns SET platform = ? WHERE id = ?", params![p, r.id])?;
+                    }
+                    ("given_at", &r.buyer, true)
+                }
+                ("got", true) => {
+                    turn(phase == "sent", "the goods are received after the buyer sent them")?;
+                    ("got_at", &r.buyer, true)
+                }
+                ("sent", false) => {
+                    turn(
+                        matches!(phase, "given" | "sent"),
+                        "the goods are sent after the seller gave an address, within its days",
+                    )?;
+                    turn(!number.is_empty(), "number is the tracking number")?;
+                    w["number"] = json!(number);
+                    w["link"] = json!(link);
+                    ("sent_at", &r.seller, false)
+                }
+                ("cancel", false) => {
+                    turn(matches!(phase, "asked" | "given"), "goods already sent are not called back")?;
+                    ("ended_at", &r.seller, false)
+                }
+                _ => {
+                    return Err(ApiError::form(
+                        "do is decline, given, got or object from the seller, sent or cancel from the buyer",
+                    ))
+                }
+            };
+            let sealed = a.cipher.seal(r.room, &sender, now, &w.to_string())?;
+            // A corrected tracking number keeps the day the goods were sent.
+            tx.execute(
+                &format!("UPDATE returns SET {col} = COALESCE({col}, ?1), sender = ?2, sealed_at = ?1, nonce = ?3, body = ?4 WHERE id = ?5"),
+                params![now, me, &sealed.nonce[..], sealed.body, r.id],
+            )?;
+            tell(&tx, r.id, if req.what == "cancel" { "cancelled" } else { &req.what }, to, buyer, now)?;
+            let out = json_of(&a, &tx, chain, &address, n.promise.days)?;
+            tx.commit()?;
+            Ok::<_, ApiError>(out)
+        })
+        .await?;
+    Ok(Json(json!({"return": out})))
+}
+
+/// Seconds left to confirm at which a buyer with a return under way is told, the least first.
+const WINDOW: [(i64, &str); 3] = [(DAY, "window1"), (3 * DAY, "window3"), (7 * DAY, "window7")];
+
+/// What is due and what was let pass, told once each; a return ends with its order.
+pub fn pass(app: &App, c: &Connection, snap: &Snapshot, now: i64) -> anyhow::Result<usize> {
+    let open: Vec<(u64, String, Row)> = c
+        .prepare(&format!(
+            "SELECT {COLS}, chain, address FROM returns WHERE ended_at IS NULL AND declined_at IS NULL"
+        ))?
+        .query_map([], |r| Ok((r.get::<_, i64>(16)? as u64, r.get(17)?, row(r)?)))?
+        .collect::<rusqlite::Result<_>>()?;
+    if open.is_empty() {
+        return Ok(0);
+    }
+    let orders: HashMap<(u64, &str), &crate::derive::Order> = snap.orders.iter().map(|o| ((o.chain, o.instance.as_str()), o)).collect();
+    let d = day(app);
+    let mut n = 0;
+    for (chain, address, r) in open {
+        let Some(o) = orders.get(&(chain, address.as_str())) else { continue };
+        if o.status == "closed" {
+            let at = o.events.iter().find(|e| e.k == "closed").map(|e| e.time).unwrap_or(now);
+            c.execute("UPDATE returns SET ended_at = ? WHERE id = ?", params![at, r.id])?;
+            continue;
+        }
+        let (phase, due) = r.stands(now, d);
+        let left = due.map(|t| t - now);
+        let soon = left.is_some_and(|l| (0..=d).contains(&l));
+        let over = left.is_some_and(|l| l < 0);
+        n += match (phase, soon, over) {
+            ("asked", true, _) => tell(c, r.id, "address-due", &r.seller, false, now)?,
+            ("asked", _, true) => tell(c, r.id, "no-address", &r.buyer, true, now)?,
+            ("given", true, _) => tell(c, r.id, "send-due", &r.buyer, true, now)?,
+            ("late", _, _) => tell(c, r.id, "lapsed", &r.seller, false, now)?,
+            ("got", true, _) => tell(c, r.id, "refund-due", &r.seller, false, now)?,
+            ("got", _, true) => tell(c, r.id, "no-refund", &r.buyer, true, now)?,
+            _ => false,
+        } as usize;
+        // The time to confirm runs on whatever the two are doing.
+        if o.status == "delivered" && phase != "late" {
+            if let Some(l) = confirm_end(o).map(|t| t - now).filter(|l| *l > 0) {
+                if let Some((_, what)) = WINDOW.iter().find(|(t, _)| l <= *t) {
+                    n += tell(c, r.id, what, &r.buyer, true, now)? as usize;
+                }
+            }
+        }
+    }
+    Ok(n)
+}
+
+/// The order's delivery time and the end of its confirmation window, when it has them.
+pub fn confirm_end(o: &crate::derive::Order) -> Option<i64> {
+    o.events.iter().find(|e| e.k == "delivered").map(|e| e.time + o.confirm_window as i64)
+}

@@ -3,7 +3,7 @@
 //
 //   node tools/e2e-goods-ui.mjs [--bin <akhuzan-market>] [--shots <存截图的目录>] [--zips <存商品包的目录>]
 //
-// 卖家：店铺条款 → 上架（两组规格、两档运费）→ 商品包 → 发布、核对、审核
+// 卖家：退货条例 → 上架（两组规格、两档运费）→ 商品包 → 发布、核对、审核
 // 买家：选规格与收货地，价格、库存与付款链接随之变化；不寄的地方可先询价；浏览器直接读链核对
 // 卖家：改价不重新审核；改说明要；复制一件；续期；按规格改库存
 // 数字商品：交付内容、按小时的期限，付款后引导去消息
@@ -28,11 +28,11 @@ try {
 
   const priced = async (want, m) => { const got = (await B.text('#ipr')).replace(/\s+/g, ' ').replace(' USDC', 'USDC').trim(); ok(got === want, `${m}（${got}）`); };
 
-  step('店铺条款：填一次，写进之后发布的每件商品');
-  await A.go('/seller-shop.html', `!!document.querySelector('#shopterms')`); await A.has('#shopterms', '尚未填写店铺条款');
-  await A.click('#editterms'); await A.set({ '#t-days': '99' }); await A.click('#t-save'); await A.has('.sheet .err.on', '天数为 0 至 90');
-  await A.set({ '#t-days': '7', '#t-freight': 'buyer', '#t-fault': 'seller', '#t-keep': '20', '#t-words': '保修一年，凭订单号联系。' }); await A.has('.sheet .gterms', '无理由退货：签收后 7 天内，寄回运费由买家承担。');
-  await A.shot('s1-terms'); await A.shot('s1-terms', 375, 760); await A.click('#t-save'); await A.has('#shopterms', '免寄回：价格低于 20 USDC 的商品。');
+  step('退货条例：填一次，写进之后发布的每件商品');
+  await A.go('/seller-shop.html', `!!document.querySelector('#shopterms')`); await A.has('#shopterms', '退货流程');
+  await A.click('#editterms'); await A.click('#t-free'); ok(!(await A.ev(`!!document.querySelector('#t-plat')`)), '不是代购的，没有「退货给原平台」'); await A.set({ '#t-days': '99' }); await A.click('#t-save'); await A.has('.sheet .err.on', '天数为 1 至 90');
+  await A.set({ '#t-days': '7', '#t-freight': 'buyer', '#t-fault': 'seller', '#t-keep': '20', '#t-words': '保修一年，凭订单号联系。' }); await A.has('.sheet .gterms', '无理由退货 签收后 7 天内，寄回运费由买家承担。');
+  await A.shot('s1-terms'); await A.shot('s1-terms', 375, 760); await A.click('#t-save'); await A.has('#shopterms', '免寄回 价格低于 20 USDC 的商品。');
 
   step('上架：两组规格、两档运费，填错的各说各的');
   await A.go('/sell.html', `!!document.querySelector('#fw-variants') && !!document.querySelector('#pubterms')`);
@@ -52,14 +52,14 @@ try {
   ok(await A.ev(`document.querySelector('#fw-duty2').hidden`), '只寄本国时不问关税');
   await A.click('#f-serve1-add'); await A.click('.pregs [data-r=as]'); await A.click('#pl-all'); await A.press('.sheet footer .btn', '完成'); await A.until('选择器收起', `!document.querySelector('.ppick')`); await A.has('[data-tier="1"] .dests', '亚洲全部'); ok(!(await A.ev(`document.querySelector('.ppick [data-cc=KP]')`)), '受制裁的国家不在里面');
   await A.click('[data-tier="1"] .dests .gchip > button:last-child'); await A.click('#f-serve1-add'); for (const c of ['HK', 'JP', 'KR']) { await A.set({ '#pl-q': c.toLowerCase() }); await A.click(`.ppick [data-cc=${c}]`); } await A.press('.sheet footer .btn', '完成'); await A.until('选择器收起', `!document.querySelector('.ppick')`);
-  await A.has('#f-far', '距日本约 3,000 公里，建议交付 25 天、确认 10 天'); ok((await A.ev(`[document.querySelector('#f-dd').value, document.querySelector('#f-cd').value].join()`)) === '25,10', '期限按最远一处的路程给默认值');
+  await A.has('#f-far', '距日本约 3,000 公里，建议交付 25 天、确认 90 天'); ok((await A.ev(`[document.querySelector('#f-dd').value, document.querySelector('#f-cd').value].join()`)) === '25,90', '期限按最远一处的路程给默认值');
   await A.set({ '#f-dd': '20' }); await A.has('#f-far', '采用建议'); await A.click('#f-faruse'); ok((await A.ev(`document.querySelector('#f-dd').value`)) === '25', '改过的随时能换回建议'); await A.set({ '#f-dd': '20' });
   ok(!(await A.ev(`document.querySelector('#fw-duty2').hidden`)), '寄往境外时写明关税谁付'); await A.set({ '#f-post1': '6', '#f-elsewhere': 'ask' });
   await A.shot('s2-sell'); await A.shot('s2-sell', 375, 760);
   await A.has('#pubterms', '寄送：从广东寄往中国大陆，包邮。其他地区先询价。'); await A.has('#pubterms', '寄往香港、日本、韩国，运费 6 USDC 已含在价格内'); await A.has('#pubterms', '其他条款：保修一年，凭订单号联系。'); ok(true, '公开条款随填随变，两档运费各写一行');
   const l1 = keep(await A.packs(), 'variants'); ok(l1[0].deliveryNote.includes('寄往中国大陆，包邮。') && l1[5].deliveryNote.includes('寄往香港、日本、韩国，运费 6 USDC') && l1[5].deliveryNote.includes('\n进口关税：寄往境外的，由买家承担。\n') && !l1[0].deliveryNote.includes('进口关税'), '每一份只写自己那一档的寄送；只寄本国的不提关税');
   ok(l1.length === 6 && l1[0].name === '帆布鞋 · 黑色 / 41' && l1[5].name === '帆布鞋 · 米白 / 41 · 含运费 6 USDC' && l1[5].price === '34.5', '三个组合乘两档运费，六份草稿，运费已算进价格');
-  ok(l1.every(d => d.deliveryNote.startsWith('【公开条款】\n寄送：从广东寄往') && d.deliveryNote.includes('\n无理由退货：签收后 7 天内') && d.deliveryNote.endsWith('\n\n【补充说明】\n顺丰发货，交付时提供运单号。') && d.t1 === '20' && d.t2 === '10' && d.maxOrders === 5 && d.buyerMayOpen === false), '条款写进每一份，库存写成限单');
+  ok(l1.every(d => d.deliveryNote.startsWith('【公开条款】\n寄送：从广东寄往') && d.deliveryNote.includes('\n无理由退货：签收后 7 天内') && d.deliveryNote.endsWith('\n\n【补充说明】\n顺丰发货，交付时提供运单号。') && d.t1 === '20' && d.t2 === '90' && d.maxOrders === 5 && d.buyerMayOpen === false), '条款写进每一份，库存写成限单');
   ok(/title 帆布鞋\noption 颜色=黑色\|米白\noption 尺码=41\|42\npart 2.1-2\nparts 1.1-1 1.2-1 2.1-1 1.1-2 1.2-2 2.1-2\npic 2\nserves HK JP KR\npostage 6\nelsewhere ask\nduty buyer\nlimit 5\n/.test(l1[5].description), '标记块写明是哪一份');
   const p1 = l1.map(d => chain.publish(d)); await A.has('.pubwatch', '6/6', 25); await A.has('.pubwatch', '6 条均与商品包一致', 25); await A.shot('s3-watch');
   const id = await A.until('商品号', `fetch('/api/seller/${SELLER}/listings').then(r => r.json()).then(l => l[0] && l[0].item)`);
@@ -253,10 +253,12 @@ try {
   step('英文与窄屏');
   await B.go('/en/item.html?id=' + id, `!!document.querySelector('#choose')`); await B.has('.payslot', 'Choose a variant'); await A.go('/en/sell.html?edit=' + id, `document.querySelectorAll('#drop .thumb').length === 2`); await A.has('#f-again', 'No new review'); await A.shot('e1-sell-en', 375, 760);
   for (const w of [375, 1280]) { await A.cdp('Emulation.setDeviceMetricsOverride', { width: w, height: 900, deviceScaleFactor: 1, mobile: w < 500 }); ok(await A.ev(`document.documentElement.scrollWidth <= innerWidth`), `${w} 宽不出横滚`); }
-  step('退款与协商：付款前写明双方各押多少；交付后先协商，再申请退款');
+  step('两级：付款前写明双方各押多少；交付后先退货或协商，协商不成才发起争议');
   await B.go('/item.html?id=' + id, `!!document.querySelector('#claimbox')`); await B.has('#claimbox', '双方各预付诉讼费'); await B.has('#claimbox', '裁决退款的，由卖家向你补还');
-  chain.deliver(o); await B.ev(`localStorage.setItem('am.buyers', JSON.stringify([${J(BUYER)}]))`); await B.go('/orders.html', `!!document.querySelector('[data-claim="${o}"]')`); await B.click(`[data-claim="${o}"]`);
-  await B.has('.claimdoc', '申请时，钱包中需有'); ok(!(await B.text('.claimdoc')).includes('逾期未提交交付'), '已交付的单不提逾期未交付'); await B.shot('p9-claim'); await B.shot('p9-claim', 375, 760);
+  chain.deliver(o); await B.ev(`localStorage.setItem('am.buyers', JSON.stringify([${J(BUYER)}]))`); await B.go('/orders.html', `!!document.querySelector('[data-return-ask="${o}"]')`); ok(await B.ev(`document.querySelector('[data-return-ask="${o}"]').classList.contains('primary') && !/发起争议|诉讼/.test([...document.querySelectorAll('.ocard')].find(c => c.querySelector('[data-return-ask="${o}"]')).innerText)`), '卡片上最显眼的是「申请退货」，没有争议二字'); await B.click(`[data-return-ask="${o}"]`);
+  await B.has('.sheet', '请先验证买家地址归你所有'); await B.has('.sheet', '不寄回，与卖家协商'); await B.has('.sheet .stuck', '协商不成？ 发起争议'); await B.shot('p9-claim'); await B.shot('p9-claim', 375, 760);
+  await B.click('.sheet [data-dispute]'); await B.has('.claimdoc', '申请时，钱包中需有'); ok(!(await B.text('.claimdoc')).includes('逾期未提交交付'), '已交付的单不提逾期未交付'); await B.shot('p9-dispute'); await B.shot('p9-dispute', 375, 760); await B.ev(`[...document.querySelectorAll('.sheet .x')].at(-1).click()`); await sleep(400);
+  await B.click(`[data-return-ask="${o}"]`); await B.until('比例', `!!document.querySelector('.claimpick .chip')`);
   await B.ev(`[...document.querySelectorAll('.claimpick .chip')].at(-1).click()`); await B.click('#claim-say'); await B.until('到了和卖家的会话，替买家起了头', `location.pathname === '/messages.html' && !!document.querySelector('.ta') && /协商退款 100%/.test(document.querySelector('.ta').value)`); ok(true, '起头的话写着订单与比例，由买家补完再发');
 
   step('演练站的「复制链接」：与点付款键记同一件事，回跳后单卡是买的那一种');

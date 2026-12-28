@@ -248,6 +248,8 @@ struct Spec {
     note: Option<String>,
     /// Seconds the buyer waits for the case to open.
     open_window: u64,
+    /// Seconds the buyer has to confirm once delivered.
+    confirm_window: u64,
 }
 
 fn spec(chain: u64, seller: &str, goods: &str) -> Spec {
@@ -265,6 +267,7 @@ fn spec(chain: u64, seller: &str, goods: &str) -> Spec {
         nonce: 1,
         note: None,
         open_window: 86_400,
+        confirm_window: 259_200,
     }
 }
 
@@ -296,7 +299,7 @@ fn build(s: &Spec) -> (String, Vec<u8>) {
         json!([{"amanahHash": format!("0x{}", "11".repeat(32)), "pointer": format!("galeed:guild:{}:0x{}", s.chain, "77".repeat(20)), "quoteHash": format!("0x{}", "22".repeat(32))}])
     };
     let mut t = json!({
-        "amount": s.amount.to_string(), "buyerMayOpen": true, "chainId": s.chain, "confirmWindow": 259_200, "deliveryWindow": 604_800,
+        "amount": s.amount.to_string(), "buyerMayOpen": true, "chainId": s.chain, "confirmWindow": s.confirm_window, "deliveryWindow": 604_800,
         "expiry": s.expiry, "guilds": guilds, "judges": [], "ladder": ladder, "logic": consts::LOGIC, "nonce": s.nonce,
         "openWindow": s.open_window, "sellerFund": s.seller, "sellerKey": s.seller, "sellerPayout": s.seller, "token": s.token,
         "v": "eravon.terms/1",
@@ -314,7 +317,7 @@ fn build(s: &Spec) -> (String, Vec<u8>) {
     }
     let md = format!("```eravon.terms/1\n{t}\n```\n");
     let order = json!({
-        "amount": s.amount.to_string(), "buyerMayOpen": true, "confirmWindow": 259_200, "deliveryWindow": 604_800, "expiry": s.expiry,
+        "amount": s.amount.to_string(), "buyerMayOpen": true, "confirmWindow": s.confirm_window, "deliveryWindow": 604_800, "expiry": s.expiry,
         "ladder": [{"buyerBps": 0, "feeBearer": 0, "sellerBps": 10000}, {"buyerBps": 5000, "feeBearer": 2, "sellerBps": 5000}, {"buyerBps": 10000, "feeBearer": 1, "sellerBps": 0}],
         "nonce": s.nonce, "openWindow": s.open_window, "sellerFund": s.seller, "sellerKey": s.seller, "sellerPayout": s.seller,
     });
@@ -1003,7 +1006,8 @@ async fn catalog_from_the_chain() {
     let pr: Value = serde_json::from_slice(&std::fs::read(srv.data().join("public/profiles.json")).unwrap()).unwrap();
     assert_eq!(
         pr["accounts"][&shop],
-        json!({"nickname": "耳机铺", "bio": "", "city": "上海", "avatar": null, "sellers": [seller]})
+        json!({"nickname": "耳机铺", "bio": "", "city": "上海", "avatar": null, "sellers": [seller],
+               "returns": {"days": 0, "freight": "buyer", "fault": "seller", "keep": null, "platform": false, "full": false, "words": ""}})
     );
     // Deposits: min(balance, allowance to the logic).
     wait("state.json", || async {
@@ -1823,6 +1827,7 @@ async fn sample_mode() {
             "read_screenshot",
             "list_buying",
             "report_progress",
+            "goods_return",
             "hand_in_receipt",
             "list_receipts",
             "pack_parcel",
@@ -4283,7 +4288,13 @@ async fn requests_abroad() {
     )
     .await;
     let built = tool_json(&got[8]);
-    assert_eq!(built["public_terms"], "[Public terms]\nProof handed over: waybill number.", "{built}");
+    assert!(
+        built["public_terms"]
+            .as_str()
+            .unwrap()
+            .starts_with("[Public terms]\nProof handed over: waybill number.\nReturns: the buyer asks"),
+        "{built}"
+    );
     assert_eq!(built["own_heading"], "[Additional notes]");
     assert!(got[0]["result"]["instructions"].as_str().unwrap().contains("An agent token is loaded"));
     assert_eq!(tool_json(&got[1])["address"], buyer.as_str());
@@ -4444,13 +4455,13 @@ async fn parcels_and_progress() {
         "时效：寄出后国际快递约 5 至 9 天。",
         "禁寄物品：电池与液体。",
         "交付凭证：运单号。",
-        "无理由退货：不接受。",
+        "商品与描述不符：买家寄回后全额退款，寄回运费由卖家承担。",
         "其他条款：保修一年。",
     ] {
         assert!(texts[0].lines().any(|l| l == line), "{line}\n{}", texts[0]);
     }
     assert!(
-        !texts[0].contains("肉制品") && !texts[1].contains("禁寄物品") && texts[1].contains("代购加价"),
+        !texts[0].contains("肉制品") && !texts[0].contains("无理由退货") && !texts[1].contains("禁寄物品") && texts[1].contains("代购加价"),
         "{texts:?}"
     );
     let (st, v) = by_agent("POST", "/api/me/public-terms", ask(vec![abroad], "en")).await;
@@ -6442,4 +6453,240 @@ async fn the_android_app_is_offered() {
     ] {
         assert_eq!(srv.http.get(format!("{}/app/{name}", srv.base)).send().await.unwrap().status(), st, "{name}");
     }
+}
+
+/// Goods going back (spec §5.14): each side in its turn, what the terms promise, what is let
+/// pass, and who hears of it.
+#[tokio::test(flavor = "multi_thread")]
+async fn returns_between_the_two_sides() {
+    let (a, a_url) = start_mock(ALPHA, true).await;
+    let (_b, b_url) = start_mock(BETA, true).await;
+    let srv = start(&a_url, &b_url).await;
+    let (shop, shop_t) = srv.sign_in(71).await;
+    let (buyer, buyer_t) = srv.sign_in(72).await;
+    let (_, other_t) = srv.sign_in(73).await;
+    let seller = format!("0x{}", "7e".repeat(20));
+    let linked = srv
+        .http
+        .put(format!("{}/api/me/sellers/{seller}", srv.base))
+        .bearer_auth(&shop_t)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(linked.status(), 200);
+    let block = |item: &str| format!("item {item}\ncategory home/tableware\naccount {shop}");
+    let pic = srv.upload(&shop_t, 9).await["sha256"].as_str().unwrap().to_string();
+    let text = |item: &str| goods("台灯", "黄铜。", &block(item), &[(&pic, "图.jpg")]);
+    let sold = |item: &str, delivery: &str, confirm_window: u64| Spec {
+        delivery: Some(delivery.to_string()),
+        confirm_window,
+        ..spec(ALPHA, &seller, &text(item))
+    };
+    const LONG: u64 = 400 * 86_400;
+    let week = "【公开条款】\n无理由退货：签收后 7 天内，寄回运费由买家承担。";
+    let plain = post_listing(&a, &sold("lamp0001", "【公开条款】\n商品与描述不符：买家寄回后全额退款。", LONG), 101);
+    let kind = post_listing(&a, &sold("lamp0002", week, LONG), 101);
+    let short = post_listing(&a, &sold("lamp0003", week, 259_200), 101);
+    let (one, two, late, fresh) = (order_at("71"), order_at("72"), order_at("73"), order_at("74"));
+    for (o, p) in [(&one, &plain), (&two, &kind), (&late, &short), (&fresh, &plain)] {
+        open_order(&a, o, &seller, &p.terms_hash, 25_000_000, 102, true);
+    }
+    for o in [&one, &two, &late] {
+        event(&a, o, "DeliveryClaimed(bytes32)", &[1], 104);
+    }
+    set_latest(&a, 108);
+    srv.indexed(108, 100).await;
+    let db = || {
+        let c = rusqlite::Connection::open(srv.data().join("akhuzan-market.db")).unwrap();
+        c.busy_timeout(Duration::from_secs(10)).unwrap();
+        c
+    };
+    for (who, chat) in [(&shop, 71), (&buyer, 72)] {
+        db().execute(
+            "INSERT INTO telegram_links (account, chat, lang, created_at) VALUES (?, ?, 'zh', 1)",
+            rusqlite::params![who, chat],
+        )
+        .unwrap();
+    }
+    let told = |who: &str| -> Vec<String> {
+        let c = db();
+        let mut st = c
+            .prepare("SELECT kind FROM notes WHERE account = ? AND kind LIKE 'return-%' ORDER BY kind")
+            .unwrap();
+        let l = st.query_map([who], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+        l
+    };
+    let ask = |t: &str, order: &str, reason: &str| {
+        let (t, body) = (t.to_string(), json!({"chain": ALPHA, "order": order, "reason": reason, "note": "杯沿有裂纹"}));
+        let srv = &srv;
+        async move { srv.post_json("/api/returns", &t, body).await }
+    };
+    let act = |t: &str, id: i64, body: Value| {
+        let r = srv.http.put(format!("{}/api/returns/{id}", srv.base)).bearer_auth(t).json(&body).send();
+        async move {
+            let r = r.await.unwrap();
+            (r.status().as_u16(), r.json::<Value>().await.unwrap_or(Value::Null))
+        }
+    };
+
+    // Whoever has not shown the buyer address to be its own asks for nothing.
+    assert_eq!(ask(&buyer_t, &one, "broken").await.0, 403);
+    db().execute("INSERT INTO proven_addresses (address, account, at) VALUES (?, ?, 1)", [BUYER, &buyer])
+        .unwrap();
+    assert_eq!(ask(&other_t, &one, "broken").await.0, 403);
+    assert_eq!(ask(&shop_t, &one, "broken").await.0, 403);
+    assert_eq!(ask(&buyer_t, &one, "bored").await.0, 400, "no such reason");
+    assert_eq!(ask(&buyer_t, &fresh, "broken").await.0, 400, "not delivered yet");
+    assert_eq!(ask(&buyer_t, &late, "broken").await.0, 400, "the time to confirm has run out");
+    let to_platform = json!({"chain": ALPHA, "order": one, "reason": "broken", "platform": true});
+    assert_eq!(
+        srv.post_json("/api/returns", &buyer_t, to_platform).await.0,
+        400,
+        "the terms offer no such thing"
+    );
+
+    // The way through: asked, address given, sent, received.
+    let (st, v) = ask(&buyer_t, &one, "broken").await;
+    assert_eq!(
+        (st, v["return"]["phase"].as_str(), v["return"]["note"].as_str()),
+        (200, Some("asked"), Some("杯沿有裂纹")),
+        "{v}"
+    );
+    let id = v["return"]["id"].as_i64().unwrap();
+    assert_eq!(ask(&buyer_t, &one, "size").await.0, 400, "one at a time");
+    let mine = |t: String, order: String| {
+        let srv = &srv;
+        async move {
+            let (_, v) = srv.get_json("/api/buying", &t).await;
+            v["orders"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|o| o["order"] == order)
+                .cloned()
+                .unwrap_or(Value::Null)
+        }
+    };
+    let seen = mine(shop_t.clone(), one.clone()).await;
+    assert_eq!(
+        (seen["return"]["reason"].as_str(), seen["return"]["canDecline"].as_bool()),
+        (Some("broken"), Some(true)),
+        "{seen}"
+    );
+    assert_eq!(act(&other_t, id, json!({"do": "given"})).await.0, 404);
+    assert_eq!(act(&buyer_t, id, json!({"do": "given"})).await.0, 400, "the seller's to do");
+    assert_eq!(act(&shop_t, id, json!({"do": "got"})).await.0, 400, "nothing sent yet");
+    assert_eq!(act(&buyer_t, id, json!({"do": "sent", "number": "SF1"})).await.0, 400, "no address yet");
+    let (st, v) = act(&shop_t, id, json!({"do": "given"})).await;
+    assert_eq!((st, v["return"]["phase"].as_str()), (200, Some("given")), "{v}");
+    assert_eq!(act(&buyer_t, id, json!({"do": "sent"})).await.0, 400, "a tracking number is needed");
+    let (_, v) = act(
+        &buyer_t,
+        id,
+        json!({"do": "sent", "number": "SF1002003", "link": "https://www.sf-express.com/x"}),
+    )
+    .await;
+    let first = v["return"]["sentAt"].clone();
+    let (_, v) = act(&buyer_t, id, json!({"do": "sent", "number": "SF1002004"})).await;
+    assert_eq!(
+        (&v["return"]["sentAt"], v["return"]["number"].as_str()),
+        (&first, Some("SF1002004")),
+        "corrected, same day"
+    );
+    assert_eq!(act(&buyer_t, id, json!({"do": "cancel"})).await.0, 400, "already sent");
+    let (_, v) = act(&shop_t, id, json!({"do": "got"})).await;
+    assert_eq!(
+        (v["return"]["phase"].as_str(), v["return"]["over"].as_bool()),
+        (Some("got"), Some(false)),
+        "{v}"
+    );
+    assert_eq!(told(&shop), ["return-asked", "return-sent"]);
+    assert_eq!(told(&buyer), ["return-given", "return-got"]);
+    assert_eq!(act(&shop_t, id, json!({"do": "object"})).await.0, 400, "what is wrong is due");
+    // Not refunded within its days: the buyer hears it once. Then the refund closes the order.
+    db().execute("UPDATE returns SET got_at = got_at - 4 * 86400 WHERE id = ?", [id]).unwrap();
+    let step = |n: u64| {
+        set_latest(&a, n);
+        srv.indexed(n, 100)
+    };
+    step(110).await;
+    wait("the buyer hears of no refund", || async {
+        told(&buyer).contains(&"return-no-refund".to_string())
+    })
+    .await;
+    event(&a, &one, "Refunded(uint8)", &[3], 111);
+    event(&a, &one, "Closed(uint8,uint256,uint256,uint256,uint256)", &[0, 25_000_000, 0, 0, 0], 111);
+    step(114).await;
+    wait("the return ends with its order", || async {
+        mine(buyer_t.clone(), one.clone()).await["return"]["phase"] == "ended"
+    })
+    .await;
+    assert_eq!(told(&buyer).iter().filter(|k| *k == "return-no-refund").count(), 1);
+
+    // Seven days promised: no turning down within them, nor while nobody says when it arrived.
+    let seen = mine(buyer_t.clone(), two.clone()).await;
+    assert_eq!(seen["promise"], json!({"days": 7, "platform": false}));
+    let id = ask(&buyer_t, &two, "unwanted").await.1["return"]["id"].as_i64().unwrap();
+    let no = json!({"do": "decline", "note": "已拆封"});
+    assert_eq!(act(&shop_t, id, no.clone()).await.0, 400);
+    let got = json!({"chain": ALPHA, "order": two, "step": "received"});
+    let put = srv
+        .http
+        .put(format!("{}/api/progress", srv.base))
+        .bearer_auth(&shop_t)
+        .json(&got)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(put.status(), 200);
+    assert_eq!(act(&shop_t, id, no.clone()).await.0, 400, "within the days");
+    db().execute("UPDATE order_steps SET at = at - 8 * 86400 WHERE address = ? AND step = 'received'", [&two])
+        .unwrap();
+    // The seal is bound to its own time, not to this one: the step still opens.
+    assert_eq!(mine(shop_t.clone(), two.clone()).await["return"]["canDecline"], true);
+    assert_eq!(act(&shop_t, id, json!({"do": "decline"})).await.0, 400, "a reason is due");
+    let (_, v) = act(&shop_t, id, no).await;
+    assert_eq!(
+        (v["return"]["phase"].as_str(), v["return"]["why"].as_str()),
+        (Some("declined"), Some("已拆封")),
+        "{v}"
+    );
+
+    // Asked again: an address too late is said, and still counts; sent too late closes it.
+    let id = ask(&buyer_t, &two, "differs").await.1["return"]["id"].as_i64().unwrap();
+    db().execute("UPDATE returns SET asked_at = asked_at - 4 * 86400 WHERE id = ?", [id]).unwrap();
+    assert_eq!(mine(buyer_t.clone(), two.clone()).await["return"]["over"], true);
+    step(116).await;
+    wait("the buyer hears of no address", || async {
+        told(&buyer).contains(&"return-no-address".to_string())
+    })
+    .await;
+    assert_eq!(act(&shop_t, id, json!({"do": "given"})).await.0, 200);
+    db().execute("UPDATE returns SET given_at = given_at - 8 * 86400 WHERE id = ?", [id]).unwrap();
+    assert_eq!(act(&buyer_t, id, json!({"do": "sent", "number": "SF9"})).await.0, 400, "past its days");
+    step(118).await;
+    wait("the seller hears it lapsed", || async { told(&shop).contains(&"return-lapsed".to_string()) }).await;
+    let (st, v) = ask(&buyer_t, &two, "differs").await;
+    assert_eq!((st, v["return"]["phase"].as_str()), (200, Some("asked")), "a lapsed one leaves room: {v}");
+    let id = v["return"]["id"].as_i64().unwrap();
+    let (_, v) = act(&buyer_t, id, json!({"do": "cancel"})).await;
+    assert_eq!(v["return"]["phase"], "ended", "{v}");
+    // What came back is not what was sent: said with a reason, and the buyer hears it.
+    let id = ask(&buyer_t, &two, "wrong").await.1["return"]["id"].as_i64().unwrap();
+    assert_eq!(act(&shop_t, id, json!({"do": "object", "note": "空盒"})).await.0, 400, "nothing came back yet");
+    for (t, b) in [(&shop_t, json!({"do": "given"})), (&buyer_t, json!({"do": "sent", "number": "SF7"}))] {
+        assert_eq!(act(t, id, b).await.0, 200);
+    }
+    let (_, v) = act(&shop_t, id, json!({"do": "object", "note": "空盒"})).await;
+    assert_eq!(
+        (v["return"]["phase"].as_str(), v["return"]["why"].as_str()),
+        (Some("objected"), Some("空盒")),
+        "{v}"
+    );
+    assert!(told(&buyer).contains(&"return-object".to_string()));
+    let kept: Vec<u8> = db().query_row("SELECT body FROM returns ORDER BY id LIMIT 1", [], |r| r.get(0)).unwrap();
+    assert!(!String::from_utf8_lossy(&kept).contains("SF1002004"), "sealed");
+    // Strangers see none of it.
+    let (_, v) = srv.get(&format!("/api/orders?order={two}")).await;
+    assert!(!v.to_string().contains("\"return\"") && !v.to_string().contains("differs"), "{v}");
 }

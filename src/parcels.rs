@@ -70,11 +70,11 @@ fn kind_of(v: &PostingView) -> &str {
 
 /// One buying request: its number, the two sides, the conversation and the message it is in.
 #[derive(Clone, Debug)]
-struct Asked {
-    id: i64,
+pub(crate) struct Asked {
+    pub(crate) id: i64,
     message: i64,
     number: String,
-    buyer: String,
+    pub(crate) buyer: String,
     agent: String,
 }
 
@@ -98,20 +98,25 @@ fn posting_of<'a>(s: &'a Snapshot, o: &Order) -> Option<&'a PostingView> {
 }
 
 /// What one order's posting says about it, taken out of the snapshot for the database's thread.
-struct Named {
-    chain: u64,
-    address: String,
+pub(crate) struct Named {
+    pub(crate) chain: u64,
+    pub(crate) address: String,
     /// The request its quote answers; None for goods bought from the catalog.
-    number: Option<String>,
-    account: String,
+    pub(crate) number: Option<String>,
+    pub(crate) account: String,
     seller: String,
-    buyer: String,
-    kind: String,
+    pub(crate) buyer: String,
+    pub(crate) kind: String,
     to: String,
-    closed: bool,
+    pub(crate) closed: bool,
+    pub(crate) status: &'static str,
+    /// The end of the time to confirm, once delivered.
+    pub(crate) confirm_by: Option<i64>,
+    /// What the terms promise of returns.
+    pub(crate) promise: crate::pledge::Promise,
 }
 
-fn name_order(app: &App, chain: u64, address: &str) -> ApiResult<Named> {
+pub(crate) fn name_order(app: &App, chain: u64, address: &str) -> ApiResult<Named> {
     let address = eth::parse_address(address).ok_or_else(|| ApiError::form("order is the order's address"))?;
     on_chain(app, |s, _| {
         let none = || ApiError::not_found("no order of a shop on this market at this address");
@@ -127,12 +132,15 @@ fn name_order(app: &App, chain: u64, address: &str) -> ApiResult<Named> {
             kind: kind_of(v).to_string(),
             to: v.ship["to"].as_str().unwrap_or("CN").to_string(),
             closed: o.status == "closed",
+            status: o.status,
+            confirm_by: crate::returns::confirm_end(o),
+            promise: v.promise,
         })
     })
 }
 
 /// The request's conversation, when the quote is by the agent it went to.
-fn asked(c: &Connection, number: &str, account: &str) -> ApiResult<Asked> {
+pub(crate) fn asked(c: &Connection, number: &str, account: &str) -> ApiResult<Asked> {
     c.query_row(
         "SELECT conversation, buyer, agent, message FROM requests WHERE number = ? AND agent = ?",
         params![number, account],
@@ -559,6 +567,7 @@ async fn buying(State(app): State<Arc<App>>, Actor(auth): Actor, headers: Header
             let delivered = o.events.iter().find(|e| e.k == "delivered");
             m.insert("deliveredAt".into(), json!(delivered.map(|e| iso(e.time))));
             m.insert("kind".into(), json!(kind_of(v)));
+            m.insert("promise".into(), json!({"days": v.promise.days, "platform": v.promise.platform}));
             m.insert(
                 "settling".into(),
                 json!(live.is_some_and(|l| l.settling.contains(&(o.chain, o.instance.clone())))),
@@ -601,6 +610,8 @@ async fn buying(State(app): State<Arc<App>>, Actor(auth): Actor, headers: Header
                     .map(|(t, days)| iso(t + days * 86_400));
                 m.insert("storedUntil".into(), json!(until));
                 m.insert("steps".into(), Value::Array(steps));
+                let days = m["promise"]["days"].as_u64().unwrap_or(0) as u32;
+                m.insert("return".into(), crate::returns::json_of(&a, c, chain, &address, days)?);
                 let parcel: Option<String> = c
                     .prepare_cached("SELECT parcel FROM parcel_orders WHERE chain = ? AND address = ?")?
                     .query_row(params![chain as i64, address], |r| r.get(0))

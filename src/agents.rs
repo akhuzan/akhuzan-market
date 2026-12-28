@@ -430,6 +430,7 @@ pub fn agents_json(c: &Connection, snap: &Snapshot) -> Result<Value> {
         let t = crate::desk::load(c, &d.account)?;
         let reply = crate::desk::reply(c, &d.account, quoted.get(d.account.as_str()).unwrap_or(&none), now)?;
         list.push(json!({
+            "returns": crate::shop::returns_json(c, &d.account)?,
             "paused": t.paused, "fee": t.fee, "rates": t.rates, "banned": t.banned, "reply": reply,
             "account": d.account, "nickname": acc.nickname, "bio": acc.bio, "city": acc.city, "avatar": acc.avatar_url(),
             "platforms": d.platforms, "rule": d.rule, "proofs": d.proofs, "home": d.home, "ship": d.ship, "cap": d.cap, "scope": d.scope(), "sellers": sellers, "since": since.map(iso),

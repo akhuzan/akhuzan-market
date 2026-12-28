@@ -75,7 +75,7 @@ pub fn profiles_json(c: &Connection, catalog: &Value) -> Result<Value> {
         if let Some(acc) = crate::accounts::load(c, &a)? {
             out.insert(
                 a,
-                json!({"nickname": acc.nickname, "bio": acc.bio, "city": acc.city, "avatar": acc.avatar_url(), "sellers": sellers}),
+                json!({"nickname": acc.nickname, "bio": acc.bio, "city": acc.city, "avatar": acc.avatar_url(), "sellers": sellers, "returns": crate::shop::returns_json(c, &acc.address)?}),
             );
         }
     }

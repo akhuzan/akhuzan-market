@@ -54,7 +54,7 @@ fn switch_of(kind: &str) -> Option<&'static str> {
         "request" | "quote" | "declined" | "parcel" => "trade",
         "buy-due" | "expiring" => "due",
         "shop-new" | "price-drop" | "restock" | "place" => "watch",
-        k if k.starts_with("step-") || k.starts_with("buy-") || k == "order" || k.starts_with("order-") => "orders",
+        k if k.starts_with("step-") || k.starts_with("buy-") || k.starts_with("return-") || k == "order" || k.starts_with("order-") => "orders",
         _ => return None,
     })
 }
@@ -277,6 +277,7 @@ pub fn from_snapshot(app: &App, c: &Connection, snap: &Snapshot, now: i64) -> Re
         }
     }
     n += of_places(c, now)?;
+    n += crate::returns::pass(app, c, snap, now)?;
     let decided: Vec<(String, String, String, i64)> = c
         .prepare("SELECT a.account, r.key, r.status, r.at FROM agents a JOIN agent_reviews r ON r.key = a.key WHERE r.status IN ('pass', 'reject')")?
         .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
@@ -446,8 +447,8 @@ pub fn words(kind: &str, lang: &str) -> (&'static str, &'static str) {
         ("step-sent", true) => "Your parcel has been sent",
         ("step-customs", false) => "包裹清关中",
         ("step-customs", true) => "Your parcel is at customs",
-        ("step-received", false) => "包裹已签收",
-        ("step-received", true) => "Your parcel has been delivered",
+        ("step-received", false) => "包裹已签收 · 核对无误后请确认收货",
+        ("step-received", true) => "Your parcel has been delivered · check it, then confirm receipt",
         ("step-lost", false) => "包裹丢失 · 请查看订单",
         ("step-lost", true) => "Your parcel is reported lost · see the order",
         ("order-paid", false) => "买家已付款 · 请开案",
@@ -484,6 +485,38 @@ pub fn words(kind: &str, lang: &str) -> (&'static str, &'static str) {
         ("buy-resigned", true) => "The judge resigned · the order is closed",
         ("buy-lapsed", false) => "判官逾期未裁决 · 订单结案",
         ("buy-lapsed", true) => "The judge did not rule in time · the order is closed",
+        ("return-asked", false) => "买家申请退货 · 请在 3 天内提供退货地址",
+        ("return-asked", true) => "A buyer asks to return goods · give a return address within 3 days",
+        ("return-decline", false) => "卖家驳回了退货申请",
+        ("return-decline", true) => "The seller turned your return down",
+        ("return-object", false) => "卖家对退货有异议",
+        ("return-object", true) => "The seller objects to what came back",
+        ("return-given", false) => "退货地址已在 Eravon 消息中 · 请在 7 天内寄出",
+        ("return-given", true) => "The return address is in your Eravon messages · send the goods within 7 days",
+        ("return-sent", false) => "买家已寄出退货",
+        ("return-sent", true) => "The buyer has sent the goods back",
+        ("return-got", false) => "卖家已收到退货 · 将在 3 天内退款",
+        ("return-got", true) => "The seller has the goods back · the refund is due within 3 days",
+        ("return-cancelled", false) => "买家撤回了退货申请",
+        ("return-cancelled", true) => "The buyer withdrew the return",
+        ("return-address-due", false) => "退货地址需在 1 天内提供",
+        ("return-address-due", true) => "The return address is due within a day",
+        ("return-no-address", false) => "卖家逾期未提供退货地址 · 可提起诉讼进行退款",
+        ("return-no-address", true) => "The seller gave no return address in time · you can sue for a refund",
+        ("return-send-due", false) => "退货需在 1 天内寄出",
+        ("return-send-due", true) => "The goods are to be sent back within a day",
+        ("return-lapsed", false) => "买家逾期未寄出 · 退货申请已关闭",
+        ("return-lapsed", true) => "The buyer did not send the goods in time · the return is closed",
+        ("return-refund-due", false) => "退货的退款需在 1 天内完成",
+        ("return-refund-due", true) => "The refund for returned goods is due within a day",
+        ("return-no-refund", false) => "卖家收到退货后逾期未退款 · 可提起诉讼进行退款",
+        ("return-no-refund", true) => "The seller has the goods and has not refunded in time · you can sue for a refund",
+        ("return-window7", false) => "退货进行中 · 确认期限剩余不足 7 天",
+        ("return-window7", true) => "Return under way · less than 7 days are left to confirm receipt",
+        ("return-window3", false) => "退货进行中 · 确认期限剩余不足 3 天",
+        ("return-window3", true) => "Return under way · less than 3 days are left to confirm receipt",
+        ("return-window1", false) => "退货进行中 · 确认期限剩余不足 1 天",
+        ("return-window1", true) => "Return under way · less than a day is left to confirm receipt",
         ("order-lapsed", false) => "判官逾期未裁决 · 订单结案",
         ("order-lapsed", true) => "The judge did not rule in time · the order is closed",
         ("shop-new", false) => "关注的店铺上新",

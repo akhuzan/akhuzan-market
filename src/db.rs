@@ -783,6 +783,32 @@ INSERT OR IGNORE INTO notes_off (account, kind)
 INSERT OR IGNORE INTO notes_off (account, kind) SELECT account, 'due' FROM notes_off WHERE kind = 'expiring';
 DELETE FROM notes_off WHERE kind IN ('shop-new', 'price-drop', 'restock', 'expiring');
 "#,
+    r#"
+-- Returns between the two sides of an order (spec §5.14), each time as it was reached. `body`
+-- is what they wrote, sealed like the order's steps; `conversation` is 0 for catalog goods.
+CREATE TABLE returns (
+  id           INTEGER PRIMARY KEY,
+  chain        INTEGER NOT NULL,
+  address      TEXT    NOT NULL,
+  conversation INTEGER NOT NULL,
+  buyer        TEXT    NOT NULL,
+  seller       TEXT    NOT NULL,
+  reason       TEXT    NOT NULL,
+  platform     INTEGER NOT NULL,
+  asked_at     INTEGER NOT NULL,
+  declined_at  INTEGER,
+  given_at     INTEGER,
+  sent_at      INTEGER,
+  got_at       INTEGER,
+  ended_at     INTEGER,
+  sender       TEXT    NOT NULL,
+  sealed_at    INTEGER NOT NULL,
+  nonce        BLOB    NOT NULL,
+  body         BLOB    NOT NULL
+);
+CREATE INDEX returns_order ON returns (chain, address, id);
+CREATE INDEX returns_open ON returns (ended_at, declined_at);
+"#,
 ];
 
 pub fn now() -> i64 {

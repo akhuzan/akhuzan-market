@@ -48,7 +48,7 @@ function chain() {
     const o = orders.get(to);
     if (ended.has(to) && data.startsWith(status)) return '0x' + [ended.get(to), ...Array(15).fill(0)].map(word).join('');
     if (data.startsWith(bal) && ended.has('0x' + data.slice(-40))) return '0x' + word(0);
-    if (o && data.startsWith(status)) return '0x' + [1, 1, 0, 0, 0, 0, o.claimed || 0, ...Array(9).fill(0)].map(word).join('');
+    if (o && data.startsWith(status)) return '0x' + [o.claimed ? 2 : 1, 1, 0, 0, 0, 0, o.claimed || 0, ...Array(9).fill(0)].map(word).join('');
     if (!o && data.startsWith(status)) return '0x';
     if (o && data.startsWith(seatOf)) return '0x' + [word(32), ...Array.from({ length: 16 }, (_, i) => word(i === 6 ? o.at : i === 15 ? 512 : 0)), word(5), ...[BUYER, SELLER, SELLER, BUYER, SELLER].map(pad)].join('');
     if (to === LOGIC && data.startsWith('0xe46e3846')) return '0x' + word(gone.has('0x' + data.slice(-64)) ? 1 : 0);
@@ -104,7 +104,7 @@ function chain() {
     },
     revoke(termsHash) { gone.add(termsHash); push(LOGIC, [T.revoked, '0x' + pad(SELLER), termsHash], '0x'); },
     /* 卖家提交交付 */
-    deliver(a) { push(a, [T.claimed], '0x' + randomBytes(32).toString('hex')); },
+    deliver(a) { const o = orders.get(a); if (o) o.claimed = Math.floor(Date.now() / 1000); push(a, [T.claimed], '0x' + randomBytes(32).toString('hex')); },
     /* 买家申请退款；一方把证据的哈希留在链上；判官裁决 */
     dispute(a) { push(a, [T.disputed], '0x'); },
     commit(a, by) { push(a, [T.committed, '0x' + 'ca'.repeat(32), '0x' + pad(by)], '0x' + 'ab'.repeat(32)); },

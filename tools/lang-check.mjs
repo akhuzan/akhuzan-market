@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'; import vm from 'node:vm'; import { fileU
 const web = join(dirname(fileURLToPath(import.meta.url)), '../web'), read = f => readFileSync(join(web, f), 'utf8');
 /* 从源码里取出 words({...}, '名') 的那一份对象 */
 const cut = (f, part) => { const s = read(f), b = s.indexOf(`}, '${part}')`), a = Math.max(s.lastIndexOf('words({', b), s.lastIndexOf('A.words({', b)); return vm.runInNewContext('const kg=String,num=String;(' + s.slice(s.indexOf('{', a), b + 1) + ')'); };
-const EN = { base: cut('base.js', 'base').en, buying: cut('buying.js', 'buying').en, goods: cut('goods.js', 'goods').en, places: cut('places.js', 'places').en, translate: cut('translate.js', 'translate').en, map: cut('worldmap.js', 'map').en };
+const EN = { base: cut('base.js', 'base').en, buying: cut('buying.js', 'buying').en, goods: cut('goods.js', 'goods').en, returns: cut('returns.js', 'returns').en, places: cut('places.js', 'places').en, translate: cut('translate.js', 'translate').en, map: cut('worldmap.js', 'map').en };
 /* 两份包叠在一起；同一条写在两份里算错 */
 const bad = [], isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 const join2 = (a, b, at) => { const o = { ...a }; for (const k of Object.keys(b)) { if (isObj(o[k]) && isObj(b[k])) o[k] = join2(o[k], b[k], at + '.' + k); else { if (k in o) bad.push(`${at}.${k}：两份包里都有`); o[k] = b[k]; } } return o; };

@@ -330,6 +330,8 @@ pub struct PostingView {
     /// How the judgment is to be published: `digest`, or `ask` when the seller leaves it to
     /// the buyer; None when the terms say nothing.
     pub ruling: Option<&'static str>,
+    /// What its terms promise of returns (spec §5.14).
+    pub promise: crate::pledge::Promise,
 }
 
 /// What a private quote's public form leaves out, taken from the fields in full.
@@ -605,6 +607,12 @@ fn speaks(inp: &Inputs, seller: &str, b: Option<&MarketBlock>, hidden: bool) -> 
 }
 
 /// How the judgment is to be published, as the terms say it.
+/// The returns a posting promises: a private quote's terms are inside its goods text.
+fn promise_of(l: &listing::Listing) -> crate::pledge::Promise {
+    let text = if l.hidden { &l.goods } else { &l.delivery };
+    crate::pledge::promise(text.as_deref().unwrap_or_default())
+}
+
 fn ruling_of(hidden: bool, b: Option<&MarketBlock>) -> Option<&'static str> {
     if hidden {
         return Some("digest");
@@ -904,6 +912,7 @@ pub fn derive(cfg: &Config, inp: &Inputs) -> Snapshot {
                     own_item: l.market.as_ref().ok().map(|b| b.item.clone()),
                     goods_sha: l.goods_sha.clone(),
                     ruling: ruling_of(l.hidden, l.market.as_ref().ok()),
+                    promise: promise_of(&l),
                     stopped: inp.stops.contains(&l.seller) || l.market.as_ref().ok().and_then(|b| b.account.as_ref()).is_some_and(|a| inp.stops.contains(a)),
                 });
                 continue;
@@ -1301,6 +1310,7 @@ pub fn derive(cfg: &Config, inp: &Inputs) -> Snapshot {
             own_item: r.block.as_ref().map(|b| b.item.clone()),
             goods_sha: r.l.goods_sha.clone(),
             ruling: ruling_of(r.l.hidden, r.block.as_ref()),
+            promise: promise_of(&r.l),
         });
     }
     views.sort_by_key(|v| std::cmp::Reverse((v.time, v.chain, v.block, v.log_index)));

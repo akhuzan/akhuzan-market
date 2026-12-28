@@ -35,7 +35,8 @@ pub fn routes() -> Router<Arc<App>> {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Terms {
-    /// Days from delivery in which a buyer may return goods without a reason; 0 takes none back.
+    /// Days from delivery in which a buyer may return goods without a reason; 0 promises none,
+    /// and the terms then say nothing of it.
     pub days: u32,
     /// Who pays to send back goods the buyer no longer wants: `buyer` or `seller`.
     pub freight: String,
@@ -44,6 +45,13 @@ pub struct Terms {
     /// Below this many USDC the goods need not be sent back.
     #[serde(default)]
     pub keep: Option<String>,
+    /// A buying agent's: the buyer may send goods straight back to the platform's shop.
+    #[serde(default)]
+    pub platform: bool,
+    /// A buying agent's: a return without a reason gives back the whole price, not only what the
+    /// platform gave back.
+    #[serde(default)]
+    pub full: bool,
     #[serde(default)]
     pub words: String,
 }
@@ -75,6 +83,27 @@ pub fn terms_of(c: &Connection, account: &str) -> rusqlite::Result<Option<Terms>
             .optional()?
             .and_then(|b| serde_json::from_str(&b).ok()),
     )
+}
+
+/// The returns part of the terms as anyone sees it on the shop's or the agent's page; what a
+/// shop that has written nothing says is what its postings say (`pledge`).
+pub fn returns_json(c: &Connection, account: &str) -> rusqlite::Result<Value> {
+    let t = terms_of(c, account)?.unwrap_or_default();
+    Ok(json!({"days": t.days, "freight": t.freight, "fault": t.fault, "keep": t.keep, "platform": t.platform, "full": t.full, "words": t.words}))
+}
+
+impl Default for Terms {
+    fn default() -> Terms {
+        Terms {
+            days: 0,
+            freight: "buyer".into(),
+            fault: "seller".into(),
+            keep: None,
+            platform: false,
+            full: false,
+            words: String::new(),
+        }
+    }
 }
 
 pub fn terms_json(c: &Connection, account: &str) -> rusqlite::Result<Value> {

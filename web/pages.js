@@ -79,7 +79,7 @@
       el('div', { class: 'crumb' }, el('a', { href: 'agents.html' }, G.listT), el('span', { class: 'sep' }, '/'), el('span', {}, A.agentName(ag))),
       el('div', { class: 'agentpage' },
         ag.paused ? null : A.pasteBox(go, false, G.askAgent), err,
-        A.agentView(ag),
+        A.agentView(ag), el('section', { class: 'sec', id: 'returns' }, el('h2', {}, A.rt.T.rules), el('div', { class: 'box retbox' }, A.rt.rulesView(ag.returns, true))),
         el('div', { class: 'agshare' }, A.copyAgentLink(ag), blockBtn),
         blockNote,
         rv.length ? el('section', { class: 'sec', id: 'reviews' }, el('h2', {}, G.agentRv), el('div', { class: 'box' }, rv.slice().reverse().map(r => reviewRow(r)))) : null));
@@ -547,6 +547,7 @@
   async function pageShop() {
     const box = $('#shop');
     try { await A.loadCatalog(); } catch (e) { return fail(box); }
+    await A.loadAgents();
     const CAT = A.CAT;
     const s = CAT._sellers.get((qs.get('s') || '').toLowerCase());
     if (!s) { box.replaceChildren(emptyState(S.notFoundShop, null, el('a', { class: 'btn', href: 'index.html' }, S.home))); return; }
@@ -573,10 +574,10 @@
       el('div', { class: 'sh-side' }, el('div', { class: 'sh-stats' }, stat(S.since, fmtTime(s.since).slice(0, 7)), stat(S.completed, s.completed), funds.length ? stat(S.depositU, num(Math.max(...funds))) : null, stat(S.disputesK, s.disputes.length)),
         el('div', { class: 'sh-acts' }, followBtn, blockBtn, shareBtn('btn icon-only'), el('button', { type: 'button', class: 'btn icon-only', 'aria-label': S.report, title: S.report, html: ICON.flag, onclick: () => A.openReport('shop', s.address) }))));
     const reviews = all.flatMap(it => it.reviews.map(r => [r, it])).sort((a, b) => b[0].at.localeCompare(a[0].at));
-    let tab = ['items', 'reviews', 'chain'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'items', sub = '', sort = 'local', net = prefChain();
+    let tab = ['items', 'reviews', 'returns', 'chain'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'items', sub = '', sort = 'local', net = prefChain();
     const body = el('div', { class: 'sh-body' }), tabs = el('nav', { class: 'subnav static' }), host = el('div', { class: 'feed' });
     async function draw() {
-      tabs.replaceChildren(el('div', { class: 'in' }, [['items', S.shopItems, all.length], ['reviews', S.shopReviews, reviews.length], ['chain', S.shopChain]].map(([k, t, n]) => el('a', { href: '#' + k, class: tab === k ? 'on' : '', onclick: e => { e.preventDefault(); tab = k; history.replaceState(null, '', location.search + '#' + k); draw(); } }, t, n != null ? el('small', {}, n) : null))));
+      tabs.replaceChildren(el('div', { class: 'in' }, [['items', S.shopItems, all.length], ['reviews', S.shopReviews, reviews.length], ['returns', A.rt.T.rules], ['chain', S.shopChain]].map(([k, t, n]) => el('a', { href: '#' + k, class: tab === k ? 'on' : '', onclick: e => { e.preventDefault(); tab = k; history.replaceState(null, '', location.search + '#' + k); draw(); } }, t, n != null ? el('small', {}, n) : null))));
       if (tab === 'items') {
         const cats = [...new Set(all.map(it => it.category))];
         body.replaceChildren(el('div', { class: 'lbar' }, el('div', { class: 'chips' }, [['', S.all]].concat(cats.map(c => [c, catName(c)])).map(([k, t]) => el('button', { type: 'button', class: 'chip' + (sub === k ? ' on' : ''), onclick: () => { sub = k; draw(); } }, t))),
@@ -584,6 +585,8 @@
         feedInto(host, await A.order(all.filter(it => !sub || it.category === sub), { mode: sort, all: true }));
       } else if (tab === 'reviews') {
         body.replaceChildren(reviews.length ? el('div', { class: 'box' }, reviews.map(([r, it]) => reviewRow(r, it))) : el('div', { class: 'empty-s' }, S.noReviews));
+      } else if (tab === 'returns') {
+        body.replaceChildren(el('div', { class: 'box retbox' }, A.rt.rulesView(sp.returns, !!(A.AGENTS || []).find(x => x.account === s.account))));
       } else {
         const nets = Object.keys(s.funds || {}).map(Number).sort((a, b) => CAT.chains.findIndex(c => c.id === a) - CAT.chains.findIndex(c => c.id === b));
         if (!nets.includes(net)) net = nets[0];

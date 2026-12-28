@@ -413,8 +413,8 @@ def public_terms(frm, way, proofs, digital, food):
     if proofs:
         zh.append('交付凭证：' + '、'.join(PROOF[k][0] for k in proofs) + '。'); en.append('Proof handed over: ' + ', '.join(PROOF[k][1] for k in proofs) + '.')
     if not digital:
-        zh += ['无理由退货：' + ('不接受。' if food else '签收后 7 天内，寄回运费由买家承担。'), '商品与描述不符：买家寄回后退款，寄回运费由卖家承担。', '退货地址：在案内消息中提供。']
-        en += ['Returns without a reason: ' + ('not accepted.' if food else 'within 7 days of delivery; the buyer pays the return freight.'), 'Goods not as described: refunded after the buyer sends them back; the seller pays the return freight.', 'Return address: given in the case messages.']
+        zh += ['退货：买家在确认期限内提出，卖家在 3 天内于案内消息中提供退货地址；买家收到地址后 7 天内寄出，卖家收到退货后 3 天内核对并退款。退回途中丢失或损坏的，由买家承担。', '商品与描述不符：买家寄回后全额退款，寄回运费由卖家承担。'] + ([] if food else ['无理由退货：签收后 7 天内，寄回运费由买家承担。'])
+        en += ['Returns: the buyer asks before the time to confirm runs out, and the seller gives a return address in the case messages within 3 days; the buyer sends the goods within 7 days of the address, and the seller checks and refunds within 3 days of receiving them. Loss or damage on the way back is the buyer’s.', 'Goods not as described: refunded in full after the buyer sends them back; the seller pays the return freight.'] + ([] if food else ['Returns without a reason: within 7 days of delivery; the buyer pays the return freight.'])
     return ('【公开条款】\n' + '\n'.join(zh) if zh else ''), ('[Public terms]\n' + '\n'.join(en) if en else '')
 
 
@@ -546,7 +546,7 @@ def main():
     dump('catalog.json', catalog)
     dump('reviews.json', {'format': 'akhuzan.market.reviews/1', 'reviews': []})
     dump('profiles.json', {'format': 'akhuzan.market.profiles/1', 'accounts': {
-        acct[s['id']]: {'nickname': s['w']['zh']['name'], 'bio': s['w']['zh']['bio'], 'city': s['w']['zh']['city'], 'avatar': None, 'sellers': [key[s['id']]],
+        acct[s['id']]: {'nickname': s['w']['zh']['name'], 'bio': s['w']['zh']['bio'], 'city': s['w']['zh']['city'], 'avatar': None, 'sellers': [key[s['id']]], 'returns': {'days': 7, 'freight': 'buyer', 'fault': 'seller', 'keep': None, 'platform': False, 'full': False, 'words': ''},
                         'l10n': {'en': {'nickname': s['w']['en']['name'], 'bio': s['w']['en']['bio'], 'city': s['w']['en']['city']}}} for s in SELLERS}})
     # 代购名单：几家样张店铺兼做代购，另有两位只做代购、目录里没有自己的货
     by_sid = {x['id']: x for x in SELLERS}
@@ -592,7 +592,7 @@ def main():
         return {'to': sorted(to), 'rate': {'channel': ch, 'first': first, 'firstPrice': fp, 'step': step, 'stepPrice': sp, 'volume': vol}, 'days': days}
     FEES = [(600, '10'), (800, '20'), (1000, None), (1200, None), (1000, '15'), (900, '20')]
     for (bps, least), a_ in zip(FEES, agents):
-        a_.update({'fee': {'bps': bps, 'min': least}, 'paused': False, 'rates': [], 'banned': [], 'reply': '6h'})
+        a_.update({'fee': {'bps': bps, 'min': least}, 'paused': False, 'rates': [], 'banned': [], 'reply': '6h', 'returns': {'days': 7, 'freight': 'buyer', 'fault': 'seller', 'keep': None, 'platform': True, 'full': False, 'words': ''}})
     agents[0]['reply'] = agents[1]['reply'] = '1h'
     agents[1]['rates'] = [rate(['JP', 'SG'], 'express', 500, '12', 500, '4.5', 6000, [4, 7]), rate(['US', 'CA', 'GB', 'AU', 'DE'], 'express', 500, '17', 500, '6.5', 5000, [6, 10]), rate(['US', 'GB', 'DE'], 'line', 1000, '15', 500, '4', None, [12, 20]), rate(['VE', 'AR', 'MX'], 'line', 500, '16', 500, '7', 6000, [15, 28])]
     agents[1]['banned'] = [{'to': [], 'text': '单独的锂电池与充电宝\n喷雾、香水与其他液体\n仿冒品牌的商品'}, {'to': ['AU'], 'text': '木制品、种子与未加工的食品'}]

@@ -267,6 +267,8 @@ struct RawRehearsal {
     confirm_due_secs: Option<i64>,
     #[serde(default)]
     expiry_due_secs: Option<[i64; 2]>,
+    #[serde(default)]
+    return_day_secs: Option<i64>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -635,6 +637,8 @@ pub struct Rehearsal {
     pub confirm_due: i64,
     /// How long before an item expires its shop is told, the shorter first, in seconds.
     pub expiry_due: [i64; 2],
+    /// How long a day is in the times a return allows (`returns`), in seconds.
+    pub return_day: i64,
 }
 
 impl std::fmt::Debug for Config {
@@ -815,6 +819,7 @@ impl Config {
                 token,
                 confirm_due: r.confirm_due_secs.unwrap_or(crate::notify::CONFIRM_DUE).max(1),
                 expiry_due,
+                return_day: r.return_day_secs.unwrap_or(86_400).max(1),
             })
         });
         let rehearsal = rehearsal.transpose().context("rehearsal")?;

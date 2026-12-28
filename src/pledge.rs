@@ -147,8 +147,12 @@ fn lines(b: &MarketBlock, said: &Declared, zh: bool) -> Vec<(&'static str, Strin
         let names: Vec<&str> = b.proofs.iter().map(|p| proof(p, zh)).collect();
         out.push((t("交付凭证", "Proof handed over"), names.join(t("、", ", ")) + t("。", ".")));
     }
-    if let Some(s) = &said.shop {
-        shop_lines(s, b.physical(), zh, &mut out);
+    // A freight order carries goods another order sold: they go back under that one.
+    if b.physical() && b.ship.as_ref().is_none_or(|x| x.stage != "freight") {
+        return_lines(&said.shop.clone().unwrap_or_default(), agent.is_some() && b.source.is_some(), zh, &mut out);
+    }
+    if let Some(words) = said.shop.as_ref().map(|s| own_words(&s.words, zh)).filter(|w| !w.is_empty()) {
+        out.push((t("其他条款", "Other terms"), ended(words, zh)));
     }
     if let Some(r) = b.ruling {
         out.push((
@@ -296,7 +300,34 @@ fn agent_lines(b: &MarketBlock, d: &agents::Declaration, terms: &desk::Terms, zh
     }
 }
 
-fn shop_lines(s: &shop::Terms, physical: bool, zh: bool, out: &mut Vec<(&'static str, String)>) {
+/// What a posting's terms promise of returns, as `returns` holds the two sides to it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Promise {
+    /// Days from delivery for a return without a reason; 0: none promised.
+    pub days: u32,
+    /// The buyer may send goods straight back to the platform's shop.
+    pub platform: bool,
+}
+
+const NO_REASON: [&str; 2] = ["无理由退货：签收后 ", "Returns without a reason: within "];
+const TO_PLATFORM: [&str; 2] = ["寄回原平台：", "Back to the platform: "];
+
+/// Read back from the lines this module wrote into a delivery note or a private goods text.
+pub fn promise(text: &str) -> Promise {
+    let mut out = Promise::default();
+    let own = |l: &str| OWN.contains(&l);
+    for l in text.lines().skip_while(|l| !HEAD.contains(l) && !HELD.contains(l)).take_while(|l| !own(l)) {
+        if let Some(d) = NO_REASON.iter().find_map(|h| l.strip_prefix(h)).and_then(|r| r.split(' ').next()) {
+            out.days = d.parse().unwrap_or(0);
+        }
+        out.platform |= TO_PLATFORM.iter().any(|h| l.starts_with(h));
+    }
+    out
+}
+
+/// How goods go back (spec §5.14). Written for every posting of goods, by a shop that has set
+/// nothing too; a promise it does not make is not mentioned.
+fn return_lines(s: &shop::Terms, agent: bool, zh: bool, out: &mut Vec<(&'static str, String)>) {
     let t = |z: &'static str, e: &'static str| if zh { z } else { e };
     let who = |w: &str| match (w == "buyer", zh) {
         (true, true) => "买家",
@@ -304,39 +335,60 @@ fn shop_lines(s: &shop::Terms, physical: bool, zh: bool, out: &mut Vec<(&'static
         (true, false) => "the buyer",
         (false, false) => "the seller",
     };
-    if physical {
+    let (a, b, c) = (crate::returns::ADDRESS_DAYS, crate::returns::SEND_DAYS, crate::returns::REFUND_DAYS);
+    out.push((
+        t("退货", "Returns"),
+        if zh {
+            format!("买家在确认期限内提出，卖家在 {a} 天内于案内消息中提供退货地址；买家收到地址后 {b} 天内寄出，卖家收到退货后 {c} 天内核对并退款。退回途中丢失或损坏的，由买家承担。")
+        } else {
+            format!("the buyer asks before the time to confirm runs out, and the seller gives a return address in the case messages within {a} days; the buyer sends the goods within {b} days of the address, and the seller checks and refunds within {c} days of receiving them. Loss or damage on the way back is the buyer’s.")
+        },
+    ));
+    out.push((
+        t("商品与描述不符", "Goods not as described"),
+        if zh {
+            format!("买家寄回后全额退款，寄回运费由{}承担。", who(&s.fault))
+        } else {
+            format!("refunded in full after the buyer sends them back; {} pays the return freight.", who(&s.fault))
+        },
+    ));
+    if s.days > 0 {
+        let d = s.days;
+        let back = match (agent, s.full, zh) {
+            (false, _, _) => "",
+            (true, true, true) => "退还全部货款。",
+            (true, true, false) => " The whole price is refunded.",
+            (true, false, true) => "退款为原平台实际退回的金额，代购加价与已付运费不退。",
+            (true, false, false) => " The refund is what the platform gives back; the agent’s markup and freight already paid are kept.",
+        };
         out.push((
             t("无理由退货", "Returns without a reason"),
-            match (s.days, zh) {
-                (0, true) => "不接受。".into(),
-                (0, false) => "not accepted.".into(),
-                (d, true) => format!("签收后 {d} 天内，寄回运费由{}承担。", who(&s.freight)),
-                (d, false) => format!("within {d} days of delivery; {} pays the return freight.", who(&s.freight)),
-            },
-        ));
-        out.push((
-            t("商品与描述不符", "Goods not as described"),
             if zh {
-                format!("买家寄回后退款，寄回运费由{}承担。", who(&s.fault))
+                format!("签收后 {d} 天内，寄回运费由{}承担。{back}", who(&s.freight))
             } else {
-                format!("refunded after the buyer sends them back; {} pays the return freight.", who(&s.fault))
+                format!("within {d} days of delivery; {} pays the return freight.{back}", who(&s.freight))
             },
         ));
-        if let Some(k) = &s.keep {
-            out.push((
-                t("免寄回", "No need to send back"),
-                if zh {
-                    format!("价格低于 {k} USDC 的商品。")
-                } else {
-                    format!("goods priced below {k} USDC.")
-                },
-            ));
-        }
-        out.push((t("退货地址", "Return address"), t("在案内消息中提供。", "given in the case messages.").into()));
     }
-    let words = own_words(&s.words, zh);
-    if !words.is_empty() {
-        out.push((t("其他条款", "Other terms"), ended(words, zh)));
+    if agent && s.platform {
+        out.push((
+            t("寄回原平台", "Back to the platform"),
+            t(
+                "买家可以把商品直接寄给原平台的商家，代购收到原平台的退款后退款。",
+                "the buyer may send the goods straight to the platform’s shop; the agent refunds once the platform has refunded it.",
+            )
+            .into(),
+        ));
+    }
+    if let Some(k) = &s.keep {
+        out.push((
+            t("免寄回", "No need to send back"),
+            if zh {
+                format!("价格低于 {k} USDC 的商品。")
+            } else {
+                format!("goods priced below {k} USDC.")
+            },
+        ));
     }
 }
 
@@ -531,15 +583,19 @@ mod tests {
         let b = block("category apparel/shoes\nship-from CN-GD\nserves JP KR\npostage 6\nelsewhere ask\nduty buyer");
         assert_eq!(
             text(&b, &said(), true),
-            "【公开条款】\n寄送：从广东寄往日本、韩国，运费 6 USDC 已含在价格内。其他地区先询价。\n进口关税：寄往境外的，由买家承担。\n无理由退货：签收后 7 天内，寄回运费由买家承担。\n商品与描述不符：买家寄回后退款，寄回运费由卖家承担。\n免寄回：价格低于 20 USDC 的商品。\n退货地址：在案内消息中提供。\n其他条款：保修一年。凭订单号联系。"
+            "【公开条款】\n寄送：从广东寄往日本、韩国，运费 6 USDC 已含在价格内。其他地区先询价。\n进口关税：寄往境外的，由买家承担。\n退货：买家在确认期限内提出，卖家在 3 天内于案内消息中提供退货地址；买家收到地址后 7 天内寄出，卖家收到退货后 3 天内核对并退款。退回途中丢失或损坏的，由买家承担。\n商品与描述不符：买家寄回后全额退款，寄回运费由卖家承担。\n无理由退货：签收后 7 天内，寄回运费由买家承担。\n免寄回：价格低于 20 USDC 的商品。\n其他条款：保修一年。凭订单号联系。"
         );
         assert!(text(&b, &said(), false).starts_with(
             "[Public terms]\nShipping: from Guangdong to Japan, South Korea, freight of 6 USDC included in the price. Ask first for other places.\nImport duties: "
         ));
         let near = text(&block("category apparel/shoes\nship-from CN-GD\nserves CN CN-XJ\nduty buyer"), &said(), true);
         assert!(near.contains("寄往中国大陆、新疆，包邮。") && !near.contains("进口关税"), "{near}");
-        // Nothing declared, nothing written; a digital item only has the shop's own words.
-        assert_eq!(text(&block("category apparel/shoes"), &Declared::default(), true), "");
+        // Nothing declared: goods still say how they go back, and not that a promise is missing.
+        assert_eq!(
+            text(&block("category apparel/shoes"), &Declared::default(), true),
+            "【公开条款】\n退货：买家在确认期限内提出，卖家在 3 天内于案内消息中提供退货地址；买家收到地址后 7 天内寄出，卖家收到退货后 3 天内核对并退款。退回途中丢失或损坏的，由买家承担。\n商品与描述不符：买家寄回后全额退款，寄回运费由卖家承担。"
+        );
+        // A digital item only has the shop's own words.
         let d = block("category digital/software\ndelivery digital");
         assert_eq!(text(&d, &said(), true), "【公开条款】\n其他条款：保修一年。凭订单号联系。");
     }
@@ -561,7 +617,7 @@ mod tests {
             "合作转运：杭州自营集运仓。",
             "禁寄物品：肉类制品；单独的锂电池；喷雾。",
             "交付凭证：运单号、发票。",
-            "无理由退货：签收后 7 天内，寄回运费由买家承担。",
+            "无理由退货：签收后 7 天内，寄回运费由买家承担。退款为原平台实际退回的金额，代购加价与已付运费不退。",
         ] {
             assert!(t.lines().any(|l| l == line), "{line}\n{t}");
         }
@@ -579,9 +635,42 @@ mod tests {
         // A shop's own offer to one buyer is not an agent's quote.
         let offer = text(&block("category apparel/shoes\nserves CN-ZJ\nlimit 1\nquote 0123456789abcdef"), &said(), true);
         assert!(
-            offer.starts_with("【公开条款】\n寄送：寄往浙江，包邮。\n无理由退货") && !offer.contains("加价"),
+            offer.starts_with("【公开条款】\n寄送：寄往浙江，包邮。\n退货：") && !offer.contains("加价"),
             "{offer}"
         );
+    }
+
+    #[test]
+    fn a_promise_reads_back_from_what_is_written() {
+        let q = "category apparel/shoes\nsource jd https://item.jd.com/1.html\nquote 0123456789abcdef";
+        let mut s = said();
+        for (days, platform, full) in [(0, false, false), (7, false, true), (15, true, false)] {
+            let t = s.shop.as_mut().unwrap();
+            (t.days, t.platform, t.full) = (days, platform, full);
+            for zh in [true, false] {
+                let t = text(&block(q), &s, zh);
+                assert_eq!(promise(&t), Promise { days, platform }, "{t}");
+                assert_eq!(promise(&t.replace(HEAD[usize::from(!zh)], HELD[usize::from(!zh)])).days, days);
+                assert!(
+                    !t.contains("不接受") && (days > 0) == (t.contains("无理由退货") || t.contains("without a reason")),
+                    "{t}"
+                );
+            }
+            // Only an agent sends goods back to a platform.
+            assert_eq!(promise(&text(&block("category apparel/shoes"), &s, true)), Promise { days, platform: false });
+        }
+        // Nobody's own words make a promise: they are one line under their own name.
+        assert_eq!(
+            promise("【公开条款】\n其他条款：寄回原平台：可以。\n【补充说明】\n无理由退货：签收后 30 天内"),
+            Promise::default()
+        );
+        // A freight order carries another order's goods.
+        let f = text(
+            &block("category apparel/shoes\nship-to JP\nstage freight\nweight 1200\nparcel 0123456789abcdef0123\nquote 0123456789abcdef"),
+            &s,
+            true,
+        );
+        assert!(!f.contains("退货："), "{f}");
     }
 
     #[test]
