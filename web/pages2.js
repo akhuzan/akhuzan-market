@@ -12,7 +12,15 @@
   const KS = ['pending', 'opened', 'delivered', 'disputed', 'closed'];
   /* 订单的分栏，买卖两边同一套。左边是还在走的：一栏总的，再按阶段分；已结案的单独放在右边，不混在里面 */
   const tabNow = ks => { const h = location.hash.slice(1); return ks.includes(h) ? h : 'all'; };
-  const inTab = (list, tab) => list.filter(o => tab === 'all' ? o.status !== 'closed' : o.status === tab);
+  /* 下一期：已付、正在走的不再给付款键；付过又退回的，写明可以重付 */
+  function nextOf(o, all) {
+    const n = o.nextStage; if (!n) return null;
+    const later = (all || []).filter(x => x !== o && x.item === o.item && x.chain === o.chain && x.seller === o.seller && x.stage === n.stage && !(x.local && x.ended));
+    if (later.some(x => x.status !== 'closed' || x.outcome !== 'refunded')) return null;
+    return Object.assign({ again: later.length > 0 }, n);
+  }
+  /* 分期的商品，这一期结了案而下一期还没付的，仍算进行中：付下一期的键就在这张卡上 */
+  const inTab = (list, tab) => list.filter(o => { const past = o.status === 'closed' && !nextOf(o, list); return tab === 'all' ? !past : tab === 'closed' ? past : o.status === tab; });
   function orderTabs(list, ks, tab, set) {
     const one = (k, t, cls) => { const n = k === 'all' ? 0 : inTab(list, k).length; return el('a', { href: '#' + k, class: [cls, tab === k ? 'on' : ''].filter(Boolean).join(' '), 'aria-current': tab === k ? 'true' : null, onclick: e => { e.preventDefault(); history.replaceState(null, '', '#' + k); set(k); } }, t, n ? el('small', {}, n) : null); };
     /* 窄屏上左边这几栏可以横着滑；列表自己重画时停在原处 */
@@ -235,13 +243,7 @@
       if (!(got > 0 && got >= (Number(o.price) || 0))) o = Object.assign({}, o, { pay: { got } });
     }
     const CAT = A.CAT, it = o.quote ? null : A.itemOf(o.item), s = sellerOf(o.seller), sp = shopOf(s || { address: o.seller }), open_ = openSet.has(o.order);
-    /* 下一期：已付、正在走的不再给付款键；付过又退回的，写明可以重付 */
-    const next = (n => {
-      if (!n) return null;
-      const later = (all || []).filter(x => x !== o && x.item === o.item && x.chain === o.chain && x.seller === o.seller && x.stage === n.stage && !(x.local && x.ended));
-      if (later.some(x => x.status !== 'closed' || x.outcome !== 'refunded')) return null;
-      return Object.assign({ again: later.length > 0 }, n);
-    })(o.nextStage);
+    const next = nextOf(o, all);
     const nextL = next && it && it.phases[next.stage - 1] && it.phases[next.stage - 1].listings.find(l => l.chain === o.chain), nextDep = nextL ? A.depositFor(o.chain, it.phases[next.stage - 1].amount, nextL.fund) : null;
     const dk = ['deliverBy', 'confirmBy'].find(x => o[x]);
     const deadline = dk && o.status !== 'closed' ? (() => { const t = leftOf(o[dk], now), soon = Date.parse(o[dk]) - now < 3 * 864e5; return el('span', { class: 'dl' + (soon ? ' soon' : '') }, icon('clock', 14), `${S.dl[dk]} · ${t}`); })() : null;

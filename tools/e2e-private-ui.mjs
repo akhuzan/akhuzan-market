@@ -96,7 +96,7 @@ try {
   step('裁决：公开的判决记录不写商品');
   env.chain.rule(at, 1); env.chain.close(at, Number(q.amount), 3); await C.until('判决记录', `fetch('/data/rulings.json', { cache: 'no-store' }).then(r => r.json()).then(j => j.rulings.length === 1)`, 20);
   await C.go('/rulings.html', `!!document.querySelector('.rul')`); await C.has('.rul', '隐私订单'); await C.has('.rul', '裁决记录编号'); await C.shot('p12-rulings');
-  await C.go('/orders.html', `!!document.querySelector('.ocard')`); await C.has('.ocard', '裁决'); await C.shot('p12-order'); await C.until('已裁决的单不留着停在半路的进度', `!document.querySelector('.otrack')`);
+  await C.go('/orders.html#closed', `!!document.querySelector('.ocard')`); await C.has('.ocard', '裁决'); await C.shot('p12-order'); await C.until('已裁决的单不留着停在半路的进度', `!document.querySelector('.otrack')`);
   await J_.has('#judge', '没有待裁决的订单', 20); await J_.press('#judge .seg button', '已结案'); await J_.has('.jd', '降噪耳机');
 
   step('手机宽度与六种语言');

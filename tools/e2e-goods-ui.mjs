@@ -226,7 +226,7 @@ try {
   step('没开案就了结的单：撤单与过期退回都落成结案');
   const e4 = '0x' + 'e4'.repeat(20), e0 = '0x' + 'e5'.repeat(20); chain.end(e4, 4); chain.end(e0, 0);
   await B.ev(`localStorage.setItem('am.pending', JSON.stringify([${J(e4)}, ${J(e0)}].map(order => ({ order, chain: 8453, item: ${J(id3)}, title: '水彩笔刷', seller: ${J(SELLER)}, price: '9', told: true, at: new Date().toISOString() }))))`); await B.go('/orders.html', `!!document.querySelector('.ocard')`);
-  await B.until('两单都结案', `document.querySelectorAll('.ocard .st-closed').length === 2`, 25); await B.has('.olist', '买家取消，全额退款'); await B.has('.olist', '订单过期，全额退款'); ok(!(await B.text('.olist')).includes('已通知卖家') && !(await B.text('.olist')).includes('确认中') && !(await B.text('.olist')).includes('链上未见款项'), '不再写已通知、确认中'); await B.shot('b10-ended'); await B.shot('b10-ended', 375, 760);
+  await B.until('分栏', `!!document.querySelector('.ordtabs .past')`, 20); await B.click('.ordtabs .past'); await B.until('两单都结案', `document.querySelectorAll('.ocard .st-closed').length === 2`, 25); await B.has('.olist', '买家取消，全额退款'); await B.has('.olist', '订单过期，全额退款'); ok(!(await B.text('.olist')).includes('已通知卖家') && !(await B.text('.olist')).includes('确认中') && !(await B.text('.olist')).includes('链上未见款项'), '不再写已通知、确认中'); await B.shot('b10-ended'); await B.shot('b10-ended', 375, 760);
   await B.go('/orders.html#pending', `!!document.querySelector('.empty-s')`); await B.go(`/paid.html?id=${id3}&t=${t}&eravon_status=paid&eravon_chain=8453&eravon_order=${e0}`, `!!document.querySelector('.paid h1')`); await B.has('.paid h1', '订单过期，全额退款', 20);
 
   step('分期商品：第 2 期的开案期限由 Eravon 推算，照样核对无误、过审、上架；页面写明最久等多久');
@@ -242,7 +242,7 @@ try {
   step('分期的下一期：付过的不再给付款键，退回了才写可以重付');
   await B.ev(`localStorage.setItem('am.pending', '[]'); localStorage.setItem('am.buyers', JSON.stringify([${J(BUYER)}]))`); const f1 = chain.open(lpp[0]); chain.close(f1, lpp[0].amount);
   const mineP = t_ => `[...document.querySelectorAll('.ocard')].find(c => c.textContent.includes('第 1 期，共 2 期') && ${t_})`; await B.go('/orders.html', `!!document.querySelector('.ocard')`); await B.until('给第 2 期的付款键', mineP(`/支付第 2 期/.test(c.textContent)`), 25);
-  const f2 = chain.open(lpp[1]); await B.until('第 2 期在走，键撤下', mineP(`!/第 2 期$/.test(c.innerText.trim()) && !/支付第 2 期/.test(c.textContent)`), 25); chain.refund(f2, lpp[1].amount); await B.until('退回之后写明可以重付', mineP(`/重新支付第 2 期/.test(c.textContent) && /第 2 期已退款/.test(c.textContent)`), 25); await B.shot('p4-next');
+  const f2 = chain.open(lpp[1]); await B.until('第 2 期在走，第 1 期归入已结案', `![...document.querySelectorAll('.ocard')].some(c => c.textContent.includes('第 1 期，共 2 期')) && [...document.querySelectorAll('.ocard')].some(c => c.textContent.includes('第 2 期，共 2 期'))`, 25); await B.click('.ordtabs .past'); await B.until('键撤下', mineP(`!/支付第 2 期/.test(c.textContent)`), 25); await B.click('.ordtabs a[href="#all"]'); chain.refund(f2, lpp[1].amount); await B.until('退回之后写明可以重付', mineP(`/重新支付第 2 期/.test(c.textContent) && /第 2 期已退款/.test(c.textContent)`), 25); await B.shot('p4-next');
 
   step('令牌：建好之后「复制」只复制；店铺资料：换头像不清掉填好的字');
   await A.go('/me.html#security', `!!document.querySelector('#tk-new')`); await A.ev(`navigator.clipboard.writeText = async () => { }`); await A.click('#tk-new'); await A.set({ '#tk-label': '办公室' }); await A.click('#tk-make'); await A.until('建好', `!!document.querySelector('#tk-token')`); const tok = await A.text('#tk-token'); await A.click('#tk-make'); await A.click('#tk-make'); await sleep(600);
