@@ -2274,6 +2274,7 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 .jdlist{display:flex;flex-direction:column;gap:16px;margin-top:18px}
 .jd p{margin:0;font-size:13.5px}
 .jd{display:flex;flex-direction:column;gap:12px}
+.jdtalk{font-weight:600}.jdtalk.ok{color:var(--accent-ink)}
 .jdsame{display:flex;align-items:center;gap:7px}.jdsame.ok{color:var(--accent-ink)}.jdsame.bad{color:var(--red)}
 .info>.pvopt{margin-top:14px}
 .jdlist{max-width:860px}
@@ -2308,16 +2309,19 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 .rthow,.rtpart{display:grid;gap:12px}
 .rthow{margin-top:4px}
 .rthow .waypick{max-width:420px}
-.rtpart>label{color:var(--ink3);margin-bottom:-6px}
-.rtamt{display:grid;gap:10px}
-.rtamt .unit{max-width:220px}
+.rtask{display:grid;gap:14px}
+.rtask>.hint{margin:0}
+.rtpart>label{margin:0 0 -4px}
+.rtbox .rtpart>label{color:var(--ink3)}
+.rtpart .unit{max-width:240px}
 .rtout{display:grid;gap:10px}
 .rtout:empty{display:none}
-.rtbox .rtsum{display:flex;flex-wrap:wrap;gap:10px 28px}
-.rtbox .rtsum>div{display:grid;gap:1px}
-.rtbox .rtsum b{font-size:15px;font-weight:600}
-.rtbox .rtsum dd{display:flex;align-items:center;min-height:26px}
-.rtbox .rtsum dd>span{display:inline-flex;align-items:center;gap:4px}
+.rtbox .rtsum,.rtsum{margin:0;font-size:13.5px;display:flex;flex-wrap:wrap;gap:10px 28px}
+.rtsum>div,.rtbox .rtsum>div{display:grid;gap:1px}
+.rtsum b{font-size:15px;font-weight:600}
+.rtsum dt{color:var(--ink3)}
+.rtsum dd{margin:0;display:flex;align-items:center;min-height:26px}
+.rtsum dd>span{display:inline-flex;align-items:center;gap:4px}
 .rtsteps{margin:0;padding-inline-start:20px;display:grid;gap:4px;color:var(--ink2)}
 .rtsteps li::marker{color:var(--ink3)}
 .claimdoc .rtsteps{font-size:14px;line-height:1.7;gap:6px}
@@ -2330,4 +2334,8 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 .claimdoc .form{gap:10px}
 .rtbox .warnp{color:var(--warn)}
 .waypick{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
-.waypick .netck{height:auto;min-height:46px;white-space:normal;line-height:1.35}
+.waypick .netck{position:relative;justify-content:center;height:auto;min-height:44px;padding-block:6px;white-space:normal;line-height:1.35;text-align:center;color:var(--ink2)}
+.waypick .netck:hover{color:var(--ink)}
+.waypick .netck input{position:absolute;opacity:0;width:1px;height:1px}
+.waypick .netck:has(input:checked){background:var(--accent);border-color:transparent;color:var(--on-accent);font-weight:600}
+.waypick .netck:has(input:focus-visible){outline:2px solid var(--accent-line);outline-offset:2px}

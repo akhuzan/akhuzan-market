@@ -6487,11 +6487,11 @@ async fn returns_between_the_two_sides() {
     let plain = post_listing(&a, &sold("lamp0001", "【公开条款】\n商品与描述不符：买家寄回后全额退款。", LONG), 101);
     let kind = post_listing(&a, &sold("lamp0002", week, LONG), 101);
     let short = post_listing(&a, &sold("lamp0003", week, 259_200), 101);
-    let (one, two, late, fresh) = (order_at("71"), order_at("72"), order_at("73"), order_at("74"));
-    for (o, p) in [(&one, &plain), (&two, &kind), (&late, &short), (&fresh, &plain)] {
+    let (one, two, late, fresh, some) = (order_at("71"), order_at("72"), order_at("73"), order_at("74"), order_at("75"));
+    for (o, p) in [(&one, &plain), (&two, &kind), (&late, &short), (&fresh, &plain), (&some, &plain)] {
         open_order(&a, o, &seller, &p.terms_hash, 25_000_000, 102, true);
     }
-    for o in [&one, &two, &late] {
+    for o in [&one, &two, &late, &some] {
         event(&a, o, "DeliveryClaimed(bytes32)", &[1], 104);
     }
     set_latest(&a, 108);
@@ -6618,10 +6618,19 @@ async fn returns_between_the_two_sides() {
     let (_, v) = act(&shop_t, id, json!({"do": "offer", "bps": 6000})).await;
     assert_eq!((v["return"]["offer"]["bps"].as_i64(), offers()), (Some(6000), 2));
     assert_eq!(mine(buyer_t.clone(), one.clone()).await["return"]["offer"]["bps"], 6000, "the buyer reads it");
-    // With an offer standing it is the buyer's turn; without one the refund falls due.
-    db().execute("UPDATE returns SET offer_bps = NULL, offered_at = NULL WHERE id = ?", [id])
-        .unwrap();
-    // Not refunded within its days: the buyer hears it once. Then the refund closes the order.
+    // The buyer agrees to the share standing, and only to that one.
+    let agree = |t: &str, id: i64, bps: i64| act(t, id, json!({"do": "agree", "bps": bps}));
+    assert_eq!(agree(&buyer_t, id, 5129).await.0, 400, "no longer the share offered");
+    assert_eq!(agree(&shop_t, id, 6000).await.0, 400, "its own offer");
+    let (_, v) = agree(&buyer_t, id, 6000).await;
+    assert_eq!((v["return"]["phase"].as_str(), v["return"]["due"].is_string()), (Some("settle"), true), "{v}");
+    assert_eq!(act(&shop_t, id, json!({"do": "offer", "bps": 4000})).await.0, 400, "both agreed");
+    // Without a share the refund falls due. Not refunded within its days: the buyer hears it once.
+    db().execute(
+        "UPDATE returns SET offer_bps = NULL, offered_at = NULL, agreed_bps = NULL, agreed_at = NULL WHERE id = ?",
+        [id],
+    )
+    .unwrap();
     db().execute("UPDATE returns SET got_at = got_at - 4 * 86400 WHERE id = ?", [id]).unwrap();
     let step = |n: u64| {
         set_latest(&a, n);
@@ -6704,6 +6713,66 @@ async fn returns_between_the_two_sides() {
     assert!(told(&buyer).contains(&"return-object".to_string()));
     let kept: Vec<u8> = db().query_row("SELECT body FROM returns ORDER BY id LIMIT 1", [], |r| r.get(0)).unwrap();
     assert!(!String::from_utf8_lossy(&kept).contains("SF1002004"), "sealed");
+    // Part of the price, nothing sent back: asked for with a share, answered with another, agreed to.
+    let part = |bps: Value, platform: bool| {
+        let body = json!({"chain": ALPHA, "order": &some, "reason": "missing", "note": "少一只灯泡", "bps": bps, "platform": platform});
+        srv.post_json("/api/returns", &buyer_t, body)
+    };
+    for (bps, platform) in [(json!(0), false), (json!(10_001), false), (json!(3000), true)] {
+        assert_eq!(part(bps, platform).await.0, 400);
+    }
+    let (st, v) = part(json!(3000), false).await;
+    let r = &v["return"];
+    assert_eq!(
+        (
+            st,
+            r["part"].as_bool(),
+            r["phase"].as_str(),
+            r["offer"]["bps"].as_i64(),
+            r["canDecline"].as_bool()
+        ),
+        (200, Some(true), Some("asked"), Some(3000), Some(true)),
+        "{v}"
+    );
+    let id = r["id"].as_i64().unwrap();
+    assert!(told(&shop).contains(&"return-part".to_string()));
+    assert_eq!(act(&shop_t, id, json!({"do": "given"})).await.0, 400, "nothing goes back");
+    assert_eq!(agree(&buyer_t, id, 3000).await.0, 400, "its own share");
+    db().execute("UPDATE returns SET offered_at = offered_at - 4 * 86400 WHERE id = ?", [id])
+        .unwrap();
+    step(120).await;
+    wait("the buyer hears of no answer", || async {
+        told(&buyer).contains(&"return-no-answer".to_string())
+    })
+    .await;
+    let (_, v) = act(&shop_t, id, json!({"do": "offer", "bps": 2000})).await;
+    assert_eq!(
+        (v["return"]["phase"].as_str(), v["return"]["offer"]["own"].as_bool()),
+        (Some("bid"), Some(false)),
+        "{v}"
+    );
+    let (_, v) = agree(&buyer_t, id, 2000).await;
+    assert_eq!(v["return"]["phase"], "settle", "{v}");
+    assert!(told(&shop).contains(&"return-agree".to_string()));
+    assert_eq!(act(&buyer_t, id, json!({"do": "cancel"})).await.0, 400, "both agreed");
+    // Brought before the judge all the same: the desk says the two are settling it, until they are late.
+    let (_, judge_t) = srv.sign_in(JUDGE_KEY).await;
+    event(&a, &some, "Disputed()", &[], 121);
+    step(124).await;
+    let desk = || async {
+        let l = srv.get_as("/api/judge", &judge_t).await.1["orders"].as_array().cloned().unwrap_or_default();
+        l.into_iter().find(|o| o["order"] == some.as_str()).unwrap_or(Value::Null)
+    };
+    wait("the dispute", || async { desk().await["status"] == "disputed" }).await;
+    let t = desk().await["talks"].clone();
+    assert_eq!((t["state"].as_str(), t["bps"].as_i64()), (Some("settling"), Some(2000)), "{t}");
+    db().execute("UPDATE returns SET agreed_at = agreed_at - 4 * 86400 WHERE id = ?", [id]).unwrap();
+    assert_eq!(desk().await["talks"]["state"], "overdue");
+    db().execute("UPDATE returns SET agreed_at = NULL, agreed_bps = NULL WHERE id = ?", [id])
+        .unwrap();
+    assert_eq!(desk().await["talks"]["state"], "offered");
+    db().execute("DELETE FROM returns WHERE id = ?", [id]).unwrap();
+    assert_eq!(desk().await["talks"], Value::Null, "nothing agreed: the judge's to rule");
     // Strangers see none of it.
     let (_, v) = srv.get(&format!("/api/orders?order={two}")).await;
     assert!(!v.to_string().contains("\"return\"") && !v.to_string().contains("differs"), "{v}");

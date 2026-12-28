@@ -13,7 +13,7 @@ pub fn reminder(kind: &str, lang: &str) -> Option<&'static str> {
     WORDS.iter().find(|(n, _)| *n == kind).map(|(_, t)| t[k])
 }
 
-const WORDS: [(&str, [&str; 4]); 59] = [
+const WORDS: [(&str, [&str; 4]); 66] = [
     (
         "message",
         [
@@ -165,6 +165,69 @@ const WORDS: [(&str, [&str; 4]); 59] = [
             "يعرض البائع رد جزء من الثمن · اطّلع على النسبة",
             "Le vendeur propose un remboursement partiel · voyez la part",
             "Penjual menawarkan pengembalian sebagian · lihat persentasenya",
+        ],
+    ),
+    (
+        "return-part",
+        [
+            "Un comprador pide un reembolso parcial · responde en 3 días",
+            "يطلب مشترٍ رد جزء من الثمن · أجب خلال 3 أيام",
+            "Un acheteur demande un remboursement partiel · répondez sous 3 jours",
+            "Pembeli meminta pengembalian sebagian · jawab dalam 3 hari",
+        ],
+    ),
+    (
+        "return-answer-due",
+        [
+            "El reembolso parcial debe responderse en un día",
+            "يجب الرد على طلب رد الجزء خلال يوم",
+            "Le remboursement partiel attend une réponse sous un jour",
+            "Permintaan pengembalian sebagian harus dijawab dalam sehari",
+        ],
+    ),
+    (
+        "return-no-answer",
+        [
+            "El vendedor no respondió a tiempo · puedes abrir una disputa",
+            "لم يرد البائع في الموعد · يمكنك فتح نزاع",
+            "Le vendeur n’a pas répondu à temps · vous pouvez ouvrir un litige",
+            "Penjual tidak menjawab tepat waktu · Anda bisa membuka sengketa",
+        ],
+    ),
+    (
+        "return-accept",
+        [
+            "El vendedor acepta el reembolso parcial · enviará el acuerdo en 3 días",
+            "وافق البائع على رد الجزء · يرسل التسوية خلال 3 أيام",
+            "Le vendeur accepte le remboursement partiel · l’accord arrive sous 3 jours",
+            "Penjual setuju mengembalikan sebagian · tawaran damai dikirim dalam 3 hari",
+        ],
+    ),
+    (
+        "return-settle-due",
+        [
+            "El acuerdo debe enviarse en un día",
+            "يجب إرسال التسوية خلال يوم",
+            "L’accord est à envoyer sous un jour",
+            "Tawaran damai harus dikirim dalam sehari",
+        ],
+    ),
+    (
+        "return-no-settle",
+        [
+            "El vendedor no envió el acuerdo a tiempo · puedes abrir una disputa",
+            "لم يرسل البائع التسوية في الموعد · يمكنك فتح نزاع",
+            "Le vendeur n’a pas envoyé l’accord à temps · vous pouvez ouvrir un litige",
+            "Penjual tidak mengirim tawaran damai tepat waktu · Anda bisa membuka sengketa",
+        ],
+    ),
+    (
+        "return-agree",
+        [
+            "El comprador acepta el importe · envía el acuerdo en 3 días",
+            "وافق المشتري على المبلغ · أرسل التسوية خلال 3 أيام",
+            "L’acheteur accepte le montant · envoyez l’accord sous 3 jours",
+            "Pembeli setuju dengan jumlahnya · kirim tawaran damai dalam 3 hari",
         ],
     ),
     (

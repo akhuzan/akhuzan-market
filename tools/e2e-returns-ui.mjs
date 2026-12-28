@@ -5,15 +5,18 @@
 //
 // 代购：退货条例里打开「承诺无理由退货」与「允许买家直接退货给原平台」→ 自己的页面与条款里都写明；没打开的不提
 // 买家：选原因申请 → 卖家已发送地址 → 填运单号 → 卖家已收到退货 → 退款结案
-// 另有：驳回（没有承诺的才可以）、卖家发送地址逾期、只退一部分（算出比例、发给买家、买家同意）、期限的默认值、手机宽度与英文
+// 另有：驳回（没有承诺的才可以）、卖家发送地址逾期、收到退货后只退一部分、部分退款（买家提、卖家改、买家同意）、判官后台、期限的默认值、手机宽度与英文
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
+import { createRequire } from 'node:module';
+import * as secp from '../web/vendor/noble-secp256k1.js';
 import { start, REPO, SELLER, BUYER } from './buying-env.mjs';
 import { browser, step, ok } from './ui-tab.mjs';
 
+createRequire(import.meta.url)('../web/keys.js'); const K = globalThis.AMKeys; K._use(secp);
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const SHOTS = arg('--shots'), J = JSON.stringify, sleep = ms => new Promise(r => setTimeout(r, ms));
-const env = await start({ port: 20000 + process.pid % 20000, bin: arg('--bin', join(REPO, 'target/debug/akhuzan-market')) }), SITE = env.site;
+const who = await K.generate(), env = await start({ port: 20000 + process.pid % 20000, bin: arg('--bin', join(REPO, 'target/debug/akhuzan-market')), extra: `[judge]\naccount = "${who.address}"\n` }), SITE = env.site;
 const { tab, kill, rough } = browser(SITE, SHOTS), DAY = 86400;
 const sql = q => execFileSync('sqlite3', ['-cmd', '.timeout 5000', join(env.dir, 'data/akhuzan-market.db'), q], { encoding: 'utf8' }).trim();
 let code = 1;
@@ -55,18 +58,18 @@ try {
   const hit = (t, name, id) => t.ev(`(() => { const c = [...document.querySelectorAll('.ocard, .sorders .lrow')].find(c => c.innerText.includes(${J(name)})), b = c && c.querySelector('[data-rt="${id}"]'); if (!b) throw new Error('没有 ${id}'); b.click(); })()`);
 
   step('买家申请：预置的原因，或自己写；不想要了的要卖家同意');
-  await B.click(`[data-return-ask="${cup}"]`); await B.until('弹窗', `!!document.querySelector('#rt-why')`); await B.has('.sheet', '退货不延长这一期限'); await B.click('#rt-go'); await B.has('.sheet .err.on', '请选择退货原因');
-  await B.has('.sheet .stuck', '协商不成？ 发起争议'); await B.click('.waypick input[value=keep]'); await B.has('.sheet', '期望退款比例'); ok(await B.ev(`document.querySelector('#rt-go').hidden && !document.querySelector('#claim-say').hidden`), '换到协商，键也跟着换'); await B.shot('r4-talk'); await B.shot('r4-talk', 375, 760); await B.click('.waypick input[value=back]');
-  await B.set({ '#rt-why': 'other' }); await B.click('#rt-go'); await B.has('.sheet .err.on', '请写明退货原因');
-  await B.set({ '#rt-why': 'unwanted' }); ok(await B.ev(`!document.querySelector('.sheet .hint[hidden]') && !document.querySelector('#rt-plat')`), '没有承诺的，写明须经卖家同意；店里自己的商品没有「寄回原平台」'); await both(B, 'r4-ask');
+  await B.click(`[data-return-ask="${cup}"]`); await B.until('弹窗', `!!document.querySelector('#rt-why')`); await B.has('.sheet', '申请不延长这一期限'); await B.click('#rt-go'); await B.has('.sheet .err.on', '请选择原因');
+  await B.has('.sheet .stuck', '协商不成？ 发起争议'); await B.click('.waypick input[value=part]'); await B.has('.sheet', '商品不寄回'); await B.click('#rt-go'); await B.has('.sheet .err.on', '请选择或填写退款金额'); await B.until('条款里的档位', `[...document.querySelectorAll('.sheet .chip')].map(c => c.innerText).join() === '退 30%'`); await B.click('.sheet .claimpick .chip'); await B.has('.sheet .rtout', '25.5 USDC'); await both(B, 'r4-part'); await B.click('.waypick input[value=back]'); ok(await B.ev(`document.querySelector('.sheet .rtask').hidden`), '换回退货退款，金额收起');
+  await B.set({ '#rt-why': 'other' }); await B.click('#rt-go'); await B.has('.sheet .err.on', '请写明原因');
+  await B.set({ '#rt-why': 'unwanted' }); ok(await B.ev(`[...document.querySelectorAll('.sheet .hint')].some(p => !p.hidden && p.innerText.includes('须经卖家同意')) && !document.querySelector('#rt-plat')`), '没有承诺的，写明须经卖家同意；店里自己的商品没有「寄回原平台」'); await both(B, 'r4-ask');
   await B.set({ '#rt-note': '颜色与家里的不搭' }); await B.click('#rt-go'); await inCard('白瓷杯', '等待卖家提供退货地址'); await both(B, 'r5-waiting');
   await A.go('/seller-orders.html', `document.querySelectorAll('.sorders [data-return]').length === 1`); await inCard('白瓷杯', '颜色与家里的不搭', A); await both(A, 'r6-seller');
   await hit(A, '白瓷杯', 'decline'); await A.click('#rt-go'); await A.has('.sheet .err.on', '请填写驳回理由'); await A.set({ '#rt-no': '已拆封使用' }); await A.click('#rt-go'); await inCard('白瓷杯', '已驳回退货申请', A);
-  await inCard('白瓷杯', '卖家驳回了退货申请'); await inCard('白瓷杯', '已拆封使用'); await both(B, 'r7-declined'); await hit(B, '白瓷杯', 'talk'); await B.has('.sheet', '期望退款比例'); await B.ev(`document.querySelector('.sheet .x').click()`); await sleep(400); await hit(B, '白瓷杯', 'sue'); await B.has('.sheet', '由判官依双方证据裁决'); await B.has('.sheet', '已谈好只退一部分'); await both(B, 'r7-dispute'); await B.ev(`document.querySelector('.sheet .x').click()`);
+  await inCard('白瓷杯', '卖家驳回了退货申请'); await inCard('白瓷杯', '已拆封使用'); await both(B, 'r7-declined'); await hit(B, '白瓷杯', 'talk'); await B.has('.sheet', '期望退款比例'); await B.click('.sheet .claimpick .chip'); await B.click('#claim-say'); await B.until('到了和卖家的会话，替买家起了头', `location.pathname === '/messages.html' && !!document.querySelector('.ta') && /协商退款 30%/.test(document.querySelector('.ta').value)`); await B.go('/orders.html', `!!document.querySelector('[data-return="declined"]')`); await inCard('白瓷杯', '卖家驳回了退货申请'); await hit(B, '白瓷杯', 'sue'); await B.has('.sheet', '由判官依双方证据裁决'); await both(B, 'r7-dispute'); await B.ev(`document.querySelector('.sheet .x').click()`);
 
   step('代购报价：承诺过的不能驳回；买家选直接寄回原平台');
   await B.go('/orders.html', `!!document.querySelector('[data-return-ask="${ear}"]')`); await B.click(`[data-return-ask="${ear}"]`); await B.until('弹窗', `!!document.querySelector('#rt-plat')`); await B.set({ '#rt-why': 'unwanted' });
-  ok(await B.ev(`!!document.querySelector('.sheet .hint[hidden]')`), '承诺了的，不再写须经卖家同意'); await B.click('#rt-plat'); await B.click('#rt-go'); await inCard('降噪耳机', '等待卖家提供退货地址');
+  ok(await B.ev(`[...document.querySelectorAll('.sheet .hint')].some(p => p.hidden && p.textContent.includes('须经卖家同意'))`), '承诺了的，不再写须经卖家同意'); await B.click('#rt-plat'); await B.click('#rt-go'); await inCard('降噪耳机', '等待卖家提供退货地址');
   await A.go('/seller-orders.html', `document.querySelectorAll('.sorders [data-return="asked"]').length === 1`); await inCard('降噪耳机', '买家希望直接寄回原平台的商家', A); ok(!(await A.ev(`!!document.querySelector('[data-rt="decline"]')`)), '没有驳回键');
 
   step('卖家发送地址逾期：买家那边写明可以发起争议；补发地址后照常往下走');
@@ -78,12 +81,21 @@ await both(A, 'r10-refund'); await A.click('.rthow input[value=part]'); await A.
   await A.set({ '.rthow input[inputmode]': '70' }); await A.has('.rtout', '82.35%'); await A.has('.rtout', '15 USDC'); await sleep(2500); ok((await A.ev(`document.querySelector('.rthow input[inputmode]').value`)) === '70', '页面自己刷新，填的数还在'); await both(A, 'r10-part');
   await inCard('降噪耳机', '卖家已收到退货'); await both(B, 'r11-got');
   ok(!(await B.ev(`!!document.querySelector('[data-return="got"] [data-rt="sue"]')`)), '一切照常时不提争议');
-  step('只退一部分：卖家把金额发给买家，买家在订单里看到，同意的去申请退款，卖家按同一比例和解');
-  await A.click('.rthow .chip'); await A.has('.rtout', '42.5 USDC'); await A.click('[data-rt=offer]'); await inCard('降噪耳机', '等待买家申请退款', A); await inCard('降噪耳机', '已发给买家', A); await both(A, 'r14-offered');
-  await inCard('降噪耳机', '卖家提出退还 42.5 USDC'); await inCard('降噪耳机', '占货款的 50%，其余 42.5 USDC 归卖家'); await both(B, 'r15-offer'); ok((await B.api('GET', '/notices')).body !== null, '通知读得到');
-  await hit(B, '降噪耳机', 'agree'); await B.has('.sheet', '核对比例为 50%'); await B.has('.sheet', '卖家没有按这一比例发出和解的'); await both(B, 'r16-agree'); await B.ev(`document.querySelector('.sheet .x').click()`);
-  env.chain.dispute(ear); await inCard('降噪耳机', '等待卖家发出和解'); await both(B, 'r17-asked'); await inCard('降噪耳机', '请发出和解', A); await inCard('降噪耳机', '按 50% 发出', A); await both(A, 'r18-settle');
+  step('收到退货后只退一部分：卖家把金额发给买家，买家同意，卖家按这一比例在 Eravon 和解');
+  await A.click('.rthow .chip'); await A.has('.rtout', '42.5 USDC'); await A.click('[data-rt=offer]'); await inCard('降噪耳机', '等待买家答复', A); await both(A, 'r14-offered');
+  await inCard('降噪耳机', '卖家提出退还 42.5 USDC'); await inCard('降噪耳机', '占货款的 50%，其余 42.5 USDC 归卖家'); await both(B, 'r15-offer');
+  await hit(B, '降噪耳机', 'agree'); await inCard('降噪耳机', '等待卖家发出和解'); await inCard('降噪耳机', '点「同意和解」'); await both(B, 'r16-agreed'); await inCard('降噪耳机', '请发出和解', A); await inCard('降噪耳机', '退给买家的比例填 50%', A); await both(A, 'r17-settle');
   env.chain.refund(ear, 85_000_000); await B.until('结案后这一块收起', `!document.querySelector('[data-return="got"]')`, 20);
+
+  step('部分退款：商品不寄回。买家填金额，卖家提出别的金额，买家同意');
+  await B.click(`[data-return-ask="${cup}"]`); await B.until('弹窗', `!!document.querySelector('.waypick')`); await B.click('.waypick input[value=part]'); await B.set({ '.sheet input[inputmode]': '90', '#rt-why': 'broken', '#rt-note': '杯口有缺口' }); await B.has('.sheet .rtout', '请填写低于货款的金额'); await B.set({ '.sheet input[inputmode]': '51' }); await B.has('.sheet .rtout', '60%'); await B.click('#rt-go');
+  await inCard('白瓷杯', '等待卖家答复'); await inCard('白瓷杯', '51 USDC'); await both(B, 'r18-asked'); await inCard('白瓷杯', '买家申请部分退款', A); await inCard('白瓷杯', '杯口有缺口', A); await both(A, 'r19-part');
+  await hit(A, '白瓷杯', 'counter'); await A.click('#rt-go'); await A.has('.sheet .err.on', '请选择或填写退款金额'); await A.set({ '.sheet input[inputmode]': '34' }); await A.has('.sheet .rtout', '40%'); await A.shot('r20-counter'); await A.click('#rt-go'); await inCard('白瓷杯', '等待买家答复', A);
+  await inCard('白瓷杯', '卖家提出退还 34 USDC'); await hit(B, '白瓷杯', 'agree'); await inCard('白瓷杯', '等待卖家发出和解'); await inCard('白瓷杯', '请发出和解', A);
+
+  step('判官后台：已经起了争议的，写明是在和解还是要裁决');
+  env.chain.dispute(cup); const J_ = await tab(), judging = async () => { await J_.go('/'); await J_.ev(`(async () => { const j = (p, b) => fetch('/api' + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }).then(r => r.json()), ch = await j('/auth/challenge', { address: '${who.address}' }), r = await j('/auth/login', { address: '${who.address}', nonce: ch.nonce, signature: await AMKeys.signPersonal('${who.priv}', ch.message) }); localStorage.setItem('am.session', JSON.stringify(r.token)); })()`); await J_.go('/judge.html', `!!document.querySelector('.jdlist')`); };
+  await judging(); await J_.until('和解中 1', `[...document.querySelectorAll('#judge .seg button')].some(b => b.innerText.trim() === '和解中 1')`, 20); await J_.has('#judge', '没有待裁决的订单'); await J_.press('#judge .seg button', '和解中 1'); await J_.has('.jd', '双方已同意退还 40%'); await both(J_, 'r21-judge');
 
   step('数字商品的确认期限照旧 7 天');
   await A.go('/sell.html', `!!document.querySelector('#f-cdhint')`); await sleep(400);
@@ -92,6 +104,6 @@ await both(A, 'r10-refund'); await A.click('.rthow input[value=part]'); await A.
   step('店铺页的一栏与英文');
   const id = await B.until('商品编号', `fetch('/data/catalog.json').then(r => r.json()).then(c => (c.sellers[0] || {}).address || null)`).catch(() => null); if (id) { await B.go('/shop.html?s=' + SELLER + '#returns', `!!document.querySelector('.retbox')`); await B.has('.retbox', '卖家 3 天内提供退货地址'); await both(B, 'r12-shop'); }
   await B.go('/en/agent.html?a=' + agent, `!!document.querySelector('#returns .retrules')`); await B.has('#returns', 'Within 7 days of delivery. The buyer pays the return freight.'); await B.shot('r13-en');
-  for (const t of [A, B]) ok(!t.errs.length, '页面没有报错 ' + t.errs.join(' ')); ok(!rough.length, '版面没有毛边 ' + rough.join('；'));
+  for (const t of [A, B, J_]) ok(!t.errs.length, '页面没有报错 ' + t.errs.join(' ')); ok(!rough.length, '版面没有毛边 ' + rough.join('；'));
   console.log('\n退货全流程通过'); code = 0;
 } catch (e) { console.error(e); } finally { kill(); env.stop(); process.exit(code); }

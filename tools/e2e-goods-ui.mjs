@@ -253,13 +253,11 @@ try {
   step('英文与窄屏');
   await B.go('/en/item.html?id=' + id, `!!document.querySelector('#choose')`); await B.has('.payslot', 'Choose a variant'); await A.go('/en/sell.html?edit=' + id, `document.querySelectorAll('#drop .thumb').length === 2`); await A.has('#f-again', 'No new review'); await A.shot('e1-sell-en', 375, 760);
   for (const w of [375, 1280]) { await A.cdp('Emulation.setDeviceMetricsOverride', { width: w, height: 900, deviceScaleFactor: 1, mobile: w < 500 }); ok(await A.ev(`document.documentElement.scrollWidth <= innerWidth`), `${w} 宽不出横滚`); }
-  step('两级：付款前写明双方各押多少；交付后先退货或协商，协商不成才发起争议');
+  step('两级：付款前写明双方各押多少；交付后先申请退货退款，协商不成才发起争议');
   await B.go('/item.html?id=' + id, `!!document.querySelector('#claimbox')`); await B.has('#claimbox', '双方各预付诉讼费'); await B.has('#claimbox', '裁决退款的，由卖家向你补还');
-  chain.deliver(o); await B.ev(`localStorage.setItem('am.buyers', JSON.stringify([${J(BUYER)}]))`); await B.go('/orders.html', `!!document.querySelector('[data-return-ask="${o}"]')`); ok(await B.ev(`document.querySelector('[data-return-ask="${o}"]').classList.contains('primary') && !/发起争议|诉讼/.test([...document.querySelectorAll('.ocard')].find(c => c.querySelector('[data-return-ask="${o}"]')).innerText)`), '卡片上最显眼的是「申请退货」，没有争议二字'); await B.click(`[data-return-ask="${o}"]`);
-  await B.has('.sheet', '请先验证买家地址归你所有'); await B.has('.sheet', '不寄回，与卖家协商'); await B.has('.sheet .stuck', '协商不成？ 发起争议'); await B.shot('p9-claim'); await B.shot('p9-claim', 375, 760);
+  chain.deliver(o); await B.ev(`localStorage.setItem('am.buyers', JSON.stringify([${J(BUYER)}]))`); await B.go('/orders.html', `!!document.querySelector('[data-return-ask="${o}"]')`); ok(await B.ev(`document.querySelector('[data-return-ask="${o}"]').classList.contains('primary') && !/发起争议|诉讼/.test([...document.querySelectorAll('.ocard')].find(c => c.querySelector('[data-return-ask="${o}"]')).innerText)`), '卡片上最显眼的是「申请退货退款」，没有争议二字'); await B.click(`[data-return-ask="${o}"]`);
+  await B.has('.sheet', '请先验证买家地址归你所有'); await B.has('.sheet .stuck', '协商不成？ 发起争议'); await B.shot('p9-claim'); await B.shot('p9-claim', 375, 760);
   await B.click('.sheet [data-dispute]'); await B.has('.claimdoc', '申请时，钱包中需有'); ok(!(await B.text('.claimdoc')).includes('逾期未提交交付'), '已交付的单不提逾期未交付'); await B.shot('p9-dispute'); await B.shot('p9-dispute', 375, 760); await B.ev(`[...document.querySelectorAll('.sheet .x')].at(-1).click()`); await sleep(400);
-  await B.click(`[data-return-ask="${o}"]`); await B.until('比例', `!!document.querySelector('.claimpick .chip')`);
-  await B.ev(`[...document.querySelectorAll('.claimpick .chip')].at(-1).click()`); await B.click('#claim-say'); await B.until('到了和卖家的会话，替买家起了头', `location.pathname === '/messages.html' && !!document.querySelector('.ta') && /协商退款 100%/.test(document.querySelector('.ta').value)`); ok(true, '起头的话写着订单与比例，由买家补完再发');
 
   step('演练站的「复制链接」：与点付款键记同一件事，回跳后单卡是买的那一种');
   await B.go('/item.html?id=' + id, `!!document.querySelector('.payslot')`); await pick('米白'); await pick('41').catch(() => {}); if (await B.ev(`!document.querySelector('.payslot a')`)) { await pick('黑色'); await pick('42'); } await B.until('付款键', `!!document.querySelector('.payslot a[href^="eravon://"]')`, 20);

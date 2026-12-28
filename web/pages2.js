@@ -196,12 +196,12 @@
     const can = conv || item && shopOf(sellerOf(o.seller) || { address: o.seller }).hasAccount;
     return { el: el('section', {}, can ? [el('p', { class: 'hint' }, D.ask), seg, el('p', {}, D.deal)] : el('p', {}, D.off)), go: el('button', { type: 'button', class: 'btn primary', id: 'claim-say', disabled: !can, onclick: say }, D.go) };
   }
-  /* 第一级，给不能退货的（数字商品、过了期限的）：只有协商 */
+  /* 被驳回、逾期，或对方提了金额之后，想先说一说的 */
   async function openTalk(o, now, conv, item) {
     const t = await talkPart(o, conv, item), past = o.confirmBy && Date.parse(o.confirmBy) <= now;
     const sh = sheetOf(S.fd.talk, el('div', { class: 'claimdoc' }, t.el, past ? el('p', { class: 'hint' }, S.fd.past) : A.rt.stuck(() => { sh.close(); openDispute(o, now, item); })), t.go);
   }
-  async function openReturn(o, now, done, b, item) { A.rt.openAsk(o, b, now, done, await talkPart(o, b && b.conversation, item), () => openDispute(o, now, item)); }
+  const openReturn = (o, now, done, b, item, back) => A.rt.openAsk(o, b, now, back, done, () => openDispute(o, now, item));
   /* 第二级：发起争议。先写清怎么裁、各押多少，再去 Eravon */
   async function openDispute(o, now, item) {
     const D = S.fd; let l = []; try { l = await A.gd.ladderOf(o); } catch (e) { }
@@ -211,15 +211,7 @@
       o.confirmBy ? el('p', { class: 'dl soon' }, icon('clock', 14), past ? D.past : D.clock(leftDur(Math.floor((Date.parse(o.confirmBy) - now) / 1000)))) : null,
       past ? null : el('section', {}, el('p', {}, D.how), A.gd.claimFacts(o.amount || String(Math.round(Number(o.price) * 1e6)), l, true)),
       past ? null : A.pv.askBox(o),
-      past ? null : el('section', {}, el('h4', {}, D.part[0]), el('p', {}, D.part[1])),
       past ? null : el('div', { class: 'acts' }, isIOS ? null : el('a', { class: 'btn primary toeravon', id: 'claim-go', href: 'eravon://', onclick: e => { if (A.CAT.sample) { e.preventDefault(); toast(S.sampleOpen); } } }, S.toEravon), A.promptKey(() => { sh.close(); orderPrompt(o, ['dispute', 'show']); }))));
-  }
-  /* 卖家提出只退一部分，买家同意：先申请退款，卖家按同一比例发出和解，核对后同意 */
-  async function openAgree(o, item, bps) {
-    const T = A.rt.T, D = S.fd, p = A.rt.pctOf(bps); let l = []; try { l = await A.gd.ladderOf(o); } catch (e) { }
-    if (!l.length && item) l = item.phases[(o.stage || 1) - 1].tiers;
-    const sh = sheetOf(T.agree, el('div', { class: 'claimdoc' }, el('section', {}, A.rt.steps(T.agreeS, p), A.gd.claimFacts(o.amount || String(Math.round(Number(o.price) * 1e6)), l, true)), el('p', { class: 'hint' }, T.agreeN),
-      el('div', { class: 'acts' }, isIOS ? null : el('a', { class: 'btn primary toeravon', id: 'claim-go', href: 'eravon://', onclick: e => { if (A.CAT.sample) { e.preventDefault(); toast(S.sampleOpen); } } }, S.toEravon), A.promptKey(() => { sh.close(); orderPrompt(o, ['dispute', 'show']); }))));
   }
   function orderCard(o, now, openSet, redraw, more, all) {
     /* 代购的单（带会话对方的）与自有商品的单，进度各画各的 */
@@ -259,7 +251,7 @@
         el('div', { class: 'price' }, el('b', {}, num(o.price)), el('small', {}, 'USDC'))),
       o.ended ? null : bought ? (t => t && el('div', { class: 'otrack' }, t))(A.bu.track(bought.o, bought.d)) : o.stages > 1 || (o.source && o.quote) ? null : (t => t && el('div', { class: 'otrack' }, t,
         !more && (o.steps || []).some(s => s.step === 'shipped') ? el('p', { class: 'hint prove' }, A.bu.T.proveHint, ' ', el('a', { class: 'linkbtn', href: 'me.html#security' }, A.bu.T.proveGo)) : null))(A.bu.ownTrack(o.pay ? Object.assign({}, o, { events: [] }) : o, digital, more && more.o)),
-      A.rt.panel(o, more && more.o, false, redraw.again || redraw, () => openDispute(o, now, it), () => openTalk(o, now, more && more.o.conversation, it), bps => openAgree(o, it, bps)),
+      A.rt.panel(o, more && more.o, false, redraw.again || redraw, () => openDispute(o, now, it), () => openTalk(o, now, more && more.o.conversation, it)),
       A.pv.askBox(o),
       digital && (o.status === 'pending' || o.status === 'opened') ? el('p', { class: 'oaddr' }, icon('chat', 14), el('span', {}, S.digNote)) : null,
       physical && (o.status === 'pending' || o.status === 'opened') ? el('p', { class: 'oaddr' }, icon('pin', 14), el('span', {}, S.addrNote)) : null,
@@ -271,11 +263,10 @@
           o.events.length ? el('button', { type: 'button', class: 'btn sm ghost', 'aria-expanded': open_, onclick: () => { open_ ? openSet.delete(o.order) : openSet.add(o.order); redraw(); } }, open_ ? S.hide : S.timeline, icon(open_ ? 'upc' : 'down', 14)) : null,
           !opened && it && sp.hasAccount ? el('button', { type: 'button', class: 'btn sm', onclick: () => A.openAsk(it) }, S.ask) : null,
           opened && !isIOS ? el('span', { class: 'pkjoin' }, el('a', { class: 'btn sm toeravon', href: 'eravon://', onclick: e => { if (CAT.sample) { e.preventDefault(); toast(S.sampleOpen); } } }, S.toEravon), pkey) : null,
-          opened && A.rt.canAsk(o, more && more.o, physical, now) ? el('button', { type: 'button', class: 'btn sm' + (more && more.o.return && more.o.return.phase === 'declined' ? '' : ' primary'), 'data-return-ask': o.order, onclick: () => A.needLogin(() => openReturn(o, now, redraw.again || redraw, more && more.o, it)) }, A.rt.T.ask)
+          opened && A.rt.canAsk(o, more && more.o) ? el('button', { type: 'button', class: 'btn sm' + (more && more.o.return && more.o.return.phase === 'declined' ? '' : ' primary'), 'data-return-ask': o.order, onclick: () => A.needLogin(() => openReturn(o, now, redraw.again || redraw, more && more.o, it, A.rt.canBack(o, physical, now))) }, A.rt.canBack(o, physical, now) ? A.rt.T.ask : A.rt.T.askPart)
             : opened && o.status === 'delivered' && !(more && more.o.return && !['ended', 'late'].includes(more.o.return.phase)) ? el('button', { type: 'button', class: 'btn sm', 'data-talk': o.order, onclick: () => openTalk(o, now, more && more.o.conversation, it) }, S.fd.talk) : null,
           canReview ? el('button', { type: 'button', class: 'btn sm', onclick: () => openReview(o, redraw.reload) }, S.writeReview) : null,
           bought && bought.o.kind === 'goods' && !bought.o.parcel && bought.o.steps.some(s => s.step === 'stored') && o.status !== 'closed' ? el('a', { class: 'btn sm primary', href: 'parcels.html' }, A.bu.T.goPack) : null,
-          bought && bought.o.kind !== 'freight' ? el('button', { type: 'button', class: 'btn sm', 'data-again': o.order, onclick: () => A.bu.buyAgain(bought.o) }, A.bu.T.again) : null,
           next && !A.locked() && nextDep === false ? el('button', { type: 'button', class: 'btn sm', disabled: true }, S.depNoPay) : next && !A.locked() ? Object.assign(el('a', { class: 'btn sm primary', href: isIOS ? null : A.payHref(next.payLink, o.item, 1, A.needsAddr(it, o.quote)), onclick: e => { if (CAT.sample) { e.preventDefault(); toast(S.samplePay); } else if (isIOS) { e.preventDefault(); A.openPrompt('buy', { physical: A.needsAddr(it, o.quote), id: o.item, link: next.payLink, price: '', chainId: o.chain, chainName: netName(o.chain), guild: EN ? CAT.guild.nameEn : CAT.guild.name }, { title: S.payTitle, refund: true }); } } }, (next.again ? S.payAgainN : S.payNext)(next.stage)), { onpay: () => { const ph = it && it.phases[next.stage - 1]; store.set('paying', { item: o.item, count: 1, price: ph ? ph.price : '', title: ph ? ph.title : null, stage: next.stage, stages: o.stages }); } }) : null,
           opened && !isIOS ? null : pkey)),
       open_ ? el('div', { class: 'otl' },
@@ -2662,6 +2653,7 @@
   }
 
   A.notifyBar = notifyBar; A.notified = notified;
+  A.statusLine = statusLine;
   A.pages = Object.assign(A.pages || {}, { orders: pageOrders, me: pageMe, messages: pageMessages, seller: pageSeller, sorders: pageSeller, sshop: pageSellerShop, sagent: pageSellerAgent, rulings: pageRulings, data: pageData, fees: pageFees, promote: pagePromote, paid: pagePaid, proven: pageProven, support: pageSupport, mailoff: pageMailOff, signin: pageSignin, sell: pageSell, start: pageStart, legal: () => { A.loadCatalog().catch(() => { }); } });
   (A.pages[PAGE] || (() => { }))();
 })();

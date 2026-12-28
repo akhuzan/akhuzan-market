@@ -82,7 +82,7 @@ try {
 
   step('买家的订单页写着商品；申请退款后给出原件、步骤与截止时间');
   env.chain.deliver(at); await B.ev(`localStorage.setItem('am.buyers', ${J(J([BUYER]))})`); await B.go('/orders.html', `!!document.querySelector('[data-return-ask]')`); await B.has('.ocard', '降噪耳机 黑色 256GB'); await C.go('/orders.html', `!!document.querySelector('.otrack .cur')`); await C.has('.otrack .cur', '已发货', 20);
-  await judging(); await J_.has('#judge', '没有争议中的隐私订单'); await B.click('.ocard footer [aria-expanded]'); await B.has('.pvdetail', q.goodsSha); await B.has('.pvdetail', '下载原件'); await both(B, 'p8-detail');
+  await judging(); await J_.has('#judge', '没有待裁决的订单'); await B.click('.ocard footer [aria-expanded]'); await B.has('.pvdetail', q.goodsSha); await B.has('.pvdetail', '下载原件'); await both(B, 'p8-detail');
   env.chain.dispute(at); await B.has('.ocard', '争议中', 20); await both(B, 'p9-dispute');
   await A.go('/seller-orders.html', `!!document.querySelector('.sorders')`); await A.has('.sorders', '降噪耳机', 20); await both(A, 'p10-seller');
 
@@ -97,7 +97,7 @@ try {
   env.chain.rule(at, 1); env.chain.close(at, Number(q.amount), 3); await C.until('判决记录', `fetch('/data/rulings.json', { cache: 'no-store' }).then(r => r.json()).then(j => j.rulings.length === 1)`, 20);
   await C.go('/rulings.html', `!!document.querySelector('.rul')`); await C.has('.rul', '隐私订单'); await C.has('.rul', '裁决记录编号'); await C.shot('p12-rulings');
   await C.go('/orders.html', `!!document.querySelector('.ocard')`); await C.has('.ocard', '裁决'); await C.shot('p12-order'); await C.until('已裁决的单不留着停在半路的进度', `!document.querySelector('.otrack')`);
-  await J_.has('#judge', '没有争议中的隐私订单', 20); await J_.press('#judge .seg button', '已结案'); await J_.has('.jd', '降噪耳机');
+  await J_.has('#judge', '没有待裁决的订单', 20); await J_.press('#judge .seg button', '已结案'); await J_.has('.jd', '降噪耳机');
 
   step('手机宽度与六种语言');
   for (const lang of ['en', 'es', 'ar', 'fr', 'id']) { await B.go(`/${lang}/messages.html#c=${conv}`, `!!document.querySelector('.quote .pvsum code')`); await B.shot('p18-' + lang, 375, 760); await B.go(`/${lang}/me.html#privacy`, `!!document.getElementById('pv-default')`); await B.shot('p19-' + lang, 375, 760); }

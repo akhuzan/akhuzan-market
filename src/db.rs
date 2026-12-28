@@ -784,7 +784,8 @@ INSERT OR IGNORE INTO notes_off (account, kind) SELECT account, 'due' FROM notes
 DELETE FROM notes_off WHERE kind IN ('shop-new', 'price-drop', 'restock', 'expiring');
 "#,
     r#"
--- Returns between the two sides of an order (spec §5.14), each time as it was reached. `body`
+-- Returns and partial refunds between the two sides of an order (spec §5.14), each time as it
+-- was reached. `part`: nothing goes back; `offer_own`: the share standing is the buyer's own. `body`
 -- is what they wrote, sealed like the order's steps; `conversation` is 0 for catalog goods.
 CREATE TABLE returns (
   id           INTEGER PRIMARY KEY,
@@ -800,8 +801,12 @@ CREATE TABLE returns (
   given_at     INTEGER,
   sent_at      INTEGER,
   got_at       INTEGER,
+  part         INTEGER NOT NULL,
   offer_bps    INTEGER,
   offered_at   INTEGER,
+  offer_own    INTEGER NOT NULL DEFAULT 0,
+  agreed_bps   INTEGER,
+  agreed_at    INTEGER,
   ended_at     INTEGER,
   sender       TEXT    NOT NULL,
   sealed_at    INTEGER NOT NULL,

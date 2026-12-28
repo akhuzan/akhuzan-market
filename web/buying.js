@@ -24,7 +24,7 @@
     parcelNo: 'No.', orders: 'Orders', parcels: 'Parcels', myT: 'My parcels', sT: 'Parcels', needLogin: 'Sign in to see the progress of your buying orders.',
     ready: 'In the warehouse', readyHintB: 'Tick what should go together and ask the agent to send it.', free: n => `${n} days of free storage left`, freeEnd: 'Free storage has ended', freeLate: 'Goods whose freight stays unpaid after free storage count as delivered.', pickSum: (n, w) => `${n} selected · ${kg(w)}`, ask: n => n > 1 ? 'Pack and send' : 'Send', askS: n => n > 1 ? 'Pack and quote freight' : 'Quote freight', pickNone: 'Nothing selected', asked: 'Request sent', how: ['Sending together', [['Buy', 'Each item is an order of its own; the agent buys it and brings it to the warehouse.'], ['Pack', 'Tick what goes together and ask for it to be sent.'], ['Pay the freight', 'The agent weighs the parcel and quotes the freight at the agreed rate.'], ['Receive', 'After delivery, confirm each order in Eravon; only then are goods and freight released.']]], none: 'No parcels yet', noneSubB: 'Goods bought for sending abroad appear here once they reach the agent’s warehouse.', noneSubS: 'Goods orders appear here once they reach your warehouse.',
     way: 'Being bought', wayS: 'To be stored', inParcel: 'Parcels', pst: { quote: 'Waiting for the freight quote', pay: 'Freight to be paid', send: 'Waiting to be sent' }, pstS: { quote: 'Freight to be quoted', pay: 'Waiting for the buyer to pay', send: 'To be sent' }, toPay: 'View freight quote', quoteF: 'Quote freight', cancel: 'Undo packing', cancelled: 'Packing undone', count: n => `${n} order${n === 1 ? '' : 's'}`, done: 'Closed', dest: c => `To ${c}`, deliverBy: 'Deliver by',
-    again: 'Buy again', goPack: 'Pack and send',
+    goPack: 'Pack and send',
     paid: 'Paid · case open', seeOrder: 'View order', release: 'Released', releaseV: 'after delivery abroad', rateK: 'Freight rate', untilK: 'Rate valid until', storeK: 'Free storage', storeV: n => `${n} days from arrival in the warehouse`, packK: 'Parcel', agreedK: 'By the agreed rate', agreedOk: 'as agreed', agreedOver: d => `${d} USDC above`, agreedOff: 'the rate has expired', freightPaid: 'The freight is paid separately after packing, at the rate above.',
     ethHint: 'Network fees are paid in ETH.', ethHow: 'How to get some', ethT: 'ETH for network fees', eth: ['Keep a little ETH on the network you pay on, at the same address as your USDC. Current fees are listed on the Fees page.', 'From an exchange: withdraw ETH on the same network to the address shown under Receive in Eravon.', 'With USDC only: use Swap in the Eravon wallet to change some USDC into ETH. On Ethereum and Base, turn on Gas-free when you have no ETH.'], ethFees: 'View fees',
     taking: 'Taking requests', feeL: 'Markup', feePct: 'Share of the listed price', feeMinL: 'At least, per order (optional)', yuan: 'CNY', ruleOpt: 'More on the markup (optional)', eFee: 'The markup is invalid. Please enter 0 to 100 percent.', eMin: 'The least amount is invalid. Please enter yuan with at most two decimals.', eFeeNone: 'No markup given. Please fill in the share or the description.',
@@ -52,7 +52,7 @@
     parcelNo: '包裹号', orders: '订单', parcels: '包裹', myT: '我的包裹', sT: '包裹', needLogin: '登录后查看代购订单的进度。',
     ready: '已入库', readyHintB: '勾选要一起寄的商品，申请合箱寄出。', free: n => `免费仓储剩 ${n} 天`, freeEnd: '免费仓储已到期', freeLate: '运费单逾免费仓储期未付款的，按入库视为交付。', pickSum: (n, w) => `已选 ${n} 件 · ${kg(w)}`, ask: n => n > 1 ? '申请合箱寄出' : '申请寄出', askS: n => n > 1 ? '合箱并开运费单' : '开运费单', pickNone: '尚未选择', asked: '已发送申请', how: ['合箱寄出流程', [['采购入库', '每件商品一张单，代购买下后送入仓库。'], ['申请合箱', '勾选要一起寄的商品，申请寄出。'], ['付运费', '代购称重，按约定运价开运费单。'], ['签收放款', '收到后在 Eravon 中逐单确认，货款与运费此时才放给代购。']]], none: '暂无包裹', noneSubB: '寄往海外的代购商品到达代购仓库后，显示在此处。', noneSubS: '寄往海外的货款单入库后，显示在此处。',
     way: '采购中', wayS: '待入库', inParcel: '包裹', pst: { quote: '等待代购报运费', pay: '待付运费', send: '等待寄出' }, pstS: { quote: '待开运费单', pay: '等待买家付运费', send: '待寄出' }, toPay: '查看运费单', quoteF: '开运费单', cancel: '取消合箱', cancelled: '已取消', count: n => `${n} 单`, done: '已结案', dest: c => `寄往${c}`, deliverBy: '交付截止',
-    again: '再买一次', goPack: '去合箱',
+    goPack: '去合箱',
     paid: '已付款 · 已开案', seeOrder: '查看订单', release: '放款', releaseV: '海外签收后', rateK: '运价', untilK: '运价有效至', storeK: '免费仓储', storeV: n => `自入库起 ${n} 天`, packK: '合箱', agreedK: '按约定运价', agreedOk: '与约定一致', agreedOver: d => `高出 ${d} USDC`, agreedOff: '约定运价已过期', freightPaid: '国际运费在合箱称重后按上述运价另付。',
     ethHint: '链上手续费以 ETH 支付。', ethHow: '如何准备', ethT: '准备 ETH 手续费', eth: ['在付款的网络上留少量 ETH，与 USDC 放在同一地址。当前手续费见「费用」页。', '从交易所提取：网络选择与 USDC 相同的一种，地址填写 Eravon 中「收款」显示的地址。', '只有 USDC：在 Eravon 钱包的「兑换」中把少量 USDC 换成 ETH。在以太坊主网与 Base 上没有 ETH 时，可打开「免 Gas」。'], ethFees: '查看费用',
     taking: '接单中', feeL: '加价', feePct: '标价的百分比', feeMinL: '每单至少（选填）', yuan: '元', ruleOpt: '加价补充说明（选填）', eFee: '加价比例无效。请填写 0 至 100 的数值。', eMin: '最低加价无效。请填写以元计、至多两位小数的金额。', eFeeNone: '尚未填写加价。请填写百分比或补充说明。',
@@ -412,17 +412,6 @@
     const sh = sheetOf(T.updT, [el('b', { class: 'shsub' }, o.title), body], [undo, go]);
   }
 
-  /* ---------- 再买一次：带着那次请求的商品、收货地与代购回到请求页 ---------- */
-  function buyAgain(o) {
-    /* 一次请求里报了几张单的，只带这一张单的商品 */
-    const urls = o.source ? [o.source.url, ...(o.source.more || []).map(m => m.url)] : [];
-    const asked = reqLinks(o.request), mine = asked.filter(l => urls.includes(l.url)), r = o.request || {};
-    const links = (mine.length ? mine : asked.length === 1 && urls.length ? [Object.assign({}, asked[0], { url: urls[0], platform: (A.platformOfUrl(urls[0]) || {}).id || 'other' })] : urls.map(u => ({ url: u, platform: (A.platformOfUrl(u) || {}).id || 'other' }))).map(l => ({ link: l.url, platform: l.platform, spec: l.spec || '', qty: l.qty || 1 }));
-    if (!links.length) return;
-    A.draft.set('req', { links, country: r.country || (o.ship ? o.ship.to : 'CN'), city: r.city || '', to: o.peer.address });
-    location.href = 'request.html';
-  }
-
   /* ---------- 包裹页：买家「我的包裹」与代购「包裹」 ---------- */
   const tabs = on => el('nav', { class: 'subnav static optabs' }, el('div', { class: 'in' }, (ZONE === 'seller' ? [['orders', 'seller-orders.html', T.orders], ['parcels', 'seller-parcels.html', T.parcels]] : [['orders', 'orders.html', T.orders], ['parcels', 'parcels.html', T.parcels]]).map(([k, href, t]) => el('a', { href, class: k === on ? 'on' : '' }, t))));
   /* 去报价：这一份跟着账号走，只有带着请求编号打开的上架页才读它 */
@@ -578,6 +567,6 @@
     return el('label', { class: 'switch sm' }, inp, el('span', { class: 'knob', 'aria-hidden': 'true' }), on ? T.taking : T.paused);
   }
 
-  A.bu = { T, startQuote, ownTrack, shipsOwn, kg, yuan, cents, usdc, cost, MONEY, feeText, feeOf, markup, ratesFor, rateLine, bansFor, banLink, banAll, prof, serviceView, ethNote, shotThumb, reqLinks, reqItems, itemWords, itemTitle, openDecline, buying, keyOf, freightOf, stepsOf, lastStep, track, openUpdate, buyAgain, tabs, quoteFreight, termsForm, pauseSwitch };
+  A.bu = { T, startQuote, ownTrack, shipsOwn, kg, yuan, cents, usdc, cost, MONEY, feeText, feeOf, markup, ratesFor, rateLine, bansFor, banLink, banAll, prof, serviceView, ethNote, shotThumb, reqLinks, reqItems, itemWords, itemTitle, openDecline, buying, keyOf, freightOf, stepsOf, lastStep, track, openUpdate, tabs, quoteFreight, termsForm, pauseSwitch };
   A.pages = Object.assign(A.pages || {}, { request: pageRequest, parcels: pageParcels });
 })();

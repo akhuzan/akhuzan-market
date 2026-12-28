@@ -289,15 +289,14 @@ pub fn digest_asked(c: &Connection) -> rusqlite::Result<HashSet<(u64, String)>> 
 /// Orders the judge's page lists at most.
 const JUDGE_MAX: usize = 200;
 
-/// The orders in dispute, or closed after one, whose terms keep something from the public: a
-/// private goods text, with its original, or a judgment to be published as its hash only. For the
-/// account `[judge]` names, signed in; an agent token of it is not enough, and to everyone else
+/// The orders in dispute, or closed after one: where the two sides are settling it themselves and
+/// where it is the judge's to rule, a private goods text with its original, and whether the
+/// judgment is to be published as its hash only. For the account `[judge]` names, signed in; an agent token of it is not enough, and to everyone else
 /// there is nothing here.
 async fn judge(State(app): State<Arc<App>>, auth: Auth) -> ApiResult<Json<Value>> {
     if app.cfg.judge.as_deref() != Some(auth.address.as_str()) {
         return Err(ApiError::not_found("no such endpoint"));
     }
-    let wants = app.store.read(|c| Ok::<_, ApiError>(digest_asked(c)?)).await?;
     let (live, settled) = (app.market.live(), app.market.snapshot());
     let snap = live
         .as_ref()
@@ -305,15 +304,33 @@ async fn judge(State(app): State<Arc<App>>, auth: Auth) -> ApiResult<Json<Value>
         .or(settled.as_deref())
         .ok_or_else(|| ApiError::unavailable("the chains are not read yet"))?;
     let asked = |o: &crate::derive::Order| o.events.iter().find(|e| e.k == "disputed").map_or(0, |e| e.time);
-    let mut l: Vec<_> = snap.orders.iter().filter(|o| o.disputed && (o.hidden || o.digest.is_some())).collect();
+    let mut l: Vec<_> = snap.orders.iter().filter(|o| o.disputed).collect();
     l.sort_by_key(|o| (o.status != "disputed", std::cmp::Reverse(asked(o))));
+    l.truncate(JUDGE_MAX);
+    let open: Vec<(u64, String, i64)> = l
+        .iter()
+        .filter(|o| o.status == "disputed")
+        .map(|o| (o.chain, o.instance.clone(), asked(o)))
+        .collect();
+    let a = app.clone();
+    let (wants, talks) = app
+        .store
+        .read(move |c| {
+            let mut t = HashMap::new();
+            for (chain, order, at) in open {
+                let v = crate::returns::talks(&a, c, chain, &order, at)?;
+                t.insert((chain, order), v);
+            }
+            Ok::<_, ApiError>((digest_asked(c)?, t))
+        })
+        .await?;
     let out: Vec<Value> = l
         .into_iter()
-        .take(JUDGE_MAX)
         .map(|o| {
             let mut v = o.full_json(None, None, false);
             v["digestAsked"] = json!(wants.contains(&(o.chain, o.instance.clone())));
             v["disputedAt"] = json!(iso(asked(o)));
+            v["talks"] = talks.get(&(o.chain, o.instance.clone())).cloned().unwrap_or(Value::Null);
             v["original"] = json!(app.originals.get(&o.goods_sha).filter(|_| o.hidden).map(|x| x.text.clone()));
             v
         })

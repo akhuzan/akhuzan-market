@@ -398,7 +398,7 @@ back:<回跳地址原文字节的 SHA-256，小写十六进制>
 
 **判决书只公布哈希摘要**（`ruling`）。标记块的 `ruling digest` 表示双方在条款里已同意；`ruling ask` 表示卖家同意由买家决定，买家在裁决前用 `PUT /api/digest/<链号>/<订单>` 提出、`DELETE` 撤回，账号须已证明这张订单的买家地址是自己的（第七节的同一条规矩）。公开条款里各有一行。订单的 `digest` 是 `digest`、`ask` 或 `null`，`digestAsked` 是买家是否提出。隐私报价的条款本身就写明 `digest`。
 
-**判官。** `[judge] account` 是一个站内账号，与客服账号分开；只有它登录后打得开 `/judge.html` 与 `GET /api/judge`（代理令牌不行，别人得到 404）。那里列出提过争议、并且商品信息或判决书不公开的订单，隐私订单附原件。争议之前判官看不到。
+**判官。** `[judge] account` 是一个站内账号，与客服账号分开；只有它登录后打得开 `/judge.html` 与 `GET /api/judge`（代理令牌不行，别人得到 404）。那里列出全部提过争议的订单，写明判决书能否公开，隐私订单附原件。双方可能已经谈好、正在和解，所以每张争议中的单带 `talks`：`{state, bps, agreedAt, by}` 或 `null`。`settling` 是双方已同意这个比例、等卖家发出和解；`overdue` 是同意并提了争议之后满 3 天仍没有和解，要由判官裁决；`offered` 是卖家提过比例而买家没有同意；`asked` 是买家提过比例而卖家没有同意；没有提过的为 `null`。只在聊天里谈好的不在其中。争议之前判官看不到。
 
 ### 5.6 通知
 
@@ -493,7 +493,7 @@ AI 用 §5.3.2 的模型、规则与当天的总次数，每个聊天一天至�
 
 **申请退款预付多少。** 诉讼费按行会对本站的报价算（`state.json` 的 `deposit`：`feeFixed` 加成交价乘 `feeBps`，夹在 `feeMin` 与 `feeMax` 之间）。卖家开案时押一份，买家申请退款时押同样的一份，由谁承担看判定那一档的 `feeBearer`。商品页「申请退款」与报价卡同名的链接写明：双方各预付多少、裁决退款的由卖家补还、卖家逾期未交付的全额取回无需预付、钱包中需预留多少。退款各档里有一档不是由卖家承担的，改写成「按判定的退款档位约定」。
 
-**退货、协商与争议，分两级。** 买家的单在「已交付」时，最显眼的一枚键是「申请退货」（5.14）。弹窗里二选一：退货退款，或不寄回、与卖家协商（从这一单条款的退款档位里选比例，带到会话里替买家起个头，由他补完再发）；数字商品与过了期限的只有协商。第二级是「发起争议」，平时只在弹窗底部与订单详情里各有一行小字：写明由判官裁决、要押的数、已谈好只退一部分时怎样办和解，再给去 Eravon 的键与提示词。卖家逾期未给地址或未退款、驳回了退货、对寄回的东西提出异议，或退货没办完而确认期限只剩 3 天时，它才变成那一块里的主键，并写明原因。退款档位取自条款原文（`/api/texts`）。确认期限一过，合约不再收申请，只留协商。
+**退货、部分退款与争议，分两级。** 买家的单在「已交付」时，最显眼的一枚键是「申请退货退款」（5.14）。弹窗里二选一：退货退款，或部分退款（商品不寄回，从这一单条款的退款档位里选，或自己填金额）；数字商品与过了确认期限的只有部分退款，键写「申请部分退款」。第二级是「发起争议」，平时只在弹窗底部与订单详情里各有一行小字：写明由判官裁决与要押的数，再给去 Eravon 的键与提示词。卖家逾期、驳回、对寄回的东西提出异议，或还没办完而确认期限只剩 3 天时，它才变成那一块里的主键，并写明原因。退款档位取自条款原文（`/api/texts`）。确认期限一过，合约不再收争议。
 
 ### 5.9 收货地址
 
@@ -551,13 +551,13 @@ AI 用 §5.3.2 的模型、规则与当天的总次数，每个聊天一天至�
 
 **放款与逾期。** 货款单与运费单都在海外签收后由代购提交交付，买家确认后放款。运价与免费仓储天数写进货款单的条款；代购已按写明的运价开出运费单，买家逾免费仓储期仍未付款的，按入库视为交付。这一条由上架页写进货款单的退款档位与交付说明，由判官据此裁决；本站的程序不替任何一方提交交付。
 
-**读。** `GET /api/buying`（代理令牌可用，带 `ETag`）交回 `{now, orders:[…], parcels:[…]}`：账号的代购请求下的全部订单，两边的都在；目录商品的订单，买家地址证明过归这个账号的、卖家钥与它互认的，也在（没有 `conversation`、`ref`、`peer`、`request`）。`role` 是 `buyer` 或 `seller`。订单带 `/api/orders` 的主要各项，另有 `kind`（`own` 店铺自己的商品、`digital` 数字商品、`home`、`all`、`goods`、`freight`）、`conversation`、`ref`（所答复的请求）、`peer`、`steps:[{step, at, link, number, note, weight}]`、`storedUntil`（免费仓储到何时）、`deliveredAt`（卖家在链上声明交付的时间，没有为 `null`；代购没填进度时，页面据它把进度画到至少已发货一步）、`parcel`（所在包裹）与 `request`（那次请求的内容，再买一次用）。包裹是 `{number, ref, conversation, role, peer, country, byBuyer, at, orders:[{chain, order}], quotes:[{chain, termsHash, postedAt, onSale, weight}]}`。
+**读。** `GET /api/buying`（代理令牌可用，带 `ETag`）交回 `{now, orders:[…], parcels:[…]}`：账号的代购请求下的全部订单，两边的都在；目录商品的订单，买家地址证明过归这个账号的、卖家钥与它互认的，也在（没有 `conversation`、`ref`、`peer`、`request`）。`role` 是 `buyer` 或 `seller`。订单带 `/api/orders` 的主要各项，另有 `kind`（`own` 店铺自己的商品、`digital` 数字商品、`home`、`all`、`goods`、`freight`）、`conversation`、`ref`（所答复的请求）、`peer`、`steps:[{step, at, link, number, note, weight}]`、`storedUntil`（免费仓储到何时）、`deliveredAt`（卖家在链上声明交付的时间，没有为 `null`；代购没填进度时，页面据它把进度画到至少已发货一步）、`parcel`（所在包裹）与 `request`（那次请求的内容）。包裹是 `{number, ref, conversation, role, peer, country, byBuyer, at, orders:[{chain, order}], quotes:[{chain, termsHash, postedAt, onSale, weight}]}`。
 
-### 5.14 退货
+### 5.14 退货与部分退款
 
-退货由双方自行办理，判官不介入；本站记下每一步与期限，提醒轮到的一方，逾期的写明。钱由卖家在 Eravon 里退：全额是 `refund`（已交付的，判官的待命费从卖家押金里付）；只退一部分的走和解。Eravon 0.1.6.1 的界面在争议之前没有和解的入口，所以分三步：卖家在本站提出比例，买家同意的，在 Eravon 申请退款并垫付诉讼费，卖家按同一比例发出和解，买家核对后同意，诉讼费返还。本站只传达比例与步骤，合约不读它。
+退货与部分退款由双方自行办理，判官不介入；本站记下每一步与期限，提醒轮到的一方，逾期的写明。钱由卖家在 Eravon 里退：全额是 `refund`（已交付的，判官的待命费从卖家押金里付）；只退一部分的走和解。合约的 `settle` 在已交付与争议中都收，不用先提争议，买家也不用垫付诉讼费：双方在本站同意一个比例，卖家在 Eravon 按它发出和解，买家在 Eravon 同意，随即结案。本站只传达比例与步骤，合约不读它。Eravon 要有「没有争议时的和解」这个入口，这一段才能上线。
 
-`POST /api/returns` `{chain, order, reason, note, platform}`：买家申请。代购报价下的认那次请求的买家，目录商品的认证明过买家地址归自己的账号（第七节）。订单须已交付、在确认期限内（争议中的也可以），数字商品与运费单不行；同时只有一次，一张单至多五次。`reason` 是 `wrong`、`broken`、`differs`、`missing`、`quality`、`fake`（商品有问题）、`unwanted`、`size`（不想要了）或 `other`（须写 `note`），`note` 至多 300 字。`platform` 为真是要直接寄回原平台，须是条款允许的。
+`POST /api/returns` `{chain, order, reason, note, platform, bps}`：买家申请。带 `bps`（万分之一，1 至 10000）的是部分退款：商品不寄回，数字商品也可以，确认期限过了、案还没结的也可以；不带的是退货。代购报价下的认那次请求的买家，目录商品的认证明过买家地址归自己的账号（第七节）。订单须已交付、在确认期限内（争议中的也可以），数字商品与运费单不行；同时只有一次，一张单至多五次。`reason` 是 `wrong`、`broken`、`differs`、`missing`、`quality`、`fake`（商品有问题）、`unwanted`、`size`（不想要了）或 `other`（须写 `note`），`note` 至多 300 字。`platform` 为真是要直接寄回原平台，须是条款允许的。
 
 `PUT /api/returns/<编号>` `{do, note, number, link, platform, bps}`：
 
@@ -567,13 +567,14 @@ AI 用 §5.3.2 的模型、规则与当天的总次数，每个聊天一天至�
 | `decline` | 卖家 | 还没给地址时驳回，须写 `note`。条款承诺了无理由退货、申请时又没超过签收后的天数的，不能驳回；卖家没有报过签收的，不算超过 |
 | `sent` | 买家 | 寄出，须写运单号 `number`；可以改，寄出的日子不变 |
 | `got` | 卖家 | 收到退货 |
-| `offer` | 卖家 | 收到退货后提出只退一部分，`bps` 为退给买家的比例（万分之一，1 至 9999）；可以改，改一次通知买家一次。提出后轮到买家，不再计卖家的退款期限；确认期限已过又没有争议的，不能提 |
+| `offer` | 卖家 | 收到退货后，或答复部分退款时，提出退给买家的比例 `bps`（1 至 9999）；买家同意之前可以改，改一次通知一次 |
+| `agree` | 轮到答复的一方 | 同意现行的比例，`bps` 须与它一致：买家提的由卖家同意，卖家提的由买家同意。同意之后不再改，也不能撤回 |
 | `object` | 卖家 | 寄回的与寄出的不符，须写 `note`；此后由双方协商或由判官裁决 |
-| `cancel` | 买家 | 寄出之前撤回 |
+| `cancel` | 买家 | 寄出之前撤回；部分退款在双方同意之前撤回 |
 
-期限：卖家 3 天内给地址，买家收到地址后 7 天内寄出，卖家收到后 3 天内核对并退款。卖家逾期的，买家那边写明可以发起争议申请退款，裁决退款或双方和解的，垫付的诉讼费返还；买家逾期未寄出的，这次申请关闭，可以重新申请。退回途中丢失或损坏由买家承担，页面请他用可以查询物流的方式寄出。订单结案，退货随之结束。退货不延长确认期限：剩余不足 7 天、3 天、1 天时各提醒买家一次。演练站的一天由配置的 `return_day_secs` 定。
+期限：卖家 3 天内给地址，买家收到地址后 7 天内寄出，卖家收到后 3 天内核对并退款；部分退款的申请卖家 3 天内答复，双方同意后卖家 3 天内发出和解。卖家逾期的，买家那边写明可以发起争议申请退款，裁决退款或双方和解的，垫付的诉讼费返还；买家逾期未寄出的，这次申请关闭，可以重新申请。退回途中丢失或损坏由买家承担，页面请他用可以查询物流的方式寄出。订单结案，退货随之结束。退货不延长确认期限：剩余不足 7 天、3 天、1 天时各提醒买家一次。演练站的一天由配置的 `return_day_secs` 定。
 
-两边各自在 `GET /api/buying` 的订单里读到 `promise:{days, platform}`（这张单的条款承诺了什么）与 `return`（最近一次，没有为 `null`）：`{id, phase, due, over, reason, note, platform, why, number, link, askedAt, declinedAt, givenAt, sentAt, gotAt, offer, endedAt, canDecline}`，`phase` 是 `asked`、`given`、`late`、`sent`、`got`、`declined`、`objected`、`ended`。`note`、`why`、`number`、`link` 加密存放，别人读不到；`offer` 是 `{bps, at}` 或 `null`；`/api/orders` 与公开数据里没有退货。
+两边各自在 `GET /api/buying` 的订单里读到 `promise:{days, platform}`（这张单的条款承诺了什么）与 `return`（最近一次，没有为 `null`）：`{id, part, phase, due, over, reason, note, platform, why, number, link, askedAt, declinedAt, givenAt, sentAt, gotAt, offer, endedAt, canDecline}`，`phase` 是 `asked`、`given`、`late`、`sent`、`got`、`declined`、`objected`、`bid`（卖家提了比例，等买家）、`settle`（双方同意，等卖家发出和解）、`ended`。`note`、`why`、`number`、`link` 加密存放，别人读不到；`offer` 是 `{bps, at, own, agreedAt}` 或 `null`，`own` 为真是买家自己提的；`/api/orders` 与公开数据里没有退货。
 
 ## 六、审核
 
@@ -767,7 +768,7 @@ JSON 进出。出错：HTTP 状态码加 `{"error":{"code":"E_…","message":"�
 | `POST /api/me/public-terms` `{goods, lang, shop?}` | 是 | 几条上架记录各自的公开条款（5.8）；代理令牌可用 |
 | `POST /api/me/originals` `{goods}`、`GET /api/me/originals` | 是 | 隐私报价的原件：代购交上，两方取回（5.5.1）；代理令牌可用 |
 | `PUT /api/digest/<链号>/<订单>`、`DELETE` 同址 | 是 | 买家要求判决书只公布哈希摘要，或撤回；代理令牌可用 |
-| `GET /api/judge` | 只有判官账号 | 争议中与结案的隐私订单，附原件 |
+| `GET /api/judge` | 只有判官账号 | 争议中与争议后结案的订单，附和解进展；隐私订单附原件 |
 | `PUT /api/me/notify` `{off}` | 是 | 关掉哪几样提醒（5.6） |
 | `POST /api/conversations/<id>/offer` `{values, qty, price, place, note}` | 是 | 店铺在咨询里单独报价（5.5）；交回 `{ref}` |
 | `PUT /api/me/stock` `{item, option?, left}` | 是 | 设一件商品的剩余件数（5.8）；不是这件商品卖家钥互认的账号 `E_FORBIDDEN` |

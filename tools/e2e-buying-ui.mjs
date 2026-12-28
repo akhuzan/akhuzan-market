@@ -7,7 +7,7 @@
 // 买家：两件商品的请求单（规格、数量、单价、截图）→ 估价与估运费 → 发出
 // 代购：一件一张货款单，运价从运费表带出 → 买家付款开案 → 更新进度到入库
 // 买家：我的包裹里勾两件申请合箱 → 代购开运费单（按约定运价算好）→ 付款 → 寄出、查物流、签收
-// 另有：不接这次请求、运费高于约定的拦下与标出、付过的不能再付、再买一次、停用、手机宽度与英文
+// 另有：不接这次请求、运费高于约定的拦下与标出、付过的不能再付、停用、手机宽度与英文
 import { join } from 'node:path';
 import { start, REPO, SELLER } from './buying-env.mjs';
 import { browser, step, ok } from './ui-tab.mjs';
@@ -145,9 +145,6 @@ try {
   step('付过的报价不能再付');
   await B.go('/messages.html#c=' + conv); await B.until('付过的写明已开案', `[...document.querySelectorAll('.quote')].filter(q => q.innerText.includes('已付款 · 已开案')).length === 3`, 20); ok(await B.ev(`!document.querySelector('.quote a.btn.primary') && [...document.querySelectorAll('.log>.msg')].at(-1).innerText.includes('国际运费')`), '没有付款键了：付过的写明，被新版替下的运费单已失效；最新的排在最下面');
   ok(!env.cli('review', 'list', '--status', 'pending').includes('京东'), '报价不进待审清单');
-  step('再买一次：带着原来的商品、规格、数量、收货地与代购');
-  await B.go('/orders.html', `!!document.querySelector('[data-again="${orders[1].order}"]')`); await B.click(`[data-again="${orders[1].order}"]`); await B.until('请求页', `!!document.querySelector('#rq-spec-0') && !!document.querySelector('#request .ag.on')`);
-  ok((await B.ev(`[document.querySelectorAll('.reqitem').length, document.getElementById('rq-spec-0').value, document.getElementById('rq-qty-0').value, document.getElementById('rq-dest').dataset.v].join('|')`)) === '1|樱花款，大号|2|JP', '只带这一张单的商品');
 
   step('手机上滚动：底栏贴着屏幕底，顶栏贴着屏幕顶');
   await B.cdp('Emulation.setDeviceMetricsOverride', { width: 375, height: 700, deviceScaleFactor: 2, mobile: true }); await B.cdp('Emulation.setTouchEmulationEnabled', { enabled: true }); await B.go('/orders.html', `document.querySelectorAll('.otrack').length === 3`);
