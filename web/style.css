@@ -2320,3 +2320,5 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 .claimdoc>.stuck{border-top:1px solid var(--line);padding-top:14px}
 .claimdoc .form{gap:10px}
 .rtbox .warnp{color:var(--warn)}
+.waypick{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.waypick .netck{height:auto;min-height:46px;white-space:normal;line-height:1.35}

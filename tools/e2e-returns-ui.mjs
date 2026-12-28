@@ -56,7 +56,7 @@ try {
 
   step('买家申请：预置的原因，或自己写；不想要了的要卖家同意');
   await B.click(`[data-return-ask="${cup}"]`); await B.until('弹窗', `!!document.querySelector('#rt-why')`); await B.has('.sheet', '退货不延长这一期限'); await B.click('#rt-go'); await B.has('.sheet .err.on', '请选择退货原因');
-  await B.has('.sheet .stuck', '协商不成？ 发起争议'); await B.press('.sheet .seg button', '不寄回，与卖家协商'); await B.has('.sheet', '期望退款比例'); ok(await B.ev(`document.querySelector('#rt-go').hidden && !document.querySelector('#claim-say').hidden`), '换到协商，键也跟着换'); await B.shot('r4-talk'); await B.shot('r4-talk', 375, 760); await B.press('.sheet .seg button', '退货退款');
+  await B.has('.sheet .stuck', '协商不成？ 发起争议'); await B.click('.waypick input[value=keep]'); await B.has('.sheet', '期望退款比例'); ok(await B.ev(`document.querySelector('#rt-go').hidden && !document.querySelector('#claim-say').hidden`), '换到协商，键也跟着换'); await B.shot('r4-talk'); await B.shot('r4-talk', 375, 760); await B.click('.waypick input[value=back]');
   await B.set({ '#rt-why': 'other' }); await B.click('#rt-go'); await B.has('.sheet .err.on', '请写明退货原因');
   await B.set({ '#rt-why': 'unwanted' }); ok(await B.ev(`!document.querySelector('.sheet .hint[hidden]') && !document.querySelector('#rt-plat')`), '没有承诺的，写明须经卖家同意；店里自己的商品没有「寄回原平台」'); await both(B, 'r4-ask');
   await B.set({ '#rt-note': '颜色与家里的不搭' }); await B.click('#rt-go'); await inCard('白瓷杯', '等待卖家提供退货地址'); await both(B, 'r5-waiting');

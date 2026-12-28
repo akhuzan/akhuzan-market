@@ -99,7 +99,8 @@
     const back = el('div', { class: 'form' }, left > 0 ? el('p', { class: 'hint' }, T.clock(A.leftDur(left))) : null, el('label', { for: 'rt-why' }, T.whyL), why, mind, el('label', { for: 'rt-note' }, T.noteL), note,
       p.platform ? el('label', { class: 'netck' }, plat, T.toPlat) : null, err);
     talk.el.hidden = talk.go.hidden = true;
-    const way = A.segOf([['back', T.way.back], ['keep', T.way.keep]], 'back', k => { const y = k === 'back'; back.hidden = go.hidden = !y; talk.el.hidden = talk.go.hidden = y; [...way.children].forEach((x, i) => { const on = i === (y ? 0 : 1); x.classList.toggle('on', on); x.setAttribute('aria-selected', on); }); });
+    const pick = k => { const y = k === 'back'; back.hidden = go.hidden = !y; talk.el.hidden = talk.go.hidden = y; };
+    const way = el('div', { class: 'waypick', role: 'radiogroup', 'aria-label': T.ask }, ['back', 'keep'].map(k => el('label', { class: 'netck' }, el('input', { type: 'radio', name: 'rt-way', value: k, checked: k === 'back', onchange: () => pick(k) }), T.way[k])));
     const sh = sheetOf(T.ask, el('div', { class: 'claimdoc' }, way, back, talk.el, stuck(() => { sh.close(); dispute(); })), [talk.go, go]);
   }
   /* 第二级的入口：一行小字 */
