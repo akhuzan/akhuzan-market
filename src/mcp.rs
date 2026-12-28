@@ -419,15 +419,16 @@ fn tools() -> Value {
         },
         {
             "name": "goods_return",
-            "description": "Needs --token-file. One step of goods going back, for either side of an order (list_buying shows the return of each order, whose turn it is and until when). The buyer asks (ask: chain, order, reason), sends (sent: the tracking number) or withdraws before sending (cancel). The seller says the return address was given in the case messages (given), that the goods arrived (got), turns the return down with a note (decline), which the terms may not allow, or says what is wrong with what came back (object). It moves no money: the seller refunds in Eravon.",
+            "description": "Needs --token-file. One step of goods going back, for either side of an order (list_buying shows the return of each order, whose turn it is and until when). The buyer asks (ask: chain, order, reason), sends (sent: the tracking number) or withdraws before sending (cancel). The seller says the return address was given in the case messages (given), that the goods arrived (got), offers to refund only part of the price (offer, with bps: the buyer then requests the refund in Eravon and the seller settles there at that share), turns the return down with a note (decline), which the terms may not allow, or says what is wrong with what came back (object). It moves no money: the seller refunds in Eravon.",
             "inputSchema": {"type": "object", "additionalProperties": false, "required": ["do"], "properties": {
-                "do": {"type": "string", "enum": ["ask", "sent", "cancel", "given", "got", "object", "decline"]},
+                "do": {"type": "string", "enum": ["ask", "sent", "cancel", "given", "got", "offer", "object", "decline"]},
                 "chain": {"type": "integer", "description": "With ask."}, "order": {"type": "string", "description": "With ask: the order's address."},
                 "reason": {"type": "string", "enum": ["wrong", "broken", "differs", "missing", "quality", "fake", "unwanted", "size", "other"], "description": "With ask. other says what it is in note."},
                 "id": {"type": "integer", "description": "With every step but ask: the return's id."},
                 "note": {"type": "string", "description": "At most 300 characters: what is wrong, or why it is turned down."},
                 "number": {"type": "string", "description": "With sent: the tracking number."},
                 "link": {"type": "string", "description": "With sent: a page where the parcel can be followed."},
+                "bps": {"type": "integer", "minimum": 1, "maximum": 9999, "description": "With offer: the share of the price to refund, in hundredths of a percent (5000 is half)."},
                 "platform": {"type": "boolean", "description": "Straight back to the platform's shop, where the order's terms allow it (promise.platform)."}
             }}
         },
@@ -1131,13 +1132,13 @@ async fn account_tool(site: &Site, name: &str, args: &Map<String, Value>) -> Res
             }
         }
         "goods_return" => {
-            check_keys(args, &["do", "chain", "order", "reason", "id", "note", "number", "link", "platform"])?;
+            check_keys(args, &["do", "chain", "order", "reason", "id", "note", "number", "link", "platform", "bps"])?;
             let what = str_arg(args, "do")?.ok_or_else(|| Fault::Params("do is required".into()))?;
             let mut body = Map::new();
             let carry = if what == "ask" {
                 &["reason", "note", "platform"][..]
             } else {
-                &["note", "number", "link", "platform"][..]
+                &["note", "number", "link", "platform", "bps"][..]
             };
             for k in carry {
                 if let Some(v) = args.get(*k) {

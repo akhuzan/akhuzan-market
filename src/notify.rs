@@ -497,6 +497,8 @@ pub fn words(kind: &str, lang: &str) -> (&'static str, &'static str) {
         ("return-sent", true) => "The buyer has sent the goods back",
         ("return-got", false) => "卖家已收到退货 · 将在 3 天内退款",
         ("return-got", true) => "The seller has the goods back · the refund is due within 3 days",
+        ("return-offer", false) => "卖家提出退还部分货款 · 请查看比例",
+        ("return-offer", true) => "The seller offers to refund part of the price · see the share",
         ("return-cancelled", false) => "买家撤回了退货申请",
         ("return-cancelled", true) => "The buyer withdrew the return",
         ("return-address-due", false) => "退货地址需在 1 天内提供",

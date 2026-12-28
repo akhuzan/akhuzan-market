@@ -800,6 +800,8 @@ CREATE TABLE returns (
   given_at     INTEGER,
   sent_at      INTEGER,
   got_at       INTEGER,
+  offer_bps    INTEGER,
+  offered_at   INTEGER,
   ended_at     INTEGER,
   sender       TEXT    NOT NULL,
   sealed_at    INTEGER NOT NULL,

@@ -13,7 +13,7 @@ pub fn reminder(kind: &str, lang: &str) -> Option<&'static str> {
     WORDS.iter().find(|(n, _)| *n == kind).map(|(_, t)| t[k])
 }
 
-const WORDS: [(&str, [&str; 4]); 58] = [
+const WORDS: [(&str, [&str; 4]); 59] = [
     (
         "message",
         [
@@ -156,6 +156,15 @@ const WORDS: [(&str, [&str; 4]); 58] = [
             "استلم البائع البضاعة · يُسترد المال خلال 3 أيام",
             "Le vendeur a reçu le retour · remboursement sous 3 jours",
             "Penjual menerima barang kembali · dana dikembalikan dalam 3 hari",
+        ],
+    ),
+    (
+        "return-offer",
+        [
+            "El vendedor ofrece reembolsar una parte · mira el porcentaje",
+            "يعرض البائع رد جزء من الثمن · اطّلع على النسبة",
+            "Le vendeur propose un remboursement partiel · voyez la part",
+            "Penjual menawarkan pengembalian sebagian · lihat persentasenya",
         ],
     ),
     (

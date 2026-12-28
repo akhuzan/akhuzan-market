@@ -214,6 +214,13 @@
       past ? null : el('section', {}, el('h4', {}, D.part[0]), el('p', {}, D.part[1])),
       past ? null : el('div', { class: 'acts' }, isIOS ? null : el('a', { class: 'btn primary toeravon', id: 'claim-go', href: 'eravon://', onclick: e => { if (A.CAT.sample) { e.preventDefault(); toast(S.sampleOpen); } } }, S.toEravon), A.promptKey(() => { sh.close(); orderPrompt(o, ['dispute', 'show']); }))));
   }
+  /* 卖家提出只退一部分，买家同意：先申请退款，卖家按同一比例发出和解，核对后同意 */
+  async function openAgree(o, item, bps) {
+    const T = A.rt.T, D = S.fd, p = A.rt.pctOf(bps); let l = []; try { l = await A.gd.ladderOf(o); } catch (e) { }
+    if (!l.length && item) l = item.phases[(o.stage || 1) - 1].tiers;
+    const sh = sheetOf(T.agree, el('div', { class: 'claimdoc' }, el('section', {}, A.rt.steps(T.agreeS, p), A.gd.claimFacts(o.amount || String(Math.round(Number(o.price) * 1e6)), l, true)), el('p', { class: 'hint' }, T.agreeN),
+      el('div', { class: 'acts' }, isIOS ? null : el('a', { class: 'btn primary toeravon', id: 'claim-go', href: 'eravon://', onclick: e => { if (A.CAT.sample) { e.preventDefault(); toast(S.sampleOpen); } } }, S.toEravon), A.promptKey(() => { sh.close(); orderPrompt(o, ['dispute', 'show']); }))));
+  }
   function orderCard(o, now, openSet, redraw, more, all) {
     /* 代购的单（带会话对方的）与自有商品的单，进度各画各的 */
     const bought = more && more.o.kind !== 'own' && more.o.kind !== 'digital' ? more : null;
@@ -252,7 +259,7 @@
         el('div', { class: 'price' }, el('b', {}, num(o.price)), el('small', {}, 'USDC'))),
       o.ended ? null : bought ? (t => t && el('div', { class: 'otrack' }, t))(A.bu.track(bought.o, bought.d)) : o.stages > 1 || (o.source && o.quote) ? null : (t => t && el('div', { class: 'otrack' }, t,
         !more && (o.steps || []).some(s => s.step === 'shipped') ? el('p', { class: 'hint prove' }, A.bu.T.proveHint, ' ', el('a', { class: 'linkbtn', href: 'me.html#security' }, A.bu.T.proveGo)) : null))(A.bu.ownTrack(o.pay ? Object.assign({}, o, { events: [] }) : o, digital, more && more.o)),
-      A.rt.panel(o, more && more.o, false, redraw.again || redraw, () => openDispute(o, now, it), () => openTalk(o, now, more && more.o.conversation, it)),
+      A.rt.panel(o, more && more.o, false, redraw.again || redraw, () => openDispute(o, now, it), () => openTalk(o, now, more && more.o.conversation, it), bps => openAgree(o, it, bps)),
       A.pv.askBox(o),
       digital && (o.status === 'pending' || o.status === 'opened') ? el('p', { class: 'oaddr' }, icon('chat', 14), el('span', {}, S.digNote)) : null,
       physical && (o.status === 'pending' || o.status === 'opened') ? el('p', { class: 'oaddr' }, icon('pin', 14), el('span', {}, S.addrNote)) : null,

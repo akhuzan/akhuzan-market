@@ -5,7 +5,7 @@
 //
 // 代购：退货条例里打开「承诺无理由退货」与「允许买家直接退货给原平台」→ 自己的页面与条款里都写明；没打开的不提
 // 买家：选原因申请 → 卖家已发送地址 → 填运单号 → 卖家已收到退货 → 退款结案
-// 另有：驳回（没有承诺的才可以）、卖家发送地址逾期、只退一部分时算出的比例、期限的默认值、手机宽度与英文
+// 另有：驳回（没有承诺的才可以）、卖家发送地址逾期、只退一部分（算出比例、发给买家、买家同意）、期限的默认值、手机宽度与英文
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { start, REPO, SELLER, BUYER } from './buying-env.mjs';
@@ -74,9 +74,15 @@ try {
   await hit(A, '降噪耳机', 'given'); await A.until('弹窗', `!!document.querySelector('#rt-whose')`); ok(await A.ev(`document.querySelector('#rt-whose').value === '1'`), '寄往哪里，先照买家选的'); await A.shot('r9-given'); await A.click('#rt-go'); await inCard('降噪耳机', '等待买家寄出', A);
   await inCard('降噪耳机', '请寄出退货'); await hit(B, '降噪耳机', 'sent'); await B.click('#rt-go'); await B.has('.sheet .err.on', '请填写运单号'); await B.set({ '#rt-num': 'SF1002003004', '#rt-link': 'https://www.sf-express.com/chn/sc/waybill?no=SF1002003004' }); await B.click('#rt-go'); await inCard('降噪耳机', '退货运输中'); await inCard('降噪耳机', 'SF1002003004');
   await inCard('降噪耳机', '买家已寄回原平台的商家', A); await hit(A, '降噪耳机', 'got'); await A.has('.sheet', '须在 3 天内退款'); await A.click('#rt-go'); await inCard('降噪耳机', '请退款给买家', A); await inCard('降噪耳机', '待命费 2.125 USDC', A);
-  await A.click('.rthow summary'); await A.set({ '.rthow input': '70' }); await A.has('.rthow .share', '82.36%'); await sleep(2500); ok((await A.ev(`document.querySelector('.rthow input').value`)) === '70', '页面自己刷新，填的数还在'); await both(A, 'r10-refund');
+await both(A, 'r10-refund'); await A.click('.rthow input[value=part]'); await A.until('条款里的档位', `[...document.querySelectorAll('.rthow .chip')].map(c => c.innerText).join() === '退 50%'`); ok(await A.ev(`document.querySelector('[data-rt=offer]').disabled`), '没有金额，不能发'); await A.set({ '.rthow input[inputmode]': '85' }); await A.has('.rtout', '请填写低于货款的金额');
+  await A.set({ '.rthow input[inputmode]': '70' }); await A.has('.rtout', '82.35%'); await A.has('.rtout', '15 USDC'); await sleep(2500); ok((await A.ev(`document.querySelector('.rthow input[inputmode]').value`)) === '70', '页面自己刷新，填的数还在'); await both(A, 'r10-part');
   await inCard('降噪耳机', '卖家已收到退货'); await both(B, 'r11-got');
   ok(!(await B.ev(`!!document.querySelector('[data-return="got"] [data-rt="sue"]')`)), '一切照常时不提争议');
+  step('只退一部分：卖家把金额发给买家，买家在订单里看到，同意的去申请退款，卖家按同一比例和解');
+  await A.click('.rthow .chip'); await A.has('.rtout', '42.5 USDC'); await A.click('[data-rt=offer]'); await inCard('降噪耳机', '等待买家申请退款', A); await inCard('降噪耳机', '已发给买家', A); await both(A, 'r14-offered');
+  await inCard('降噪耳机', '卖家提出退还 42.5 USDC'); await inCard('降噪耳机', '占货款的 50%，其余 42.5 USDC 归卖家'); await both(B, 'r15-offer'); ok((await B.api('GET', '/notices')).body !== null, '通知读得到');
+  await hit(B, '降噪耳机', 'agree'); await B.has('.sheet', '核对比例为 50%'); await B.has('.sheet', '卖家没有按这一比例发出和解的'); await both(B, 'r16-agree'); await B.ev(`document.querySelector('.sheet .x').click()`);
+  env.chain.dispute(ear); await inCard('降噪耳机', '等待卖家发出和解'); await both(B, 'r17-asked'); await inCard('降噪耳机', '请发出和解', A); await inCard('降噪耳机', '按 50% 发出', A); await both(A, 'r18-settle');
   env.chain.refund(ear, 85_000_000); await B.until('结案后这一块收起', `!document.querySelector('[data-return="got"]')`, 20);
 
   step('数字商品的确认期限照旧 7 天');

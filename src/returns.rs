@@ -61,6 +61,8 @@ struct Row {
     sent: Option<i64>,
     got: Option<i64>,
     ended: Option<i64>,
+    /// The share of the price the seller offers to refund, in hundredths of a percent, and when.
+    offer: Option<(i64, i64)>,
     sender: String,
     sealed_at: i64,
     nonce: Vec<u8>,
@@ -68,7 +70,7 @@ struct Row {
 }
 
 const COLS: &str =
-    "id, conversation, buyer, seller, reason, platform, asked_at, declined_at, given_at, sent_at, got_at, ended_at, sender, sealed_at, nonce, body";
+    "id, conversation, buyer, seller, reason, platform, asked_at, declined_at, given_at, sent_at, got_at, ended_at, sender, sealed_at, nonce, body, offer_bps, offered_at";
 
 fn row(r: &rusqlite::Row) -> rusqlite::Result<Row> {
     Ok(Row {
@@ -88,6 +90,7 @@ fn row(r: &rusqlite::Row) -> rusqlite::Result<Row> {
         sealed_at: r.get(13)?,
         nonce: r.get(14)?,
         body: r.get(15)?,
+        offer: r.get::<_, Option<i64>>(16)?.zip(r.get(17)?),
     })
 }
 
@@ -103,6 +106,8 @@ impl Row {
             return ("ended", None);
         }
         match (self.got, self.sent, self.given) {
+            // Part of the price offered: it is the buyer's turn, to accept it, talk or dispute.
+            (Some(_), _, _) if self.offer.is_some() => ("got", None),
             (Some(t), _, _) => ("got", Some(t + REFUND_DAYS * day)),
             (_, Some(_), _) => ("sent", None),
             (_, _, Some(t)) if now > t + SEND_DAYS * day => ("late", None),
@@ -151,6 +156,7 @@ pub fn json_of(app: &App, c: &Connection, chain: u64, address: &str, days: u32) 
         "reason": r.reason, "note": w["note"], "platform": r.platform, "why": w["why"], "number": w["number"], "link": w["link"],
         "askedAt": iso(r.asked), "declinedAt": r.declined.map(iso), "givenAt": r.given.map(iso), "sentAt": r.sent.map(iso),
         "gotAt": r.got.map(iso), "endedAt": r.ended.map(iso),
+        "offer": r.offer.map(|(bps, at)| json!({"bps": bps, "at": iso(at)})),
         "canDecline": phase == "asked" && may_decline(days, received_at(c, chain, address)?, r.asked),
     }))
 }
@@ -265,7 +271,7 @@ fn tell(c: &Connection, id: i64, what: &str, to: &str, buyer: bool, now: i64) ->
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ActReq {
-    /// The seller's `decline`, `given`, `got`, `object`; the buyer's `sent`, `cancel`.
+    /// The seller's `decline`, `given`, `got`, `offer`, `object`; the buyer's `sent`, `cancel`.
     #[serde(rename = "do")]
     what: String,
     /// Why it is turned down, or what is wrong with what came back.
@@ -279,6 +285,9 @@ struct ActReq {
     /// With `given`: whether the address given is the platform's shop.
     #[serde(default)]
     platform: Option<bool>,
+    /// With `offer`: the share of the price to refund, in hundredths of a percent.
+    #[serde(default)]
+    bps: Option<i64>,
 }
 
 async fn act(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): Path<i64>, JsonBody(req): JsonBody<ActReq>) -> ApiResult<Json<Value>> {
@@ -354,6 +363,33 @@ async fn act(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): Path<i64
                     turn(phase == "sent", "the goods are received after the buyer sent them")?;
                     ("got_at", &r.buyer, true)
                 }
+                ("offer", true) => {
+                    turn(phase == "got", "part of the price is offered after the goods came back")?;
+                    // The buyer takes it by asking for the refund, which the contract stops
+                    // accepting with the time to confirm.
+                    turn(
+                        n.status == "disputed" || n.confirm_by.is_some_and(|t| now < t),
+                        "the time to confirm has run out: refund in full, or leave it",
+                    )?;
+                    let bps = req.bps.filter(|b| (1..10_000).contains(b));
+                    turn(bps.is_some(), "bps is 1 to 9999; the whole price is refunded in Eravon")?;
+                    if r.offer.map(|(b, _)| b) == bps {
+                        return Err(ApiError::form("this share is already offered"));
+                    }
+                    tx.execute("UPDATE returns SET offer_bps = ?, offered_at = ? WHERE id = ?", params![bps, now, r.id])?;
+                    // Each new share is told, so its notice carries the share.
+                    crate::notify::queue(
+                        &tx,
+                        &format!("rt:{}:offer:{}", r.id, bps.unwrap_or(0)),
+                        &r.buyer,
+                        "return-offer",
+                        "orders.html",
+                        now,
+                    )?;
+                    let out = json_of(&a, &tx, chain, &address, n.promise.days)?;
+                    tx.commit()?;
+                    return Ok(out);
+                }
                 ("sent", false) => {
                     turn(
                         matches!(phase, "given" | "sent"),
@@ -370,7 +406,7 @@ async fn act(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): Path<i64
                 }
                 _ => {
                     return Err(ApiError::form(
-                        "do is decline, given, got or object from the seller, sent or cancel from the buyer",
+                        "do is decline, given, got, offer or object from the seller, sent or cancel from the buyer",
                     ))
                 }
             };
@@ -398,7 +434,7 @@ pub fn pass(app: &App, c: &Connection, snap: &Snapshot, now: i64) -> anyhow::Res
         .prepare(&format!(
             "SELECT {COLS}, chain, address FROM returns WHERE ended_at IS NULL AND declined_at IS NULL"
         ))?
-        .query_map([], |r| Ok((r.get::<_, i64>(16)? as u64, r.get(17)?, row(r)?)))?
+        .query_map([], |r| Ok((r.get::<_, i64>(18)? as u64, r.get(19)?, row(r)?)))?
         .collect::<rusqlite::Result<_>>()?;
     if open.is_empty() {
         return Ok(0);
@@ -419,6 +455,8 @@ pub fn pass(app: &App, c: &Connection, snap: &Snapshot, now: i64) -> anyhow::Res
         let over = left.is_some_and(|l| l < 0);
         n += match (phase, soon, over) {
             ("asked", true, _) => tell(c, r.id, "address-due", &r.seller, false, now)?,
+            // Already before the judge: nothing left to advise.
+            (_, _, true) if o.status == "disputed" => false,
             ("asked", _, true) => tell(c, r.id, "no-address", &r.buyer, true, now)?,
             ("given", true, _) => tell(c, r.id, "send-due", &r.buyer, true, now)?,
             ("late", _, _) => tell(c, r.id, "lapsed", &r.seller, false, now)?,

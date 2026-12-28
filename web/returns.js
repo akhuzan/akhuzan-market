@@ -26,7 +26,13 @@
     platWish: 'The buyer wants to send it straight back to the platform’s shop.', whyNot: 'Reason given', track: 'Tracking number', cancel: 'Withdraw', cancelled: 'Return withdrawn', sentGo: 'Enter tracking number', sentEdit: 'Change tracking number', linkL: 'Tracking page', opt: 'Optional', eNum: 'Enter the tracking number: letters and digits.', eLink: 'The link is not valid.',
     decline: 'Turn down', declineT: 'Turn the return down', declineL: 'Reason, shown to the buyer', eDecline: 'Write the reason.', given: 'Address sent', givenT: 'Return address sent', givenS: 'First send the address in the order’s Eravon messages, then choose “Address sent”. The buyer has 7 days from then to send the goods.', whose: 'Whose address', mine: 'Mine', plats: 'The platform’s shop',
     object: 'Object', objectT: 'Object to what came back', objectL: 'What is wrong, shown to the buyer', eObject: 'Write what is wrong.', whyObj: 'The seller’s objection', got: 'Goods received', gotS: 'Check the goods. The refund is due within 3 days from now; if they are not what was sent, object.', saved: 'Saved', late409: 'The other side has just acted. The page has been updated.',
-    full: v => `In full: open the order in Eravon and choose “Issue a refund”. The judge’s standby fee of ${v} USDC comes out of your deposit; the rest of the deposit returns to you.`, partT: 'Only part of the price', partL: 'Amount to refund', partS: 'The buyer first asks for a refund and puts down the litigation fee. You then offer a settlement in Eravon at the share below. When the buyer accepts, the order closes and the litigation fee returns to the buyer.', share: p => `Share to the buyer: ${p}%`, ePart: 'Enter an amount below the price.',
+    full: v => `Open the order in Eravon and choose “Issue a refund”. The judge’s standby fee of ${v} USDC comes out of your deposit; the rest of the deposit returns to you.`, fullD: 'The buyer has requested a refund. Open the order in Eravon, choose “Settle” and enter 100% as the buyer share.',
+    how: { t: 'How much to refund', full: 'Refund in full', part: 'Refund a part' }, partL: 'Amount to refund', toBuyer: 'To the buyer', kept: 'You keep', share: 'Settlement share', ePart: 'Enter an amount below the price.', offer: 'Send to the buyer', offered: 'Sent to the buyer',
+    steps: [() => 'Send the amount to the buyer, who sees it on the order.', () => 'A buyer who agrees requests a refund in Eravon and puts down the litigation fee.', p => `In Eravon, choose “Settle” and offer ${p}%. When the buyer accepts, the order closes and the fee returns to the buyer.`],
+    stepD: p => `Open the order in Eravon, choose “Settle” and offer ${p}%. When the buyer accepts, the order closes and the litigation fee returns to the buyer.`,
+    sOffer: ['Waiting for the buyer to request the refund', 'The buyer has your offer.'], sOfferD: ['Send the settlement', 'The buyer has requested a refund.'],
+    bOffer: [x => `The seller offers to refund ${x} USDC`, (p, k) => `That is ${p}% of the price; the seller keeps ${k} USDC. If you agree, request the refund in Eravon. If not, talk to the seller.`], bOfferD: ['Waiting for the seller’s settlement', p => `Once the seller has sent it, check in Eravon that the share is ${p}%, then choose “Accept settlement”.`],
+    agree: 'Agree and request the refund', agreeS: [() => 'Open the order in Eravon, choose “Request refund” and put down the litigation fee.', p => `The seller sends a settlement at ${p}%.`, p => `Under the dispute, check that the share is ${p}%, then choose “Accept settlement”. The refund is paid and the fee comes back to you.`], agreeN: 'If the seller does not send it at this share, the judge rules on both sides’ evidence.',
     rules: 'Return policy', r: {
       flow: ['Returns', 'Ask before the time to confirm runs out. The seller gives an address within 3 days, the buyer sends the goods within 7 days of it, and the seller checks and refunds within 3 days of receiving them. Loss or damage on the way back is the buyer’s.'],
       fault: ['Not as described', w => `Refunded in full once sent back. ${w} pays the return freight.`],
@@ -58,7 +64,13 @@
     platWish: '买家希望直接寄回原平台的商家。', whyNot: '驳回理由', track: '退货运单号', cancel: '撤回申请', cancelled: '已撤回退货申请', sentGo: '填写运单号', sentEdit: '修改运单号', linkL: '物流查询链接', opt: '选填', eNum: '请填写运单号，只含字母与数字。', eLink: '链接格式不正确。',
     decline: '驳回', declineT: '驳回退货申请', declineL: '驳回理由，买家可见', eDecline: '请填写驳回理由。', given: '已发送地址', givenT: '已发送退货地址', givenS: '请先在 Eravon 的订单消息中发送退货地址，再点「已发送地址」。买家从此刻起有 7 天寄出。', whose: '退货寄往', mine: '我的地址', plats: '原平台的商家',
     object: '提出异议', objectT: '对退货提出异议', objectL: '问题所在，买家可见', eObject: '请写明问题。', whyObj: '卖家的异议', got: '已收到退货', gotS: '请核对商品。从此刻起，须在 3 天内退款；与寄出的不符的，请提出异议。', saved: '已保存', late409: '对方刚刚操作过，页面已更新。',
-    full: v => `全额退款：在 Eravon 中打开该订单，点「发起退款」。判官的待命费 ${v} USDC 从你的押金中支付，其余押金退回。`, partT: '只退一部分', partL: '退款金额', partS: '买家先申请退款并垫付诉讼费，你再在 Eravon 中点「达成和解」，按下面的比例发出要约。买家同意后结案，诉讼费退还给买家。', share: p => `退给买家的比例：${p}%`, ePart: '请填写低于货款的金额。',
+    full: v => `在 Eravon 中打开该订单，点「发起退款」。判官的待命费 ${v} USDC 从你的押金中支付，其余押金退回。`, fullD: '买家已申请退款。在 Eravon 中打开该订单，点「达成和解」，退给买家的比例填 100%。',
+    how: { t: '退款方式', full: '全额退款', part: '只退一部分' }, partL: '退款金额', toBuyer: '退给买家', kept: '你保留', share: '和解比例', ePart: '请填写低于货款的金额。', offer: '发给买家确认', offered: '已发给买家',
+    steps: [() => '发给买家确认，买家在订单中看到金额。', () => '买家同意的，在 Eravon 申请退款并垫付诉讼费。', p => `你在 Eravon 中点「达成和解」，按 ${p}% 发出。买家同意后结案，诉讼费退还给买家。`],
+    stepD: p => `在 Eravon 中打开该订单，点「达成和解」，按 ${p}% 发出。买家同意后结案，诉讼费退还给买家。`,
+    sOffer: ['等待买家申请退款', '已把退款金额发给买家。'], sOfferD: ['请发出和解', '买家已申请退款。'],
+    bOffer: [x => `卖家提出退还 ${x} USDC`, (p, k) => `占货款的 ${p}%，其余 ${k} USDC 归卖家。同意的，在 Eravon 申请退款；不同意的，可以与卖家协商。`], bOfferD: ['等待卖家发出和解', p => `卖家发出后，在 Eravon 中核对比例为 ${p}%，再点「同意和解」。`],
+    agree: '同意并申请退款', agreeS: [() => '在 Eravon 中打开该订单，点「申请退款」，并垫付诉讼费。', p => `卖家按 ${p}% 发出和解。`, p => `在「争议」中核对比例为 ${p}%，再点「同意和解」。退款到账，诉讼费退还给你。`], agreeN: '卖家没有按这一比例发出和解的，由判官依双方证据裁决。',
     rules: '退货条例', r: {
       flow: ['退货流程', '买家在确认期限内申请。卖家 3 天内提供退货地址，买家收到地址后 7 天内寄出，卖家收到退货后 3 天内核对并退款。退回途中丢失或损坏的，由买家承担。'],
       fault: ['商品与描述不符', w => `寄回后全额退款，寄回运费由${w}承担。`],
@@ -131,41 +143,60 @@
     const err = el('div', { class: 'err' }), go = el('button', { type: 'button', class: 'btn primary', id: 'rt-go', onclick: async () => { go.disabled = true; const m = await act({ do: 'got' }); if (m) { go.disabled = false; fail(err, m); } else sh.close(); } }, T.got);
     const sh = sheetOf(T.got, el('div', { class: 'form' }, el('p', {}, T.gotS), err), go);
   }
-  /* 卖家退款：全额直接退；只退一部分的，按金额算出和解要填的比例 */
+  const cents = v => A.num(String(Math.round(v * 100) / 100)), pctOf = bps => String(bps / 100);
+  const steps = (l, ...a) => el('ol', { class: 'rtsteps' }, l.map(f => el('li', {}, f(...a))));
+  /* 卖家退款：全额直接退；只退一部分的，定好金额与比例发给买家，买家先申请退款，再在 Eravon 里和解 */
   const parts = new Map();
-  function refundHow(o) {
-    const price = Number(o.price), d = (A.STATE && A.STATE.deposit) || {}, keep = parts.get(o.order) || { open: false, v: '' };
-    const inp = el('input', { class: 'inp', id: 'rt-part-' + o.order, inputmode: 'decimal', value: keep.v }), out = el('p', { class: 'share', role: 'status' });
-    const paint = () => { const v = inp.value.trim(), ok = /^\d{1,9}(\.\d{1,2})?$/.test(v) && +v > 0 && +v < price; keep.v = v; parts.set(o.order, keep); out.hidden = !v; out.textContent = v ? ok ? T.share(String(Math.ceil(+v / price * 1e4 - 1e-9) / 100)) : T.ePart : ''; };
-    inp.addEventListener('input', paint); paint();
-    const more = el('details', { open: keep.open }, el('summary', {}, T.partT), el('p', {}, T.partS), el('label', { for: inp.id }, T.partL), el('div', { class: 'unit' }, inp, el('em', {}, 'USDC')), out);
-    more.addEventListener('toggle', () => { keep.open = more.open; parts.set(o.order, keep); });
-    return el('div', { class: 'rthow' }, el('p', {}, T.full(A.num(String(Math.round(price * (d.premiumBps || 0)) / 1e4)))), more);
+  function refundHow(o, r, act) {
+    const price = Number(o.price), d = (A.STATE && A.STATE.deposit) || {}, sued = o.status === 'disputed', given = r.offer ? r.offer.bps : 0;
+    let keep = parts.get(o.order); if (!keep || keep.given !== given) { keep = { given, part: !!given, bps: given, v: given ? cents(price * given / 1e4).replace(/,/g, '') : '', tiers: keep && keep.tiers }; parts.set(o.order, keep); }
+    const full = el('p', {}, sued ? T.fullD : T.full(A.num(String(Math.round(price * (d.premiumBps || 0)) / 1e4))));
+    /* 买家还没申请退款而确认期限已过的，走不了和解，只剩全额退 */
+    if (!sued && o.confirmBy && Date.parse(o.confirmBy) <= Date.now()) return el('div', { class: 'rthow' }, full);
+    const inp = el('input', { class: 'inp', id: 'rt-part-' + o.order, inputmode: 'decimal', autocomplete: 'off', value: keep.v }), chips = el('div', { class: 'claimpick' }), out = el('div', { class: 'rtout', role: 'status' });
+    const send = el('button', { type: 'button', class: 'btn sm primary', 'data-rt': 'offer', onclick: async () => { send.disabled = true; const m = await act({ do: 'offer', bps: keep.bps }); if (m) { send.disabled = false; toast(m); } } });
+    const paint = () => {
+      const bad = !!keep.v && !keep.bps, p = pctOf(keep.bps || 0);
+      chips.replaceChildren(...(keep.tiers || []).map(b => el('button', { type: 'button', class: 'chip' + (b === keep.bps ? ' on' : ''), 'aria-pressed': b === keep.bps, onclick: () => { keep.bps = b; inp.value = keep.v = cents(price * b / 1e4).replace(/,/g, ''); paint(); } }, S.refundPct(b / 100))));
+      send.disabled = !keep.bps || keep.bps === given; send.textContent = keep.bps && keep.bps === given ? T.offered : T.offer;
+      out.replaceChildren(...(bad ? [el('p', { class: 'warnp' }, T.ePart)] : keep.bps ? [el('dl', { class: 'rtsum' }, row(T.toBuyer, el('b', {}, cents(price * keep.bps / 1e4) + ' USDC')), row(T.kept, el('b', {}, cents(price - Math.round(price * keep.bps / 100) / 100) + ' USDC')),
+        row(T.share, el('span', {}, el('b', {}, p + '%'), el('button', { type: 'button', class: 'mini', title: S.copyV, 'aria-label': S.copyV, html: A.ICON.copy, onclick: e => A.copyText(p, e.currentTarget) })))), sued ? el('p', {}, T.stepD(p)) : steps(T.steps, p)] : []));
+    };
+    inp.addEventListener('input', () => { const v = inp.value.trim(), ok = /^\d{1,9}(\.\d{1,2})?$/.test(v) && +v > 0 && +v < price; keep.v = v; keep.bps = ok ? Math.min(9999, Math.max(1, Math.round(+v / price * 1e4))) : 0; paint(); });
+    if (!keep.tiers) { keep.tiers = [3000, 5000]; A.gd.ladderOf(o).then(l => { const t = [...new Set(l.map(x => x.buyerBps).filter(b => b > 0 && b < 10000))].sort((a, z) => a - z); keep.tiers = t; paint(); }).catch(() => { }); }
+    paint();
+    const part = el('div', { class: 'rtpart' }, el('label', { for: inp.id }, T.partL), el('div', { class: 'rtamt' }, chips, el('div', { class: 'unit' }, inp, el('em', {}, 'USDC'))), out, el('div', { class: 'acts' }, send));
+    const show = () => { full.hidden = keep.part; part.hidden = !keep.part; }; show();
+    return el('div', { class: 'rthow' }, el('div', { class: 'waypick', role: 'radiogroup', 'aria-label': T.how.t }, ['full', 'part'].map(k => el('label', { class: 'netck' }, el('input', { type: 'radio', name: 'rt-how-' + o.order, value: k, checked: (k === 'part') === keep.part, onchange: () => { keep.part = k === 'part'; show(); } }), T.how[k]))), full, part);
   }
 
   /* 订单里的一块：退到哪一步、轮到谁、什么时候到期。seller 为真时是卖家那一面 */
-  function panel(o, b, seller, done, sue, talk) {
+  function panel(o, b, seller, done, sue, talk, agree) {
     const r = b && b.return; if (!r || r.phase === 'ended' || o.status === 'closed') return null;
-    const W = seller ? T.s : T.b, late = r.over && (r.phase === 'asked' || r.phase === 'got'), key = r.phase === 'sent' && seller && r.platform ? 'sentPlat' : late ? r.phase + 'Over' : r.phase, [head, text] = W[key];
+    const W = seller ? T.s : T.b, late = r.over && (r.phase === 'asked' || r.phase === 'got'), key = r.phase === 'sent' && seller && r.platform ? 'sentPlat' : late ? r.phase + 'Over' : r.phase, suit = o.status === 'disputed', bid = r.phase === 'got' ? r.offer : null, price = Number(o.price);
+    let [head, text] = bid ? (seller ? suit ? T.sOfferD : T.sOffer : suit ? T.bOfferD : T.bOffer) : W[key];
+    /* 卖家提出只退一部分的：轮到买家。已经在争议里的，不再劝他发起争议 */
+    if (bid && !seller) { const p = pctOf(bid.bps), back = Math.round(price * bid.bps / 100) / 100, f = text; if (typeof head === 'function') head = head(cents(back)); text = f(p, cents(price - back)); } else if (late && suit && !seller) text = '';
     /* 确认期限快到而退货没办完：争议这一步提到最前 */
     const secs = !seller && o.status === 'delivered' && o.confirmBy ? Math.floor((Date.parse(o.confirmBy) - Date.now()) / 1000) : null, short = secs != null && secs > 0 && secs <= 3 * 86400 && ['asked', 'given', 'sent', 'got'].includes(r.phase);
     const act = async body => { try { await api('PUT', '/returns/' + r.id, body); toast(body.do === 'cancel' ? T.cancelled : T.saved); done(); return null; } catch (e) { if (e.code === 'E_FORM' || e.code === 'E_NOT_FOUND') done(); return said(e); } };
     const btn = (t, f, main, id) => el('button', { type: 'button', class: 'btn sm' + (main ? ' primary' : ''), 'data-rt': id, onclick: f }, t), can = [];
     if (!seller) {
       if (r.phase === 'given') can.push(btn(T.sentGo, () => openSent(r, act), true, 'sent')); if (r.phase === 'sent') can.push(btn(T.sentEdit, () => openSent(r, act), false, 'sent'));
+      if (bid && o.status === 'delivered' && agree) { can.push(btn(T.agree, () => agree(bid.bps), true, 'agree')); if (talk) can.push(btn(S.fd.talk, talk, false, 'talk')); }
       const stop = late || r.phase === 'declined' || r.phase === 'objected';
-      if ((stop || short) && o.status === 'delivered' && sue) can.push(btn(T.sue, sue, true, 'sue')); if (stop && talk) can.push(btn(S.fd.talk, talk, false, 'talk'));
+      if ((stop || short) && o.status === 'delivered' && sue) can.push(btn(T.sue, sue, !bid, 'sue')); if (stop && talk) can.push(btn(S.fd.talk, talk, false, 'talk'));
       if (r.phase === 'asked' || r.phase === 'given') can.push(btn(T.cancel, async e => { const k = e.currentTarget; k.disabled = true; const m = await act({ do: 'cancel' }); if (m) { k.disabled = false; toast(m); } }, false, 'cancel'));
     } else {
       if (r.phase === 'asked') { can.push(btn(T.given, () => openGiven(r, b.promise || {}, act), true, 'given')); if (r.canDecline) can.push(btn(T.decline, () => openDecline(act), false, 'decline')); }
       if (r.phase === 'sent') can.push(btn(T.got, () => openGot(act), true, 'got')); if (r.phase === 'sent' || r.phase === 'got') can.push(btn(T.object, () => openDecline(act, true), false, 'object'));
     }
     const words = [T.why[r.reason] || T.why.other, r.note].filter(Boolean).join(S.sep), body = typeof text === 'function' ? text(A.fmtTime(r.due)) : text;
-    return el('section', { class: 'rtbox' + (late ? ' late' : ''), 'data-return': r.phase }, el('h4', {}, icon('box', 15), head), body ? el('p', {}, body) : null, !seller && late ? el('p', {}, T.sueWhy) : null, short ? el('p', { class: 'warnp' }, T.soon(A.leftDur(secs))) : null,
+    return el('section', { class: 'rtbox' + (late ? ' late' : ''), 'data-return': r.phase }, el('h4', {}, icon('box', 15), head), body ? el('p', {}, body) : null, !seller && late && !suit ? el('p', {}, T.sueWhy) : null, short ? el('p', { class: 'warnp' }, T.soon(A.leftDur(secs))) : null,
       el('dl', {}, row(T.whyL, words), r.why ? row(r.phase === 'objected' ? T.whyObj : T.whyNot, r.why) : null, r.number ? row(T.track, el('span', { class: 'mono' }, r.number, r.link ? [' ', el('a', { class: 'mini', href: r.link, target: '_blank', rel: 'noopener noreferrer nofollow', title: S.open, 'aria-label': S.open, html: A.ICON.ext })] : null)) : null),
-      r.platform && r.phase === 'asked' && seller ? el('p', {}, T.platWish) : null, seller && r.phase === 'got' ? refundHow(o) : null, can.length ? el('div', { class: 'acts' }, can) : null);
+      r.platform && r.phase === 'asked' && seller ? el('p', {}, T.platWish) : null, seller && r.phase === 'got' ? refundHow(o, r, act) : null, can.length ? el('div', { class: 'acts' }, can) : null);
   }
   /* 能不能申请：寄来的商品，已交付，确认期限没过，没有正在走的一次 */
   const canAsk = (o, b, physical, now) => physical && o.status === 'delivered' && !(o.ship && o.ship.stage === 'freight') && !(o.confirmBy && Date.parse(o.confirmBy) <= now) && !(b && b.return && !['ended', 'late', 'declined'].includes(b.return.phase));
-  A.rt = { T, NONE, rulesView, openAsk, panel, canAsk, stuck };
+  A.rt = { T, NONE, rulesView, openAsk, panel, canAsk, stuck, steps, pctOf };
 })();

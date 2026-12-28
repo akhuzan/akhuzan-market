@@ -6603,6 +6603,24 @@ async fn returns_between_the_two_sides() {
     assert_eq!(told(&shop), ["return-asked", "return-sent"]);
     assert_eq!(told(&buyer), ["return-given", "return-got"]);
     assert_eq!(act(&shop_t, id, json!({"do": "object"})).await.0, 400, "what is wrong is due");
+    // Part of the price: the seller's to offer, within the whole, and told anew when it changes.
+    for (who, bps) in [(&buyer_t, json!(5129)), (&shop_t, json!(0)), (&shop_t, json!(10_000)), (&shop_t, Value::Null)] {
+        assert_eq!(act(who, id, json!({"do": "offer", "bps": bps})).await.0, 400, "{bps}");
+    }
+    let offers = || told(&buyer).iter().filter(|k| *k == "return-offer").count();
+    let (_, v) = act(&shop_t, id, json!({"do": "offer", "bps": 5129})).await;
+    assert_eq!(
+        (v["return"]["offer"]["bps"].as_i64(), &v["return"]["due"], offers()),
+        (Some(5129), &Value::Null, 1),
+        "{v}"
+    );
+    assert_eq!(act(&shop_t, id, json!({"do": "offer", "bps": 5129})).await.0, 400, "the same share again");
+    let (_, v) = act(&shop_t, id, json!({"do": "offer", "bps": 6000})).await;
+    assert_eq!((v["return"]["offer"]["bps"].as_i64(), offers()), (Some(6000), 2));
+    assert_eq!(mine(buyer_t.clone(), one.clone()).await["return"]["offer"]["bps"], 6000, "the buyer reads it");
+    // With an offer standing it is the buyer's turn; without one the refund falls due.
+    db().execute("UPDATE returns SET offer_bps = NULL, offered_at = NULL WHERE id = ?", [id])
+        .unwrap();
     // Not refunded within its days: the buyer hears it once. Then the refund closes the order.
     db().execute("UPDATE returns SET got_at = got_at - 4 * 86400 WHERE id = ?", [id]).unwrap();
     let step = |n: u64| {
