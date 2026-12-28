@@ -2,14 +2,15 @@
 # Install or upgrade the rehearsal site beside the live one: its own user, program, front
 # end, secrets, data and port. It touches nothing of the live site.
 #
-#   sudo sh deploy/rehearsal/install.sh path/to/akhuzan-market [2|3]
+#   sudo sh deploy/rehearsal/install.sh path/to/akhuzan-market [2|3|4]
 #
-# Up to three stand side by side, each a site of its own for a line of rehearsal that runs at
-# the same time as the others: campaign (8770), campaign2 (8771) and campaign3 (8772).
+# Up to four stand side by side, each a site of its own for a line of rehearsal that runs at
+# the same time as the others: campaign (8770), campaign2 (8771), campaign3 (8772) and
+# campaign4 (8773).
 set -eu
 BIN=${1:-} N=${2:-}
-[ -n "$BIN" ] && [ -f "$BIN" ] || { echo "usage: sudo sh deploy/rehearsal/install.sh path/to/akhuzan-market [2|3]" >&2; exit 1; }
-case "$N" in '') PORT=8770 ;; 2) PORT=8771 ;; 3) PORT=8772 ;; *) echo "which one: nothing, 2 or 3" >&2; exit 1 ;; esac
+[ -n "$BIN" ] && [ -f "$BIN" ] || { echo "usage: sudo sh deploy/rehearsal/install.sh path/to/akhuzan-market [2|3|4]" >&2; exit 1; }
+case "$N" in '') PORT=8770 ;; 2) PORT=8771 ;; 3) PORT=8772 ;; 4) PORT=8773 ;; *) echo "which one: nothing, 2, 3 or 4" >&2; exit 1 ;; esac
 [ "$(id -u)" -eq 0 ] || { echo "run as root (sudo)" >&2; exit 1; }
 HERE=$(cd "$(dirname "$0")" && pwd)
 NAME=akhuzan-market-campaign$N

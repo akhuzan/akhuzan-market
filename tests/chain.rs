@@ -4278,7 +4278,14 @@ async fn requests_abroad() {
     let (st, made) = srv.post_json("/api/me/tokens", &buyer_token, json!({"label": "mcp"})).await;
     assert_eq!(st, 200, "{made}");
     let times = json!({"terms": {"give": 3, "send": 7, "check": 3, "days": 0, "freight": "buyer", "fault": "seller"}});
-    let set = srv.http.put(format!("{}/api/me/terms", srv.base)).bearer_auth(&buyer_token).json(&times).send().await.unwrap();
+    let set = srv
+        .http
+        .put(format!("{}/api/me/terms", srv.base))
+        .bearer_auth(&buyer_token)
+        .json(&times)
+        .send()
+        .await
+        .unwrap();
     assert_eq!(set.status(), 200);
     let token_path = srv.data().join("agent-token");
     std::fs::write(&token_path, format!("{}\n", made["token"].as_str().unwrap())).unwrap();
@@ -6708,7 +6715,11 @@ async fn returns_between_the_two_sides() {
 
     // Seven days promised: no turning down within them, nor while nobody says when it arrived.
     let seen = mine(buyer_t.clone(), two.clone()).await;
-    assert_eq!(seen["promise"], json!({"give": 3, "send": 7, "check": 3, "days": 7, "platform": false}), "no times named: the covenant's");
+    assert_eq!(
+        seen["promise"],
+        json!({"give": 3, "send": 7, "check": 3, "days": 7, "platform": false}),
+        "no times named: the covenant's"
+    );
     let id = ask(&buyer_t, &two, "unwanted").await.1["return"]["id"].as_i64().unwrap();
     let no = json!({"do": "decline", "note": "已拆封"});
     assert_eq!(act(&shop_t, id, no.clone()).await.0, 400);

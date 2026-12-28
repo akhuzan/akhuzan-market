@@ -110,6 +110,7 @@ await both(A, 'r10-refund'); await A.click('.rthow input[value=part]'); await A.
 
   step('店铺页的一栏与英文');
   const id = await B.until('商品编号', `fetch('/data/catalog.json').then(r => r.json()).then(c => (c.sellers[0] || {}).address || null)`).catch(() => null); if (id) { await B.go('/shop.html?s=' + SELLER + '#returns', `!!document.querySelector('.retbox')`); await B.has('.retbox', '卖家 4 天内提供退货地址'); await both(B, 'r12-shop'); }
+  const cupId = await B.until('目录里的杯子', `fetch('/data/catalog.json').then(r => r.json()).then(c => (c.items[0] || {}).id || null)`); await B.go('/item.html?id=' + cupId, `!!document.querySelector('#returns')`); await B.has('#returns', '卖家在 4 天内于案内消息中提供退货地址'); await B.has('#buycard', '与描述不符可退'); await B.has('.keyfacts', '与描述不符可退'); ok(!(await B.text('#notehost')).includes('商品与描述不符'), '交付说明里不再重复'); await both(B, 'r26-item');
   await B.go('/en/agent.html?a=' + agent, `!!document.querySelector('#returns .retrules')`); await B.has('#returns', 'Within 7 days of delivery. The buyer pays the return freight.'); await B.shot('r13-en');
   for (const t of [A, B, J_]) ok(!t.errs.length, '页面没有报错 ' + t.errs.join(' ')); ok(!rough.length, '版面没有毛边 ' + rough.join('；'));
   console.log('\n退货全流程通过'); code = 0;

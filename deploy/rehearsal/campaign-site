@@ -1,6 +1,7 @@
 #!/bin/sh
-# The rehearsal site's one command (spec §十五). Run as root on the server. The second and
-# third sites have the same command under their own names, campaign-site2 and campaign-site3.
+# The rehearsal site's one command (spec §十五). Run as root on the server. The second,
+# third and fourth sites have the same command under their own names, campaign-site2 to
+# campaign-site4.
 #
 #   campaign-site state [order=0x… | item=<id>]   everything it holds, as JSON
 #   campaign-site reset                           empty it: accounts, items, orders, messages;
@@ -15,7 +16,7 @@
 #   campaign-site restart                         restart the service and wait until it answers
 set -eu
 [ "$(id -u)" -eq 0 ] || { echo "run as root" >&2; exit 1; }
-case "${0##*/}" in campaign-site) N= ;; campaign-site2) N=2 ;; campaign-site3) N=3 ;; *) echo "run it as campaign-site, campaign-site2 or campaign-site3" >&2; exit 1 ;; esac
+case "${0##*/}" in campaign-site) N= ;; campaign-site2) N=2 ;; campaign-site3) N=3 ;; campaign-site4) N=4 ;; *) echo "run it as campaign-site, campaign-site2, campaign-site3 or campaign-site4" >&2; exit 1 ;; esac
 NAME=akhuzan-market-campaign$N
 CONF=/etc/$NAME/config.toml
 DATA=/var/lib/$NAME
