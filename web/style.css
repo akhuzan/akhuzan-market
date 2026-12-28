@@ -2305,7 +2305,7 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 .retrules dd{margin:0;color:var(--ink2);white-space:pre-wrap;overflow-wrap:anywhere}
 .box.retbox{padding:20px}
 .gterms .retrules{gap:10px;font-size:13.5px;white-space:normal}
-.rtbox{display:grid;gap:8px;padding:16px 20px;border-top:1px solid var(--line);font-size:13.5px;line-height:1.65}
+.rtbox{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:16px 20px;border-top:1px solid var(--line);font-size:13.5px;line-height:1.65}
 .rtbox h4{display:flex;align-items:center;gap:7px;margin:0;font-size:14.5px;font-weight:600}
 .rtbox h4 .ic{flex:none;color:var(--accent-ink)}
 .rtbox.late h4,.rtbox.late h4 .ic{color:var(--warn)}
@@ -2315,7 +2315,7 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 .rtbox dt{flex:none;color:var(--ink3)}
 .rtbox dd{margin:0;min-width:0;overflow-wrap:anywhere}
 .rtbox .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
-.rthow,.rtpart{display:grid;gap:12px}
+.rthow,.rtpart{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
 .rthow{margin-top:4px}
 .rthow .waypick{max-width:420px}
 .rtask{display:grid;gap:14px}
@@ -2348,7 +2348,7 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 .suit .hint{margin:4px 0 0}
 .rtbox .suit{font-size:13.5px}
 .claimdoc .suit{border-top:1px solid var(--line);padding-top:18px}
-.waypick{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.waypick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .waypick .netck{position:relative;justify-content:center;height:auto;min-height:44px;padding-block:6px;white-space:normal;line-height:1.35;text-align:center;color:var(--ink2)}
 .waypick .netck:hover{color:var(--ink)}
 .waypick .netck input{position:absolute;opacity:0;width:1px;height:1px}
