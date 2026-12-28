@@ -107,10 +107,10 @@ const WORDS: [(&str, [&str; 4]); 66] = [
     (
         "return-asked",
         [
-            "Un comprador pide devolver la compra · da la dirección en 3 días",
-            "طلب مشترٍ إرجاع البضاعة · أعطِ عنوان الإرجاع خلال 3 أيام",
-            "Un acheteur demande un retour · donnez l’adresse sous 3 jours",
-            "Pembeli meminta pengembalian barang · beri alamat dalam 3 hari",
+            "Un comprador pide devolver la compra · da la dirección a tiempo",
+            "طلب مشترٍ إرجاع البضاعة · أعطِ عنوان الإرجاع في الموعد",
+            "Un acheteur demande un retour · donnez l’adresse à temps",
+            "Pembeli meminta pengembalian barang · beri alamat tepat waktu",
         ],
     ),
     (
@@ -134,10 +134,10 @@ const WORDS: [(&str, [&str; 4]); 66] = [
     (
         "return-given",
         [
-            "La dirección de devolución está en tus mensajes de Eravon · envía en 7 días",
-            "عنوان الإرجاع في رسائل Eravon · أرسل البضاعة خلال 7 أيام",
-            "L’adresse de retour est dans vos messages Eravon · expédiez sous 7 jours",
-            "Alamat pengembalian ada di pesan Eravon · kirim dalam 7 hari",
+            "La dirección de devolución está en tus mensajes de Eravon · envía a tiempo",
+            "عنوان الإرجاع في رسائل Eravon · أرسل البضاعة في الموعد",
+            "L’adresse de retour est dans vos messages Eravon · expédiez à temps",
+            "Alamat pengembalian ada di pesan Eravon · kirim tepat waktu",
         ],
     ),
     (
@@ -152,10 +152,10 @@ const WORDS: [(&str, [&str; 4]); 66] = [
     (
         "return-got",
         [
-            "El vendedor recibió la devolución · el reembolso llega en 3 días",
-            "استلم البائع البضاعة · يُسترد المال خلال 3 أيام",
-            "Le vendeur a reçu le retour · remboursement sous 3 jours",
-            "Penjual menerima barang kembali · dana dikembalikan dalam 3 hari",
+            "El vendedor recibió la devolución · reembolsa tras revisarla",
+            "استلم البائع البضاعة · يُسترد المال بعد فحصها",
+            "Le vendeur a reçu le retour · remboursement après contrôle",
+            "Penjual menerima barang kembali · dana kembali setelah diperiksa",
         ],
     ),
     (
@@ -170,10 +170,10 @@ const WORDS: [(&str, [&str; 4]); 66] = [
     (
         "return-part",
         [
-            "Un comprador pide un reembolso parcial · responde en 3 días",
-            "يطلب مشترٍ رد جزء من الثمن · أجب خلال 3 أيام",
-            "Un acheteur demande un remboursement partiel · répondez sous 3 jours",
-            "Pembeli meminta pengembalian sebagian · jawab dalam 3 hari",
+            "Un comprador pide un reembolso parcial · responde a tiempo",
+            "يطلب مشترٍ رد جزء من الثمن · أجب في الموعد",
+            "Un acheteur demande un remboursement partiel · répondez à temps",
+            "Pembeli meminta pengembalian sebagian · jawab tepat waktu",
         ],
     ),
     (
@@ -197,10 +197,10 @@ const WORDS: [(&str, [&str; 4]); 66] = [
     (
         "return-accept",
         [
-            "El vendedor acepta el reembolso parcial · enviará el acuerdo en 3 días",
-            "وافق البائع على رد الجزء · يرسل التسوية خلال 3 أيام",
-            "Le vendeur accepte le remboursement partiel · l’accord arrive sous 3 jours",
-            "Penjual setuju mengembalikan sebagian · tawaran damai dikirim dalam 3 hari",
+            "El vendedor acepta el reembolso parcial · ahora envía el acuerdo",
+            "وافق البائع على رد الجزء · يرسل التسوية الآن",
+            "Le vendeur accepte le remboursement partiel · l’accord arrive ensuite",
+            "Penjual setuju mengembalikan sebagian · tawaran damai menyusul",
         ],
     ),
     (
@@ -224,10 +224,10 @@ const WORDS: [(&str, [&str; 4]); 66] = [
     (
         "return-agree",
         [
-            "El comprador acepta el importe · envía el acuerdo en 3 días",
-            "وافق المشتري على المبلغ · أرسل التسوية خلال 3 أيام",
-            "L’acheteur accepte le montant · envoyez l’accord sous 3 jours",
-            "Pembeli setuju dengan jumlahnya · kirim tawaran damai dalam 3 hari",
+            "El comprador acepta el importe · envía el acuerdo a tiempo",
+            "وافق المشتري على المبلغ · أرسل التسوية في الموعد",
+            "L’acheteur accepte le montant · envoyez l’accord à temps",
+            "Pembeli setuju dengan jumlahnya · kirim tawaran damai tepat waktu",
         ],
     ),
     (

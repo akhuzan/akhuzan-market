@@ -1746,7 +1746,9 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 .gtbox .lab{margin-bottom:7px}
 .gtbox .gterms+.hint{margin-top:8px}
 .gtform{display:flex;flex-direction:column;gap:14px}
-.gtform .grid2{gap:14px 12px;align-items:end}
+.gtform .grid2,.gtform .grid3{gap:14px 12px;align-items:end}
+.gtform>.hint{margin:-4px 0 0}
+@media (max-width:560px){.gtform .grid3{grid-template-columns:1fr}}
 .gnotice{margin:0 0 14px;padding:11px 14px;border-radius:var(--r-s);background:var(--warn-soft);color:var(--warn);font-size:13.5px}
 .gnotice.ok{background:var(--accent-soft);color:var(--accent-ink)}
 @media (max-width:640px){
@@ -2339,6 +2341,12 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 .claimdoc>.stuck{border-top:1px solid var(--line);padding-top:14px}
 .claimdoc .form{gap:10px}
 .rtbox .warnp{color:var(--warn)}
+.suit summary{cursor:pointer;font-weight:600;color:var(--ink)}
+.suit[open]{display:grid;gap:10px}
+.suit>.rtsteps{margin:10px 0}
+.suit .hint{margin:4px 0 0}
+.rtbox .suit{font-size:13.5px}
+.claimdoc .suit{border-top:1px solid var(--line);padding-top:18px}
 .waypick{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
 .waypick .netck{position:relative;justify-content:center;height:auto;min-height:44px;padding-block:6px;white-space:normal;line-height:1.35;text-align:center;color:var(--ink2)}
 .waypick .netck:hover{color:var(--ink)}

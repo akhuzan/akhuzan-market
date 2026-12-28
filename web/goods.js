@@ -11,7 +11,7 @@
     frT: 'Shipping', to: 'Ships to', postage: 'Freight', postagePh: '0 for free', addTier: 'Add a freight tier', other: 'Other places', otherNo: 'Not shipped', otherAsk: 'Ask first', mainland: 'Mainland China', every: 'Everywhere else', addPlace: 'Add places', find: 'Search', noPlace: 'No results', placeN: (l, n) => `${l} and ${n} more`,
     eServe: 'Choose at least one place for each tier.', eTwice: p => `${p} is in two tiers.`, ePost: 'Enter the freight of each tier with at most two decimals; 0 for free.',
     duty: { buyer: 'Paid by the buyer', paid: 'Included in the price' }, dutyT: 'Import duties', dutyShort: 'duties paid by you', dutyIn: 'duties included', far: (p, km, d, c) => `${p} is about ${km} km away. Suggested: ${d} days to deliver, ${c} to confirm.`, farAny: (d, c) => `For places anywhere, suggested: ${d} days to deliver, ${c} to confirm.`, farUse: 'Use these', free: 'Free shipping', incl: v => `Includes ${v} USDC freight`, ships: 'Ships to', pickPlace: 'Choose where to ship', pickOpt: 'Choose a variant', notThere: 'Not shipped there', askFirst: 'Ask for a price first', askThere: 'Ask about shipping there', from: 'from', choose: 'Choose variant',
-    tEdit: 'Edit', tHint: 'Shown on your page and added to the terms of every item you publish. A change applies to items published afterwards.', noAsk: 'Promise returns without a reason', plat: 'Let buyers send goods straight back to the platform’s shop', backL: 'Refund for a return without a reason', back: { plat: 'What the platform gives back', full: 'The whole price' }, wordsPhA: 'What happens when the platform no longer takes returns, or goods cannot be sent back from abroad', cdHint: 'If the buyer never confirms, you are paid when this time ends, and your deposit stays locked until then.', tInto: 'Added to this item’s terms',
+    tEdit: 'Edit', tSet: 'Set the return policy', tFirst: 'Set this before you list or quote anything. It is part of the terms both sides sign.', tGive: 'Give a return address', tSend: 'Buyer sends it back', tCheck: 'Check and refund', tTimes: 'For returns without a dispute. A partial refund is answered within the first time, and settled within the third. Keep the three together shorter than the time to confirm.', tHint: 'Shown on your page and added to the terms of every item you publish. A change applies to items published afterwards.', noAsk: 'Promise returns without a reason', plat: 'Let buyers send goods straight back to the platform’s shop', backL: 'Refund for a return without a reason', back: { plat: 'What the platform gives back', full: 'The whole price' }, wordsPhA: 'What happens when the platform no longer takes returns, or goods cannot be sent back from abroad', cdHint: 'If the buyer never confirms, you are paid when this time ends, and your deposit stays locked until then.', tInto: 'Added to this item’s terms',
     days: 'Days from delivery', daysU: 'days', wFreight: 'Return freight, no reason', wFault: 'Return freight, not as described', who: { buyer: 'Buyer pays', seller: 'Seller pays' }, keep: 'No need to send back below', keepPh: 'Optional', words: 'Other terms', wordsPh: 'Warranty, invoices, what cannot be returned', tClear: 'Remove shop terms',
     note: 'Delivery notes', pub: 'Public terms', pubHint: 'Made from what you have declared in public. They go into the delivery note, are imported into Eravon with the package, and are written on chain when you publish.', pubWait: 'Shown once you have signed in and filled in the form.', pubNone: 'Nothing declared yet.', full: 'Read in full', eDays: 'Enter 1 to 90 days.', eKeep: 'Enter an amount in USDC with at most two decimals.',
     
@@ -24,7 +24,7 @@
     frT: '寄送', to: '寄往', postage: '运费', postagePh: '0 为包邮', addTier: '添加一档运费', other: '其他地区', otherNo: '不寄', otherAsk: '先询价', mainland: '中国大陆', every: '其余所有地区', addPlace: '添加地区', find: '搜索', noPlace: '没有结果', placeN: (l, n) => `${l}等 ${n} 处`,
     eServe: '请为每一档选择寄往的地区。', eTwice: p => `${p}出现在两档里。`, ePost: '请填写每一档的运费，最多两位小数；包邮填 0。',
     duty: { buyer: '买家自付', paid: '已含在价格内' }, dutyT: '进口关税', dutyShort: '关税自付', dutyIn: '已含关税', far: (p, km, d, c) => `距${p}约 ${km} 公里，建议交付 ${d} 天、确认 ${c} 天。`, farAny: (d, c) => `寄往其余所有地区，建议交付 ${d} 天、确认 ${c} 天。`, farUse: '采用建议', free: '包邮', incl: v => `含运费 ${v} USDC`, ships: '寄往', pickPlace: '选择收货地', pickOpt: '选择规格', notThere: '暂不寄往该地', askFirst: '需先询价', askThere: '询问能否寄送', from: '起', choose: '选择规格',
-    tEdit: '修改', tHint: '显示在你的页面，并写入此后发布的每件商品的条款。修改只对之后发布的商品生效。', noAsk: '承诺无理由退货', plat: '允许买家直接退货给原平台', backL: '无理由退货的退款', back: { plat: '原平台实际退回的金额', full: '全部货款' }, wordsPhA: '原平台已过退货期、海外寄不回时怎样处理', cdHint: '买家一直未确认的，到期才能收款，押金同时锁定。', tInto: '写入本商品的条款',
+    tEdit: '修改', tSet: '设置退货条例', tFirst: '上架或报价前必须先设置。它是双方签署的条款全文的一部分。', tGive: '卖家提供退货地址', tSend: '买家寄回', tCheck: '卖家核对并退款', tTimes: '适用于没有争议的退货。部分退款的答复按第一项，发出和解按第三项。三项相加请短于确认期限。', tHint: '显示在你的页面，并写入此后发布的每件商品的条款。修改只对之后发布的商品生效。', noAsk: '承诺无理由退货', plat: '允许买家直接退货给原平台', backL: '无理由退货的退款', back: { plat: '原平台实际退回的金额', full: '全部货款' }, wordsPhA: '原平台已过退货期、海外寄不回时怎样处理', cdHint: '买家一直未确认的，到期才能收款，押金同时锁定。', tInto: '写入本商品的条款',
     days: '签收后', daysU: '天', wFreight: '无理由退货的寄回运费', wFault: '商品与描述不符的寄回运费', who: { buyer: '买家承担', seller: '卖家承担' }, keep: '低于此价格不用寄回', keepPh: '选填', words: '其他条款', wordsPh: '保修、发票、不能退的情况', tClear: '删除店铺条款',
     note: '交付说明', pub: '公开条款', pubHint: '由你公开声明的条款自动生成，写在交付说明的开头，随商品包导入 Eravon，发布时上链。', pubWait: '登录并填好各项后显示。', pubNone: '尚未声明任何条款。', full: '查看全文', eDays: '天数为 1 至 90。', eKeep: '请填写 USDC 金额，最多两位小数。',
     
@@ -281,34 +281,37 @@
   const bodyOf = t => (t || '').split('\n').slice(1).join('\n');
   function termsSheet(cur, done) {
     /* 没选的承诺不写进条款，也不提没有这一项 */
-    const t = Object.assign({ days: 0, freight: 'buyer', fault: 'seller', keep: null, platform: false, full: false, words: '' }, cur), agent = !!(A.session.account && A.session.account.agent);
+    const t = Object.assign({ give: 0, send: 0, check: 0, days: 0, freight: 'buyer', fault: 'seller', keep: null, platform: false, full: false, words: '' }, cur), agent = !!(A.session.account && A.session.account.agent);
     const sw = (id, on, label) => { const x = el('input', { type: 'checkbox', role: 'switch', id, checked: on }); return [x, el('label', { class: 'switch' }, x, el('span', { class: 'knob', 'aria-hidden': 'true' }), label)]; };
     const [free, freeL] = sw('t-free', t.days > 0, T.noAsk), [plat, platL] = sw('t-plat', t.platform, T.plat), full = el('select', { class: 'sel', id: 't-full' }, el('option', { value: '' }, T.back.plat), el('option', { value: '1' }, T.back.full)); full.value = t.full ? '1' : '';
     const whoSel = (id, v) => { const s = el('select', { class: 'sel', id }, ['buyer', 'seller'].map(k => el('option', { value: k }, T.who[k]))); s.value = v; return s; };
     const days = el('input', { class: 'inp', id: 't-days', inputmode: 'numeric', value: t.days || 7 }), fr = whoSel('t-freight', t.freight), fa = whoSel('t-fault', t.fault);
     const keep = el('input', { class: 'inp', id: 't-keep', inputmode: 'decimal', value: t.keep || '', placeholder: T.keepPh }), words = el('textarea', { class: 'ta sm', id: 't-words', maxlength: 800, placeholder: agent ? T.wordsPhA : T.wordsPh }); words.value = t.words || '';
+    const span = (id, v) => el('input', { class: 'inp', id, inputmode: 'numeric', maxlength: 2, value: v }), give = span('t-give', t.give || 3), send = span('t-send', t.send || 7), check = span('t-check', t.check || 3), okDay = x => /^\d{1,2}$/.test(x.value.trim()) && +x.value >= 1 && +x.value <= 90;
     const err = el('div', { class: 'err' }), view = el('div', { class: 'gterms' });
-    const read = () => ({ days: free.checked ? +days.value.trim() : 0, freight: fr.value, fault: fa.value, keep: keep.value.trim() || null, platform: agent && plat.checked, full: agent && free.checked && !!full.value, words: words.value.trim() });
+    const read = () => ({ give: +give.value.trim() || 0, send: +send.value.trim() || 0, check: +check.value.trim() || 0, days: free.checked ? +days.value.trim() : 0, freight: fr.value, fault: fa.value, keep: keep.value.trim() || null, platform: agent && plat.checked, full: agent && free.checked && !!full.value, words: words.value.trim() });
     const paint = () => { freeBox.hidden = !free.checked; view.replaceChildren(A.rt.rulesView(read(), agent)); };
     const put = async v => { go.disabled = true; try { A.session.account = await A.api('PUT', '/me/terms', { terms: v }); sh.close(); A.toast(S.saved); done(A.session.account.terms); } catch (e) { go.disabled = false; err.textContent = e.code === 'E_RATE' ? S.rate : S.netErr; err.classList.add('on'); } };
     const go = el('button', { type: 'button', class: 'btn primary', id: 't-save', onclick: () => {
-      const v = read(), bad = free.checked && !(/^\d{1,2}$/.test(days.value.trim()) && v.days >= 1 && v.days <= 90) ? T.eDays : v.keep && (!MONEY.test(v.keep) || v.keep === '0') ? T.eKeep : null;
+      const v = read(), bad = ![give, send, check].every(okDay) ? T.eDays : free.checked && !(/^\d{1,2}$/.test(days.value.trim()) && v.days >= 1 && v.days <= 90) ? T.eDays : v.keep && (!MONEY.test(v.keep) || v.keep === '0') ? T.eKeep : null;
       err.textContent = bad || ''; err.classList.toggle('on', !!bad); if (!bad) put(v);
     } }, S.save);
     const f = (l, x, unit) => el('div', { class: 'f' }, el('label', { for: x.id }, l), unit ? el('div', { class: 'unit' }, x, el('em', {}, unit)) : x);
     const freeBox = el('div', { class: 'grid2' }, f(T.days, days, T.daysU), f(T.wFreight, fr), agent ? f(T.backL, full) : null);
-    const body = el('div', { class: 'form gtform' }, freeL, freeBox, agent ? platL : null, el('div', { class: 'grid2' }, f(T.wFault, fa), f(T.keep, keep, 'USDC')), f(T.words, words), view, err,
+    const body = el('div', { class: 'form gtform' }, el('div', { class: 'grid3' }, f(T.tGive, give, T.daysU), f(T.tSend, send, T.daysU), f(T.tCheck, check, T.daysU)), el('p', { class: 'hint' }, T.tTimes), freeL, freeBox, agent ? platL : null, el('div', { class: 'grid2' }, f(T.wFault, fa), f(T.keep, keep, 'USDC')), f(T.words, words), view, err,
       cur ? el('button', { type: 'button', class: 'linkbtn', id: 't-clear', onclick: () => put(null) }, T.tClear) : null);
     ['input', 'change'].forEach(k => body.addEventListener(k, () => { err.classList.remove('on'); paint(); }));
     const sh = sheetOf(A.rt.T.rules, body, go); paint();
     return sh;
   }
+  /* 三个退货期限设过没有：没有的，实物上不了架、报不了价 */
+  const timed = t => !!(t && t.give && t.send && t.check);
   /* 店铺设置里的一块：现在的条款与「修改」 */
   function termsBox(get, onchange) {
     const host = el('div', { class: 'gtbox', id: 'shopterms' });
     const draw = () => {
       const t = get(), agent = !!(A.session.account && A.session.account.agent);
-      host.replaceChildren(...[el('div', { class: 'gterms' }, A.rt.rulesView(t, agent)), el('p', { class: 'hint' }, T.tHint), el('div', { class: 'acts' }, el('button', { type: 'button', class: 'btn sm', id: 'editterms', onclick: () => A.needLogin(() => termsSheet(get(), () => { draw(); onchange && onchange(); })) }, T.tEdit))]);
+      host.replaceChildren(...[el('div', { class: 'gterms' }, A.rt.rulesView(t, agent)), el('p', { class: 'hint' }, timed(t) ? T.tHint : T.tFirst), el('div', { class: 'acts' }, el('button', { type: 'button', class: 'btn sm' + (timed(t) ? '' : ' primary'), id: 'editterms', onclick: () => A.needLogin(() => termsSheet(get(), () => { draw(); onchange && onchange(); })) }, timed(t) ? T.tEdit : T.tSet))]);
     };
     draw(); return { el: host, draw };
   }
@@ -443,5 +446,5 @@
   /* 一份草稿的第一行：名称、规格、含运费 */
   const partTitle = (title, values, postage) => title + (values.length ? ' · ' + values.join(' / ') : '') + (postage !== '0' ? (EN ? ` · incl. freight ${postage} USDC` : ` · 含运费 ${postage} USDC`) : '');
 
-  A.gd = { T, CONFIRM, reach, spanAt, nearBy, nearNote, landOf, centersP, windowFor, publicTerms, noteOf, goodsOf, plainNote, pubBox, splitNote, textsOf, openRaw, claimFacts, ladderOf, lap, UNIT, unitOf, unitWord, MONEY, units, usdc, plus, EVERY, placeWord, placesWord, fit, placeList, freightEditor, variantEditor, digitalFields, lawLang, termsSheet, termsBox, ownNote, partsOf, optOf, chooser, freightRows, needsPlace, bundles, updates, partTitle };
+  A.gd = { T, CONFIRM, reach, spanAt, nearBy, nearNote, landOf, centersP, windowFor, publicTerms, timed, noteOf, goodsOf, plainNote, pubBox, splitNote, textsOf, openRaw, claimFacts, ladderOf, lap, UNIT, unitOf, unitWord, MONEY, units, usdc, plus, EVERY, placeWord, placesWord, fit, placeList, freightEditor, variantEditor, digitalFields, lawLang, termsSheet, termsBox, ownNote, partsOf, optOf, chooser, freightRows, needsPlace, bundles, updates, partTitle };
 })();

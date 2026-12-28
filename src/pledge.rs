@@ -99,6 +99,11 @@ async fn write(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): J
     if let Some(t) = req.shop {
         said.shop = Some(t.checked()?);
     }
+    if blocks.iter().any(goes_back) && !said.shop.as_ref().is_some_and(shop::Terms::timed) {
+        return Err(ApiError::form(
+            "the return policy comes first: give, send and check days in the shop's terms (set on the site, under the shop or the buying agent)",
+        ));
+    }
     let k = usize::from(!zh);
     let head = if req.private { HELD[k] } else { HEAD[k] };
     let texts: Vec<String> = blocks
@@ -111,6 +116,12 @@ async fn write(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): J
         out["clause"] = json!(crate::originals::CLAUSES[k]);
     }
     Ok(Json(out))
+}
+
+/// Whether what a posting sells can be sent back. A freight order carries goods another order
+/// sold: they go back under that one.
+fn goes_back(b: &MarketBlock) -> bool {
+    b.physical() && b.ship.as_ref().is_none_or(|x| x.stage != "freight")
 }
 
 /// The public terms of one posting; empty when nothing declared bears on it.
@@ -147,8 +158,7 @@ fn lines(b: &MarketBlock, said: &Declared, zh: bool) -> Vec<(&'static str, Strin
         let names: Vec<&str> = b.proofs.iter().map(|p| proof(p, zh)).collect();
         out.push((t("交付凭证", "Proof handed over"), names.join(t("、", ", ")) + t("。", ".")));
     }
-    // A freight order carries goods another order sold: they go back under that one.
-    if b.physical() && b.ship.as_ref().is_none_or(|x| x.stage != "freight") {
+    if goes_back(b) {
         return_lines(&said.shop.clone().unwrap_or_default(), agent.is_some() && b.source.is_some(), zh, &mut out);
     }
     if let Some(words) = said.shop.as_ref().map(|s| own_words(&s.words, zh)).filter(|w| !w.is_empty()) {
@@ -301,14 +311,37 @@ fn agent_lines(b: &MarketBlock, d: &agents::Declaration, terms: &desk::Terms, zh
 }
 
 /// What a posting's terms promise of returns, as `returns` holds the two sides to it.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Promise {
+    /// Days for the return address, for sending the goods back, for checking and refunding.
+    pub give: u32,
+    pub send: u32,
+    pub check: u32,
     /// Days from delivery for a return without a reason; 0: none promised.
     pub days: u32,
     /// The buyer may send goods straight back to the platform's shop.
     pub platform: bool,
 }
 
+impl Default for Promise {
+    /// Terms that name no times are held to the covenant's.
+    fn default() -> Promise {
+        let (give, send, check) = COVENANT;
+        Promise {
+            give,
+            send,
+            check,
+            days: 0,
+            platform: false,
+        }
+    }
+}
+
+/// The covenant's own days for a return once the order is in dispute (section 9, article 11):
+/// address, sending, checking.
+pub const COVENANT: (u32, u32, u32) = (3, 7, 3);
+
+const GOING_BACK: [&str; 2] = ["退货：", "Returns: "];
 const NO_REASON: [&str; 2] = ["无理由退货：签收后 ", "Returns without a reason: within "];
 const TO_PLATFORM: [&str; 2] = ["寄回原平台：", "Back to the platform: "];
 
@@ -319,6 +352,12 @@ pub fn promise(text: &str) -> Promise {
     for l in text.lines().skip_while(|l| !HEAD.contains(l) && !HELD.contains(l)).take_while(|l| !own(l)) {
         if let Some(d) = NO_REASON.iter().find_map(|h| l.strip_prefix(h)).and_then(|r| r.split(' ').next()) {
             out.days = d.parse().unwrap_or(0);
+        }
+        if let Some(r) = GOING_BACK.iter().find_map(|h| l.strip_prefix(h)) {
+            let mut n = r.split(|c: char| !c.is_ascii_digit()).filter_map(|x| x.parse::<u32>().ok());
+            if let (Some(a), Some(b), Some(c)) = (n.next(), n.next(), n.next()) {
+                (out.give, out.send, out.check) = (a, b, c);
+            }
         }
         out.platform |= TO_PLATFORM.iter().any(|h| l.starts_with(h));
     }
@@ -335,13 +374,13 @@ fn return_lines(s: &shop::Terms, agent: bool, zh: bool, out: &mut Vec<(&'static 
         (true, false) => "the buyer",
         (false, false) => "the seller",
     };
-    let (a, b, c) = (crate::returns::ADDRESS_DAYS, crate::returns::SEND_DAYS, crate::returns::REFUND_DAYS);
+    let (a, b, c) = if s.timed() { (s.give, s.send, s.check) } else { COVENANT };
     out.push((
         t("退货", "Returns"),
         if zh {
-            format!("买家在确认期限内提出，卖家在 {a} 天内于案内消息中提供退货地址；买家收到地址后 {b} 天内寄出，卖家收到退货后 {c} 天内核对并退款。退回途中丢失或损坏的，由买家承担。")
+            format!("买家在确认期限内提出，卖家在 {a} 天内于案内消息中提供退货地址；买家收到地址后 {b} 天内寄出，卖家收到退货后 {c} 天内核对并退款。只退一部分的，卖家在 {a} 天内答复，双方同意后 {c} 天内发出和解。退回途中丢失或损坏的，由买家承担。进入争议后，退货的期限以圣山契约行会的约法为准。")
         } else {
-            format!("the buyer asks before the time to confirm runs out, and the seller gives a return address in the case messages within {a} days; the buyer sends the goods within {b} days of the address, and the seller checks and refunds within {c} days of receiving them. Loss or damage on the way back is the buyer’s.")
+            format!("the buyer asks before the time to confirm runs out, and the seller gives a return address in the case messages within {a} days; the buyer sends the goods within {b} days of the address, and the seller checks and refunds within {c} days of receiving them. For a partial refund, the seller answers within {a} days and sends the settlement within {c} days of both agreeing. Loss or damage on the way back is the buyer’s. In a dispute, the times for a return are those of the Akhuzan covenant.")
         },
     ));
     out.push((
@@ -583,7 +622,7 @@ mod tests {
         let b = block("category apparel/shoes\nship-from CN-GD\nserves JP KR\npostage 6\nelsewhere ask\nduty buyer");
         assert_eq!(
             text(&b, &said(), true),
-            "【公开条款】\n寄送：从广东寄往日本、韩国，运费 6 USDC 已含在价格内。其他地区先询价。\n进口关税：寄往境外的，由买家承担。\n退货：买家在确认期限内提出，卖家在 3 天内于案内消息中提供退货地址；买家收到地址后 7 天内寄出，卖家收到退货后 3 天内核对并退款。退回途中丢失或损坏的，由买家承担。\n商品与描述不符：买家寄回后全额退款，寄回运费由卖家承担。\n无理由退货：签收后 7 天内，寄回运费由买家承担。\n免寄回：价格低于 20 USDC 的商品。\n其他条款：保修一年。凭订单号联系。"
+            "【公开条款】\n寄送：从广东寄往日本、韩国，运费 6 USDC 已含在价格内。其他地区先询价。\n进口关税：寄往境外的，由买家承担。\n退货：买家在确认期限内提出，卖家在 3 天内于案内消息中提供退货地址；买家收到地址后 7 天内寄出，卖家收到退货后 3 天内核对并退款。只退一部分的，卖家在 3 天内答复，双方同意后 3 天内发出和解。退回途中丢失或损坏的，由买家承担。进入争议后，退货的期限以圣山契约行会的约法为准。\n商品与描述不符：买家寄回后全额退款，寄回运费由卖家承担。\n无理由退货：签收后 7 天内，寄回运费由买家承担。\n免寄回：价格低于 20 USDC 的商品。\n其他条款：保修一年。凭订单号联系。"
         );
         assert!(text(&b, &said(), false).starts_with(
             "[Public terms]\nShipping: from Guangdong to Japan, South Korea, freight of 6 USDC included in the price. Ask first for other places.\nImport duties: "
@@ -593,7 +632,7 @@ mod tests {
         // Nothing declared: goods still say how they go back, and not that a promise is missing.
         assert_eq!(
             text(&block("category apparel/shoes"), &Declared::default(), true),
-            "【公开条款】\n退货：买家在确认期限内提出，卖家在 3 天内于案内消息中提供退货地址；买家收到地址后 7 天内寄出，卖家收到退货后 3 天内核对并退款。退回途中丢失或损坏的，由买家承担。\n商品与描述不符：买家寄回后全额退款，寄回运费由卖家承担。"
+            "【公开条款】\n退货：买家在确认期限内提出，卖家在 3 天内于案内消息中提供退货地址；买家收到地址后 7 天内寄出，卖家收到退货后 3 天内核对并退款。只退一部分的，卖家在 3 天内答复，双方同意后 3 天内发出和解。退回途中丢失或损坏的，由买家承担。进入争议后，退货的期限以圣山契约行会的约法为准。\n商品与描述不符：买家寄回后全额退款，寄回运费由卖家承担。"
         );
         // A digital item only has the shop's own words.
         let d = block("category digital/software\ndelivery digital");
@@ -647,9 +686,21 @@ mod tests {
         for (days, platform, full) in [(0, false, false), (7, false, true), (15, true, false)] {
             let t = s.shop.as_mut().unwrap();
             (t.days, t.platform, t.full) = (days, platform, full);
+            (t.give, t.send, t.check) = (5, 14, 10);
             for zh in [true, false] {
                 let t = text(&block(q), &s, zh);
-                assert_eq!(promise(&t), Promise { days, platform }, "{t}");
+                let (give, send, check) = (5, 14, 10);
+                assert_eq!(
+                    promise(&t),
+                    Promise {
+                        give,
+                        send,
+                        check,
+                        days,
+                        platform
+                    },
+                    "{t}"
+                );
                 assert_eq!(promise(&t.replace(HEAD[usize::from(!zh)], HELD[usize::from(!zh)])).days, days);
                 assert!(
                     !t.contains("不接受") && (days > 0) == (t.contains("无理由退货") || t.contains("without a reason")),
@@ -657,7 +708,16 @@ mod tests {
                 );
             }
             // Only an agent sends goods back to a platform.
-            assert_eq!(promise(&text(&block("category apparel/shoes"), &s, true)), Promise { days, platform: false });
+            assert_eq!(
+                promise(&text(&block("category apparel/shoes"), &s, true)),
+                Promise {
+                    give: 5,
+                    send: 14,
+                    check: 10,
+                    days,
+                    platform: false
+                }
+            );
         }
         // Nobody's own words make a promise: they are one line under their own name.
         assert_eq!(

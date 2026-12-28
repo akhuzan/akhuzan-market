@@ -112,6 +112,8 @@ pub(crate) struct Named {
     pub(crate) status: &'static str,
     /// The end of the time to confirm, once delivered.
     pub(crate) confirm_by: Option<i64>,
+    /// When it was brought before the judge, while it is there.
+    pub(crate) disputed: Option<i64>,
     /// What the terms promise of returns.
     pub(crate) promise: crate::pledge::Promise,
 }
@@ -134,6 +136,7 @@ pub(crate) fn name_order(app: &App, chain: u64, address: &str) -> ApiResult<Name
             closed: o.status == "closed",
             status: o.status,
             confirm_by: crate::returns::confirm_end(o),
+            disputed: crate::returns::disputed_at(o),
             promise: v.promise,
         })
     })
@@ -515,7 +518,7 @@ async fn buying(State(app): State<Arc<App>>, Actor(auth): Actor, headers: Header
         .await?;
     // Everything read from the chains' state, before the database is asked again.
     type Freight = BTreeMap<String, Vec<Value>>;
-    type Under = (Option<Asked>, bool, u64, String, Map<String, Value>);
+    type Under = (Option<Asked>, bool, u64, String, Map<String, Value>, (crate::pledge::Promise, Option<i64>));
     let (mut orders, freight): (Vec<Under>, Freight) = on_chain(&app, |s, live| {
         let mut by: HashMap<(u64, &str), (&PostingView, &Asked)> = HashMap::new();
         for v in &s.postings {
@@ -565,14 +568,19 @@ async fn buying(State(app): State<Arc<App>>, Actor(auth): Actor, headers: Header
             }
             m.insert("openedAt".into(), json!(o.events.first().map(|e| iso(e.time))));
             let delivered = o.events.iter().find(|e| e.k == "delivered");
+            let disputed = crate::returns::disputed_at(o);
+            m.insert("disputedAt".into(), json!(disputed.map(iso)));
             m.insert("deliveredAt".into(), json!(delivered.map(|e| iso(e.time))));
             m.insert("kind".into(), json!(kind_of(v)));
-            m.insert("promise".into(), json!({"days": v.promise.days, "platform": v.promise.platform}));
+            m.insert(
+                "promise".into(),
+                json!({"give": v.promise.give, "send": v.promise.send, "check": v.promise.check, "days": v.promise.days, "platform": v.promise.platform}),
+            );
             m.insert(
                 "settling".into(),
                 json!(live.is_some_and(|l| l.settling.contains(&(o.chain, o.instance.clone())))),
             );
-            out.push((a, mine, o.chain, o.instance.clone(), m));
+            out.push((a, mine, o.chain, o.instance.clone(), m, (v.promise, disputed)));
         }
         Ok((out, freight))
     })?;
@@ -593,7 +601,7 @@ async fn buying(State(app): State<Arc<App>>, Actor(auth): Actor, headers: Header
                 peers.insert(key, v.clone());
                 Ok(v)
             };
-            for (conv, mine, chain, address, mut m) in orders {
+            for (conv, mine, chain, address, mut m, (promise, disputed)) in orders {
                 let (d, k): (Option<i64>, Option<i64>) = c
                     .prepare_cached("SELECT deliver_by, confirm_by FROM order_views WHERE chain = ? AND address = ?")?
                     .query_row(params![chain as i64, address], |r| Ok((r.get(0)?, r.get(1)?)))
@@ -610,8 +618,7 @@ async fn buying(State(app): State<Arc<App>>, Actor(auth): Actor, headers: Header
                     .map(|(t, days)| iso(t + days * 86_400));
                 m.insert("storedUntil".into(), json!(until));
                 m.insert("steps".into(), Value::Array(steps));
-                let days = m["promise"]["days"].as_u64().unwrap_or(0) as u32;
-                m.insert("return".into(), crate::returns::json_of(&a, c, chain, &address, days)?);
+                m.insert("return".into(), crate::returns::json_of(&a, c, chain, &address, &promise, disputed)?);
                 let parcel: Option<String> = c
                     .prepare_cached("SELECT parcel FROM parcel_orders WHERE chain = ? AND address = ?")?
                     .query_row(params![chain as i64, address], |r| r.get(0))

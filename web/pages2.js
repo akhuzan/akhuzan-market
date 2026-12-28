@@ -229,6 +229,7 @@
       o.confirmBy ? el('p', { class: 'dl soon' }, icon('clock', 14), past ? D.past : D.clock(leftDur(Math.floor((Date.parse(o.confirmBy) - now) / 1000)))) : null,
       past ? null : el('section', {}, el('p', {}, D.how), A.gd.claimFacts(o.amount || String(Math.round(Number(o.price) * 1e6)), l, true)),
       past ? null : A.pv.askBox(o),
+      past || (item ? item.delivery === 'digital' : false) ? null : A.rt.suitRules(true),
       past ? null : el('div', { class: 'acts' }, isIOS ? null : el('a', { class: 'btn primary toeravon', id: 'claim-go', href: 'eravon://', onclick: e => { if (A.CAT.sample) { e.preventDefault(); toast(S.sampleOpen); } } }, S.toEravon), A.promptKey(() => { sh.close(); orderPrompt(o, ['dispute', 'show']); }))));
   }
   function orderCard(o, now, openSet, redraw, more, all) {
@@ -264,7 +265,7 @@
         el('div', { class: 'price' }, el('b', {}, num(o.price)), el('small', {}, 'USDC'))),
       o.ended ? null : bought ? (t => t && el('div', { class: 'otrack' }, t))(A.bu.track(bought.o, bought.d)) : o.stages > 1 || (o.source && o.quote) ? null : (t => t && el('div', { class: 'otrack' }, t,
         !more && (o.steps || []).some(s => s.step === 'shipped') ? el('p', { class: 'hint prove' }, A.bu.T.proveHint, ' ', el('a', { class: 'linkbtn', href: 'me.html#security' }, A.bu.T.proveGo)) : null))(A.bu.ownTrack(o.pay ? Object.assign({}, o, { events: [] }) : o, digital, more && more.o)),
-      A.rt.panel(o, more && more.o, false, redraw.again || redraw, () => openDispute(o, now, it), () => openTalk(o, now, more && more.o.conversation, it)),
+      A.rt.suitBox(o, more && more.o), A.rt.panel(o, more && more.o, false, redraw.again || redraw, () => openDispute(o, now, it), () => openTalk(o, now, more && more.o.conversation, it)),
       A.pv.askBox(o),
       digital && (o.status === 'pending' || o.status === 'opened') ? el('p', { class: 'oaddr' }, icon('chat', 14), el('span', {}, S.digNote)) : null,
       physical && (o.status === 'pending' || o.status === 'opened') ? el('p', { class: 'oaddr' }, icon('pin', 14), el('span', {}, S.addrNote)) : null,
@@ -1057,7 +1058,7 @@
       const say = m => { err.textContent = m; err.classList.add('on'); };
       const go = el('button', { type: 'button', class: 'btn primary', id: 'of-go', onclick: async () => {
         err.classList.remove('on'); const values = chosen(), q = qty.value.trim(), price = total.value.trim(), dd = +days.value.trim();
-        if (values.some(v => !v)) return say(O.eOpt); if (!/^[1-9]\d?$/.test(q)) return say(O.eQty); if (!GD.MONEY.test(price) || !(+price > 0)) return say(O.ePrice); if (!dig && !place) return say(O.eTo); if (!(Number.isInteger(dd) && dd >= 1)) return say(S.eDd);
+        if (values.some(v => !v)) return say(O.eOpt); if (!/^[1-9]\d?$/.test(q)) return say(O.eQty); if (!GD.MONEY.test(price) || !(+price > 0)) return say(O.ePrice); if (!dig && !place) return say(O.eTo); if (!(Number.isInteger(dd) && dd >= 1)) return say(S.eDd); if (!dig && !GD.timed(acct.terms)) return say(GD.T.tFirst);
         go.disabled = true;
         try {
           const files = []; for (const [i, im] of w.images.entries()) { const r = await fetch(imgSha(im.sha256)); if (!r.ok) continue; const u8 = new Uint8Array(await r.arrayBuffer()); if (await sha256(u8) === im.sha256) files.push({ name: `img-${i + 1}.jpg`, sha: im.sha256, data: u8 }); }
@@ -1497,7 +1498,7 @@
                 b && b.kind !== 'digital' && o.status !== 'closed' ? el('button', { type: 'button', class: 'btn sm primary', 'data-upd': o.order, onclick: () => A.bu.openUpdate(b, bd, () => bw.now()) }, A.bu.T.upd) : null,
                 el('button', { type: 'button', class: 'pk', onclick: () => orderPrompt(o, { opened: (A.needsAddr(A.itemOf(o.item), o.quote) ? ['saddr'] : []).concat(['claim', 'refund', 'show']), delivered: ['settle', 'refund', 'show'], disputed: ['settle', 'show'] }[o.status] || ['show'], 'sorder') }, icon('term'), el('span', {}, S.promptKey)),
                 el('a', { class: 'mini', href: scan('address', o.order, o.chain), target: '_blank', rel: 'noopener', title: S.open, 'aria-label': S.open, html: ICON.ext })),
-              b ? (b.kind === 'own' || b.kind === 'digital' ? (o.stages > 1 ? null : A.bu.ownTrack(o, b.kind === 'digital', b)) : A.bu.track(b, bd)) : null, A.rt.panel(o, b, true, () => bw.now()))))]
+              b ? (b.kind === 'own' || b.kind === 'digital' ? (o.stages > 1 ? null : A.bu.ownTrack(o, b.kind === 'digital', b)) : A.bu.track(b, bd)) : null, A.rt.suitBox(o, b), A.rt.panel(o, b, true, () => bw.now()))))]
             : rcsRead ? el('div', { class: 'empty-s' }, S.noSOrders) : el('div', { class: 'empty-s' }, S.readingList)) : null));
     }
     let bd = null, bw = null;
@@ -2265,7 +2266,7 @@
     const terms = GD.pubBox(() => previewGoods(), quoting ? el('a', { class: 'linkbtn', id: 'editterms', href: 'seller-agent.html', target: '_blank' }, GT.tEdit) : el('button', { type: 'button', class: 'linkbtn', id: 'editterms', onclick: () => A.needLogin(() => GD.termsSheet((A.session.account || {}).terms || null, () => { terms.ask(true); upd(); })) }, GT.tEdit), hide ? { label: A.pv.T.sell.terms, hint: '' } : null);
     if (quoting) { const w = hide ? A.pv.T.sell.note : wish.ruling ? A.pv.T.sell.ruled : null; if (w) f.prepend(el('p', { class: 'pvnote', role: 'note' }, icon('shield', 15), el('span', {}, w))); } else (refField.closest('.grid2, .grid3') || refField).after(el('div', { class: 'field' }, askRow));
     terms.on(() => paintAgain(read()));
-    $('#f-digslot').replaceWith(digital.el); $('#f-varslot').append(el('div', { class: 'lab' }, el('span', {}, GT.optT)), variants.el); $('#f-freightslot').append(freight.el); $('#f-termslot').append(terms.el);
+    $('#f-digslot').replaceWith(digital.el); $('#f-varslot').append(el('div', { class: 'lab' }, el('span', {}, GT.optT)), variants.el); $('#f-freightslot').append(freight.el); $('#f-termslot').append(terms.el, el('div', { class: 'err', 'data-for': 'terms' }));
     if (quoting) { $('#f-varslot').hidden = true; }
     /* 发货地先填账号所在地。交付与确认期限按发货地到最远收货地的路程给默认值，卖家自己改过的不再动 */
     if (!was && !quoting && A.pl.region.get()) { fromPick.value = A.pl.region.get(); freight.moved(); }
@@ -2443,6 +2444,8 @@
       if (!d.phases && !(d.deliveryDays >= 1)) errs.dd = S.eDd;
       if (!Number.isInteger(d.openHours) || d.openHours < 1 || d.openHours > 72) errs.open = S.eOpen;
       if (!(d.confirmDays >= 1)) errs.cd = S.eCd;
+      /* 退货条例是条款全文的一部分：没设过的，实物不能上架、不能报价。运费单上没有要退的东西 */
+      if (d.how !== 'digital' && !(d.abroad && d.stage === 'freight') && A.session.account && !GD.timed(A.session.account.terms)) errs.terms = GT.tFirst;
       if (d.tiers.length < 2) errs.tiers = S.eT2;
       else if (d.tiers.some(t => t.raw === '' || !(t.pct >= 0 && t.pct <= 100) || !t.when)) errs.tiers = S.eT;
       else if (new Set(d.tiers.map(t => t.pct)).size !== d.tiers.length) errs.tiers = S.eTdup;
@@ -2554,6 +2557,8 @@
       if (Object.keys(errs).length) { const first = $('.err.on'); if (first) first.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       A.needLogin(async acct => {
         if (openedBy && acct.address !== openedBy) return location.reload();
+        /* 登录之后才知道这个账号设过退货条例没有 */
+        if (check(d).terms) { upd(); $('.err[data-for="terms"]').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
         status.textContent = S.uploading;
         try { for (const im of imgs) { if (im.up) continue; const r = await A.api('POST', '/images', im.u8, 'image/jpeg'); if (r.sha256 !== im.sha) throw new A.ApiError('E_FORM', 400); im.up = true; } }
         catch (e) { status.textContent = e.code === 'E_RATE' ? S.rate : S.uploadErr; return; }

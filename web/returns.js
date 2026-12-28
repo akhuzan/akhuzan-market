@@ -11,7 +11,7 @@
     b: {
       asked: ['Waiting for a return address', d => `The seller gives it in your Eravon messages by ${d}.`], askedOver: ['The seller is late with the address', 'You can open a dispute and ask for a refund.'],
       given: ['Send the goods back', d => `The return address is in the order’s Eravon messages. Send the goods by ${d}, then enter the tracking number. Use a service that can be tracked and keep the proof: loss or damage on the way back is yours.`],
-      late: ['Return closed', 'The goods were not sent within 7 days. You can ask again.'], sent: ['Goods on their way back', 'The seller refunds within 3 days of receiving them.'],
+      late: ['Return closed', (d, p, L) => `The goods were not sent within ${L.send}. You can ask again.`], sent: ['Goods on their way back', (d, p, L) => `The seller refunds within ${L.check} of receiving them.`],
       got: ['The seller has the goods', d => `The refund is due by ${d}.`], gotOver: ['The seller is late with the refund', 'You can open a dispute and ask for a refund.'],
       objected: ['The seller objects to what came back', 'You can talk to the seller, or open a dispute before the time to confirm runs out.'],
       declined: ['The seller turned the return down', 'You can talk to the seller, or open a dispute before the time to confirm runs out.'],
@@ -20,16 +20,16 @@
     },
     s: {
       asked: ['The buyer asks for a return', d => `Give the return address in the order’s Eravon messages by ${d}, then choose “Address sent”.`], askedOver: ['The return address is overdue', 'The buyer can open a dispute. Give the address now.'],
-      given: ['Waiting for the buyer to send', d => `The buyer has until ${d}.`], late: ['Return closed', 'The buyer did not send the goods within 7 days.'],
-      sent: ['The buyer has sent the goods', 'Once they arrive, choose “Goods received”, then refund within 3 days.'], sentPlat: ['The buyer has sent the goods to the platform’s shop', 'Once the platform has taken them back, choose “Goods received”, then refund within 3 days.'],
+      given: ['Waiting for the buyer to send', d => `The buyer has until ${d}.`], late: ['Return closed', (d, p, L) => `The buyer did not send the goods within ${L.send}.`],
+      sent: ['The buyer has sent the goods', (d, p, L) => `Once they arrive, choose “Goods received”, then refund within ${L.check}.`], sentPlat: ['The buyer has sent the goods to the platform’s shop', (d, p, L) => `Once the platform has taken them back, choose “Goods received”, then refund within ${L.check}.`],
       got: ['Refund the buyer', d => `The refund is due by ${d}.`], gotOver: ['The refund is overdue', 'The buyer can open a dispute. Refund now.'], declined: ['Return turned down', ''],
       part: ['The buyer asks for a partial refund', d => `Nothing is sent back. Answer by ${d}.`], partOver: ['The answer is overdue', 'The buyer can open a dispute. Answer now.'], partNo: ['Partial refund turned down', ''], bid: ['Waiting for the buyer’s answer', ''],
       settle: ['Send the settlement', d => `It is due by ${d}.`], settleOver: ['The settlement is overdue', 'The buyer can open a dispute. Send it now.'],
       objected: ['Objection sent', 'Keep photos of the opened parcel and other evidence. The buyer can open a dispute, and the judge rules.'],
     },
     platWish: 'The buyer wants to send it straight back to the platform’s shop.', whyNot: 'Reason given', track: 'Tracking number', cancel: 'Withdraw', cancelled: 'Withdrawn', sentGo: 'Enter tracking number', sentEdit: 'Change tracking number', linkL: 'Tracking page', opt: 'Optional', eNum: 'Enter the tracking number: letters and digits.', eLink: 'The link is not valid.',
-    decline: 'Turn down', declineT: 'Turn the return down', declineL: 'Reason, shown to the buyer', eDecline: 'Write the reason.', given: 'Address sent', givenT: 'Return address sent', givenS: 'First send the address in the order’s Eravon messages, then choose “Address sent”. The buyer has 7 days from then to send the goods.', whose: 'Whose address', mine: 'Mine', plats: 'The platform’s shop',
-    object: 'Object', objectT: 'Object to what came back', objectL: 'What is wrong, shown to the buyer', eObject: 'Write what is wrong.', whyObj: 'The seller’s objection', got: 'Goods received', gotS: 'Check the goods. The refund is due within 3 days from now; if they are not what was sent, object.', saved: 'Saved', late409: 'The other side has just acted. The page has been updated.',
+    decline: 'Turn down', declineT: 'Turn the return down', declineL: 'Reason, shown to the buyer', eDecline: 'Write the reason.', given: 'Address sent', givenT: 'Return address sent', givenS: L => `First send the address in the order’s Eravon messages, then choose “Address sent”. The buyer has ${L.send} from then to send the goods.`, whose: 'Whose address', mine: 'Mine', plats: 'The platform’s shop',
+    object: 'Object', objectT: 'Object to what came back', objectL: 'What is wrong, shown to the buyer', eObject: 'Write what is wrong.', whyObj: 'The seller’s objection', got: 'Goods received', gotS: L => `Check the goods. The refund is due within ${L.check} from now; if they are not what was sent, object.`, saved: 'Saved', late409: 'The other side has just acted. The page has been updated.',
     full: v => `Open the order in Eravon and choose “Issue a refund”. The judge’s standby fee of ${v} USDC comes out of your deposit; the rest of the deposit returns to you.`, fullD: 'Open the order in Eravon, choose “Settle” and enter 100% as the buyer share.',
     how: { t: 'How much to refund', full: 'Refund in full', part: 'Refund a part' }, partL: 'Amount to refund', toBuyer: 'To the buyer', kept: 'You keep', toYou: 'To you', theirs: 'The seller keeps', share: 'Share of the price', ePart: 'Enter an amount below the price.', eAmt: 'Enter an amount up to the price.', eNone: 'Choose or enter an amount.', offer: 'Send to the buyer',
     partHow: 'Nothing is sent back. Once the seller agrees, the seller sends a settlement in Eravon; you accept it there and the refund is paid.', partAsked: 'Partial refund requested',
@@ -37,8 +37,10 @@
     stepS: (p, v) => `Open the order in Eravon, choose “Settle” and enter ${p}% as the buyer share. The order closes when the buyer accepts. The judge’s standby fee of ${v} USDC comes out of your deposit; the rest of the deposit returns to you.`,
     bid: [x => `The seller offers to refund ${x} USDC`, (p, k) => `That is ${p}% of the price; the seller keeps ${k} USDC. If you agree, the seller sends the settlement in Eravon.`],
     agree: 'Agree', counter: 'Offer another amount', change: 'Change the amount', declinePT: 'Turn the partial refund down',
+    suit: { t: 'Returns once in dispute', by: 'The Akhuzan covenant applies.', now: ['In dispute', 'The judge rules on both sides’ evidence.'], l: ['Opening a dispute asks for a return and refund; nothing else needs to be requested.', 'Within 3 days, the seller gives a return address in Eravon’s case messages, or writes why the return is refused.', 'Within 7 days of getting the address, the buyer sends the goods and hands in the waybill.', 'Within 3 days of delivery, the seller checks them. If they are right, or no objection comes in time, the refund the terms provide is ruled.', 'If the seller refuses, does not answer in time or will not take the parcel, the judge rules on the evidence, and a refund no longer depends on sending the goods back.', 'The risk on the way back is the buyer’s, who also shows that the parcel arrived. The two sides settle the return freight between them under the terms.'], no: 'These steps do not apply to disputes with nothing to send back, such as goods that never arrived.', till: d => `If the goods are to go back, the seller gives the address or a reason by ${d}.` },
+    nd: n => `${n} day${n === 1 ? '' : 's'}`, unset: 'No return policy yet.',
     rules: 'Return policy', r: {
-      flow: ['Returns', 'Ask before the time to confirm runs out. The seller gives an address within 3 days, the buyer sends the goods within 7 days of it, and the seller checks and refunds within 3 days of receiving them. Loss or damage on the way back is the buyer’s.'],
+      flow: ['Returns', L => `Ask before the time to confirm runs out. The seller gives an address within ${L.give}, the buyer sends the goods within ${L.send} of it, and the seller checks and refunds within ${L.check} of receiving them. Loss or damage on the way back is the buyer’s.`],
       fault: ['Not as described', w => `Refunded in full once sent back. ${w} pays the return freight.`],
       days: ['No reason needed', (d, w) => `Within ${d} days of delivery. ${w} pays the return freight.`], daysFull: 'The whole price is refunded.', daysPlat: 'The refund is what the platform gives back. The agent’s markup and freight already paid are kept.',
       plat: ['Back to the platform', 'You may send the goods straight to the platform’s shop. The agent refunds once the platform has refunded it.'], keep: ['No need to send back', k => `Goods below ${k} USDC.`], words: 'Other terms' },
@@ -53,7 +55,7 @@
     b: {
       asked: ['等待卖家提供退货地址', d => `卖家须在 ${d} 前，在 Eravon 的订单消息中提供。`], askedOver: ['卖家发送地址逾期', '可发起争议申请退款。'],
       given: ['请寄出退货', d => `退货地址在 Eravon 的订单消息中。请在 ${d} 前寄出，并填写运单号。请用可以查询物流的方式寄出并保留凭证，途中丢失或损坏由买家承担。`],
-      late: ['退货申请已关闭', '超过 7 天未寄出。仍需退货的，可以重新申请。'], sent: ['退货运输中', '卖家收到后 3 天内退款。'],
+      late: ['退货申请已关闭', (d, p, L) => `超过 ${L.send}未寄出。仍需退货的，可以重新申请。`], sent: ['退货运输中', (d, p, L) => `卖家收到后 ${L.check}内退款。`],
       got: ['卖家已收到退货', d => `卖家须在 ${d} 前退款。`], gotOver: ['卖家退款逾期', '可发起争议申请退款。'],
       objected: ['卖家对退货有异议', '可以与卖家协商，或在确认期限内发起争议申请退款。'],
       declined: ['卖家驳回了退货申请', '可以与卖家协商，或在确认期限内发起争议申请退款。'],
@@ -62,16 +64,16 @@
     },
     s: {
       asked: ['买家申请退货', d => `请在 ${d} 前，在 Eravon 的订单消息中把退货地址发给买家，再点「已发送地址」。`], askedOver: ['提供退货地址已逾期', '买家可以发起争议。请尽快提供。'],
-      given: ['等待买家寄出', d => `买家须在 ${d} 前寄出。`], late: ['退货申请已关闭', '买家超过 7 天未寄出。'],
-      sent: ['买家已寄出退货', '收到后点「已收到退货」，并在 3 天内退款。'], sentPlat: ['买家已寄回原平台的商家', '原平台确认收货后点「已收到退货」，并在 3 天内退款。'],
+      given: ['等待买家寄出', d => `买家须在 ${d} 前寄出。`], late: ['退货申请已关闭', (d, p, L) => `买家超过 ${L.send}未寄出。`],
+      sent: ['买家已寄出退货', (d, p, L) => `收到后点「已收到退货」，并在 ${L.check}内退款。`], sentPlat: ['买家已寄回原平台的商家', (d, p, L) => `原平台确认收货后点「已收到退货」，并在 ${L.check}内退款。`],
       got: ['请退款给买家', d => `须在 ${d} 前完成。`], gotOver: ['退款已逾期', '买家可以发起争议。请尽快退款。'], declined: ['已驳回退货申请', ''],
       part: ['买家申请部分退款', d => `商品不寄回。请在 ${d} 前答复。`], partOver: ['答复已逾期', '买家可以发起争议。请尽快答复。'], partNo: ['已驳回部分退款申请', ''], bid: ['等待买家答复', ''],
       settle: ['请发出和解', d => `须在 ${d} 前完成。`], settleOver: ['发出和解已逾期', '买家可以发起争议。请尽快发出。'],
       objected: ['已对退货提出异议', '请保留开箱照片等证据。买家可以发起争议，由判官裁决。'],
     },
     platWish: '买家希望直接寄回原平台的商家。', whyNot: '驳回理由', track: '退货运单号', cancel: '撤回申请', cancelled: '已撤回申请', sentGo: '填写运单号', sentEdit: '修改运单号', linkL: '物流查询链接', opt: '选填', eNum: '请填写运单号，只含字母与数字。', eLink: '链接格式不正确。',
-    decline: '驳回', declineT: '驳回退货申请', declineL: '驳回理由，买家可见', eDecline: '请填写驳回理由。', given: '已发送地址', givenT: '已发送退货地址', givenS: '请先在 Eravon 的订单消息中发送退货地址，再点「已发送地址」。买家从此刻起有 7 天寄出。', whose: '退货寄往', mine: '我的地址', plats: '原平台的商家',
-    object: '提出异议', objectT: '对退货提出异议', objectL: '问题所在，买家可见', eObject: '请写明问题。', whyObj: '卖家的异议', got: '已收到退货', gotS: '请核对商品。从此刻起，须在 3 天内退款；与寄出的不符的，请提出异议。', saved: '已保存', late409: '对方刚刚操作过，页面已更新。',
+    decline: '驳回', declineT: '驳回退货申请', declineL: '驳回理由，买家可见', eDecline: '请填写驳回理由。', given: '已发送地址', givenT: '已发送退货地址', givenS: L => `请先在 Eravon 的订单消息中发送退货地址，再点「已发送地址」。买家从此刻起有 ${L.send}寄出。`, whose: '退货寄往', mine: '我的地址', plats: '原平台的商家',
+    object: '提出异议', objectT: '对退货提出异议', objectL: '问题所在，买家可见', eObject: '请写明问题。', whyObj: '卖家的异议', got: '已收到退货', gotS: L => `请核对商品。从此刻起，须在 ${L.check}内退款；与寄出的不符的，请提出异议。`, saved: '已保存', late409: '对方刚刚操作过，页面已更新。',
     full: v => `在 Eravon 中打开该订单，点「发起退款」。判官的待命费 ${v} USDC 从你的押金中支付，其余押金退回。`, fullD: '在 Eravon 中打开该订单，点「达成和解」，退给买家的比例填 100%。',
     how: { t: '退款方式', full: '全额退款', part: '只退一部分' }, partL: '退款金额', toBuyer: '退给买家', kept: '你保留', toYou: '退给你', theirs: '卖家保留', share: '占货款', ePart: '请填写低于货款的金额。', eAmt: '退款金额须在货款以内。', eNone: '请选择或填写退款金额。', offer: '发给买家确认',
     partHow: '商品不寄回。卖家同意后在 Eravon 发出和解，你在 Eravon 中同意，退款即到账。', partAsked: '已提交部分退款申请',
@@ -79,15 +81,19 @@
     stepS: (p, v) => `在 Eravon 中打开该订单，点「达成和解」，退给买家的比例填 ${p}%。买家同意后结案。判官的待命费 ${v} USDC 从你的押金中支付，其余押金退回。`,
     bid: [x => `卖家提出退还 ${x} USDC`, (p, k) => `占货款的 ${p}%，其余 ${k} USDC 归卖家。你同意后，由卖家在 Eravon 发出和解。`],
     agree: '同意', counter: '提出其他金额', change: '修改金额', declinePT: '驳回部分退款申请',
+    suit: { t: '进入争议后的退货', by: '以圣山契约行会约法为准。', now: ['争议中', '由判官依双方证据裁决。'], l: ['提出争议即为要求退货退款，不用另行申请。', '卖家须在 3 天内，经 Eravon 的案内消息提供退货地址，或写明不同意退货的理由。', '买家得到地址后，须在 7 天内寄出并提交运单。', '商品送达后，卖家须在 3 天内核对。核对无误，或逾期没有提出异议的，判给条款约定的退款。', '卖家不同意、逾期不答复或拒收的，由判官依证据裁决；判退款的，不再以寄回为条件。', '寄回途中的风险由买家承担，是否送达由买家证明。寄回运费由双方按条款自行结清。'], no: '没有收到商品等不需要寄回的争议，不适用以上步骤。', till: d => `需要寄回的，卖家须在 ${d} 前提供地址或说明理由。` },
+    nd: n => `${n} 天`, unset: '尚未设置退货条例。',
     rules: '退货条例', r: {
-      flow: ['退货流程', '买家在确认期限内申请。卖家 3 天内提供退货地址，买家收到地址后 7 天内寄出，卖家收到退货后 3 天内核对并退款。退回途中丢失或损坏的，由买家承担。'],
+      flow: ['退货流程', L => `买家在确认期限内申请。卖家 ${L.give}内提供退货地址，买家收到地址后 ${L.send}内寄出，卖家收到退货后 ${L.check}内核对并退款。退回途中丢失或损坏的，由买家承担。`],
       fault: ['商品与描述不符', w => `寄回后全额退款，寄回运费由${w}承担。`],
       days: ['无理由退货', (d, w) => `签收后 ${d} 天内，寄回运费由${w}承担。`], daysFull: '退还全部货款。', daysPlat: '退款为原平台实际退回的金额，代购加价与已付运费不退。',
       plat: ['寄回原平台', '可以把商品直接寄给原平台的商家，代购收到原平台的退款后退款。'], keep: ['免寄回', k => `价格低于 ${k} USDC 的商品。`], words: '其他条款' },
     who: { buyer: '买家', seller: '卖家' },
   } }, 'returns');
   const FAULTS = ['wrong', 'broken', 'differs', 'missing', 'quality', 'fake'], MINDS = ['unwanted', 'size'];
-  const NONE = { days: 0, freight: 'buyer', fault: 'seller', keep: null, platform: false, full: false, words: '' };
+  /* 三个期限的天数写成词；进了争议的，一律照约法的 3、7、3 天 */
+  const COV = { give: 3, send: 7, check: 3 }, lim = x => ({ give: T.nd(x.give), send: T.nd(x.send), check: T.nd(x.check) });
+  const NONE = { give: 0, send: 0, check: 0, days: 0, freight: 'buyer', fault: 'seller', keep: null, platform: false, full: false, words: '' };
   const fail = (err, m) => { err.textContent = m; err.classList.add('on'); };
   const said = e => e.code === 'E_RATE' ? S.rate : e.code === 'E_FORM' || e.code === 'E_NOT_FOUND' ? T.late409 : S.netErr;
   const row = (k, v) => el('div', {}, el('dt', {}, k), el('dd', {}, v));
@@ -95,7 +101,8 @@
   /* 退货条例：每家店与每位代购的页面、店铺设置里同一份。没有承诺的不写 */
   function rulesView(t, agent) {
     const v = Object.assign({}, NONE, t || {}), R = T.r, w = x => T.who[x], gap = A.EN ? ' ' : '';
-    return el('dl', { class: 'retrules' }, row(...R.flow), row(R.fault[0], R.fault[1](w(v.fault))),
+    if (!v.give) return el('p', { class: 'hint' }, T.unset);
+    return el('dl', { class: 'retrules' }, row(R.flow[0], R.flow[1](lim(v))), row(R.fault[0], R.fault[1](w(v.fault))),
       v.days > 0 ? row(R.days[0], R.days[1](v.days, w(v.freight)) + (agent ? gap + (v.full ? R.daysFull : R.daysPlat) : '')) : null,
       agent && v.platform ? row(...R.plat) : null, v.keep ? row(R.keep[0], R.keep[1](A.num(v.keep))) : null, v.words ? row(R.words, v.words) : null);
   }
@@ -144,6 +151,14 @@
   }
   /* 第二级的入口：一行小字 */
   const stuck = go => el('p', { class: 'hint stuck' }, S.fd.stuck, ' ', el('button', { type: 'button', class: 'linkbtn', 'data-dispute': '', onclick: go }, S.fd.k));
+  /* 进入争议后的退货：约法的步骤与期限。买卖双方看到的是同一份 */
+  const suitRules = open => el('details', { class: 'suit', open }, el('summary', {}, T.suit.t), el('ol', { class: 'rtsteps' }, T.suit.l.map(x => el('li', {}, x))), el('p', { class: 'hint' }, T.suit.no), el('p', { class: 'hint' }, el('a', { href: A.GUILD_SITE + 'covenant.html', target: '_blank', rel: 'noopener' }, T.suit.by)));
+  /* 争议中的订单，买卖双方的卡上各一块。没有退货记录的，写明第一步该谁做、什么时候到期 */
+  function suitBox(o, b) {
+    if (o.status !== 'disputed' || !b || b.kind === 'digital' || b.kind === 'freight') return null;
+    const r = b.return, began = b.disputedAt && Date.parse(b.disputedAt);
+    return el('section', { class: 'rtbox', 'data-suit': '' }, el('h4', {}, icon('shield', 15), T.suit.now[0]), el('p', {}, T.suit.now[1], began && !(r && !['ended', 'late', 'declined'].includes(r.phase)) ? ' ' + T.suit.till(A.fmtTime(new Date(began + COV.give * 864e5).toISOString())) : ''), suitRules(false));
+  }
   /* 填运单号 */
   function openSent(r, act) {
     const num = el('input', { class: 'inp mono', id: 'rt-num', maxlength: 40, autocomplete: 'off', spellcheck: 'false', value: r.number || '' }), link = el('input', { class: 'inp', id: 'rt-link', maxlength: 300, placeholder: T.opt, autocomplete: 'off', spellcheck: 'false', value: r.link || '' }), err = el('div', { class: 'err' });
@@ -161,14 +176,14 @@
     const sh = sheetOf(obj ? T.objectT : part ? T.declinePT : T.declineT, el('div', { class: 'form' }, el('label', { for: 'rt-no' }, obj ? T.objectL : T.declineL), ta, err), go);
   }
   /* 已发送地址、已收到退货：各确认一次 */
-  function openGiven(r, p, act) {
+  function openGiven(r, p, act, L) {
     const sel = p.platform ? el('select', { class: 'sel', id: 'rt-whose' }, el('option', { value: '' }, T.mine), el('option', { value: '1' }, T.plats)) : null, err = el('div', { class: 'err' }); if (sel) sel.value = r.platform ? '1' : '';
     const go = el('button', { type: 'button', class: 'btn primary', id: 'rt-go', onclick: async () => { go.disabled = true; const m = await act(Object.assign({ do: 'given' }, sel ? { platform: !!sel.value } : {})); if (m) { go.disabled = false; fail(err, m); } else sh.close(); } }, T.given);
-    const sh = sheetOf(T.givenT, el('div', { class: 'form' }, el('p', {}, T.givenS), sel ? [el('label', { for: 'rt-whose' }, T.whose), sel] : null, err), go);
+    const sh = sheetOf(T.givenT, el('div', { class: 'form' }, el('p', {}, T.givenS(L)), sel ? [el('label', { for: 'rt-whose' }, T.whose), sel] : null, err), go);
   }
-  function openGot(act) {
+  function openGot(act, L) {
     const err = el('div', { class: 'err' }), go = el('button', { type: 'button', class: 'btn primary', id: 'rt-go', onclick: async () => { go.disabled = true; const m = await act({ do: 'got' }); if (m) { go.disabled = false; fail(err, m); } else sh.close(); } }, T.got);
-    const sh = sheetOf(T.got, el('div', { class: 'form' }, el('p', {}, T.gotS), err), go);
+    const sh = sheetOf(T.got, el('div', { class: 'form' }, el('p', {}, T.gotS(L)), err), go);
   }
   /* 卖家收到退货之后：全额直接退；只退一部分的，定好金额发给买家 */
   const parts = new Map();
@@ -194,6 +209,7 @@
     const at = r.part && r.phase === 'asked' ? 'part' : r.part && r.phase === 'declined' ? 'partNo' : r.phase;
     let [head, text] = r.phase === 'bid' && !seller ? T.bid : W[r.phase === 'sent' && seller && r.platform ? 'sentPlat' : all && seller ? (late ? 'gotOver' : 'got') : late ? at + 'Over' : all ? 'settleFull' : at];
     if (typeof head === 'function') { const back = Math.round(price * bps / 100) / 100; head = head(cents(back)); text = text(pctOf(bps), cents(price - back)); }
+    const L = lim(sued ? COV : Object.assign({}, COV, b.promise));
     /* 已经在争议里的，不再劝他发起争议 */
     if (late && sued) text = '';
     /* 确认期限快到而还没办完：争议这一步提到最前 */
@@ -207,11 +223,11 @@
       if ((stop || short) && o.status === 'delivered' && sue && !(secs != null && secs <= 0)) can.push(btn(T.sue, sue, r.phase !== 'bid', 'sue')); if ((stop || r.phase === 'bid') && talk) can.push(btn(S.fd.talk, talk, false, 'talk'));
       if (r.phase === 'asked' || r.phase === 'given' || (r.part && r.phase === 'bid')) can.push(btn(T.cancel, once({ do: 'cancel' }), false, 'cancel'));
     } else {
-      if (r.phase === 'asked' && r.part) can.push(btn(T.agree, once({ do: 'agree', bps }), true, 'agree'), btn(T.counter, () => openCounter(o, act, T.counter), false, 'counter')); else if (r.phase === 'asked') can.push(btn(T.given, () => openGiven(r, b.promise || {}, act), true, 'given'));
+      if (r.phase === 'asked' && r.part) can.push(btn(T.agree, once({ do: 'agree', bps }), true, 'agree'), btn(T.counter, () => openCounter(o, act, T.counter), false, 'counter')); else if (r.phase === 'asked') can.push(btn(T.given, () => openGiven(r, b.promise || {}, act, L), true, 'given'));
       if (r.canDecline) can.push(btn(T.decline, () => openDecline(act, false, r.part), false, 'decline')); if (r.phase === 'bid') can.push(btn(T.change, () => openCounter(o, act, T.change), false, 'counter'));
-      if (r.phase === 'sent') can.push(btn(T.got, () => openGot(act), true, 'got')); if (r.phase === 'sent' || r.phase === 'got') can.push(btn(T.object, () => openDecline(act, true), false, 'object'));
+      if (r.phase === 'sent') can.push(btn(T.got, () => openGot(act, L), true, 'got')); if (r.phase === 'sent' || r.phase === 'got') can.push(btn(T.object, () => openDecline(act, true), false, 'object'));
     }
-    const words = [T.why[r.reason] || T.why.other, r.note].filter(Boolean).join(S.sep), body = typeof text === 'function' ? text(A.fmtTime(r.due), pctOf(bps)) : text;
+    const words = [T.why[r.reason] || T.why.other, r.note].filter(Boolean).join(S.sep), body = typeof text === 'function' ? text(A.fmtTime(r.due), pctOf(bps), L) : text;
     return el('section', { class: 'rtbox' + (late ? ' late' : ''), 'data-return': r.phase }, el('h4', {}, icon('box', 15), head), body ? el('p', {}, body) : null, !seller && late && !sued ? el('p', {}, T.sueWhy) : null, short ? el('p', { class: 'warnp' }, T.soon(A.leftDur(secs))) : null,
       el('dl', {}, row(T.whyL, words), r.why ? row(r.phase === 'objected' ? T.whyObj : T.whyNot, r.why) : null, r.number ? row(T.track, el('span', { class: 'mono' }, r.number, r.link ? [' ', el('a', { class: 'mini', href: r.link, target: '_blank', rel: 'noopener noreferrer nofollow', title: S.open, 'aria-label': S.open, html: A.ICON.ext })] : null)) : null),
       bps && !all && !(r.phase === 'bid' && !seller) ? sumOf(price, bps, !seller, seller && r.phase === 'settle') : null, seller && r.phase === 'settle' ? el('p', {}, all ? sued ? T.fullD : T.full(premium(o)) : T.stepS(pctOf(bps), premium(o))) : null,
@@ -220,5 +236,5 @@
   /* 能不能申请：已交付、没有正在走的一次。寄得回的商品在确认期限内两样都有；数字商品与过了期限的，只有部分退款 */
   const canAsk = (o, b) => o.status === 'delivered' && !(o.ship && o.ship.stage === 'freight') && !(b && b.return && !['ended', 'late', 'declined'].includes(b.return.phase));
   const canBack = (o, physical, now) => physical && !(o.confirmBy && Date.parse(o.confirmBy) <= now);
-  A.rt = { T, NONE, rulesView, openAsk, panel, canAsk, canBack, stuck };
+  A.rt = { T, NONE, rulesView, openAsk, panel, canAsk, canBack, stuck, suitRules, suitBox };
 })();

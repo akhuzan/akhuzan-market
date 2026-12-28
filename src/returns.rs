@@ -23,15 +23,8 @@ use crate::derive::Snapshot;
 use crate::error::{ApiError, ApiResult, JsonBody};
 use crate::messages::{clean_text, sender_bytes};
 use crate::parcels::{asked, name_order, Named};
+use crate::pledge::{Promise, COVENANT};
 
-/// Days the seller has to give an address, the buyer to send, the seller to refund.
-pub const ADDRESS_DAYS: i64 = 3;
-pub const SEND_DAYS: i64 = 7;
-pub const REFUND_DAYS: i64 = 3;
-/// Days the seller has to answer a share the buyer asks for.
-pub const ANSWER_DAYS: i64 = 3;
-/// Days the seller has to send the settlement both sides agreed to.
-pub const SETTLE_DAYS: i64 = 3;
 /// Reasons a buyer picks from: what is wrong with the goods, a change of mind, and its own words.
 pub const FAULTS: [&str; 6] = ["wrong", "broken", "differs", "missing", "quality", "fake"];
 pub const MINDS: [&str; 2] = ["unwanted", "size"];
@@ -50,6 +43,39 @@ pub fn routes() -> Router<Arc<App>> {
 /// The length of a day in the three times above: a rehearsal's is shorter.
 fn day(app: &App) -> i64 {
     app.cfg.rehearsal.as_ref().map(|r| r.return_day).unwrap_or(DAY)
+}
+
+/// How long each step may take, in seconds, and from when at the earliest. Without a dispute the
+/// days are the order's own terms; in one they are the covenant's, counted from the dispute for
+/// what was still open then.
+#[derive(Clone, Copy, Debug)]
+pub struct Pace {
+    give: i64,
+    send: i64,
+    check: i64,
+    from: i64,
+}
+
+impl Pace {
+    fn of(app: &App, p: &Promise, disputed: Option<i64>) -> Pace {
+        let (give, send, check) = if disputed.is_some() { COVENANT } else { (p.give, p.send, p.check) };
+        let d = |n: u32| i64::from(n) * day(app);
+        Pace {
+            give: d(give),
+            send: d(send),
+            check: d(check),
+            from: disputed.unwrap_or(0),
+        }
+    }
+
+    fn end(&self, since: i64, take: i64) -> i64 {
+        since.max(self.from) + take
+    }
+}
+
+/// When an order still in dispute was brought to it.
+pub fn disputed_at(o: &crate::derive::Order) -> Option<i64> {
+    o.events.iter().find(|e| e.k == "disputed").map(|e| e.time).filter(|_| o.status == "disputed")
 }
 
 /// One return as kept, its words still sealed.
@@ -112,7 +138,7 @@ fn row(r: &rusqlite::Row) -> rusqlite::Result<Row> {
 impl Row {
     /// Where it stands, and when the side whose turn it is has to have acted. `late`: the buyer
     /// let the time to send pass, which closes it.
-    fn stands(&self, now: i64, day: i64) -> (&'static str, Option<i64>) {
+    fn stands(&self, now: i64, p: &Pace) -> (&'static str, Option<i64>) {
         if self.declined.is_some() {
             // Turned down before anything was sent; or, once it was, what came back is not right.
             return (if self.sent.is_some() { "objected" } else { "declined" }, None);
@@ -122,17 +148,17 @@ impl Row {
         }
         if let Some((_, at)) = self.offer {
             return match self.agreed_at() {
-                Some(t) => ("settle", Some(t + SETTLE_DAYS * day)),
-                None if self.own => ("asked", Some(at + ANSWER_DAYS * day)),
+                Some(t) => ("settle", Some(p.end(t, p.check))),
+                None if self.own => ("asked", Some(p.end(at, p.give))),
                 None => ("bid", None),
             };
         }
         match (self.got, self.sent, self.given) {
-            (Some(t), _, _) => ("got", Some(t + REFUND_DAYS * day)),
+            (Some(t), _, _) => ("got", Some(p.end(t, p.check))),
             (_, Some(_), _) => ("sent", None),
-            (_, _, Some(t)) if now > t + SEND_DAYS * day => ("late", None),
-            (_, _, Some(t)) => ("given", Some(t + SEND_DAYS * day)),
-            _ => ("asked", Some(self.asked + ADDRESS_DAYS * day)),
+            (_, _, Some(t)) if now > p.end(t, p.send) => ("late", None),
+            (_, _, Some(t)) => ("given", Some(p.end(t, p.send))),
+            _ => ("asked", Some(p.end(self.asked, p.give))),
         }
     }
 
@@ -142,8 +168,8 @@ impl Row {
         self.offer.filter(|(b, _)| *b == share).map(|_| at)
     }
 
-    fn open(&self, now: i64, day: i64) -> bool {
-        !matches!(self.stands(now, day).0, "declined" | "objected" | "ended" | "late")
+    fn open(&self, now: i64, p: &Pace) -> bool {
+        !matches!(self.stands(now, p).0, "declined" | "objected" | "ended" | "late")
     }
 }
 
@@ -172,10 +198,10 @@ fn received_at(c: &Connection, chain: u64, address: &str) -> rusqlite::Result<Op
 }
 
 /// The order's newest return as its two sides see it, or null.
-pub fn json_of(app: &App, c: &Connection, chain: u64, address: &str, days: u32) -> ApiResult<Value> {
+pub fn json_of(app: &App, c: &Connection, chain: u64, address: &str, p: &Promise, disputed: Option<i64>) -> ApiResult<Value> {
     let Some(r) = latest(c, chain, address)? else { return Ok(Value::Null) };
     let now = db::now();
-    let (phase, due) = r.stands(now, day(app));
+    let (phase, due) = r.stands(now, &Pace::of(app, p, disputed));
     let w = words(app, &r)?;
     Ok(json!({
         "id": r.id, "part": r.part, "phase": phase, "due": due.map(iso), "over": due.is_some_and(|t| now > t),
@@ -183,7 +209,7 @@ pub fn json_of(app: &App, c: &Connection, chain: u64, address: &str, days: u32) 
         "askedAt": iso(r.asked), "declinedAt": r.declined.map(iso), "givenAt": r.given.map(iso), "sentAt": r.sent.map(iso),
         "gotAt": r.got.map(iso), "endedAt": r.ended.map(iso),
         "offer": r.offer.map(|(bps, at)| json!({"bps": bps, "at": iso(at), "own": r.own, "agreedAt": r.agreed_at().map(iso)})),
-        "canDecline": phase == "asked" && (r.part || may_decline(days, received_at(c, chain, address)?, r.asked)),
+        "canDecline": phase == "asked" && (r.part || may_decline(p.days, received_at(c, chain, address)?, r.asked)),
     }))
 }
 
@@ -191,10 +217,11 @@ pub fn json_of(app: &App, c: &Connection, chain: u64, address: &str, days: u32) 
 /// agreed to it, `overdue` when the days to settle it have passed since, `offered` while the buyer
 /// has not agreed to the seller's, `asked` while the seller has not to the buyer's; none otherwise.
 pub fn talks(app: &App, c: &Connection, chain: u64, address: &str, disputed: i64) -> rusqlite::Result<Value> {
-    let (now, d) = (db::now(), day(app));
+    let now = db::now();
+    let p = Pace::of(app, &Promise::default(), Some(disputed));
     let Some(r) = latest(c, chain, address)? else { return Ok(Value::Null) };
-    let by = r.agreed_at().map(|t| t.max(disputed) + SETTLE_DAYS * d);
-    let state = match (r.stands(now, d).0, r.offer) {
+    let by = r.agreed_at().map(|t| p.end(t, p.check));
+    let state = match (r.stands(now, &p).0, r.offer) {
         ("settle", _) if by.is_some_and(|t| now > t) => "overdue",
         ("settle", _) => "settling",
         ("bid", _) => "offered",
@@ -265,7 +292,7 @@ async fn ask(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): Jso
             "a return is asked for after the delivery and before the time to confirm runs out",
         ));
     }
-    let (a, me, d) = (app.clone(), auth.address.clone(), day(&app));
+    let (a, me, d) = (app.clone(), auth.address.clone(), Pace::of(&app, &n.promise, n.disputed));
     let sender = auth.address_bytes()?;
     let out = app
         .store
@@ -276,10 +303,10 @@ async fn ask(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): Jso
             }
             let tx = c.transaction()?;
             if let Some(r) = latest(&tx, n.chain, &n.address)? {
-                if r.open(now, d) {
+                if r.open(now, &d) {
                     return Err(ApiError::form("a return is already under way on this order"));
                 }
-                if r.stands(now, d).0 == "late" {
+                if r.stands(now, &d).0 == "late" {
                     tx.execute("UPDATE returns SET ended_at = ? WHERE id = ?", params![now, r.id])?;
                 }
             }
@@ -298,7 +325,7 @@ async fn ask(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): Jso
             )?;
             let id = tx.last_insert_rowid();
             tell(&tx, id, if part { "part" } else { "asked" }, &n.account, false, now)?;
-            let out = json_of(&a, &tx, n.chain, &n.address, n.promise.days)?;
+            let out = json_of(&a, &tx, n.chain, &n.address, &n.promise, n.disputed)?;
             tx.commit()?;
             Ok::<_, ApiError>(out)
         })
@@ -384,7 +411,7 @@ async fn act(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): Path<i64
     if !link.is_empty() && !(web && link.len() <= LINK_MAX && link.bytes().all(|b| b.is_ascii_graphic())) {
         return Err(ApiError::form(format!("link is an http(s) link of printable ASCII, at most {LINK_MAX} bytes")));
     }
-    let (a, d, sender) = (app.clone(), day(&app), auth.address_bytes()?);
+    let (a, d, sender) = (app.clone(), Pace::of(&app, &n.promise, n.disputed), auth.address_bytes()?);
     let out = app
         .store
         .write(move |c| {
@@ -392,7 +419,7 @@ async fn act(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): Path<i64
             let tx = c.transaction()?;
             // Read again inside the write: the other side may just have acted.
             let r = latest(&tx, chain, &address)?.filter(|x| x.id == r.id).ok_or_else(none)?;
-            let (phase, _) = r.stands(now, d);
+            let (phase, _) = r.stands(now, &d);
             let seller = r.seller == me;
             let turn = |ok: bool, m: &str| if ok { Ok(()) } else { Err(ApiError::form(m.to_string())) };
             let mut w = words(&a, &r)?;
@@ -439,7 +466,7 @@ async fn act(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): Path<i64
                     )?;
                     // Each new share is told, so its notice carries the share.
                     tell(&tx, r.id, &format!("offer:{}", bps.unwrap_or(0)), &r.buyer, true, now)?;
-                    let out = json_of(&a, &tx, chain, &address, n.promise.days)?;
+                    let out = json_of(&a, &tx, chain, &address, &n.promise, n.disputed)?;
                     tx.commit()?;
                     return Ok(out);
                 }
@@ -453,7 +480,7 @@ async fn act(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): Path<i64
                     tx.execute("UPDATE returns SET agreed_bps = ?, agreed_at = ? WHERE id = ?", params![share, now, r.id])?;
                     let (to, what) = if seller { (&r.buyer, "accept") } else { (&r.seller, "agree") };
                     tell(&tx, r.id, what, to, seller, now)?;
-                    let out = json_of(&a, &tx, chain, &address, n.promise.days)?;
+                    let out = json_of(&a, &tx, chain, &address, &n.promise, n.disputed)?;
                     tx.commit()?;
                     return Ok(out);
                 }
@@ -487,7 +514,7 @@ async fn act(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): Path<i64
                 params![now, me, &sealed.nonce[..], sealed.body, r.id],
             )?;
             tell(&tx, r.id, if req.what == "cancel" { "cancelled" } else { &req.what }, to, buyer, now)?;
-            let out = json_of(&a, &tx, chain, &address, n.promise.days)?;
+            let out = json_of(&a, &tx, chain, &address, &n.promise, n.disputed)?;
             tx.commit()?;
             Ok::<_, ApiError>(out)
         })
@@ -519,18 +546,24 @@ pub fn pass(app: &App, c: &Connection, snap: &Snapshot, now: i64) -> anyhow::Res
             c.execute("UPDATE returns SET ended_at = ? WHERE id = ?", params![at, r.id])?;
             continue;
         }
-        let (phase, due) = r.stands(now, d);
+        let promise = snap
+            .postings
+            .iter()
+            .find(|v| v.chain == chain && v.terms_hash == o.terms_hash)
+            .map(|v| v.promise)
+            .unwrap_or_default();
+        let (phase, due) = r.stands(now, &Pace::of(app, &promise, disputed_at(o)));
         let left = due.map(|t| t - now);
         let soon = left.is_some_and(|l| (0..=d).contains(&l));
         let over = left.is_some_and(|l| l < 0);
         n += match (phase, soon, over) {
+            // Already before the judge: nothing left to advise.
+            (_, _, true) if o.status == "disputed" => false,
             ("asked", true, _) if r.part => tell(c, r.id, "answer-due", &r.seller, false, now)?,
             ("asked", _, true) if r.part => tell(c, r.id, "no-answer", &r.buyer, true, now)?,
             ("settle", true, _) => tell(c, r.id, "settle-due", &r.seller, false, now)?,
             ("settle", _, true) => tell(c, r.id, "no-settle", &r.buyer, true, now)?,
             ("asked", true, _) => tell(c, r.id, "address-due", &r.seller, false, now)?,
-            // Already before the judge: nothing left to advise.
-            (_, _, true) if o.status == "disputed" => false,
             ("asked", _, true) => tell(c, r.id, "no-address", &r.buyer, true, now)?,
             ("given", true, _) => tell(c, r.id, "send-due", &r.buyer, true, now)?,
             ("late", _, _) => tell(c, r.id, "lapsed", &r.seller, false, now)?,

@@ -35,6 +35,14 @@ pub fn routes() -> Router<Arc<App>> {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Terms {
+    /// Days the seller takes to give a return address, the buyer to send the goods, and the seller
+    /// to check them and refund. Every shop that sells goods names all three; 0: not named yet.
+    #[serde(default)]
+    pub give: u32,
+    #[serde(default)]
+    pub send: u32,
+    #[serde(default)]
+    pub check: u32,
     /// Days from delivery in which a buyer may return goods without a reason; 0 promises none,
     /// and the terms then say nothing of it.
     pub days: u32,
@@ -58,6 +66,11 @@ pub struct Terms {
 
 impl Terms {
     pub fn checked(mut self) -> ApiResult<Terms> {
+        if [self.give, self.send, self.check].iter().any(|d| !(1..=RETURN_DAYS_MAX).contains(d)) {
+            return Err(ApiError::form(format!(
+                "give, send and check are each 1 to {RETURN_DAYS_MAX} days: for the return address, for sending the goods back, for checking them and refunding"
+            )));
+        }
         if self.days > RETURN_DAYS_MAX {
             return Err(ApiError::form(format!("days is 0 to {RETURN_DAYS_MAX}")));
         }
@@ -72,6 +85,11 @@ impl Terms {
             return Err(ApiError::form(format!("words are at most {WORDS_MAX} characters, without ```")));
         }
         Ok(self)
+    }
+
+    /// Whether the times of a return are named, which goods are not sold without.
+    pub fn timed(&self) -> bool {
+        self.give > 0 && self.send > 0 && self.check > 0
     }
 }
 
@@ -89,12 +107,17 @@ pub fn terms_of(c: &Connection, account: &str) -> rusqlite::Result<Option<Terms>
 /// shop that has written nothing says is what its postings say (`pledge`).
 pub fn returns_json(c: &Connection, account: &str) -> rusqlite::Result<Value> {
     let t = terms_of(c, account)?.unwrap_or_default();
-    Ok(json!({"days": t.days, "freight": t.freight, "fault": t.fault, "keep": t.keep, "platform": t.platform, "full": t.full, "words": t.words}))
+    Ok(
+        json!({"give": t.give, "send": t.send, "check": t.check, "days": t.days, "freight": t.freight, "fault": t.fault, "keep": t.keep, "platform": t.platform, "full": t.full, "words": t.words}),
+    )
 }
 
 impl Default for Terms {
     fn default() -> Terms {
         Terms {
+            give: 0,
+            send: 0,
+            check: 0,
             days: 0,
             freight: "buyer".into(),
             fault: "seller".into(),

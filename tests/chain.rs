@@ -1007,7 +1007,7 @@ async fn catalog_from_the_chain() {
     assert_eq!(
         pr["accounts"][&shop],
         json!({"nickname": "耳机铺", "bio": "", "city": "上海", "avatar": null, "sellers": [seller],
-               "returns": {"days": 0, "freight": "buyer", "fault": "seller", "keep": null, "platform": false, "full": false, "words": ""}})
+               "returns": {"give": 0, "send": 0, "check": 0, "days": 0, "freight": "buyer", "fault": "seller", "keep": null, "platform": false, "full": false, "words": ""}})
     );
     // Deposits: min(balance, allowance to the logic).
     wait("state.json", || async {
@@ -3732,6 +3732,16 @@ async fn private_quotes() {
         )
     };
     let original = text(&agent, &number);
+    let times = json!({"terms": {"give": 3, "send": 7, "check": 3, "days": 0, "freight": "buyer", "fault": "seller"}});
+    let set = srv
+        .http
+        .put(format!("{}/api/me/terms", srv.base))
+        .bearer_auth(&agent_token)
+        .json(&times)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(set.status(), 200);
     let (st, terms) = srv
         .post_json(
             "/api/me/public-terms",
@@ -4267,6 +4277,9 @@ async fn requests_abroad() {
     // ------------------------------------------------ MCP: with an agent token, for the buyer
     let (st, made) = srv.post_json("/api/me/tokens", &buyer_token, json!({"label": "mcp"})).await;
     assert_eq!(st, 200, "{made}");
+    let times = json!({"terms": {"give": 3, "send": 7, "check": 3, "days": 0, "freight": "buyer", "fault": "seller"}});
+    let set = srv.http.put(format!("{}/api/me/terms", srv.base)).bearer_auth(&buyer_token).json(&times).send().await.unwrap();
+    assert_eq!(set.status(), 200);
     let token_path = srv.data().join("agent-token");
     std::fs::write(&token_path, format!("{}\n", made["token"].as_str().unwrap())).unwrap();
     let with = vec!["--token-file".to_string(), token_path.to_str().unwrap().to_string()];
@@ -4430,7 +4443,21 @@ async fn parcels_and_progress() {
         400
     );
     // What was declared, as the delivery note of a quote carries it: only what bears on it.
-    let terms = json!({"terms": {"days": 0, "freight": "buyer", "fault": "seller", "keep": null, "words": "保修一年"}});
+    let terms = json!({"terms": {"give": 5, "send": 14, "check": 4, "days": 0, "freight": "buyer", "fault": "seller", "keep": null, "words": "保修一年"}});
+    // The three times of a return are the seller's to name, and goods are not sold without them.
+    for (k, v) in [("give", json!(0)), ("send", json!(91)), ("check", Value::Null)] {
+        let mut t = terms.clone();
+        t["terms"][k] = v;
+        assert_eq!(by_agent("PUT", "/api/me/terms", t).await.0, 400, "{k}");
+    }
+    let (st, v) = by_agent(
+        "POST",
+        "/api/me/public-terms",
+        json!({"goods": ["杯子\n\n```akhuzan.market/1\nitem cup-90011\ncategory home/tableware\n```"], "lang": "zh"}),
+    )
+    .await;
+    assert_eq!(st, 400, "{v}");
+    assert!(v["error"]["message"].as_str().unwrap().starts_with("the return policy comes first"), "{v}");
     assert_eq!(by_agent("PUT", "/api/me/terms", terms.clone()).await.0, 200);
     // The shop's terms go on chain with what is published after: an agent token cannot write
     // them, and a body without them is refused, not read as "take them away".
@@ -4464,6 +4491,7 @@ async fn parcels_and_progress() {
         "交付凭证：运单号。",
         "商品与描述不符：买家寄回后全额退款，寄回运费由卖家承担。",
         "其他条款：保修一年。",
+        "退货：买家在确认期限内提出，卖家在 5 天内于案内消息中提供退货地址；买家收到地址后 14 天内寄出，卖家收到退货后 4 天内核对并退款。只退一部分的，卖家在 5 天内答复，双方同意后 4 天内发出和解。退回途中丢失或损坏的，由买家承担。进入争议后，退货的期限以圣山契约行会的约法为准。",
     ] {
         assert!(texts[0].lines().any(|l| l == line), "{line}\n{}", texts[0]);
     }
@@ -6491,7 +6519,15 @@ async fn returns_between_the_two_sides() {
     };
     const LONG: u64 = 400 * 86_400;
     let week = "【公开条款】\n无理由退货：签收后 7 天内，寄回运费由买家承担。";
-    let plain = post_listing(&a, &sold("lamp0001", "【公开条款】\n商品与描述不符：买家寄回后全额退款。", LONG), 101);
+    let plain = post_listing(
+        &a,
+        &sold(
+            "lamp0001",
+            "【公开条款】\n退货：买家在确认期限内提出，卖家在 5 天内于案内消息中提供退货地址；买家收到地址后 14 天内寄出，卖家收到退货后 6 天内核对并退款。\n商品与描述不符：买家寄回后全额退款。",
+            LONG,
+        ),
+        101,
+    );
     let kind = post_listing(&a, &sold("lamp0002", week, LONG), 101);
     let short = post_listing(&a, &sold("lamp0003", week, 259_200), 101);
     let (one, two, late, fresh, some) = (order_at("71"), order_at("72"), order_at("73"), order_at("74"), order_at("75"));
@@ -6638,7 +6674,20 @@ async fn returns_between_the_two_sides() {
         [id],
     )
     .unwrap();
-    db().execute("UPDATE returns SET got_at = got_at - 4 * 86400 WHERE id = ?", [id]).unwrap();
+    let back = |days: i64| db().execute("UPDATE returns SET got_at = got_at - ? * 86400 WHERE id = ?", [days, id]).unwrap();
+    back(4);
+    let v = mine(buyer_t.clone(), one.clone()).await;
+    assert_eq!(
+        (
+            v["return"]["over"].as_bool(),
+            v["promise"]["give"].as_u64(),
+            v["promise"]["send"].as_u64(),
+            v["promise"]["check"].as_u64()
+        ),
+        (Some(false), Some(5), Some(14), Some(6)),
+        "the order's own days: {v}"
+    );
+    back(3);
     let step = |n: u64| {
         set_latest(&a, n);
         srv.indexed(n, 100)
@@ -6659,7 +6708,7 @@ async fn returns_between_the_two_sides() {
 
     // Seven days promised: no turning down within them, nor while nobody says when it arrived.
     let seen = mine(buyer_t.clone(), two.clone()).await;
-    assert_eq!(seen["promise"], json!({"days": 7, "platform": false}));
+    assert_eq!(seen["promise"], json!({"give": 3, "send": 7, "check": 3, "days": 7, "platform": false}), "no times named: the covenant's");
     let id = ask(&buyer_t, &two, "unwanted").await.1["return"]["id"].as_i64().unwrap();
     let no = json!({"do": "decline", "note": "已拆封"});
     assert_eq!(act(&shop_t, id, no.clone()).await.0, 400);
@@ -6745,7 +6794,7 @@ async fn returns_between_the_two_sides() {
     assert!(told(&shop).contains(&"return-part".to_string()));
     assert_eq!(act(&shop_t, id, json!({"do": "given"})).await.0, 400, "nothing goes back");
     assert_eq!(agree(&buyer_t, id, 3000).await.0, 400, "its own share");
-    db().execute("UPDATE returns SET offered_at = offered_at - 4 * 86400 WHERE id = ?", [id])
+    db().execute("UPDATE returns SET offered_at = offered_at - 6 * 86400 WHERE id = ?", [id])
         .unwrap();
     step(120).await;
     wait("the buyer hears of no answer", || async {

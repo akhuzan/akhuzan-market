@@ -572,9 +572,9 @@ AI 用 §5.3.2 的模型、规则与当天的总次数，每个聊天一天至�
 | `object` | 卖家 | 寄回的与寄出的不符，须写 `note`；此后由双方协商或由判官裁决 |
 | `cancel` | 买家 | 寄出之前撤回；部分退款在双方同意之前撤回 |
 
-期限：卖家 3 天内给地址，买家收到地址后 7 天内寄出，卖家收到后 3 天内核对并退款；部分退款的申请卖家 3 天内答复，双方同意后卖家 3 天内发出和解。卖家逾期的，买家那边写明可以发起争议申请退款，裁决退款或双方和解的，垫付的诉讼费返还；买家逾期未寄出的，这次申请关闭，可以重新申请。退回途中丢失或损坏由买家承担，页面请他用可以查询物流的方式寄出。订单结案，退货随之结束。退货不延长确认期限：剩余不足 7 天、3 天、1 天时各提醒买家一次。演练站的一天由配置的 `return_day_secs` 定。
+期限：三个天数由卖家定，必填，各 1 至 90 天：`give` 提供退货地址，`send` 买家寄回，`check` 核对并退款；部分退款的答复用 `give`，发出和解用 `check`。它们是账号公开条款的一部分（`PUT /api/me/terms`），由 `POST /api/me/public-terms` 写进「退货」一行，随交付说明签署；没有定过的，实物的公开条款不生成（`E_FORM`），上架页与报价页写明先设置。每张订单按它自己条款里读回的天数算，条款没写的按 3、7、3。进入争议后，不论条款怎么写，一律用约法第九节第 11 条的 3、7、3 天，对当时还没办完的一步从提出争议起算；提出争议即为要求退货退款，买卖双方的订单卡与「发起争议」的弹窗里写着约法的步骤。卖家逾期的，买家那边写明可以发起争议申请退款，裁决退款或双方和解的，垫付的诉讼费返还；买家逾期未寄出的，这次申请关闭，可以重新申请。退回途中丢失或损坏由买家承担，页面请他用可以查询物流的方式寄出。订单结案，退货随之结束。退货不延长确认期限：剩余不足 7 天、3 天、1 天时各提醒买家一次。演练站的一天由配置的 `return_day_secs` 定。
 
-两边各自在 `GET /api/buying` 的订单里读到 `promise:{days, platform}`（这张单的条款承诺了什么）与 `return`（最近一次，没有为 `null`）：`{id, part, phase, due, over, reason, note, platform, why, number, link, askedAt, declinedAt, givenAt, sentAt, gotAt, offer, endedAt, canDecline}`，`phase` 是 `asked`、`given`、`late`、`sent`、`got`、`declined`、`objected`、`bid`（卖家提了比例，等买家）、`settle`（双方同意，等卖家发出和解）、`ended`。`note`、`why`、`number`、`link` 加密存放，别人读不到；`offer` 是 `{bps, at, own, agreedAt}` 或 `null`，`own` 为真是买家自己提的；`/api/orders` 与公开数据里没有退货。
+两边各自在 `GET /api/buying` 的订单里读到 `promise:{give, send, check, days, platform}`（这张单的条款承诺了什么）与 `return`（最近一次，没有为 `null`）：`{id, part, phase, due, over, reason, note, platform, why, number, link, askedAt, declinedAt, givenAt, sentAt, gotAt, offer, endedAt, canDecline}`，`phase` 是 `asked`、`given`、`late`、`sent`、`got`、`declined`、`objected`、`bid`（卖家提了比例，等买家）、`settle`（双方同意，等卖家发出和解）、`ended`。`note`、`why`、`number`、`link` 加密存放，别人读不到；`offer` 是 `{bps, at, own, agreedAt}` 或 `null`，`own` 为真是买家自己提的；`/api/orders` 与公开数据里没有退货。
 
 ## 六、审核
 

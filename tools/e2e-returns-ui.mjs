@@ -21,24 +21,27 @@ const { tab, kill, rough } = browser(SITE, SHOTS), DAY = 86400;
 const sql = q => execFileSync('sqlite3', ['-cmd', '.timeout 5000', join(env.dir, 'data/akhuzan-market.db'), q], { encoding: 'utf8' }).trim();
 let code = 1;
 try {
-  const A = await tab(), B = await tab(), agent = await A.signUp({ nickname: '木棉代购' }), buyer = await B.signUp({ buyerNickname: '旅人' });
+  const A = await tab(), B = await tab(), agent = await A.signUp({ nickname: '木棉代购', terms: false }), buyer = await B.signUp({ buyerNickname: '旅人' });
   const both = async (t, n) => { await t.shot(n); await t.shot(n, 375, 760); };
   await A.api('PUT', '/me/sellers/' + SELLER); await A.api('PUT', '/me/agent', { platforms: ['jd'], rule: '', fee: { bps: 800, min: '20' }, proofs: ['waybill'], home: true });
   let key = null; for (let i = 0; i < 40 && !key; i++) { key = ((await A.api('GET', '/me')).body.agent || {}).key || null; if (!key) await sleep(250); } env.cli('agent', 'pass', key);
 
   step('退货条例：没打开的承诺一个字都不提；打开后，代购的页面照样写');
-  await A.go('/seller-agent.html', `!!document.querySelector('#ag-returns .retrules')`);
-  let rules = await A.text('#ag-returns'); ok(rules.includes('卖家 3 天内提供退货地址') && !/无理由|原平台|不接受|不支持/.test(rules), '缺省的条例只有流程与描述不符两条');
-  await both(A, 'r1-rules'); const terms = b => A.api('POST', '/me/public-terms', { goods: [b], lang: 'zh' }).then(r => r.body.texts[0]);
+  await A.go('/seller-agent.html', `!!document.querySelector('#ag-returns #editterms')`); await A.has('#ag-returns', '尚未设置退货条例'); await A.has('#ag-returns', '上架或报价前必须先设置'); await both(A, 'r0-unset');
+  await A.click('#ag-returns #editterms'); await A.until('弹窗', `!!document.querySelector('#t-give')`); ok((await A.ev(`['give', 'send', 'check'].map(k => document.querySelector('#t-' + k).value).join()`)) === '3,7,3', '三个天数先填好 3、7、3');
+  await A.set({ '#t-give': '0' }); await A.click('#t-save'); await A.has('.sheet .err.on', '天数为 1 至 90'); await A.ev(`document.querySelector('.sheet .x').click()`); await sleep(300);
+  const terms = b => A.api('POST', '/me/public-terms', { goods: [b], lang: 'zh' }).then(r => r.body.texts[0]);
   const REF = (await B.api('POST', '/requests', { agents: [agent], country: 'CN', city: '杭州', note: '', links: [{ url: 'https://item.jd.com/100012043978.html', spec: '黑色', qty: 1 }] })).body;
   const ref = REF[0].ref; ok(/^[0-9a-f]{16,24}$/.test(ref), '请求编号 ' + ref);
   const block = (id, more) => '```akhuzan.market/1\n' + [`item ${id}`, 'category home/tableware', `account ${agent}`, ...more].join('\n') + '\n```';
   const sell = async (name, id, more, days = 30) => { const b = block(id, more), note = await terms(`${name}\n\n${b}`); return Object.assign(env.chain.publish({ name, description: '商品说明。\n\n' + b, price: 85, tiers: [{ pct: 0, when: '按约定交付' }, { pct: 50, when: '部分不符' }, { pct: 100, when: '未交付' }], deliveryDays: 7, confirmDays: days, openWindowSeconds: DAY, deliveryNotes: note }), { note }); };
   await A.go('/sell.html', `!!document.querySelector('#f-cdhint')`); await A.addImages(['#e8e2d6']); await A.set({ '#f-name': '白瓷杯', '#f-cat': 'home/tableware', '#f-desc': '白瓷，350 毫升。', '#f-price': '85' }); await sleep(600);
   ok((await A.ev(`document.querySelector('#f-cd').value`)) === '30', '确认期限缺省：国内 30 天'); await A.has('#f-cdhint', '到期才能收款'); await A.shot('r0-sell');
+  await A.click('#dl'); await A.has('.err[data-for="terms"].on', '上架或报价前必须先设置'); await A.click('#f-termslot #editterms'); await A.until('弹窗', `!!document.querySelector('#t-give')`); await A.set({ '#t-give': '4', '#t-send': '9', '#t-check': '5' }); await A.click('#t-save'); await A.has('#pubterms', '卖家在 4 天内于案内消息中提供退货地址'); await A.shot('r1-terms-in-form'); await sleep(500);
   const own = await A.pack(), plain = env.chain.publish(own); ok(own.deliveryNote.includes('退货：买家在确认期限内提出') && !own.deliveryNote.includes('无理由') && +own.t2 === 30, '商品包里写着退货流程，没有多写');
   let wait = null; for (let i = 0; i < 60 && !wait; i++) { wait = env.cli('review', 'list', '--status', 'pending', '--json').split('\n').filter(Boolean).map(l => JSON.parse(l))[0]; if (!wait) await sleep(250); } env.cli('review', 'pass', wait.key);
   await A.go('/seller-agent.html', `!!document.querySelector('#ag-returns .retrules')`);
+  let rules = await A.text('#ag-returns'); ok(rules.includes('卖家 4 天内提供退货地址') && rules.includes('9 天内寄出') && !/无理由|原平台|不接受|不支持/.test(rules), '条例写着自己定的天数，没有承诺的不提'); await both(A, 'r1-rules');
   await A.click('#ag-returns #editterms'); await A.until('弹窗', `!!document.querySelector('#t-free')`);
   ok(await A.ev(`!document.querySelector('#t-free').checked && !document.querySelector('#t-plat').checked && document.querySelector('#t-days').closest('.grid2').hidden`), '两项承诺缺省都没有选');
   await A.click('#t-free'); await A.click('#t-plat'); await A.set({ '#t-days': '0' }); await A.click('#t-save'); await A.has('.sheet .err.on', '天数为 1 至 90');
@@ -73,10 +76,10 @@ try {
   await A.go('/seller-orders.html', `document.querySelectorAll('.sorders [data-return="asked"]').length === 1`); await inCard('降噪耳机', '买家希望直接寄回原平台的商家', A); ok(!(await A.ev(`!!document.querySelector('[data-rt="decline"]')`)), '没有驳回键');
 
   step('卖家发送地址逾期：买家那边写明可以发起争议；补发地址后照常往下走');
-  sql(`UPDATE returns SET asked_at = asked_at - 4 * ${DAY} WHERE address = '${ear}'`); await inCard('降噪耳机', '卖家发送地址逾期'); await inCard('降噪耳机', '垫付的诉讼费会返还给你'); await both(B, 'r8-late'); await inCard('降噪耳机', '提供退货地址已逾期', A);
+  ok(!(await A.text('.sorders')).includes('提供退货地址已逾期'), '没有逾期'); sql(`UPDATE returns SET asked_at = asked_at - 5 * ${DAY} WHERE address = '${ear}'`); await inCard('降噪耳机', '卖家发送地址逾期'); await inCard('降噪耳机', '垫付的诉讼费会返还给你'); await both(B, 'r8-late'); await inCard('降噪耳机', '提供退货地址已逾期', A);
   await hit(A, '降噪耳机', 'given'); await A.until('弹窗', `!!document.querySelector('#rt-whose')`); ok(await A.ev(`document.querySelector('#rt-whose').value === '1'`), '寄往哪里，先照买家选的'); await A.shot('r9-given'); await A.click('#rt-go'); await inCard('降噪耳机', '等待买家寄出', A);
   await inCard('降噪耳机', '请寄出退货'); await hit(B, '降噪耳机', 'sent'); await B.click('#rt-go'); await B.has('.sheet .err.on', '请填写运单号'); await B.set({ '#rt-num': 'SF1002003004', '#rt-link': 'https://www.sf-express.com/chn/sc/waybill?no=SF1002003004' }); await B.click('#rt-go'); await inCard('降噪耳机', '退货运输中'); await inCard('降噪耳机', 'SF1002003004');
-  await inCard('降噪耳机', '买家已寄回原平台的商家', A); await hit(A, '降噪耳机', 'got'); await A.has('.sheet', '须在 3 天内退款'); await A.click('#rt-go'); await inCard('降噪耳机', '请退款给买家', A); await inCard('降噪耳机', '待命费 2.125 USDC', A);
+  await inCard('降噪耳机', '买家已寄回原平台的商家', A); await hit(A, '降噪耳机', 'got'); await A.has('.sheet', '须在 5 天内退款'); await A.click('#rt-go'); await inCard('降噪耳机', '请退款给买家', A); await inCard('降噪耳机', '待命费 2.125 USDC', A);
 await both(A, 'r10-refund'); await A.click('.rthow input[value=part]'); await A.until('条款里的档位', `[...document.querySelectorAll('.rthow .chip')].map(c => c.innerText).join() === '退 50%'`); ok(await A.ev(`document.querySelector('[data-rt=offer]').disabled`), '没有金额，不能发'); await A.set({ '.rthow input[inputmode]': '85' }); await A.has('.rtout', '请填写低于货款的金额');
   await A.set({ '.rthow input[inputmode]': '70' }); await A.has('.rtout', '82.35%'); await A.has('.rtout', '15 USDC'); await sleep(2500); ok((await A.ev(`document.querySelector('.rthow input[inputmode]').value`)) === '70', '页面自己刷新，填的数还在'); await both(A, 'r10-part');
   await inCard('降噪耳机', '卖家已收到退货'); await both(B, 'r11-got');
@@ -98,7 +101,7 @@ await both(A, 'r10-refund'); await A.click('.rthow input[value=part]'); await A.
   await inCard('白瓷杯', '卖家提出退还 34 USDC'); await hit(B, '白瓷杯', 'agree'); await inCard('白瓷杯', '等待卖家发出和解'); await inCard('白瓷杯', '请发出和解', A);
 
   step('判官后台：已经起了争议的，写明是在和解还是要裁决');
-  env.chain.dispute(cup); const J_ = await tab(), judging = async () => { await J_.go('/'); await J_.ev(`(async () => { const j = (p, b) => fetch('/api' + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }).then(r => r.json()), ch = await j('/auth/challenge', { address: '${who.address}' }), r = await j('/auth/login', { address: '${who.address}', nonce: ch.nonce, signature: await AMKeys.signPersonal('${who.priv}', ch.message) }); localStorage.setItem('am.session', JSON.stringify(r.token)); })()`); await J_.go('/judge.html', `!!document.querySelector('.jdlist')`); };
+  env.chain.dispute(cup); await inCard('白瓷杯', '由判官依双方证据裁决'); await B.click('[data-suit] summary'); await B.has('[data-suit]', '卖家须在 3 天内'); await both(B, 'r24-suit'); await inCard('白瓷杯', '由判官依双方证据裁决', A); await both(A, 'r25-suit'); const J_ = await tab(), judging = async () => { await J_.go('/'); await J_.ev(`(async () => { const j = (p, b) => fetch('/api' + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }).then(r => r.json()), ch = await j('/auth/challenge', { address: '${who.address}' }), r = await j('/auth/login', { address: '${who.address}', nonce: ch.nonce, signature: await AMKeys.signPersonal('${who.priv}', ch.message) }); localStorage.setItem('am.session', JSON.stringify(r.token)); })()`); await J_.go('/judge.html', `!!document.querySelector('.jdlist')`); };
   await judging(); await J_.until('和解中 1', `[...document.querySelectorAll('#judge .seg button')].some(b => b.innerText.trim() === '和解中 1')`, 20); await J_.has('#judge', '没有待裁决的订单'); await J_.press('#judge .seg button', '和解中 1'); await J_.has('.jd', '双方已同意退还 40%'); await both(J_, 'r21-judge');
 
   step('数字商品的确认期限照旧 7 天');
@@ -106,7 +109,7 @@ await both(A, 'r10-refund'); await A.click('.rthow input[value=part]'); await A.
   await A.ev(`(() => { const r = [...document.querySelectorAll('input[name=how]')]; const d = r.find(x => x.value === 'digital') || document.querySelector('#f-how'); if (d.click && d.type === 'radio') d.click(); else { d.value = 'digital'; d.dispatchEvent(new Event('change', { bubbles: true })); } })()`); await sleep(300); ok((await A.ev(`document.querySelector('#f-cd').value`)) === '7', '数字商品 7 天');
 
   step('店铺页的一栏与英文');
-  const id = await B.until('商品编号', `fetch('/data/catalog.json').then(r => r.json()).then(c => (c.sellers[0] || {}).address || null)`).catch(() => null); if (id) { await B.go('/shop.html?s=' + SELLER + '#returns', `!!document.querySelector('.retbox')`); await B.has('.retbox', '卖家 3 天内提供退货地址'); await both(B, 'r12-shop'); }
+  const id = await B.until('商品编号', `fetch('/data/catalog.json').then(r => r.json()).then(c => (c.sellers[0] || {}).address || null)`).catch(() => null); if (id) { await B.go('/shop.html?s=' + SELLER + '#returns', `!!document.querySelector('.retbox')`); await B.has('.retbox', '卖家 4 天内提供退货地址'); await both(B, 'r12-shop'); }
   await B.go('/en/agent.html?a=' + agent, `!!document.querySelector('#returns .retrules')`); await B.has('#returns', 'Within 7 days of delivery. The buyer pays the return freight.'); await B.shot('r13-en');
   for (const t of [A, B, J_]) ok(!t.errs.length, '页面没有报错 ' + t.errs.join(' ')); ok(!rough.length, '版面没有毛边 ' + rough.join('；'));
   console.log('\n退货全流程通过'); code = 0;

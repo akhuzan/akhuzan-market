@@ -147,7 +147,7 @@ try {
   ok(!env.cli('review', 'list', '--status', 'pending').includes('京东'), '报价不进待审清单');
 
   step('手机上滚动：底栏贴着屏幕底，顶栏贴着屏幕顶');
-  await B.cdp('Emulation.setDeviceMetricsOverride', { width: 375, height: 700, deviceScaleFactor: 2, mobile: true }); await B.cdp('Emulation.setTouchEmulationEnabled', { enabled: true }); await B.go('/orders.html', `document.querySelectorAll('.otrack').length === 3`);
+  await B.cdp('Emulation.setDeviceMetricsOverride', { width: 375, height: 700, deviceScaleFactor: 2, mobile: true }); await B.cdp('Emulation.setTouchEmulationEnabled', { enabled: true }); await B.go('/orders.html#closed', `document.querySelectorAll('.otrack').length === 3`);
   const bars = () => B.ev(`(() => { const t = document.querySelector('.tabbar').getBoundingClientRect(), h = document.querySelector('.top').getBoundingClientRect(); return [Math.round(scrollY), Math.round(h.top), Math.round(innerHeight - t.bottom)].join(); })()`), seen = [await bars()];
   for (const y of [-500, -900, -4000, 5000]) { await B.cdp('Input.synthesizeScrollGesture', { x: 180, y: 350, yDistance: y, speed: 6000, gestureSourceType: 'touch' }); seen.push(await bars()); }
   ok(seen.every(v => v.split(',').slice(1).join() === '0,0') && new Set(seen.map(v => v.split(',')[0])).size > 2, '拉到哪里两栏都不动：' + seen.join(' | ')); await B.cdp('Emulation.setTouchEmulationEnabled', { enabled: false }); await B.cdp('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });

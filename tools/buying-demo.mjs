@@ -10,7 +10,7 @@ export async function demo({ site, chain, cli, seller: SELLER }) {
   const signIn = async () => { const k = await K.generate(), c = await http('POST', '/auth/challenge', { address: k.address }); return { address: k.address, token: (await http('POST', '/auth/login', { address: k.address, nonce: c.nonce, signature: await K.signPersonal(k.priv, c.message) })).token }; };
   const agent = await signIn(), buyer = await signIn(), as = who => (m, p, b) => http(m, p, b, who.token), A = as(agent), B = as(buyer);
   await A('PUT', '/me', { nickname: '木棉代购', bio: '深圳集运仓，日本与美国每周两班。', city: '深圳' }); await B('PUT', '/me', { buyerNickname: '旅人' });
-  await A('PUT', '/me/sellers/' + SELLER);
+  await A('PUT', '/me/sellers/' + SELLER); await A('PUT', '/me/terms', { terms: { give: 3, send: 7, check: 3, days: 0, freight: 'buyer', fault: 'seller' } });
   const me = await A('PUT', '/me/agent', { platforms: ['jd', 'tmall', 'taobao', 'xiaohongshu'], rule: '大件与高价值商品另议', fee: { bps: 800, min: '20' }, proofs: ['waybill', 'invoice'], home: true, cap: 8000, ship: { to: ['JP', 'US', 'SG'], channels: ['express', 'line'], forwarder: '深圳福田集运仓', merge: true, storage: 30 } });
   cli('agent', 'pass', me.agent.key);
   const rate = { channel: 'express', first: 500, firstPrice: '12', step: 500, stepPrice: '4.5', volume: 6000 };
