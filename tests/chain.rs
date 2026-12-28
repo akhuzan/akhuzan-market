@@ -2243,10 +2243,14 @@ async fn reviews_referrals_and_mcp() {
     released(0xe1, 105);
     released(0xe4, 105);
     released(0xe5, 105);
-    open_order(&a, &inst(0xe2), &seller, &on_a.terms_hash, AMOUNT, 105, true);
-    open_order(&a, &inst(0xe3), &seller, &on_a.terms_hash, AMOUNT, 105, true);
-    event(&a, &inst(0xe3), "Refunded(uint8)", &[3], 106);
-    event(&a, &inst(0xe3), "Closed(uint8,uint256,uint256,uint256,uint256)", &[0, AMOUNT, 0, 0, 0], 106);
+    for n in [0xe2u8, 0xe3] {
+        open_order(&a, &inst(n), &seller, &on_a.terms_hash, AMOUNT, 105, true);
+        event(&a, &inst(n), "Refunded(uint8)", &[3], 106);
+        event(&a, &inst(n), "Closed(uint8,uint256,uint256,uint256,uint256)", &[0, AMOUNT, 0, 0, 0], 106);
+    }
+    // Delivered and not ended yet.
+    open_order(&a, &inst(0xe6), &seller, &on_a.terms_hash, AMOUNT, 105, true);
+    event(&a, &inst(0xe6), "DeliveryClaimed(bytes32)", &[1], 106);
     {
         let mut st = a.lock().unwrap();
         let sel = consts::selector("seatOf(bytes32,uint64)");
@@ -2268,7 +2272,7 @@ async fn reviews_referrals_and_mcp() {
     wait("the orders, settled", || async {
         srv.get(&format!("/api/orders?buyer={BUYER}")).await.1["orders"]
             .as_array()
-            .is_some_and(|o| o.len() == 5 && o.iter().all(|x| x["settling"] == false))
+            .is_some_and(|o| o.len() == 6 && o.iter().all(|x| x["settling"] == false))
     })
     .await;
     let review = |t: &str, n: u8, text: &str| {
@@ -2278,6 +2282,9 @@ async fn reviews_referrals_and_mcp() {
     };
     let (st, v) = review(&stranger, 0xe1, "好").await;
     assert_eq!((st, v["error"]["code"].as_str()), (403, Some("E_FORBIDDEN")), "not the buyer: {v}");
+    let (st, v) = review(&payout_token, 0xe6, "好").await;
+    assert_eq!(st, 403);
+    assert!(v["error"]["message"].as_str().unwrap().contains("once it has ended"), "{v}");
     let (st, _) = review(&payout_token, 0xe1, "  \u{7}  ").await;
     assert_eq!(st, 400);
     let (st, _) = review(&payout_token, 0xe1, &"长".repeat(501)).await;

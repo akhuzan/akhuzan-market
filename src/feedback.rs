@@ -171,9 +171,11 @@ async fn write(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): J
         .iter()
         .find(|o| o.chain == req.chain && o.instance == order)
         .ok_or_else(|| ApiError::forbidden("this is not an order of the market"))?;
-    // Any order whose case has opened, whatever came of it.
-    if !o.events.iter().any(|e| e.k == "opened") {
-        return Err(ApiError::forbidden("an order can be reviewed once its case has opened"));
+    // Any order whose case opened and has ended, whatever came of it.
+    if o.status != "closed" || !o.events.iter().any(|e| e.k == "opened") {
+        return Err(ApiError::forbidden(
+            "an order can be reviewed once it has ended: confirmed, refunded, settled or ruled",
+        ));
     }
     let me = auth.address.clone();
     let (ch, inst, m, pics) = (req.chain as i64, order.clone(), me.clone(), images.clone());

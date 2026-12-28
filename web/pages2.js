@@ -238,7 +238,8 @@
     const digital = it ? it.delivery === 'digital' : more ? more.o.kind === 'digital' : false, physical = !digital;
     const acts = { pending: ['cancel', 'show'], opened: physical ? ['addr', 'show'] : ['show'], delivered: ['confirm', 'dispute', 'show'], disputed: ['show'], closed: ['show'] }[o.status];
     const opened = !o.local && o.events.some(e => e.k === 'opened');
-    const canReview = opened && !o.reviewed && !o.settling;
+    /* 订单结束了才能评：确认收货、退款、和解、裁决或到期结清，哪一种都算 */
+    const canReview = opened && o.status === 'closed' && !o.reviewed && !o.settling;
     const paidLine = o.local && !o.ended && seen && seen.phase === 0 && seen.balance != null && !(o.pay && o.pay.got > 0) ? el('span', { class: 'dl' + (seen.balance > 0 && seen.balance >= Number(o.price) ? '' : ' soon') }, icon(seen.balance > 0 && seen.balance >= Number(o.price) ? 'check' : 'clock', 14), seen.balance > 0 && seen.balance >= Number(o.price) ? S.paidSeen(num(String(seen.balance))) : S.paidNot) : null;
     const same = seen && seen.status === o.status && (seen.outcome || null) === (o.outcome || null);
     const check = async e => { const b = e.currentTarget; b.disabled = true; b.textContent = S.verifying; await readChain(o); redraw(); };

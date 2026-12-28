@@ -85,7 +85,10 @@ await both(A, 'r10-refund'); await A.click('.rthow input[value=part]'); await A.
   await A.click('.rthow .chip'); await A.has('.rtout', '42.5 USDC'); await A.click('[data-rt=offer]'); await inCard('降噪耳机', '等待买家答复', A); await both(A, 'r14-offered');
   await inCard('降噪耳机', '卖家提出退还 42.5 USDC'); await inCard('降噪耳机', '占货款的 50%，其余 42.5 USDC 归卖家'); await both(B, 'r15-offer');
   await hit(B, '降噪耳机', 'agree'); await inCard('降噪耳机', '等待卖家发出和解'); await inCard('降噪耳机', '点「同意和解」'); await both(B, 'r16-agreed'); await inCard('降噪耳机', '请发出和解', A); await inCard('降噪耳机', '退给买家的比例填 50%', A); await both(A, 'r17-settle');
-  env.chain.refund(ear, 85_000_000); await B.until('结案后这一块收起', `!document.querySelector('[data-return="got"]')`, 20);
+  const rate = name => B.ev(`[...[...document.querySelectorAll('.ocard')].find(c => c.innerText.includes(${J(name)})).querySelectorAll('button')].some(b => b.innerText.trim() === '写评价')`);
+  ok(!(await rate('降噪耳机')) && !(await rate('白瓷杯')), '订单没有结束，不出「写评价」');
+  env.chain.refund(ear, 85_000_000); await B.until('结案后这一块收起', `![...document.querySelectorAll('[data-return]')].some(x => x.closest('.ocard').innerText.includes('降噪耳机'))`, 20);
+  for (let i = 0; i < 60 && !(await rate('降噪耳机')); i++) await sleep(500); ok(await rate('降噪耳机') && !(await rate('白瓷杯')), '结束了的那一单才有「写评价」');
 
   step('部分退款：商品不寄回。买家填金额，卖家提出别的金额，买家同意');
   await B.click(`[data-return-ask="${cup}"]`); await B.until('弹窗', `!!document.querySelector('.waypick')`); await B.click('.waypick input[value=part]'); await B.set({ '.sheet input[inputmode]': '90', '#rt-why': 'broken', '#rt-note': '杯口有缺口' }); await B.has('.sheet .rtout', '请填写低于货款的金额'); await B.set({ '.sheet input[inputmode]': '51' }); await B.has('.sheet .rtout', '60%'); await B.click('#rt-go');

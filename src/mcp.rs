@@ -494,7 +494,7 @@ fn tools() -> Value {
         },
         {
             "name": "write_review",
-            "description": "Needs --token-file. Review an order whose case has opened. The account must be the order's buyer key or its buyer payout address, or have proven one of them its own on the site; one review an order, words only through this tool.",
+            "description": "Needs --token-file. Review an order that has ended (confirmed, refunded, settled, ruled or closed at its deadline). The account must be the order's buyer key or its buyer payout address, or have proven one of them its own on the site; one review an order, words only through this tool.",
             "inputSchema": {"type": "object", "additionalProperties": false, "required": ["chain", "order", "text"], "properties": {
                 "chain": {"type": "integer", "description": "The order's chain id."},
                 "order": {"type": "string", "description": "The order's address."},
