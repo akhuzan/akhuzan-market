@@ -16,7 +16,7 @@
       objected: ['The seller objects to what came back', 'You can talk to the seller, or open a dispute before the time to confirm runs out.'],
       declined: ['The seller turned the return down', 'You can talk to the seller, or open a dispute before the time to confirm runs out.'],
       part: ['Waiting for the seller’s answer', d => `The answer is due by ${d}.`], partOver: ['The seller is late with the answer', 'You can open a dispute and ask for a refund.'], partNo: ['The seller turned the partial refund down', 'You can talk to the seller, or open a dispute before the time to confirm runs out.'],
-      settle: ['Waiting for the seller’s settlement', (d, p) => `The seller sends it by ${d}. Then check in Eravon that the buyer share is ${p}% and choose “Accept settlement”: the refund is paid.`], settleFull: ['Waiting for the refund', d => `The seller refunds the whole price by ${d}.`], settleOver: ['The seller is late with the settlement', 'You can open a dispute and ask for a refund.'],
+      settleSent: ['The seller has sent the settlement', (d, p) => `Check in Eravon that the buyer share is ${p}% and choose “Accept settlement”: the refund is paid. It is good until ${d}.`], settle: ['Waiting for the seller’s settlement', (d, p) => `The seller sends it by ${d}. Then check in Eravon that the buyer share is ${p}% and choose “Accept settlement”: the refund is paid.`], settleFull: ['Waiting for the refund', d => `The seller refunds the whole price by ${d}.`], settleOver: ['The seller is late with the settlement', 'You can open a dispute and ask for a refund.'],
     },
     s: {
       asked: ['The buyer asks for a return', d => `Give the return address in the order’s Eravon messages by ${d}, then choose “Address sent”.`], askedOver: ['The return address is overdue', 'The buyer can open a dispute. Give the address now.'],
@@ -24,7 +24,7 @@
       sent: ['The buyer has sent the goods', (d, p, L) => `Once they arrive, choose “Goods received”, then refund within ${L.check}.`], sentPlat: ['The buyer has sent the goods to the platform’s shop', (d, p, L) => `Once the platform has taken them back, choose “Goods received”, then refund within ${L.check}.`],
       got: ['Refund the buyer', d => `The refund is due by ${d}.`], gotOver: ['The refund is overdue', 'The buyer can open a dispute. Refund now.'], declined: ['Return turned down', ''],
       part: ['The buyer asks for a partial refund', d => `Nothing is sent back. Answer by ${d}.`], partOver: ['The answer is overdue', 'The buyer can open a dispute. Answer now.'], partNo: ['Partial refund turned down', ''], bid: ['Waiting for the buyer’s answer', ''],
-      settle: ['Send the settlement', d => `It is due by ${d}.`], settleOver: ['The settlement is overdue', 'The buyer can open a dispute. Send it now.'],
+      settleSent: ['Settlement sent, waiting for the buyer', d => `The order closes when the buyer accepts. It is good until ${d}.`], settle: ['Send the settlement', d => `It is due by ${d}.`], settleOver: ['The settlement is overdue', 'The buyer can open a dispute. Send it now.'],
       objected: ['Objection sent', 'Keep photos of the opened parcel and other evidence. The buyer can open a dispute, and the judge rules.'],
     },
     platWish: 'The buyer wants to send it straight back to the platform’s shop.', whyNot: 'Reason given', track: 'Tracking number', cancel: 'Withdraw', cancelled: 'Withdrawn', sentGo: 'Enter tracking number', sentEdit: 'Change tracking number', linkL: 'Tracking page', opt: 'Optional', eNum: 'Enter the tracking number: letters and digits.', eLink: 'The link is not valid.',
@@ -60,7 +60,7 @@
       objected: ['卖家对退货有异议', '可以与卖家协商，或在确认期限内发起争议申请退款。'],
       declined: ['卖家驳回了退货申请', '可以与卖家协商，或在确认期限内发起争议申请退款。'],
       part: ['等待卖家答复', d => `卖家须在 ${d} 前答复。`], partOver: ['卖家答复逾期', '可发起争议申请退款。'], partNo: ['卖家驳回了部分退款申请', '可以与卖家协商，或在确认期限内发起争议申请退款。'],
-      settle: ['等待卖家发出和解', (d, p) => `卖家须在 ${d} 前发出。收到后，在 Eravon 中核对退给买家的比例为 ${p}%，点「同意和解」，退款即到账。`], settleFull: ['等待卖家退款', d => `卖家须在 ${d} 前全额退款。`], settleOver: ['卖家发出和解逾期', '可发起争议申请退款。'],
+      settleSent: ['卖家已发出和解', (d, p) => `请在 Eravon 中核对退给买家的比例为 ${p}%，点「同意和解」，退款即到账。有效期至 ${d}。`], settle: ['等待卖家发出和解', (d, p) => `卖家须在 ${d} 前发出。收到后，在 Eravon 中核对退给买家的比例为 ${p}%，点「同意和解」，退款即到账。`], settleFull: ['等待卖家退款', d => `卖家须在 ${d} 前全额退款。`], settleOver: ['卖家发出和解逾期', '可发起争议申请退款。'],
     },
     s: {
       asked: ['买家申请退货', d => `请在 ${d} 前，在 Eravon 的订单消息中把退货地址发给买家，再点「已发送地址」。`], askedOver: ['提供退货地址已逾期', '买家可以发起争议。请尽快提供。'],
@@ -68,7 +68,7 @@
       sent: ['买家已寄出退货', (d, p, L) => `收到后点「已收到退货」，并在 ${L.check}内退款。`], sentPlat: ['买家已寄回原平台的商家', (d, p, L) => `原平台确认收货后点「已收到退货」，并在 ${L.check}内退款。`],
       got: ['请退款给买家', d => `须在 ${d} 前完成。`], gotOver: ['退款已逾期', '买家可以发起争议。请尽快退款。'], declined: ['已驳回退货申请', ''],
       part: ['买家申请部分退款', d => `商品不寄回。请在 ${d} 前答复。`], partOver: ['答复已逾期', '买家可以发起争议。请尽快答复。'], partNo: ['已驳回部分退款申请', ''], bid: ['等待买家答复', ''],
-      settle: ['请发出和解', d => `须在 ${d} 前完成。`], settleOver: ['发出和解已逾期', '买家可以发起争议。请尽快发出。'],
+      settleSent: ['和解已发出，等待买家同意', d => `买家同意后结案。有效期至 ${d}。`], settle: ['请发出和解', d => `须在 ${d} 前完成。`], settleOver: ['发出和解已逾期', '买家可以发起争议。请尽快发出。'],
       objected: ['已对退货提出异议', '请保留开箱照片等证据。买家可以发起争议，由判官裁决。'],
     },
     platWish: '买家希望直接寄回原平台的商家。', whyNot: '驳回理由', track: '退货运单号', cancel: '撤回申请', cancelled: '已撤回申请', sentGo: '填写运单号', sentEdit: '修改运单号', linkL: '物流查询链接', opt: '选填', eNum: '请填写运单号，只含字母与数字。', eLink: '链接格式不正确。',
@@ -208,7 +208,7 @@
     const r = b && b.return; if (!r || r.phase === 'ended' || o.status === 'closed') return null;
     const W = seller ? T.s : T.b, sued = o.status === 'disputed', price = Number(o.price), bps = r.offer ? r.offer.bps : 0, all = r.phase === 'settle' && bps === 10000, late = r.over && ['asked', 'got', 'settle'].includes(r.phase);
     /* 部分退款与退货共用同一套阶段，只有「待答复」与「驳回」两处的话不同；全额的部分退款就是一次退款 */
-    const at = r.part && r.phase === 'asked' ? 'part' : r.part && r.phase === 'declined' ? 'partNo' : r.phase;
+    const sentS = r.phase === 'settle' && !all ? r.settlement : null, at = sentS ? 'settleSent' : r.part && r.phase === 'asked' ? 'part' : r.part && r.phase === 'declined' ? 'partNo' : r.phase;
     let [head, text] = r.phase === 'bid' && !seller ? T.bid : W[r.phase === 'sent' && seller && r.platform ? 'sentPlat' : all && seller ? (late ? 'gotOver' : 'got') : late ? at + 'Over' : all ? 'settleFull' : at];
     if (typeof head === 'function') { const back = Math.round(price * bps / 100) / 100; head = head(cents(back)); text = text(pctOf(bps), cents(price - back)); }
     const L = lim(sued ? COV : Object.assign({}, COV, b.promise));
@@ -229,10 +229,10 @@
       if (r.canDecline) can.push(btn(T.decline, () => openDecline(act, false, r.part), false, 'decline')); if (r.phase === 'bid') can.push(btn(T.change, () => openCounter(o, act, T.change), false, 'counter'));
       if (r.phase === 'sent') can.push(btn(T.got, () => openGot(act, L), true, 'got')); if (r.phase === 'sent' || r.phase === 'got') can.push(btn(T.object, () => openDecline(act, true), false, 'object'));
     }
-    const words = [T.why[r.reason] || T.why.other, r.note].filter(Boolean).join(S.sep), body = typeof text === 'function' ? text(A.fmtTime(r.due), pctOf(bps), L) : text;
+    const words = [T.why[r.reason] || T.why.other, r.note].filter(Boolean).join(S.sep), body = typeof text === 'function' ? text(A.fmtTime(sentS ? sentS.until : r.due), pctOf(bps), L) : text;
     return el('section', { class: 'rtbox' + (late ? ' late' : ''), 'data-return': r.phase }, el('h4', {}, icon('box', 15), head), body ? el('p', {}, body) : null, !seller && late && !sued ? el('p', {}, T.sueWhy) : null, short ? el('p', { class: 'warnp' }, T.soon(A.leftDur(secs))) : null,
       el('dl', {}, row(T.whyL, words), r.why ? row(r.phase === 'objected' ? T.whyObj : T.whyNot, r.why) : null, r.number ? row(T.track, el('span', { class: 'mono' }, r.number, r.link ? [' ', el('a', { class: 'mini', href: r.link, target: '_blank', rel: 'noopener noreferrer nofollow', title: S.open, 'aria-label': S.open, html: A.ICON.ext })] : null)) : null),
-      bps && !all && !(r.phase === 'bid' && !seller) ? sumOf(price, bps, !seller, seller && r.phase === 'settle') : null, seller && r.phase === 'settle' ? el('p', {}, all ? sued ? T.fullD : T.full(premium(o)) : T.stepS(pctOf(bps), premium(o))) : null,
+      bps && !all && !(r.phase === 'bid' && !seller) ? sumOf(price, bps, !seller, seller && r.phase === 'settle') : null, seller && r.phase === 'settle' ? el('p', {}, all ? sued ? T.fullD : T.full(premium(o)) : sentS ? null : T.stepS(pctOf(bps), premium(o))) : null,
       r.platform && r.phase === 'asked' && seller ? el('p', {}, T.platWish) : null, seller && r.phase === 'got' ? refundHow(o, act) : null, can.length ? el('div', { class: 'acts' }, can) : null);
   }
   /* 能申请什么由服务器答（与它收不收同一条规矩）：back 退货退款，part 部分退款。登录了的照自己这张单的，正在走一次的不再给 */

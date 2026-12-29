@@ -340,10 +340,12 @@ pub fn stops(c: &Connection) -> rusqlite::Result<BTreeSet<String>> {
     c.prepare("SELECT address FROM stops")?.query_map([], |r| r.get(0))?.collect()
 }
 
-/// `stops.json`: every stopped address, the order whose ruling the operator cites, and why.
-pub fn stops_json(c: &Connection) -> Result<Value> {
+/// `stops.json`: every stopped address, the order whose ruling the operator cites, and why; for a
+/// stopped account also the seller keys it and they name each other, so that whoever looks for a
+/// shop by its key finds the stop.
+pub fn stops_json(c: &Connection, snap: Option<&Snapshot>) -> Result<Value> {
     let mut st = c.prepare("SELECT address, chain, order_addr, note, at FROM stops ORDER BY address")?;
-    let list: Vec<Value> = st
+    let mut list: Vec<Value> = st
         .query_map([], |r| {
             let order = match (r.get::<_, Option<i64>>(1)?, r.get::<_, Option<String>>(2)?) {
                 (Some(chain), Some(a)) => json!({"chain": chain, "address": a}),
@@ -352,6 +354,16 @@ pub fn stops_json(c: &Connection) -> Result<Value> {
             Ok(json!({"address": r.get::<_, String>(0)?, "order": order, "note": r.get::<_, String>(3)?, "at": iso(r.get(4)?)}))
         })?
         .collect::<rusqlite::Result<_>>()?;
+    for s in &mut list {
+        let account = s["address"].as_str().unwrap_or_default().to_string();
+        let mut keys = Vec::new();
+        for k in crate::accounts::sellers_of(c, &account)? {
+            if k != account && snap.is_some_and(|x| x.named_by(&k) == Some(account.as_str())) {
+                keys.push(k);
+            }
+        }
+        s["sellers"] = json!(keys);
+    }
     Ok(json!({"format": "akhuzan.market.stops/1", "stops": list}))
 }
 
@@ -553,7 +565,7 @@ pub fn run_stop(cfg: &Config, args: &[String]) -> Result<()> {
     match cmd {
         "list" => {
             let c = open(cfg)?;
-            let v = stops_json(&c)?;
+            let v = stops_json(&c, None)?;
             for s in v["stops"].as_array().map(Vec::as_slice).unwrap_or(&[]) {
                 if rest.iter().any(|a| a == "--json") {
                     println!("{s}");

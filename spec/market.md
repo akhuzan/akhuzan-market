@@ -610,7 +610,7 @@ AI 用 §5.3.2 的模型、规则与当天的总次数，每个聊天一天至�
 
 期限：三个天数由卖家定，必填，各 1 至 90 天：`give` 提供退货地址，`send` 买家寄回，`check` 核对并退款；部分退款的答复用 `give`，发出和解用 `check`。它们是账号公开条款的一部分（`PUT /api/me/terms`），由 `POST /api/me/public-terms` 写进「退货」一行，随交付说明签署；没有定过的，实物的公开条款不生成（`E_FORM`），上架页与报价页一打开就在顶上写明，并可当场设置；在别的标签页设好的，回到这一页即生效。每张订单按它自己条款里读回的天数算，条款没写的按 3、7、3。进入争议后，不论条款怎么写，一律用约法第九节第 11 条的 3、7、3 天，对当时还没办完的一步从提出争议起算；提出争议即为要求退货退款，买卖双方的订单卡与「发起争议」的弹窗里写着约法的步骤。卖家逾期的，买家那边写明可以发起争议申请退款，裁决退款或双方和解的，垫付的诉讼费返还；买家逾期未寄出的，这次申请关闭，可以重新申请。退回途中丢失或损坏由买家承担，页面请他用可以查询物流的方式寄出。订单结案，退货随之结束。退货不延长确认期限：剩余不足 7 天、3 天、1 天时各提醒买家一次。演练站的一天由配置的 `return_day_secs` 定。
 
-两边各自在 `GET /api/buying` 的订单里读到 `promise:{give, send, check, days, platform}`（这张单的条款承诺了什么）与 `return`（最近一次，没有为 `null`）：`{id, part, phase, due, over, reason, note, platform, why, number, link, askedAt, declinedAt, givenAt, sentAt, gotAt, offer, endedAt, canDecline}`，`phase` 是 `asked`、`given`、`late`、`sent`、`got`、`declined`、`objected`、`bid`（卖家提了比例，等买家）、`settle`（双方同意，等卖家发出和解）、`ended`。`note`、`why`、`number`、`link` 加密存放，别人读不到；`offer` 是 `{bps, at, own, agreedAt}` 或 `null`，`own` 为真是买家自己提的；`/api/orders` 与公开数据里没有退货。
+两边各自在 `GET /api/buying` 的订单里读到 `promise:{give, send, check, days, platform}`（这张单的条款承诺了什么）与 `return`（最近一次，没有为 `null`）：`{id, part, phase, due, over, reason, note, platform, why, number, link, askedAt, declinedAt, givenAt, sentAt, gotAt, offer, settlement, endedAt, canDecline}`，`phase` 是 `asked`、`given`、`late`、`sent`、`got`、`declined`、`objected`、`bid`（卖家提了比例，等买家）、`settle`（双方同意，等卖家发出和解）、`ended`。`note`、`why`、`number`、`link` 加密存放，别人读不到；`offer` 是 `{bps, at, own, agreedAt}` 或 `null`，`own` 为真是买家自己提的；`settlement` 是 `{at, until}`：卖家（或接续它的新地址）已照同意的比例把和解贴上公告板、还没过期，此后不再有期限，也不算逾期，没有为 `null`；`/api/orders` 与公开数据里没有退货。
 
 ## 六、审核
 
@@ -694,7 +694,7 @@ services    服务       Services                 dev 开发 Development · desi
 - `state.json`（`akhuzan.market.state/1`）：随时变动的读数（各店铺押金金库的可用押金、生成时间），以及行会对 USDC 订单的报价 `deposit: {premiumBps, feeBps, feeFixed, feeMin, feeMax}`（取自服务器配置，须与行会发在链上的报价一致）。卖家的押金付的是待命费与诉讼费，开一个案所需 = 金额 × premiumBps ÷ 10000 + 夹在 feeMin 与 feeMax 之间的（feeFixed + 金额 × feeBps ÷ 10000）；页面据此说一家店的押金对某件商品「足够」或「不足」，不足时卖家开不了案。
 - `rulings.json`（`akhuzan.market.rulings/1`）：判官对本站订单作出的全部裁决，新的在前：`{guild, rulings:[{chain, order, caseId, item, title, seller, price, rung, refundBps, entryId, tx, block, at}]}`。`rung` 是所判的档，`entryId` 是账本里这条裁决的编号（账本条目的 SHA-256）（条目的字节随判决交易锚定在链上），`tx` 是判决交易。`guild` 是行会公布判决书全文的网址；本站只列裁决与链上锚定，不存判决书。
 - `items/<id>.json`：单件商品（目录里的那一项加上它的店铺）。
-- `agents.json`、`stops.json`：代购名单与停用名单（5.4）。
+- `agents.json`、`stops.json`：代购名单与停用名单（5.4）。停用的是账号时，`sellers` 列出与它互认的卖家地址，按卖家地址也查得到停用。
 - `search.json`：搜索索引（每件一行：`id`、`title`、`category`、`sub`、`price`、`seller`、店名）。
 
 ### catalog.json

@@ -910,6 +910,11 @@ CREATE TABLE key_lineage (
 CREATE INDEX key_lineage_account ON key_lineage (account);
 ALTER TABLE proof_requests ADD COLUMN replaces TEXT;
 "#,
+    r#"
+-- What was posted on the board under a case's id is looked up by the order.
+CREATE INDEX opened_instance ON opened (chain, instance);
+CREATE INDEX postings_key ON postings (chain, key);
+"#,
 ];
 
 pub fn now() -> i64 {

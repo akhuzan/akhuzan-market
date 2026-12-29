@@ -197,11 +197,39 @@ fn received_at(c: &Connection, chain: u64, address: &str) -> rusqlite::Result<Op
         .optional()
 }
 
+/// The settlement at this share the seller has posted on the board under the order's case, if one
+/// still runs: when it was posted and until when the buyer may accept it. Anyone may post under a
+/// case, so only the seller's key counts, or the one that followed it.
+fn settled_at(c: &Connection, chain: u64, address: &str, bps: i64, now: i64) -> rusqlite::Result<Option<(i64, i64)>> {
+    let mut st = c.prepare_cached(
+        "SELECT p.document, p.time FROM opened o JOIN postings p ON p.chain = o.chain AND p.key = o.case_id
+         WHERE o.chain = ?1 AND o.instance = ?2
+           AND (p.poster = o.seller OR p.poster IN (SELECT new FROM key_lineage WHERE old = o.seller))
+         ORDER BY p.time DESC, p.block DESC, p.log_index DESC",
+    )?;
+    let mut rows = st.query(params![chain as i64, address])?;
+    while let Some(r) = rows.next()? {
+        let (doc, at): (Vec<u8>, i64) = (r.get(0)?, r.get(1)?);
+        let Ok(v) = serde_json::from_slice::<Value>(&doc) else { continue };
+        let until = v["expiry"].as_i64().unwrap_or(0);
+        if v["v"] == "eravon.settle/1" && v["instance"] == address && v["buyerBps"].as_i64() == Some(bps) && until > now {
+            return Ok(Some((at, until)));
+        }
+    }
+    Ok(None)
+}
+
 /// The order's newest return as its two sides see it, or null.
 pub fn json_of(app: &App, c: &Connection, chain: u64, address: &str, p: &Promise, disputed: Option<i64>) -> ApiResult<Value> {
     let Some(r) = latest(c, chain, address)? else { return Ok(Value::Null) };
     let now = db::now();
     let (phase, due) = r.stands(now, &Pace::of(app, p, disputed));
+    let sent = match (phase, r.offer) {
+        ("settle", Some((bps, _))) => settled_at(c, chain, address, bps, now)?,
+        _ => None,
+    };
+    // Once the seller has posted it, the buyer's acceptance is all that is waited for.
+    let due = due.filter(|_| sent.is_none());
     let w = words(app, &r)?;
     Ok(json!({
         "id": r.id, "part": r.part, "phase": phase, "due": due.map(iso), "over": due.is_some_and(|t| now > t),
@@ -209,6 +237,7 @@ pub fn json_of(app: &App, c: &Connection, chain: u64, address: &str, p: &Promise
         "askedAt": iso(r.asked), "declinedAt": r.declined.map(iso), "givenAt": r.given.map(iso), "sentAt": r.sent.map(iso),
         "gotAt": r.got.map(iso), "endedAt": r.ended.map(iso),
         "offer": r.offer.map(|(bps, at)| json!({"bps": bps, "at": iso(at), "own": r.own, "agreedAt": r.agreed_at().map(iso)})),
+        "settlement": sent.map(|(at, until)| json!({"at": iso(at), "until": iso(until)})),
         "canDecline": phase == "asked" && (r.part || may_decline(p.days, received_at(c, chain, address)?, r.asked)),
     }))
 }
@@ -222,7 +251,7 @@ pub fn talks(app: &App, c: &Connection, chain: u64, address: &str, disputed: i64
     let Some(r) = latest(c, chain, address)? else { return Ok(Value::Null) };
     let by = r.agreed_at().map(|t| p.end(t, p.check));
     let state = match (r.stands(now, &p).0, r.offer) {
-        ("settle", _) if by.is_some_and(|t| now > t) => "overdue",
+        ("settle", Some((bps, _))) if by.is_some_and(|t| now > t) && settled_at(c, chain, address, bps, now)?.is_none() => "overdue",
         ("settle", _) => "settling",
         ("bid", _) => "offered",
         ("asked", Some(_)) => "asked",
@@ -590,6 +619,8 @@ pub fn pass(app: &App, c: &Connection, snap: &Snapshot, now: i64) -> anyhow::Res
         n += match (phase, soon, over) {
             // Already before the judge: nothing left to advise.
             (_, _, true) if o.status == "disputed" => false,
+            // The seller has posted the settlement: it is late with nothing.
+            ("settle", true, _) | ("settle", _, true) if settled_at(c, chain, &address, r.offer.map_or(0, |(b, _)| b), now)?.is_some() => false,
             ("asked", true, _) if r.part => tell(c, r.id, "answer-due", &r.seller, false, now)?,
             ("asked", _, true) if r.part => tell(c, r.id, "no-answer", &r.buyer, true, now)?,
             ("settle", true, _) => tell(c, r.id, "settle-due", &r.seller, false, now)?,

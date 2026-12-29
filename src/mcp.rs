@@ -271,7 +271,7 @@ fn own_tools() -> Value {
         },
         {
             "name": "list_orders",
-            "description": "The market orders of a buyer: status, outcome, deadlines and the order's events, from the site's order index.",
+            "description": "The market orders of a buyer: status, outcome, deadlines and the order's events, from the site's order index. Tracking numbers and shipping progress are not here: list_buying has them.",
             "inputSchema": {"type": "object", "additionalProperties": false, "required": ["buyer"], "properties": {
                 "buyer": {"type": "string", "description": "The buyer's address, or up to 20 addresses separated by commas."}
             }}
@@ -461,7 +461,7 @@ fn own_tools() -> Value {
         },
         {
             "name": "list_buying",
-            "description": "Needs --token-file. Every order the account is a side of: bought or sold under a quote of a buying request, bought from a shop with an address the account signs in with, sold by its own shop. Those that ended before a case opened are here too, with `unopened` (paid true: the price came back to the buyer). Status, deadlines, the steps the agent has reported (with tracking links), the day free storage ends (storedUntil), and the parcels goods orders are packed into with their freight quotes.",
+            "description": "Needs --token-file. Every order the account is a side of: bought or sold under a quote of a buying request, bought from a shop with an address the account signs in with, sold by its own shop. Those that ended before a case opened are here too, with `unopened` (paid true: the price came back to the buyer). This is where shipping progress is. Status, deadlines, the steps the agent has reported (with tracking links), the day free storage ends (storedUntil), and the parcels goods orders are packed into with their freight quotes.",
             "inputSchema": {"type": "object", "additionalProperties": false, "properties": {}}
         },
         {
@@ -598,7 +598,7 @@ fn own_tools() -> Value {
         },
         {
             "name": "notice_channel",
-            "description": "For a connected app. Set up where reminders go. email, add: sends a six-digit code to the address; then confirm with the code the person reads there. telegram, add: gives a link the person opens in Telegram and presses Start. remove takes a channel off; test sends one reminder over every channel. Use only an address the person gave you. Browser reminders are switched on in the browser itself: Me, Notifications.",
+            "description": "For a connected app. Set up where reminders go. email, add: sends a six-digit code to the address; then confirm with the code the person reads there. telegram, add: gives a link the person opens in Telegram and presses Start. remove takes a channel off; test sends one reminder over every channel. Use only an address the person gave you. Browser reminders are switched on in the browser itself: Me, Notifications. A site may have only some of these: my_notices lists under channels the ones this one has.",
             "inputSchema": {"type": "object", "additionalProperties": false, "required": ["do"], "properties": {
                 "do": {"type": "string", "enum": ["add", "confirm", "remove", "test"]},
                 "channel": {"type": "string", "enum": ["email", "telegram"], "description": "Not needed for test."},
@@ -815,7 +815,16 @@ async fn get_item(site: &Site, args: &Map<String, Value>) -> Result<Value, Fault
     check_keys(args, &["id"])?;
     let id = item_id(str_arg(args, "id")?.ok_or_else(|| Fault::Params("id is required".into()))?)?;
     let (v, stock) = tokio::join!(async { site.json(&format!("/data/items/{id}.json")).await }, stock_of(site));
-    let mut v = v?;
+    let mut v = match v {
+        Ok(v) => v,
+        Err(e) if e.to_string().ends_with("HTTP 404") => {
+            let why = stop_of(&stops_now(site).await, id.split('-').next().unwrap_or_default());
+            return Err(Fault::Tool(why.unwrap_or_else(|| {
+                "this item is no longer in the catalog: taken down, expired, or never there. Orders already open are not affected".into()
+            })));
+        }
+        Err(e) => return Err(e.into()),
+    };
     let mut it = v["item"].take();
     counted(&mut it, &stock);
     for im in it["images"].as_array_mut().into_iter().flatten() {
@@ -834,8 +843,11 @@ async fn list_orders(site: &Site, args: &Map<String, Value>) -> Result<Value, Fa
     if list.is_empty() || list.len() > crate::market::ORDERS_MAX_ADDRESSES {
         return Err(Fault::Params(format!("give 1 to {} addresses", crate::market::ORDERS_MAX_ADDRESSES)));
     }
-    let v = site.json(&format!("/api/orders?buyer={}", list.join(","))).await?;
-    Ok(json!({"site": site.base, "now": v["now"], "orders": v["orders"]}))
+    let mut v = site.json(&format!("/api/orders?buyer={}", list.join(","))).await?;
+    explain(site, &mut v["orders"]).await;
+    Ok(
+        json!({"site": site.base, "now": v["now"], "orders": v["orders"], "next": "How far the goods are, with the courier and tracking number, is in list_buying, for orders of the account's own addresses. Here `steps` has only the days."}),
+    )
 }
 
 // ------------------------------------------------------------------ agents, shops, quotes
@@ -937,7 +949,12 @@ async fn get_shop(site: &Site, args: &Map<String, Value>) -> Result<Value, Fault
     check_keys(args, &["seller"])?;
     let seller = addr_arg(args, "seller")?;
     let c = site.json("/data/catalog.json").await?;
-    let s = shop_of(&c, &seller).ok_or_else(|| Fault::Tool(format!("no shop at {seller}")))?;
+    let Some(s) = shop_of(&c, &seller) else {
+        let why = stop_of(&stops_now(site).await, &seller);
+        return Err(Fault::Tool(
+            why.unwrap_or_else(|| format!("no shop at {seller}: it may have nothing on sale now")),
+        ));
+    };
     let seller = s["address"].as_str().unwrap_or_default().to_string();
     // The profile is the account that names this key back.
     let profiles = site.json("/data/profiles.json").await?;
@@ -1203,6 +1220,56 @@ fn shop_of<'a>(catalog: &'a Value, seller: &str) -> Option<&'a Value> {
     l.iter().find(|s| s["address"] == seller).or_else(|| l.iter().find(had))
 }
 
+/// Why the market stopped showing a shop, in the words a buyer is told: by its seller address, or
+/// by the 16 digits of it an item's id begins with. None when it is not stopped.
+fn stop_of(stops: &Value, seller: &str) -> Option<String> {
+    let digits = seller.trim_start_matches("0x");
+    if digits.len() < 16 {
+        return None;
+    }
+    let is = |a: &Value| a.as_str().is_some_and(|a| a.trim_start_matches("0x").starts_with(digits));
+    let s = stops["stops"]
+        .as_array()?
+        .iter()
+        .find(|s| is(&s["address"]) || s["sellers"].as_array().is_some_and(|l| l.iter().any(is)))?;
+    let why = s["note"]
+        .as_str()
+        .filter(|n| !n.is_empty())
+        .map(|n| format!(" The reason given: {n}"))
+        .unwrap_or_default();
+    Some(format!(
+        "The market has stopped this shop, since {}. Nothing more can be bought from it here.{why} Orders already open go on in Eravon as before: their deadlines hold, and the buyer confirms, asks for a refund or opens a dispute there. One that is paid and not opened yet can be taken back whole: buyer-cancel.",
+        s["at"].as_str().unwrap_or_default()
+    ))
+}
+
+/// Why an order was refunded, by the cause its contract gives (spec §四).
+const REFUND_WHY: [&str; 5] = [
+    "the seller did not deliver in time",
+    "no judge took the case in time",
+    "the case was not opened in time, or the listing had been taken down",
+    "the seller refunded it",
+    "the buyer took the order back before the case opened",
+];
+
+async fn stops_now(site: &Site) -> Value {
+    site.json("/data/stops.json").await.unwrap_or_default()
+}
+
+/// Say in words what an order only has a number for: why it was refunded; and whether its shop has
+/// been stopped.
+async fn explain(site: &Site, orders: &mut Value) {
+    let stops = stops_now(site).await;
+    for o in orders.as_array_mut().into_iter().flatten() {
+        if let Some(s) = o["seller"].as_str().and_then(|k| stop_of(&stops, k)) {
+            o["shopStopped"] = json!(s);
+        }
+        if let Some(why) = o["refundCause"].as_u64().and_then(|n| REFUND_WHY.get(n as usize)) {
+            o["refundReason"] = json!(why);
+        }
+    }
+}
+
 /// How the account is reminded, in one answer.
 async fn notices(site: &Site) -> Result<Value, Fault> {
     let n = site.act(reqwest::Method::GET, "/api/me/notify", None).await?;
@@ -1216,15 +1283,29 @@ async fn notices(site: &Site) -> Result<Value, Fault> {
     if me["made"] != true {
         own.insert(0, me["address"].clone());
     }
-    let channels = json!({
-        "browser": n["push"]["devices"], "app": n["app"]["devices"],
-        "telegram": n["telegram"]["linked"], "email": n["email"]["address"],
-    });
+    // Only the channels this site has: an AI offers what it reads here.
+    let mut channels = json!({"browser": n["push"]["devices"], "app": n["app"]["devices"]});
+    let mut can = Vec::new();
+    for (k, v) in [("email", &n["email"]["address"]), ("telegram", &n["telegram"]["linked"])] {
+        if n[k].is_object() {
+            channels[k] = v.clone();
+            if v.is_null() || *v == false {
+                can.push(k);
+            }
+        }
+    }
     let none = n["push"]["devices"] == 0 && n["app"]["devices"] == 0 && n["telegram"]["linked"] != true && !n["email"]["address"].is_string();
     let mut out =
         json!({"kinds": kinds, "channels": channels, "ownAddresses": own, "addedAddresses": me["buyers"], "page": format!("{}/me.html#notify", site.base)});
     if none {
-        out["next"] = json!("No channel is set up, so nothing is sent: offer notice_channel, email or telegram, or the page.");
+        out["next"] = json!(if can.is_empty() {
+            "No channel is set up, so nothing is sent. This site sends no e-mail or Telegram: the person turns on browser reminders on the page.".to_string()
+        } else {
+            format!(
+                "No channel is set up, so nothing is sent: offer {} with notice_channel, or browser reminders on the page.",
+                can.join(" or ")
+            )
+        });
     }
     Ok(out)
 }
@@ -1289,7 +1370,9 @@ async fn account_tool(site: &Site, name: &str, args: &Map<String, Value>) -> Res
         }
         "list_buying" => {
             check_keys(args, &[])?;
-            site.act(Method::GET, "/api/buying", None).await?
+            let mut v = site.act(Method::GET, "/api/buying", None).await?;
+            explain(site, &mut v["orders"]).await;
+            v
         }
         "report_progress" => {
             check_keys(args, &["chain", "order", "step", "link", "number", "note", "weight", "take_back"])?;
@@ -1935,7 +2018,7 @@ async fn call_tool(site: &Site, name: &str, args: &Map<String, Value>) -> Result
                 }
                 v["reminders"] = json!(on);
                 if on {
-                    v["next"] = json!("The account is reminded of these orders. my_notices says over which channels; with none, offer notice_channel.");
+                    v["next"] = json!("The account is reminded of these orders. my_notices says over which channels, and which can be set up here.");
                 }
             }
             Ok(v)

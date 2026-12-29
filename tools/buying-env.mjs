@@ -119,6 +119,11 @@ function chain() {
       push(a, [T.opened, id, '0x' + pad(SELLER), '0x' + pad(BUYER)], '0x' + pad('0') + word(amount) + termsHash.slice(2));
       return a;
     },
+    /* 卖家在 Eravon 里发出和解：贴在公告板上，键是案号 */
+    settle(a, bps, days = 5) {
+      const id = logs.find(l => l.address === a && l.topics[0] === T.opened).topics[1], doc = Buffer.from(canon({ buyerBps: bps, chainId: CHAIN, expiry: Math.floor(Date.now() / 1000) + days * 86400, instance: a, sig: '0x', v: 'eravon.settle/1' })), body = Buffer.alloc(Math.ceil(doc.length / 32) * 32); doc.copy(body);
+      push(BOARD, [T.posted, '0x' + pad(SELLER), id, sha(doc)], '0x' + word(32) + word(doc.length) + body.toString('hex'));
+    },
     /* 在 Eravon 里换了钥 */
     succeed(old, next) { heirs.set(old.toLowerCase(), next.toLowerCase()); },
     revoke(termsHash) { gone.add(termsHash); push(LOGIC, [T.revoked, '0x' + pad(SELLER), termsHash], '0x'); },

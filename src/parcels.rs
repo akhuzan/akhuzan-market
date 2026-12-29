@@ -576,7 +576,7 @@ async fn buying(State(app): State<Arc<App>>, Actor(auth): Actor, headers: Header
                 continue;
             }
             let Value::Object(mut m) = o.full_json(None, None, false) else { continue };
-            for k in ["reviewed", "events", "ruling", "nextStage", "stage", "stages", "caseId"] {
+            for k in ["reviewed", "events", "ruling", "nextStage", "stage", "stages"] {
                 m.remove(k);
             }
             m.insert("openedAt".into(), json!(o.events.first().filter(|_| unopened.is_none()).map(|e| iso(e.time))));

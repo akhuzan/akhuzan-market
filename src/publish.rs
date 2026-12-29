@@ -215,7 +215,7 @@ pub fn publish(app: &App, c: &Connection, disk: &mut Disk, snap: &Snapshot, revi
         ("profiles.json", profiles),
         ("search.json", search),
         ("agents.json", crate::agents::agents_json(c, snap)?),
-        ("stops.json", crate::agents::stops_json(c)?),
+        ("stops.json", crate::agents::stops_json(c, Some(snap))?),
         ("stock.json", crate::stock::stock_json(c)?),
     ] {
         if disk.put(&dir.join(name), to_bytes(&v))? {

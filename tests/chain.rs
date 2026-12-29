@@ -1784,6 +1784,12 @@ async fn orders_that_ended_unopened() {
         assert!(o["outcome"] == "refunded" && o["closedAt"].is_string() && o["title"] == "花瓶", "{o}");
     }
     assert_eq!(srv.get_as("/api/buying", &token).await.1["orders"], json!([]));
+    let mut ai = Ai::register(&srv, "http://localhost/callback").await;
+    ai.connect(&srv, &bought, true).await;
+    let v = ai.call("list_buying", json!({})).await;
+    let why = |i: &str| v["orders"].as_array().unwrap().iter().find(|o| o["order"] == i).unwrap()["refundReason"].clone();
+    assert_eq!(why(&back), "the buyer took the order back before the case opened");
+    assert!(why(&late).as_str().unwrap().starts_with("the case was not opened in time"), "{v}");
     let states: Vec<(String, i64)> = c
         .prepare("SELECT instance, state FROM unopened ORDER BY block, log_index")
         .unwrap()
@@ -2105,7 +2111,7 @@ async fn sample_mode() {
     assert_eq!(by_id(12)["error"]["code"], -32602);
     assert_eq!(by_id(13)["error"]["code"], -32602);
     assert_eq!(by_id(14)["result"]["isError"], true, "a missing file is the tool's failure");
-    assert!(tool_json(&by_id(14))["error"].as_str().unwrap().contains("HTTP 404"));
+    assert!(tool_json(&by_id(14))["error"].as_str().unwrap().contains("no longer in the catalog"));
     assert_eq!(by_id(15)["error"]["code"], -32601);
     assert_eq!(by_id(16)["error"]["code"], -32602);
     assert_eq!(c["trading"], true, "open unless the config says otherwise");
@@ -7168,6 +7174,42 @@ async fn returns_between_the_two_sides() {
     assert_eq!(srv.get(&format!("/api/orders?order={some}")).await.1["orders"][0]["asks"], json!(["part"]));
     let (st, v) = part(json!(3000), false).await;
     assert_eq!((st, v["return"]["phase"].as_str()), (200, Some("asked")), "{v}");
+    // Both agree and the seller posts the settlement on the board: it is the buyer's to accept now,
+    // however late the seller was. What anyone else posts under the case, or at another share, is nothing.
+    let id = v["return"]["id"].as_i64().unwrap();
+    let (_, v) = agree(&shop_t, id, 3000).await;
+    assert_eq!(
+        (v["return"]["phase"].as_str(), &v["return"]["settlement"]),
+        (Some("settle"), &Value::Null),
+        "{v}"
+    );
+    db().execute("UPDATE returns SET agreed_at = agreed_at - 4 * 86400 WHERE id = ?", [id]).unwrap();
+    let post = |by: &str, bps: u64, block: u64| {
+        let doc = json!({"buyerBps": bps, "chainId": ALPHA, "expiry": 4_000_000_000u64, "instance": some, "sig": "0x", "v": "eravon.settle/1"}).to_string();
+        let mut padded = doc.clone().into_bytes();
+        padded.resize(doc.len().div_ceil(32) * 32, 0);
+        let topics = vec![topic(consts::SIG_POSTED), format!("0x{}", pad(by)), case_of(&some), sha_hex(doc.as_bytes())];
+        let data = format!("0x{}{}{}", word(32), word(doc.len() as u128), hex(&padded));
+        a.lock().unwrap().push(consts::BOARD, topics, data, block);
+    };
+    post(BUYER, 3000, 125);
+    post(&seller, 2000, 125);
+    step(128).await;
+    let v = mine(shop_t.clone(), some.clone()).await;
+    assert_eq!((&v["return"]["settlement"], v["return"]["over"].as_bool()), (&Value::Null, Some(true)), "{v}");
+    assert_eq!(v["caseId"], case_of(&some), "what Eravon's advance asks for: {v}");
+    post(&seller, 3000, 129);
+    step(132).await;
+    let v = poll("the settlement", || async {
+        Some(mine(shop_t.clone(), some.clone()).await).filter(|v| v["return"]["settlement"].is_object())
+    })
+    .await;
+    assert_eq!(
+        (v["return"]["settlement"]["until"].as_str(), v["return"]["over"].as_bool(), &v["return"]["due"]),
+        (Some("2096-10-02T07:06:40Z"), Some(false), &Value::Null),
+        "{v}"
+    );
+    assert_eq!(desk().await["talks"]["state"], "settling");
     // Strangers see none of it.
     let (_, v) = srv.get(&format!("/api/orders?order={two}")).await;
     assert_eq!(v["orders"][0]["shop"]["address"], shop, "the shop as both sides name it: {v}");
@@ -7646,6 +7688,39 @@ async fn an_ai_runs_a_shop_by_address() {
         v["chains"][0]["id"].is_u64() && v["chains"][0]["usdc"].as_str().is_some_and(|a| a.starts_with("0x")),
         "{v}"
     );
+
+    // Stopped by its account: a buyer's AI that asks for the item or for the shop's key is told so.
+    let item = ai.call("my_items", json!({})).await["items"][0]["id"].as_str().unwrap().to_string();
+    assert!(srv.cli(&["stop", "add", &shop, "--note", "演练停用"]).0);
+    let mut other = Ai::register(&srv, "http://localhost/callback").await;
+    other.connect(&srv, &buyer_token, true).await;
+    for (tool, args) in [("get_shop", json!({"seller": seller})), ("get_item", json!({"id": item}))] {
+        poll("the buyer's AI to be told", || async {
+            let v = other.rpc("tools/call", json!({"name": tool, "arguments": args})).await;
+            let text = v["result"]["content"][0]["text"].as_str().unwrap_or_default().to_string();
+            (v["result"]["isError"] == true && text.contains("has stopped this shop") && text.contains("演练停用")).then_some(())
+        })
+        .await;
+    }
+    {
+        let c = rusqlite::Connection::open(srv.data().join("akhuzan-market.db")).unwrap();
+        c.busy_timeout(Duration::from_secs(10)).unwrap();
+        c.execute(
+            "INSERT OR REPLACE INTO proven_addresses (address, account, at) VALUES (?, ?, 1)",
+            [BUYER, &buyer],
+        )
+        .unwrap();
+    }
+    let v = other.call("list_buying", json!({})).await;
+    let theirs: Vec<&Value> = v["orders"].as_array().unwrap().iter().collect();
+    assert!(!theirs.is_empty(), "the buyer has an order of that shop");
+    assert!(
+        theirs
+            .iter()
+            .all(|o| o["shopStopped"].as_str().is_some_and(|s| s.contains("Orders already open go on"))),
+        "{v}"
+    );
+    assert!(srv.cli(&["stop", "remove", &shop]).0);
 
     // A stopped shop: its AI says so, with the reason, and does not send it to publish again.
     assert!(srv.cli(&["stop", "add", &seller, "--note", "演练停用"]).0);
@@ -8139,6 +8214,11 @@ async fn an_ai_keeps_a_buyer_informed() {
     let v = ai.call("my_notices", json!({})).await;
     assert!(
         v["ownAddresses"] == json!([buyer]) && v["kinds"]["orders"] == true && v["next"].is_string(),
+        "{v}"
+    );
+    // This site has neither mail nor a bot: an AI that reads this does not offer them.
+    assert!(
+        v["channels"] == json!({"browser": 0, "app": 0}) && v["next"].as_str().unwrap().contains("no e-mail or Telegram"),
         "{v}"
     );
     let v = ai.call("set_notices", json!({"kind": "watch", "on": false})).await;

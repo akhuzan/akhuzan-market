@@ -88,6 +88,7 @@ await both(A, 'r10-refund'); await A.click('.rthow input[value=part]'); await A.
   await A.click('.rthow .chip'); await A.has('.rtout', '42.5 USDC'); await A.click('[data-rt=offer]'); await inCard('降噪耳机', '等待买家答复', A); await both(A, 'r14-offered');
   await inCard('降噪耳机', '卖家提出退还 42.5 USDC'); await inCard('降噪耳机', '占货款的 50%，其余 42.5 USDC 归卖家'); await both(B, 'r15-offer');
   await hit(B, '降噪耳机', 'agree'); await inCard('降噪耳机', '等待卖家发出和解'); await inCard('降噪耳机', '点「同意和解」'); await both(B, 'r16-agreed'); await inCard('降噪耳机', '请发出和解', A); await inCard('降噪耳机', '退给买家的比例填 50%', A); await both(A, 'r17-settle');
+  env.chain.settle(ear, 5000); await inCard('降噪耳机', '和解已发出，等待买家同意', A); ok(!(await A.ev(`document.body.innerText.includes('退给买家的比例填 50%')`)), '发出之后不再叫卖家去发'); await both(A, 'r17b-sent'); await inCard('降噪耳机', '卖家已发出和解'); await inCard('降噪耳机', '比例为 50%'); await both(B, 'r17c-sent');
   const rate = name => B.ev(`[...([...document.querySelectorAll('.ocard')].find(c => c.innerText.includes(${J(name)})) || document.createElement('i')).querySelectorAll('button')].some(b => b.innerText.trim() === '写评价')`);
   ok(!(await rate('降噪耳机')) && !(await rate('白瓷杯')), '订单没有结束，不出「写评价」');
   env.chain.refund(ear, 85_000_000); await B.until('结案后这一块收起', `![...document.querySelectorAll('[data-return]')].some(x => x.closest('.ocard').innerText.includes('降噪耳机'))`, 20);

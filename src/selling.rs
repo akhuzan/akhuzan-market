@@ -727,6 +727,16 @@ fn waits(o: &Value) -> (&'static str, Value, String) {
             }
             "given" => return ("buyer", due, "The buyer has the return address and sends the goods.".into()),
             "sent" => return ("seller", Value::Null, format!("The goods are on their way back ({}). Once they arrive: goods_return id {id} do got.", r["number"].as_str().unwrap_or_default())),
+            "settle" if r["settlement"].is_object() => {
+                return (
+                    "buyer",
+                    r["settlement"]["until"].clone(),
+                    format!("The settlement of {bps} is posted in Eravon, and the buyer accepts it there; the order then closes. Nothing for the seller to do: do not send it again."),
+                )
+            }
+            "settle" if r["offer"]["bps"] == 10_000 => {
+                return ("seller", due, format!("Both agreed to the whole price back: refund it in Eravon, seller-refund, instance {at}."))
+            }
             "got" => {
                 return (
                     "seller",
@@ -880,5 +890,9 @@ mod tests {
         assert!(waits(&json!({"status": "delivered", "return": {"phase": "settle", "offer": {"bps": 3050}}}))
             .2
             .contains("30.5%"));
+        let sent = json!({"status": "delivered", "return": {"phase": "settle", "offer": {"bps": 3050}, "settlement": {"at": "a", "until": "b"}}});
+        assert!(turn(sent.clone()) == "buyer" && waits(&sent).2.contains("do not send it again"));
+        let whole = waits(&json!({"status": "delivered", "return": {"phase": "settle", "offer": {"bps": 10_000}}})).2;
+        assert!(whole.contains("seller-refund"), "Eravon takes no settlement at the whole price: {whole}");
     }
 }
