@@ -5040,6 +5040,7 @@ async fn parcels_and_progress() {
     .await;
     let q = quote_of(fair.terms_hash.clone()).await.unwrap();
     assert_eq!((q["order"].as_str(), q["payLink"].is_null()), (Some(at(7).as_str()), true), "paid once");
+    assert!(q["state"]["status"].is_string(), "how that order stands, for the quote's card: {q}");
     let (st, both) = srv.get(&format!("/api/quotes?ref={no},{number}")).await;
     assert_eq!((st, both["quotes"].as_array().unwrap().len()), (200, 5), "several requests in one call");
     let sent = step(
@@ -5564,6 +5565,7 @@ async fn receipts_reach_the_shop() {
     fund(24_999_999);
     let (st, v) = hand(good.clone()).await;
     assert_eq!((st, v["orders"][0]["state"].as_str()), (200, Some("unpaid")), "{v}");
+    assert_eq!(v["orders"][0]["got"], "24.999999", "what is there, for the page to say how much is missing");
     assert_eq!(srv.get_as("/api/me/receipts", &shop_token).await.1["receipts"], json!([]));
     fund(25_000_000);
 
@@ -7078,6 +7080,7 @@ async fn returns_between_the_two_sides() {
     assert_eq!((st, v["return"]["phase"].as_str()), (200, Some("asked")), "{v}");
     // Strangers see none of it.
     let (_, v) = srv.get(&format!("/api/orders?order={two}")).await;
+    assert_eq!(v["orders"][0]["shop"]["address"], shop, "the shop as both sides name it: {v}");
     assert!(!v.to_string().contains("\"return\"") && !v.to_string().contains("differs"), "{v}");
 }
 

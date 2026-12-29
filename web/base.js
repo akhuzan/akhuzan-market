@@ -206,7 +206,7 @@
       },
       stLine: { pending: '已付款 · 等待卖家开案', opened: '已开案 · 等待交付', delivered: '已交付 · 等待确认收货', disputed: '争议中 · 等待裁决' },
       leftSeat: p => `已结案 · 判官辞任，退 ${p}%`,
-      out: { released: '已结案 · 已付给卖家', refunded: '已结案 · 全额退款', settled: p => `已结案 · 和解退 ${p}%`, ruled: p => `已结案 · 裁决退 ${p}%`, resigned: '已结案 · 判官辞任', lapsed: p => `已结案 · 逾期未判，退 ${p}%` },
+      out: { released: '已结案 · 已付给卖家', refunded: '已结案 · 全额退款', settled: p => `已结案 · 和解退 ${p}%`, ruled: p => `已结案 · 裁决退 ${p}%`, resigned: '已结案 · 判官辞任，全额退款', lapsed: p => `已结案 · 逾期未判，退 ${p}%` },
       dl: { deliverBy: '交付期限', confirmBy: '确认期限' }, leftT: t => `剩 ${t}`, overdue: '已到期',
       cause: ['已结案 · 交付超期，全额退款', '已结案 · 判官未接案，全额退款', '已结案 · 订单过期，全额退款', '已结案 · 卖家退款', '已结案 · 买家取消，全额退款'],
       ev: { paid: '付款', opened: '开案', delivered: '交付', confirmed: '确认收货', disputed: '申请退款', settled: '和解', ruled: '裁决', resigned: '判官辞任', lapsed: '未裁决 · 按默认比例', refunded: '退款', closed: '结案' },
@@ -459,7 +459,7 @@
       },
       stLine: { pending: 'Paid · waiting for the seller to open', opened: 'Opened · waiting for delivery', delivered: 'Delivered · waiting for your confirmation', disputed: 'Disputed · waiting for a ruling' },
       leftSeat: p => `Closed · the judge resigned, ${p}% refunded`,
-      out: { released: 'Closed · paid to the seller', refunded: 'Closed · refunded in full', settled: p => `Closed · settled, ${p}% refunded`, ruled: p => `Closed · ruled, ${p}% refunded`, resigned: 'Closed · the judge resigned', lapsed: p => `Closed · no ruling in time, ${p}% refunded` },
+      out: { released: 'Closed · paid to the seller', refunded: 'Closed · refunded in full', settled: p => `Closed · settled, ${p}% refunded`, ruled: p => `Closed · ruled, ${p}% refunded`, resigned: 'Closed · the judge resigned, refunded in full', lapsed: p => `Closed · no ruling in time, ${p}% refunded` },
       dl: { deliverBy: 'Delivery', confirmBy: 'Confirmation' }, leftT: t => `${t} left`, overdue: 'Expired',
       cause: ['Closed · delivery overdue, refunded in full', 'Closed · the judge did not take the case, refunded in full', 'Closed · the order expired, refunded in full', 'Closed · refunded by the seller', 'Closed · cancelled by the buyer, refunded in full'],
       ev: { paid: 'Paid', opened: 'Case opened', delivered: 'Delivered', confirmed: 'Receipt confirmed', disputed: 'Refund requested', settled: 'Settled', ruled: 'Ruling', resigned: 'Judge resigned', lapsed: 'No ruling · default split', refunded: 'Refunded', closed: 'Closed' },
@@ -780,6 +780,19 @@
   function emptyState(title, sub, ...acts) { return el('div', { class: 'empty' }, el('b', {}, title), sub ? el('p', {}, sub) : null, acts.filter(Boolean).length ? el('div', { class: 'acts' }, acts) : null); }
   const segOf = (opts, cur, onpick) => el('div', { class: 'seg sm', role: 'tablist' }, opts.map(([k, label]) => el('button', { type: 'button', role: 'tab', 'aria-selected': k === cur, class: k === cur ? 'on' : '', onclick: () => onpick(k) }, label)));
   /* 弹层：手机从底部升起，桌面居中 */
+  /* 悬浮的圆键不压住内容：页面停下来时，它底下有键、输入框或字，就让到一边；滚开了再回来 */
+  function yieldTo(key) {
+    const over = () => {
+      const r = key.getBoundingClientRect(), w = key.offsetWidth, x = r.right - w / 2, b = innerHeight - parseFloat(getComputedStyle(key).bottom) - w / 2;
+      return [[0, 0], [-.42, 0], [.42, 0], [0, -.42], [0, .42]].some(([dx, dy]) => {
+        const e = document.elementsFromPoint(x + dx * w, b + dy * w).find(t => t !== key && !key.contains(t) && !t.closest('.hpkey,.totop,.hppanel,.mask,.tabbar,.buybar'));
+        if (!e || e.closest('a,button,input,select,textarea,label,summary,[role=button]')) return !!e;
+        return [...e.childNodes].some(n => { if (n.nodeType !== 3 || !n.data.trim()) return false; const g = document.createRange(); g.selectNodeContents(n); return [...g.getClientRects()].some(q => q.right > x - w / 2 && q.left < x + w / 2 && q.bottom > b - w / 2 && q.top < b + w / 2); });
+      });
+    };
+    let t; const look = () => { clearTimeout(t); t = setTimeout(() => key.classList.toggle('aside', key.getAttribute('aria-expanded') !== 'true' && over()), 140); };
+    addEventListener('scroll', look, { passive: true }); addEventListener('resize', look); new ResizeObserver(look).observe(document.body); look();
+  }
   function sheetOf(title, body, foot) {
     let left = null;
     const close = () => { const f = left; left = null; if (f) return f(); mask.classList.remove('on'); document.removeEventListener('keydown', esc); setTimeout(() => mask.remove(), 250); };
@@ -819,7 +832,7 @@
     return leftOfSet(STOCK[it.options && it.options.length ? it.id + '#' + opt : it.id], it.options && it.options.length ? opened : it.opened || 0, caps.length ? Math.min(...caps) : null, l.flatMap(p => p.listings.map(x => x.postedAt)).sort().pop());
   };
   const stockLeft = it => {
-    if (it.parts && it.parts.length) { const l = [...new Set(it.parts.map(p => p.option))].map(o => optionLeft(it, o)); return l.some(x => x == null) ? null : l.reduce((a, x) => a + x, 0); }
+    if (it.parts && it.parts.length) { const l = [...new Set(it.parts.filter(p => !p.soldOut).map(p => p.option))].map(o => optionLeft(it, o)); return l.some(x => x == null) ? null : l.reduce((a, x) => a + x, 0); }
     return leftOfSet(STOCK[it.id], it.opened || 0, it.limit ? it.limit.left : null, it.postedAt);
   };
   /* 起价只算还有货的规格；全卖完了照原来的写 */
@@ -1817,7 +1830,7 @@
     /* 语言菜单：换语言时留在同一页、同一处 */
     const lg = $('.langsw'); if (lg) { lg.addEventListener('click', e => { const a = e.target.closest('a'); if (a) { a.href = a.getAttribute('href').split(/[?#]/)[0] + location.search + location.hash; } }); document.addEventListener('click', e => { if (lg.open && !lg.contains(e.target)) lg.open = false; }); lg.addEventListener('keydown', e => { if (e.key === 'Escape') { lg.open = false; $('summary', lg).focus(); } }); }
     const tt = el('button', { class: 'totop', type: 'button', 'aria-label': S.top, title: S.top, html: ICON.upc, onclick: () => scrollTo({ top: 0, behavior: 'smooth' }) });
-    document.body.append(tt);
+    document.body.append(tt); yieldTo(tt);
     addEventListener('scroll', () => tt.classList.toggle('on', scrollY > 1400), { passive: true });
     me().then(() => { paintAccount(); paintUnread(); });
     setInterval(() => { if (!document.hidden) paintUnread(); }, 60000);
@@ -1914,8 +1927,10 @@
      代码出错或两秒没交回，用服务器给的次序 */
   async function order(items, o = {}) {
     /* 先过我的规则（o.all 时不过：正在看的就是某一家店铺），藏起来几件记在交回的那一列上，画的时候说明 */
-    const sc = o.all ? { keep: items, hidden: 0 } : screen(items);
     if (!o.all && session.token) await syncRecords(); /* 所在地以账号里的为准 */
+    /* 搜索：先按词找到，再分寄得到与寄不到，写出的件数就是搜到的那些里的 */
+    if (o.query && !o.all) { const s = screen(await orderOf(items, o)), n = window.AM.gd.nearBy(s.keep); n.keep.hidden = s.hidden; n.keep.far = n.far; return n.keep; }
+    const sc = o.all ? { keep: items, hidden: 0 } : screen(items);
     const at = o.all ? { keep: sc.keep, far: 0 } : window.AM.gd.nearBy(sc.keep);
     const out = await orderOf(at.keep, o);
     out.hidden = sc.hidden; out.far = at.far;
@@ -2028,6 +2043,6 @@
     evAsk, GET, platOf, platName, platformOfUrl, findLink, hostOf, asrBadge, loadAgents, rankedAgents, ccName, countries, placeName, places, shipText, scopeOf, capText, needsAddr, avatarRow, avatarBlob, chainCards, liveSub, liveOf, feeText, scopeTag, agentCard, agentView, agentHref, agentUrl, copyAgentLink, agentName, agentProfile, agentRecord, openAgent, pasteBox, pastedReq, get AGENTS() { return AGENTS; },
     ZONE, session, api, watch, ApiError, say, me, myProfile, shopProfile, buyerProfile, openLogin, openPassword, openBind, ownAddrs, needLogin, logout, eravonFinish, vaultKey, vaultSave, wordsView, openReport, openPrompt, promptKey, paintAccount, paintUnread,
     logEvent, ranked, order, similarTo, sandboxReady, runCustom, card, toggleFav, toggleFollow, syncRecords, dropRecords, rankLocal, setRankLocal, clearHistory, setTz, setRegion, setPrivate, get REC() { return REC; },
-    waitFor, handTo, closeTab, depositFor, litigationFee, freshState, leftOfSet, durUp, priceSpan, tiny, rehearse, draft, kept, RULES_FORMAT, ASSURANCES, cleanRules, rulesOf, rulesOn, rulesPaused, setRules, screen, sellerShort, agentShort, rulesNote, verdictTag, toggleBlock, rulesToLink, rulesFromLink, rulesSummary, itemHidden, feedInto, skeleton, payHref, payToken, appKey, stockLeft, optionLeft, soldOut, get STOCK() { return STOCK; }, set STOCK(v) { STOCK = v; } };
+    waitFor, handTo, yieldTo, closeTab, depositFor, litigationFee, freshState, leftOfSet, durUp, priceSpan, tiny, rehearse, draft, kept, RULES_FORMAT, ASSURANCES, cleanRules, rulesOf, rulesOn, rulesPaused, setRules, screen, sellerShort, agentShort, rulesNote, verdictTag, toggleBlock, rulesToLink, rulesFromLink, rulesSummary, itemHidden, feedInto, skeleton, payHref, payToken, appKey, stockLeft, optionLeft, soldOut, get STOCK() { return STOCK; }, set STOCK(v) { STOCK = v; } };
   chrome(); searchBox();
 })();

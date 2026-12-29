@@ -484,6 +484,11 @@ pub struct Order {
 }
 
 impl Order {
+    /// How it stands, for a line that names it: what the pages word a status from.
+    pub fn state_json(&self) -> Value {
+        json!({"status": self.status, "outcome": self.outcome, "refundBps": self.refund_bps, "refundCause": self.refund_cause, "lapseCause": self.lapse_cause})
+    }
+
     /// For anyone: a private order without what was bought.
     pub fn to_json(&self, deliver_by: Option<i64>, confirm_by: Option<i64>, reviewed: bool) -> Value {
         let mut v = self.full_json(deliver_by, confirm_by, reviewed);
@@ -1030,6 +1035,14 @@ pub fn derive(cfg: &Config, inp: &Inputs) -> Snapshot {
         *opened_count.entry(ri).or_default() += 1;
         let logs = inp.logs.get(&(o.chain, o.instance.clone())).map(Vec::as_slice).unwrap_or(&[]);
         orders.push(build_order(o, &recs[ri], logs, &names, inp));
+    }
+    // A later stage's listing may carry no picture: the order shows the item's.
+    for o in orders.iter_mut().filter(|o| o.image.is_none() && !o.hidden) {
+        let first = recs
+            .iter()
+            .filter(|r| r.l.seller == o.seller && r.id == o.item && r.l.stage() == 1)
+            .max_by(|a, b| newer(&a.l, &b.l));
+        o.image = first.and_then(|r| present_images(inp, &r.l).first()?["sha256"].as_str().map(str::to_string));
     }
     let mut unopened: Vec<(Order, bool)> = Vec::new();
     for u in &inp.unopened {

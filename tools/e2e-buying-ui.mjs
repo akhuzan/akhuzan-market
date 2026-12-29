@@ -145,7 +145,7 @@ try {
   for (const o of [...orders, f]) env.chain.close(o === f ? fo : o.order, o.amount); await B.has('#parcels .past summary', '已结案 1', 25);
 
   step('付过的报价不能再付');
-  await B.go('/messages.html#c=' + conv); await B.until('付过的写明已开案', `[...document.querySelectorAll('.quote')].filter(q => q.innerText.includes('已付款 · 已开案')).length === 3`, 20); ok(await B.ev(`!document.querySelector('.quote a.btn.primary') && [...document.querySelectorAll('.log>.msg')].at(-1).innerText.includes('国际运费')`), '没有付款键了：付过的写明，被新版替下的运费单已失效；最新的排在最下面');
+  await B.go('/messages.html#c=' + conv); await B.until('付过的写着订单现在的状态', `(l => l.length === 3 && l.every(q => /已结案|已交付|已开案/.test(q.querySelector('.tag.ok, .acts .tag').innerText + q.innerText) && !q.innerText.includes('已付款 · 已开案')) && l.some(q => q.innerText.includes('已结案 · 已付给卖家')))([...document.querySelectorAll('.quote')].filter(q => q.innerText.includes('查看订单')))`, 20); ok(await B.ev(`!document.querySelector('.quote a.btn.primary') && [...document.querySelectorAll('.log>.msg')].at(-1).innerText.includes('国际运费')`), '没有付款键了：付过的写明，被新版替下的运费单已失效；最新的排在最下面');
   ok(!env.cli('review', 'list', '--status', 'pending').includes('京东'), '报价不进待审清单');
 
   step('手机上滚动：底栏贴着屏幕底，顶栏贴着屏幕顶');

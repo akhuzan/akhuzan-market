@@ -306,7 +306,8 @@ async fn terms_of(app: &Arc<App>, terms_hash: &str, seller: &str) -> ApiResult<M
 enum Held {
     /// The price is there and the case is not open.
     Paid,
-    Short,
+    /// Less than the price is there: how much, in the token's units.
+    Short(String),
     Opened,
     /// Never opened, and the money sent back: the buyer took the order back, or the time to
     /// open ran out.
@@ -349,7 +350,7 @@ async fn held(app: &App, chain: u64, address: &str, amount: &str) -> anyhow::Res
         false => Held::Paid,
         // Deployed, never opened, empty: refunded when the time to open ran out.
         true if deployed && bal == "0" => Held::Back,
-        true => Held::Short,
+        true => Held::Short(bal),
     })
 }
 
@@ -360,7 +361,7 @@ struct HandReq {
 }
 
 /// `POST /api/receipts`: each order's address and how it stands. `told`: the shop has it now;
-/// `unpaid`: the price is not at the address (yet); `opened`: the case is open, the receipt is
+/// `unpaid`: the price is not at the address (yet), `got` is there; `opened`: the case is open, the receipt is
 /// not needed; `refunded`: the order was never opened and the money went back; `late`: the time
 /// to open has passed and the price is still there to take back; `lapsed`: it has passed and
 /// nothing was paid.
@@ -378,13 +379,17 @@ async fn hand_in(State(app): State<Arc<App>>, JsonBody(req): JsonBody<HandReq>) 
         let t = terms_of(&app, &r.terms_hash, &s.seller).await?;
         let order = address(&t, &r).ok_or_else(|| ApiError::form("the receipt does not fit the terms it names"))?;
         let now = db::now();
+        let mut got = None;
         let state = {
             match held(&app, s.chain, &order, &s.amount).await {
                 Ok(Held::Opened) => "opened",
                 Ok(Held::Back) => "refunded",
                 Ok(Held::Paid) if r.open_by as i64 <= now => "late",
-                Ok(Held::Short) if r.open_by as i64 <= now => "lapsed",
-                Ok(Held::Short) => "unpaid",
+                Ok(Held::Short(_)) if r.open_by as i64 <= now => "lapsed",
+                Ok(Held::Short(b)) => {
+                    got = Some(num::price(&b, consts::DECIMALS));
+                    "unpaid"
+                }
                 Ok(Held::Paid) => {
                     keep(&app, &r, &s, &order, now).await?;
                     "told"
@@ -397,7 +402,7 @@ async fn hand_in(State(app): State<Arc<App>>, JsonBody(req): JsonBody<HandReq>) 
         };
         let of = |k: &str| t.get("series").and_then(|x| x[k].as_u64()).unwrap_or(1);
         out.push(json!({"chain": s.chain, "order": order, "state": state, "seller": s.seller, "title": s.title, "item": s.item, "price": num::price(&s.amount, consts::DECIMALS),
-            "image": s.image, "stage": of("stage"), "stages": of("stages")}));
+            "got": got, "image": s.image, "stage": of("stage"), "stages": of("stages")}));
     }
     Ok(Json(json!({"orders": out})))
 }
@@ -574,7 +579,7 @@ async fn sweep(app: &Arc<App>) -> anyhow::Result<()> {
             let Ok(s) = sold(app, &terms_hash) else { continue };
             match held(app, chain, &order, &s.amount).await {
                 Ok(Held::Back) => true,
-                Ok(Held::Short) => now - at >= FRESH,
+                Ok(Held::Short(_)) => now - at >= FRESH,
                 // Not before the market has the order itself: a quote is payable again when
                 // neither says it is paid.
                 Ok(Held::Opened) => {

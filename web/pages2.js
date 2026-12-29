@@ -104,7 +104,7 @@
       const say = m => { err.textContent = m; err.classList.add('on'); }, text = ta.value.trim();
       try {
         const l = await handIn(text), st = worst(l); notePending(l, text);
-        if (st === 'unpaid') say(RC.unpaid); else if (st === 'late' || st === 'lapsed') say(RC[st]); else { sh.close(); toast(st === 'told' ? RC.told : st === 'refunded' ? S.outShort.refunded : S.stLine.opened); if (done) done(); }
+        if (st === 'unpaid') { const o = l.find(x => x.state === 'unpaid' && +x.got > 0); say(o ? S.payPart(num(o.got), num(String(+(Number(o.price) - Number(o.got)).toFixed(6)))) : RC.unpaid); } else if (st === 'late' || st === 'lapsed') say(RC[st]); else { sh.close(); toast(st === 'told' ? RC.told : st === 'refunded' ? S.outShort.refunded : S.stLine.opened); if (done) done(); }
       } catch (e) { say(e.code === 'E_FORM' ? RC.bad : e.code === 'E_NOT_FOUND' ? RC.none : e.code === 'E_RATE' ? S.rate : S.netErr); }
       go.disabled = false;
     } }, RC.go);
@@ -238,7 +238,7 @@
       const got = seen && seen.balance != null ? seen.balance : null;
       if (!(got > 0 && got >= (Number(o.price) || 0))) o = Object.assign({}, o, { pay: { got } });
     }
-    const CAT = A.CAT, it = o.quote ? null : A.itemOf(o.item), s = sellerOf(o.seller), sp = shopOf(s || { address: o.seller }), open_ = openSet.has(o.order);
+    const CAT = A.CAT, it = o.quote ? null : A.itemOf(o.item), s = sellerOf(o.seller), sp = !s && o.shop ? Object.assign(shopOf({ address: o.seller }), profOf(o.shop)) : shopOf(s || { address: o.seller }), open_ = openSet.has(o.order);
     const next = nextOf(o, all);
     const nextL = next && it && it.phases[next.stage - 1] && it.phases[next.stage - 1].listings.find(l => l.chain === o.chain), nextDep = nextL ? A.depositFor(o.chain, it.phases[next.stage - 1].amount, nextL.fund) : null;
     const dk = ['deliverBy', 'confirmBy'].find(x => o[x]);
@@ -254,7 +254,7 @@
     /* 提示词键：开案后贴在「前往 Eravon 订单」右边（它就是那一步的提示词），开案前单独排在末尾 */
     const pkey = acts ? el('button', { type: 'button', class: 'pk', title: S.promptKey, onclick: () => orderPrompt(o, acts) }, icon('term'), el('span', {}, S.promptKey)) : null;
     return el('article', { class: 'ocard' + (bought ? ' buying' : '') },
-      el('header', {}, bought ? el('a', { class: 'oshop', href: 'agent.html?a=' + bought.o.peer.address }, avatarOf(A.bu.prof(bought.o.peer)), el('b', {}, A.bu.prof(bought.o.peer).nickname), icon('right', 13)) : el('a', { class: 'oshop', href: 'shop.html?s=' + o.seller }, avatarOf(sp), el('b', { dir: 'auto' }, sp.nickname), icon('right', 13)), el('span', { class: 'ohead-r' }, o.settling ? el('span', { class: 'tag settling' }, S.settling) : null, el('span', { class: 'ost st-' + o.status }, statusLine(o)))),
+      el('header', {}, bought ? el('a', { class: 'oshop', href: 'agent.html?a=' + bought.o.peer.address }, avatarOf(A.bu.prof(bought.o.peer)), el('b', {}, A.bu.prof(bought.o.peer).nickname), icon('right', 13)) : el(s ? 'a' : 'span', { class: 'oshop', href: s ? 'shop.html?s=' + o.seller : null }, avatarOf(sp), el('b', { dir: 'auto' }, sp.nickname), s ? icon('right', 13) : null), el('span', { class: 'ohead-r' }, o.settling ? el('span', { class: 'tag settling' }, S.settling) : null, el('span', { class: 'ost st-' + o.status }, statusLine(o)))),
       el(it ? 'a' : 'div', { class: 'oitem', href: it ? 'item.html?id=' + it.id : null }, o.image ? el('img', { src: imgSha(o.image, 480), alt: '' }) : el('span', { class: 'noimg' }, icon(o.ship && o.ship.stage === 'freight' ? 'plane' : 'box', 24)),
         el('div', { class: 'ot' }, el('b', {}, L(o, 'title') || short(o.order)), el('span', { class: 'faint' }, [netName(o.chain), o.stages > 1 ? S.stageOf(o.stage, o.stages) : null].filter(Boolean).join(' · '))),
         el('div', { class: 'price' }, el('b', {}, num(o.price)), el('small', {}, 'USDC'))),
@@ -263,7 +263,7 @@
       A.rt.suitBox(o, more && more.o), A.rt.panel(o, more && more.o, false, redraw.again || redraw, () => openDispute(o, now, it), () => openTalk(o, now, more && more.o.conversation, it)),
       A.pv.askBox(o),
       digital && (o.status === 'pending' || o.status === 'opened') ? el('p', { class: 'oaddr' }, icon('chat', 14), el('span', {}, S.digNote)) : null,
-      physical && (o.status === 'pending' || o.status === 'opened') ? el('p', { class: 'oaddr' }, icon('pin', 14), el('span', {}, S.addrNote)) : null,
+      physical && (o.status === 'pending' || o.status === 'opened') && !A.bu.onWay(more ? A.bu.stepsOf(more.o, more.d) : o.steps) ? el('p', { class: 'oaddr' }, icon('pin', 14), el('span', {}, S.addrNote)) : null,
       next && next.openWindow && !A.locked() ? el('p', { class: 'oaddr' }, icon('clock', 14), el('span', {}, S.phaseN(next.stage) + S.sep + S.phaseOpen(A.durUp(next.openWindow)))) : null,
       o.local && !o.ended && !A.CAT.sample && !(seen && seen.phase >= 1) ? rcFor(o) : null,
       el('footer', {}, deadline || paidLine || el('span'),
@@ -679,8 +679,9 @@
       armed = null; await run();
     } }, armed === key ? label2 : label);
 
+    /* 收藏、足迹、关注的件数：点进去看得到几件就写几件 */
+    const here = k => store.get(k, []).filter(x => k === 'follow' ? CAT._sellers.has(x) : A.itemOf(typeof x === 'string' ? x : x.id)).length;
     function overview() {
-      const fav = store.get('fav', []), seen = store.get('seen', []), follow = store.get('follow', []);
       return el('div', { class: 'stack' },
         acct ? el('div', { class: 'whocard' }, avatarOf(A.buyerProfile(acct), 'lg'), el('div', { class: 'meta' }, el('b', { class: acct.buyerNickname ? '' : 'mono' }, acct.buyerNickname || short(acct.address)), acct.buyerNickname ? el('span', { class: 'mono faint' }, short(acct.address)) : el('span', { class: 'faint' }, S.signedIn)),
             el('div', { class: 'wacts' }, el('button', { type: 'button', class: 'btn sm', onclick: () => go('account') }, S.mSettings)))
@@ -689,9 +690,9 @@
           el('div', { class: 'og' }, ['pending', 'opened', 'delivered', 'disputed'].map(k => el('span', {}, el('b', {}, counts[k] || 0), el('small', {}, S.st[k]))))),
         A.ai.entry(acct),
         el('div', { class: 'box mine3' },
-          secRow('fav', S.favT, String(fav.length)), secRow('seen', S.seenT, String(seen.length)), secRow('follow', S.followT, String(follow.length)),
+          secRow('fav', S.favT, String(here('fav'))), secRow('seen', S.seenT, String(here('seen'))), secRow('follow', S.followT, String(here('follow'))),
           linkRow(S.msgs, 'messages.html'), linkRow(S.sup.t, 'support.html')),
-        el('div', { class: 'box setlist' }, SETS.map(([k, t]) => secRow(k, t)), linkRow(S.sup.t, 'support.html')));
+        el('div', { class: 'box setlist' }, SETS.map(([k, t]) => secRow(k, t)), linkRow(S.sup.t, 'support.html'), acct ? el('button', { type: 'button', class: 'row out', onclick: async () => { await A.logout(); acct = null; draw(); } }, el('span', { class: 'k' }, S.logout)) : null));
     }
     function saved(which) {
       if (which === 'follow') {
@@ -887,7 +888,7 @@
       const D = A.pv.T, ck = el('input', { type: 'checkbox', role: 'switch', id: 'pv-default', 'aria-label': D.def }); ck.checked = A.pv.byDefault(); ck.disabled = !acct;
       ck.onchange = async () => { ck.disabled = true; try { await A.setPrivate(ck.checked); toast(S.saved); } catch (e) { ck.checked = !ck.checked; toast(S.netErr); } ck.disabled = false; };
       return el('div', { class: 'stack' },
-        el('div', { class: 'box' }, row(D.def, acct ? el('label', { class: 'switch solo' }, ck, el('span', { class: 'knob', 'aria-hidden': 'true' })) : el('span', { class: 'faint' }, S.notIn), acct ? null : loginBtn())),
+        el('div', { class: 'box' }, row(D.def, acct ? el('label', { class: 'switch solo' }, ck, el('span', { class: 'knob', 'aria-hidden': 'true' })) : loginBtn())),
         note(D.defS),
         el('div', { class: 'box' },
           row(S.clearAll, twice('clear', S.clear, S.clearAll2, async () => {
@@ -899,7 +900,7 @@
         el('div', { class: 'box' }, linkRow(S.legalK, 'legal.html#privacy')));
     }
     function draw() {
-      const n = k => store.get(k, []).length;
+      const n = here;
       const item = (k, label, count) => el('a', { href: '#' + k, class: sec === k ? 'on' : '', 'aria-current': sec === k ? 'page' : null, onclick: e => { e.preventDefault(); go(k); } }, el('span', {}, label), count != null ? el('small', {}, count) : null);
       const titles = { overview: S.secOverview, fav: S.favT, seen: S.seenT, follow: S.followT, account: S.secAccount, notify: S.nt.k, security: S.secSecurity, rules: S.ru.t, privacy: S.secPrivacy };
       const body = sec === 'overview' ? overview() : sec === 'account' ? account() : sec === 'notify' ? notify() : sec === 'security' ? security() : sec === 'rules' ? rulesSec() : sec === 'privacy' ? privacy() : saved(sec);
@@ -946,7 +947,7 @@
       const aiRow = aiOn ? el('a', { class: 'crow2' + (cur === 'ai' ? ' on' : ''), href: '#ai', id: 'row-ai' }, el('span', { class: 'hpic' }, icon('bot', 22)), el('div', { class: 'meta' }, el('b', {}, S.hp.ai), el('span', { dir: 'auto' }, A.help.last() || S.hp.aiS)), el('div', { class: 'side' })) : null;
       if (!acct) return listEl.replaceChildren(aiRow, el('div', { class: 'empty-s' }, el('p', {}, S.needLogin), el('button', { type: 'button', class: 'btn sm', onclick: () => A.openLogin(() => location.reload()) }, S.login)));
       listEl.replaceChildren(...[aiRow].filter(Boolean), ...(convs.length ? convs.map(c => { const p = peerProf(c.peer, c.support); return el('a', { class: 'crow2' + (c.id === cur ? ' on' : ''), href: '#c=' + c.id },
-        avatarOf(p, 'lg'), el('div', { class: 'meta' }, el('b', {}, p.nickname), el('span', { dir: 'auto' }, c.quoted ? (c.paid ? U.paid : U.quoted) : c.lastText ? A.tr.plain(c.lastText) : c.itemTitle || (c.support ? S.sup.ask : c.declined ? U.declinedTag : c.agent ? G.reqT : ''))),
+        avatarOf(p, 'lg'), el('div', { class: 'meta' }, el('b', {}, p.nickname), el('span', { dir: 'auto' }, c.quoted ? (c.state ? statusLine(c.state) : U.quoted) : c.lastText ? A.tr.plain(c.lastText) : c.itemTitle || (c.support ? S.sup.ask : c.declined ? U.declinedTag : c.agent ? G.reqT : ''))),
         el('div', { class: 'side' }, el('small', {}, c.lastAt ? fmtTime(c.lastAt).slice(5) : ''), c.unread ? el('i', { class: 'unread', 'data-own': '' }, c.unread > 99 ? '99+' : c.unread) : null)); })
         : [el('div', { class: 'empty-s' }, mineAs === 'seller' ? S.noConvSeller : S.noConvBuyer)]));
     }
@@ -1026,7 +1027,7 @@
         q.delivery ? Q(A.gd.T.note, el('button', { type: 'button', class: 'linkbtn', 'data-terms': q.termsHash || '', onclick: () => sheetOf(A.gd.T.note, el('pre', { class: 'gterms' }, q.delivery)) }, A.gd.T.full)) : null,
         sh && sh.stage === 'goods' ? el('p', { class: 'hint' }, U.freightPaid + (EN ? ' ' : '') + U.freeLate) : null,
         ...A.pv.quoteBox(q, asked, mineAs),
-        why ? el('p', { class: 'hint warn' }, why) : null, q.order || q.paid ? el('div', { class: 'acts' }, el('span', { class: 'tag ok' }, icon('check', 13), q.order ? U.paid : S.stLine.pending), el('a', { class: 'btn sm', href: mineAs === 'buyer' ? 'orders.html' : 'seller-orders.html?k=' + q.seller }, U.seeOrder)) : null,
+        why ? el('p', { class: 'hint warn' }, why) : null, q.order || q.paid ? el('div', { class: 'acts' }, el('span', { class: 'tag ' + (q.state && q.state.status === 'disputed' ? 'warm' : q.state && q.state.status === 'closed' ? '' : 'ok') }, q.state && q.state.status !== 'opened' && q.state.status !== 'delivered' ? null : icon('check', 13), q.state ? statusLine(q.state) : S.stLine.pending), el('a', { class: 'btn sm', href: mineAs === 'buyer' ? 'orders.html' : 'seller-orders.html?k=' + q.seller }, U.seeOrder)) : null,
         pay ? el('div', { class: 'acts' }, pay) : null, pay && !q.digital ? el('p', { class: 'digpay' }, icon('pin', 15), el('span', {}, S.addrNote)) : null, pay ? A.bu.ethNote() : null, pay ? el('p', { class: 'hint' }, el('button', { type: 'button', class: 'linkbtn', 'data-claim': '', onclick: async () => { let l = []; try { l = await A.gd.ladderOf(q); } catch (e) { } sheetOf(S.fd.k, A.gd.claimFacts(q.amount, l)); } }, S.fd.k)) : null);
     }
     let quoteWatch = null, depTimer = null;
@@ -1138,7 +1139,7 @@
           thread.support ? null : el('button', { type: 'button', class: 'iconbtn', id: 'exportconv', 'aria-label': S.tr.exportT, title: S.tr.exportT, html: ICON.save, onclick: exportConv }),
           thread.support ? null : el('button', { type: 'button', class: 'iconbtn', 'aria-label': S.report, title: S.report, html: ICON.flag, onclick: () => { const m = lastPeer(); if (m) A.openReport('message', `${id}:${m.id}`); else A.openReport('shop', thread.peer.address); } })),
         it || (cv && cv.itemTitle) ? el(it ? 'a' : 'div', { class: 'citem', href: it ? 'item.html?id=' + it.id : null }, (it && it.images[0]) ? el('img', { src: A.img(it.images[0], 480), alt: '' }) : (cv && cv.itemImage ? el('img', { src: ROOT + cv.itemImage.replace(/^\//, ''), alt: '' }) : null),
-          el('span', {}, it ? L(it, 'title') : cv.itemTitle), it ? el('span', { class: 'price' }, el('b', {}, num(it.price)), el('small', {}, 'USDC')) : null) : null,
+          el('span', {}, it ? L(it, 'title') : cv.itemTitle), it ? (p_ => el('span', { class: 'price' }, el('b', {}, num(p_.from)), el('small', {}, p_.to !== p_.from ? S.priceFrom : 'USDC')))(A.priceSpan(it)) : null) : null,
         log,
         el('p', { class: 'hint cnote' }, thread.support ? S.sup.note : S.msgNote), attach ? attach.el : null,
         el('div', { class: 'composer' }, ta, mineAs === 'seller' && !thread.agent && !thread.support ? el('button', { type: 'button', class: 'btn', id: 'offer', onclick: () => openOffer(thread) }, S.of.btn) : null, sendBtn)].filter(Boolean));
@@ -1261,13 +1262,15 @@
         : line('ok', W.good(rows.filter(r => r.ok).length));
       const review = rec.conv && (invalid || res === 'quote') ? null : invalid ? line('wait', W.review) : res === 'quote' ? line('ok', S.rv.quote) : res === 'pass' ? line('ok', S.rv.pass) : res === 'reject' ? line('bad', `${S.rv.reject}${reason(p.review) ? S.sep + reason(p.review) : ''}`) : line('run', S.rv.pending);
       const isOn = res === 'pass' && p.onSale;
+      /* 各期都过审、都在售，目录才写出这件商品 */
+      const allOn = stages === 1 || Array.from({ length: stages }, (_, k) => (posts || []).some(x => x.chain === c && (x.detail.series ? x.detail.series.stage : 1) === k + 1 && x.review.result === 'pass' && x.onSale)).every(Boolean);
       const list = invalid || res === 'reject' ? line('wait', W.list)
         : !p.onSale ? line('bad', S.offSale)
         : res === 'quote' && p.unlinked ? line('bad', A.pv.T.unlinked, el('a', { class: 'linkbtn', href: 'seller.html?k=' + p.seller }, A.pv.T.link))
         : res === 'quote' && p.hidden && bad.length ? null
         : res === 'quote' ? line('ok', S.ag.quoteReady, rec.conv ? el('a', { class: 'linkbtn', href: 'seller-messages.html#c=' + rec.conv }, S.ag.backConv) : null)
         : isOn && listed.has(key(p)) ? line('ok', W.listed, el('a', { class: 'linkbtn', href: 'item.html?id=' + p.item }, W.view))
-        : isOn ? line('run', p.settling ? W.listSoon : W.listing)
+        : isOn && allOn ? line('run', p.settling ? W.listSoon : W.listing)
         : line('wait', W.list);
       return el('div', { class: 'pwslot' }, head, el('ul', {}, line('ok', p.settling ? W.postedSettling : W.posted, tx), checked, review, list));
     }
@@ -1281,7 +1284,7 @@
         line(full ? 'ok' : 'run', full ? W.posted : S.gsl.posting(n, total)),
         !n ? line('wait', W.check) : bads.length ? line('bad', W.bad(bads.length), el('ul', { class: 'pwdiff' }, bads.slice(0, 8).map(r => el('li', {}, el('b', {}, r.label), r.want ? el('span', {}, `${W.want} ${clip(r.want)}`) : null, el('span', {}, `${W.got} ${clip(r.got)}`))))) : line('ok', S.gsl.allMatch(n)),
         !n ? line('wait', W.review) : off ? line('bad', `${S.rv.reject}${reason(off.review) ? S.sep + reason(off.review) : ''}`) : res('pass') === n ? line('ok', S.rv.pass) : line('run', S.rv.pending),
-        n && l.every(x => x.review.result === 'pass' && x.onSale && listed.has(key(x))) ? line(full ? 'ok' : 'run', full ? W.listed : W.listing, el('a', { class: 'linkbtn', href: 'item.html?id=' + l[0].item }, W.view)) : n && res('pass') === n ? line('run', W.listing) : line('wait', W.list)));
+        n && l.every(x => x.review.result === 'pass' && x.onSale && listed.has(key(x))) ? line(full ? 'ok' : 'run', full ? W.listed : W.listing, el('a', { class: 'linkbtn', href: 'item.html?id=' + l[0].item }, W.view)) : n && l.some(x => !x.onSale && !['invalid', 'reject'].includes(x.review.result)) ? line('bad', S.offSale) : n && res('pass') === n ? line('run', W.listing) : line('wait', W.list)));
     }
     function draw() {
       const slots = P.chains.flatMap(c => Array.from({ length: stages }, (_, k) => [c, k + 1]));
@@ -1491,7 +1494,7 @@
                 el('button', { type: 'button', class: 'pk', onclick: () => orderPrompt(o, { opened: (A.needsAddr(A.itemOf(o.item), o.quote) ? ['saddr'] : []).concat(['claim', 'refund', 'show']), delivered: ['settle', 'refund', 'show'], disputed: ['settle', 'show'] }[o.status] || ['show'], 'sorder') }, icon('term'), el('span', {}, S.promptKey)),
                 el('a', { class: 'mini', href: scan('address', o.order, o.chain), target: '_blank', rel: 'noopener', title: S.open, 'aria-label': S.open, html: ICON.ext })),
               b ? (b.kind === 'own' || b.kind === 'digital' ? (o.stages > 1 ? null : A.bu.ownTrack(o, b.kind === 'digital', b)) : A.bu.track(b, bd)) : null, A.rt.suitBox(o, b), A.rt.panel(o, b, true, () => bw.now()))))]
-            : rcsRead ? el('div', { class: 'empty-s' }, S.noSOrders) : el('div', { class: 'empty-s' }, S.readingList)) : null));
+            : rcs.length ? null : rcsRead ? el('div', { class: 'empty-s' }, S.noSOrders) : el('div', { class: 'empty-s' }, S.readingList)) : null));
     }
     let bd = null, bw = null;
     draw(); if (addr) load();

@@ -18,14 +18,14 @@
     sum: v => `Items total about ¥${v}`, estGoods: 'Items and markup', estMiss: n => `No price given for ${n} item${n > 1 ? 's' : ''}`, estFreight: 'Freight', estTotal: 'Total to your door', estNote: 'Estimated at the current exchange rate; the agent’s quote prevails. Import duty is paid by you unless the quote says it is included.', sortDay: 'Default', sortLow: 'Lowest total', noLink: 'No link', what: 'What to buy', whatPh: 'Black 40 L backpack with a laptop pocket', addDesc: 'Add something without a link', eWhat: 'Not described yet. Please write what to buy or add a picture.', eWhere: 'No destination chosen. Please choose your country.', oneOrder: 'Any quantity of one item is one order; the quantity goes in its note.', weightRef: 'For reference: T-shirt 0.3, phone 0.5, sneakers 1.2, small appliance 3.', descHint: 'The agent looks for it and sends you a quote with the source link.', estHint: 'Fill in unit prices and the weight to see the total to your door.', findSrc: 'The buyer has no link. Paste the link of the item you found.', about: v => `about ¥${v}`, aboutU: v => `about ${v} USDC`, noRate: 'Not listed', over: 'Above this agent’s cap',
     declined: 'The agent turned this request down', declineBtn: 'Turn down', declineT: 'Turn this request down', declinePh: 'Reason (optional)', declineGo: 'Turn down', declineWhy: ['Not available', 'Not within what I take', 'Cannot be sent to the destination'], declinedTag: 'Turned down', declinedOk: 'Turned down',
     weighed: w => `Weighed in at ${w}`, quotedN: n => n > 1 ? `Quoted · ${n}` : 'Quoted', toQuote: 'To be quoted', andMore: n => ` and ${n - 1} more`,
-    step: { packed: 'Packed', quoted: 'Freight quoted', paid: 'Freight paid', ordered: 'Ordered', shipped: 'Shipped', stored: 'Stored', checked: 'Checked', sent: 'Sent', customs: 'Customs', received: 'Delivered', lost: 'Lost', bought: 'Paid', opened: 'Case open', handed: 'Delivered', done: 'Confirmed' }, bySeller: 'Shipping is reported by the seller', proveHint: 'Verify this buyer address to see the waybill number.', proveGo: 'Verify', noStep: 'Waiting for the agent to order', byAgent: 'Progress is reported by the agent',
+    step: { packed: 'Packed', quoted: 'Freight quoted', paid: 'Freight paid', ordered: 'Ordered', shipped: 'Shipped', stored: 'Stored', checked: 'Checked', sent: 'Sent', customs: 'Customs', received: 'Delivered', lost: 'Lost', bought: 'Paid', opened: 'Case open', handed: 'Delivered', done: 'Confirmed', ended: 'Paid out' }, bySeller: 'Shipping is reported by the seller', proveHint: 'Verify this buyer address to see the waybill number.', proveGo: 'Verify', noStep: 'Waiting for the agent to order', byAgent: 'Progress is reported by the agent',
     follow: 'Track parcel', upd: 'Update progress', updT: 'Update progress', stepL: 'Step', linkL: 'Tracking link (optional)', numL: 'Tracking number (optional)', wL: 'Weight (kg)', noteL: 'Note (optional)', back: 'Take back this step', eLink: 'The link is invalid. Please paste one that starts with http or https.', eNum: 'The number is invalid. Please use letters and digits.', eW: 'The weight is invalid. Please enter kilograms with at most three decimals.', eSave: 'Not saved. Please try again later.',
     photos: 'Please send inspection photos in the order’s case messages in Eravon.', claim: 'Once delivered, please submit delivery in Eravon.', lostS: 'Please refund the orders in this parcel in full in Eravon.', lostB: 'Please ask the seller to refund in full in Eravon. If the delivery time runs out first, the money comes back in full.', saved: 'Progress updated', backOk: 'Step taken back',
     parcelNo: 'No.', orders: 'Orders', parcels: 'Parcels', myT: 'My parcels', sT: 'Parcels', needLogin: 'Sign in to see the progress of your buying orders.',
     ready: 'In the warehouse', readyHintB: 'Tick what should go together and ask the agent to send it.', free: n => `${n} days of free storage left`, freeEnd: 'Free storage has ended', freeLate: 'Goods whose freight stays unpaid after free storage count as delivered.', pickSum: (n, w) => `${n} selected · ${kg(w)}`, ask: n => n > 1 ? 'Pack and send' : 'Send', askS: n => n > 1 ? 'Pack and quote freight' : 'Quote freight', pickNone: 'Nothing selected', asked: 'Request sent', how: ['Sending together', [['Buy', 'Each item is an order of its own; the agent buys it and brings it to the warehouse.'], ['Pack', 'Tick what goes together and ask for it to be sent.'], ['Pay the freight', 'The agent weighs the parcel and quotes the freight at the agreed rate.'], ['Receive', 'After delivery, confirm each order in Eravon; only then are goods and freight released.']]], none: 'No parcels yet', noneSubB: 'Goods bought for sending abroad appear here once they reach the agent’s warehouse.', noneSubS: 'Goods orders appear here once they reach your warehouse.',
     way: 'Being bought', wayS: 'To be stored', inParcel: 'Parcels', pst: { quote: 'Waiting for the freight quote', pay: 'Freight to be paid', send: 'Waiting to be sent' }, pstS: { quote: 'Freight to be quoted', pay: 'Waiting for the buyer to pay', send: 'To be sent' }, toPay: 'View freight quote', quoteF: 'Quote freight', cancel: 'Undo packing', cancelled: 'Packing undone', count: n => `${n} order${n === 1 ? '' : 's'}`, done: 'Closed', dest: c => `To ${c}`, deliverBy: 'Deliver by',
     goPack: 'Pack and send',
-    paid: 'Paid · case open', seeOrder: 'View order', release: 'Released', releaseV: 'after delivery abroad', rateK: 'Freight rate', untilK: 'Rate valid until', storeK: 'Free storage', storeV: n => `${n} days from arrival in the warehouse`, packK: 'Parcel', agreedK: 'By the agreed rate', agreedOk: 'as agreed', agreedOver: d => `${d} USDC above`, agreedOff: 'the rate has expired', freightPaid: 'The freight is paid separately after packing, at the rate above.',
+    seeOrder: 'View order', release: 'Released', releaseV: 'after delivery abroad', rateK: 'Freight rate', untilK: 'Rate valid until', storeK: 'Free storage', storeV: n => `${n} days from arrival in the warehouse`, packK: 'Parcel', agreedK: 'By the agreed rate', agreedOk: 'as agreed', agreedOver: d => `${d} USDC above`, agreedOff: 'the rate has expired', freightPaid: 'The freight is paid separately after packing, at the rate above.',
     ethHint: 'Network fees are paid in ETH.', ethHow: 'How to get some', ethT: 'ETH for network fees', eth: ['Keep a little ETH on the network you pay on, at the same address as your USDC. Current fees are listed on the Fees page.', 'From an exchange: withdraw ETH on the same network to the address shown under Receive in Eravon.', 'With USDC only: use Swap in the Eravon wallet to change some USDC into ETH. On Ethereum and Base, turn on Gas-free when you have no ETH.'], ethFees: 'View fees',
     taking: 'Taking requests', feeL: 'Markup', feePct: 'Share of the listed price', feeMinL: 'At least, per order (optional)', yuan: 'CNY', ruleOpt: 'More on the markup (optional)', eFee: 'The markup is invalid. Please enter 0 to 100 percent.', eMin: 'The least amount is invalid. Please enter yuan with at most two decimals.', eFeeNone: 'No markup given. Please fill in the share or the description.',
     ratesT: 'Freight rates', ratesHint: 'Shown at once, no review. Freight quotes are filled in from here.', addRate: 'Add a rate', rateGap: n => `${n} ${n === 1 ? 'destination has' : 'destinations have'} no rate yet. Buyers there see no freight price and no total to their door.`, rateFill: 'Fill in', daysHint: 'Buyers see the days in transit only when you fill them in.', noDays: 'No days given', editRate: 'Freight rate', toL: 'Destinations', chL: 'Channel', firstL: 'First weight (kg)', firstPL: 'First weight price', stepL2: 'Each further (kg)', stepPL: 'Each further price', volL: 'Volumetric divisor (optional)', volPh: '6000', daysL: 'Days in transit (optional)', daysTo: 'to', eTo: 'No destination chosen. Please choose at least 1.', eRate: 'The rate is incomplete. Please enter weights in kilograms and prices in USDC with at most two decimals.', eVol: 'The volumetric divisor is invalid. Please enter 1000 to 20000.', eDays: 'The days are invalid. Please enter 1 to 120, the smaller first.', eTwice: 'A destination already has a rate for this channel. Please edit that one.', noRates: 'No freight rates yet',
@@ -46,14 +46,14 @@
     sum: v => `商品合计约 ${v} 元`, estGoods: '商品与加价', estMiss: n => `另有 ${n} 件未填单价`, estFreight: '国际运费', estTotal: '到手总价', estNote: '按当前汇率估算，以代购报价为准。关税由你在收货时支付，报价注明含税的除外。', sortDay: '默认', sortLow: '到手价最低', noLink: '无链接', what: '要买什么', whatPh: '黑色双肩包，40 升，能放电脑', addDesc: '添加没有链接的商品', eWhat: '尚未说明要买什么。请写几个字或添加图片。', eWhere: '尚未选择收货地。请选择国家或地区。', oneOrder: '同一件商品不论买几个，都合成一张单，数量写在备注里。', weightRef: '参考：T 恤 0.3，手机 0.5，运动鞋 1.2，小家电 3。', descHint: '代购找到商品后，会附上来源链接报价。', estHint: '填写单价与重量后，显示到手总价。', findSrc: '买家没有链接。请粘贴你找到的商品链接。', about: v => `约 ${v} 元`, aboutU: v => `约 ${v} USDC`, noRate: '未列', over: '超出该代购每单上限',
     declined: '代购未接这次请求', declineBtn: '不接', declineT: '不接这次请求', declinePh: '原因（选填）', declineGo: '不接', declineWhy: ['暂时买不到', '不在接单范围', '无法寄往目的地'], declinedTag: '未接', declinedOk: '已告知买家',
     weighed: w => `入库重量 ${w}`, quotedN: n => n > 1 ? `已报价 ${n} 张` : '已报价', toQuote: '待报价', andMore: n => ` 等 ${n} 件`,
-    step: { packed: '已合箱', quoted: '已报运费', paid: '已付运费', ordered: '已下单', shipped: '已发货', stored: '已入库', checked: '已验货', sent: '已寄出', customs: '清关中', received: '已签收', lost: '已丢失', bought: '已付款', opened: '已开案', handed: '已交付', done: '已确认' }, bySeller: '发货与签收由卖家填写', proveHint: '验证这个买家地址后可查看运单号。', proveGo: '去验证', noStep: '等待代购下单', byAgent: '进度由代购填写',
+    step: { packed: '已合箱', quoted: '已报运费', paid: '已付运费', ordered: '已下单', shipped: '已发货', stored: '已入库', checked: '已验货', sent: '已寄出', customs: '清关中', received: '已签收', lost: '已丢失', bought: '已付款', opened: '已开案', handed: '已交付', done: '已确认', ended: '到期放款' }, bySeller: '发货与签收由卖家填写', proveHint: '验证这个买家地址后可查看运单号。', proveGo: '去验证', noStep: '等待代购下单', byAgent: '进度由代购填写',
     follow: '查物流', upd: '更新进度', updT: '更新进度', stepL: '进度', linkL: '物流查询链接（选填）', numL: '运单号（选填）', wL: '重量（千克）', noteL: '备注（选填）', back: '撤回这一步', eLink: '链接无效。请粘贴以 http 或 https 开头的链接。', eNum: '运单号无效。请填写字母与数字。', eW: '重量无效。请填写以千克计、至多三位小数的数值。', eSave: '保存失败。请稍后重试。',
     photos: '验货照片请在 Eravon 的案内消息中发送。', claim: '签收后，请在 Eravon 中提交交付。', lostS: '请在 Eravon 中对该包裹内的订单全额退款。', lostB: '请卖家在 Eravon 中全额退款。过了交付期限仍未交付的，货款全额退回。', saved: '已更新', backOk: '已撤回',
     parcelNo: '包裹号', orders: '订单', parcels: '包裹', myT: '我的包裹', sT: '包裹', needLogin: '登录后查看代购订单的进度。',
     ready: '已入库', readyHintB: '勾选要一起寄的商品，申请合箱寄出。', free: n => `免费仓储剩 ${n} 天`, freeEnd: '免费仓储已到期', freeLate: '运费单逾免费仓储期未付款的，按入库视为交付。', pickSum: (n, w) => `已选 ${n} 件 · ${kg(w)}`, ask: n => n > 1 ? '申请合箱寄出' : '申请寄出', askS: n => n > 1 ? '合箱并开运费单' : '开运费单', pickNone: '尚未选择', asked: '已发送申请', how: ['合箱寄出流程', [['采购入库', '每件商品一张单，代购买下后送入仓库。'], ['申请合箱', '勾选要一起寄的商品，申请寄出。'], ['付运费', '代购称重，按约定运价开运费单。'], ['签收放款', '收到后在 Eravon 中逐单确认，货款与运费此时才放给代购。']]], none: '暂无包裹', noneSubB: '寄往海外的代购商品到达代购仓库后，显示在此处。', noneSubS: '寄往海外的货款单入库后，显示在此处。',
     way: '采购中', wayS: '待入库', inParcel: '包裹', pst: { quote: '等待代购报运费', pay: '待付运费', send: '等待寄出' }, pstS: { quote: '待开运费单', pay: '等待买家付运费', send: '待寄出' }, toPay: '查看运费单', quoteF: '开运费单', cancel: '取消合箱', cancelled: '已取消', count: n => `${n} 单`, done: '已结案', dest: c => `寄往${c}`, deliverBy: '交付截止',
     goPack: '去合箱',
-    paid: '已付款 · 已开案', seeOrder: '查看订单', release: '放款', releaseV: '海外签收后', rateK: '运价', untilK: '运价有效至', storeK: '免费仓储', storeV: n => `自入库起 ${n} 天`, packK: '合箱', agreedK: '按约定运价', agreedOk: '与约定一致', agreedOver: d => `高出 ${d} USDC`, agreedOff: '约定运价已过期', freightPaid: '国际运费在合箱称重后按上述运价另付。',
+    seeOrder: '查看订单', release: '放款', releaseV: '海外签收后', rateK: '运价', untilK: '运价有效至', storeK: '免费仓储', storeV: n => `自入库起 ${n} 天`, packK: '合箱', agreedK: '按约定运价', agreedOk: '与约定一致', agreedOver: d => `高出 ${d} USDC`, agreedOff: '约定运价已过期', freightPaid: '国际运费在合箱称重后按上述运价另付。',
     ethHint: '链上手续费以 ETH 支付。', ethHow: '如何准备', ethT: '准备 ETH 手续费', eth: ['在付款的网络上留少量 ETH，与 USDC 放在同一地址。当前手续费见「费用」页。', '从交易所提取：网络选择与 USDC 相同的一种，地址填写 Eravon 中「收款」显示的地址。', '只有 USDC：在 Eravon 钱包的「兑换」中把少量 USDC 换成 ETH。在以太坊主网与 Base 上没有 ETH 时，可打开「免 Gas」。'], ethFees: '查看费用',
     taking: '接单中', feeL: '加价', feePct: '标价的百分比', feeMinL: '每单至少（选填）', yuan: '元', ruleOpt: '加价补充说明（选填）', eFee: '加价比例无效。请填写 0 至 100 的数值。', eMin: '最低加价无效。请填写以元计、至多两位小数的金额。', eFeeNone: '尚未填写加价。请填写百分比或补充说明。',
     ratesT: '运费表', ratesHint: '保存后立即显示，无需审核。开运费单时自动带出。', addRate: '添加运价', rateGap: n => `还有 ${n} 个寄送地没填运价，那里的买家看不到运费与到手总价。`, rateFill: '去填写', daysHint: '填了时效，买家才看得到天数。', noDays: '未填时效', editRate: '运价', toL: '目的地', chL: '渠道', firstL: '首重（千克）', firstPL: '首重价格', stepL2: '续重每（千克）', stepPL: '续重价格', volL: '体积重除数（选填）', volPh: '6000', daysL: '时效（天，选填）', daysTo: '至', eTo: '尚未选择目的地。请至少选择 1 个。', eRate: '运价不完整。请以千克填写重量，以 USDC 填写价格，价格至多两位小数。', eVol: '体积重除数无效。请填写 1000 至 20000。', eDays: '时效无效。请填写 1 至 120 天，由小到大。', eTwice: '有目的地在该渠道已有运价。请直接编辑那一条。', noRates: '暂无运价',
@@ -199,8 +199,9 @@
         if (have.length >= 3) { toast(T.shotMax); break; }
         try { have.push(await shrink(f)); } catch (e) { toast(T.shotBad); }
       }
-      pics.set(l.k, have); draw();
+      pics.set(l.k, have); const paint = shotsOf.get(l.k); paint ? paint() : draw();
     }
+    const shotsOf = new Map();
     sendBtn.onclick = () => {
       err.classList.remove('on');
       if (!to) { fail_(T.eWhere); return dest.open(); }
@@ -230,7 +231,6 @@
       });
     };
     function itemBox(l, k) {
-      const shots = pics.get(l.k) || [];
       const file = el('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true, onchange: e => { addPics(l, [...e.target.files]); e.target.value = ''; } });
       const f = (label, input, cls) => el('div', { class: 'f ' + (cls || '') }, el('label', { for: input.id }, label), input);
       return el('div', { class: 'reqitem', 'data-k': l.k, onpaste: e => { const im = [...((e.clipboardData || {}).files || [])].filter(x => x.type.startsWith('image/')); if (im.length) { e.preventDefault(); addPics(l, im); } } },
@@ -240,9 +240,10 @@
           f(l.link ? T.spec : T.what, el('input', { class: 'inp', id: 'rq-spec-' + k, maxlength: 200, placeholder: l.link ? T.specPh : T.whatPh, value: l.spec || '', oninput: e => { l.spec = e.target.value; save(); } }), 'wide'),
           f(T.qty, el('input', { class: 'inp', id: 'rq-qty-' + k, inputmode: 'numeric', maxlength: 3, value: l.qty == null ? '1' : l.qty, oninput: e => { l.qty = e.target.value.trim(); save(); drawPick(); } })),
           f(T.price, el('input', { class: 'inp', id: 'rq-price-' + k, inputmode: 'decimal', placeholder: '1899', value: l.price || '', oninput: e => { l.price = e.target.value.trim().replace(/[,，\s]/g, ''); save(); drawPick(); } }))),
-        el('div', { class: 'bshots' }, shots.map((p, x) => el('span', { class: 'shotw' }, el('button', { type: 'button', class: 'bshot', 'aria-label': T.shotAlt, onclick: () => look(p.url) }, el('img', { src: p.url, alt: T.shotAlt })), el('button', { type: 'button', class: 'rm', 'aria-label': S.remove, html: ICON.x, onclick: () => { shots.splice(x, 1); draw(); } }))),
-          shots.length < 3 ? el('label', { class: 'linkbtn addshot' }, file, icon('plus', 13), T.shot) : null));
+        drawn(l, () => { const shots = pics.get(l.k) || []; return [shots.map((p, x) => el('span', { class: 'shotw' }, el('button', { type: 'button', class: 'bshot', 'aria-label': T.shotAlt, onclick: () => look(p.url) }, el('img', { src: p.url, alt: T.shotAlt })), el('button', { type: 'button', class: 'rm', 'aria-label': S.remove, html: ICON.x, onclick: () => { shots.splice(x, 1); shotsOf.get(l.k)(); } }))),
+          shots.length < 3 ? el('label', { class: 'linkbtn addshot' }, file, icon('plus', 13), T.shot) : null]; }));
     }
+    function drawn(l, make) { const host = el('div', { class: 'bshots' }), paint = () => host.replaceChildren(...make().flat().filter(Boolean)); shotsOf.set(l.k, paint); paint(); return host; }
     const addItem = l => { keep(Object.assign({ country: to }, req, { links: ((req && req.links) || []).concat(tag(l)) })); draw(); };
     const describe = () => { addItem({ spec: '' }); const k = req.links.length - 1; const i = $('#rq-spec-' + k); if (i) i.focus(); };
     function draw() {
@@ -328,12 +329,14 @@
   }
   const lastStep = steps => steps.length ? steps[steps.length - 1] : null;
   /* 进度：一步一个图标，走过的连成实线，此刻这一步实心；图标下是名称与日期。下面一栏是最近一步的备注，右边是运单号与查物流 */
-  const SIGN = { ordered: 'bag', shipped: 'truck', stored: 'depot', checked: 'inspect', packed: 'box', quoted: 'orders', paid: 'coin', sent: 'plane', customs: 'pass', received: 'homeok', lost: 'x', bought: 'coin', opened: 'shield', handed: 'chat', done: 'check' };
-  function drawTrack(all, steps, idle, by) {
+  const SIGN = { ordered: 'bag', shipped: 'truck', stored: 'depot', checked: 'inspect', packed: 'box', quoted: 'orders', paid: 'coin', sent: 'plane', customs: 'pass', received: 'homeok', lost: 'x', bought: 'coin', opened: 'shield', handed: 'chat', done: 'check', ended: 'check' };
+  /* 走过的只画报过的：跳过没报的几步不画。结了案的，没走到的也不画 */
+  function drawTrack(all, steps, idle, by, over) {
     const at = new Map(steps.map(s => [s.step, s])), last = lastStep(steps), lost = !!last && last.step === 'lost';
     if (lost) all = all.filter(s => s !== 'done').map(s => s === 'received' ? 'lost' : s);
+    const far = last ? all.indexOf(last.step) : -1; all = all.filter((s, i) => at.has(s) || i > far && !over); if (over && all.length < 2) return null;
     const li = last ? all.indexOf(last.step) : -1, from = [...steps].reverse().find(s => s.link || s.number);
-    const said = last ? [lost ? (ZONE === 'seller' ? T.lostS : T.lostB) : null, last.weight ? T.weighed(kg(last.weight)) : null, last.note].filter(Boolean).join(S.sep) : '';
+    const said = last ? [lost && !over ? (ZONE === 'seller' ? T.lostS : T.lostB) : null, last.weight ? T.weighed(kg(last.weight)) : null, last.note].filter(Boolean).join(S.sep) : '';
     return el('div', { class: 'btrack', role: 'group', 'aria-label': last ? T.step[last.step] : idle, title: by || T.byAgent },
       el('ol', {}, all.map((s, i) => el('li', { class: i < li ? 'on' : i === li ? 'on cur' + (lost ? ' bad' : '') : '' }, el('i', { 'aria-hidden': 'true', html: ICON[SIGN[s]] }), el('b', {}, T.step[s]), el('small', { title: at.has(s) && at.get(s).at ? fmtTime(at.get(s).at) : null }, at.has(s) && at.get(s).at ? fmtTime(at.get(s).at).slice(5, 10) : '')))),
       (!last && idle) || said || from ? el('div', { class: 'tnow' }, el('span', { class: 'said' }, last ? said || (last.at ? fmtTime(last.at) : '') : idle),
@@ -342,14 +345,17 @@
   }
   /* 一个包裹走过的：合箱、报运费、付运费，再接运费订单的三步 */
   const PARCEL = ['packed', 'quoted', 'paid', 'sent', 'customs', 'received'];
-  function parcelTrack(p, d) {
+  function parcelTrack(p, d, over) {
     const f = freightOf(d, p.number), q = p.quotes.length ? p.quotes[p.quotes.length - 1].postedAt : null;
-    return drawTrack(PARCEL, [{ step: 'packed', at: p.at }, q ? { step: 'quoted', at: q } : null, f ? { step: 'paid', at: f.openedAt } : null].filter(Boolean).concat(f ? declared(f) : []));
+    return drawTrack(PARCEL, [{ step: 'packed', at: p.at }, q ? { step: 'quoted', at: q } : null, f ? { step: 'paid', at: f.openedAt } : null].filter(Boolean).concat(f ? declared(f) : []), '', '', over || !!f && f.status === 'closed');
   }
+  /* 货已经在路上或到了 */
+  const onWay = steps => (steps || []).some(s => ['shipped', 'sent', 'customs', 'received', 'lost'].includes(s.step));
   function track(o, d) {
     const p = o.kind === 'freight' && d.parcels.find(x => x.number === o.ship.parcel);
-    if (p) return parcelTrack(p, d);
-    const l = stepsOf(o, d); return o.status === 'closed' && !l.length ? null : drawTrack(KIND[o.kind], l, T.noStep);
+    /* 已全额退款的运费单不借包裹后来的进度 */
+    if (p && o.outcome !== 'refunded') return parcelTrack(p, d, o.status === 'closed');
+    const l = p ? declared(o) : stepsOf(o, d); return o.status === 'closed' && !l.length ? null : drawTrack(KIND[o.kind], l, T.noStep, '', o.status === 'closed');
   }
   /* 自有商品的进度：付款、开案、交付与确认从链上读，发货与签收由卖家填。
      more 是登录后读到的整份（带运单号）；没有时只有各步的日期 */
@@ -363,8 +369,10 @@
     else { said.forEach(s => steps.push(s)); if (!said.length && at('delivered')) steps.push({ step: 'shipped', at: at('delivered') }); }
     /* 退款、裁决等结束的单，没有发货记录就不画进度：上面的状态已经写明结果 */
     if (o.status === 'closed' && o.outcome !== 'released' && !said.length) return null;
-    if (o.status === 'closed' && o.outcome === 'released') steps.push({ step: 'done', at: at('confirmed') || at('closed') });
-    return drawTrack(digital ? ['bought', 'opened', 'handed', 'done'] : ['bought', 'opened', 'shipped', 'received', 'done'], steps, '', T.bySeller);
+    /* 末格照怎么结的写：买家确认的是「已确认」，到期没人动、由卖家收款的是「到期放款」 */
+    const last = o.status === 'closed' && !at('confirmed') ? 'ended' : 'done';
+    if (o.status === 'closed' && o.outcome === 'released') steps.push({ step: last, at: at('confirmed') || at('closed') });
+    return drawTrack(digital ? ['bought', 'opened', 'handed', last] : ['bought', 'opened', 'shipped', 'received', last], steps, '', T.bySeller, o.status === 'closed');
   }
   /* 代购更新一步：选进度，填物流链接、运单号、重量或备注。报过的一步再存一次是改它；撤回在左下角 */
   function openUpdate(o, d, done) {
@@ -567,6 +575,6 @@
     return el('label', { class: 'switch sm' }, inp, el('span', { class: 'knob', 'aria-hidden': 'true' }), on ? T.taking : T.paused);
   }
 
-  A.bu = { T, startQuote, ownTrack, shipsOwn, kg, yuan, cents, usdc, cost, MONEY, feeText, feeOf, markup, ratesFor, rateLine, bansFor, banLink, banAll, prof, serviceView, ethNote, shotThumb, reqLinks, reqItems, itemWords, itemTitle, openDecline, buying, keyOf, freightOf, stepsOf, lastStep, track, openUpdate, tabs, quoteFreight, termsForm, pauseSwitch };
+  A.bu = { T, startQuote, ownTrack, shipsOwn, kg, yuan, cents, usdc, cost, MONEY, feeText, feeOf, markup, ratesFor, rateLine, bansFor, banLink, banAll, prof, serviceView, ethNote, shotThumb, reqLinks, reqItems, itemWords, itemTitle, openDecline, buying, keyOf, freightOf, stepsOf, lastStep, onWay, track, openUpdate, tabs, quoteFreight, termsForm, pauseSwitch };
   A.pages = Object.assign(A.pages || {}, { request: pageRequest, parcels: pageParcels });
 })();

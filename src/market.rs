@@ -961,9 +961,22 @@ async fn orders(State(app): State<Arc<App>>, headers: HeaderMap, RawQuery(q): Ra
         .collect();
     mine.sort_by(|a, b| (b.events[0].time, b.chain, &b.instance).cmp(&(a.events[0].time, a.chain, &a.instance)));
     let keys: Vec<(u64, String)> = mine.iter().map(|o| (o.chain, o.instance.clone())).collect();
-    let (views, reviewed, steps, asked) = app
+    // The shop as both sides name it, for an order whose shop has nothing in the catalog now.
+    let named: HashMap<String, String> = mine
+        .iter()
+        .filter_map(|o| Some((o.seller.clone(), now_.named_by(&o.seller)?.to_string())))
+        .collect();
+    let (views, reviewed, steps, asked, shops) = app
         .store
         .read(move |c| {
+            let mut shops: HashMap<String, Value> = HashMap::new();
+            for (seller, account) in named {
+                if crate::accounts::bound(c, &account, &seller)? {
+                    if let Some(a) = crate::accounts::load(c, &account)? {
+                        shops.insert(seller, json!({"address": a.address, "nickname": a.nickname, "avatar": a.avatar_url()}));
+                    }
+                }
+            }
             let steps = crate::parcels::dates(c, &keys)?;
             let mut st = c.prepare("SELECT deliver_by, confirm_by FROM order_views WHERE chain = ? AND address = ?")?;
             let mut views = HashMap::new();
@@ -975,7 +988,7 @@ async fn orders(State(app): State<Arc<App>>, headers: HeaderMap, RawQuery(q): Ra
                     views.insert((chain, a), v);
                 }
             }
-            Ok::<_, ApiError>((views, derive::reviewed_orders(c)?, steps, crate::originals::digest_asked(c)?))
+            Ok::<_, ApiError>((views, derive::reviewed_orders(c)?, steps, crate::originals::digest_asked(c)?, shops))
         })
         .await?;
     let now = crate::db::now();
@@ -994,6 +1007,8 @@ async fn orders(State(app): State<Arc<App>>, headers: HeaderMap, RawQuery(q): Ra
             v["settling"] = json!(live.as_ref().is_some_and(|l| l.settling.contains(&key)));
             v["steps"] = json!(steps.get(&key).cloned().unwrap_or_default());
             v["digestAsked"] = json!(asked.contains(&key));
+            // Who a private order was bought from is for its two parties.
+            v["shop"] = shops.get(&o.seller).filter(|_| !o.hidden).cloned().unwrap_or(Value::Null);
             v["asks"] = json!(crate::returns::offered(
                 crate::parcels::kind_in(now_, o),
                 o.status,
@@ -1299,6 +1314,7 @@ async fn quotes(State(app): State<Arc<App>>, who: Visitor, headers: HeaderMap, R
         };
         j["parcelOrders"] = json!(v.ship["parcel"].as_str().and_then(|p| inside.get(p)).map(Vec::len));
         j["order"] = json!(taken.map(|o| o.instance.clone()));
+        j["state"] = json!(taken.map(|o| o.state_json()));
         j["paid"] = json!(waits);
         // Payable while it is on sale, well formed and its seller is served.
         j["payLink"] = if taken.is_none() && !waits && !cut && v.claims.is_none() && v.on_sale && v.result != "invalid" && v.result != "reject" && !v.stopped {

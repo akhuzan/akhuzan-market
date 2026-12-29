@@ -684,8 +684,8 @@ async fn requests(State(app): State<Arc<App>>, Actor(auth): Actor) -> ApiResult<
 async fn list(State(app): State<Arc<App>>, Actor(auth): Actor) -> ApiResult<Json<Value>> {
     let me = auth.address;
     // When each request was last answered with a quote, by its number and the account quoting.
-    // With the key that quoted, and whether its case has opened.
-    type Quoted = Vec<(i64, String, bool)>;
+    // With the key that quoted, and how its order stands, once its case has opened.
+    type Quoted = Vec<(i64, String, Option<Value>)>;
     let mut answered: std::collections::HashMap<(String, String), Quoted> = std::collections::HashMap::new();
     let (live, snap) = (app.market.live(), app.market.snapshot());
     if let Some(s) = live.as_ref().map(|l| &l.snap).or(snap.as_deref()) {
@@ -694,7 +694,8 @@ async fn list(State(app): State<Arc<App>>, Actor(auth): Actor) -> ApiResult<Json
                 let taken = s
                     .orders
                     .iter()
-                    .any(|o| o.chain == v.chain && o.terms_hash == v.terms_hash && o.outcome != Some("refunded"));
+                    .find(|o| o.chain == v.chain && o.terms_hash == v.terms_hash && o.outcome != Some("refunded"))
+                    .map(|o| o.state_json());
                 answered.entry((n.clone(), a.clone())).or_default().push((v.time, v.seller.clone(), taken));
             }
         }
@@ -732,7 +733,7 @@ async fn list(State(app): State<Arc<App>>, Actor(auth): Actor) -> ApiResult<Json
                     r.get::<_, i64>(11)?,
                 ))
             })?;
-            let mut quoted_at: std::collections::HashMap<i64, (i64, bool)> = std::collections::HashMap::new();
+            let mut quoted_at: std::collections::HashMap<i64, (i64, Option<Value>)> = std::collections::HashMap::new();
             for r in c
                 .prepare("SELECT number, conversation, agent FROM requests WHERE buyer = ?1 OR agent = ?1")?
                 .query_map([&me], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, String>(2)?)))?
@@ -740,16 +741,18 @@ async fn list(State(app): State<Arc<App>>, Actor(auth): Actor) -> ApiResult<Json
                 let (number, conv, agent) = r?;
                 for (at, key, taken) in answered.get(&(number, agent.clone())).into_iter().flatten() {
                     // A key the agent has unlinked quotes no more (`market::quotes`).
-                    if *taken || *key == agent || crate::accounts::bound(c, &agent, key)? {
+                    if taken.is_some() || *key == agent || crate::accounts::bound(c, &agent, key)? {
                         let slot = quoted_at.entry(conv).or_default();
-                        *slot = (*slot).max((*at, *taken));
+                        if *at > slot.0 || (*at == slot.0 && slot.1.is_none()) {
+                            *slot = (*at, taken.clone());
+                        }
                     }
                 }
             }
             let mut out = Vec::new();
             for row in rows {
                 let (conv, last_at, title, image, last, unread) = row?;
-                let quoted = quoted_at.get(&conv.id).copied().filter(|q| q.0 >= last_at);
+                let quoted = quoted_at.get(&conv.id).filter(|q| q.0 >= last_at);
                 let last_at = quoted.map(|q| q.0).unwrap_or(last_at);
                 let mut declined = false;
                 // Whose turn it is: the other side spoke last.
@@ -774,7 +777,8 @@ async fn list(State(app): State<Arc<App>>, Actor(auth): Actor) -> ApiResult<Json
                     "support": conv.support(),
                     "declined": declined && quoted.is_none(),
                     "quoted": quoted.is_some(),
-                    "paid": quoted.is_some_and(|q| q.1),
+                    "paid": quoted.is_some_and(|q| q.1.is_some()),
+                    "state": quoted.and_then(|q| q.1.clone()),
                     "itemTitle": title,
                     "itemImage": image.map(|s| App::img_url(&format!("{s}-480.webp"))),
                     "peer": peer_json(c, conv.peer(&me), conv.role(&me) == "seller")?,

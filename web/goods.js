@@ -79,7 +79,7 @@
       const o = pop.getBoundingClientRect(), x = Math.max(12, Math.min(r.left, innerWidth - w - 12)), y = up ? r.top - 6 - o.height : r.bottom + 6;
       pop.style.left = x - o.left + 'px'; pop.style.top = y - o.top + 'px';
     }
-    btn.addEventListener('click', () => { if (!pop.hidden) return close(); pop.hidden = false; btn.setAttribute('aria-expanded', 'true'); q.value = ''; draw(); place(); const sb = btn.closest('.sbody'); if (sb) sb.addEventListener('scroll', close, { once: true, passive: true }); q.focus({ preventScroll: true }); });
+    btn.addEventListener('click', () => { if (!pop.hidden) return close(); pop.hidden = false; btn.setAttribute('aria-expanded', 'true'); q.value = ''; draw(); place(); if (!btn.closest('.sheet')) pop.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); const sb = btn.closest('.sbody'); if (sb) sb.addEventListener('scroll', close, { once: true, passive: true }); q.focus({ preventScroll: true }); });
     addEventListener('resize', () => { if (!pop.hidden && pop.isConnected) place(); });
     pop.addEventListener('keydown', e => {
       const l = $$('.pickrow', list), k = l.indexOf(document.activeElement);
