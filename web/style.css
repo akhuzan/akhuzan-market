@@ -2366,7 +2366,6 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 .aicard>.faint{flex:none;font-size:13px}
 .aicard>.ic{flex:none;color:var(--ink3)}
 .aicard .aiic .ic svg{width:22px;height:22px}
-@media (max-width:560px){.seg.ais{display:flex}.seg.ais button{flex:1 1 auto;justify-content:center;padding:0 6px;font-size:13px}}
 .aiway{margin-top:18px}
 .aisteps .gstep{padding:12px 0;border-top:0}
 .aisteps .gstep .num{width:26px;height:26px;font-size:13px}
@@ -2376,7 +2375,7 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 .evp{margin:0 0 6px;color:var(--ink2);font-size:14.5px}
 #ai-eravon>.hint{margin-top:8px}
 #ai-tokens .note{margin:10px 2px 0;font-size:12.5px;line-height:1.6;color:var(--ink3)}
-@media (max-width:640px){#connectai .seg{display:flex;flex-wrap:wrap;border-radius:var(--r-m)}#connectai .seg button{flex:1 1 auto;justify-content:center}}
+@media (max-width:640px){#connectai .seg{display:grid;grid-template-columns:repeat(3,1fr);border-radius:20px}#connectai .seg button{justify-content:center;padding:0 6px}}
 .askai{max-width:560px;margin:34px auto 0;display:flex;flex-direction:column;gap:20px}
 .askai h1{font-weight:600;font-size:23px;line-height:1.35;margin:0;text-wrap:balance}
 .gkinds.one{grid-template-columns:1fr}

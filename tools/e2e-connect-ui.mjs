@@ -37,8 +37,8 @@ try {
   step('接入页');
   await A.go('/connect-ai.html', `!!document.querySelector('#ai-none')`);
   ok((await A.text('#ai-addr')) === SITE + '/mcp', '接入地址是本站的 /mcp');
-  ok((await A.ev(`[...document.querySelectorAll('.seg [role=tab]')].map(b => b.textContent).join()`)) === 'ChatGPT,Grok Bot,Gemini,Claude,其他', '次序：ChatGPT、Grok Bot、Gemini、Claude、其他'); await A.shot('c1-set'); await A.shot('c1-set', 375, 800);
-  for (const [k, w] of [['chatgpt', 'Add custom MCP server'], ['grok', 'Remote HTTPS'], ['gemini', 'Add a custom app'], ['claude', '自定义连接器'], ['other', 'Authorization: Bearer']]) { await A.click(`.seg [data-k=${k}]`); await A.has('.aiway', w); if (k === 'grok' || k === 'gemini') { await A.shot('c1-' + k); await A.shot('c1-' + k, 375, 800); } }
+  ok((await A.ev(`[...document.querySelectorAll('.seg [role=tab]')].map(b => b.textContent).join()`)) === 'ChatGPT,Grok Bot,Gemini,Claude,Antigravity,其他', '次序：ChatGPT、Grok Bot、Gemini、Claude、Antigravity、其他'); await A.shot('c1-set'); await A.shot('c1-set', 375, 800);
+  for (const [k, w] of [['chatgpt', 'Add custom MCP server'], ['grok', 'Remote HTTPS'], ['gemini', 'Add a custom app'], ['claude', '自定义连接器'], ['antigravity', '授权码'], ['other', 'Authorization: Bearer']]) { await A.click(`.seg [data-k=${k}]`); await A.has('.aiway', w); if (['grok', 'gemini', 'antigravity'].includes(k)) { await A.shot('c1-' + k); await A.shot('c1-' + k, 375, 800); } }
   await A.shot('c2-other', 375, 800); await A.has('#ai-eravon', '经桌面 App 操作');
 
   step('同意书：没登录先登录，没选不能同意');
