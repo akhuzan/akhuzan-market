@@ -308,7 +308,7 @@
   function buying(onData) {
     let data = null;
     const role = ZONE === 'seller' ? 'seller' : 'buyer';
-    const take = d => { data = { now: d.now, orders: d.orders.filter(o => o.role === role), parcels: d.parcels.filter(p => p.role === role) }; onData(data); };
+    const take = d => { data = { now: d.now, orders: d.orders.filter(o => o.role === role && !o.unopened), parcels: d.parcels.filter(p => p.role === role) }; onData(data); };
     const w = A.watch(() => A.session.token ? '/buying' : null, take, 4000, true);
     return { now: () => w.now(true), get data() { return data; }, stop: w.stop };
   }

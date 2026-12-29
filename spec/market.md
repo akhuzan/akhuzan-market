@@ -587,7 +587,7 @@ AI 用 §5.3.2 的模型、规则与当天的总次数，每个聊天一天至�
 
 **放款与逾期。** 货款单与运费单都在海外签收后由代购提交交付，买家确认后放款。运价与免费仓储天数写进货款单的条款；代购已按写明的运价开出运费单，买家逾免费仓储期仍未付款的，按入库视为交付。这一条由上架页写进货款单的退款档位与交付说明，由判官据此裁决；本站的程序不替任何一方提交交付。
 
-**读。** `GET /api/buying`（代理令牌可用，带 `ETag`）交回 `{now, orders:[…], parcels:[…]}`：账号的代购请求下的全部订单，两边的都在；目录商品的订单，买家地址证明过归这个账号的、卖家钥与它互认的，也在（没有 `conversation`、`ref`、`peer`、`request`）。`role` 是 `buyer` 或 `seller`。订单带 `/api/orders` 的主要各项，另有 `kind`（`own` 店铺自己的商品、`digital` 数字商品、`home`、`all`、`goods`、`freight`）、`conversation`、`ref`（所答复的请求）、`peer`、`steps:[{step, at, link, number, note, weight}]`、`storedUntil`（免费仓储到何时）、`deliveredAt`（卖家在链上声明交付的时间，没有为 `null`；代购没填进度时，页面据它把进度画到至少已发货一步）、`parcel`（所在包裹）与 `request`（那次请求的内容）。包裹是 `{number, ref, conversation, role, peer, country, byBuyer, at, orders:[{chain, order}], quotes:[{chain, termsHash, postedAt, onSale, weight}]}`。
+**读。** `GET /api/buying`（代理令牌可用，带 `ETag`）交回 `{now, orders:[…], parcels:[…]}`：账号的代购请求下的全部订单，两边的都在；目录商品的订单，买家地址证明过归这个账号的、卖家钥与它互认的，也在（没有 `conversation`、`ref`、`peer`、`request`）。`role` 是 `buyer` 或 `seller`。订单带 `/api/orders` 的主要各项，另有 `kind`（`own` 店铺自己的商品、`digital` 数字商品、`home`、`all`、`goods`、`freight`）、`conversation`、`ref`（所答复的请求）、`peer`、`steps:[{step, at, link, number, note, weight}]`、`storedUntil`（免费仓储到何时）、`deliveredAt`（卖家在链上声明交付的时间，没有为 `null`；代购没填进度时，页面据它把进度画到至少已发货一步）、`parcel`（所在包裹）与 `request`（那次请求的内容）。包裹是 `{number, ref, conversation, role, peer, country, byBuyer, at, orders:[{chain, order}], quotes:[{chain, termsHash, postedAt, onSale, weight}]}`。没开案就了结的单也列给买家，带 `unopened:{paid}`，`openedAt` 为 `null`；各单的 `closedAt` 是结案的时刻。
 
 ### 5.14 退货与部分退款
 

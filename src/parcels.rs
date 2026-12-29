@@ -555,7 +555,9 @@ async fn buying(State(app): State<Arc<App>>, Actor(auth): Actor, headers: Header
             .collect();
         let mut out = Vec::new();
         let mut own = 0;
-        for o in s.orders.iter().rev() {
+        // An order that ended before its case opened is listed for its buyer, as on the orders page.
+        let ended = s.unopened.iter().map(|(o, paid)| (o, Some(*paid)));
+        for (o, unopened) in s.orders.iter().rev().map(|o| (o, None)).chain(ended) {
             let key = (o.chain, o.terms_hash.as_str());
             let (v, a, mine) = match (by.get(&key), catalog.get(&key)) {
                 (Some((v, a)), _) => (*v, Some((*a).clone()), a.buyer == me),
@@ -570,11 +572,18 @@ async fn buying(State(app): State<Arc<App>>, Actor(auth): Actor, headers: Header
                 }
                 _ => continue,
             };
+            if unopened.is_some() && !mine {
+                continue;
+            }
             let Value::Object(mut m) = o.full_json(None, None, false) else { continue };
             for k in ["reviewed", "events", "ruling", "nextStage", "stage", "stages", "caseId"] {
                 m.remove(k);
             }
-            m.insert("openedAt".into(), json!(o.events.first().map(|e| iso(e.time))));
+            m.insert("openedAt".into(), json!(o.events.first().filter(|_| unopened.is_none()).map(|e| iso(e.time))));
+            m.insert("closedAt".into(), json!(o.closed_at.map(iso)));
+            if let Some(paid) = unopened {
+                m.insert("unopened".into(), json!({"paid": paid}));
+            }
             let delivered = o.events.iter().find(|e| e.k == "delivered");
             let disputed = crate::returns::disputed_at(o);
             m.insert("disputedAt".into(), json!(disputed.map(iso)));
@@ -593,7 +602,8 @@ async fn buying(State(app): State<Arc<App>>, Actor(auth): Actor, headers: Header
         }
         Ok((out, freight))
     })?;
-    orders.sort_by(|a, b| (b.4["openedAt"].as_str(), &b.3).cmp(&(a.4["openedAt"].as_str(), &a.3)));
+    let begun = |m: &Map<String, Value>| m["openedAt"].as_str().or(m["closedAt"].as_str()).map(str::to_string);
+    orders.sort_by(|a, b| (begun(&b.4), &b.3).cmp(&(begun(&a.4), &a.3)));
     let a = app.clone();
     let (orders, parcels) = app
         .store

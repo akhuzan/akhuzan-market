@@ -1762,6 +1762,28 @@ async fn orders_that_ended_unopened() {
     assert_eq!(srv.get(&format!("/api/orders?order={back}")).await.1["orders"][0]["order"], back);
     assert_eq!(srv.get(&format!("/api/orders?seller={seller}")).await.1["orders"], json!([]));
     let c = rusqlite::Connection::open(srv.data().join("akhuzan-market.db")).unwrap();
+    c.busy_timeout(Duration::from_secs(10)).unwrap();
+    // The buyer's own list, the one an AI reads, has the same three; the shop's has none.
+    let (who, bought) = srv.sign_in(142).await;
+    c.execute("INSERT INTO proven_addresses (address, account, at) VALUES (?, ?, 1)", [BUYER, &who])
+        .unwrap();
+    c.execute(
+        "INSERT OR IGNORE INTO account_sellers (account, seller, created_at) VALUES (?, ?, 1)",
+        [&shop, &seller],
+    )
+    .unwrap();
+    let l = srv.get_as("/api/buying", &bought).await.1["orders"].as_array().unwrap().clone();
+    assert_eq!(l.len(), 3, "{l:?}");
+    for (o, paid) in [(&back, true), (&never, false), (&late, true)] {
+        let o = l.iter().find(|x| x["order"] == o.as_str()).unwrap();
+        assert_eq!(
+            (&o["unopened"], &o["openedAt"], &o["role"]),
+            (&json!({"paid": paid}), &Value::Null, &json!("buyer")),
+            "{o}"
+        );
+        assert!(o["outcome"] == "refunded" && o["closedAt"].is_string() && o["title"] == "花瓶", "{o}");
+    }
+    assert_eq!(srv.get_as("/api/buying", &token).await.1["orders"], json!([]));
     let states: Vec<(String, i64)> = c
         .prepare("SELECT instance, state FROM unopened ORDER BY block, log_index")
         .unwrap()
@@ -5329,6 +5351,11 @@ async fn variants_and_freight() {
     set_latest(&a, 116);
     wait("the tier taken down", || async {
         srv.item(&id).is_some_and(|i| ids(&i) == ["1-1", "1-2", "2-2"])
+    })
+    .await;
+    // The item's own file, which get_item reads, is written after the catalog.
+    wait("the item's own file", || async {
+        std::fs::read_to_string(srv.data().join(format!("public/items/{id}.json"))).is_ok_and(|f| f.contains("\"optionOpened\": 2"))
     })
     .await;
     let blue_left = part(&srv.item(&id).unwrap(), "2-2");

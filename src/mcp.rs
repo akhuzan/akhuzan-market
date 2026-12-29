@@ -461,7 +461,7 @@ fn own_tools() -> Value {
         },
         {
             "name": "list_buying",
-            "description": "Needs --token-file. Every order under a quote of the account's buying requests, as buyer and as agent: status, deadlines, the steps the agent has reported (with tracking links), the day free storage ends (storedUntil), and the parcels goods orders are packed into with their freight quotes.",
+            "description": "Needs --token-file. Every order the account is a side of: bought or sold under a quote of a buying request, bought from a shop with an address the account signs in with, sold by its own shop. Those that ended before a case opened are here too, with `unopened` (paid true: the price came back to the buyer). Status, deadlines, the steps the agent has reported (with tracking links), the day free storage ends (storedUntil), and the parcels goods orders are packed into with their freight quotes.",
             "inputSchema": {"type": "object", "additionalProperties": false, "properties": {}}
         },
         {
