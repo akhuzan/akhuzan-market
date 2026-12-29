@@ -7336,6 +7336,12 @@ async fn an_ai_runs_a_shop_by_address() {
     );
     let v = ai.call("selling_guide", json!({"topic": "eravon"})).await;
     assert!(v["guide"].as_str().unwrap().contains(&srv.base), "{v}");
+    // The guide sends the AI to market_info for what Eravon asks of it: there it is.
+    let v = ai.call("market_info", json!({})).await;
+    assert!(
+        v["chains"][0]["id"].is_u64() && v["chains"][0]["usdc"].as_str().is_some_and(|a| a.starts_with("0x")),
+        "{v}"
+    );
 
     // The list of connections, and the end of one.
     let (_, l) = srv.get_as("/api/me/connections", &session).await;
