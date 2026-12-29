@@ -2617,7 +2617,7 @@
       syncFrom(); $('#f-cd').value = big(w.confirmWindow); $('#f-dd').value = Math.max(1, Math.round(w.deliveryWindow / GD.UNIT[$('#f-ddu').dataset.u || 'd']));
       /* 还剩几件，与买家看到的同一个算法：卖家另设的库存比上架时的限单数新，就用卖家设的。剩 0 就写 0 */
       const left = (ps, opt) => {
-        const own = opt != null && w.options.length > 0, opened = own ? ps.reduce((a, p) => a + p.opened, 0) : w.opened, caps = ps.filter(p => p.limit != null).map(p => Math.max(0, p.limit - opened));
+        const own = opt != null && w.options.length > 0, opened = own ? Math.max(0, ...ps.map(p => p.optionOpened || 0)) : w.opened, caps = ps.filter(p => p.limit != null).map(p => Math.max(0, p.limit - opened));
         const n = A.leftOfSet(A.STOCK[own ? w.id + '#' + opt : w.id], opened, caps.length ? Math.min(...caps) : null, ps.map(p => p.postedAt).sort().pop()); return n == null ? '' : String(n);
       };
       if (w.phases.length) {

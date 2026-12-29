@@ -248,6 +248,7 @@ pub fn content(snap: &Snapshot, id: &str) -> Option<Value> {
             json!({
                 "id": p.id, "option": p.option(), "picks": p.picks, "tier": p.tier, "price": price(r), "freight": freight(r), "pic": p.pic,
                 "limit": limit(r), "postedAt": posted(r), "opened": opened(&|x| part_of(x).is_some_and(|q| q.id == p.id && q.same_item(&p))),
+                "optionOpened": opened(&|x| part_of(x).is_some_and(|q| q.same_variant(&p))),
             })
         }).collect::<Vec<_>>(),
         "phases": if l.stages() > 1 {

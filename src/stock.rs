@@ -71,6 +71,11 @@ pub fn counted(s: &Value, opened: u64, limit: Option<u64>, posted: Option<&str>)
         .or(limit)
 }
 
+/// Orders opened for a variant, given its parts: each of them carries the whole count.
+pub fn opened_of(parts: &[&Value]) -> u64 {
+    parts.iter().filter_map(|p| p["optionOpened"].as_u64()).max().unwrap_or(0)
+}
+
 /// Pieces left of a catalog item, or of one variant of it, by the seller's number or by the order
 /// limit; None: no count is kept (spec §5.8). The one rule for it here; the pages' is `optionLeft`
 /// and `stockLeft` in base.js, the same. Freight tiers of a variant share its pieces, so what has
@@ -90,7 +95,7 @@ pub fn left_of(it: &Value, option: Option<&str>, stock: &Value) -> Option<u64> {
     let named = it["options"].as_array().is_some_and(|o| !o.is_empty());
     let one = |o: &str| {
         let of: Vec<&Value> = parts.iter().filter(|p| p["option"] == o).collect();
-        let sold: u64 = of.iter().filter_map(|p| p["opened"].as_u64()).sum();
+        let sold = opened_of(&of);
         let limit = of.iter().filter_map(|p| p["limit"]["max"].as_u64()).map(|m| m.saturating_sub(sold)).min();
         let posted = of
             .iter()
@@ -145,7 +150,7 @@ async fn set(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): Jso
             if of.is_empty() {
                 return Err(ApiError::not_found("no such variant of the item"));
             }
-            (format!("{}#{o}", req.item), of.iter().filter_map(|p| p["opened"].as_u64()).sum())
+            (format!("{}#{o}", req.item), opened_of(&of))
         }
     };
     let (account, item, now) = (auth.address.clone(), key, db::now());
@@ -185,20 +190,23 @@ mod tests {
     /// Freight tiers of one thing share its pieces: a limit on each tier is a limit on them together.
     #[test]
     fn freight_tiers_share_the_pieces() {
-        let tier = |id: &str, opened: u64| json!({"id": id, "option": "0", "opened": opened, "soldOut": false, "limit": {"max": 5, "opened": opened, "left": 5 - opened}, "listings": [{"postedAt": "2026-01-02T00:00:00Z"}]});
-        let of =
-            |a: u64, b: u64| json!({"id": "a", "opened": a + b, "soldOut": false, "options": [], "limit": null, "parts": [tier("0-1", a), tier("0-2", b)]});
+        let tier = |id: &str, opened: u64, all: u64| json!({"id": id, "option": "0", "opened": opened, "optionOpened": all, "soldOut": false, "limit": {"max": 5, "opened": opened, "left": 5 - opened}, "listings": [{"postedAt": "2026-01-02T00:00:00Z"}]});
+        let of = |a: u64, b: u64| json!({"id": "a", "opened": a + b, "soldOut": false, "options": [], "limit": null, "parts": [tier("0-1", a, a + b), tier("0-2", b, a + b)]});
         assert_eq!(left_of(&of(2, 1), None, &json!({})), Some(2), "a count is kept, over both");
         assert!(!sold_out(&of(2, 1), &json!({})) && sold_out(&of(3, 2), &json!({})));
         let set = json!({"stock": {"a": {"left": 4, "opened": 3, "at": "2026-01-03T00:00:00Z"}}});
         assert_eq!(left_of(&of(3, 2), None, &set), Some(2), "restocked by hand since");
+        // The tier that sold the last piece was taken down: what it sold still counts.
+        let one = json!({"id": "a", "opened": 1, "soldOut": false, "options": [{"name": "色"}], "limit": null, "parts": [{"option": "1", "opened": 0, "optionOpened": 1, "soldOut": false, "limit": null, "listings": []}]});
+        let last = json!({"stock": {"a#1": {"left": 1, "opened": 0, "at": "2026-01-03T00:00:00Z"}}});
+        assert!(left_of(&one, Some("1"), &last) == Some(0) && sold_out(&one, &last));
     }
 
     #[test]
     fn sold_out_by_variant() {
         let part =
-            |o: &str, opened: u64, left: Value| json!({"option": o, "opened": opened, "limit": left, "listings": [{"postedAt": "2026-01-02T00:00:00Z"}]});
-        let it = json!({"id": "a", "soldOut": false, "options": [{"name": "色"}], "parts": [part("1", 2, json!({"max": 2, "opened": 2, "left": 0})), part("2", 1, Value::Null), part("2", 3, Value::Null)]});
+            |o: &str, opened: u64, left: Value| json!({"option": o, "optionOpened": opened, "limit": left, "listings": [{"postedAt": "2026-01-02T00:00:00Z"}]});
+        let it = json!({"id": "a", "soldOut": false, "options": [{"name": "色"}], "parts": [part("1", 2, json!({"max": 2, "opened": 2, "left": 0})), part("2", 4, Value::Null), part("2", 4, Value::Null)]});
         assert!(!sold_out(&it, &json!({})), "the second variant has no limit");
         let set = |at: &str| json!({"stock": {"a#2": {"left": 3, "opened": 1, "at": at}}});
         assert!(sold_out(&it, &set("2026-01-03T00:00:00Z")), "three opened since the seller said three");

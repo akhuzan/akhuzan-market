@@ -119,6 +119,10 @@ impl Part {
             .filter_map(|(i, (_, v))| v.get(i - 1).map(String::as_str))
             .collect()
     }
+    /// Whether two postings sell the same variant, in whatever freight tier and by whatever title.
+    pub fn same_variant(&self, o: &Part) -> bool {
+        self.options == o.options && self.option() == o.option()
+    }
     /// Whether two postings offer the same item in the same options.
     pub fn same_item(&self, o: &Part) -> bool {
         self.title == o.title && self.options == o.options

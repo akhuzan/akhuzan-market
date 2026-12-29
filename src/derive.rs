@@ -804,6 +804,17 @@ fn parts_of(cfg: &Config, recs: &[Rec], idxs: &[usize], shape: &listing::Part, o
         let Some(first) = on.first() else { continue };
         let Some(b) = first.block.as_ref() else { continue };
         let Some(p) = b.part.as_ref() else { continue };
+        // Orders opened for this variant, in any freight tier and under any version, taken down or
+        // not: the tiers draw on the same pieces, and a tier that sold the last one leaves the catalog.
+        let of_option: u64 = idxs
+            .iter()
+            .filter(|&&i| recs[i].kept)
+            .filter(|&&i| {
+                let q = recs[i].block.as_ref().and_then(|b| b.part.as_ref());
+                q.is_some_and(|q| q.same_variant(p))
+            })
+            .map(|i| opened.get(i).copied().unwrap_or(0))
+            .sum();
         let mut listings: Vec<&&Rec> = on.iter().collect();
         listings.sort_by_key(|x| x.l.chain);
         let listings: Vec<Value> = listings
@@ -825,7 +836,7 @@ fn parts_of(cfg: &Config, recs: &[Rec], idxs: &[usize], shape: &listing::Part, o
                 "price": num::price(&first.l.amount, consts::DECIMALS), "amount": first.l.amount,
                 "freight": b.freight.as_ref().map(|f| f.json()), "pic": p.pic,
                 "limit": limit.map(|max| json!({"max": max, "opened": count, "left": max.saturating_sub(count)})),
-                "opened": count, "soldOut": sold_out, "listings": listings,
+                "opened": count, "optionOpened": of_option, "soldOut": sold_out, "listings": listings,
             }),
         });
     }

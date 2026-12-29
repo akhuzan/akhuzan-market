@@ -175,7 +175,10 @@ async fn make(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): Js
     let opened = |v: &Value| v["opened"].as_u64().unwrap_or(0);
     let same_options = was.as_ref().is_some_and(|(_, g)| g.options == goods.options);
     let of = |option: &str| match &was {
-        Some((v, _)) if changing && same_options => v["parts"].as_array().into_iter().flatten().filter(|p| p["option"] == option).map(opened).sum(),
+        Some((v, _)) if changing && same_options => {
+            let of: Vec<&Value> = v["parts"].as_array().into_iter().flatten().filter(|p| p["option"] == option).collect();
+            crate::stock::opened_of(&of)
+        }
         _ => 0,
     };
     let chains: Vec<u64> = app.cfg.chains.iter().map(|c| c.id).collect();
@@ -487,7 +490,7 @@ fn lefts(v: &Value, stock: &Value) -> HashMap<String, u64> {
         let names: std::collections::BTreeSet<&str> = parts.iter().filter_map(|p| p["option"].as_str()).collect();
         for o in names {
             let ps: Vec<&Value> = parts.iter().filter(|p| p["option"] == o).copied().collect();
-            if let Some(x) = of(format!("{id}#{o}"), &ps, ps.iter().map(|p| n(p)).sum()) {
+            if let Some(x) = of(format!("{id}#{o}"), &ps, crate::stock::opened_of(&ps)) {
                 out.insert(o.to_string(), x);
             }
         }

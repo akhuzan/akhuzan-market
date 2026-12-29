@@ -5247,7 +5247,7 @@ async fn variants_and_freight() {
     assert_eq!(it["phases"][0]["price"], "28", "shown by the lowest price");
 
     // A new price for one combination: on sale at once, no new review, the others untouched.
-    post_listing(&a, &one(ALPHA, "帆布鞋 · 蓝", "2-1", all, "pic 2\nserves CN\nelsewhere ask", 25), 104);
+    let cheaper = post_listing(&a, &one(ALPHA, "帆布鞋 · 蓝", "2-1", all, "pic 2\nserves CN\nelsewhere ask", 25), 104);
     set_latest(&a, 107);
     wait("the new price", || async { srv.item(&id).is_some_and(|i| i["price"] == "25") }).await;
     assert_eq!(ids(&srv.item(&id).unwrap()).len(), 4);
@@ -5321,9 +5321,33 @@ async fn variants_and_freight() {
     let (_, stranger) = srv.sign_in(94).await;
     assert_eq!(srv.get_as(&format!("/api/me/items/{id}"), &stranger).await.0, 404);
 
+    // The last blue one goes in the tier for the mainland, and Eravon takes that posting down: the
+    // tier for abroad shares the piece, so nothing is left of it either.
+    assert_eq!(put(json!({"item": id, "option": "2", "left": 1})).await.0, 200);
+    open_order(&a, &order_at("d5"), &seller, &cheaper.terms_hash, 25_000_000, 112, true);
+    revoke(&a, &seller, &cheaper.terms_hash, 113);
+    set_latest(&a, 116);
+    wait("the tier taken down", || async {
+        srv.item(&id).is_some_and(|i| ids(&i) == ["1-1", "1-2", "2-2"])
+    })
+    .await;
+    let blue_left = part(&srv.item(&id).unwrap(), "2-2");
+    assert_eq!((&blue_left["opened"], &blue_left["optionOpened"]), (&json!(1), &json!(2)), "{blue_left}");
+    let got = mcp(
+        &srv.base,
+        &[],
+        vec![json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "get_item", "arguments": {"id": id}}})],
+    )
+    .await;
+    let got: Value = serde_json::from_str(got.last().unwrap()["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+    let got = &got["item"];
+    let p = part(got, "2-2");
+    assert!(p["left"] == 0 && p["soldOut"] == true && p["listings"][0]["payLink"].is_null(), "{p}");
+    assert!(part(got, "1-1")["listings"][0]["payLink"].is_string());
+
     // The newest posting on the chain says what is offered: red alone, without tiers.
-    post_listing(&a, &one(ALPHA, "帆布鞋 · 红", "1-1", "1-1", "pic 1\nserves CN", 31), 112);
-    set_latest(&a, 115);
+    post_listing(&a, &one(ALPHA, "帆布鞋 · 红", "1-1", "1-1", "pic 1\nserves CN", 31), 118);
+    set_latest(&a, 121);
     wait("what was dropped", || async {
         srv.item(&id).is_some_and(|i| i["parts"].as_array().is_some_and(|p| p.len() == 1))
     })
@@ -5331,7 +5355,7 @@ async fn variants_and_freight() {
     let it = srv.item(&id).unwrap();
     assert_eq!(
         (it["price"].as_str(), it["elsewhere"].as_str(), it["opened"].as_u64()),
-        (Some("31"), Some("no"), Some(1)),
+        (Some("31"), Some("no"), Some(2)),
         "{it}"
     );
     let (_, l) = srv.get(&format!("/api/seller/{seller}/listings")).await;

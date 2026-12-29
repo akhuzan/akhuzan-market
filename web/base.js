@@ -829,10 +829,10 @@
   let STOCK = {};
   /* 卖家设的数比上架时写的限单数新，才用卖家设的；之后又改过商品的，以新的限单数为准 */
   const leftOfSet = (s, opened, limitLeft, postedAt) => s && !(limitLeft != null && s.at && postedAt && s.at < postedAt) ? Math.max(0, s.left - Math.max(0, opened - s.opened)) : limitLeft;
-  /* 一种规格还剩几件：各档运费共用这一种规格的库存 */
+  /* 一种规格还剩几件：各档运费共用这一种规格的库存，卖出的按这一种所有版本算，撤下的那档也在内 */
   const optionLeft = (it, opt) => {
     const l = (it.parts || []).filter(p => p.option === opt); if (!l.length) return null;
-    const opened = l.reduce((a, p) => a + (p.opened || 0), 0), caps = l.filter(p => p.limit).map(p => Math.max(0, p.limit.max - opened));
+    const opened = Math.max(0, ...l.map(p => p.optionOpened || 0)), caps = l.filter(p => p.limit).map(p => Math.max(0, p.limit.max - opened));
     return leftOfSet(STOCK[it.options && it.options.length ? it.id + '#' + opt : it.id], it.options && it.options.length ? opened : it.opened || 0, caps.length ? Math.min(...caps) : null, l.flatMap(p => p.listings.map(x => x.postedAt)).sort().pop());
   };
   const stockLeft = it => {
