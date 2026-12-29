@@ -210,7 +210,7 @@ async fn make(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): Js
     let kept = was.as_ref().filter(|_| changing).map(|(v, g)| kept(v, g, &goods, &made));
     let mut out = json!({
         "item": code, "review": match (&req.quote, kept) { (Some(_), _) => "none", (_, Some(true)) => "kept", _ => "needed" },
-        "drafts": made.drafts, "chains": made.chains, "watch": made.watch, "hidden": made.hidden,
+        "drafts": made.drafts, "chains": made.chains, "watch": made.watch, "hidden": made.hidden, "filled": made.filled,
     });
     if !req.check {
         finish(&app, &me, &made, req.quote.is_none(), zh, &mut out).await?;
@@ -426,13 +426,37 @@ fn new_code() -> ApiResult<String> {
 /// Everything an item of this account says now, and how many pieces of it, or of each variant,
 /// are left.
 async fn own_item(app: &Arc<App>, me: &str, id: &str) -> ApiResult<(Value, HashMap<String, u64>)> {
+    let who = me.to_string();
+    let mine: Vec<String> = app
+        .store
+        .read(move |c| Ok::<_, ApiError>(crate::accounts::sellers_of(c, &who)?))
+        .await?
+        .iter()
+        .map(|k| format!("{}-", k.trim_start_matches("0x").chars().take(16).collect::<String>()))
+        .collect();
     let (live, settled) = (app.market.live(), app.market.snapshot());
     let snap: &Snapshot = match (&live, &settled) {
         (Some(l), _) => &l.snap,
         (None, Some(s)) => s,
         (None, None) => return Err(ApiError::unavailable("the market is still reading the chains; try again shortly")),
     };
-    let none = || ApiError::not_found("no such item of yours");
+    // Named by its code alone, an item of one of the account's own keys.
+    let long;
+    let id = if id.len() > 17 && id.as_bytes()[16] == b'-' {
+        id
+    } else {
+        long = snap
+            .records
+            .iter()
+            .map(|r| r.id.as_str())
+            .find(|x| x.get(17..) == Some(id) && mine.iter().any(|k| x.starts_with(k)))
+            .unwrap_or(id)
+            .to_string();
+        &long
+    };
+    let none = || {
+        ApiError::not_found("no such item of yours on chain. One whose package is not published yet is changed by making the package again: make_listing with everything it should say and the same code")
+    };
     let seller = snap.records.iter().find(|r| r.id == id).map(|r| r.l.seller.clone()).ok_or_else(none)?;
     let named = snap.named_by(&seller).map(str::to_string);
     let who = me.to_string();
@@ -881,6 +905,7 @@ async fn offer(app: &Arc<App>, me: &str, o: &Offer, said: &pledge::Declared, zh:
         chains: vec![chain],
         files,
         watch,
+        filled: Vec::new(),
         hidden: false,
         quote: Some(number.clone()),
     };

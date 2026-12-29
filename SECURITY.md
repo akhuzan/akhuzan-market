@@ -22,13 +22,20 @@ someone do. Please give us time to fix it before you publish. We answer every re
   row it touches: profiles, avatars, conversations, messages, reports, buyer reviews (the
   author must be the order's buyer key or buyer payout address as the order instance's
   `seatOf` names them on chain).
-- **What a program acting for you can do.** An agent token (`amk_…`, made under Me ›
-  Security, stored as its SHA-256, at most five, 180 days) is accepted only by the handlers
+- **What a program acting for you can do.** An agent token (`amk_…`, made on the
+  “Connect your AI” page, stored as its SHA-256, at most five, 180 days) is accepted only by the handlers
   that say so: reading the account and its conversations, writing messages, sending buying
   requests, the agent declaration, uploading pictures, writing reviews. Changing the profile,
   the password, the linked seller keys, the reminders, deleting the account and managing
   tokens take a signed-in session. A token cannot move money: paying and publishing happen in
   Eravon.
+- **An AI connected by address.** `<site>/mcp` lets a person connect their own AI (OAuth 2.1
+  with PKCE). The way back is taken from a closed list (Claude's and ChatGPT's published
+  addresses, and this computer), so a link that names anyone else never reaches the consent
+  page. The person chooses whether the app reads only or acts; a reading connection is refused
+  every change by the server, not by the app. Access tokens live an hour, renewal tokens are
+  used once, and one that turns up again later ends the connection. Pictures named by address
+  are fetched from the public internet only: the check is made where the name is looked up.
 - **Where the server sends requests.** A push subscription is an address the server will
   post to, so only the browsers' own push services are taken (FCM, Mozilla, Apple, Windows),
   over https. Push messages are encrypted to the subscription (RFC 8291) and signed with a

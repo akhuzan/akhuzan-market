@@ -233,6 +233,8 @@ pub struct Made {
     pub files: Vec<(String, String)>,
     /// What the sell page holds the postings on chain against.
     pub watch: Value,
+    /// What the seller left out and the site filled in, in words.
+    pub filled: Vec<String>,
     /// Only the hash of the goods text goes on chain.
     pub hidden: bool,
     pub quote: Option<String>,
@@ -863,6 +865,22 @@ pub fn compose(g: &Goods, k: &Known) -> Result<Made, Vec<Problem>> {
     };
     let confirm = window(&mut e, "confirm_within", &g.confirm_within, Some(usual * DAY));
     let open = window(&mut e, "open_within", &g.open_within, Some(DAY));
+    let mut filled: Vec<String> = Vec::new();
+    if !phased && g.deliver_within.trim().is_empty() && deliver > 0 {
+        filled.push(format!("deliver_within {}", span_text(deliver)));
+    }
+    if g.confirm_within.trim().is_empty() {
+        filled.push(format!("confirm_within {}, for every place it is sent to", span_text(confirm)));
+    }
+    if g.open_within.trim().is_empty() {
+        filled.push(format!("open_within {}", span_text(open)));
+    }
+    if duty.is_some() && g.duty.is_empty() {
+        filled.push("duty buyer: import duties are paid by the buyer".into());
+    }
+    if q.is_none() && g.private_ruling.is_none() {
+        filled.push("private_ruling true: the buyer may ask, before a ruling, that only its hash be published".into());
+    }
     if open > 72 * 3600 {
         e.add("open_within", "at most 72h");
     }
@@ -871,6 +889,10 @@ pub fn compose(g: &Goods, k: &Known) -> Result<Made, Vec<Problem>> {
     let kind = if stage.is_empty() && q.is_some() { "quote" } else { stage };
     let mut refunds = if g.refunds.is_empty() { ladder(kind, k.zh) } else { g.refunds.clone() };
     refunds.sort_by(|a, b| a.percent.total_cmp(&b.percent));
+    if g.refunds.is_empty() {
+        let l: Vec<String> = refunds.iter().map(|r| format!("{}% {}", r.percent, r.when)).collect();
+        filled.push(format!("refunds: {}", l.join("; ")));
+    }
     let ends = refunds.first().is_some_and(|r| r.percent == 0.0) && refunds.last().is_some_and(|r| r.percent == 100.0);
     let twice = refunds.windows(2).any(|w| w[0].percent == w[1].percent);
     if !ends || twice || refunds.len() > 16 || refunds.iter().any(|r| r.when.trim().is_empty() || (r.percent * 100.0).fract() != 0.0) {
@@ -893,6 +915,9 @@ pub fn compose(g: &Goods, k: &Known) -> Result<Made, Vec<Problem>> {
     };
     chains.sort_unstable();
     chains.dedup();
+    if g.chains.is_empty() {
+        filled.push(format!("chains {chains:?}"));
+    }
     if chains.is_empty() || chains.iter().any(|c| !k.chains.contains(c)) {
         e.add("chains", format!("chains of this market: {:?}", k.chains));
     }
@@ -1175,6 +1200,7 @@ pub fn compose(g: &Goods, k: &Known) -> Result<Made, Vec<Problem>> {
         chains,
         files,
         watch,
+        filled,
         hidden: hide,
         quote: q.map(|(a, _)| a.number.clone()),
     })

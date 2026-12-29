@@ -56,6 +56,8 @@ try {
     return r.account.address;
   })()`);
   ok(/^0x[0-9a-f]{40}$/.test(account), '已登录 ' + account.slice(0, 10) + '…');
+  /* 实物上架之前先要有退货条例 */
+  ok(await ev(`fetch('/api/me/terms', { method: 'PUT', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + JSON.parse(localStorage.getItem('am.session')) }, body: JSON.stringify({ terms: { give: 3, send: 7, check: 3, days: 0, freight: 'buyer', fault: 'seller' } }) }).then(r => r.ok)`), '设好退货条例');
 
   step('上架页：填表、选图、点「下载商品包」');
   await go('/sell.html');

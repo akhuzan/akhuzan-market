@@ -30,7 +30,7 @@ L = {
                   (None, '公开数据', [('data.html#stops', '停用名单'), ('data.html#rank', '排序代码'), ('data.html#files', '原始文件'), ('{repo}', '源代码')]),
                   (None, 'Galeed 开源生态', [('https://galeed.xyz/', '系统介绍'), ('https://github.com/kaptonia', '源码仓库'), ('https://kaptonia.github.io/', '去中心化法权'), ('https://kaptonia.github.io/docs/wiki/index.html', 'Wiki'), ('https://kaptonia.github.io/docs/dev/index.html', '开发者说明')])],
         'covenant': 'https://akhuzan.xyz/covenant.html', 'guild': 'https://akhuzan.xyz/',
-        't_item': '商品', 't_shop': '店铺', 't_paid': '付款结果', 't_proven': '验证 Eravon 地址', 't_signin': '登录', 't_support': '联系客服', 't_mailoff': '关闭邮箱通知', 't_sell': '上架商品', 't_start': '上手', 't_cat': '分类', 't_list': '商品', 't_orders': '我的订单', 't_parcels': '我的包裹', 't_sparcels': '包裹', 't_me': '我的账户', 't_msgs': '消息', 't_seller': '卖家区', 't_rulings': '判决记录', 't_data': '公开数据', 't_fees': '费用', 't_promote': '帮助推广', 'how': '商品类型', 'howPhys': '实物', 'howDig': '数字商品', 'howPhysS': '寄送给买家', 'howDigS': '在 Eravon 消息中交付', 't_legal': '条款与隐私', 'limit': '限单（选填）', 'limitP': '不限',
+        't_item': '商品', 't_shop': '店铺', 't_paid': '付款结果', 't_proven': '验证 Eravon 地址', 't_signin': '登录', 't_support': '联系客服', 't_connect': '接入 AI', 't_photos': '选择照片', 't_mailoff': '关闭邮箱通知', 't_sell': '上架商品', 't_start': '上手', 't_cat': '分类', 't_list': '商品', 't_orders': '我的订单', 't_parcels': '我的包裹', 't_sparcels': '包裹', 't_me': '我的账户', 't_msgs': '消息', 't_seller': '卖家区', 't_rulings': '判决记录', 't_data': '公开数据', 't_fees': '费用', 't_promote': '帮助推广', 'how': '商品类型', 'howPhys': '实物', 'howDig': '数字商品', 'howPhysS': '寄送给买家', 'howDigS': '在 Eravon 消息中交付', 't_legal': '条款与隐私', 'limit': '限单（选填）', 'limitP': '不限',
         'sellH': '上架商品', 'steps': ('填写商品', '在 Eravon 中发布', '审核', '上架'),
         'img': '图片', 'name': '商品名称', 'nameP': '降噪耳机 国行全新', 'cat': '分类', 'from': '发货地（选填）', 'openL': '开案期限（选填）', 'hourU': '小时', 'openHint': '不填为 24 小时，至多 72 小时。逾期未开案，买家可全额取回；开案前买家可随时撤单。请在 Eravon 中保持「见款自动开案」开启；本站商品不允许买家自行开案。', 'descL': '商品说明', 'descP': '成色、规格与包装', 'delL': '补充说明（选填）', 'delP': '公开条款以外的事，例如包装方式与验收标准',
         'nets': '发布网络', 'netsHint': '手续费按当前链上价格估算，由所在链收取。发布、开案与提交交付由卖家支付，付款与确认收货由买家支付。', 'price': '价格', 'dd': '交付期限', 'cd': '确认期限', 'day': '天', 'phased': '分期交付', 'addPhase': '添加一期', 'tiers': '退款档位', 'addTier': '添加一档', 'ref': '中间人', 'refNone': '不登记',
@@ -53,12 +53,12 @@ L = {
                    ('买家申请退货或退款时', '没有争议时，你随时可以在 Eravon 中全额退款。上架前先设好退货条例，写明几天内提供退货地址、买家几天内寄回、几天内核对并退款；它随条款一起签署。买家申请退货或部分退款的，按这几个天数办理。买家发起争议的，由判官裁决：买家需预付诉讼费，数额为成交价的 5%，与你开案时预付的相同。判官依双方证据裁决，诉讼费由败诉方支付。请保留发货与验货凭证。', None),
                    ('不可出售的品类', '约法 R1 至 R10 所列品类；礼品卡与点卡按 R1 处理。', 'covbtn')],
         'agentB': [('安装', '将以下提示词复制给你的 AI 代理。', 'deploy'),
-                   ('接上本站', '将以下内容交给 AI 代理，即可在本站查商品、找代购、发请求、看报价。令牌通过下方「新建令牌」创建，可在「我的 › 安全」中吊销。', 'mcp'),
+                   ('接入 AI', '让自己的 AI 直接在本站查商品、找代购、发请求、看报价。', 'mcp'),
                    ('资金上限', '代理的买家地址只存入单笔订单所需的金额；退款地址填写自己的钱包。', None),
                    ('付款确认', '付款、确认收货与申请退款前，代理需等待你的确认。', None),
                    ('转回本地', '安装本地 Eravon 后换钥，身份与记录保留。', None)],
         'agentS': [('安装', '将以下提示词复制给你的 AI 代理。', 'deploy'),
-                   ('接上本站', '将以下内容交给 AI 代理，即可读取代购请求、生成标记块、查看订单。令牌通过下方「新建令牌」创建，可在「我的 › 安全」中吊销。', 'mcp'),
+                   ('接入 AI', '让自己的 AI 直接在本站上架、改价、回复咨询、处理订单与退货。', 'mcp'),
                    ('收款与押金', '收款地址填写自己的钱包；代理的卖家地址只存入押金所需的金额。', None),
                    ('发布确认', '发布、提交交付、退款与和解前，代理需等待你的确认。', None),
                    ('自动开案', '需要无人值守时，请让代理每隔几分钟从本站取一次回执并开案。提示词在「订单」页的「待开案」一栏，也附在上架后的发布提示词里。', None),
@@ -119,7 +119,7 @@ L = {
                   (None, 'Open data', [('data.html#stops', 'Stop list'), ('data.html#rank', 'Ranking code'), ('data.html#files', 'Raw files'), ('{repo}', 'Source code')]),
                   (None, 'Galeed open ecosystem', [('https://galeed.xyz/', 'Overview'), ('https://github.com/kaptonia', 'Source repositories'), ('https://kaptonia.github.io/en/', 'Decentralized right'), ('https://kaptonia.github.io/en/docs/wiki/index.html', 'Wiki'), ('https://kaptonia.github.io/en/docs/dev/index.html', 'Developer guide')])],
         'covenant': 'https://akhuzan.xyz/en/covenant.html', 'guild': 'https://akhuzan.xyz/en/',
-        't_item': 'Item', 't_shop': 'Shop', 't_paid': 'Payment result', 't_proven': 'Verify an Eravon address', 't_signin': 'Sign in', 't_support': 'Contact support', 't_mailoff': 'Turn off email notifications', 't_sell': 'Sell an item', 't_start': 'Guide', 't_cat': 'Categories', 't_list': 'Items', 't_orders': 'My orders', 't_parcels': 'My parcels', 't_sparcels': 'Parcels', 't_me': 'My account', 't_msgs': 'Messages', 't_seller': 'Seller side', 't_rulings': 'Rulings', 't_data': 'Open data', 't_fees': 'Fees', 't_promote': 'Help promote', 'how': 'Type', 'howPhys': 'Physical goods', 'howDig': 'Digital goods', 'howPhysS': 'Shipped to the buyer', 'howDigS': 'Sent in Eravon messages', 't_legal': 'Terms and privacy', 'limit': 'Order limit (optional)', 'limitP': 'No limit',
+        't_item': 'Item', 't_shop': 'Shop', 't_paid': 'Payment result', 't_proven': 'Verify an Eravon address', 't_signin': 'Sign in', 't_support': 'Contact support', 't_connect': 'Connect your AI', 't_photos': 'Choose photos', 't_mailoff': 'Turn off email notifications', 't_sell': 'Sell an item', 't_start': 'Guide', 't_cat': 'Categories', 't_list': 'Items', 't_orders': 'My orders', 't_parcels': 'My parcels', 't_sparcels': 'Parcels', 't_me': 'My account', 't_msgs': 'Messages', 't_seller': 'Seller side', 't_rulings': 'Rulings', 't_data': 'Open data', 't_fees': 'Fees', 't_promote': 'Help promote', 'how': 'Type', 'howPhys': 'Physical goods', 'howDig': 'Digital goods', 'howPhysS': 'Shipped to the buyer', 'howDigS': 'Sent in Eravon messages', 't_legal': 'Terms and privacy', 'limit': 'Order limit (optional)', 'limitP': 'No limit',
         'sellH': 'Sell an item', 'steps': ('Fill in', 'Publish in Eravon', 'Review', 'Listed'),
         'img': 'Images', 'name': 'Item name', 'nameP': 'Noise-cancelling headphones, new', 'cat': 'Category', 'from': 'Ships from (optional)', 'openL': 'Opening window (optional)', 'hourU': 'hours', 'openHint': 'Set per item; left empty it is 24 hours, at most 72. If the case has not opened by then, the buyer can take the money back in full; before it opens, the buyer can cancel at any time. Keep “open on payment” on in Eravon; items here do not let the buyer open the case.', 'descL': 'Description', 'descP': 'Condition, specs and packaging', 'delL': 'Additional notes (optional)', 'delP': 'What the public terms do not cover, such as packing and acceptance',
         'nets': 'Networks', 'netsHint': 'Fees are estimated at the chain’s price right now and go to the chain, not to this site. The seller pays to publish, open a case and submit delivery; the buyer pays to pay and to confirm receipt.', 'price': 'Price', 'dd': 'Delivery', 'cd': 'Confirmation', 'day': 'days', 'phased': 'Deliver in phases', 'addPhase': 'Add phase', 'tiers': 'Refund tiers', 'addTier': 'Add tier', 'ref': 'Referrer', 'refNone': 'None',
@@ -142,12 +142,12 @@ L = {
                    ('When a buyer asks for a return or a refund', 'With no dispute, you can refund in full in Eravon at any time. Set your return policy before you list: the days for giving an address, for the buyer to send the goods, and for checking and refunding. It is signed with the terms, and returns and partial refunds follow it. If the buyer opens a dispute, the judge rules: the buyer prepays a litigation fee of 5% of the price, the same amount you prepaid when the case opened. The judge rules on both sides’ evidence, and the losing party pays the fee. Please keep proof of dispatch and inspection.', None),
                    ('What you cannot sell', 'Anything in covenant items R1 to R10. Gift cards and game credits fall under R1.', 'covbtn')],
         'agentB': [('Install', 'Copy this prompt to your AI agent.', 'deploy'),
-                   ('Connect the site', 'Give the agent the text below and it can search items, find buying agents, send requests and read quotes here. Make the token with “New token” below; revoke it under Me › Security.', 'mcp'),
+                   ('Connect your AI', 'Your own AI can search items, find buying agents, send requests and read quotes here.', 'mcp'),
                    ('Limit the funds', 'Keep only one order’s amount at the agent’s buyer address, and use your own wallet as the refund address.', None),
                    ('Confirm payments', 'The agent waits for your approval before paying, confirming receipt or requesting a refund.', None),
                    ('Move to your device', 'Install Eravon locally and rotate the key; your identity and records carry over.', None)],
         'agentS': [('Install', 'Copy this prompt to your AI agent.', 'deploy'),
-                   ('Connect the site', 'Give the agent the text below and it can read buying requests, build listing blocks and read orders. Make the token with “New token” below; revoke it under Me › Security.', 'mcp'),
+                   ('Connect your AI', 'Your own AI can list items, change prices, answer buyers and handle orders and returns here.', 'mcp'),
                    ('Payout and deposit', 'Use your own wallet as the payout address, and keep only the deposit you need at the agent’s seller address.', None),
                    ('Confirm what it sends', 'The agent waits for your approval before publishing, submitting delivery, refunding or settling.', None),
                    ('Open cases unattended', 'To run without you, have the agent collect receipts from this site every few minutes and open the cases. The prompt is under To open on your Orders page, and in the publishing prompt you get when you list an item.', None),
@@ -250,7 +250,7 @@ def build(lang):
 <nav class="tabbar" aria-label="{t["brand"]}"></nav>'''
 
     # 版心：没有侧栏的页整栏居中（col 读与填的，col list 一条条列的），表单带小侧栏的整组居中（col pair），其余占满
-    COL = {'agent': ' col', 'sshop': ' col', 'start': ' col', 'legal': ' col', 'support': ' col', 'rulings': ' col list', 'fees': ' col list', 'seller': ' col list', 'sorders': ' col list',
+    COL = {'agent': ' col', 'connectai': ' col', 'photos': ' col', 'sshop': ' col', 'start': ' col', 'legal': ' col', 'support': ' col', 'rulings': ' col list', 'fees': ' col list', 'seller': ' col list', 'sorders': ' col list',
            'sagent': ' col pair', 'sell': ' col pair', 'promote': ' col pair'}
 
     def ALT(fn):
@@ -262,8 +262,8 @@ def build(lang):
 <html lang="{t["html"]}"{' dir="rtl"' if lang == "ar" else ""}><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>{title}</title><meta name="description" content="{t["desc"]}">
-<script type="speculationrules">{{"prerender":[{{"where":{{"and":[{{"href_matches":"/*"}},{{"not":{{"href_matches":"/api/*"}}}},{{"not":{{"href_matches":"/paid.html*"}}}},{{"not":{{"href_matches":"/*proven.html*"}}}},{{"not":{{"href_matches":"/*signin.html*"}}}},{{"not":{{"selector_matches":"[target=_blank],[download],[rel~=nofollow]"}}}}]}},"eagerness":"moderate"}}]}}</script>
-{'<meta name="robots" content="noindex">' + chr(10) if pid in ("desk", "judge", "mailoff") else ""}<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141615" media="(prefers-color-scheme: dark)">
+<script type="speculationrules">{{"prerender":[{{"where":{{"and":[{{"href_matches":"/*"}},{{"not":{{"href_matches":"/api/*"}}}},{{"not":{{"href_matches":"/paid.html*"}}}},{{"not":{{"href_matches":"/*proven.html*"}}}},{{"not":{{"href_matches":"/*signin.html*"}}}},{{"not":{{"href_matches":"/*connect-ai.html*"}}}},{{"not":{{"href_matches":"/*photos.html*"}}}},{{"not":{{"selector_matches":"[target=_blank],[download],[rel~=nofollow]"}}}}]}},"eagerness":"moderate"}}]}}</script>
+{'<meta name="robots" content="noindex">' + chr(10) if pid in ("desk", "judge", "mailoff", "photos") else ""}<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141615" media="(prefers-color-scheme: dark)">
 {ALT(fn)}
 <link rel="icon" href="{root}favicon.ico" sizes="48x48"><link rel="icon" type="image/svg+xml" href="{root}icon.svg" sizes="any"><link rel="apple-touch-icon" href="{root}icon-180.png"><link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="{root}style.css">
 </head><body data-page="{pid}" data-zone="{zone}" data-root="{root}" data-t-feed="{tabs[0]}" data-t-cat="{tabs[1]}" data-t-msgs="{tabs[2]}" data-t-orders="{tabs[3]}" data-t-me="{tabs[4]}">
@@ -273,7 +273,7 @@ def build(lang):
 {body}
 </main>
 {foot_of(zone)}
-<script src="{root}prompts.js"></script><script src="{root}keys.js"></script><script src="{root}verify.js"></script><script src="{root}vendor/qrcode.js"></script><script src="{root}qr.js"></script>{'' if full else f'<script src="{root}lang/{lang}.js"></script>' + (f'<script src="{root}lang/{lang}-more.js"></script>' if zone == 'seller' or pid in MORE_WORDS else '')}<script src="{root}base.js"></script><script src="{root}places.js"></script><script src="{root}translate.js"></script><script src="{root}worldmap.js"></script><script src="{root}private.js"></script><script src="{root}pages.js"></script><script src="{root}buying.js"></script><script src="{root}goods.js"></script><script src="{root}returns.js"></script><script src="{root}pages2.js"></script><script src="{root}help.js"></script>
+<script src="{root}prompts.js"></script><script src="{root}keys.js"></script><script src="{root}verify.js"></script><script src="{root}vendor/qrcode.js"></script><script src="{root}qr.js"></script>{'' if full else f'<script src="{root}lang/{lang}.js"></script>' + (f'<script src="{root}lang/{lang}-more.js"></script>' if zone == 'seller' or pid in MORE_WORDS else '')}<script src="{root}base.js"></script><script src="{root}places.js"></script><script src="{root}translate.js"></script><script src="{root}worldmap.js"></script><script src="{root}private.js"></script><script src="{root}pages.js"></script><script src="{root}buying.js"></script><script src="{root}goods.js"></script><script src="{root}connect.js"></script><script src="{root}returns.js"></script><script src="{root}pages2.js"></script><script src="{root}help.js"></script>
 </body></html>
 '''
         open(os.path.join(out_dir, fn), 'w', encoding='utf-8').write(html)
@@ -296,6 +296,8 @@ def build(lang):
     page('paid.html', 'paid', t['t_paid'] + ' · ' + B, 'paid', '<div id="paid"></div>')
     page('proven.html', 'proven', t['t_proven'] + ' · ' + B, 'orders', '<div id="proven"></div>')
     page('signin.html', 'signin', t['t_signin'] + ' · ' + B, 'me', '<div id="signin"></div>')
+    page('connect-ai.html', 'connectai', t['t_connect'] + ' · ' + B, 'connect', '<div id="connectai"></div>', 'seller')
+    page('photos.html', 'photos', t['t_photos'] + ' · ' + B, 'connect', '<div id="photos"></div>')
     page('support.html', 'support', t['t_support'] + ' · ' + B, 'support', '<div id="support"></div>')
     page('desk.html', 'desk', 'Akhuzan Market', 'desk', '<div id="desk"></div>')
     page('judge.html', 'judge', 'Akhuzan Market', 'desk', '<div id="judge"></div>')
@@ -375,7 +377,7 @@ def build(lang):
             elif extra == 'deploy':
                 x = f'''<pre id="deploy" class="code" tabindex="0" style="margin-top:14px"></pre><div class="acts"><button class="btn primary" id="copydeploy">{t["copy"]}</button></div>'''
             elif extra == 'mcp':
-                x = f'''<pre id="mcpprompt" class="code" tabindex="0" style="margin-top:14px"></pre><div class="acts"><button class="btn primary" id="copymcp">{t["copy"]}</button><button type="button" class="btn" id="mktoken">{t["mkToken"]}</button></div>'''
+                x = f'<div class="acts"><a class="btn primary" href="connect-ai.html">{t["t_connect"]}</a></div>'
             out.append(f'<li class="gstep"><span class="num">{i + 1}</span><div><h3>{h}</h3><p>{p}</p>{x}</div></li>')
         return ''.join(out)
     # 上手页两份：买家区的讲怎么买，卖家区的讲怎么卖；各自的 AI 代理与常见问题也只讲这一侧
@@ -417,6 +419,7 @@ LEGAL = {
 <li>会话的任何一方都可以把整段会话导出为证据文件，文件里有双方的账号地址与全部消息。导出的文件服务器不留存。</li>
 <li><b>付款回执：</b>付款后，Eravon 的回执经本站转交卖家，供其开案。回执里有买家地址与退款地址，加密存放，只给收款的店铺；开案、撤单或过了开案期限即删除。</li>
 <li><b>问 AI：</b>你输入的问题与这次对话发给 Anthropic 的 Claude 模型作答，Anthropic 按其政策保留一段时间。本站把对话加密保存 90 天，供客服查看，不记录是哪个账号、来自哪个网络地址；你点「清除对话」时随即删除。你的账号不随问题发出；你写出订单地址、案件编号、交易哈希或买卖双方地址时，AI 会查询相应订单在链上公开的内容，一并发给该模型。选「问客服」时不经过 AI，除非客服用它草拟回复：那时会把这段会话的文字发给同一个模型。</li>
+<li><b>接入 AI：</b>你把自己的 AI 接入账号后，它读到的内容（包括会话与订单）会发给提供该 AI 的公司，按其政策处理。你可以选「只看」，也可以随时在「接入 AI」页断开。</li>
 <li>你与客服的站内消息由客服阅读；写给客服邮箱的邮件经 Cloudflare 转交到运营方的邮箱，并加密保存在本站供客服回信，最后一封往来满一年后删除；回信经 Resend 发出。</li>
 <li><b>隐私报价：</b>买家要求商品信息不公开的，商品说明原件加密存放在本站（钥匙在服务器上，服务器可以解开），只提供给这位买家与这位代购；订单进入争议后，提供给判官。页面与接口上其他人只看到「隐私订单」。原件在链上只有哈希；价格、双方地址与订单的进展在链上公开。原件供双方核对、供判官裁决，删除账号后仍为对方保留。请求与报价的内容在会话里，由双方可读。</li>
 <li>收货地址不经本站：判官接单后，在 Eravon 的案内消息里加密发给卖家。</li>
@@ -457,6 +460,7 @@ LEGAL = {
 <li>Either side of a conversation can export all of it as an evidence file; the file holds both account addresses and every message. The server keeps no copy of an export.</li>
 <li><b>Payment receipts:</b> after you pay, the site passes Eravon’s receipt to the seller, who needs it to open the case. It holds the buyer address and the refund address; it is stored encrypted, shown only to the shop you paid, and deleted once the case opens, the order is cancelled or the time to open has passed.</li>
 <li><b>Asking the AI:</b> your question and that chat go to Anthropic’s Claude model for an answer, and Anthropic keeps them for a time under its policy. This site keeps the chat encrypted for 90 days for support to read, without recording which account or network address it came from; it is deleted as soon as you clear the chat. Your account is not sent along. When you write an order address, case ID, transaction hash or a party’s address, the AI looks up what the chain shows publicly about those orders, and that is sent to the model too. “Ask support” does not go through the AI, unless support uses it to draft a reply: the text of that conversation is then sent to the same model.</li>
+<li><b>Connecting your AI:</b> once you connect your own AI to the account, what it reads (conversations and orders included) goes to the company behind that AI and is handled under its policy. You can choose “Read only”, and disconnect at any time under “Connect your AI”.</li>
 <li>Messages you send to support on the site are read by support; mail to the support address is passed by Cloudflare to the operator’s mailbox and kept encrypted on this site for support to answer, until a year after the last letter; answers go out through Resend.</li>
 <li><b>Private quotes:</b> when a buyer asks to keep the goods private, the original goods description is stored encrypted on this site (the server holds the key and can open it) and given to that buyer and that agent only, and to the judge once the order is in dispute; everyone else sees “Private order” on the pages and in the API. Only its hash is on chain. The price, both addresses and the course of the order are public on chain. The original is kept for both sides to check and for the judge to rule by, and stays available to the other side after an account is deleted. The request and the quote are in the conversation, readable by both sides.</li>
 <li>Delivery addresses never pass through this site: after the judge accepts the case, you send yours to the seller, encrypted, in Eravon’s case messages.</li>
@@ -510,8 +514,9 @@ LLMS = {
 - ../data/stops.json：停用名单。
 
 ## MCP
-- akhuzan-market mcp --site <本站地址> [--token-file <文件>]：本站的 MCP 服务器。只读工具：search_items、get_item、verify_item、list_orders、market_info、list_agents、get_agent、get_shop、get_quotes、list_rulings、make_listing_block。
-- 带代理令牌（用户在「我的 › 安全」里新建）时另有：my_account、send_request、keep_original、list_originals、ask_private_ruling、ask_about_item、list_conversations、read_conversation、send_message、list_requests、decline_request、read_screenshot、list_buying、report_progress、pack_parcel、unpack_parcel、set_agent_terms、declare_agent、withdraw_agent、set_stock、write_review。
+- 地址：../mcp（可流式 HTTP，OAuth 登录；不能打开浏览器的放代理令牌在 Authorization: Bearer 里，令牌在 connect-ai.html 新建）。接入后先调 selling_guide 或 market_info。
+- 查：search_items、get_item、list_orders、market_info、list_agents、get_agent、get_shop、get_quotes、list_rulings。买：send_request、ask_about_item、goods_return、write_review。
+- 卖：my_shop、set_shop_profile、set_return_terms、add_pictures、make_listing、change_listing、offer_price、quote_request、listing_status、my_items、my_orders、set_stock。make_listing 交回的商品包原样导入 Eravon 发布。
 - 令牌无法动用资金；付款与发布在 Eravon 中进行，须先向用户展示并等待确认。
 - 排序由服务器照公开的代码计算（源码在 /api/rank/source，说明见 spec/rank.md），输入是公开目录与账号自己的记录；成交数、点击量、评价、押金与价格均不参与。
 """,
@@ -547,8 +552,9 @@ The storefront of The Akhuzan Covenant Guild. Buy and sell in USDC on Ethereum (
 - ../data/stops.json: the stop list.
 
 ## MCP
-- akhuzan-market mcp --site <this site> [--token-file <file>]: the site's MCP server. Read-only tools: search_items, get_item, verify_item, list_orders, market_info, list_agents, get_agent, get_shop, get_quotes, list_rulings, make_listing_block.
-- With an agent token (the user makes one under Me › Security) also: my_account, send_request, keep_original, list_originals, ask_private_ruling, ask_about_item, list_conversations, read_conversation, send_message, list_requests, decline_request, read_screenshot, list_buying, report_progress, pack_parcel, unpack_parcel, set_agent_terms, declare_agent, withdraw_agent, set_stock, write_review.
+- Address: ../mcp (Streamable HTTP, OAuth sign-in; where no browser can be opened, an agent token in Authorization: Bearer, made on connect-ai.html). Once connected, call selling_guide or market_info first.
+- Look: search_items, get_item, list_orders, market_info, list_agents, get_agent, get_shop, get_quotes, list_rulings. Buy: send_request, ask_about_item, goods_return, write_review.
+- Sell: my_shop, set_shop_profile, set_return_terms, add_pictures, make_listing, change_listing, offer_price, quote_request, listing_status, my_items, my_orders, set_stock. The package make_listing answers with is imported into Eravon and published unchanged.
 - A token cannot touch money; paying and publishing happen in Eravon: show the user first and wait for their approval.
 - The server ranks with public code (source at /api/rank/source, explained in spec/rank.md), from the public catalog and the account’s own records; sales counts, clicks, reviews, deposits and prices are never used.
 """,

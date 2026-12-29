@@ -522,7 +522,7 @@
   }
 
   /* ---------- AI 代理令牌：建、列、吊销。令牌本身只在建好的那一刻显示一次，服务器只存哈希 ---------- */
-  /* 新建令牌的面板：「我的 › 安全」与上手页的「新建令牌」都开这一张。made 收到建好之后的令牌列表 */
+  /* 新建令牌的面板：接入页的「代理令牌」一节开这一张。made 收到建好之后的令牌列表 */
   function tokenSheet(made) {
     const T = S.tk;
     {
@@ -536,8 +536,7 @@
         try {
           const r = await A.api('POST', '/me/tokens', { label: label.value.trim() }); if (made) made(r.tokens);
           const pre = el('pre', { class: 'code', id: 'tk-token', tabindex: '0' }, r.token);
-          const cmd = el('pre', { class: 'code', tabindex: '0' }, `akhuzan-market mcp --site ${location.origin} --token-file <${EN ? 'file' : '文件'}>`);
-          out.replaceChildren(el('b', {}, T.made), pre, el('p', { class: 'hint' }, T.keep), cmd);
+          out.replaceChildren(el('b', {}, T.made), pre, el('p', { class: 'hint' }, T.keep));
           out.hidden = false; label.closest('label').hidden = true;
           go.textContent = S.copy; go.disabled = false; token = r.token; if (sh.quit) sh.quit.textContent = S.close;
         } catch (e) { go.disabled = false; err.textContent = e.code === 'E_FORBIDDEN' ? T.full : e.code === 'E_RATE' ? S.rate : S.netErr; err.classList.add('on'); }
@@ -774,7 +773,7 @@
           acct && acct.words ? row(S.lg.words, el('span'), el('button', { type: 'button', class: 'linkbtn', onclick: () => showWords(acct) }, S.lg.show)) : null,
           acct ? row(S.sessionK, el('span', { class: 'faint' }, S.signedIn), el('button', { type: 'button', class: 'btn sm', onclick: async () => { await A.logout(); acct = null; draw(); } }, S.logout)) : null),
         acct ? linkedBox() : null,
-        acct ? (() => { const h = el('div', { class: 'stack', id: 'tokens' }); tokensBox(h); return h; })() : null,
+        acct ? el('div', { class: 'box' }, A.ai.entry()) : null,
         acct ? el('div', { class: 'box' }, row(S.delAcct, twice('del', S.delBtn, S.delAcct2, async () => {
           try { await A.api('DELETE', '/me'); store.del('session'); A.dropRecords(); A.session.account = null; acct = null; toast(S.delDone); A.paintAccount(); draw(); } catch (e) { toast(S.netErr); }
         }))) : null,
@@ -1651,6 +1650,7 @@
               el('label', { for: 'p-nick' }, S.shopName), nick, el('label', { for: 'p-city' }, S.city), city, el('label', { for: 'p-bio' }, S.bio), bio,
               el('p', { class: 'hint' }, S.shopHint), err, el('div', { class: 'acts' }, save))),
           el('section', { class: 'sec', id: 'terms' }, el('h2', {}, A.rt.T.rules), A.gd.termsBox(() => A.session.account.terms || null, () => { acct = A.session.account; }).el),
+          el('section', { class: 'sec' }, el('h2', {}, A.ai.T.t), el('div', { class: 'box' }, A.ai.entry())),
           el('section', { class: 'sec' }, el('h2', {}, S.myKeysT),
             keys.length ? el('div', { class: 'cbox' }, keys.map(k => {
               const s_ = A.CAT._sellers.get(k), st = bindState(s_ && s_.account ? [s_.account] : [], acct.address);
@@ -2631,8 +2631,6 @@
     addEventListener('hashchange', () => { const k = location.hash.slice(1); if (have.includes(k)) pick(k); });
     /* 买家区的上手页给买家席的安装提示词，卖家区的给卖家席的 */
     const pre = $('#deploy');
-    const mcp = $('#mcpprompt');
-    if (mcp) { mcp.textContent = window.PROMPTS.make('mcp', DL, { role: A.ZONE, site: location.origin }); $('#copymcp').onclick = e => copyText(mcp.textContent, e.currentTarget, mcp); const mk = $('#mktoken'); if (mk) mk.onclick = () => A.needLogin(() => tokenSheet()); }
     const render = () => { pre.textContent = window.PROMPTS.make('deploy', DL, { role: A.ZONE }); };
     $('#copydeploy').onclick = e => copyText(pre.textContent, e.currentTarget, pre);
     $$('[data-goagent]').forEach(a => { a.onclick = e => { e.preventDefault(); pick('agent'); scrollTo({ top: 0, behavior: 'smooth' }); }; });
@@ -2640,7 +2638,7 @@
     A.loadCatalog().catch(() => { });
   }
 
-  A.notifyBar = notifyBar; A.notified = notified;
+  A.notifyBar = notifyBar; A.notified = notified; A.tokensBox = tokensBox; A.bindForm = bindForm;
   A.statusLine = statusLine;
   A.pages = Object.assign(A.pages || {}, { orders: pageOrders, me: pageMe, messages: pageMessages, seller: pageSeller, sorders: pageSeller, sshop: pageSellerShop, sagent: pageSellerAgent, rulings: pageRulings, data: pageData, fees: pageFees, promote: pagePromote, paid: pagePaid, proven: pageProven, support: pageSupport, mailoff: pageMailOff, signin: pageSignin, sell: pageSell, start: pageStart, legal: () => { A.loadCatalog().catch(() => { }); } });
   (A.pages[PAGE] || (() => { }))();

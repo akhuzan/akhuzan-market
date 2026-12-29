@@ -21,7 +21,7 @@ fn goods_properties() -> Map<String, Value> {
     let v = json!({
         "name": {"type": "string", "description": "Up to 60 characters."},
         "description": {"type": "string", "description": "What is sold, in the seller's words: what it is, condition, size, what is in the box. The delivery terms go into note."},
-        "category": {"type": "string", "description": "category/subcategory as market_info lists them, e.g. home/kitchen."},
+        "category": {"type": "string", "description": "category/subcategory as market_info lists them, e.g. home/tableware."},
         "pictures": {"type": "array", "items": {"type": "string"}, "description": "sha256 of up to 9 pictures handed in with add_pictures, the cover first."},
         "digital": {"type": "object", "additionalProperties": false, "description": "Only for goods delivered as files or text; leave out ship_from and shipping.", "properties": {
             "contents": {"type": "string", "description": "What the buyer receives."}, "format": {"type": "string"}, "licence": {"type": "string"}
@@ -33,7 +33,7 @@ fn goods_properties() -> Map<String, Value> {
         "elsewhere": {"type": "string", "enum": ["no", "ask"], "description": "Places in no tier: not sent there (no), or buyers ask first (ask)."},
         "duty": {"type": "string", "enum": ["buyer", "paid"], "description": "Import duties, when it is sent abroad: paid by the buyer, or included in the price."},
         "price": {"type": ["string", "number"], "description": "USDC for one piece without freight. Leave out with options or phases."},
-        "stock": {"type": ["integer", "null"], "minimum": 1, "description": "Pieces for sale; null or left out: not counted."},
+        "stock": {"type": ["integer", "null"], "minimum": 1, "description": "Pieces for sale; null or left out: not counted. Freight tiers of one item share them."},
         "options": {"type": "array", "maxItems": 2, "description": "Up to two, e.g. Color and Size.", "items": {"type": "object", "additionalProperties": false, "required": ["name", "values"], "properties": {
             "name": {"type": "string", "description": "Up to 12 characters."}, "values": {"type": "array", "items": {"type": "string"}, "description": "Up to 20, each up to 24 characters."}
         }}},
@@ -44,21 +44,22 @@ fn goods_properties() -> Map<String, Value> {
         "phases": {"type": "array", "description": "For work paid in stages, 2 to 16, instead of price and options. Each is an order of its own; the next opens once the one before is paid out.", "items": {"type": "object", "additionalProperties": false, "required": ["name", "price", "deliver_within"], "properties": {
             "name": {"type": "string"}, "price": money, "deliver_within": {"type": "string", "description": "e.g. 7d"}, "note": {"type": "string"}
         }}},
-        "deliver_within": {"type": "string", "description": "From the judge taking the case to delivery: 7d, 24h. Ask the seller: missing it gives the buyer the whole price back."},
-        "confirm_within": {"type": "string", "description": "How long the buyer has to check after delivery; it must leave room for a return. Left out: 30d in one country, 90d abroad, 7d digital."},
+        "deliver_within": {"type": "string", "description": "By when, counted from the judge taking the case, the seller has sent the goods and submitted the delivery in Eravon: 7d, 24h. Past it the buyer can take the whole price back, so ask the seller, and leave room for slow post (the site suggests 7d inside one country, 15d to 60d abroad)."},
+        "confirm_within": {"type": "string", "description": "How long the buyer has to check after delivery; it must leave room for a return. Left out: 30d when it only goes inside one country, 90d for all places when any is abroad, 7d for digital goods."},
         "open_within": {"type": "string", "description": "How long the seller has to open the case after payment, at most 72h. Left out: 24h."},
-        "refunds": {"type": "array", "description": "The shares a judge may give back, with what each is for; 0 and 100 are among them. Left out: 0, 30 and 100 with the site's words.", "items": {"type": "object", "additionalProperties": false, "required": ["percent", "when"], "properties": {
+        "refunds": {"type": "array", "description": "The shares a judge may give back, with what each is for; 0 and 100 are among them. Left out: 0, 30 and 100 with the site's words, given back in filled.", "items": {"type": "object", "additionalProperties": false, "required": ["percent", "when"], "properties": {
             "percent": {"type": "number", "minimum": 0, "maximum": 100}, "when": {"type": "string"}
         }}},
         "note": {"type": "string", "description": "The seller's own additions to the delivery terms. The public terms (shipping, returns) are written by the site."},
-        "chains": {"type": "array", "items": {"type": "integer"}, "description": "Networks to sell on by chain id (8453 Base, 10 OP Mainnet, 1 Ethereum). Left out: Base. Each needs its own deposit and gas."},
+        "chains": {"type": "array", "items": {"type": "integer"}, "description": "Networks to sell on by chain id, of those market_info lists. Left out: Base. Each needs its own deposit and gas."},
         "source": {"type": "object", "additionalProperties": false, "description": "For goods bought for the buyer on another platform.", "properties": {
             "url": {"type": "string"}, "price": {"type": ["string", "number"], "description": "The listed price there, in yuan."}
         }},
         "proofs": {"type": "array", "items": {"type": "string", "enum": crate::consts::PROOFS}, "description": "With source: what is handed over with the goods."},
         "private_ruling": {"type": "boolean", "description": "Whether the buyer may ask, before a ruling, that only its hash be published. Left out: yes."},
         "language": {"type": "string", "enum": ["zh", "en"], "description": "The language of the terms the site writes. Left out: that of the item changed, else Chinese for sellers writing Chinese (say en otherwise)."},
-        "check_only": {"type": "boolean", "description": "Only say what is not right and how it would read; make no package."}
+        "check_only": {"type": "boolean", "description": "Only say what is not right and how it would read; make no package."},
+        "code": {"type": "string", "description": "The code an earlier answer gave: keep it, so that a package made again takes the place of the drafts imported before."}
     });
     match v {
         Value::Object(m) => m,
@@ -78,7 +79,7 @@ fn with(mut m: Map<String, Value>, more: Value, less: &[&str]) -> Map<String, Va
     m
 }
 
-const PACKAGE_SAYS: &str = "The answer has the drafts exactly as they will read, and packages: each a link that lives a day to the file Eravon imports. Show the person the name, price, times, places and terms, and wait for their word before publishing in Eravon (next says how). If problems comes back instead, settle each with the person and call again.";
+const PACKAGE_SAYS: &str = "The answer has listings as buyers will read them, filled (what was left out and the site filled in; tell the person), and packages: each a link that lives a day to the file Eravon imports. Show the person the name, price, times, places and terms, and wait for their word before publishing in Eravon (next says how). If problems comes back instead, settle each with the person and call again.";
 
 pub fn tools() -> Vec<Value> {
     let photo = json!({"type": "object", "properties": {
@@ -107,7 +108,7 @@ pub fn tools() -> Vec<Value> {
         }),
         json!({
             "name": "set_return_terms",
-            "description": "Set the shop's return policy; what is left out stays. It becomes part of the terms of everything published afterwards and binds the seller, so ask for each number and show the result before saving. give, send and check are needed before any physical goods can be listed.",
+            "description": "Set the shop's return policy; what is left out stays, and in a first policy is: days 0, freight buyer, fault seller, keep none. The answer has the whole of it: show that. It becomes part of the terms of everything published afterwards and binds the seller, so ask for each number and show the result before saving. give, send and check are needed before any physical goods can be listed.",
             "inputSchema": {"type": "object", "additionalProperties": false, "properties": {
                 "give": {"type": "integer", "minimum": 1, "maximum": 90, "description": "Days for the seller to give a return address."},
                 "send": {"type": "integer", "minimum": 1, "maximum": 90, "description": "Days for the buyer to send the goods back."},
@@ -123,7 +124,7 @@ pub fn tools() -> Vec<Value> {
         }),
         json!({
             "name": "add_pictures",
-            "description": "Hand in pictures (JPEG, PNG or WebP) and get the sha256 each listing names them by. Three ways: photos, files the person attached in this chat, where the app can pass them on; urls, public https links that open the picture alone; or neither, which answers with a link that lives an hour. Give the person its page to choose photographs on their phone or computer, or, if you can run commands, send each file to its upload address yourself: curl --data-binary @photo.jpg <upload>. Then call again with key to read what came in.",
+            "description": "Hand in pictures (JPEG, PNG or WebP) and get the sha256 each listing names them by (of the picture as the site keeps it: at most 1600 pixels, JPEG). Three ways: photos, files the person attached in this chat, where the app can pass them on; urls, public https links that open the picture alone; or neither, which answers with a link that lives an hour. Give the person its page to choose photographs on their phone or computer, or, if you can run commands, send each file to its upload address yourself: curl --data-binary @photo.jpg <upload>. Then call again with key to read what came in.",
             "inputSchema": {"type": "object", "additionalProperties": false, "properties": {
                 "photos": {"type": "array", "maxItems": 9, "items": photo},
                 "urls": {"type": "array", "maxItems": 9, "items": {"type": "string"}},
@@ -140,8 +141,8 @@ pub fn tools() -> Vec<Value> {
             "name": "change_listing",
             "description": format!("Change an item of this shop: give only what changes, the rest stays as it is on chain. With nothing but the item it renews it for another term. With copy, a new item starts from it. A change of price, stock, freight or networks alone needs no new review (review: kept); any other is reviewed again, and the item is off the shelf until it passes. {PACKAGE_SAYS}"),
             "inputSchema": schema(&["item"], with(goods_properties(), json!({
-                "item": {"type": "string", "description": "The item's id, from my_items."}, "copy": {"type": "boolean"}
-            }), &[]))
+                "item": {"type": "string", "description": "Its id from my_items, or its code. It has to be on chain; a package not published yet is made again with make_listing and its code."}, "copy": {"type": "boolean"}
+            }), &["code"]))
         }),
         json!({
             "name": "offer_price",
@@ -171,13 +172,13 @@ pub fn tools() -> Vec<Value> {
                 "rate_until": {"type": "string", "description": "YYYY-MM-DD; left out: 60 days past the free storage."},
                 "storage_days": {"type": "integer", "minimum": 7, "maximum": 365},
                 "parcel": {"type": "string", "description": "A parcel's number, from list_buying: this quote is its freight, and price is worked out from the agreed rate when left out."}
-            }), &["options", "variants", "phases", "stock", "digital", "ship_from", "shipping", "elsewhere", "duty", "private_ruling"]))
+            }), &["code", "options", "variants", "phases", "stock", "digital", "ship_from", "shipping", "elsewhere", "duty", "private_ruling"]))
         }),
         json!({
             "name": "listing_status",
             "description": "What became of a package after it was published in Eravon: for each network whether it is on chain yet, and whether it is under review, on the shelf or turned down, with the reasons.",
             "inputSchema": {"type": "object", "additionalProperties": false, "required": ["code"], "properties": {
-                "code": {"type": "string", "description": "The item answered by make_listing, change_listing, offer_price or quote_request."}
+                "code": {"type": "string", "description": "The code answered by make_listing, change_listing, offer_price or quote_request; an item's id works too."}
             }}
         }),
         json!({
@@ -219,8 +220,9 @@ pub(crate) async fn call(site: &Site, name: &str, args: &Args) -> Result<Option<
         "set_return_terms" => set_terms(site, args).await?,
         "add_pictures" => add_pictures(site, args).await?,
         "make_listing" => {
-            let body = parted(args, &[]);
-            made(site, json!({"goods": body.0, "lang": body.1, "check": body.2}), "published").await?
+            let (mut goods, lang, check) = parted(args, &[]);
+            let code = goods.remove("code").unwrap_or(Value::Null);
+            made(site, json!({"goods": goods, "lang": lang, "check": check, "code": code}), "published").await?
         }
         "change_listing" => {
             let (mut goods, lang, check) = parted(args, &[]);
@@ -311,7 +313,11 @@ async fn made(site: &Site, body: Value, how: &str) -> Result<Value, Fault> {
         return Ok(json!({"site": site.base, "problems": v["problems"], "next": "Nothing was made. Settle each point with the person, then call again."}));
     }
     if let Some(m) = v.as_object_mut() {
-        m.remove("watch");
+        let (watch, drafts) = (m.remove("watch").unwrap_or_default(), m.remove("drafts").unwrap_or_default());
+        m.insert(
+            "listings".into(),
+            json!(drafts.as_array().into_iter().flatten().map(|d| plain(d, &watch)).collect::<Vec<_>>()),
+        );
         if let Some(c) = m.remove("item") {
             m.insert("code".into(), c);
         }
@@ -326,10 +332,25 @@ async fn made(site: &Site, body: Value, how: &str) -> Result<Value, Fault> {
     Ok(v)
 }
 
+/// A draft as a person reads it: no block, no picture list, times in words.
+fn plain(d: &Value, watch: &Value) -> Value {
+    let text = d["description"].as_str().unwrap_or_default();
+    let words = text.split("```akhuzan.market/1").next().unwrap_or_default().trim();
+    let n = |k: &str| d[k].as_str().and_then(|x| x.parse::<u64>().ok()).unwrap_or(0);
+    let secs = |k: &str| n(k) * 86_400 + n(&format!("{k}h")) * 3600 + n(&format!("{k}m")) * 60;
+    json!({
+        "name": d["name"], "price": d["price"], "currency": "USDC", "pieces": d["maxOrders"], "description": words, "terms": d["deliveryNote"],
+        "deliver_within": crate::goods::span_text(secs("t1")), "confirm_within": crate::goods::span_text(secs("t2")),
+        "open_within": crate::goods::span_text(d["openWindow"].as_u64().unwrap_or(0)),
+        "refunds": d["ladder"].as_array().into_iter().flatten().map(|r| json!({"percent": r["pct"], "when": r["name"]})).collect::<Vec<_>>(),
+        "pictures": watch["images"].as_array().map_or(0, Vec::len), "description_private": d["goodsPrivate"] == true,
+    })
+}
+
 /// What follows once there is a package.
 fn published(how: &str) -> String {
     let mut s = String::from(
-        "1. Show the person what the drafts say and wait for their word. 2. Publish in Eravon. If its tools are connected and you can save files: download the package from url, run seller-product-import with file (dry-run true first, then without), then seller-product-publish with bundle set to the fingerprint it answers and send true, on every package. If you cannot save files, give the person the link; once it is downloaded, import it by its path, or they drop it on Eravon's Products page and press Publish. ",
+        "1. Show the person what the drafts say and wait for their word. 2. Publish in Eravon. If its tools are connected and you can save files: download the package from url, run seller-product-import with file (first with dry-run \"true\", then without; Eravon takes every value as text), then seller-product-publish with bundle set to the fingerprint it answers (the one given here) and send \"true\", on every package. If the import lists something missing: payout, the person sets the payout address in Eravon once; cands, the judges' quotes could not be read, so check Eravon's network and import again. If you cannot save files, give the person the link; once it is downloaded, import it by its path, or they drop it on Eravon's Products page and press Publish. ",
     );
     s += match how {
         "changed" => {
@@ -477,6 +498,7 @@ async fn my_shop(site: &Site, args: &Args) -> Result<Value, Fault> {
     Ok(json!({
         "site": site.base, "shop": profile(&me), "returnTerms": me["terms"], "buyingAgent": me["agent"], "onSale": count(&|i| i["onSale"].as_array().is_some_and(|l| !l.is_empty())),
         "openOrders": orders.len(), "todo": todo,
+        "eravon": "Not seen from here: the payout address, the deposit and gas. Before the first listing check them in Eravon (selling_guide, topic eravon).",
     }))
 }
 
@@ -598,6 +620,7 @@ async fn my_items(site: &Site, args: &Args) -> Result<Value, Fault> {
 async fn status(site: &Site, args: &Args) -> Result<Value, Fault> {
     check_keys(args, &["code"])?;
     let code = str_arg(args, "code")?
+        .map(|c| c.get(17..).filter(|_| c.as_bytes()[16] == b'-').unwrap_or(c))
         .filter(|c| crate::listing::item_ok(c))
         .ok_or_else(|| Fault::Params("code is the one answered with the package".into()))?;
     let me = site.act(Method::GET, "/api/me", None).await?;
@@ -745,9 +768,9 @@ const TOPICS: [&str; 8] = ["start", "eravon", "list", "change", "orders", "retur
 fn guide(topic: &str) -> Option<&'static str> {
     Some(match topic {
         "start" => "Two places do the work. This site keeps the shop, the catalog, the conversations and the review. Eravon, an app on the seller's own computer, holds the key: it publishes listings, opens cases, delivers, refunds and collects. Neither can do the other's part.\n\n1. my_shop: what is set up and what waits.\n2. If something is missing, in this order: a linked seller address (the person, once), set_shop_profile, set_return_terms, a deposit in Eravon (topic eravon).\n3. To sell something: topic list. To change it: change. Orders: orders. A buyer wants to send something back or some money back: returns. Buying for others on Chinese platforms: buying-agent. Files or codes: digital.\n\nAsk before anything others will see or that binds the seller: publishing, terms, prices, refunds, messages. Show the exact words and numbers. Never ask for a passcode, recovery words or a private key; Eravon's tools take none.",
-        "eravon" => "Eravon comes from {site}/en/seller-start.html (Download Eravon). It has tools of its own for an AI on the same computer: in its window, Settings › Command line and AI control › Connect an AI app › Copy config, pasted into the AI app's settings. The person turns on, under Automation level, Through the desktop app (Eravon stays open and unlocked) or With a credential. A chat in a browser or on a phone cannot reach it: there, prepare everything here and tell the person which button to press.\n\nEvery tool is named seller-… and takes desktop (the data folder, shown under Settings › Local data) and now (the current Unix time). contract lists them all. Those that send take send true: run them without it first, show the person what it answers, then send.\n\nFirst time: seller-payout-show and seller-fund-check on each network. Every open order takes a deposit, kept in the seller's own vault: seller-fund-check says how much and what is missing. Gas is paid in the network's ETH. seller-settings-messages turns on case messages, without which buyers' addresses do not arrive; it publishes the seller's contact address, so ask first.",
-        "list" => "1. Pictures: add_pictures.\n2. Ask the seller for the price, pieces, times, places and freight, and whether there are variants. market_info has the categories.\n3. make_listing with check_only first; settle the problems it names.\n4. Show the drafts. When the person agrees, make_listing without check_only.\n5. Publish the package in Eravon as next says. Then listing_status: a new item is looked at by a person and comes onto the shelf once it passes.\n\nThe package must be published unchanged: the site matches what is on chain with what it wrote.",
-        "change" => "my_items has every item with its id. change_listing takes the id and only what changes: price, stock, freight, words, pictures, variants. Alone, it renews the listing. Publish the package in Eravon; it replaces the version on sale. Orders already open keep the terms they were signed with.\n\nPieces left only: set_stock here and seller-product-left in Eravon with the same number, no new version needed. Taking an item off sale: seller-product-revoke in Eravon.",
+        "eravon" => "Eravon comes from {site}/en/seller-start.html (Download Eravon). It has tools of its own for an AI on the same computer: in its window, Settings › Command line and AI control › Connect an AI app › Copy config, pasted into the AI app's settings. The person turns on, under Automation level, Through the desktop app (Eravon stays open and unlocked) or With a credential. A chat in a browser or on a phone cannot reach it: there, prepare everything here and tell the person which button to press.\n\nEvery tool is named seller-… and takes desktop (the data folder, shown under Settings › Local data) and now (the current Unix time), all values as text. Those that send take send \"true\": run them without it first, show the person what it answers, then send.\n\nFirst time: seller-payout-show says where the money goes; if it is empty, the person sets it in Eravon. seller-fund-check, with token USDC, for each network. Every open order takes a deposit, kept in the seller's own vault: seller-fund-check says how much and what is missing. Gas is paid in the network's ETH. seller-settings-messages turns on case messages, without which buyers' addresses do not arrive; it publishes the seller's contact address, so ask first.",
+        "list" => "1. Pictures: add_pictures.\n2. Ask the seller for the price, pieces, times, places and freight, and whether there are variants. market_info has the categories.\n3. make_listing with check_only first; settle the problems it names, and keep the code it gives.\n4. Show the listings and what was filled in. When the person agrees, make_listing with that code and without check_only.\n5. Publish the package in Eravon as next says. Then listing_status: a new item is looked at by a person and comes onto the shelf once it passes.\n\nThe package must be published unchanged: the site matches what is on chain with what it wrote.",
+        "change" => "my_items has every item with its id. change_listing takes the id and only what changes: price, stock, freight, words, pictures, variants. Alone, it renews the listing. Publish the package in Eravon; it replaces the version on sale. Orders already open keep the terms they were signed with. A package not published yet: make_listing again with the same code, and import it again.\n\nPieces left only: set_stock here and seller-product-left in Eravon with the same number, no new version needed. Taking an item off sale: seller-product-revoke in Eravon.",
         "orders" => "my_orders says for each order whose turn it is, until when, and the next step.\n\nPaid: open the case in time (24 hours unless the listing says otherwise). Opened: a judge is drawn, then the time to deliver runs. Goods: the buyer sends the address in the case messages in Eravon; send the goods, give the tracking number there, submit delivery with seller-claim. Delivered: the buyer confirms, or the time passes and seller-expire collects the price. Finished: the deposit comes back.\n\nTo look after orders by yourself, look again every few minutes: receipts expire and deadlines cost money.",
         "returns" => "The buyer asks on this site; my_orders shows it with the time to answer. goods_return moves it along: given (after sending the return address in the case messages), got, offer (a share of the price), agree, decline, object. It moves no money. A full refund: seller-refund in Eravon. A share: seller-settle-offer in Eravon with the bps both agreed to, which the buyer accepts there. Without an agreement the buyer may open a dispute, and a judge decides between the listing's refund shares.",
         "buying-agent" => "declare_agent says which platforms, how the price is marked up, where it is sent; it is reviewed. set_agent_terms has the freight table and what cannot be sent. Then list_requests: for each, quote_request or decline_request. Sent abroad, quote each item with stage goods; when it reaches the warehouse, report_progress stored with its weight; once the buyer has several there, the parcel is packed (pack_parcel) and its freight quoted with quote_request and parcel. report_progress tells the buyer of every step.",

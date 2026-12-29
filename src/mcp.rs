@@ -81,7 +81,7 @@ pub struct Args {
     pub token: Option<String>,
 }
 
-const NO_TOKEN: &str = "this tool acts for an account: start the server with --token-file <a file holding an agent token>. The account makes one on the site under Me › Security › Agent tokens.";
+const NO_TOKEN: &str = "this tool acts for an account: start the server with --token-file <a file holding an agent token>. The account makes one on the site, on the “Connect your AI” page.";
 
 /// Public nodes `verify_item` asks when none is given for a chain.
 const DEFAULT_RPC: [(u64, &str); 8] = [
@@ -179,7 +179,7 @@ impl Site {
         let v: Value = serde_json::from_slice(&a.body).unwrap_or(Value::Null);
         if !(200..300).contains(&a.status) {
             let (code, message) = (v["error"]["code"].as_str().unwrap_or("E_HTTP"), v["error"]["message"].as_str().unwrap_or(""));
-            return Err(Fault::Tool(format!("the site refused (HTTP {}, {code}): {message}", a.status)));
+            return Err(Fault::Tool(format!("the site refused ({code}): {message}")));
         }
         Ok(v)
     }

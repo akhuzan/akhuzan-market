@@ -205,8 +205,9 @@ try {
   await click('#p-avrm');
   await until('头像移除', () => ev(`!document.querySelector('.sheet .avslot img')`));
   ok(true, '点「移除头像」后回到字头像');
-  step('AI 代理令牌：在「我的 › 安全」里建一枚、用它读账号、吊销');
-  await go('/me.html#security');
+  step('AI 代理令牌：从「我的 › 安全」进接入页，建一枚、用它读账号、吊销');
+  await go('/me.html#security'); await until('接入 AI 一行', () => ev(`!!document.querySelector('#ai-entry a[href="connect-ai.html"]')`));
+  await go('/connect-ai.html');
   await until('令牌一栏', () => ev(`!!document.getElementById('tk-new')`));
   ok((await text('#tk-box')).includes('暂无令牌'), '起初「暂无令牌」');
   await click('#tk-new');
@@ -215,13 +216,12 @@ try {
   await click('#tk-make');
   const token = await until('令牌显示', () => ev(`(document.getElementById('tk-token') || {}).textContent || ''`));
   ok(/^amk_[0-9a-f]{64}$/.test(token), '令牌只在建好这一刻显示：amk_ 加 64 位十六进制');
-  ok((await text('.tkout')).includes('--token-file'), '面板里给出 MCP 服务器的启动命令');
   const as = await (await fetch(SITE + '/api/me', { headers: { authorization: 'Bearer ' + token } })).json();
   ok(as.address === address, '凭这枚令牌读到的是这个账号');
   ok((await fetch(SITE + '/api/me', { method: 'DELETE', headers: { authorization: 'Bearer ' + token } })).status === 401, '凭令牌删不了账号');
-  await go('/me.html#security');
+  await go('/connect-ai.html');
   await until('列出令牌', async () => (await text('#tk-box')).includes('验收用'));
-  ok(!(await text('#me')).includes(token.slice(8, 40)), '列表里不再出现令牌本身');
+  ok(!(await text('#connectai')).includes(token.slice(8, 40)), '列表里不再出现令牌本身');
   await ev(`document.querySelector('#tk-box [data-id]').click()`); await sleep(300);
   await ev(`document.querySelector('#tk-box [data-id]').click()`);
   await until('吊销', async () => (await text('#tk-box')).includes('暂无令牌'));

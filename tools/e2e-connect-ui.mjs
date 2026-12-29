@@ -1,0 +1,78 @@
+#!/usr/bin/env node
+// 验收：接入 AI，从界面走到底。环境由 tools/buying-env.mjs 起（本机模拟链加一台临时服务器），不联网。
+//
+//   node tools/e2e-connect-ui.mjs [--bin <akhuzan-market>] [--shots <存截图的目录>]
+//
+// 接入页的几节与各家的添加步骤；同意书：没登录、选哪一档、绑定店铺、同意、取消、认不得的应用、过期；
+// 同意之后真的拿到令牌、调得到工具；已接入的列表与断开；选图页；代理令牌
+import http from 'node:http';
+import { createHash, randomBytes } from 'node:crypto';
+import { join } from 'node:path';
+import { start, REPO, SELLER } from './buying-env.mjs';
+import { browser, step, ok } from './ui-tab.mjs';
+
+const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; }, J = JSON.stringify;
+const env = await start({ port: 20000 + process.pid % 20000, bin: arg('--bin', join(REPO, 'target/debug/akhuzan-market')) }), SITE = env.site;
+const { tab, rough, kill } = browser(SITE, arg('--shots'));
+
+/* 一个电脑上的 AI 程序：登记自己、把浏览器送去同意书、在本机端口上等回来的代码 */
+const waiting = []; const back = http.createServer((q, r) => { const u = new URL(q.url, 'http://x'); r.end('<title>ok</title>done'); if (u.pathname === '/callback') waiting.shift()?.(Object.fromEntries(u.searchParams)); });
+await new Promise(r => back.listen(0, 'localhost', r)); const CB = `http://localhost:${back.address().port}/callback`;
+const post = (p, b, h = {}) => fetch(SITE + p, { method: 'POST', headers: { 'content-type': 'application/json', ...h }, body: J(b) });
+const client = (await (await post('/oauth/register', { client_name: 'Claude Code', redirect_uris: ['http://localhost/callback'] })).json()).client_id;
+async function ask(redirect = CB) {
+  const verifier = randomBytes(32).toString('base64url'), q = new URLSearchParams({ response_type: 'code', client_id: client, redirect_uri: redirect, state: 's1', code_challenge: createHash('sha256').update(verifier).digest('base64url'), code_challenge_method: 'S256', resource: SITE + '/mcp' });
+  const r = await fetch(`${SITE}/oauth/authorize?${q}`, { redirect: 'manual', headers: { 'accept-language': 'zh-CN' } });
+  return { verifier, page: r.headers.get('location'), came: new Promise(r => waiting.push(r)) };
+}
+const take = async (a, code) => (await fetch(SITE + '/oauth/token', { method: 'POST', body: new URLSearchParams({ grant_type: 'authorization_code', code, client_id: client, redirect_uri: CB, code_verifier: a.verifier }) })).json();
+const rpc = async (token, method, params = {}) => (await post('/mcp', { jsonrpc: '2.0', id: 1, method, params }, { authorization: 'Bearer ' + token })).json();
+const call = async (token, name, args = {}) => { const v = await rpc(token, 'tools/call', { name, arguments: args }); return JSON.parse(v.result.content[0].text); };
+
+let code = 1;
+try {
+  const A = await tab(), B = await tab();
+  await A.signUp({ nickname: '南山杂货' });
+
+  step('接入页');
+  await A.go('/connect-ai.html', `!!document.querySelector('#ai-none')`);
+  ok((await A.text('#ai-addr')) === SITE + '/mcp', '接入地址是本站的 /mcp');
+  await A.has('.aiway', '自定义连接器'); await A.shot('c1-set'); await A.shot('c1-set', 375, 800);
+  for (const [k, w] of [['chatgpt', 'Add custom MCP server'], ['code', 'claude mcp add --transport http --scope user akhuzan-market ' + SITE + '/mcp'], ['codex', 'codex mcp login akhuzan-market'], ['other', 'Authorization: Bearer']]) { await A.click(`.seg [data-k=${k}]`); await A.has('.aiway', w); }
+  await A.shot('c2-other', 375, 800); await A.has('#ai-eravon', '经桌面 App 操作');
+
+  step('同意书：没登录先登录，没选不能同意');
+  let a = await ask(); ok(a.page.startsWith('/connect-ai.html?r='), '送到中文的同意书');
+  await B.go(a.page, `!!document.querySelector('.askai')`); await B.has('.askai h1', '程序「Claude Code」请求接入'); ok(await B.ev(`!!document.querySelector('#ai-login') && document.querySelector('#ai-yes').disabled`), '没登录：请先登录，不能同意'); await B.shot('c3-login'); await B.shot('c3-login', 375, 800);
+  await A.go(a.page, `!!document.querySelector('.askai')`); await A.has('.askai .box', '南山杂货'); ok(await A.ev(`document.querySelector('#ai-yes').disabled`), '没选允许它做什么，不能同意'); await A.shot('c4-ask'); await A.shot('c4-ask', 375, 800);
+
+  step('替我办事：顺手绑好店铺地址，同意之后真的接上');
+  await A.click('input[value=acts]'); await A.has('#ai-shop', '尚未绑定'); await A.click('#ai-bind'); await A.set({ '.sheet .bindform input': SELLER }); await A.click('.sheet .bindform .btn.primary'); await A.until('绑好', `!document.querySelector('.sheet') && !document.querySelector('#ai-bind')`); await A.shot('c5-acts'); await A.shot('c5-acts', 375, 800);
+  await A.click('#ai-yes'); let got = await a.came; ok(got.state === 's1' && got.iss === SITE && got.code, '浏览器回到那个程序，带着代码');
+  let t = await take(a, got.code); ok(t.scope === 'read act' && t.refresh_token, '换到令牌');
+  const me = await call(t.access_token, 'my_shop'); ok(me.shop.name === '南山杂货' && me.shop.sellerAddresses[0] === SELLER, '工具替这个账号办事');
+  await A.go('/connect-ai.html', `!!document.querySelector('[data-con]')`); await A.has('#ai-list', '替我办事'); await A.shot('c6-connected'); await A.shot('c6-connected', 375, 800);
+  await A.go('/me.html#security', `!!document.querySelector('#ai-entry')`); await A.has('#ai-entry', '已接入 1 个'); await A.go('/seller-shop.html', `!!document.querySelector('#ai-entry')`); await A.has('#ai-entry', '已接入 1 个');
+
+  step('选图页：不用登录，传完 AI 就取得到');
+  const link = await call(t.access_token, 'add_pictures'); const p = new URL(link.pageZh); await B.go(p.pathname + p.search, `!!document.querySelector('#ph-pick')`); await B.shot('c7-photos', 375, 800);
+  await B.ev(`(async () => { const dt = new DataTransfer(); for (const c of ['#a33', '#3a3', '#33a']) { const v = document.createElement('canvas'); v.width = 2000; v.height = 1500; const x = v.getContext('2d'); x.fillStyle = c; x.fillRect(0, 0, 2000, 1500); dt.items.add(new File([await new Promise(r => v.toBlob(r, 'image/png'))], 'p.png', { type: 'image/png' })); } dt.items.add(new File(['x'], 'bad.png', { type: 'image/png' })); const i = document.querySelector('#ph-in'); i.files = dt.files; i.dispatchEvent(new Event('change')); })()`);
+  await B.has('#photos', '已上传 3 张'); await B.has('#photos .err', '1 张无法读取'); await B.shot('c8-photos'); await B.shot('c8-photos', 375, 800);
+  const pics = await call(t.access_token, 'add_pictures', { key: link.key }); ok(pics.pictures.length === 3, 'AI 取到三张');
+  await B.go('/photos.html?k=00', `!!document.querySelector('.paid')`); await B.has('#photos', '该链接已过期');
+
+  step('断开：再点一次才断，断了令牌随即失效');
+  await A.go('/connect-ai.html', `!!document.querySelector('[data-con]')`); await A.click('[data-con] .btn'); await A.has('[data-con]', '再点一次断开'); await A.click('[data-con] .btn'); await A.until('断开', `!!document.querySelector('#ai-none')`); ok((await post('/mcp', { jsonrpc: '2.0', id: 1, method: 'ping' }, { authorization: 'Bearer ' + t.access_token })).status === 401, '令牌随即失效');
+
+  step('只看；取消；认不得的应用；用过的请求');
+  a = await ask(); await A.go(a.page, `!!document.querySelector('.askai')`); await A.click('input[value=reads]'); ok(await A.ev(`!document.querySelector('#ai-shop')`), '只看不问店铺地址'); await A.click('#ai-yes'); got = await a.came; t = await take(a, got.code); ok(t.scope === 'read', '只看的令牌');
+  const names = (await rpc(t.access_token, 'tools/list')).result.tools.map(x => x.name); ok(names.includes('my_orders') && !names.includes('send_message'), '工具里没有会改动的');
+  await A.go(a.page, `!!document.querySelector('.paid')`); await A.has('.paid', '已过期');
+  a = await ask(); await A.go(a.page, `!!document.querySelector('.askai')`); await A.click('#ai-no'); got = await a.came; ok(got.error === 'access_denied' && !got.code, '取消：告诉程序没有同意');
+  const bad = await ask('https://evil.example/cb'); await A.go(bad.page, `!!document.querySelector('.paid')`); await A.has('.paid', '无法接入该应用'); await A.shot('c9-bad'); await A.shot('c9-bad', 375, 800);
+
+  step('代理令牌：给不能打开浏览器的 AI');
+  await A.go('/connect-ai.html', `!!document.querySelector('#tk-new')`); await A.click('#tk-new'); await A.set({ '#tk-label': '服务器' }); await A.click('#tk-make'); await A.until('令牌', `!!document.querySelector('#tk-token')`); const tok = await A.text('#tk-token'); ok((await call(tok.trim(), 'my_account')).nickname === '南山杂货', '放进请求头就能用'); await A.shot('c10-token'); await A.shot('c10-token', 375, 800);
+  ok(!A.errs.length && !B.errs.length, '页面没有脚本错误 ' + A.errs.concat(B.errs).join('\n')); ok(!rough.length, '版面没有毛边 ' + rough.join('\n'));
+  console.log('\n接入 AI 全检通过'); code = 0;
+} catch (e) { console.error(e); } finally { kill(); back.close(); await env.stop?.(); process.exit(code); }

@@ -182,9 +182,10 @@ tools/pull-backup.sh <ssh 主机> /var/lib/akhuzan-market ~/akhuzan-backups
 - `/data/catalog.json`、`/data/items/<商品号>.json`、`/data/search.json`、`/data/rulings.json`（判官的全部裁决与链上锚定）、`/api/orders?buyer=<地址>`：格式见 [`spec/market.md`](spec/market.md)，JSON Schema 在 [`spec/schema/`](spec/schema)。
 - `/data/agents.json`（代购名单）、`/data/stops.json`（停用名单）、`/api/quotes?ref=<请求编号>`（一条代购请求收到的报价）。
 - `/api/chains/live`：各链此刻的读数，付款、确认收货、发布、开案、提交交付各花多少美元（小数点后六位）与出块间隔；`akhuzan-market chains` 在命令行读一遍。
+- `<站点>/mcp`：把自己的 AI 直接接上来（MCP，OAuth 登录，不用下载程序）。在 `connect-ai.html` 有各家的添加步骤；同意时选「只看」或「替我办事」，随时断开。卖家可以让 AI 设店铺资料与退货条例、传图、上架、改价、单独报价、看审核与订单；发布、开案、交付、退款在 Eravon 里签名，由 Eravon 自己的 MCP 办。
 - `akhuzan-market mcp --site <站点> [--token-file <文件>] [--rpc <链号>=<节点网址>]`：MCP 服务器。不给令牌时只读：`search_items`、`get_item`、`verify_item`（直接读链逐项核对；合约地址与节点是程序自带的或你用 `--rpc` 给的，不取自站点）、`list_orders`、`market_info`、`list_agents`、`get_agent`、`get_shop`、`get_quotes`、`list_rulings`、`make_listing_block`（拼出标记块并照服务器的规则检查）。给了代理令牌再多十件替账号办的事：`my_account`、`send_request`、`ask_about_item`、`list_conversations`、`read_conversation`、`send_message`、`declare_agent`、`withdraw_agent`、`set_stock`、`write_review`。
-- 代理令牌在「我的 › 安全」里建，只显示一次，随时吊销。它不能改资料、密码与绑定的卖家地址，不能删账号，碰不到钱；它不持链上的钥，不发交易。
-- 与 Eravon 相连的动作旁有「提示词」键：付款、前往订单并处理、发布商品与报价、卖家处理订单；上手页另有安装 Eravon 与接上本站 MCP 的两份。提示词让代理用 Eravon 命令行去做，付款与发布前等你回复确认的词。只在本站做的事（找代购、写评价、提交代购声明）没有提示词键。
+- 代理令牌在「接入 AI」页里建，给不能打开浏览器的 AI 用，只显示一次，随时吊销。它不能改资料、密码与绑定的卖家地址，不能删账号，碰不到钱；它不持链上的钥，不发交易。
+- 与 Eravon 相连的动作旁有「提示词」键：付款、前往订单并处理、发布商品与报价、卖家处理订单；上手页另有安装 Eravon 的一份。提示词让代理用 Eravon 命令行去做，付款与发布前等你回复确认的词。只在本站做的事（找代购、写评价、提交代购声明）没有提示词键。
 
 商品名、说明、交付说明、档位备注与店铺资料由卖家撰写，对 AI 代理来说是不可信输入。
 
@@ -211,6 +212,7 @@ node tools/lang-check.mjs        # 西班牙文、阿拉伯文、法文、印尼
 node tools/lang-left.mjs         # 每一页在英文与那四种语言里各开一次，列出还没译的字
 node tools/e2e-password-ui.mjs   # 用 Eravon 或钱包登录的账号设用户名和密码（自己起服务器，--bin 指给它程序）
 node tools/e2e-promote-ui.mjs    # 帮助推广：绑定收款地址、得到链接、更换与撤回
+node tools/e2e-connect-ui.mjs    # 接入 AI：接入页、同意书、换令牌、调工具、断开、选图页（自己起一台带模拟链的服务器）
 node tools/e2e-account-ui.mjs    # 通知（浏览器推送、Telegram）、买家头像、代理令牌（自己起一台样张服务器）
 node tools/tg-look.mjs --bin <程序> --data <样张数据> --shots <目录>    # Telegram 机器人：六种语言的画面
 # 部署之后，对着正式服务器做接口全检（经 ssh 隧道；不发链上交易，跑完把建过的账号与声明删掉）：

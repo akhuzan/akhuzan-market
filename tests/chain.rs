@@ -1852,7 +1852,20 @@ async fn sample_mode() {
             "declare_agent",
             "withdraw_agent",
             "set_stock",
-            "write_review"
+            "write_review",
+            "selling_guide",
+            "my_shop",
+            "set_shop_profile",
+            "set_return_terms",
+            "add_pictures",
+            "make_listing",
+            "change_listing",
+            "offer_price",
+            "quote_request",
+            "listing_status",
+            "my_items",
+            "my_orders",
+            "export_conversation",
         ]
     );
     assert_eq!(by_id(3)["result"], json!({}));
@@ -4339,13 +4352,13 @@ async fn requests_abroad() {
         "{built}"
     );
     assert_eq!(built["own_heading"], "[Additional notes]");
-    assert!(got[0]["result"]["instructions"].as_str().unwrap().contains("An agent token is loaded"));
+    assert!(got[0]["result"]["instructions"].as_str().unwrap().contains("act for the account"));
     assert_eq!(tool_json(&got[1])["address"], buyer.as_str());
     let sent = tool_json(&got[2]);
     assert_eq!(sent["requests"][0]["agent"], agent.as_str());
     assert_eq!(sent["requests"][0]["ref"].as_str().unwrap().len(), 20);
     assert_eq!(got[3]["result"]["isError"], true, "the agent does not send to France");
-    assert!(got[3]["result"]["content"][0]["text"].as_str().unwrap().contains("the site refused (HTTP 400"));
+    assert!(got[3]["result"]["content"][0]["text"].as_str().unwrap().contains("the site refused (E_FORM)"));
     assert_eq!(tool_json(&got[4])["conversations"].as_array().unwrap().len(), 1, "one with the agent");
     let conv = tool_json(&got[5]);
     assert_eq!(conv["messages"][0]["request"]["country"], "US");
@@ -7137,12 +7150,27 @@ async fn an_ai_runs_a_shop_by_address() {
     let mut look = cup.clone();
     look["check_only"] = json!(true);
     let v = ai.call("make_listing", look).await;
-    assert!(v["packages"].is_null() && v["drafts"].as_array().unwrap().len() == 2, "{v}");
+    assert!(v["packages"].is_null() && v["listings"].as_array().unwrap().len() == 2, "{v}");
+    assert!(
+        !v["listings"].to_string().contains("```") && v["listings"][0]["deliver_within"] == "7d",
+        "in words: {v}"
+    );
+    assert!(v["filled"].to_string().contains("confirm_within 90d"), "what was left out is said: {v}");
+    let looked = v["code"].clone();
+    let mut cup = cup;
+    cup["code"] = looked.clone();
 
     // The package, taken by its link alone, is what the site then reads on chain.
     let v = ai.call("make_listing", cup).await;
     assert_eq!(v["review"], "needed");
+    assert_eq!(v["code"], looked, "the code shown is the code kept");
     let code = v["code"].as_str().unwrap().to_string();
+    assert!(
+        ai.fails("change_listing", json!({"item": code, "price": 24}))
+            .await
+            .contains("not published yet"),
+        "and why it cannot be changed yet"
+    );
     let url = v["packages"][0]["url"].as_str().unwrap().to_string();
     let zip = srv.http.get(&url).send().await.unwrap().bytes().await.unwrap();
     let (doc, files) = unzip(&zip);
@@ -7216,7 +7244,16 @@ async fn an_ai_runs_a_shop_by_address() {
     // Cheaper: only the price is said, everything else is read back, and no new review.
     let v = ai.call("change_listing", json!({"item": id, "price": "22.5"})).await;
     assert_eq!((v["review"].as_str(), v["code"].as_str()), (Some("kept"), Some(code.as_str())), "{v}");
-    let d = &v["drafts"];
+    let zip = srv
+        .http
+        .get(v["packages"][0]["url"].as_str().unwrap())
+        .send()
+        .await
+        .unwrap()
+        .bytes()
+        .await
+        .unwrap();
+    let d = &unzip(&zip).0["drafts"];
     assert_eq!(
         (d[0]["price"].as_str(), d[1]["price"].as_str(), d[0]["maxOrders"].as_u64()),
         (Some("22.5"), Some("29"), Some(4)),
@@ -7225,7 +7262,7 @@ async fn an_ai_runs_a_shop_by_address() {
     let words = |d: &Value| d["description"].as_str().unwrap().to_string();
     assert_eq!(words(&d[0]), words(&doc["drafts"][0]), "the text is byte for byte the one that passed");
     assert_eq!(d[0]["deliveryNote"], doc["drafts"][0]["deliveryNote"]);
-    let v = ai.call("change_listing", json!({"item": id, "description": "手作，容量 220 毫升。"})).await;
+    let v = ai.call("change_listing", json!({"item": code, "description": "手作，容量 220 毫升。"})).await;
     assert_eq!(v["review"], "needed");
     let v = ai.call("change_listing", json!({"item": id, "copy": true, "name": "青瓷杯"})).await;
     assert!(v["code"] != code.as_str() && v["review"] == "needed", "{v}");
@@ -7254,14 +7291,23 @@ async fn an_ai_runs_a_shop_by_address() {
         )
         .await;
     assert_eq!(
-        (v["drafts"][0]["name"].as_str(), v["drafts"][0]["price"].as_str()),
+        (v["listings"][0]["name"].as_str(), v["listings"][0]["price"].as_str()),
         (Some("白瓷杯 × 3"), Some("60")),
         "{v}"
     );
     let number = v["ref"].as_str().unwrap().to_string();
     let (_, read) = srv.get_as(&format!("/api/conversations/{}", conv["id"]), &buyer_token).await;
     assert_eq!(read["messages"].as_array().unwrap().last().unwrap()["request"]["ref"], number.as_str());
-    post_listing(&a, &as_published(&seller, &v["drafts"][0], 9, ALPHA), 108);
+    let zip = srv
+        .http
+        .get(v["packages"][0]["url"].as_str().unwrap())
+        .send()
+        .await
+        .unwrap()
+        .bytes()
+        .await
+        .unwrap();
+    post_listing(&a, &as_published(&seller, &unzip(&zip).0["drafts"][0], 9, ALPHA), 108);
     set_latest(&a, 111);
     wait("the offer", || async {
         srv.get(&format!("/api/quotes?ref={number}")).await.1["quotes"][0]["price"] == "60"
