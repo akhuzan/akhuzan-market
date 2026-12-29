@@ -230,6 +230,24 @@ impl Rpc {
             .ok_or_else(|| anyhow!("eth_getCode {address}: malformed answer"))
     }
 
+    /// The calldata of a transaction.
+    pub async fn tx_input(&self, tx: &str) -> Result<Vec<u8>> {
+        let v = self.call("eth_getTransactionByHash", json!([tx])).await?;
+        v["input"]
+            .as_str()
+            .and_then(|s| crate::crypto::hex_decode(s.strip_prefix("0x")?))
+            .ok_or_else(|| anyhow!("eth_getTransactionByHash {tx}: no transaction or malformed"))
+    }
+
+    /// The logs of a transaction, as the node answers them.
+    pub async fn tx_logs(&self, tx: &str) -> Result<Vec<Value>> {
+        let v = self.call("eth_getTransactionReceipt", json!([tx])).await?;
+        v["logs"]
+            .as_array()
+            .cloned()
+            .ok_or_else(|| anyhow!("eth_getTransactionReceipt {tx}: no receipt or malformed"))
+    }
+
     /// eth_call at the latest block; the answer's hex data.
     pub async fn eth_call(&self, to: &str, data: &str) -> Result<String> {
         let v = self.call("eth_call", json!([{"to": to, "data": data}, "latest"])).await?;

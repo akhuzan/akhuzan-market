@@ -14,6 +14,7 @@ pub mod asked;
 pub mod auth;
 pub mod backup;
 pub mod bot_words;
+pub mod buying;
 pub mod config;
 pub mod connect;
 pub mod consts;

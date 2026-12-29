@@ -276,6 +276,11 @@ async fn follow(app: Arc<App>, f: &mut Follower) {
                 );
                 app.market.changed();
                 app.market.said(f.chain.id, "blocks", None);
+                match f.look_into(&app.store).await {
+                    Ok(true) => app.market.changed(),
+                    Ok(false) => {}
+                    Err(e) => tracing::warn!(chain = f.chain.id, "orders that ended unopened: {e:#}"),
+                }
             }
             Err(e) => {
                 tracing::warn!(chain = f.chain.id, "index round failed: {e:#}");
@@ -798,6 +803,7 @@ async fn start_sample(app: &Arc<App>, s: &Sample) -> Result<()> {
                     records: Vec::new(),
                     postings: Vec::new(),
                     orders: Vec::new(),
+                    unopened: Vec::new(),
                     new_reviews: Vec::new(),
                     referrers: Vec::new(),
                 },
@@ -877,15 +883,12 @@ fn parse_orders_query(q: Option<String>) -> ApiResult<(By, Vec<String>)> {
         }
         side = Some((by, list));
     }
-    let (by, list) = side.ok_or_else(|| ApiError::form("give buyer=<address,…>, seller=<address> or order=<address,…>"))?;
+    let (by, list) = side.ok_or_else(|| ApiError::form("give buyer=<address,…>, seller=<address,…> or order=<address,…>"))?;
     if list.is_empty() {
         return Err(ApiError::form("no address given"));
     }
     if list.len() > ORDERS_MAX_ADDRESSES {
         return Err(ApiError::form(format!("at most {ORDERS_MAX_ADDRESSES} addresses")));
-    }
-    if by == By::Seller && list.len() > 1 {
-        return Err(ApiError::form("give one seller address"));
     }
     Ok((by, list))
 }
@@ -940,11 +943,13 @@ async fn orders(State(app): State<Arc<App>>, headers: HeaderMap, RawQuery(q): Ra
     }
     let snap = app.market.snapshot().ok_or_else(|| ApiError::from(anyhow!("no snapshot yet")))?;
     let live = app.market.live();
-    let mut mine: Vec<&derive::Order> = live
-        .as_ref()
-        .map(|l| &l.snap.orders)
-        .unwrap_or(&snap.orders)
+    let now_ = live.as_ref().map(|l| &l.snap).unwrap_or(&snap);
+    // An order that ended before its case opened is its buyer's to see: the seller had none.
+    let ended: HashMap<(u64, &str), bool> = now_.unopened.iter().map(|(o, paid)| ((o.chain, o.instance.as_str()), *paid)).collect();
+    let mut mine: Vec<&derive::Order> = now_
+        .orders
         .iter()
+        .chain(now_.unopened.iter().filter(|_| by != By::Seller).map(|(o, _)| o))
         .filter(|o| {
             let a = match by {
                 By::Buyer => &o.buyer,
@@ -973,6 +978,7 @@ async fn orders(State(app): State<Arc<App>>, headers: HeaderMap, RawQuery(q): Ra
             Ok::<_, ApiError>((views, derive::reviewed_orders(c)?, steps, crate::originals::digest_asked(c)?))
         })
         .await?;
+    let now = crate::db::now();
     let out: Vec<Value> = mine
         .iter()
         .map(|o| {
@@ -988,6 +994,15 @@ async fn orders(State(app): State<Arc<App>>, headers: HeaderMap, RawQuery(q): Ra
             v["settling"] = json!(live.as_ref().is_some_and(|l| l.settling.contains(&key)));
             v["steps"] = json!(steps.get(&key).cloned().unwrap_or_default());
             v["digestAsked"] = json!(asked.contains(&key));
+            v["asks"] = json!(crate::returns::offered(
+                crate::parcels::kind_in(now_, o),
+                o.status,
+                crate::returns::confirm_end(o),
+                now
+            ));
+            if let Some(paid) = ended.get(&(o.chain, o.instance.as_str())) {
+                v["unopened"] = json!({"paid": paid});
+            }
             v
         })
         .collect();
@@ -1349,7 +1364,7 @@ mod tests {
         assert_eq!(parse_orders_query(Some(format!("seller={a}"))).unwrap(), (By::Seller, vec![a.to_string()]));
         assert_eq!(parse_orders_query(Some(format!("order={a},{b}"))).unwrap().0, By::Order);
         assert!(parse_orders_query(Some(format!("order={a}&buyer={b}"))).is_err());
-        assert!(parse_orders_query(Some(format!("seller={a},{b}"))).is_err());
+        assert_eq!(parse_orders_query(Some(format!("seller={a},{b}"))).unwrap().1.len(), 2);
         assert!(parse_orders_query(Some(format!("buyer={a}&seller={b}"))).is_err());
         assert!(parse_orders_query(None).is_err());
         assert!(parse_orders_query(Some("buyer=0x12".into())).is_err());

@@ -1312,6 +1312,9 @@ html.ready main.wrap:has(.msgs.open)>*{animation:none}
 .ocard>.oaddr .ic,.ocard>.rcline .ic,.ocard footer .dl .ic{flex:none;width:15px;height:15px}
 .sechead{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 14px}
 .sechead h2{margin:0}
+.rcgroup{margin-top:16px}
+.rcgroup .sechead{margin-bottom:10px}
+#toopen+.ordtabs{margin-top:34px}
 .sechead .lr{flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px;max-width:none;flex:0 1 auto}
 @media (max-width:760px){.sechead .lr{justify-content:flex-start}.card .who{white-space:normal;overflow:visible}}
 #toopen .hint{margin:8px 0 0}

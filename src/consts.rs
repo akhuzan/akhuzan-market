@@ -136,6 +136,9 @@ pub fn selector(signature: &str) -> String {
 
 pub const SIG_POSTED: &str = "Posted(address,bytes32,bytes32,bytes)";
 pub const SIG_REVOKED: &str = "Revoked(address,bytes32)";
+/// An order's money going back to its buyer; cause 2 and 4 without a case having opened.
+pub const SIG_REFUNDED: &str = "Refunded(uint8)";
+pub const SIG_TRANSFER: &str = "Transfer(address,address,uint256)";
 pub const SIG_OPENED: &str = "Opened(bytes32,address,address,address,uint256,bytes32)";
 
 /// The instance events an order's history is read from (Eravon.sol and IGaleedVenue.sol).

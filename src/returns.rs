@@ -246,6 +246,37 @@ fn sides(c: &Connection, n: &Named, me: &str) -> ApiResult<(i64, String)> {
     ))
 }
 
+/// What the buyer of an order is offered to ask for as it stands: `back`, the goods returned for a
+/// refund; `part`, a share of the price and nothing returned. A dispute is itself the request for
+/// a return (the covenant's section 9, item 11), so what is left to ask for in one is a share.
+pub fn offered(kind: &str, status: &str, confirm_by: Option<i64>, now: i64) -> Vec<&'static str> {
+    let mut out = Vec::new();
+    if kind == "freight" {
+        return out;
+    }
+    if kind != "digital" && status == "delivered" && confirm_by.is_some_and(|t| now < t) {
+        out.push("back");
+    }
+    if matches!(status, "delivered" | "disputed") {
+        out.push("part");
+    }
+    out
+}
+
+/// The same, with what the two have under way: nothing more while a request is open.
+pub fn left_to_ask(
+    app: &App,
+    c: &Connection,
+    chain: u64,
+    address: &str,
+    disputed: Option<i64>,
+    p: &Promise,
+    offered: Vec<&'static str>,
+) -> rusqlite::Result<Vec<&'static str>> {
+    let open = latest(c, chain, address)?.is_some_and(|r| r.open(db::now(), &Pace::of(app, p, disputed)));
+    Ok(if open { Vec::new() } else { offered })
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct AskReq {
@@ -285,8 +316,8 @@ async fn ask(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): Jso
     }
     let now = db::now();
     // A settlement stays open to the two sides until the case closes; the rest ends with the time
-    // to confirm.
-    let open = n.status == "disputed" || (n.status == "delivered" && (part || n.confirm_by.is_some_and(|t| now < t)));
+    // to confirm. The steps of a return may be put down in a dispute as well.
+    let open = offered(&n.kind, n.status, n.confirm_by, now).contains(&if part { "part" } else { "back" }) || (n.status == "disputed" && !part);
     if !open {
         return Err(ApiError::form(
             "a return is asked for after the delivery and before the time to confirm runs out",

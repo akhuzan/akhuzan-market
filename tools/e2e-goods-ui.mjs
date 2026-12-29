@@ -229,6 +229,12 @@ try {
   await B.until('分栏', `!!document.querySelector('.ordtabs .past')`, 20); await B.click('.ordtabs .past'); await B.until('两单都结案', `document.querySelectorAll('.ocard .st-closed').length === 2`, 25); await B.has('.olist', '买家取消，全额退款'); await B.has('.olist', '订单过期，全额退款'); ok(!(await B.text('.olist')).includes('已通知卖家') && !(await B.text('.olist')).includes('确认中') && !(await B.text('.olist')).includes('链上未见款项'), '不再写已通知、确认中'); await B.shot('b10-ended'); await B.shot('b10-ended', 375, 760);
   await B.go('/orders.html#pending', `!!document.querySelector('.empty-s')`); await B.go(`/paid.html?id=${id3}&t=${t}&eravon_status=paid&eravon_chain=8453&eravon_order=${e0}`, `!!document.querySelector('.paid h1')`); await B.has('.paid h1', '订单过期，全额退款', 20);
 
+  step('没开案就撤的单：这台浏览器没记过它，买家的订单页也列出来');
+  await B.ev(`localStorage.setItem('am.pending', '[]'); localStorage.setItem('am.buyers', JSON.stringify([${J(BUYER)}]))`); const w1 = chain.withdraw(d5p, rc(d5p, 14400));
+  await B.go('/orders.html#closed', `!!document.querySelector('.ordtabs')`); const wc = `[...document.querySelectorAll('.ocard')].find(c => c.innerText.includes('买家取消，全额退款'))`; await B.until('列在已结案', `!!${wc}`, 30);
+  ok(await B.ev(`(c => c.innerText.includes('水彩笔刷') && !/写评价|支付第|申请/.test(c.innerText))(${wc})`), '写着买的是什么，没有评价与申请的键'); await B.shot('b11-withdrawn'); await B.shot('b11-withdrawn', 375, 760);
+  ok((await B.ev(`fetch('/api/orders?order=${w1}').then(r => r.json()).then(d => d.orders[0].unopened.paid)`)) === true && (await B.ev(`fetch('/api/orders?seller=${SELLER}').then(r => r.json()).then(d => d.orders.some(o => o.order === '${w1}'))`)) === false, '卖家那边没有这张单');
+
   step('分期商品：第 2 期的开案期限由 Eravon 推算，照样核对无误、过审、上架；页面写明最久等多久');
   await A.go('/sell.html', `!!document.querySelector('#fw-variants')`); await A.addImages(['#8a6']); await A.set({ '#f-name': '样品设计', '#f-cat': 'services/design', '#f-desc': '两期：初稿与定稿。' });
   await A.click('#f-phased'); await A.until('两期', `document.querySelectorAll('.phaserow').length === 2`); await A.has('#f-open ~ *, .field:has(#f-open)', '其后各期由 Eravon 按上一期推算');
@@ -239,10 +245,14 @@ try {
   await catalog('两期一起进目录', `it.some(i => i.id === ${J(idp)} && i.phases.length === 2)`); await B.go('/item.html?id=' + idp, `!!document.querySelector('.phlist')`);
   await B.has('.phlist', '上一期结束后开案。付款后最久等'); ok(/最久等 \d+ 天/.test(await B.text('.phlist li:nth-child(2)')) && !(await B.text('.phlist li:nth-child(1)')).includes('最久等'), '只有第 2 期写：' + (await B.text('.phlist li:nth-child(2) .hint'))); ok((await B.text('.info h1')) === '样品设计' && (await B.text('.phlist')).includes('初稿') && !(await B.text('.phlist')).includes('样品设计'), '商品页用商品的名字，各期用各期的名字'); await B.shot('p3-item'); await B.shot('p3-item', 375, 760);
 
-  step('分期的下一期：付过的不再给付款键，退回了才写可以重付');
+  step('分期第 1 期付清：结果页按这一期的价核，写已付款');
+  ok((await B.ev(`(() => { document.querySelector('.paylink').onpay(); const p = JSON.parse(localStorage.getItem('am.paying')); return p.price + '|' + p.stage + '|' + p.stages; })()`)) === '1|1|2', '记下的是第 1 期的价'); const f0 = '0x' + 'e7'.repeat(20); chain.hold(f0, 1_000_000);
+  await B.go(`/paid.html?id=${idp}&t=${t}&eravon_status=paid&eravon_chain=8453&eravon_order=${f0}`, `!!document.querySelector('.paid h1')`); await B.has('.paid h1', '已付款', 20); ok(!(await B.text('.paid')).includes('还差') && (await B.text('.paid')).includes('第 1 期，共 2 期'), '不写还差'); await B.shot('p3-paid');
+
+  step('分期的下一期：付过的不再给付款键，开过案又退回的也不给');
   await B.ev(`localStorage.setItem('am.pending', '[]'); localStorage.setItem('am.buyers', JSON.stringify([${J(BUYER)}]))`); const f1 = chain.open(lpp[0]); chain.close(f1, lpp[0].amount);
   const mineP = t_ => `[...document.querySelectorAll('.ocard')].find(c => c.textContent.includes('第 1 期，共 2 期') && ${t_})`; await B.go('/orders.html', `!!document.querySelector('.ocard')`); await B.until('给第 2 期的付款键', mineP(`/支付第 2 期/.test(c.textContent)`), 25);
-  const f2 = chain.open(lpp[1]); await B.until('第 2 期在走，第 1 期归入已结案', `![...document.querySelectorAll('.ocard')].some(c => c.textContent.includes('第 1 期，共 2 期')) && [...document.querySelectorAll('.ocard')].some(c => c.textContent.includes('第 2 期，共 2 期'))`, 25); await B.click('.ordtabs .past'); await B.until('键撤下', mineP(`!/支付第 2 期/.test(c.textContent)`), 25); await B.click('.ordtabs a[href="#all"]'); chain.refund(f2, lpp[1].amount); await B.until('退回之后写明可以重付', mineP(`/重新支付第 2 期/.test(c.textContent) && /第 2 期已退款/.test(c.textContent)`), 25); await B.shot('p4-next');
+  const f2 = chain.open(lpp[1]); await B.until('第 2 期在走，第 1 期归入已结案', `![...document.querySelectorAll('.ocard')].some(c => c.textContent.includes('第 1 期，共 2 期')) && [...document.querySelectorAll('.ocard')].some(c => c.textContent.includes('第 2 期，共 2 期'))`, 25); await B.click('.ordtabs .past'); await B.until('键撤下', mineP(`!/支付第 2 期/.test(c.textContent)`), 25); await B.click('.ordtabs a[href="#all"]'); chain.refund(f2, lpp[1].amount); await B.click('.ordtabs .past'); await B.until('退回之后', `[...document.querySelectorAll('.ocard')].some(c => c.textContent.includes('第 2 期，共 2 期'))`, 25); ok(await B.ev(`!!${mineP(`!/支付第 2 期/.test(c.textContent)`)}`), '两期都在已结案，没有付款键'); await B.shot('p4-next');
 
   step('令牌：建好之后「复制」只复制；店铺资料：换头像不清掉填好的字');
   await A.go('/connect-ai.html', `!!document.querySelector('#tk-new')`); await A.ev(`navigator.clipboard.writeText = async () => { }`); await A.click('#tk-new'); await A.set({ '#tk-label': '办公室' }); await A.click('#tk-make'); await A.until('建好', `!!document.querySelector('#tk-token')`); const tok = await A.text('#tk-token'); await A.click('#tk-make'); await A.click('#tk-make'); await sleep(600);
@@ -266,6 +276,12 @@ try {
   step('复制：剪贴板不许用时写明，并把文字选中摆出来');
   await B.go('/item.html?id=' + id, `!!document.querySelector('.chainbody .mini')`); await B.ev(`(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('no')); document.execCommand = () => false; document.querySelector('.chainbody .mini[aria-label]').click(); })()`); await B.has('.sheet', '复制失败'); ok((await B.ev(`getSelection().toString().length`)) > 20, '原文已选中'); await B.click('.sheet .x');
   await B.ev(`localStorage.removeItem('am.place')`);
+
+  step('两个卖家地址：订单页默认两边都列，待开案的不随选的地址藏起来');
+  const OTHER = '0x' + 'c3'.repeat(20); await A.api('PUT', '/me/sellers/' + OTHER); await A.ev(`localStorage.setItem('am.sellerKey', '"${OTHER}"')`);
+  await A.go('/seller-orders.html', `!!document.querySelector('[data-every].on')`); await A.until('订单都在', `document.querySelectorAll('.sorders .lrow:not([data-rc])').length > 0 && document.querySelectorAll('[data-rc]').length > 0`, 20); await A.shot('y0-both'); await A.shot('y0-both', 375, 760);
+  await A.ev(`[...document.querySelectorAll('.addrs button.addr')].find(b => b.innerText.includes('c3c3')).click()`); await A.until('只看没有订单的那个地址', `!document.querySelectorAll('.sorders .lrow:not([data-rc])').length`, 20); await A.has('#toopen', '水彩笔刷'); ok(await A.ev(`document.querySelector('.rcgroup').dataset.key === ${J(SELLER)}`), '待开案写着是哪个地址的');
+  await A.api('DELETE', '/me/sellers/' + OTHER);
 
   step('解除绑定之后，名下没了结的单还在店铺订单页');
   await A.api('DELETE', '/me/sellers/' + SELLER); await A.go('/seller-orders.html', `!!document.querySelector('#leftkey')`); await A.has('#leftkey', '已解除绑定'); await A.until('订单还在', `document.querySelectorAll('.sorders .lrow').length > 0`); ok(!(await A.ev(`[...document.querySelectorAll('.bindrow .linkbtn')].length`)), '不再给「解除」'); await A.shot('y1-leftkey'); await A.shot('y1-leftkey', 375, 760); await A.api('PUT', '/me/sellers/' + SELLER);

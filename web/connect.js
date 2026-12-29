@@ -11,7 +11,7 @@
     grok: ['In the Grok Bot desktop app, open Connect apps in the sidebar and choose Add a custom connector at the bottom.', 'Set Type to Remote HTTPS, paste the address and choose Add plugin.', 'Open the new app, choose Authenticate and agree on this site. In a chat, type @ to use it; it works on your phone too.'], grokNote: 'Grok Bot needs a Premium, Super or Ultra subscription on X. Grok on the web works too: on the Connectors page choose New Connector, then Custom.',
     gemini: ['In Gemini on the web, open Settings › Connected Apps and choose Add a custom app.', 'Paste the address, choose Next, tick the notice and choose Connect.', 'Agree on this site. In a chat, type @ to use it; it works on your phone too.'], geminiNote: 'Google offers this to personal accounts in the US, aged 18 or over, with Gemini in English and History on.',
     antigravity: ['In Antigravity, open Plugins › Installed, choose + next to MCP Servers, then + Custom.', 'Paste the address, choose Continue, check the name and choose Add.', 'Choose Authenticate and agree on this site.', 'Copy the authorization code from the page, paste it into Antigravity and choose Submit.'], antigravityNote: 'If MCP Servers is not there, choose Software Engineering under Settings › General › Interface Layout.',
-    otherSteps: ['Add a remote MCP server (Streamable HTTP) with the address above.', 'If it runs on this computer and can open a browser, agree on the page that opens. If not, make an agent token below and send it in the header Authorization: Bearer <token>.'],
+    otherSteps: ['Add a remote MCP server (Streamable HTTP) with the address above.', 'If it runs on this computer and can open a browser, agree on the page that opens. If not, make an agent token below and send it in the header Authorization: Bearer <token>.'], otherNote: 'To connect a second account on the same computer, give it another name in the program. Under the same name it takes the first one’s place.',
     evT: 'Connect Eravon', evP: 'Eravon signs whatever pays, publishes an item, opens a case, delivers or refunds. With Eravon and the AI on the same computer, the AI can do these too.',
     ev: ['In Eravon, open Settings › Command line and AI control and turn on Through the desktop app.', 'Under Connect an AI app, choose Copy config and paste it into the AI app’s settings.', 'Keep Eravon open and unlocked.'],
     evNote: 'An AI in the browser or on a phone cannot reach Eravon: you pay and publish in Eravon yourself. When listing items, an AI that can run commands on your computer can do every step; other AI apps need you to click the package’s download link.',
@@ -30,7 +30,7 @@
     grok: ['在 Grok Bot 桌面版的侧栏打开「Connect apps」，点底部的「Add a custom connector」。', '「Type」选「Remote HTTPS」，粘贴接入地址，点「Add plugin」。', '打开新添的应用，点「Authenticate」，在本站同意接入。对话中输入 @ 选用，手机上也可使用。'], grokNote: 'Grok Bot 需要 X 的 Premium、Super 或 Ultra 订阅。网页版 Grok 也可添加：在「Connectors」页点「New Connector」，选「Custom」。',
     gemini: ['在 Gemini 网页版打开「Settings › Connected Apps」，点「Add a custom app」。', '粘贴接入地址，点「Next」，勾选说明后点「Connect」。', '在本站同意接入。对话中输入 @ 选用，手机上也可使用。'], geminiNote: 'Google 目前只向美国境内、年满 18 岁的个人账号提供，界面须为英语，并开启「History」。',
     antigravity: ['在 Antigravity 打开「Plugins › Installed」，在「MCP Servers」点「+」，选「+ Custom」。', '粘贴接入地址，点「Continue」，确认名称后点「Add」。', '点「Authenticate」，在本站同意接入。', '复制页面给出的授权码，粘贴回 Antigravity，点「Submit」。'], antigravityNote: '找不到「MCP Servers」时，在「Settings › General › Interface Layout」选「Software Engineering」。',
-    otherSteps: ['添加远程 MCP 服务器（Streamable HTTP），地址填上面的接入地址。', '在这台电脑上运行且能打开浏览器的，在打开的页面同意接入；不能的，在下面新建代理令牌，放在请求头 Authorization: Bearer <令牌>。'],
+    otherSteps: ['添加远程 MCP 服务器（Streamable HTTP），地址填上面的接入地址。', '在这台电脑上运行且能打开浏览器的，在打开的页面同意接入；不能的，在下面新建代理令牌，放在请求头 Authorization: Bearer <令牌>。'], otherNote: '在同一台电脑上接入第二个账号时，请在程序中另取一个名称；名称相同，会取代第一个账号。',
     evT: '接上 Eravon', evP: '付款、发布、开案、交付与退款由 Eravon 签名。Eravon 与 AI 在同一台电脑上时，这几步也可以交给 AI。',
     ev: ['在 Eravon 中打开「设置 › 命令行与 AI 控制」，开启「经桌面 App 操作」。', '在「接入 AI 应用」点「复制配置」，粘贴到 AI 应用的设置中。', '让 Eravon 开着并保持解锁。'],
     evNote: '网页与手机上的 AI 无法连接 Eravon：付款与发布由你在 Eravon 中完成。上架时，能在电脑上运行命令的 AI 可以完成全部步骤，其他 AI 应用需要你点一下商品包的下载链接。',
@@ -49,7 +49,7 @@
 
   /* ---------- 接入页 ---------- */
   const told = (l, note) => [steps(l.map(x => el('p', {}, x))), note ? el('p', { class: 'hint' }, note) : ''];
-  const ways = { chatgpt: () => told(T.chatgpt, T.chatgptNote), grok: () => told(T.grok, T.grokNote), gemini: () => told(T.gemini, T.geminiNote), claude: () => told(T.claude), antigravity: () => told(T.antigravity, T.antigravityNote), other: () => told(T.otherSteps) };
+  const ways = { chatgpt: () => told(T.chatgpt, T.chatgptNote), grok: () => told(T.grok, T.grokNote), gemini: () => told(T.gemini, T.geminiNote), claude: () => told(T.claude), antigravity: () => told(T.antigravity, T.antigravityNote), other: () => told(T.otherSteps, T.otherNote) };
   const NAMES = { chatgpt: 'ChatGPT', grok: 'Grok Bot', gemini: 'Gemini', claude: 'Claude', antigravity: 'Antigravity' }, SITES = { chatgpt: ['https://chatgpt.com/plugins'], grok: ['https://grok.com/connectors', T.grokWeb], gemini: ['https://gemini.google.com/apps'], claude: ['https://claude.ai/customize/connectors'] };
   async function pageSet(box) {
     const acct = await A.me(), addr = el('code', { class: 'mono', id: 'ai-addr', tabindex: '0' }, at()), pane = el('div', { class: 'aiway' });

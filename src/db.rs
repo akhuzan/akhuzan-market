@@ -876,6 +876,28 @@ CREATE TABLE picture_links (
   expires_at INTEGER NOT NULL
 ) WITHOUT ROWID;
 "#,
+    r#"
+-- Orders that ended without a case: `Refunded` logs of cause 2 (the time to open ran out, or the
+-- listing was taken down) and 4 (the buyer took the order back). The log names nobody; whose
+-- order it was and for what is in the transaction (`receipts::carried`). state 0 not read yet, 1
+-- an order under a listing of the market, 2 not one.
+CREATE TABLE unopened (
+  chain      INTEGER NOT NULL,
+  block      INTEGER NOT NULL,
+  log_index  INTEGER NOT NULL,
+  tx         TEXT    NOT NULL,
+  instance   TEXT    NOT NULL,
+  cause      INTEGER NOT NULL,
+  time       INTEGER NOT NULL,
+  state      INTEGER NOT NULL DEFAULT 0,
+  tries      INTEGER NOT NULL DEFAULT 0,
+  case_id    TEXT,
+  terms_hash TEXT,
+  buyer      TEXT,
+  paid       INTEGER,
+  PRIMARY KEY (chain, block, log_index)
+) WITHOUT ROWID;
+"#,
 ];
 
 pub fn now() -> i64 {
@@ -975,7 +997,16 @@ fn follow_contracts(c: &mut Connection) -> Result<()> {
         .query_row("SELECT value FROM settings WHERE key = 'contracts'", [], |r| r.get(0))
         .optional()?;
     if was.as_deref() != Some(now.as_str()) {
-        for t in ["postings", "revocations", "opened", "instance_logs", "instances", "block_times", "chain_heads"] {
+        for t in [
+            "postings",
+            "revocations",
+            "opened",
+            "instance_logs",
+            "instances",
+            "block_times",
+            "unopened",
+            "chain_heads",
+        ] {
             tx.execute(&format!("DELETE FROM {t}"), [])?;
         }
         tx.execute("INSERT OR REPLACE INTO settings (key, value) VALUES ('contracts', ?)", [&now])?;

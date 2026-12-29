@@ -77,13 +77,16 @@
     i.onchange = () => { store.set('digest', Object.assign({}, store.get('digest', {}), { [item]: i.checked })); if (changed) changed(i.checked); };
     return el('label', { class: 'pvopt' }, i, el('span', {}, el('b', {}, T.ruling), el('small', {}, T.rulingS)));
   }
+  /* 订单上勾过或去掉的，只记在这一张单上；没动过的，照买的时候在商品页勾的 */
+  const own = () => store.get('digestOrders', {}), wantsOf = (o, k) => k in own() ? own()[k] : wants(o.item);
   /* 订单上的勾：交到本站，判官后台随即看得到。要先认得出这张单是这个账号买的；认不出的，给出验证地址的去处 */
   const sent = new Set(), blocked = new Set(), boxes = new Map();
   function askBox(o) {
     if (o.digest !== 'ask' || !o.events.some(e => e.k === 'opened') || o.status === 'closed') return null;
     /* 争议之前，只给勾过的人看：提过没有、送到没有，当时就知道 */
-    if (o.status !== 'disputed' && !o.digestAsked && !wants(o.item) && !(o.item in store.get('digest', {}))) return null;
-    const k = o.chain + ':' + o.order, note = el('p', { class: 'hint', role: 'status' }), i = el('input', { type: 'checkbox', 'data-digest': o.item }), acts = el('div', { class: 'acts' });
+    const k = o.chain + ':' + o.order;
+    if (o.status !== 'disputed' && !o.digestAsked && !wantsOf(o, k) && !(o.item in store.get('digest', {})) && !(k in own())) return null;
+    const note = el('p', { class: 'hint', role: 'status' }), i = el('input', { type: 'checkbox', 'data-digest': o.item }), acts = el('div', { class: 'acts' });
     const say = (t, bad) => { note.textContent = t || ''; note.hidden = !t; note.classList.toggle('warn', !!bad); };
     const show = () => { i.checked = !!o.digestAsked; acts.replaceChildren(); say(o.digestAsked ? T.asked : ''); };
     const put = async on => {
@@ -93,11 +96,11 @@
       i.disabled = false;
     };
     const lack = () => { say(session.token ? T.prove : T.signIn, true); acts.replaceChildren(session.token ? el('a', { class: 'btn sm', href: 'me.html#security' }, T.proveGo) : el('button', { type: 'button', class: 'btn sm', onclick: () => A.openLogin(() => location.reload()) }, S.login)); };
-    i.onchange = () => { store.set('digest', Object.assign({}, store.get('digest', {}), { [o.item]: i.checked })); session.token ? put(i.checked) : (i.checked = false, lack()); };
+    i.onchange = () => { store.set('digestOrders', Object.fromEntries(Object.entries(Object.assign({}, own(), { [k]: i.checked })).slice(-200))); session.token ? put(i.checked) : (i.checked = false, lack()); };
     /* 等回音时页面可能重画过：结果写到眼下看得见的那一份上 */
     boxes.set(k, { o, show, lack, say }); show();
     /* 买的时候就勾了的，替买家交一次 */
-    if (!o.digestAsked && wants(o.item)) { if (!session.token || blocked.has(k)) lack(); else if (!sent.has(k)) { sent.add(k); put(true); } }
+    if (!o.digestAsked && wantsOf(o, k)) { if (!session.token || blocked.has(k)) lack(); else if (!sent.has(k)) { sent.add(k); put(true); } }
     return el('section', { class: 'pvhand' }, el('label', { class: 'pvopt' }, i, el('span', {}, el('b', {}, T.ruling), el('small', {}, T.rulingS))), note, acts);
   }
   /* 订单详情里的一段：两个摘要与原件 */

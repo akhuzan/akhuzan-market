@@ -139,6 +139,8 @@ try {
   await B.go('/orders.html', cupCard('判官已收到这项要求')); ok(await B.ev(`document.querySelector('.ocard [data-digest]').checked`), '购买时的勾选自动送到'); await both(B, 'p17-asked');
   await J_.has(`[data-order="${cupAt}"]`, '买家要求只公布哈希摘要', 20); await both(J_, 'p17-judge');
   await B.click('.ocard [data-digest]'); await J_.has(`[data-order="${cupAt}"]`, '目前没有要求', 20);
+  const cup2 = env.chain.open(cup); env.chain.deliver(cup2); env.chain.dispute(cup2); await B.go('/orders.html', cupCard('判官已收到这项要求')); await J_.has(`[data-order="${cup2}"]`, '买家要求只公布哈希摘要', 20); await sleep(2500);
+  await J_.has(`[data-order="${cupAt}"]`, '目前没有要求'); ok(await B.ev(`[...document.querySelectorAll('.ocard [data-digest]')].map(i => i.checked).sort().join()`) === 'false,true', '一张单上去掉的勾只管那一张：同一件商品的另一张照买时的勾，刷新后也不变');
   }
 
   for (const [n, t] of [['代购', A], ['买家', B], ['旁人', C], ['判官', J_]]) ok(!t.errs.length, `${n}的页面没有脚本错误 ${t.errs[0] || ''}`);

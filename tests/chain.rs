@@ -82,6 +82,8 @@ struct ChainState {
     logs: Vec<Log>,
     code: HashMap<String, String>,
     calls: HashMap<(String, String), String>,
+    /// Calldata by transaction; one that is not here the node does not know.
+    inputs: HashMap<String, String>,
     tx_seq: u64,
     /// How many blocks the node's state is behind its logs: code deployed in those blocks is
     /// not there yet at "latest", and a reading at one of those blocks is an error.
@@ -141,6 +143,10 @@ async fn rpc(State(m): State<Mock>, Json(req): Json<Value>) -> Json<Value> {
             let data = p[0]["data"].as_str().unwrap().to_ascii_lowercase();
             st.calls.get(&(to, data)).map(|v| json!(v)).ok_or("execution reverted")
         }
+        "eth_getTransactionByHash" => {
+            let tx = p[0].as_str().unwrap_or("").to_ascii_lowercase();
+            Ok(st.inputs.get(&tx).map(|i| json!({"hash": tx, "input": i})).unwrap_or(Value::Null))
+        }
         "eth_getTransactionReceipt" => {
             let tx = p[0].as_str().unwrap_or("").to_ascii_lowercase();
             let logs: Vec<Value> = st
@@ -198,6 +204,7 @@ async fn start_mock(id: u64, with_time: bool) -> (Mock, String) {
         logs: Vec::new(),
         code: HashMap::new(),
         calls: HashMap::new(),
+        inputs: HashMap::new(),
         tx_seq: 0,
         behind: 0,
     }));
@@ -428,6 +435,13 @@ fn open_order(m: &Mock, instance: &str, seller: &str, terms_hash: &str, amount: 
         block,
     );
     case_id
+}
+
+/// The buyer named in the newest `Opened` log.
+fn bought_by(m: &Mock, buyer: &str) {
+    let mut st = m.lock().unwrap();
+    let l = st.logs.iter_mut().rev().find(|l| l.topics[0] == topic(consts::SIG_OPENED)).unwrap();
+    l.topics[3] = format!("0x{}", pad(buyer));
 }
 
 fn event(m: &Mock, instance: &str, sig: &str, words: &[u128], block: u64) -> String {
@@ -1445,12 +1459,8 @@ async fn series_and_orders() {
             .collect::<Vec<_>>(),
         ["opened", "delivered", "disputed", "ruled", "closed"]
     );
-    // A released first stage leads to the second stage's link on the same chain.
-    let next = &find(&mk(0xc1))["nextStage"];
-    assert_eq!(next["stage"], 2);
-    let stage2 = srv.item(&id).unwrap()["phases"][1]["listings"][0]["payLink"].clone();
-    assert_eq!(next["payLink"], stage2);
-    assert_eq!(next["openWindow"], 1_474_201, "how long the money may wait");
+    // A released first stage leads to the second, unless this buyer has that one already.
+    assert!(find(&mk(0xc1))["nextStage"].is_null());
     assert!(find(&mk(0xc2))["nextStage"].is_null());
     let o = find(&opened);
     assert_eq!((o["status"].as_str(), o["stage"].as_u64()), (Some("opened"), Some(2)));
@@ -1593,6 +1603,174 @@ async fn series_and_orders() {
         (n == 2).then_some(())
     })
     .await;
+
+    // Another buyer's released first stage leads to the second stage's link on the same chain. Paid
+    // for and refunded, that stage is bought: no link leads to it again.
+    let other = format!("0x{}", "cd".repeat(20));
+    let first = mk(0xc8);
+    open_order(&a, &first, &seller, &s1.terms_hash, AMOUNT, 126, true);
+    bought_by(&a, &other);
+    event(&a, &first, "DeliveryClaimed(bytes32)", &[1], 127);
+    event(&a, &first, "Confirmed()", &[], 128);
+    event(&a, &first, "Closed(uint8,uint256,uint256,uint256,uint256)", &[1, 0, AMOUNT, 0, 0], 128);
+    set_latest(&a, 130);
+    srv.indexed(130, 100).await;
+    let next = || async { srv.get(&format!("/api/orders?order={first}")).await.1["orders"][0]["nextStage"].clone() };
+    let n = poll("the next stage", || async {
+        let n = next().await;
+        (!n.is_null()).then_some(n)
+    })
+    .await;
+    assert_eq!(n["stage"], 2);
+    assert_eq!(n["payLink"], srv.item(&id).unwrap()["phases"][1]["listings"][0]["payLink"]);
+    assert_eq!(n["openWindow"], 1_474_201, "how long the money may wait");
+    let second = mk(0xc9);
+    open_order(&a, &second, &seller, &s2.terms_hash, 150_000_000, 131, true);
+    bought_by(&a, &other);
+    event(&a, &second, "Refunded(uint8)", &[3], 132);
+    event(&a, &second, "Closed(uint8,uint256,uint256,uint256,uint256)", &[0, 150_000_000, 0, 0, 0], 132);
+    set_latest(&a, 134);
+    srv.indexed(134, 100).await;
+    wait("the stage bought and refunded", || async { next().await.is_null() }).await;
+    assert_eq!(srv.get(&format!("/api/orders?order={second}")).await.1["orders"][0]["outcome"], "refunded");
+}
+
+/// `cancel(OrderTerms,bytes)`, or `init`'s same first argument, as an ABI encoder writes it, for the
+/// order a receipt makes under these terms.
+fn order_calldata(t: &Value, r: &Value) -> String {
+    let n = |v: &Value| word(v.as_u64().unwrap() as u128);
+    let h = |v: &Value| v.as_str().unwrap().trim_start_matches("0x").to_string();
+    let zero = "0x0000000000000000000000000000000000000000";
+    let guild = t["guilds"][0]["pointer"].as_str().unwrap().rsplit(':').next().unwrap();
+    let ladder = t["ladder"].as_array().unwrap();
+    let mut w = vec![
+        "f00dcafe".to_string(),
+        word(64),
+        word(0),
+        word(5 * 32),
+        pad(r["buyerKey"].as_str().unwrap()),
+        pad(r["buyerPayout"].as_str().unwrap()),
+        n(&r["openBy"]),
+        pad(r["prev"].as_str().unwrap()),
+        pad(t["sellerKey"].as_str().unwrap()),
+        pad(zero),
+        pad(guild),
+        pad(t["sellerPayout"].as_str().unwrap()),
+        pad(t["sellerFund"].as_str().unwrap()),
+        pad(t["token"].as_str().unwrap()),
+        word(t["amount"].as_str().unwrap().parse().unwrap()),
+        n(&t["deliveryWindow"]),
+        n(&t["confirmWindow"]),
+        n(&t["openWindow"]),
+        word(1),
+        word(17 * 32),
+        h(&r["termsHash"]),
+        h(&t["guilds"][0]["amanahHash"]),
+        h(&t["guilds"][0]["quoteHash"]),
+        n(&t["nonce"]),
+        n(&t["expiry"]),
+        word(ladder.len() as u128),
+    ];
+    for l in ladder {
+        w.extend(["buyerBps", "sellerBps", "feeBearer"].map(|k| n(&l[k])));
+    }
+    w.concat()
+}
+
+/// Orders taken back, or paid back, before a case opened: no log names their buyer or the goods.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn orders_that_ended_unopened() {
+    use base64::Engine;
+    let (a, a_url) = start_mock(ALPHA, true).await;
+    let (_b, b_url) = start_mock(BETA, true).await;
+    let srv = start(&a_url, &b_url).await;
+    let (shop, token) = srv.sign_in(141).await;
+    let seller = format!("0x{}", "9e".repeat(20));
+    let pic = srv.upload(&token, 63).await["sha256"].as_str().unwrap().to_string();
+    let block = format!("item vase0001\ncategory home/tableware\naccount {shop}");
+    let of = spec(ALPHA, &seller, &goods("花瓶", "白瓷。", &block, &[(&pic, "图.jpg")]));
+    let posted = post_listing(&a, &of, 101);
+    let t: Value = serde_json::from_str(build(&of).0.lines().nth(1).unwrap()).unwrap();
+    let end = |open_by: u64, cause: u128, paid: u128, at: u64, wrapped: &str| {
+        let r = json!({"buyerKey": BUYER, "buyerPayout": BUYER, "candidate": 0, "openBy": open_by, "prev": format!("0x{}", "00".repeat(20)),
+                       "sig": format!("0x{}", "33".repeat(65)), "termsHash": posted.terms_hash, "v": "eravon.receipt/1"});
+        let text = format!("eravon-receipt:{}", base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(r.to_string()));
+        let order = akhuzan_market::receipts::address(t.as_object().unwrap(), &akhuzan_market::receipts::read(&text).unwrap()[0]).unwrap();
+        let tx = event(&a, &order, "Refunded(uint8)", &[cause], at);
+        let mut st = a.lock().unwrap();
+        if paid > 0 {
+            st.push(
+                USDC_A,
+                vec![
+                    topic("Transfer(address,address,uint256)"),
+                    format!("0x{}", pad(&order)),
+                    format!("0x{}", pad(BUYER)),
+                ],
+                format!("0x{}", word(paid)),
+                at,
+            );
+            st.logs.last_mut().unwrap().tx = tx.clone();
+        }
+        (order, tx, format!("0x{wrapped}{}", order_calldata(&t, &r)))
+    };
+    let now = 2_000_000_000;
+    // Taken back after paying; called straight. The node does not have this transaction yet.
+    let (back, back_tx, back_input) = end(now, 4, 25_000_000, 104, "");
+    // Taken back before paying, by a relayer that wraps the call at an odd offset.
+    let (never, tx, input) = end(now + 1, 4, 0, 104, "aabbcc");
+    a.lock().unwrap().inputs.insert(tx, input);
+    // Paid back when the time to open ran out, and once more for money that came in late.
+    let (late, tx, input) = end(now + 2, 2, 25_000_000, 105, "");
+    a.lock().unwrap().inputs.insert(tx, input.clone());
+    let (_, tx, _) = end(now + 2, 2, 0, 106, "");
+    a.lock().unwrap().inputs.insert(tx, input.clone());
+    // Anyone can write such a log, and quote a real order's terms beside it.
+    let forged = format!("0x{}", "66".repeat(20));
+    let tx = event(&a, &forged, "Refunded(uint8)", &[4], 106);
+    a.lock().unwrap().inputs.insert(tx, input);
+    // A case's own refund is not one of these.
+    event(&a, &forged, "Refunded(uint8)", &[3], 106);
+    set_latest(&a, 110);
+    srv.indexed(110, 100).await;
+    let mine = || async {
+        srv.get(&format!("/api/orders?buyer={BUYER}")).await.1["orders"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default()
+    };
+    wait("the two the node knows", || async { mine().await.len() == 2 }).await;
+    a.lock().unwrap().inputs.insert(back_tx.clone(), back_input);
+    wait("the third, once the node has it", || async { mine().await.len() == 3 }).await;
+    let all = mine().await;
+    let find = |i: &str| all.iter().find(|o| o["order"] == i).unwrap().clone();
+    for (o, cause, paid) in [(&back, 4, true), (&never, 4, false), (&late, 2, true)] {
+        let o = find(o);
+        assert_eq!(
+            (o["status"].as_str(), o["outcome"].as_str(), o["refundCause"].as_u64()),
+            (Some("closed"), Some("refunded"), Some(cause)),
+            "{o}"
+        );
+        assert_eq!(o["unopened"], json!({"paid": paid}), "{o}");
+        assert_eq!((o["title"].as_str(), o["price"].as_str()), (Some("花瓶"), Some("25")));
+        assert_eq!((o["seller"].as_str(), o["buyer"].as_str()), (Some(seller.as_str()), Some(BUYER)));
+        assert_eq!((o["asks"].clone(), o["nextStage"].is_null()), (json!([]), true));
+        let events = o["events"].as_array().unwrap();
+        assert_eq!((events.len(), events[0]["k"].as_str()), (1, Some("refunded")), "never opened: {o}");
+    }
+    assert_eq!(find(&back)["events"][0]["tx"], back_tx);
+    // By its address too; the seller had no order, and its record counts none.
+    assert_eq!(srv.get(&format!("/api/orders?order={back}")).await.1["orders"][0]["order"], back);
+    assert_eq!(srv.get(&format!("/api/orders?seller={seller}")).await.1["orders"], json!([]));
+    let c = rusqlite::Connection::open(srv.data().join("akhuzan-market.db")).unwrap();
+    let states: Vec<(String, i64)> = c
+        .prepare("SELECT instance, state FROM unopened ORDER BY block, log_index")
+        .unwrap()
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+        .unwrap()
+        .collect::<rusqlite::Result<_>>()
+        .unwrap();
+    assert_eq!(states.len(), 5, "{states:?}");
+    assert!(states.iter().all(|(i, s)| *s == if *i == forged { 2 } else { 1 }), "{states:?}");
 }
 
 /// A shop is its account's: the key that signed in and sells under its own name needs no link,
@@ -1853,6 +2031,7 @@ async fn sample_mode() {
             "withdraw_agent",
             "set_stock",
             "write_review",
+            "buying_guide",
             "selling_guide",
             "my_shop",
             "set_shop_profile",
@@ -2271,7 +2450,14 @@ async fn reviews_referrals_and_mcp() {
     };
     released(0xe1, 105);
     released(0xe4, 105);
+    bought_by(&a, &key);
     released(0xe5, 105);
+    bought_by(&a, &eravon);
+    // Refunded before a judge was drawn: the order never had a seat, so `seatOf` reverts.
+    open_order(&a, &inst(0xe7), &seller, &on_a.terms_hash, AMOUNT, 105, true);
+    bought_by(&a, &key);
+    event(&a, &inst(0xe7), "Refunded(uint8)", &[3], 106);
+    event(&a, &inst(0xe7), "Closed(uint8,uint256,uint256,uint256,uint256)", &[0, AMOUNT, 0, 0, 0], 106);
     for n in [0xe2u8, 0xe3] {
         open_order(&a, &inst(n), &seller, &on_a.terms_hash, AMOUNT, 105, true);
         event(&a, &inst(n), "Refunded(uint8)", &[3], 106);
@@ -2301,7 +2487,7 @@ async fn reviews_referrals_and_mcp() {
     wait("the orders, settled", || async {
         srv.get(&format!("/api/orders?buyer={BUYER}")).await.1["orders"]
             .as_array()
-            .is_some_and(|o| o.len() == 6 && o.iter().all(|x| x["settling"] == false))
+            .is_some_and(|o| o.len() == 4 && o.iter().all(|x| x["settling"] == false))
     })
     .await;
     let review = |t: &str, n: u8, text: &str| {
@@ -2329,8 +2515,21 @@ async fn reviews_referrals_and_mcp() {
     assert_eq!(st, 403, "one review an order");
     let (st, v) = review(&key_token, 0xe4, "发货快。").await;
     assert_eq!(st, 200, "the buyer key may review: {v}");
+    let right_of = |t: &str, n: u8| {
+        let (t, path, s) = (t.to_string(), format!("/api/reviews/right?chain={ALPHA}&order={}", inst(n)), &srv);
+        async move { s.get_json(&path, &t).await }
+    };
+    assert_eq!(
+        right_of(&stranger, 0xe7).await,
+        (200, json!({"can": false, "buyer": key})),
+        "no seat, and still an answer"
+    );
+    assert_eq!(right_of(&key_token, 0xe7).await, (200, json!({"can": true, "buyer": key})));
+    assert_eq!(review(&stranger, 0xe7, "好").await.0, 403);
+    let (st, v) = review(&key_token, 0xe7, "没等到判官就退了。").await;
+    assert_eq!((st, v["author"].as_str()), (200, Some(key.as_str())), "ended before a judge was drawn: {v}");
     wait("the reviews in the catalog", || async {
-        srv.item(&cup_id).is_some_and(|i| i["reviews"].as_array().is_some_and(|r| r.len() == 2))
+        srv.item(&cup_id).is_some_and(|i| i["reviews"].as_array().is_some_and(|r| r.len() == 3))
     })
     .await;
     let it = srv.item(&cup_id).unwrap();
@@ -2508,13 +2707,13 @@ async fn reviews_referrals_and_mcp() {
     // The operator takes one out on a report; the order stays reviewed.
     let (ok, out, err) = srv.cli(&["buyer-review", "list", "--json"]);
     assert!(ok, "{err}");
-    assert_eq!(out.lines().count(), 4);
+    assert_eq!(out.lines().count(), 5);
     let (ok, _, err) = srv.cli(&["buyer-review", "remove", &ALPHA.to_string(), &inst(0xe4)]);
     assert!(ok, "{err}");
     let (ok, _, err) = srv.cli(&["buyer-review", "remove", &ALPHA.to_string(), &inst(0xe4)]);
     assert!(!ok && err.contains("removed already"), "{err}");
     wait("the removal", || async {
-        srv.item(&cup_id).is_some_and(|i| i["reviews"].as_array().is_some_and(|r| r.len() == 3))
+        srv.item(&cup_id).is_some_and(|i| i["reviews"].as_array().is_some_and(|r| r.len() == 4))
     })
     .await;
     let (st, _) = review(&key_token, 0xe4, "又来").await;
@@ -2624,7 +2823,7 @@ async fn reviews_referrals_and_mcp() {
     assert_eq!(same.len(), 1);
     assert_eq!(same[0]["seller"], seller);
     assert_eq!(same[0]["title"], "青瓷茶杯");
-    assert_eq!(same[0]["reviews"].as_array().unwrap().len(), 3);
+    assert_eq!(same[0]["reviews"].as_array().unwrap().len(), 4);
     assert!(cat["sellers"].as_array().unwrap().iter().all(|s| s["address"] != impostor));
 
     // Pictures no listing names are removed 90 days after their upload; named ones stay.
@@ -2689,6 +2888,8 @@ async fn adversarial_listings() {
     srv.indexed(107, 100).await;
     wait("the one real order", || async { srv.item(&mug).is_some_and(|i| i["limit"]["opened"] == 1) }).await;
     assert_eq!(srv.item(&mug).unwrap()["limit"], json!({"max": 2, "opened": 1, "left": 1}));
+    let (st, both) = srv.get(&format!("/api/orders?seller={other},{seller}")).await;
+    assert_eq!(st, 200, "a shop asks for all its addresses at once: {both}");
     let (_, o) = srv.get(&format!("/api/orders?seller={other}")).await;
     assert_eq!(o["orders"], json!([]), "{o}");
     let (_, o) = srv.get(&format!("/api/orders?seller={seller}")).await;
@@ -6832,6 +7033,7 @@ async fn returns_between_the_two_sides() {
     );
     let id = r["id"].as_i64().unwrap();
     assert!(told(&shop).contains(&"return-part".to_string()));
+    assert_eq!(mine(buyer_t.clone(), some.clone()).await["asks"], json!([]), "one at a time");
     assert_eq!(act(&shop_t, id, json!({"do": "given"})).await.0, 400, "nothing goes back");
     assert_eq!(agree(&buyer_t, id, 3000).await.0, 400, "its own share");
     db().execute("UPDATE returns SET offered_at = offered_at - 6 * 86400 WHERE id = ?", [id])
@@ -6869,6 +7071,11 @@ async fn returns_between_the_two_sides() {
     assert_eq!(desk().await["talks"]["state"], "offered");
     db().execute("DELETE FROM returns WHERE id = ?", [id]).unwrap();
     assert_eq!(desk().await["talks"], Value::Null, "nothing agreed: the judge's to rule");
+    // What the page offers is what is taken: in a dispute a share is still the two sides' to settle.
+    assert_eq!(mine(buyer_t.clone(), some.clone()).await["asks"], json!(["part"]));
+    assert_eq!(srv.get(&format!("/api/orders?order={some}")).await.1["orders"][0]["asks"], json!(["part"]));
+    let (st, v) = part(json!(3000), false).await;
+    assert_eq!((st, v["return"]["phase"].as_str()), (200, Some("asked")), "{v}");
     // Strangers see none of it.
     let (_, v) = srv.get(&format!("/api/orders?order={two}")).await;
     assert!(!v.to_string().contains("\"return\"") && !v.to_string().contains("differs"), "{v}");
@@ -7334,6 +7541,10 @@ async fn an_ai_runs_a_shop_by_address() {
         o["status"] == "opened" && ["judge", "seller"].contains(&o["turn"].as_str().unwrap()) && o["next"].is_string(),
         "{v}"
     );
+    for topic in ["start", "pay", "after", "back"] {
+        let v = ai.call("buying_guide", json!({"topic": topic})).await;
+        assert!(v["guide"].as_str().unwrap().contains("buyer-"), "{v}");
+    }
     let v = ai.call("selling_guide", json!({"topic": "eravon"})).await;
     assert!(v["guide"].as_str().unwrap().contains(&srv.base), "{v}");
     // The guide sends the AI to market_info for what Eravon asks of it: there it is.

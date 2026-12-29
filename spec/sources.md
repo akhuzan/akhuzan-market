@@ -59,7 +59,7 @@
 | `status`、`events[]` | 该实例的 `DeliveryClaimed`、`Confirmed`、`Disputed`、`Settled`、`Ruled`、`Resigned`、`Lapsed`、`Refunded`、`Closed` 日志 | 按地址取实例的全部日志 |
 | `outcome`、`refundBps` | `Closed(terminal, buyerPaid, …)`：结果看 `terminal`，退款比例为 `buyerPaid ÷ amount` | 读日志 |
 | `deliverBy`、`confirmBy` | 实例只读视图里的判官接案时刻与交付时刻，各加条款的期限 | `eth_call` 实例的 `seatOf`、`status` |
-| 评价的作者是该订单的买家 | 实例 `seatOf` 所载当事人里的买家钥或买家退款地址等于评价的 `author` | `eth_call` 实例的 `seatOf` |
+| 评价的作者是该订单的买家 | `Opened` 日志里的买家钥，或实例 `seatOf` 所载当事人里的买家退款地址，等于评价的 `author` | `eth_getLogs`；`eth_call` 实例的 `seatOf` |
 
 ## 不在链上的
 

@@ -20,8 +20,8 @@ someone do. Please give us time to fix it before you publish. We answer every re
   not show them. Only the two participants are answered with a conversation's messages.
 - **One account's data from another.** Every write checks the signed-in address against the
   row it touches: profiles, avatars, conversations, messages, reports, buyer reviews (the
-  author must be the order's buyer key or buyer payout address as the order instance's
-  `seatOf` names them on chain).
+  author must be the order's buyer key, from its `Opened` log, or its buyer payout address, as
+  the order instance's `seatOf` names it on chain).
 - **What a program acting for you can do.** An agent token (`amk_…`, made on the
   “Connect your AI” page, stored as its SHA-256, at most five, 180 days) is accepted only by the handlers
   that say so: reading the account and its conversations, writing messages, sending buying

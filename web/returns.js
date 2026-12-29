@@ -133,7 +133,7 @@
   async function openAsk(o, b, now, back, done, dispute) {
     /* 进度还没读到就点了的：现在读一次，再断定这个地址归不归他 */
     if (!b) try { b = (await api('GET', '/buying')).orders.find(x => x.chain === o.chain && x.order === o.order) || null; } catch (e) { return toast(said(e)); }
-    const by = o.confirmBy || (b && b.confirmBy), left = by ? Math.floor((Date.parse(by) - now) / 1000) : null, title = back ? T.ask : T.askPart, foot = left == null || left > 0 ? stuck(() => { sh.close(); dispute(); }) : null; let sh;
+    const by = o.confirmBy || (b && b.confirmBy), left = by ? Math.floor((Date.parse(by) - now) / 1000) : null, title = back ? T.ask : T.askPart, foot = o.status !== 'disputed' && (left == null || left > 0) ? stuck(() => { sh.close(); dispute(); }) : null; let sh;
     if (!b || b.role !== 'buyer') { sh = sheetOf(title, el('div', { class: 'claimdoc' }, el('section', {}, el('p', {}, T.prove), el('a', { class: 'btn', href: 'me.html#security' }, T.proveGo)), foot)); return; }
     const p = b.promise || {}, why = el('select', { class: 'sel', id: 'rt-why' }, el('option', { value: '' }, T.pick), FAULTS.concat(MINDS, 'other').map(k => el('option', { value: k }, T.why[k])));
     const note = el('textarea', { class: 'ta sm', id: 'rt-note', maxlength: 300, placeholder: T.notePh }), plat = el('input', { type: 'checkbox', id: 'rt-plat' }), mind = el('p', { class: 'hint', hidden: true }, T.mind), err = el('div', { class: 'err' }), keep = {};
@@ -153,11 +153,13 @@
   const stuck = go => el('p', { class: 'hint stuck' }, S.fd.stuck, ' ', el('button', { type: 'button', class: 'linkbtn', 'data-dispute': '', onclick: go }, S.fd.k));
   /* 进入争议后的退货：约法的步骤与期限。买卖双方看到的是同一份 */
   const suitRules = open => el('details', { class: 'suit', open }, el('summary', {}, T.suit.t), el('ol', { class: 'rtsteps' }, T.suit.l.map(x => el('li', {}, x))), el('p', { class: 'hint' }, T.suit.no), el('p', { class: 'hint' }, el('a', { href: A.GUILD_SITE + 'covenant.html', target: '_blank', rel: 'noopener' }, T.suit.by)));
+  /* 每张单的步骤只建一次，列表重画时放回同一份：展开着的不会自己收起 */
+  const suits = new Map(), suitOf = o => { if (!suits.has(o.order)) suits.set(o.order, suitRules(false)); return suits.get(o.order); };
   /* 争议中的订单，买卖双方的卡上各一块。没有退货记录的，写明第一步该谁做、什么时候到期 */
   function suitBox(o, b) {
     if (o.status !== 'disputed' || !b || b.kind === 'digital' || b.kind === 'freight') return null;
     const r = b.return, began = b.disputedAt && Date.parse(b.disputedAt);
-    return el('section', { class: 'rtbox', 'data-suit': '' }, el('h4', {}, icon('shield', 15), T.suit.now[0]), el('p', {}, T.suit.now[1], began && !(r && !['ended', 'late', 'declined'].includes(r.phase)) ? ' ' + T.suit.till(A.fmtTime(new Date(began + COV.give * 864e5).toISOString())) : ''), suitRules(false));
+    return el('section', { class: 'rtbox', 'data-suit': '' }, el('h4', {}, icon('shield', 15), T.suit.now[0]), el('p', {}, T.suit.now[1], began && !(r && !['ended', 'late', 'declined'].includes(r.phase)) ? ' ' + T.suit.till(A.fmtTime(new Date(began + COV.give * 864e5).toISOString())) : ''), suitOf(o));
   }
   /* 填运单号 */
   function openSent(r, act) {
@@ -233,8 +235,7 @@
       bps && !all && !(r.phase === 'bid' && !seller) ? sumOf(price, bps, !seller, seller && r.phase === 'settle') : null, seller && r.phase === 'settle' ? el('p', {}, all ? sued ? T.fullD : T.full(premium(o)) : T.stepS(pctOf(bps), premium(o))) : null,
       r.platform && r.phase === 'asked' && seller ? el('p', {}, T.platWish) : null, seller && r.phase === 'got' ? refundHow(o, act) : null, can.length ? el('div', { class: 'acts' }, can) : null);
   }
-  /* 能不能申请：已交付、没有正在走的一次。寄得回的商品在确认期限内两样都有；数字商品与过了期限的，只有部分退款 */
-  const canAsk = (o, b) => o.status === 'delivered' && !(o.ship && o.ship.stage === 'freight') && !(b && b.return && !['ended', 'late', 'declined'].includes(b.return.phase));
-  const canBack = (o, physical, now) => physical && !(o.confirmBy && Date.parse(o.confirmBy) <= now);
-  A.rt = { T, NONE, rulesView, openAsk, panel, canAsk, canBack, stuck, suitRules, suitBox };
+  /* 能申请什么由服务器答（与它收不收同一条规矩）：back 退货退款，part 部分退款。登录了的照自己这张单的，正在走一次的不再给 */
+  const asksOf = (o, b) => (b && b.asks) || o.asks || [];
+  A.rt = { T, NONE, rulesView, openAsk, panel, asksOf, stuck, suitRules, suitBox };
 })();

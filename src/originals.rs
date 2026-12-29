@@ -247,7 +247,7 @@ async fn unask_digest(State(app): State<Arc<App>>, Actor(auth): Actor, Path((cha
 
 async fn set_digest(app: Arc<App>, auth: Auth, chain: u64, order: &str, on: bool) -> ApiResult<Json<Value>> {
     let order = crate::eth::parse_address(order).ok_or_else(|| ApiError::form("order must be 0x and 40 hexadecimal digits"))?;
-    let case = {
+    let found = {
         let (live, settled) = (app.market.live(), app.market.snapshot());
         live.as_ref()
             .map(|l| &l.snap)
@@ -256,16 +256,15 @@ async fn set_digest(app: Arc<App>, auth: Auth, chain: u64, order: &str, on: bool
             .orders
             .iter()
             .find(|o| o.chain == chain && o.instance == order)
-            .map(|o| (o.digest, o.status == "closed" || o.ruling.is_some(), o.case_id.clone()))
+            .cloned()
     };
-    let Some((digest, over, case)) = case else {
+    let Some(o) = found else {
         return Err(ApiError::not_found("this is not an order of the market"));
     };
-    if digest != Some("ask") || over {
+    if o.digest != Some("ask") || o.status == "closed" || o.ruling.is_some() {
         return Err(ApiError::form("the terms of this order do not leave it to the buyer, or it is over"));
     }
-    let (key, payout) = crate::feedback::buyer_addresses(&app, chain, &order, &case).await?;
-    if crate::feedback::author_of(&app, &auth.address, &key, &payout).await?.is_none() {
+    if crate::feedback::author_of(&app, &auth.address, &o).await?.is_none() {
         return Err(ApiError::forbidden("the account has not proven that the order's buyer address is its own"));
     }
     app.store

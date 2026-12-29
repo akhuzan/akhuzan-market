@@ -12,13 +12,8 @@
   const KS = ['pending', 'opened', 'delivered', 'disputed', 'closed'];
   /* 订单的分栏，买卖两边同一套。左边是还在走的：一栏总的，再按阶段分；已结案的单独放在右边，不混在里面 */
   const tabNow = ks => { const h = location.hash.slice(1); return ks.includes(h) ? h : 'all'; };
-  /* 下一期：已付、正在走的不再给付款键；付过又退回的，写明可以重付 */
-  function nextOf(o, all) {
-    const n = o.nextStage; if (!n) return null;
-    const later = (all || []).filter(x => x !== o && x.item === o.item && x.chain === o.chain && x.seller === o.seller && x.stage === n.stage && !(x.local && x.ended));
-    if (later.some(x => x.status !== 'closed' || x.outcome !== 'refunded')) return null;
-    return Object.assign({ again: later.length > 0 }, n);
-  }
+  /* 下一期：开过单的（退过款的也算）服务器不再给；这里只看本机记着的、已付还没开案的那一单 */
+  const nextOf = (o, all) => o.nextStage && !(all || []).some(x => x.local && !x.ended && x.item === o.item && x.chain === o.chain && x.seller === o.seller && x.stage === o.nextStage.stage) ? o.nextStage : null;
   /* 分期的商品，这一期结了案而下一期还没付的，仍算进行中：付下一期的键就在这张卡上 */
   const inTab = (list, tab) => list.filter(o => { const past = o.status === 'closed' && !nextOf(o, list); return tab === 'all' ? !past : tab === 'closed' ? past : o.status === tab; });
   function orderTabs(list, ks, tab, set) {
@@ -29,7 +24,7 @@
     return el('nav', { class: 'subnav static ordtabs' }, row, one('closed', S.st.closed, 'past'));
   }
   function statusLine(o) {
-    if (o.status === 'closed') return o.local && o.refundCause === 4 && !o.funded ? S.cancelOnly : A.outcomeText(o);
+    if (o.status === 'closed') return o.refundCause === 4 && (o.unopened ? !o.unopened.paid : o.local && !o.funded) ? S.cancelOnly : A.outcomeText(o);
     /* 本机记下的单照链上读到的写：到齐了才写已付款 */
     if (o.pay) return o.pay.got == null ? S.payCheck : o.pay.got > 0 ? S.payPart(num(String(o.pay.got)), num(String(+(Number(o.price) - o.pay.got).toFixed(6)))) : S.payWait;
     return S.stLine[o.status];
@@ -269,7 +264,7 @@
       A.pv.askBox(o),
       digital && (o.status === 'pending' || o.status === 'opened') ? el('p', { class: 'oaddr' }, icon('chat', 14), el('span', {}, S.digNote)) : null,
       physical && (o.status === 'pending' || o.status === 'opened') ? el('p', { class: 'oaddr' }, icon('pin', 14), el('span', {}, S.addrNote)) : null,
-      next && next.openWindow && !A.locked() ? el('p', { class: 'oaddr' }, icon('clock', 14), el('span', {}, (next.again ? S.nextBackN(next.stage) : S.phaseN(next.stage)) + S.sep + S.phaseOpen(A.durUp(next.openWindow)))) : null,
+      next && next.openWindow && !A.locked() ? el('p', { class: 'oaddr' }, icon('clock', 14), el('span', {}, S.phaseN(next.stage) + S.sep + S.phaseOpen(A.durUp(next.openWindow)))) : null,
       o.local && !o.ended && !A.CAT.sample && !(seen && seen.phase >= 1) ? rcFor(o) : null,
       el('footer', {}, deadline || paidLine || el('span'),
         el('div', { class: 'oacts' },
@@ -277,11 +272,11 @@
           o.events.length ? el('button', { type: 'button', class: 'btn sm ghost', 'aria-expanded': open_, onclick: () => { open_ ? openSet.delete(o.order) : openSet.add(o.order); redraw(); } }, open_ ? S.hide : S.timeline, icon(open_ ? 'upc' : 'down', 14)) : null,
           !opened && it && sp.hasAccount ? el('button', { type: 'button', class: 'btn sm', onclick: () => A.openAsk(it) }, S.ask) : null,
           opened && !isIOS ? el('span', { class: 'pkjoin' }, el('a', { class: 'btn sm toeravon', href: 'eravon://', onclick: e => { if (CAT.sample) { e.preventDefault(); toast(S.sampleOpen); } } }, S.toEravon), pkey) : null,
-          opened && A.rt.canAsk(o, more && more.o) ? el('button', { type: 'button', class: 'btn sm' + (more && more.o.return && more.o.return.phase === 'declined' ? '' : ' primary'), 'data-return-ask': o.order, onclick: () => A.needLogin(() => openReturn(o, now, redraw.again || redraw, more && more.o, it, A.rt.canBack(o, physical, now))) }, A.rt.canBack(o, physical, now) ? A.rt.T.ask : A.rt.T.askPart)
+          opened && A.rt.asksOf(o, more && more.o).length ? el('button', { type: 'button', class: 'btn sm' + (more && more.o.return && more.o.return.phase === 'declined' ? '' : ' primary'), 'data-return-ask': o.order, onclick: () => A.needLogin(() => openReturn(o, now, redraw.again || redraw, more && more.o, it, A.rt.asksOf(o, more && more.o).includes('back'))) }, A.rt.asksOf(o, more && more.o).includes('back') ? A.rt.T.ask : A.rt.T.askPart)
             : opened && o.status === 'delivered' && !(more && more.o.return && !['ended', 'late'].includes(more.o.return.phase)) ? el('button', { type: 'button', class: 'btn sm', 'data-talk': o.order, onclick: () => openTalk(o, now, more && more.o.conversation, it) }, S.fd.talk) : null,
           canReview ? el('button', { type: 'button', class: 'btn sm', onclick: () => openReview(o, redraw.reload) }, S.writeReview) : null,
           bought && bought.o.kind === 'goods' && !bought.o.parcel && bought.o.steps.some(s => s.step === 'stored') && o.status !== 'closed' ? el('a', { class: 'btn sm primary', href: 'parcels.html' }, A.bu.T.goPack) : null,
-          next && !A.locked() && nextDep === false ? el('button', { type: 'button', class: 'btn sm', disabled: true }, S.depNoPay) : next && !A.locked() ? Object.assign(el('a', { class: 'btn sm primary', href: isIOS ? null : A.payHref(next.payLink, o.item, 1, A.needsAddr(it, o.quote)), onclick: e => { if (CAT.sample) { e.preventDefault(); toast(S.samplePay); } else if (isIOS) { e.preventDefault(); A.openPrompt('buy', { physical: A.needsAddr(it, o.quote), id: o.item, link: next.payLink, price: '', chainId: o.chain, chainName: netName(o.chain), guild: EN ? CAT.guild.nameEn : CAT.guild.name }, { title: S.payTitle, refund: true }); } } }, (next.again ? S.payAgainN : S.payNext)(next.stage)), { onpay: () => { const ph = it && it.phases[next.stage - 1]; store.set('paying', { item: o.item, count: 1, price: ph ? ph.price : '', title: ph ? ph.title : null, stage: next.stage, stages: o.stages }); } }) : null,
+          next && !A.locked() && nextDep === false ? el('button', { type: 'button', class: 'btn sm', disabled: true }, S.depNoPay) : next && !A.locked() ? Object.assign(el('a', { class: 'btn sm primary', href: isIOS ? null : A.payHref(next.payLink, o.item, 1, A.needsAddr(it, o.quote)), onclick: e => { if (CAT.sample) { e.preventDefault(); toast(S.samplePay); } else if (isIOS) { e.preventDefault(); A.openPrompt('buy', { physical: A.needsAddr(it, o.quote), id: o.item, link: next.payLink, price: '', chainId: o.chain, chainName: netName(o.chain), guild: EN ? CAT.guild.nameEn : CAT.guild.name }, { title: S.payTitle, refund: true }); } } }, S.payNext(next.stage)), { onpay: () => { const ph = it && it.phases[next.stage - 1]; store.set('paying', { item: o.item, count: 1, price: ph ? ph.price : '', title: ph ? ph.title : null, stage: next.stage, stages: o.stages }); } }) : null,
           opened && !isIOS ? null : pkey)),
       open_ ? el('div', { class: 'otl' },
         osec(S.dRec, o.events.map(e => orow(S.ev[e.k] || e.k, el('time', {}, fmtTime(e.at)), e.tx ? openMark(scan('tx', e.tx, o.chain)) : null)), 'line'),
@@ -1398,46 +1393,50 @@
     const former = async () => { if (view === 'orders' && !A.CAT.sample) try { left = (await A.api('GET', '/me/former')).former.map(x => x.address).filter(k => !mine().includes(k)); } catch (e) { } };
     await former();
     const all = () => mine().concat(left), pickOf = k => all().includes(k) ? k : null;
-    let addr = pickOf((qs.get('k') || '').toLowerCase()) || pickOf(store.get('sellerKey', '')) || all()[0] || '', listings = null, orders = null, err = false;
+    /* 订单页默认看全部地址：换过钥的，新旧地址上的单一起列，哪张都不会因为停在另一个地址而看不见。商品页一次看一个 */
+    const EVERY = '*', home = () => view === 'orders' && all().length > 1 ? EVERY : pickOf(store.get('sellerKey', '')) || all()[0] || '', keysNow = () => addr === EVERY ? all() : isAddr(addr) ? [addr] : [];
+    let addr = pickOf((qs.get('k') || '').toLowerCase()) || home(), listings = null, orders = null, err = false;
     /* 从报价来的，带着还没绑定的那个地址：直接填好，只差点「绑定」 */
     const asked = (qs.get('k') || '').toLowerCase(), due = isAddr(asked) && !all().includes(asked) ? asked : '';
     let adding = !!due;
     const reason = r => (r.codes || []).map(c => /^R\d+$/.test(c) ? S.rcR(c) : S.rc[c] || c).join('；') + (r.note ? (r.codes && r.codes.length ? ' · ' : '') + r.note : '');
     async function load() {
       listings = orders = null; err = false; draw();
-      if (!isAddr(addr)) return;
-      try { [listings, orders] = await Promise.all([A.api('GET', `/seller/${addr}/listings`), A.api('GET', '/orders?seller=' + addr)]); await A.pv.fill(orders.orders); } catch (e) { err = true; }
+      if (!keysNow().length) return;
+      try { [listings, orders] = await Promise.all([addr === EVERY ? [] : A.api('GET', `/seller/${addr}/listings`), A.api('GET', '/orders?seller=' + keysNow().join(','))]); await A.pv.fill(orders.orders); } catch (e) { err = true; }
       draw();
     }
-    const pick = k => { addr = k; adding = false; store.set('sellerKey', k); history.replaceState(null, '', '?k=' + k); load(); };
+    const pick = k => { addr = k; adding = false; if (k !== EVERY) store.set('sellerKey', k); history.replaceState(null, '', k === EVERY ? location.pathname : '?k=' + k); load(); };
     /* 发布中的包：面板只建一次，每次重画把同一组节点放回去，轮询不断 */
     const pubHost = el('div', { class: 'pubs' });
     if (view === 'items') pubList().filter(r => r.account === acct.address).forEach(r => pubHost.append(pubWatch(r, () => draw())));
     /* 已付款、待开案的单：卖家的 Eravon 凭回执认出它们、开案 */
     let rcs = [], rcsRead = !!A.CAT.sample;
     function toOpen() {
-      const l = rcs.filter(r => r.seller === addr); if (!l.length) return null;
-      const now = Date.now(), packs = []; for (let i = 0; i < l.length; i += 10) packs.push(l.slice(i, i + 10));
-      /* 「在 Eravon 中开案」：回执原样放进链接，不做百分号编码；一条至多 4 单，免得系统截断过长的链接 */
-      const link = r => 'eravon://receipt?r=' + r, can = A.CONF.eravonOpen && !isIOS, four = []; for (let i = 0; i < l.length; i += 4) four.push(l.slice(i, i + 4));
-      const copyAll = l.length > 1 ? packs.map(p => el('button', { type: 'button', class: 'btn sm' + (can ? '' : ' primary'), 'data-all': '', onclick: e => copyText(joinReceipts(p.map(r => r.receipt)), e.currentTarget) }, RC.all(p.length))) : null;
-      return el('section', { class: 'sec', id: 'toopen' }, el('div', { class: 'sechead' }, el('h2', {}, RC.t), el('span', { class: 'lr' },
-        copyAll, can && l.length > 1 ? four.map(p => el('a', { class: 'btn sm primary', 'data-openall': '', href: link(joinReceipts(p.map(r => r.receipt))) }, RC.openAll(p.length))) : null,
+      if (!rcs.length) return null;
+      const now = Date.now(), keys = [...new Set(rcs.map(r => r.seller))], many = all().length > 1 || keys.length > 1;
+      /* 「在 Eravon 中开案」：回执原样放进链接，不做百分号编码；一条至多 4 单，免得系统截断过长的链接。几单合成一段的只合同一个地址的 */
+      const link = r => 'eravon://receipt?r=' + r, can = A.CONF.eravonOpen && !isIOS, cut = (l, n) => { const out = []; for (let i = 0; i < l.length; i += n) out.push(l.slice(i, i + n)); return out; };
+      const allKeys = l => l.length < 2 ? null : [cut(l, 10).map(p => el('button', { type: 'button', class: 'btn sm' + (can ? '' : ' primary'), 'data-all': '', onclick: e => copyText(joinReceipts(p.map(r => r.receipt)), e.currentTarget) }, RC.all(p.length))),
+        can ? cut(l, 4).map(p => el('a', { class: 'btn sm primary', 'data-openall': '', href: link(joinReceipts(p.map(r => r.receipt))) }, RC.openAll(p.length))) : null];
+      const rows = l => el('div', { class: 'box sorders' }, l.map(r => el('div', { class: 'lrow', 'data-rc': r.order },
+        el('div', { class: 'lt' }, el('b', {}, r.title || short(r.order)), el('span', { class: 'faint' }, [netName(r.chain), r.price ? `${num(r.price)} USDC` : null, `${RC.left} · ${leftOf(r.openBy, now)}`].filter(Boolean).join(' · ')), r.amount && A.depositFor(r.chain, r.amount, r.fund) === false ? el('span', { class: 'warn', 'data-low': '' }, RC.low(num(String(Number(A.depositNeed(r.amount)) / 1e6)))) : null),
+        el('div', { class: 'lr' }, el('button', { type: 'button', class: 'btn sm' + (l.length > 1 || can ? '' : ' primary'), onclick: e => copyText(r.receipt, e.currentTarget) }, RC.copy),
+          can ? el('a', { class: 'btn sm' + (l.length > 1 ? '' : ' primary'), 'data-open': r.order, href: link(r.receipt) }, RC.open) : null,
+          el('a', { class: 'mini', href: scan('address', r.order, r.chain), target: '_blank', rel: 'noopener', title: S.open, 'aria-label': S.open, html: ICON.ext })))));
+      const groups = keys.map(k => rcs.filter(r => r.seller === k));
+      return el('section', { class: 'sec', id: 'toopen' }, el('div', { class: 'sechead' }, el('h2', {}, RC.t), el('span', { class: 'lr' }, many ? null : allKeys(rcs),
         el('button', { type: 'button', class: 'pk', id: 'rc-pk', title: RC.pk, onclick: () => A.openPrompt('receipts', {}, { title: RC.pk }) }, icon('term'), el('span', {}, S.promptKey)))),
         el('p', { class: 'hint' }, can ? RC.hintOpen : RC.hint),
-        el('div', { class: 'box sorders' }, l.map(r => el('div', { class: 'lrow', 'data-rc': r.order },
-          el('div', { class: 'lt' }, el('b', {}, r.title || short(r.order)), el('span', { class: 'faint' }, [netName(r.chain), r.price ? `${num(r.price)} USDC` : null, `${RC.left} · ${leftOf(r.openBy, now)}`].filter(Boolean).join(' · ')), r.amount && A.depositFor(r.chain, r.amount, r.fund) === false ? el('span', { class: 'warn', 'data-low': '' }, RC.low(num(String(Number(A.depositNeed(r.amount)) / 1e6)))) : null),
-          el('div', { class: 'lr' }, el('button', { type: 'button', class: 'btn sm' + (l.length > 1 || can ? '' : ' primary'), onclick: e => copyText(r.receipt, e.currentTarget) }, RC.copy),
-            can ? el('a', { class: 'btn sm' + (l.length > 1 ? '' : ' primary'), 'data-open': r.order, href: link(r.receipt) }, RC.open) : null,
-            el('a', { class: 'mini', href: scan('address', r.order, r.chain), target: '_blank', rel: 'noopener', title: S.open, 'aria-label': S.open, html: ICON.ext }))))));
+        groups.map(l => many ? el('div', { class: 'rcgroup', 'data-key': l[0].seller }, el('div', { class: 'sechead' }, el('span', { class: 'mono faint' }, short(l[0].seller)), el('span', { class: 'lr' }, allKeys(l))), rows(l)) : rows(l)));
     }
     const pubs = () => pubHost.children.length ? el('section', { class: 'sec' }, el('h2', {}, W.title), pubHost) : null;
     async function unbind() {
-      try { A.session.account = await A.api('DELETE', '/me/sellers/' + addr); A.paintAccount(); toast(S.unbindDone); await former(); addr = pickOf(addr) || all()[0] || ''; store.set('sellerKey', addr); history.replaceState(null, '', location.pathname); load(); }
+      try { A.session.account = await A.api('DELETE', '/me/sellers/' + addr); A.paintAccount(); toast(S.unbindDone); await former(); addr = pickOf(addr) || home(); if (isAddr(addr)) store.set('sellerKey', addr); history.replaceState(null, '', location.pathname); load(); }
       catch (e) { toast(S.netErr); }
     }
     function stateRow() {
-      if (!listings) return null;
+      if (!listings || addr === EVERY) return null;
       if (left.includes(addr)) return el('div', { class: 'bindrow', id: 'leftkey' }, el('div', {}, el('span', { class: 'tag' }, S.oldKeyT), el('small', {}, S.oldKeyS)));
       /* 店铺资料认的是目录里这家店最新一版商品写的账号；还没上目录的，看上架记录 */
       const s_ = A.CAT._sellers.get(addr), named = s_ && s_.account ? [s_.account] : [...new Set(listings.map(l => l.account).filter(Boolean))];
@@ -1476,7 +1475,7 @@
         el('div', { class: 'pagehead flat' }, el('h1', {}, title), view === 'items' ? el('a', { class: 'btn primary sm', href: 'sell.html' }, icon('plus', 15), S.sellItem) : null), view === 'orders' ? A.bu.tabs('orders') : null,
         el('div', {},
           el('div', { class: 'addrbar' },
-            el('div', { class: 'addrs' }, el('span', { class: 'faint lb' }, S.myKeys), keys.map(k => el('button', { type: 'button', class: 'addr' + (k === addr ? ' on' : ''), onclick: () => pick(k) }, el('span', { class: 'mono' }, short(k)))),
+            el('div', { class: 'addrs' }, el('span', { class: 'faint lb' }, S.myKeys), view === 'orders' && keys.length > 1 ? el('button', { type: 'button', class: 'addr' + (addr === EVERY ? ' on' : ''), 'data-every': '', onclick: () => pick(EVERY) }, S.all) : null, keys.map(k => el('button', { type: 'button', class: 'addr' + (k === addr ? ' on' : ''), onclick: () => pick(k) }, el('span', { class: 'mono' }, short(k)))),
               adding ? null : el('button', { type: 'button', class: 'linkbtn', onclick: () => { adding = true; draw(); } }, S.addKey)),
             adding ? bindForm(k => pick(k), { title: false, value: due }) : null),
           err ? emptyState(S.netErr, null, el('button', { type: 'button', class: 'btn', onclick: load }, S.retry)) : null,
@@ -1486,7 +1485,7 @@
           view === 'orders' ? toOpen() : null,
           view === 'orders' && !orders && !err ? el('div', { class: 'empty-s' }, S.readingList) : null,
           view === 'orders' && orders ? (orders.orders.length ? [orderTabs(orders.orders, SK, tab, k => { tab = k; draw(); }), !inTab(orders.orders, tab).length ? el('div', { class: 'empty-s' }, tab === 'all' ? S.noLive : S.noSOrders) : el('div', { class: 'box sorders' }, inTab(orders.orders, tab).map(o => ({ o, b: bd && bd.orders.find(x => x.chain === o.chain && x.order === o.order) })).map(({ o, b }) => el('div', { class: 'lrow' + (b ? ' withtrack' : '') },
-              el('div', { class: 'lt' }, el('b', {}, L(o, 'title') || short(o.order)), el('span', { class: 'faint' }, [netName(o.chain), `${num(o.price)} USDC`, o.status === 'closed' ? null : (o.deliverBy ? `${S.dl.deliverBy} · ${leftOf(o.deliverBy, now)}` : o.confirmBy ? `${S.dl.confirmBy} · ${leftOf(o.confirmBy, now)}` : null)].filter(Boolean).join(' · '))),
+              el('div', { class: 'lt' }, el('b', {}, L(o, 'title') || short(o.order)), el('span', { class: 'faint' }, [netName(o.chain), `${num(o.price)} USDC`, o.status === 'closed' ? null : (o.deliverBy ? `${S.dl.deliverBy} · ${leftOf(o.deliverBy, now)}` : o.confirmBy ? `${S.dl.confirmBy} · ${leftOf(o.confirmBy, now)}` : null), addr === EVERY ? short(o.seller) : null].filter(Boolean).join(' · '))),
               el('div', { class: 'lr' }, o.settling ? el('span', { class: 'tag settling' }, S.settling) : null, el('span', { class: 'ost st-' + o.status }, statusLine(o)),
                 b && b.kind !== 'digital' && o.status !== 'closed' ? el('button', { type: 'button', class: 'btn sm primary', 'data-upd': o.order, onclick: () => A.bu.openUpdate(b, bd, () => bw.now()) }, A.bu.T.upd) : null,
                 el('button', { type: 'button', class: 'pk', onclick: () => orderPrompt(o, { opened: (A.needsAddr(A.itemOf(o.item), o.quote) ? ['saddr'] : []).concat(['claim', 'refund', 'show']), delivered: ['settle', 'refund', 'show'], disputed: ['settle', 'show'] }[o.status] || ['show'], 'sorder') }, icon('term'), el('span', {}, S.promptKey)),
@@ -1505,7 +1504,7 @@
       try { const l = await A.api('GET', `/seller/${at}/listings`); if (at === addr && JSON.stringify(l) !== JSON.stringify(listings)) { listings = l; draw(); } } catch (e) { }
     }, 3000);
     /* 订单自动跟上：正在输入地址时不重画 */
-    A.watch(() => isAddr(addr) && listings ? '/orders?seller=' + addr : null, async d => { await A.pv.fill(d.orders); orders = d; if (view === 'orders' && (!box.contains(document.activeElement) || document.activeElement.tagName !== 'INPUT')) draw(); }, 2000);
+    A.watch(() => keysNow().length && listings ? '/orders?seller=' + keysNow().join(',') : null, async d => { await A.pv.fill(d.orders); orders = d; if (view === 'orders' && (!box.contains(document.activeElement) || document.activeElement.tagName !== 'INPUT')) draw(); }, 2000);
   }
 
   /* ---------- 卖家区「代购」：声明自己接哪些平台、怎么加价、交付哪些凭证；审核通过后进代购名单 ---------- */
@@ -2256,9 +2255,15 @@
     /* 数字商品的交付内容、规格、寄往与运费、店铺条款 */
     const digital = GD.digitalFields(), variants = GD.variantEditor(imgs, () => { syncVar(); upd(); }), freight = GD.freightEditor(() => { retime(); upd(); }, () => fromPick.value || A.pl.region.get());
     /* 交付说明的开头：照这一页填的与公开声明的写。报价时去「做代购」改声明，自己的商品就地改店铺条款 */
-    const terms = GD.pubBox(() => previewGoods(), quoting ? el('a', { class: 'linkbtn', id: 'editterms', href: 'seller-agent.html', target: '_blank' }, GT.tEdit) : el('button', { type: 'button', class: 'linkbtn', id: 'editterms', onclick: () => A.needLogin(() => GD.termsSheet((A.session.account || {}).terms || null, () => { terms.ask(true); upd(); })) }, GT.tEdit), hide ? { label: A.pv.T.sell.terms, hint: '' } : null);
+    const terms = GD.pubBox(() => previewGoods(), quoting ? el('a', { class: 'linkbtn', id: 'editterms', href: 'seller-agent.html', target: '_blank' }, GT.tEdit) : el('button', { type: 'button', class: 'linkbtn', id: 'editterms', onclick: () => A.needLogin(() => setTerms()) }, GT.tEdit), hide ? { label: A.pv.T.sell.terms, hint: '' } : null);
     if (quoting) { const w = hide ? A.pv.T.sell.note : wish.ruling ? A.pv.T.sell.ruled : null; if (w) f.prepend(el('p', { class: 'pvnote', role: 'note' }, icon('shield', 15), el('span', {}, w))); } else (refField.closest('.grid2, .grid3') || refField).after(el('div', { class: 'field' }, askRow));
     terms.on(() => paintAgain(read()));
+    /* 没设过退货条例的：顶上先说，键当场打开设置 */
+    const noTerms = d => d.how !== 'digital' && !(d.abroad && d.stage === 'freight') && !!A.session.account && !GD.timed(A.session.account.terms);
+    const setTerms = () => GD.termsSheet((A.session.account || {}).terms || null, () => { terms.ask(true); upd(); });
+    const firstT = el('div', { class: 'bindrow', id: 'needterms', hidden: true }, el('div', {}, el('span', { class: 'tag warm' }, A.rt.T.unset), el('small', {}, GT.tFirst)), el('button', { type: 'button', class: 'btn sm primary', id: 'setterms', onclick: setTerms }, GT.tSet));
+    f.prepend(firstT);
+    document.addEventListener('visibilitychange', async () => { if (document.hidden || firstT.hidden) return; await A.me(true); terms.ask(true); upd(); });
     $('#f-digslot').replaceWith(digital.el); $('#f-varslot').append(el('div', { class: 'lab' }, el('span', {}, GT.optT)), variants.el); $('#f-freightslot').append(freight.el); $('#f-termslot').append(terms.el, el('div', { class: 'err', 'data-for': 'terms' }));
     if (quoting) { $('#f-varslot').hidden = true; }
     /* 发货地先填账号所在地。交付与确认期限按发货地到最远收货地的路程给默认值，卖家自己改过的不再动 */
@@ -2301,13 +2306,14 @@
       retime();
     }
     $$('input[name=how]', f).forEach(i => i.addEventListener('change', () => { syncFrom(); const c = $('#f-cat'), d = c.value.split('/')[0]; if (how.value === 'digital' && d !== 'digital' && d !== 'services') c.value = 'digital/software'; if (how.value === 'physical' && d === 'digital') c.selectedIndex = 0; upd(); }));
-    let lastPlat = null;
+    let lastPlat = null, ownProofs = false; /* 凭证是自己声明过、勾过或原商品带来的：换平台不再动它 */
+    proofBox.addEventListener('change', () => { ownProofs = true; });
     /* 粘贴的可以是一段分享文字：取出其中的链接，按主机名认平台；换了平台就按它的习惯重设凭证 */
     function readSource() {
       const link = A.findLink(srcIn.value), p = link ? A.platformOfUrl(link) : null;
       platTag.hidden = !p; if (p) platTag.textContent = A.platName(p.id);
       c2c.hidden = !p || p.shops;
-      if (p && p.id !== lastPlat) { lastPlat = p.id; const def = p.shops ? ['waybill', 'invoice'] : ['waybill', 'record']; $$('input', proofBox).forEach(i => { i.checked = def.includes(i.value); }); }
+      if (p && p.id !== lastPlat) { lastPlat = p.id; if (ownProofs) return { link, p }; const def = p.shops ? ['waybill', 'invoice'] : ['waybill', 'record']; $$('input', proofBox).forEach(i => { i.checked = def.includes(i.value); }); }
       return { link, p };
     }
     srcIn.addEventListener('change', () => { const { link } = readSource(); if (link) srcIn.value = link; });
@@ -2339,7 +2345,7 @@
       $('#f-source').prepend(el('div', { class: 'field cover', id: 'fw-cover' }, el('div', { class: 'lab' }, el('span', {}, U.covers)), el('div', { class: 'covers' }, asked.map((l, i) => el('label', { class: 'coverrow' }, el('input', { type: 'checkbox', checked: chosen.has(i), disabled: asked.length === 1, onchange: e => { if (e.target.checked) chosen.add(i); else chosen.delete(i); if (packed) { itemId = newItemId(); packed = false; } applyCover(); upd(); } }),
         BU.reqItems({ links: [l] }), quotedItem.get(i) ? el('span', { class: 'tag ok' }, U.quoted) : null))), coverErr));
       applyCover();
-      const mine = A.session.account && A.session.account.agent; if (mine) $$('input', proofBox).forEach(i => { i.checked = mine.proofs.includes(i.value); });
+      const mine = A.session.account && A.session.account.agent; if (mine) { ownProofs = true; $$('input', proofBox).forEach(i => { i.checked = mine.proofs.includes(i.value); }); }
     }
     if (quoting) {
       /* 这一页此刻是报价：标题照写，审核与上架两步、分期与限单都用不上；包含哪几件排在最前 */
@@ -2438,7 +2444,7 @@
       if (!Number.isInteger(d.openHours) || d.openHours < 1 || d.openHours > 72) errs.open = S.eOpen;
       if (!(d.confirmDays >= 1)) errs.cd = S.eCd;
       /* 退货条例是条款全文的一部分：没设过的，实物不能上架、不能报价。运费单上没有要退的东西 */
-      if (d.how !== 'digital' && !(d.abroad && d.stage === 'freight') && A.session.account && !GD.timed(A.session.account.terms)) errs.terms = GT.tFirst;
+      if (noTerms(d)) errs.terms = GT.tFirst;
       if (d.tiers.length < 2) errs.tiers = S.eT2;
       else if (d.tiers.some(t => t.raw === '' || !(t.pct >= 0 && t.pct <= 100) || !t.when)) errs.tiers = S.eT;
       else if (new Set(d.tiers.map(t => t.pct)).size !== d.tiers.length) errs.tiers = S.eTdup;
@@ -2448,7 +2454,7 @@
     }
     let shown = false;
     function upd() {
-      const d = read(), errs = shown ? check(d) : {};
+      const d = read(), errs = shown ? check(d) : {}; firstT.hidden = !noTerms(d);
       $$('.err[data-for]').forEach(e => { const m = errs[e.dataset.for]; e.textContent = m || ''; e.classList.toggle('on', !!m); });
       const me_ = A.session.account;
       const blank = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3 4"><rect width="3" height="4" fill="#ededea"/></svg>');
@@ -2520,7 +2526,8 @@
       } catch (e) { return null; }
     }
     const out = $('#pkgout'), status = $('#zipname');
-    function build(then) {
+    async function build(then) {
+      if (noTerms(read())) await A.me(true);
       shown = true; const d = read(), errs = check(d); upd();
       if (Object.keys(errs).length) { const first = $('.err.on'); if (first) first.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       A.needLogin(async acct => {
@@ -2583,7 +2590,7 @@
       $('.pagehead h1').textContent = S.gsl.title[mode]; document.title = S.gsl.title[mode] + ' · ' + BRAND;
       how.value = w.how; $('#f-name').value = w.title; $('#f-cat').value = w.category + '/' + w.sub; $('#f-desc').value = w.description; fromPick.value = w.shipFrom || '';
       const note = GD.ownNote(w.delivery); if (w.how === 'digital') digital.text = note; else $('#f-del').value = note;
-      if (w.source) { kindSel.value = 'buy'; srcMore.hidden = false; srcIn.value = w.source.url; readSource(); srcPrice.value = w.source.price || ''; $$('input', proofBox).forEach(i => { i.checked = w.proofs.includes(i.value); }); }
+      if (w.source) { ownProofs = true; kindSel.value = 'buy'; srcMore.hidden = false; srcIn.value = w.source.url; readSource(); srcPrice.value = w.source.price || ''; $$('input', proofBox).forEach(i => { i.checked = w.proofs.includes(i.value); }); }
       if (w.referrer && !sel.disabled && [...sel.options].some(o => o.value === w.referrer)) sel.value = w.referrer;
       if (w.chains.length) $$('#f-nets input').forEach(i => { i.checked = w.chains.includes(+i.value); });
       $('#f-cd').value = big(w.confirmWindow); $('#f-open').value = w.openWindow === 86400 ? '' : Math.round(w.openWindow / (fast.checked ? 60 : 3600));

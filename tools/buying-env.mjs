@@ -36,11 +36,18 @@ function caseOf(t, termsHash, receipt) {
 }
 const canon = o => JSON.stringify(o, (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)) : v);
 
+/* 一张单的条款在交易入参里的样子：cancel 与 init 的第一个参数 OrderTerms，照 ABI 编码 */
+function inputOf(t, termsHash, receipt) {
+  const r = JSON.parse(Buffer.from(receipt.slice('eravon-receipt:'.length), 'base64url')), g = t.guilds[r.candidate], w = v => typeof v === 'string' ? pad(v) : word(v);
+  return '0xf00dcafe' + [64, 0, 5 * 32, r.buyerKey, r.buyerPayout, r.openBy, r.prev, t.sellerKey, '0x', g.pointer.split(':').pop(), t.sellerPayout, t.sellerFund, t.token, +t.amount, t.deliveryWindow, t.confirmWindow, t.openWindow, +t.buyerMayOpen, 17 * 32, termsHash, g.amanahHash, g.quoteHash, t.nonce, t.expiry,
+    t.ladder.length, ...t.ladder.flatMap(x => [x.buyerBps, x.sellerBps, x.feeBearer])].map(w).join('');
+}
+
 /* 模拟链：两秒一块，第 1000 块是此刻 */
 function chain() {
   const T = { posted: keccak('Posted(address,bytes32,bytes32,bytes)'), opened: keccak('Opened(bytes32,address,address,address,uint256,bytes32)'), claimed: keccak('DeliveryClaimed(bytes32)'), revoked: keccak('Revoked(address,bytes32)'), closed: keccak('Closed(uint8,uint256,uint256,uint256,uint256)'), disputed: keccak('Disputed()'), committed: keccak('Committed(bytes32,address,bytes32)'), ruled: keccak('Ruled(uint64,bytes32)') };
   const t0 = Math.floor(Date.now() / 1000) - 2000, latest = () => Math.floor((Date.now() / 1000 - t0) / 2), timeOf = b => t0 + 2 * b;
-  const logs = [], orders = new Map(), gone = new Set(), ended = new Map(), stagesOf = new Map(), held = new Map(); let seq = 0, allowed = 500_000_000;
+  const logs = [], orders = new Map(), gone = new Set(), ended = new Map(), stagesOf = new Map(), held = new Map(), inputs = new Map(); let seq = 0, allowed = 500_000_000;
   const status = keccak('status()').slice(0, 10), seatOf = keccak('seatOf(bytes32,uint64)').slice(0, 10), bal = '0x70a08231', alw = '0xdd62ed3e';
   const push = (address, topics, data) => { const block = latest() + 1, tx = '0x' + pad((++seq).toString(16)); logs.push({ address, topics, data, block, i: logs.filter(l => l.block === block).length, tx }); return tx; };
   const q = n => '0x' + n.toString(16), many = v => v == null ? null : [].concat(v).map(x => x.toLowerCase());
@@ -66,6 +73,7 @@ function chain() {
       case 'eth_getBlockByNumber': { const b = p[0] === 'latest' ? top : parseInt(p[0], 16); return ok(b > top ? null : { number: q(b), timestamp: q(timeOf(b)), baseFeePerGas: q(5_000_000) }); }
       case 'eth_getCode': return ok(orders.has(p[0].toLowerCase()) || ended.has(p[0].toLowerCase()) ? CODE : '0x');
       case 'eth_getLogs': { const f = p[0], a = many(f.address), t = many((f.topics || [])[0]), from = parseInt(f.fromBlock, 16), to = f.toBlock === 'latest' ? top : parseInt(f.toBlock, 16); return ok(logs.filter(l => l.block >= from && l.block <= Math.min(to, top) && (!a || a.includes(l.address)) && (!t || t.includes(l.topics[0]))).map(show)); }
+      case 'eth_getTransactionByHash': return ok(inputs.has(p[0]) ? { hash: p[0], input: inputs.get(p[0]) } : null);
       case 'eth_getTransactionReceipt': { const l = logs.filter(x => x.tx === p[0]); return ok(l.length ? { status: '0x1', transactionHash: p[0], logs: l.map(show) } : null); }
       case 'eth_call': { const r = call(p[0].to.toLowerCase(), p[0].data.toLowerCase()); return r ? ok(r) : { jsonrpc: '2.0', id, error: { code: 3, message: 'execution reverted' } }; }
       default: return { jsonrpc: '2.0', id, error: { code: -32601, message: 'method not found' } };
@@ -95,6 +103,12 @@ function chain() {
     allow(units) { allowed = units; },
     /* 没开过案就了结的单：4 买家撤单，0 过了开案期限、货款已退 */
     end(at, phase) { ended.set(at.toLowerCase(), phase); },
+    /* 买家付过款、没开案就撤了：链上有退款记录，条款在那笔交易的入参里 */
+    withdraw({ termsHash, amount, terms }, receipt, cause = 4) {
+      const a = orderAt(caseOf(terms, termsHash, receipt)), tx = push(a, [keccak('Refunded(uint8)')], '0x' + word(cause));
+      push(USDC, [keccak('Transfer(address,address,uint256)'), '0x' + pad(a), '0x' + pad(BUYER)], '0x' + word(amount)); logs[logs.length - 1].tx = tx; inputs.set(tx, inputOf(terms, termsHash, receipt)); ended.set(a, 4);
+      return a;
+    },
     /* 买家付款、卖家开案；给了付款回执，开的就是回执所指的那张单 */
     open({ termsHash, amount, terms }, receipt) {
       const id = receipt ? caseOf(terms, termsHash, receipt) : '0x' + randomBytes(32).toString('hex'), a = orderAt(id);

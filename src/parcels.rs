@@ -68,6 +68,11 @@ fn kind_of(v: &PostingView) -> &str {
     }
 }
 
+/// What kind of thing an order is for, as `kind_of` names it.
+pub(crate) fn kind_in<'a>(s: &'a Snapshot, o: &crate::derive::Order) -> &'a str {
+    posting_of(s, o).map(kind_of).unwrap_or("own")
+}
+
 /// One buying request: its number, the two sides, the conversation and the message it is in.
 #[derive(Clone, Debug)]
 pub(crate) struct Asked {
@@ -518,7 +523,14 @@ async fn buying(State(app): State<Arc<App>>, Actor(auth): Actor, headers: Header
         .await?;
     // Everything read from the chains' state, before the database is asked again.
     type Freight = BTreeMap<String, Vec<Value>>;
-    type Under = (Option<Asked>, bool, u64, String, Map<String, Value>, (crate::pledge::Promise, Option<i64>));
+    type Under = (
+        Option<Asked>,
+        bool,
+        u64,
+        String,
+        Map<String, Value>,
+        (crate::pledge::Promise, Option<i64>, Vec<&'static str>),
+    );
     let (mut orders, freight): (Vec<Under>, Freight) = on_chain(&app, |s, live| {
         let mut by: HashMap<(u64, &str), (&PostingView, &Asked)> = HashMap::new();
         for v in &s.postings {
@@ -580,7 +592,8 @@ async fn buying(State(app): State<Arc<App>>, Actor(auth): Actor, headers: Header
                 "settling".into(),
                 json!(live.is_some_and(|l| l.settling.contains(&(o.chain, o.instance.clone())))),
             );
-            out.push((a, mine, o.chain, o.instance.clone(), m, (v.promise, disputed)));
+            let asks = crate::returns::offered(kind_of(v), o.status, crate::returns::confirm_end(o), db::now());
+            out.push((a, mine, o.chain, o.instance.clone(), m, (v.promise, disputed, asks)));
         }
         Ok((out, freight))
     })?;
@@ -601,7 +614,7 @@ async fn buying(State(app): State<Arc<App>>, Actor(auth): Actor, headers: Header
                 peers.insert(key, v.clone());
                 Ok(v)
             };
-            for (conv, mine, chain, address, mut m, (promise, disputed)) in orders {
+            for (conv, mine, chain, address, mut m, (promise, disputed, asks)) in orders {
                 let (d, k): (Option<i64>, Option<i64>) = c
                     .prepare_cached("SELECT deliver_by, confirm_by FROM order_views WHERE chain = ? AND address = ?")?
                     .query_row(params![chain as i64, address], |r| Ok((r.get(0)?, r.get(1)?)))
@@ -619,6 +632,7 @@ async fn buying(State(app): State<Arc<App>>, Actor(auth): Actor, headers: Header
                 m.insert("storedUntil".into(), json!(until));
                 m.insert("steps".into(), Value::Array(steps));
                 m.insert("return".into(), crate::returns::json_of(&a, c, chain, &address, &promise, disputed)?);
+                m.insert("asks".into(), json!(crate::returns::left_to_ask(&a, c, chain, &address, disputed, &promise, asks)?));
                 let parcel: Option<String> = c
                     .prepare_cached("SELECT parcel FROM parcel_orders WHERE chain = ? AND address = ?")?
                     .query_row(params![chain as i64, address], |r| r.get(0))

@@ -1,11 +1,12 @@
 //! Buyer reviews (spec §七): `POST /api/reviews`, and `akhuzan-market buyer-review …` for
 //! the operator.
 //!
-//! The author is one of the buyer's two addresses the order instance itself names, which the
-//! account signs in with or has proven its own in Eravon (`proofs`). The instance's
-//! `seatOf` parties hold [buyerKey, sellerKey, sellerFund, buyerPayout, sellerPayout], frozen
-//! when the order opened, so they are read once per order and kept. Anyone can make the same
-//! `eth_call` and check an author.
+//! The author is one of the order's two buyer addresses, which the account signs in with or has
+//! proven its own in Eravon (`proofs`). The buyer's key is in the `Opened` log. The refund
+//! address is in the parties of the order's first seat, `seatOf`'s [buyerKey, sellerKey,
+//! sellerFund, buyerPayout, sellerPayout], frozen when the order opened, so it is read once and
+//! kept; an order that ended before a judge was drawn has no seat, and its key alone speaks for
+//! the buyer. Anyone can read the same log and make the same `eth_call`, and check an author.
 
 use anyhow::{anyhow, bail, Context, Result};
 use axum::extract::{Query, State};
@@ -22,6 +23,7 @@ use crate::auth::Actor;
 use crate::config::Config;
 use crate::consts;
 use crate::db::{self, iso};
+use crate::derive::Order;
 use crate::error::{ApiError, ApiResult, JsonBody};
 use crate::messages::clean_text;
 use crate::{eth, num};
@@ -52,43 +54,43 @@ struct ReviewReq {
     images: Vec<String>,
 }
 
-/// The buyer key and the buyer payout address of an order: cached, else read from the chain.
-pub(crate) async fn buyer_addresses(app: &Arc<App>, chain: u64, instance: &str, case_id: &str) -> ApiResult<(String, String)> {
-    let (i, ch) = (instance.to_string(), chain as i64);
-    let cached: Option<(String, String)> = app
+/// The refund address of an order: cached, else read from its first seat. None when no judge was
+/// ever seated, as when the order ended before the draw: it names no address then.
+async fn payout_of(app: &Arc<App>, o: &Order) -> ApiResult<Option<String>> {
+    let (i, ch) = (o.instance.clone(), o.chain as i64);
+    let cached: Option<String> = app
         .store
         .read(move |c| {
             Ok::<_, ApiError>(
-                c.query_row(
-                    "SELECT buyer_key, buyer_payout FROM order_parties WHERE chain = ? AND instance = ?",
-                    params![ch, i],
-                    |r| Ok((r.get(0)?, r.get(1)?)),
-                )
+                c.query_row("SELECT buyer_payout FROM order_parties WHERE chain = ? AND instance = ?", params![ch, i], |r| {
+                    r.get(0)
+                })
                 .optional()?,
             )
         })
         .await?;
-    if let Some(p) = cached {
-        return Ok(p);
+    if cached.is_some() {
+        return Ok(cached);
     }
     let net = app
         .market
         .nets
-        .get(&chain)
+        .get(&o.chain)
         .ok_or_else(|| ApiError::forbidden("this chain is not read by the market"))?;
-    let data = format!("{}{}{:064x}", consts::selector("seatOf(bytes32,uint64)"), case_id.trim_start_matches("0x"), 0);
-    let parties = match net.rpc.eth_call(instance, &data).await {
-        Ok(answer) => num::seat_parties(&answer).filter(|p| p.len() >= 5),
+    let data = format!("{}{}{:064x}", consts::selector("seatOf(bytes32,uint64)"), o.case_id.trim_start_matches("0x"), 0);
+    let payout = match net.rpc.eth_call(&o.instance, &data).await {
+        Ok(answer) => num::seat_parties(&answer).and_then(|p| p.get(3).cloned()),
+        // The contract refuses a seat it does not have.
+        Err(e) if format!("{e:#}").contains("revert") => return Ok(None),
         Err(e) => {
-            tracing::warn!(chain, order = %instance, "reading the order's parties: {e:#}");
+            tracing::warn!(chain = o.chain, order = %o.instance, "reading the order's parties: {e:#}");
             None
         }
     };
-    let Some(p) = parties else {
+    let Some(payout) = payout else {
         return Err(ApiError::unavailable("the order's parties could not be read from the chain; try again later"));
     };
-    let (key, payout) = (p[0].clone(), p[3].clone());
-    let (i, k, po) = (instance.to_string(), key.clone(), payout.clone());
+    let (i, k, po) = (o.instance.clone(), o.buyer.clone(), payout.clone());
     app.store
         .write(move |c| {
             c.execute(
@@ -98,18 +100,21 @@ pub(crate) async fn buyer_addresses(app: &Arc<App>, chain: u64, instance: &str, 
             Ok::<_, ApiError>(())
         })
         .await?;
-    Ok((key, payout))
+    Ok(Some(payout))
 }
 
 /// Which of the buyer's two addresses the account speaks for: the one it signs in with, else
 /// one it proved its own. That address is the review's author, so the account stays private.
-pub(crate) async fn author_of(app: &Arc<App>, account: &str, key: &str, payout: &str) -> ApiResult<Option<String>> {
-    if account == key || account == payout {
-        return Ok(Some(account.to_string()));
+/// The buyer's key is in the log that opened the case, so every opened order has it; the refund
+/// address is read only for an account that does not hold the key.
+pub(crate) async fn author_of(app: &Arc<App>, account: &str, o: &Order) -> ApiResult<Option<String>> {
+    let me = account.to_string();
+    let mut held = app.store.read(move |c| Ok::<_, ApiError>(crate::proofs::proven_of(c, &me)?)).await?;
+    held.push(account.to_string());
+    if account == o.buyer || held.contains(&o.buyer) {
+        return Ok(Some(o.buyer.clone()));
     }
-    let account = account.to_string();
-    let proven = app.store.read(move |c| Ok::<_, ApiError>(crate::proofs::proven_of(c, &account)?)).await?;
-    Ok([key, payout].into_iter().find(|a| proven.iter().any(|p| p == a)).map(str::to_string))
+    Ok(payout_of(app, o).await?.filter(|p| held.contains(p)))
 }
 
 #[derive(Deserialize)]
@@ -132,9 +137,8 @@ async fn right(State(app): State<Arc<App>>, Actor(auth): Actor, Query(req): Quer
         .iter()
         .find(|o| o.chain == req.chain && o.instance == order)
         .ok_or_else(|| ApiError::not_found("this is not an order of the market"))?;
-    let (key, payout) = buyer_addresses(&app, o.chain, &o.instance, &o.case_id).await?;
-    let author = author_of(&app, &auth.address, &key, &payout).await?;
-    Ok(Json(json!({"can": author.is_some(), "buyer": key})))
+    let author = author_of(&app, &auth.address, o).await?;
+    Ok(Json(json!({"can": author.is_some(), "buyer": o.buyer})))
 }
 
 async fn write(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): JsonBody<ReviewReq>) -> ApiResult<Json<Value>> {
@@ -210,8 +214,7 @@ async fn write(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): J
     if today >= DAILY_REVIEWS {
         return Err(ApiError::rate(format!("at most {DAILY_REVIEWS} reviews a day")));
     }
-    let (key, payout) = buyer_addresses(&app, o.chain, &o.instance, &o.case_id).await?;
-    let Some(me) = author_of(&app, &me, &key, &payout).await? else {
+    let Some(me) = author_of(&app, &me, o).await? else {
         return Err(ApiError::forbidden(
             "only the buyer can review this order: sign in with its refund address, or prove its buyer address your own",
         ));

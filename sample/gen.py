@@ -626,7 +626,7 @@ def main():
              'quote': False, 'source': it['source'], 'proofs': it['proofs'], 'assurance': it['assurance'],
              'nextStage': {'stage': stage + 1, 'payLink': next(x for x in nxt['listings'] if x['chain'] == chain)['payLink'], 'openWindow': nxt['openWindow']} if nxt else None,
              'l10n': {'en': {'title': it['l10n']['en']['title']}}}
-        o.update(extra); return o
+        o.update(extra); o['asks'] = {'delivered': ['part'] if it['delivery'] == 'digital' else ['back', 'part'], 'disputed': ['part']}.get(status, []); return o
     orders = [
         order('i01', 1, 'delivered', [('opened', ts(8, 15, 40)), ('delivered', ts(13, 11, 5))], confirmBy=SOON),
         order('i13', 2, 'opened', [('opened', ts(15, 9, 20))], deliverBy='2027-01-05T09:20:00Z'),

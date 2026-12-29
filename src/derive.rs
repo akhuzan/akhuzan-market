@@ -67,6 +67,8 @@ pub struct Inputs {
     /// (chain, seller, termsHash) of every Revoked log.
     pub revoked: HashSet<(u64, String, String)>,
     pub opened: Vec<OpenedRow>,
+    /// Orders that ended without a case, in log order.
+    pub unopened: Vec<Unopened>,
     /// Instance logs by (chain, instance), in log order.
     pub logs: HashMap<(u64, String), Vec<InstLog>>,
     /// Whether an instance's runtime code is the standard's; absent until read.
@@ -86,6 +88,22 @@ pub struct Inputs {
     /// Goods texts of private quotes; none when deriving from the chains alone, and nothing
     /// public depends on them.
     pub originals: crate::originals::Originals,
+}
+
+/// An order that ended before its case opened: taken back by its buyer (cause 4), or paid back
+/// once the time to open had run out or the listing was taken down (cause 2).
+#[derive(Clone, Debug)]
+pub struct Unopened {
+    pub chain: u64,
+    pub tx: String,
+    pub instance: String,
+    pub case_id: String,
+    pub terms_hash: String,
+    pub buyer: String,
+    pub cause: u64,
+    /// Whether money went back with it.
+    pub paid: bool,
+    pub time: i64,
 }
 
 /// Buyer reviews by item id (spec §七), in the catalog's shape, oldest first. Reviews the
@@ -184,6 +202,23 @@ pub fn load(c: &Connection) -> Result<Inputs> {
         })
     })? {
         inp.opened.push(r?);
+    }
+    let mut st =
+        c.prepare("SELECT chain, tx, instance, case_id, terms_hash, buyer, cause, paid, time FROM unopened WHERE state = 1 ORDER BY chain, block, log_index")?;
+    for r in st.query_map([], |r| {
+        Ok(Unopened {
+            chain: r.get::<_, i64>(0)? as u64,
+            tx: r.get(1)?,
+            instance: r.get(2)?,
+            case_id: r.get(3)?,
+            terms_hash: r.get(4)?,
+            buyer: r.get(5)?,
+            cause: r.get::<_, i64>(6)? as u64,
+            paid: r.get(7)?,
+            time: r.get(8)?,
+        })
+    })? {
+        inp.unopened.push(r?);
     }
     let mut st = c.prepare("SELECT chain, instance, block, log_index, tx, topic0, data, time FROM instance_logs ORDER BY chain, block, log_index")?;
     for r in st.query_map([], |r| {
@@ -495,6 +530,9 @@ pub struct Snapshot {
     /// Newest first.
     pub postings: Vec<PostingView>,
     pub orders: Vec<Order>,
+    /// Orders that ended without a case, closed and refunded, with whether money went back. Their
+    /// buyers see them; they count for nothing else.
+    pub unopened: Vec<(Order, bool)>,
     /// Review rows the moderation table does not have yet.
     pub new_reviews: Vec<ReviewRow>,
     /// The referrers listed when this was derived (spec §十二).
@@ -993,7 +1031,49 @@ pub fn derive(cfg: &Config, inp: &Inputs) -> Snapshot {
         let logs = inp.logs.get(&(o.chain, o.instance.clone())).map(Vec::as_slice).unwrap_or(&[]);
         orders.push(build_order(o, &recs[ri], logs, &names, inp));
     }
-    // The next stage a released order leads to, on its own chain.
+    let mut unopened: Vec<(Order, bool)> = Vec::new();
+    for u in &inp.unopened {
+        let Some(&ri) = by_terms.get(&(u.chain, u.terms_hash.as_str())) else {
+            continue;
+        };
+        // Money that came in late leaves by the same way: still the one order.
+        if let Some(was) = unopened.iter_mut().find(|(o, _)| o.chain == u.chain && o.instance == u.instance) {
+            was.1 |= u.paid;
+            continue;
+        }
+        let r = &recs[ri];
+        let row = OpenedRow {
+            chain: u.chain,
+            block: 0,
+            log_index: 0,
+            tx: u.tx.clone(),
+            instance: u.instance.clone(),
+            case_id: u.case_id.clone(),
+            seller: r.l.seller.clone(),
+            buyer: u.buyer.clone(),
+            amount: r.l.amount.clone(),
+            terms_hash: u.terms_hash.clone(),
+            time: u.time,
+        };
+        let mut o = build_order(&row, r, &[], &names, inp);
+        o.events = vec![Event {
+            k: "refunded",
+            time: u.time,
+            tx: u.tx.clone(),
+        }];
+        (o.status, o.outcome) = ("closed", Some("refunded"));
+        (o.refund_bps, o.refund_cause) = (Some(10_000), Some(u.cause));
+        (o.closed_tx, o.closed_at) = (Some(u.tx.clone()), Some(u.time));
+        unopened.push((o, u.paid));
+    }
+    // The next stage a released order leads to, on its own chain. A stage is bought once: where a
+    // case has opened for it, whatever became of that one, Eravon takes no second payment. An order
+    // that ended unopened leaves it free.
+    let taken: HashSet<(String, String, String, u64, u64)> = orders
+        .iter()
+        .filter(|o| o.stage > 1)
+        .map(|o| (o.buyer.clone(), o.seller.clone(), o.item.clone(), o.stage, o.chain))
+        .collect();
     let mut shown_at: HashMap<(&str, &str, u64, u64), (String, u64)> = HashMap::new();
     for r in recs.iter().filter(|r| r.shown) {
         shown_at.insert(
@@ -1002,6 +1082,9 @@ pub fn derive(cfg: &Config, inp: &Inputs) -> Snapshot {
         );
     }
     for o in orders.iter_mut() {
+        if taken.contains(&(o.buyer.clone(), o.seller.clone(), o.item.clone(), o.stage + 1, o.chain)) {
+            continue;
+        }
         if o.outcome == Some("released") && o.stage < o.stages {
             let Some(&ri) = by_terms.get(&(o.chain, o.terms_hash.as_str())) else {
                 continue;
@@ -1342,6 +1425,7 @@ pub fn derive(cfg: &Config, inp: &Inputs) -> Snapshot {
         records: recs,
         postings: views,
         orders,
+        unopened,
         new_reviews,
         referrers: listed_referrers,
     }

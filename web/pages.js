@@ -300,6 +300,8 @@
     const maxOf = () => isStaged || full ? 1 : Math.max(1, Math.min(10, leftN == null ? 10 : leftN));
     let qty = 1, qtyMax = maxOf();
     const priceNow = () => Lg && Lg.amount ? A.gd.usdc(Lg.amount) : isStaged || !it.parts || !it.parts.length ? it.price : V.price;
+    /* 这一次要付的：分期的只付第 1 期 */
+    const dueNow = () => isStaged ? (Lg && Lg.amount ? A.gd.usdc(Lg.amount) : ph0.price) : priceNow();
     document.title = L(it, 'title') + ' · ' + BRAND;
     A.logEvent(it, 1);
     const listingFor = id => ph0.listings.find(l => l.chain === id) || ph0.listings[0];
@@ -318,7 +320,7 @@
       if (!full && V.refused) return el('button', { class: 'btn primary lg', type: 'button', disabled: !V.ask || !sp.hasAccount, onclick: () => openAsk(it) }, mainLabel());
       if (full || shut || depOf(Lg) !== true) return el('button', { class: 'btn primary lg', type: 'button', disabled: true }, mainLabel());
       if (isIOS) return el('button', { class: 'btn primary lg', type: 'button', onclick: buyPrompt }, mainLabel());
-      return Object.assign(el('a', { class: 'btn primary lg paylink', href: A.payHref(Lg.payLink, it.id, qty, A.needsAddr(it)), onclick: e => { if (CAT.sample) { e.preventDefault(); toast(S.samplePay); } } }, mainLabel()), { onpay: () => store.set('paying', { item: it.id, count: qty, price: priceNow(), part: (V.part && V.part.id) || null, title: V.part && V.part.id ? V.part.title : null }) });
+      return Object.assign(el('a', { class: 'btn primary lg paylink', href: A.payHref(Lg.payLink, it.id, qty, A.needsAddr(it)), onclick: e => { if (CAT.sample) { e.preventDefault(); toast(S.samplePay); } } }, mainLabel()), { onpay: () => store.set('paying', { item: it.id, count: qty, price: dueNow(), ...(isStaged ? { stage: 1, stages: it.phases.length } : {}), part: (V.part && V.part.id) || null, title: V.part && V.part.id ? V.part.title : null }) });
     };
     const favBtn = () => {
       const b = el('button', { class: 'pk lg icon-only favbtn', type: 'button', 'aria-label': S.fav, title: S.fav, html: ICON.heart });

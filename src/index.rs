@@ -8,7 +8,7 @@
 
 use anyhow::{anyhow, Context, Result};
 use rusqlite::{params, OptionalExtension};
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 use tokio::task::JoinSet;
@@ -309,7 +309,25 @@ struct Rows {
     opened: Vec<derive::OpenedRow>,
     judges: HashMap<(u64, u64), String>,
     instance_logs: Vec<InstRow>,
+    unopened: Vec<Ended>,
 }
+
+/// A log saying that an address paid back without a case having opened there.
+struct Ended {
+    block: u64,
+    log_index: u64,
+    tx: String,
+    instance: String,
+    cause: u64,
+    time: i64,
+}
+
+/// `Refunded`'s causes that leave no case behind: the time to open ran out (or the listing was
+/// taken down), the buyer took the order back.
+const UNOPENED: [u64; 2] = [2, 4];
+/// Transactions of such orders looked into in one round, and how often one is asked for.
+const LOOKS: usize = 20;
+const TRIES: i64 = 30;
 
 impl Follower {
     pub fn new(chain: Chain, net: Arc<Net>) -> Follower {
@@ -332,6 +350,11 @@ impl Follower {
             None => latest.saturating_sub(c.confirmations),
         };
         let chain_id = c.id;
+        let mark = format!("unopened:{chain_id}");
+        let key = mark.clone();
+        let first = !store
+            .read(move |db| Ok::<_, anyhow::Error>(db.prepare("SELECT 1 FROM settings WHERE key = ?")?.exists([key])?))
+            .await?;
         let prev: Option<u64> = store
             .read(move |db| {
                 Ok::<_, anyhow::Error>(
@@ -362,10 +385,12 @@ impl Follower {
             opened: Vec::new(),
             judges: HashMap::new(),
             instance_logs: Vec::new(),
+            unopened: Vec::new(),
         };
         let posted_t = topic(consts::SIG_POSTED);
         let revoked_t = topic(consts::SIG_REVOKED);
         let opened_t = topic(consts::SIG_OPENED);
+        let refunded_t = topic(consts::SIG_REFUNDED);
         let mut times: HashMap<u64, i64> = HashMap::new();
         let mut need_time: BTreeSet<u64> = BTreeSet::new();
         let note_time = |l: &RawLog, times: &mut HashMap<u64, i64>, need: &mut BTreeSet<u64>| match l.time {
@@ -423,14 +448,42 @@ impl Follower {
             let raw = self
                 .net
                 .logs
-                .logs(&self.net.rpc, &json!({"topics": [opened_t]}), l_from, head)
+                .logs(&self.net.rpc, &json!({"topics": [[opened_t, refunded_t]]}), l_from, head)
                 .await
                 .context("reading Opened")?;
+            // The first time on a database read before these were kept: the blocks below as well.
+            let raw = if first && c.logic_from < l_from {
+                let mut old = self
+                    .net
+                    .logs
+                    .logs(&self.net.rpc, &json!({"topics": [refunded_t]}), c.logic_from, l_from - 1)
+                    .await
+                    .context("reading the orders that ended unopened")?;
+                old.extend(raw);
+                old
+            } else {
+                raw
+            };
             for v in &raw {
                 let Some(l) = parse_log(v) else {
                     tracing::warn!(chain = c.id, "skipping a malformed Opened log");
                     continue;
                 };
+                if l.topics.first().map(word_hex).as_ref() == Some(&refunded_t) {
+                    let cause = num::words(&l.data).filter(|w| w.len() == 1).and_then(|w| num::word_u64(&w[0]));
+                    if let Some(cause) = cause.filter(|k| l.topics.len() == 1 && UNOPENED.contains(k)) {
+                        note_time(&l, &mut times, &mut need_time);
+                        rows.unopened.push(Ended {
+                            block: l.block,
+                            log_index: l.log_index,
+                            tx: l.tx.clone(),
+                            instance: l.address.clone(),
+                            cause,
+                            time: 0,
+                        });
+                    }
+                    continue;
+                }
                 let Some((row, judge)) = opened_of(c.id, &l) else {
                     tracing::debug!(chain = c.id, block = l.block, "skipping an Opened log that is no order of the standard's");
                     continue;
@@ -694,6 +747,10 @@ impl Follower {
             l.time = time_of(l.block).ok_or_else(|| anyhow!("no time for block {}", l.block))?;
         }
 
+        for e in rows.unopened.iter_mut() {
+            e.time = time_of(e.block).ok_or_else(|| anyhow!("no time for block {}", e.block))?;
+        }
+
         // One transaction: drop the window, write what was read, move the head.
         let chain_id = c.id as i64;
         let tracked_now: Vec<String> = relevant.keys().cloned().collect();
@@ -703,6 +760,22 @@ impl Follower {
                 let tx = db.transaction()?;
                 for t in ["postings", "revocations", "opened", "instance_logs", "block_times"] {
                     tx.execute(&format!("DELETE FROM {t} WHERE chain = ? AND block >= ?"), params![chain_id, from as i64])?;
+                }
+                {
+                    // What was found out about one still there is kept.
+                    let there: HashSet<(i64, i64, &str)> = rows.unopened.iter().map(|e| (e.block as i64, e.log_index as i64, e.tx.as_str())).collect();
+                    let held: Vec<(i64, i64, String)> = tx
+                        .prepare("SELECT block, log_index, tx FROM unopened WHERE chain = ? AND block >= ?")?
+                        .query_map(params![chain_id, from as i64], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+                        .collect::<rusqlite::Result<_>>()?;
+                    for (b, i, _) in held.iter().filter(|(b, i, t)| !there.contains(&(*b, *i, t.as_str()))) {
+                        tx.execute("DELETE FROM unopened WHERE chain = ? AND block = ? AND log_index = ?", params![chain_id, b, i])?;
+                    }
+                    let mut st = tx.prepare("INSERT OR IGNORE INTO unopened (chain, block, log_index, tx, instance, cause, time) VALUES (?,?,?,?,?,?,?)")?;
+                    for e in &rows.unopened {
+                        st.execute(params![chain_id, e.block as i64, e.log_index as i64, e.tx, e.instance, e.cause as i64, e.time])?;
+                    }
+                    tx.execute("INSERT OR IGNORE INTO settings (key, value) VALUES (?, '1')", [&mark])?;
                 }
                 {
                     let mut st = tx.prepare(
@@ -765,6 +838,91 @@ impl Follower {
             })
             .await?;
         Ok(Round { head, latest, from })
+    }
+
+    /// Find out whose the orders that ended unopened were, and for what: their terms stand in the
+    /// transaction that ended them. One that cannot be read now is asked for again next round, so
+    /// a node that lacks it holds nothing else up. True when something new is known.
+    pub async fn look_into(&self, store: &Arc<Store>) -> Result<bool> {
+        let chain = self.chain.id as i64;
+        type Asked = (Vec<(String, Vec<String>)>, HashMap<[u8; 32], Map<String, Value>>);
+        let (txs, terms): Asked = store
+            .read(move |db| {
+                let mut by: BTreeMap<String, Vec<String>> = BTreeMap::new();
+                let mut st = db.prepare("SELECT tx, instance FROM unopened WHERE chain = ? AND state = 0 AND tries < ? ORDER BY tries, block")?;
+                for r in st.query_map(params![chain, TRIES], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))? {
+                    let (tx, a) = r?;
+                    if by.len() < LOOKS || by.contains_key(&tx) {
+                        by.entry(tx).or_default().push(a);
+                    }
+                }
+                let mut terms = HashMap::new();
+                if !by.is_empty() {
+                    let mut st = db.prepare("SELECT key, document FROM postings WHERE chain = ?")?;
+                    let mut rows = st.query([chain])?;
+                    while let Some(r) = rows.next()? {
+                        let (key, doc): (String, Vec<u8>) = (r.get(0)?, r.get(1)?);
+                        let hash = hex_decode(key.trim_start_matches("0x")).and_then(|h| h.try_into().ok());
+                        let block = serde_json::from_slice::<Value>(&doc)
+                            .ok()
+                            .and_then(|d| crate::listing::terms_block(d["terms"]["inline_md"].as_str()?).ok());
+                        if let Some((h, t)) = hash.zip(block) {
+                            terms.insert(h, t);
+                        }
+                    }
+                }
+                Ok::<_, anyhow::Error>((by.into_iter().collect(), terms))
+            })
+            .await?;
+        let mut news = false;
+        for (tx, at) in txs {
+            let read = async {
+                let input = self.net.rpc.tx_input(&tx).await?;
+                let found: Vec<_> = crate::receipts::carried(&input, &terms)
+                    .into_iter()
+                    .filter(|o| at.contains(&o.address))
+                    .collect();
+                // What left the order's address in that transaction, in the token.
+                let logs = if found.is_empty() { Vec::new() } else { self.net.rpc.tx_logs(&tx).await? };
+                Ok::<_, anyhow::Error>((found, logs))
+            };
+            let read = match read.await {
+                Ok(r) => Some(r),
+                Err(e) => {
+                    tracing::warn!(chain = self.chain.id, "looking into an order that ended unopened: {e:#}");
+                    None
+                }
+            };
+            news |= read.as_ref().is_some_and(|(f, _)| !f.is_empty());
+            let sent = topic(consts::SIG_TRANSFER);
+            let usdc = self.chain.usdc.clone();
+            store
+                .write(move |db| {
+                    let Some((found, logs)) = read else {
+                        db.execute("UPDATE unopened SET tries = tries + 1 WHERE chain = ? AND tx = ? AND state = 0", params![chain, tx])?;
+                        return Ok(());
+                    };
+                    let t = db.transaction()?;
+                    for o in &found {
+                        let paid = logs.iter().filter_map(parse_log).any(|l| {
+                            l.address == usdc
+                                && l.topics.len() == 3
+                                && word_hex(&l.topics[0]) == sent
+                                && num::word_address(&l.topics[1]).as_deref() == Some(o.address.as_str())
+                                && num::words(&l.data).is_some_and(|w| w.len() == 1 && w[0] != [0; 32])
+                        });
+                        t.execute(
+                            "UPDATE unopened SET state = 1, case_id = ?, terms_hash = ?, buyer = ?, paid = ? WHERE chain = ? AND tx = ? AND instance = ? AND state = 0",
+                            params![o.case_id, o.terms_hash, o.buyer, paid, chain, tx, o.address],
+                        )?;
+                    }
+                    t.execute("UPDATE unopened SET state = 2 WHERE chain = ? AND tx = ? AND state = 0", params![chain, tx])?;
+                    t.commit()?;
+                    Ok::<_, anyhow::Error>(())
+                })
+                .await?;
+        }
+        Ok(news)
     }
 
     async fn set_latest(&self, store: &Arc<Store>, latest: u64) -> Result<()> {

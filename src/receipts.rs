@@ -192,6 +192,57 @@ pub fn case_id(t: &Map<String, Value>, r: &Receipt) -> Option<[u8; 32]> {
     Some(keccak256(&order))
 }
 
+/// An order whose terms a transaction carries.
+pub struct Carried {
+    pub address: String,
+    pub case_id: String,
+    pub terms_hash: String,
+    pub buyer: String,
+}
+
+/// The orders under these terms (by hash) that a transaction's calldata carries, however it is
+/// wrapped: called straight, in a batch, or by a relayer. An order's terms hash stands in its
+/// calldata thirteen words into the offer, which follows the order's own five; each find is taken
+/// through the whole derivation of the order's address, so what the calldata merely says is
+/// nothing until an address answers to it.
+pub fn carried(input: &[u8], terms: &std::collections::HashMap<[u8; 32], Map<String, Value>>) -> Vec<Carried> {
+    const BEFORE: usize = 17 * 32;
+    let mut out = Vec::new();
+    for at in BEFORE..=input.len().saturating_sub(32) {
+        let Some((hash, t)) = <[u8; 32]>::try_from(&input[at..at + 32]).ok().and_then(|h| Some((h, terms.get(&h)?))) else {
+            continue;
+        };
+        let word = |back: usize| <[u8; 32]>::try_from(&input[at - back * 32..at - (back - 1) * 32]).ok();
+        let read = || {
+            Some(Receipt {
+                terms_hash: num::word_hex(&hash),
+                candidate: 0,
+                buyer_key: num::word_address(&word(16)?)?,
+                buyer_payout: num::word_address(&word(15)?)?,
+                open_by: num::word_u64(&word(14)?)?,
+                prev: num::word_address(&word(13)?)?,
+                text: String::new(),
+            })
+        };
+        let Some(mut r) = read() else { continue };
+        let seats = ["judges", "guilds"].iter().filter_map(|k| t.get(*k)?.as_array().map(Vec::len)).sum::<usize>() as u64;
+        for candidate in 0..seats {
+            r.candidate = candidate;
+            let Some(case) = case_id(t, &r) else { continue };
+            let Some(address) = crate::index::order_address(consts::LOGIC, &case) else {
+                continue;
+            };
+            out.push(Carried {
+                address,
+                case_id: num::word_hex(&case),
+                terms_hash: r.terms_hash.clone(),
+                buyer: r.buyer_key.clone(),
+            });
+        }
+    }
+    out
+}
+
 /// What the site knows of the posting a receipt is for.
 struct Sold {
     title: String,
