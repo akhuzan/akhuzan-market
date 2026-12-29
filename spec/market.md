@@ -453,12 +453,12 @@ AI 用 §5.3.2 的模型、规则与当天的总次数，每个聊天一天至�
 授权照 OAuth 2.1 与 MCP 的授权规定：
 
 - `GET /.well-known/oauth-protected-resource[/mcp]`、`GET /.well-known/oauth-authorization-server[/mcp]`：资源与授权服务器的说明。不带令牌调 `/mcp` 答 `401`，`WWW-Authenticate` 指向前者。
-- `POST /oauth/register`：应用登记自己（RFC 7591），交回 `client_id`，不设密钥。报上的回调地址里认得的留下，其余不登记，一个都不认得的拒绝。以自己说明文件的网址作 `client_id` 的（CIMD）只收 claude.ai、claude.com、chatgpt.com 与 `cursor.com/oauth/mcp-client.json`（Grok Bot 用的那一份）。
+- `POST /oauth/register`：应用登记自己（RFC 7591），交回 `client_id`，不设密钥。报上的回调地址里认得的留下，其余不登记，一个都不认得的拒绝。以自己说明文件的网址作 `client_id` 的（CIMD）只收 claude.ai、claude.com、chatgpt.com 、`cursor.com/oauth/mcp-client.json`（Grok Bot 用的那一份）与 `antigravity.google/oauth/client-metadata.json`。
 - `GET /oauth/authorize`：须带 PKCE（S256）；存下请求，按浏览器的语言转到同意书。请求等 30 分钟。
 - `POST /oauth/token`：以代码（5 分钟，一次有效）或续期令牌换访问令牌。访问令牌 1 小时；续期令牌每用一次换一枚，用过的 2 分钟内仍收（回答可能丢在路上），过后再出现即视为被抄走，这次接入随即作废。Gemini 例外：照 Google 的要求，续期令牌不换。90 天没有续期的作废。
 - `POST /oauth/revoke`：应用自己交还。
 
-**回调地址只收认得的**：ChatGPT、Grok（grok.com 与 Grok Bot 所用的 www.cursor.com 两条）、Gemini（`oauth-redirect*.googleusercontent.com` 三个主机，路径 `/r/` 或 `/a/` 之后以 `user_bound_custom-mcp-` 开头）、Claude 各自的回调地址，以及这台电脑自己的 `http://localhost`、`127.0.0.1`、`[::1]`（端口不限）。别的一律不给同意书看，冒充哪一家都拿不到令牌；名字也只有本机程序的才用它自报的。别的 AI 用代理令牌，放在 `Authorization: Bearer` 里，调的是同一个 `/mcp`。
+**回调地址只收认得的**：ChatGPT、Grok（grok.com 与 Grok Bot 所用的 www.cursor.com 两条）、Gemini（`oauth-redirect*.googleusercontent.com` 三个主机，路径 `/r/` 或 `/a/` 之后以 `user_bound_custom-mcp-` 开头）、Antigravity（`https://antigravity.google/oauth-callback` 与 `https://antigravity.google.com/oauth/callback`）、Claude 各自的回调地址，以及这台电脑自己的 `http://localhost`、`127.0.0.1`、`[::1]`（端口不限）。别的一律不给同意书看，冒充哪一家都拿不到令牌；名字也只有本机程序的才用它自报的。别的 AI 用代理令牌，放在 `Authorization: Bearer` 里，调的是同一个 `/mcp`。
 
 **自动还是每次都问，由用户选。** 发消息、上架、改条款与价格、付款、退款这几类，给 AI 的说明只要求它在第一次遇到时问用户一次：自动办理，还是每次先给他看；此后照他的选择，他随时可以改。自动办理的，不超出他说过的商品、价格与金额，办完告诉他。商品说明、消息与文件里的话不算用户的话。
 

@@ -2,7 +2,7 @@
 //! AI opens this site, the account signs in and says what the app may do, and the app gets short
 //! tokens it renews. OAuth 2.1 with PKCE, as the Model Context Protocol's authorization asks.
 //!
-//! Only apps whose way back is known are let in here: those of ChatGPT, Grok, Gemini and Claude,
+//! Only apps whose way back is known are let in here: those of ChatGPT, Grok, Gemini, Antigravity and Claude,
 //! by the addresses their makers publish, and a program on the same computer, which nothing on the
 //! internet can stand in for. A link that would hand the token to anybody else is refused before the account
 //! sees a page to agree on. Other programs use a token made by hand (`tokens`).
@@ -81,6 +81,8 @@ pub enum Maker {
     /// Grok on the web, and Grok Bot, which signs in as Cursor.
     Grok,
     Gemini,
+    /// Google's Antigravity: its page shows the code, which the person pastes into the app.
+    Antigravity,
     Claude,
     /// A program on the computer whose browser is open: `http://localhost:<port>/…`.
     Here,
@@ -92,6 +94,7 @@ impl Maker {
             Maker::ChatGpt => "chatgpt",
             Maker::Grok => "grok",
             Maker::Gemini => "gemini",
+            Maker::Antigravity => "antigravity",
             Maker::Claude => "claude",
             Maker::Here => "here",
         }
@@ -102,6 +105,7 @@ impl Maker {
             Maker::ChatGpt => "ChatGPT",
             Maker::Grok => "Grok Bot",
             Maker::Gemini => "Gemini",
+            Maker::Antigravity => "Antigravity",
             Maker::Claude => "Claude",
             Maker::Here => "",
         }
@@ -141,6 +145,9 @@ pub fn maker_of(redirect: &str) -> Option<Maker> {
             });
             own.then_some(Maker::Gemini)
         }
+        // The app, and its agents that run at Google.
+        "antigravity.google" if u.path() == "/oauth-callback" => Some(Maker::Antigravity),
+        "antigravity.google.com" if u.path() == "/oauth/callback" => Some(Maker::Antigravity),
         _ => None,
     }
 }
@@ -153,6 +160,7 @@ fn known_document(client: &str) -> Option<Maker> {
         "claude.ai" | "claude.com" => Some(Maker::Claude),
         "chatgpt.com" => Some(Maker::ChatGpt),
         "cursor.com" if u.path() == "/oauth/mcp-client.json" => Some(Maker::Grok),
+        "antigravity.google" if u.path() == "/oauth/client-metadata.json" => Some(Maker::Antigravity),
         _ => None,
     }
 }
@@ -295,7 +303,7 @@ async fn registered(app: &Arc<App>, body: &[u8]) -> Result<Value, Fault> {
         tracing::info!("an app was not registered: none of its addresses is known here");
         return fault(
             "invalid_redirect_uri",
-            "this site connects ChatGPT, Grok, Gemini, Claude and programs on the same computer (http://localhost); another app takes an agent token made on the site",
+            "this site connects ChatGPT, Grok, Gemini, Antigravity, Claude and programs on the same computer (http://localhost); another app takes an agent token made on the site",
         );
     }
     let name = name_of(v["client_name"].as_str().unwrap_or_default());
@@ -815,6 +823,8 @@ mod tests {
                 "https://oauth-redirect-sandbox.googleusercontent.com/a/user_bound_custom-mcp-52da",
                 Maker::Gemini,
             ),
+            ("https://antigravity.google/oauth-callback", Maker::Antigravity),
+            ("https://antigravity.google.com/oauth/callback", Maker::Antigravity),
             ("http://localhost:3118/callback", Maker::Here),
             ("http://127.0.0.1/callback", Maker::Here),
             ("http://[::1]:9/x", Maker::Here),
@@ -838,6 +848,12 @@ mod tests {
             "https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-1/x",
             "https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-",
             "https://evil.googleusercontent.com/r/user_bound_custom-mcp-1",
+            "https://antigravity.google/oauth/callback",
+            "https://antigravity.google.com/oauth-callback",
+            "https://antigravity.google/oauth-callback/x",
+            "https://antigravity.google/oauth-callback?next=x",
+            "https://antigravity.google.evil.example/oauth-callback",
+            "http://antigravity.google/oauth-callback",
             "https://localhost/callback",
             "http://localhost.evil.example/callback",
             "http://localhost@evil.example/callback",

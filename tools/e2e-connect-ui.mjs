@@ -62,9 +62,9 @@ try {
   const pics = await call(t.access_token, 'add_pictures', { key: link.key }); ok(pics.pictures.length === 3, 'AI 取到三张');
   await B.go('/photos.html?k=00', `!!document.querySelector('.paid')`); await B.has('#photos', '该链接已过期');
 
-  step('四家各用自己的名字，写明内容发给哪家公司');
+  step('各家用自己的名字，写明内容发给哪家公司');
   const reg = async u => (await (await post('/oauth/register', { client_name: 'x', redirect_uris: [u] })).json()).client_id;
-  for (const [name, who, u] of [['ChatGPT', 'OpenAI', 'https://chatgpt.com/connector/oauth/abc'], ['Grok Bot', 'SpaceXSI (xAI)', 'https://grok.com/connectors-oauth-exchange-code/'], ['Gemini', 'Google', 'https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-1-x'], ['Claude', 'Anthropic', 'https://claude.ai/api/mcp/auth_callback']]) {
+  for (const [name, who, u] of [['ChatGPT', 'OpenAI', 'https://chatgpt.com/connector/oauth/abc'], ['Grok Bot', 'SpaceXSI (xAI)', 'https://grok.com/connectors-oauth-exchange-code/'], ['Gemini', 'Google', 'https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-1-x'], ['Antigravity', 'Google', 'https://antigravity.google/oauth-callback'], ['Claude', 'Anthropic', 'https://claude.ai/api/mcp/auth_callback']]) {
     const q = new URLSearchParams({ response_type: 'code', client_id: await reg(u), redirect_uri: u, state: 's', code_challenge: createHash('sha256').update('v'.repeat(50)).digest('base64url'), code_challenge_method: 'S256' }), r = await fetch(`${SITE}/oauth/authorize?${q}`, { redirect: 'manual', headers: { 'accept-language': 'zh' } });
     await A.go(r.headers.get('location'), `!!document.querySelector('.askai')`); await A.has('.askai h1', name + ' 请求接入你的账号'); await A.has('.asknotes', '会发给 ' + who); }
   await A.shot('c11-maker');

@@ -7559,6 +7559,39 @@ async fn connecting_holds_its_doors() {
         "Grok Bot"
     );
 
+    // Antigravity: by the address of its own description, and its agents at Google by registering.
+    let app_back = "https://antigravity.google/oauth-callback";
+    let anti = Ai {
+        client: "https://antigravity.google/oauth/client-metadata.json".into(),
+        ..Ai::register(&srv, app_back).await
+    };
+    let page = anti.ask(&verifier, app_back, "a").await;
+    let id = page.split("r=").nth(1).unwrap().to_string();
+    assert_eq!(
+        srv.get(&format!("/api/connect/{id}")).await.1,
+        json!({"name": "Antigravity", "maker": "antigravity"})
+    );
+    let (_, v) = srv.post_json(&format!("/api/connect/{id}"), &session, json!({"acts": true})).await;
+    let to = v["to"].as_str().unwrap().to_string();
+    assert!(to.starts_with(&format!("{app_back}?")), "{to}");
+    let form = [
+        ("grant_type", "authorization_code"),
+        ("code", &params_of(&to)["code"]),
+        ("client_id", &anti.client),
+        ("redirect_uri", app_back),
+        ("code_verifier", &verifier),
+    ];
+    assert_eq!(anti.token(&form).await.0, 200);
+    let far = "https://antigravity.google.com/oauth/callback";
+    let agents = Ai::register(&srv, far).await;
+    let page = agents.ask(&verifier, far, "b").await;
+    assert_eq!(
+        srv.get(&format!("/api/connect/{}", page.split("r=").nth(1).unwrap())).await.1["maker"],
+        "antigravity"
+    );
+    // Its description does not stand for another maker's way back.
+    assert!(anti.ask(&verifier, "https://claude.ai/api/mcp/auth_callback", "c").await.ends_with("e=app"));
+
     // A token made by hand works at the same address, and keeps to what it could do.
     let (_, v) = srv.post_json("/api/me/tokens", &session, json!({"label": "x"})).await;
     ai.access = v["token"].as_str().unwrap().into();

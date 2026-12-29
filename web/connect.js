@@ -42,7 +42,7 @@
     short: '让自己的 AI 找商品、处理订单、打理店铺', rowN: n => `已接入 ${n} 个`,
   } }, 'connect');
   const errBox = t => el('div', { class: 'err' + (t ? ' on' : ''), role: 'alert' }, t || '');
-  const at = () => location.origin + '/mcp', MAKER = { chatgpt: ['ChatGPT', 'OpenAI'], grok: ['Grok Bot', 'SpaceXSI (xAI)'], gemini: ['Gemini', 'Google'], claude: ['Claude', 'Anthropic'] };
+  const at = () => location.origin + '/mcp', MAKER = { chatgpt: ['ChatGPT', 'OpenAI'], grok: ['Grok Bot', 'SpaceXSI (xAI)'], gemini: ['Gemini', 'Google'], antigravity: ['Antigravity', 'Google'], claude: ['Claude', 'Anthropic'] };
   const steps = l => el('ol', { class: 'guide side aisteps' }, l.filter(Boolean).map((x, i) => el('li', { class: 'gstep' }, el('span', { class: 'num' }, String(i + 1)), el('div', {}, x))));
 
   /* ---------- 接入页 ---------- */

@@ -31,7 +31,7 @@ someone do. Please give us time to fix it before you publish. We answer every re
   Eravon.
 - **An AI connected by address.** `<site>/mcp` lets a person connect their own AI (OAuth 2.1
   with PKCE). The way back is taken from a closed list (the addresses of ChatGPT, Grok,
-  Gemini and Claude, and this computer), so a link that names anyone else never reaches the consent
+  Gemini, Antigravity and Claude, and this computer), so a link that names anyone else never reaches the consent
   page. The person chooses whether the app reads only or acts; a reading connection is refused
   every change by the server, not by the app. Access tokens live an hour, renewal tokens are
   used once, and one that turns up again later ends the connection. Pictures named by address
