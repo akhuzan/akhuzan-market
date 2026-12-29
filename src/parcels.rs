@@ -637,6 +637,12 @@ async fn buying(State(app): State<Arc<App>>, Actor(auth): Actor, headers: Header
                     .map(|(t, days)| iso(t + days * 86_400));
                 m.insert("storedUntil".into(), json!(until));
                 m.insert("steps".into(), Value::Array(steps));
+                // Whichever way the two came to it: the seller has sent it, and the buyer's word is awaited.
+                let sent = match m["status"].as_str() {
+                    Some("delivered" | "disputed") => crate::returns::awaiting(&a, c, chain, &address, &promise, disputed)?,
+                    _ => None,
+                };
+                m.insert("settlement".into(), json!(sent.map(|s| s.json())));
                 m.insert("return".into(), crate::returns::json_of(&a, c, chain, &address, &promise, disputed)?);
                 m.insert("asks".into(), json!(crate::returns::left_to_ask(&a, c, chain, &address, disputed, &promise, asks)?));
                 let parcel: Option<String> = c

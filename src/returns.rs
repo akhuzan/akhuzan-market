@@ -197,10 +197,24 @@ fn received_at(c: &Connection, chain: u64, address: &str) -> rusqlite::Result<Op
         .optional()
 }
 
-/// The settlement at this share the seller has posted on the board under the order's case, if one
-/// still runs: when it was posted and until when the buyer may accept it. Anyone may post under a
-/// case, so only the seller's key counts, or the one that followed it.
-fn settled_at(c: &Connection, chain: u64, address: &str, bps: i64, now: i64) -> rusqlite::Result<Option<(i64, i64)>> {
+/// A settlement the seller has posted on the board under an order's case.
+#[derive(Clone, Copy)]
+pub struct Settlement {
+    pub bps: i64,
+    pub at: i64,
+    /// Until when the buyer may accept it.
+    pub until: i64,
+}
+
+impl Settlement {
+    pub fn json(&self) -> Value {
+        json!({"bps": self.bps, "at": iso(self.at), "until": iso(self.until)})
+    }
+}
+
+/// The newest settlement of an order that still runs, at the share named or at any. Anyone may post
+/// under a case, so only the seller's key counts, or the one that followed it.
+pub fn settlement(c: &Connection, chain: u64, address: &str, bps: Option<i64>, now: i64) -> rusqlite::Result<Option<Settlement>> {
     let mut st = c.prepare_cached(
         "SELECT p.document, p.time FROM opened o JOIN postings p ON p.chain = o.chain AND p.key = o.case_id
          WHERE o.chain = ?1 AND o.instance = ?2
@@ -211,12 +225,29 @@ fn settled_at(c: &Connection, chain: u64, address: &str, bps: i64, now: i64) -> 
     while let Some(r) = rows.next()? {
         let (doc, at): (Vec<u8>, i64) = (r.get(0)?, r.get(1)?);
         let Ok(v) = serde_json::from_slice::<Value>(&doc) else { continue };
-        let until = v["expiry"].as_i64().unwrap_or(0);
-        if v["v"] == "eravon.settle/1" && v["instance"] == address && v["buyerBps"].as_i64() == Some(bps) && until > now {
-            return Ok(Some((at, until)));
+        let (share, until) = (v["buyerBps"].as_i64(), v["expiry"].as_i64().unwrap_or(0));
+        if v["v"] != "eravon.settle/1" || v["instance"] != address || until <= now {
+            continue;
+        }
+        if let Some(share) = share.filter(|s| bps.is_none_or(|b| b == *s)) {
+            return Ok(Some(Settlement { bps: share, at, until }));
         }
     }
     Ok(None)
+}
+
+/// The settlement that waits for the buyer, whichever way the two came to it. One posted before the
+/// last step of a return still open here has been overtaken by it.
+pub fn awaiting(app: &App, c: &Connection, chain: u64, address: &str, p: &Promise, disputed: Option<i64>) -> rusqlite::Result<Option<Settlement>> {
+    let now = db::now();
+    let open = latest(c, chain, address)?.filter(|r| r.open(now, &Pace::of(app, p, disputed)));
+    let Some(r) = open else { return settlement(c, chain, address, None, now) };
+    // Agreed on here: the one at that share, posted before the buyer said yes or after.
+    if let (Some(_), Some((bps, _))) = (r.agreed_at(), r.offer) {
+        return settlement(c, chain, address, Some(bps), now);
+    }
+    let since = [Some(r.asked), r.given, r.sent, r.got, r.offer.map(|o| o.1)].into_iter().flatten().max();
+    Ok(settlement(c, chain, address, None, now)?.filter(|s| since.is_none_or(|t| s.at >= t)))
 }
 
 /// The order's newest return as its two sides see it, or null.
@@ -225,7 +256,7 @@ pub fn json_of(app: &App, c: &Connection, chain: u64, address: &str, p: &Promise
     let now = db::now();
     let (phase, due) = r.stands(now, &Pace::of(app, p, disputed));
     let sent = match (phase, r.offer) {
-        ("settle", Some((bps, _))) => settled_at(c, chain, address, bps, now)?,
+        ("settle", Some((bps, _))) => settlement(c, chain, address, Some(bps), now)?,
         _ => None,
     };
     // Once the seller has posted it, the buyer's acceptance is all that is waited for.
@@ -237,7 +268,7 @@ pub fn json_of(app: &App, c: &Connection, chain: u64, address: &str, p: &Promise
         "askedAt": iso(r.asked), "declinedAt": r.declined.map(iso), "givenAt": r.given.map(iso), "sentAt": r.sent.map(iso),
         "gotAt": r.got.map(iso), "endedAt": r.ended.map(iso),
         "offer": r.offer.map(|(bps, at)| json!({"bps": bps, "at": iso(at), "own": r.own, "agreedAt": r.agreed_at().map(iso)})),
-        "settlement": sent.map(|(at, until)| json!({"at": iso(at), "until": iso(until)})),
+        "settlement": sent.map(|s| s.json()),
         "canDecline": phase == "asked" && (r.part || may_decline(p.days, received_at(c, chain, address)?, r.asked)),
     }))
 }
@@ -248,14 +279,20 @@ pub fn json_of(app: &App, c: &Connection, chain: u64, address: &str, p: &Promise
 pub fn talks(app: &App, c: &Connection, chain: u64, address: &str, disputed: i64) -> rusqlite::Result<Value> {
     let now = db::now();
     let p = Pace::of(app, &Promise::default(), Some(disputed));
-    let Some(r) = latest(c, chain, address)? else { return Ok(Value::Null) };
+    // One the seller posted in Eravon without a request here is an offer all the same.
+    let posted = || {
+        Ok::<_, rusqlite::Error>(
+            settlement(c, chain, address, None, now)?.map_or(Value::Null, |s| json!({"state": "offered", "bps": s.bps, "agreedAt": null, "by": null})),
+        )
+    };
+    let Some(r) = latest(c, chain, address)? else { return posted() };
     let by = r.agreed_at().map(|t| p.end(t, p.check));
     let state = match (r.stands(now, &p).0, r.offer) {
-        ("settle", Some((bps, _))) if by.is_some_and(|t| now > t) && settled_at(c, chain, address, bps, now)?.is_none() => "overdue",
+        ("settle", Some((bps, _))) if by.is_some_and(|t| now > t) && settlement(c, chain, address, Some(bps), now)?.is_none() => "overdue",
         ("settle", _) => "settling",
         ("bid", _) => "offered",
         ("asked", Some(_)) => "asked",
-        _ => return Ok(Value::Null),
+        _ => return posted(),
     };
     Ok(json!({"state": state, "bps": r.offer.map(|(b, _)| b), "agreedAt": r.agreed_at().map(iso), "by": by.map(iso)}))
 }
@@ -620,7 +657,7 @@ pub fn pass(app: &App, c: &Connection, snap: &Snapshot, now: i64) -> anyhow::Res
             // Already before the judge: nothing left to advise.
             (_, _, true) if o.status == "disputed" => false,
             // The seller has posted the settlement: it is late with nothing.
-            ("settle", true, _) | ("settle", _, true) if settled_at(c, chain, &address, r.offer.map_or(0, |(b, _)| b), now)?.is_some() => false,
+            ("settle", true, _) | ("settle", _, true) if settlement(c, chain, &address, r.offer.map(|(b, _)| b), now)?.is_some() => false,
             ("asked", true, _) if r.part => tell(c, r.id, "answer-due", &r.seller, false, now)?,
             ("asked", _, true) if r.part => tell(c, r.id, "no-answer", &r.buyer, true, now)?,
             ("settle", true, _) => tell(c, r.id, "settle-due", &r.seller, false, now)?,

@@ -22,6 +22,8 @@ pub mod crypto;
 pub mod db;
 pub mod derive;
 pub mod desk;
+#[cfg(test)]
+mod eravon_words;
 pub mod error;
 pub mod eth;
 pub mod feedback;

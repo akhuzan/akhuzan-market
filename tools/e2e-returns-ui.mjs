@@ -95,6 +95,9 @@ await both(A, 'r10-refund'); await A.click('.rthow input[value=part]'); await A.
   await B.until('结案的不在「进行中的订单」里', `![...document.querySelectorAll('.ocard')].some(c => c.innerText.includes('降噪耳机')) && [...document.querySelectorAll('.ocard')].some(c => c.innerText.includes('白瓷杯'))`, 20); await both(B, 'r22-live');
   await B.click('.ordtabs a.past'); await B.until('只有结案的', `[...document.querySelectorAll('.ocard')].length === 1`, 20); for (let i = 0; i < 60 && !(await rate('降噪耳机')); i++) await sleep(500); ok(await rate('降噪耳机'), '结束了的那一单才有「写评价」'); await both(B, 'r23-past'); await B.click('.ordtabs a[href="#all"]');
 
+  step('没在网站申请、卖家直接在 Eravon 发出的和解：两边都写明轮到买家；买家随后另行申请的，照常由卖家答复');
+  env.chain.settle(cup, 2500); await inCard('白瓷杯', '和解已发出，等待买家同意', A); await both(A, 'r24-direct'); await inCard('白瓷杯', '卖家已发出和解'); await inCard('白瓷杯', '比例为 25%'); await both(B, 'r25-direct'); await sleep(4000);
+
   step('部分退款：商品不寄回。买家填金额，卖家提出别的金额，买家同意');
   await B.click(`[data-return-ask="${cup}"]`); await B.until('弹窗', `!!document.querySelector('.waypick')`); await B.click('.waypick input[value=part]'); await B.set({ '.sheet input[inputmode]': '90', '#rt-why': 'broken', '#rt-note': '杯口有缺口' }); await B.has('.sheet .rtout', '请填写低于货款的金额'); await B.set({ '.sheet input[inputmode]': '51' }); await B.has('.sheet .rtout', '60%'); await B.click('#rt-go');
   await inCard('白瓷杯', '等待卖家答复'); await inCard('白瓷杯', '51 USDC'); await both(B, 'r18-asked'); await inCard('白瓷杯', '买家申请部分退款', A); await inCard('白瓷杯', '杯口有缺口', A); await both(A, 'r19-part');

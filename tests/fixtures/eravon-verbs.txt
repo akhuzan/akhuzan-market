@@ -1,0 +1,307 @@
+buyer-address-prove data desktop link now passcode wait writer
+buyer-advance address case chain data desktop endpoint gas-limit gasless instance log-index logic max-fee now passcode priority-fee proxy rest-keys roots seat send table wait writer
+buyer-attach address chain data desktop endpoint file id link log-index logic now passcode proxy rest-keys roots segment table writer
+buyer-backup-export again chain data desktop endpoint file-passcode log-index logic now out passcode proxy rest-keys roots table writer
+buyer-backup-restore chain data desktop endpoint file file-passcode log-index logic now passcode proxy rest-keys roots table writer
+buyer-book-add address chain data desktop endpoint instance label logic now passcode proxy rest-keys roots table to writer
+buyer-book-list address chain data desktop endpoint logic now passcode proxy q rest-keys roots table writer
+buyer-book-readdress address chain data desktop endpoint logic now passcode proxy rest-keys roots table to was writer
+buyer-book-remove address chain data desktop endpoint logic now passcode proxy rest-keys roots table to writer
+buyer-book-rename address chain data desktop endpoint label logic now passcode proxy rest-keys roots table to writer
+buyer-cancel address chain data desktop endpoint gas-limit gasless id log-index logic max-fee now passcode priority-fee proxy rest-keys roots send table wait writer
+buyer-chain-add address chain chain-kind coins data desktop endpoint from-block label logic nodes now passcode preset proxy rest-keys roots table token writer
+buyer-chain-check address chain chain-kind coins data desktop endpoint from-block label logic nodes now passcode preset proxy rest-keys roots table token writer
+buyer-chain-home address chain data desktop endpoint logic now passcode proxy rest-keys roots table writer
+buyer-chain-list address chain data desktop endpoint logic now passcode proxy rest-keys roots table writer
+buyer-chain-remove address chain data desktop endpoint logic now passcode proxy rest-keys roots table writer
+buyer-choose candidate chain data endpoint link log-index logic now passcode proxy rest-keys roots table writer
+buyer-commit address case chain company data desktop endpoint export-proposal gas-limit gasless home instance kit log-index logic machine manifest manifest-dir manifest-file max-fee note now passcode priority-fee proxy rest-keys roots send table time-check wait writer
+buyer-complaint-open address chain data desktop endpoint instance log-index logic now passcode proxy registry rest-keys roots table writer
+buyer-complaint-write address attach chain data desktop endpoint guild instance log-index logic now out passcode proxy registry rest-keys roots table text wait writer
+buyer-confirm address chain company data desktop endpoint export-proposal gas-limit gasless hand-over instance log-index logic max-fee now passcode priority-fee proxy rest-keys roots send table time-check wait writer
+buyer-consent-send chain data desktop endpoint link log-index logic now passcode proxy rest-keys roots table wait writer
+buyer-deploy address chain company data desktop endpoint export-proposal gas-limit gasless id log-index logic max-fee now passcode priority-fee proxy registry rest-keys roots send table time-check wait writer
+buyer-direct-check address chain data desktop endpoint log-index logic now passcode proxy rest-keys roots table tx writer
+buyer-direct-give-up address chain data desktop endpoint log-index logic now passcode proxy rest-keys roots table tx writer
+buyer-direct-resend address chain data desktop endpoint log-index logic now passcode proxy rest-keys roots table tx wait writer
+buyer-dispute address advance amount amount-text chain company data desktop endpoint export-proposal gas-limit gasless instance log-index logic max-fee now passcode priority-fee proxy pull rest-keys roots send table time-check token wait writer
+buyer-expire address chain data desktop endpoint gas-limit gasless id log-index logic max-fee now passcode priority-fee proxy rest-keys roots send table wait writer
+buyer-export address chain data desktop endpoint instance log-index logic now out passcode proxy registry rest-keys roots tab table writer
+buyer-face-consent address chain data desktop endpoint identity logic now passcode proxy rest-keys role roots table writer
+buyer-history address chain data desktop endpoint log-index logic now passcode proxy rest-keys roots table who writer
+buyer-home-change address chain data desktop endpoint logic new-home now passcode proxy rest-keys roots table writer
+buyer-home-measure address chain data desktop endpoint logic now passcode proxy rest-keys roots table writer
+buyer-home-move address chain data desktop endpoint logic new-home now passcode proxy rest-keys roots table writer
+buyer-home-stand chain data endpoint log-index logic now passcode proxy rest-keys roots table writer
+buyer-import address chain data desktop endpoint file id label log-index logic now pack passcode proxy rest-keys roots table tx writer
+buyer-link-pay address candidate chain count data desktop endpoint gas-limit gasless link logic max-fee now passcode payout priority-fee proxy registry rest-keys roots send table wait writer
+buyer-list address chain data desktop endpoint from from-block log-index logic now passcode proxy q rest-keys roots tab table to to-block writer
+buyer-login-sign address data desktop link now passcode wait writer
+buyer-message-evidence address chain data desktop endpoint gas-limit instance logic max-fee messages now out passcode priority-fee proxy rest-keys roots send table wait writer
+buyer-message-fetch address chain data desktop endpoint instance logic message now out passcode proxy rest-keys roots table writer
+buyer-message-inbox address chain data desktop endpoint logic now passcode proxy rest-keys roots table writer
+buyer-message-lines address chain data desktop endpoint instance logic now passcode proxy rest-keys roots table writer
+buyer-message-list address after chain count data desktop endpoint instance line logic message now passcode proxy rest-keys roots table unread writer
+buyer-message-mute address chain data desktop endpoint instance logic now on passcode proxy rest-keys roots table writer
+buyer-message-read address chain data desktop endpoint instance line logic now passcode proxy rest-keys roots table through writer
+buyer-message-receiving address chain data desktop endpoint instance logic now on passcode proxy rest-keys roots table wait writer
+buyer-message-resend address chain data desktop endpoint instance logic message now passcode proxy rest-keys roots table to wait writer
+buyer-message-send address chain data desktop endpoint hidden instance line logic now passcode proxy queue rest-keys roots table text wait writer
+buyer-message-send-file address chain data desktop endpoint file hidden instance line logic now passcode proxy queue rest-keys roots table text wait writer
+buyer-message-status address chain check data desktop endpoint logic now passcode proxy rest-keys roots table writer
+buyer-note-handle address chain data desktop endpoint log-index logic now passcode proxy reminder rest-keys roots table writer
+buyer-note-list address chain data desktop endpoint logic now passcode proxy rest-keys roots table writer
+buyer-offers address chain data desktop endpoint instance log-index logic now passcode proxy rest-keys roots table writer
+buyer-open address chain data desktop endpoint id link log-index logic now passcode payout proxy registry rest-keys roots table writer
+buyer-order-label address chain data desktop endpoint instance label logic now passcode proxy rest-keys role roots table to writer
+buyer-order-sign address candidate chain company data desktop endpoint export-proposal id link log-index logic now open-by out-pack out-receipt passcode payout proxy registry rest-keys roots table terms time-check wait writer
+buyer-pay address amount amount-text chain company data desktop endpoint export-proposal gas-limit gasless id log-index logic max-fee now passcode priority-fee proxy registry rest-keys roots send table time-check to token units-text wait writer
+buyer-payout-set address again chain data desktop endpoint log-index logic now own passcode proxy rest-keys roots table who writer
+buyer-payout-show chain data desktop endpoint log-index logic now passcode proxy rest-keys roots table who writer
+buyer-redraw address amanah chain data desktop endpoint gas-limit gasless instance log-index logic max-fee member now passcode priority-fee proxy rest-keys roots send table wait writer
+buyer-seal address chain data desktop endpoint home instance kit log-index logic machine manifest manifest-dir manifest-file now out passcode proxy registry rest-keys roots table writer
+buyer-seat-set address chain data desktop endpoint log-index logic now passcode proxy rest-keys roots table writer
+buyer-self-check chain data desktop endpoint logic now passcode proxy rest-keys roots table writer
+buyer-settings-cli-path chain data desktop endpoint log-index logic now on passcode proxy rest-keys roots table writer
+buyer-settings-company address chain company data desktop endpoint log-index logic now on passcode proxy rest-keys roots table writer
+buyer-settings-endpoints address chain data desktop endpoint logic nodes now passcode proxy rest-keys roots table writer
+buyer-settings-files-add address chain data desktop endpoint logic now passcode proxy rest-keys roots table url writer
+buyer-settings-files-remove address chain data desktop endpoint logic now passcode proxy rest-keys roots table url writer
+buyer-settings-inbox-add address chain data desktop endpoint logic now passcode proxy rest-keys roots table url writer
+buyer-settings-inbox-remove address chain data desktop endpoint logic now passcode proxy rest-keys roots table url writer
+buyer-settings-log-asks address asks chain data desktop endpoint logic now passcode proxy rest-keys roots table writer
+buyer-settings-log-index-add address chain data desktop endpoint logic now passcode proxy rest-keys roots table url writer
+buyer-settings-log-index-remove address chain data desktop endpoint logic now passcode proxy rest-keys roots table url writer
+buyer-settings-messages address chain data desktop endpoint logic now on passcode proxy rest-keys roots table wait writer
+buyer-settings-past-cases chain data desktop endpoint log-index logic now on passcode proxy rest-keys roots table writer
+buyer-settings-proxy chain data desktop endpoint log-index logic now passcode proxy rest-keys roots table way writer
+buyer-settings-rest-add address base chain data desktop endpoint logic now passcode proxy rest-key-file rest-keys roots table writer
+buyer-settings-rest-mode address chain data desktop endpoint logic now on passcode proxy rest-keys roots table writer
+buyer-settings-rest-remove address base chain data desktop endpoint logic now passcode proxy rest-keys roots table writer
+buyer-settings-time-check address chain data desktop endpoint log-index logic now on passcode proxy rest-keys roots table writer
+buyer-settings-token-add address chain data decimals desktop endpoint label log-index logic now passcode proxy rest-keys roots table token writer
+buyer-settings-token-decimals chain data decimals desktop endpoint log-index logic now passcode proxy rest-keys roots table token writer
+buyer-settings-token-remove chain data desktop endpoint log-index logic now passcode proxy rest-keys roots table token writer
+buyer-settings-update-check chain data desktop endpoint logic now on passcode proxy rest-keys roots table writer
+buyer-settings-update-fetch chain data desktop endpoint logic now on passcode proxy rest-keys roots table writer
+buyer-settings-update-small chain data desktop endpoint logic now on passcode proxy rest-keys roots table writer
+buyer-settings-zikaron address chain data desktop endpoint log-index logic now passcode proxy rest-keys roots table writer zikaron-dir
+buyer-settings-zikaron-link address chain data desktop endpoint log-index logic now on passcode proxy rest-keys roots table writer
+buyer-settings-zone address chain data desktop endpoint log-index logic now passcode proxy rest-keys roots table writer zone
+buyer-settle address by-call chain data desktop endpoint gas-limit gasless log-index logic max-fee now passcode priority-fee proxy rest-keys roots send settle table wait writer
+buyer-settle-sign address chain company data desktop endpoint export-proposal log-index logic now passcode proxy rest-keys roots settle table time-check wait writer
+buyer-shipto-add address chain city country customs-id data default desktop district endpoint label line1 line2 logic name note now passcode phone postcode proxy region rest-keys roots table writer
+buyer-shipto-auto address chain data desktop endpoint logic now on passcode proxy rest-keys roots send table wait writer
+buyer-shipto-edit address chain city country customs-id data default desktop district endpoint label line1 line2 logic name new-label note now passcode phone postcode proxy region rest-keys roots table writer
+buyer-shipto-list address chain data desktop endpoint logic now passcode proxy q rest-keys roots table writer
+buyer-shipto-remove address chain data desktop endpoint label logic now passcode proxy rest-keys roots table writer
+buyer-shipto-send address chain data desktop endpoint instance label logic now passcode proxy queue rest-keys roots send table wait writer
+buyer-shipto-show address chain data desktop endpoint label logic now passcode proxy rest-keys roots table writer
+buyer-show address chain data desktop endpoint from-block instance log-index logic now passcode proxy rest-keys roots table to-block writer
+buyer-sweep address chain data desktop endpoint gas-limit gasless instance log-index logic max-fee now passcode priority-fee proxy rest-keys roots send table token wait who writer
+buyer-update-cancel chain data desktop endpoint logic now passcode proxy rest-keys roots table writer
+buyer-update-check chain data desktop endpoint logic now passcode proxy rest-keys roots table writer
+buyer-update-fetch chain data desktop endpoint logic now passcode proxy rest-keys roots table writer
+buyer-update-install chain data desktop endpoint logic now passcode proxy rest-keys roots table writer
+buyer-vault-accounts chain data desktop endpoint log-index logic now passcode proxy rest-keys roots table writer
+buyer-vault-backup address again chain data desktop endpoint file-passcode log-index logic now out passcode proxy rest-keys roots table writer
+buyer-vault-derive address chain data desktop endpoint log-index logic now passcode proxy rest-keys role roots table writer
+buyer-vault-import address chain data desktop endpoint key label log-index logic now passcode phrase proxy rest-keys roots table test-mode writer
+buyer-vault-import-words chain data desktop endpoint label log-index logic now passcode phrase proxy rest-keys roots table test-mode writer
+buyer-vault-init address chain data desktop endpoint key label log-index logic mnemonic-out now passcode phrase proxy rest-keys roots table test-mode writer
+buyer-vault-list chain data endpoint log-index logic now passcode proxy rest-keys roots table writer
+buyer-vault-lock chain data endpoint log-index logic now passcode proxy rest-keys roots table writer
+buyer-vault-new-key chain data desktop endpoint label log-index logic now passcode proxy rest-keys roots table test-mode writer
+buyer-vault-passcode again chain data desktop endpoint log-index logic new-passcode now passcode proxy rest-keys roots table writer
+buyer-vault-phrase address chain data desktop endpoint log-index logic now passcode proxy rest-keys roots table writer
+buyer-vault-primary address chain data desktop endpoint log-index logic now passcode proxy rest-keys roots table writer
+buyer-vault-rebuild again chain data desktop endpoint file file-passcode label log-index logic new-passcode now proxy rest-keys roots table test-mode writer
+buyer-vault-recover address again chain data desktop endpoint log-index logic new-passcode now passcode phrase proxy rest-keys roots table writer
+buyer-vault-remove address chain data desktop endpoint log-index logic now passcode proxy rest-keys roots table writer
+buyer-vault-rename address chain data desktop endpoint label log-index logic now passcode proxy rest-keys roots table writer
+buyer-vault-reset chain data desktop endpoint label log-index logic now passcode phrase proxy rest-keys roots table test-mode writer
+buyer-vault-restore chain data desktop endpoint file file-passcode label log-index logic now passcode proxy rest-keys roots table test-mode writer
+buyer-vault-rotate address chain company continue data desktop endpoint export-proposal gas-limit gasless leave-coins let-expire log-index logic max-fee now once-more passcode priority-fee proxy rest-keys roots send table time-check to wait writer
+buyer-vault-switch address chain data desktop endpoint log-index logic now passcode proxy rest-keys roots table writer
+buyer-vault-unlock chain data desktop endpoint log-index logic now passcode proxy rest-keys roots table writer
+buyer-wallet-allowance-revoke address chain data desktop endpoint flow gas-limit logic max-fee now passcode priority-fee proxy rest-keys roots send table token wait writer
+buyer-wallet-balance address chain data desktop logic now passcode proxy rest-keys roots token writer
+buyer-wallet-bridge address amount amount-text chain data desktop endpoint from-chain gas-limit logic max-fee now passcode priority-fee proxy rest-keys roots send table to-chain token wait writer
+buyer-wallet-bridge-next address chain data desktop endpoint flow gas-limit logic max-fee now passcode priority-fee proxy rest-keys roots send table wait writer
+buyer-wallet-flows address chain data desktop endpoint from-chain logic now passcode proxy rest-keys roots scan table tx writer
+buyer-wallet-former-move address chain data desktop endpoint former gas-limit gasless log-index logic max-fee now passcode priority-fee proxy rest-keys roots send table token wait writer
+buyer-wallet-quote address amount amount-text chain data desktop endpoint from-token gasless logic now passcode proxy rest-keys roots slippage-bps table to-token writer
+buyer-wallet-send address amount amount-text chain data desktop endpoint gas-limit logic max-fee now passcode priority-fee proxy rest-keys roots send table to token units-text wait writer
+buyer-wallet-swap address amount amount-text chain data deadline-mins desktop endpoint from-token gas-limit gasless logic max-fee now passcode priority-fee proxy rest-keys roots send slippage-bps table to-token via wait writer
+buyer-wallet-swap-cancel address chain data desktop endpoint flow gas-limit logic max-fee now passcode priority-fee proxy rest-keys roots send table wait writer
+buyer-wallet-tx address chain data desktop endpoint logic now passcode proxy rest-keys roots table tx writer
+buyer-wallet-unwrap address amount amount-text chain data desktop endpoint gas-limit logic max-fee now passcode priority-fee proxy rest-keys roots send table wait writer
+buyer-wallet-wrap address amount amount-text chain data desktop endpoint gas-limit logic max-fee now passcode priority-fee proxy rest-keys roots send table wait writer
+buyer-withdraw-to address amount amount-text chain data desktop endpoint gas-limit logic max-fee now passcode priority-fee proxy rest-keys roots send table to token units-text wait writer
+seller-address-prove data desktop link now passcode wait writer
+seller-advance address case chain data desktop endpoint gas-limit gasless instance log-index logic max-fee now passcode priority-fee proxy rest-keys roots seat send table wait writer
+seller-backup-export again chain data desktop endpoint file-passcode log-index logic now out passcode proxy rest-keys roots table writer
+seller-backup-restore chain data desktop endpoint file file-passcode log-index logic now passcode proxy rest-keys roots table writer
+seller-book-add address chain data desktop endpoint instance label logic now passcode proxy rest-keys roots table to writer
+seller-book-list address chain data desktop endpoint logic now passcode proxy q rest-keys roots table writer
+seller-book-readdress address chain data desktop endpoint logic now passcode proxy rest-keys roots table to was writer
+seller-book-remove address chain data desktop endpoint logic now passcode proxy rest-keys roots table to writer
+seller-book-rename address chain data desktop endpoint label logic now passcode proxy rest-keys roots table to writer
+seller-candidate-add address candidate chain data desktop endpoint kind label log-index logic now passcode proxy rest-keys roots table writer
+seller-candidate-list address chain data desktop endpoint log-index logic now passcode proxy registry rest-keys roots table writer
+seller-candidate-remove address candidate chain data desktop endpoint log-index logic now passcode proxy rest-keys roots table writer
+seller-candidate-rename address candidate chain data desktop endpoint label log-index logic now passcode proxy rest-keys roots table writer
+seller-candidate-show address candidate chain data desktop endpoint log-index logic now passcode proxy registry rest-keys roots table writer
+seller-chain-add address chain chain-kind coins data desktop endpoint from-block label logic nodes now passcode preset proxy rest-keys roots table token writer
+seller-chain-check address chain chain-kind coins data desktop endpoint from-block label logic nodes now passcode preset proxy rest-keys roots table token writer
+seller-chain-home address chain data desktop endpoint logic now passcode proxy rest-keys roots table writer
+seller-chain-list address chain data desktop endpoint logic now passcode proxy rest-keys roots table writer
+seller-chain-remove address chain data desktop endpoint logic now passcode proxy rest-keys roots table writer
+seller-claim address case chain company data desktop endpoint export-proposal gas-limit gasless home id instance kit log-index logic machine manifest-dir max-fee media-type note now passcode priority-fee proxy rest-keys roots send table time-check wait writer
+seller-commit address case chain company data desktop endpoint export-proposal gas-limit gasless home instance kit log-index logic machine manifest manifest-dir manifest-file max-fee note now passcode priority-fee proxy rest-keys roots send table time-check wait writer
+seller-complaint-open address chain data desktop endpoint instance log-index logic now passcode proxy registry rest-keys roots table writer
+seller-complaint-write address attach chain data desktop endpoint guild instance log-index logic now out passcode proxy registry rest-keys roots table text wait writer
+seller-confirm-bysig address chain data desktop endpoint gas-limit gasless instance log-index logic max-fee now passcode priority-fee proxy rest-keys roots send sig table wait writer
+seller-consent-send chain data desktop endpoint link log-index logic now passcode proxy rest-keys roots table wait writer
+seller-deliver-save address chain data desktop endpoint instance log-index logic now out passcode proxy rest-keys roots table writer
+seller-deploy address chain company data desktop endpoint export-proposal gas-limit gasless id log-index logic max-fee now passcode priority-fee proxy registry rest-keys roots send table time-check wait writer
+seller-direct-check address chain data desktop endpoint log-index logic now passcode proxy rest-keys roots table tx writer
+seller-direct-give-up address chain data desktop endpoint log-index logic now passcode proxy rest-keys roots table tx writer
+seller-direct-resend address chain data desktop endpoint log-index logic now passcode proxy rest-keys roots table tx wait writer
+seller-dossier-export address chain data desktop endpoint instance log-index logic now out passcode proxy registry rest-keys roots table writer
+seller-expire address chain data desktop endpoint gas-limit gasless id log-index logic max-fee now passcode priority-fee proxy rest-keys roots send table wait writer
+seller-export address chain data desktop endpoint instance log-index logic now out passcode proxy registry rest-keys roots tab table writer
+seller-face-consent address chain data desktop endpoint identity logic now passcode proxy rest-keys role roots table writer
+seller-fund-check address chain company data desktop endpoint fund id log-index logic now passcode proxy registry rest-keys roots table token usd writer
+seller-fund-setup address amount chain company data desktop endpoint export-proposal fund gas-limit gasless log-index logic max-fee now passcode priority-fee proxy rest-keys roots send table time-check token wait writer
+seller-history address chain data desktop endpoint log-index logic now passcode proxy rest-keys roots table who writer
+seller-home-change address chain data desktop endpoint logic new-home now passcode proxy rest-keys roots table writer
+seller-home-measure address chain data desktop endpoint logic now passcode proxy rest-keys roots table writer
+seller-home-move address chain data desktop endpoint logic new-home now passcode proxy rest-keys roots table writer
+seller-home-stand chain data endpoint log-index logic now passcode proxy rest-keys roots table writer
+seller-link-decode chain data endpoint link log-index logic now passcode proxy rest-keys roots table writer
+seller-link-encode chain data endpoint file log-index logic now passcode proxy rest-keys roots table writer
+seller-login-sign address data desktop link now passcode wait writer
+seller-message-evidence address chain data desktop endpoint gas-limit instance logic max-fee messages now out passcode priority-fee proxy rest-keys roots send table wait writer
+seller-message-fetch address chain data desktop endpoint instance logic message now out passcode proxy rest-keys roots table writer
+seller-message-inbox address chain data desktop endpoint logic now passcode proxy rest-keys roots table writer
+seller-message-lines address chain data desktop endpoint instance logic now passcode proxy rest-keys roots table writer
+seller-message-list address after chain count data desktop endpoint instance line logic message now passcode proxy rest-keys roots table unread writer
+seller-message-mute address chain data desktop endpoint instance logic now on passcode proxy rest-keys roots table writer
+seller-message-read address chain data desktop endpoint instance line logic now passcode proxy rest-keys roots table through writer
+seller-message-receiving address chain data desktop endpoint instance logic now on passcode proxy rest-keys roots table wait writer
+seller-message-resend address chain data desktop endpoint instance logic message now passcode proxy rest-keys roots table to wait writer
+seller-message-send address chain data desktop endpoint hidden instance line logic now passcode proxy queue rest-keys roots table text wait writer
+seller-message-send-file address chain data desktop endpoint file hidden instance line logic now passcode proxy queue rest-keys roots table text wait writer
+seller-message-status address chain check data desktop endpoint logic now passcode proxy rest-keys roots table writer
+seller-note-handle address chain data desktop endpoint log-index logic now passcode proxy reminder rest-keys roots table writer
+seller-note-list address chain data desktop endpoint logic now passcode proxy rest-keys roots table writer
+seller-offer-sign address chain company data desktop endpoint export-proposal id log-index logic now passcode proxy registry rest-keys roots table terms time-check wait writer
+seller-order-label address chain data desktop endpoint instance label logic now passcode proxy rest-keys role roots table to writer
+seller-order-list address chain data desktop endpoint from log-index logic now passcode proxy q rest-keys roots tab table to units-text writer
+seller-order-show address chain data desktop endpoint instance log-index logic now passcode proxy rest-keys roots table units-text writer
+seller-payout-set address again chain data desktop endpoint log-index logic now own passcode proxy rest-keys roots table who writer
+seller-payout-show chain data desktop endpoint log-index logic now passcode proxy rest-keys roots table who writer
+seller-payways-set address auto-open auto-relist buyer-may-open chain data desktop endpoint fund fund-own log-index logic now open-window passcode proxy rest-keys roots table writer
+seller-pending-bump address chain data desktop endpoint gas-limit gasless instance log-index logic max-fee now passcode priority-fee proxy registry rest-keys roots send table wait writer
+seller-pending-void address chain data desktop endpoint instance log-index logic now passcode proxy rest-keys roots table writer
+seller-product-autodeliver add address chain data desktop each-dir each-file endpoint file id log-index logic mode now passcode proxy rest-keys roots table text-file writer
+seller-product-delete address chain data desktop endpoint id log-index logic now passcode proxy rest-keys roots table writer
+seller-product-edit address auto-open auto-relist chain chain-token data desktop draft-file endpoint every-chain id limit-orders log-index logic max-count max-orders note now passcode price proxy publish-chain registry rest-keys roots series-id stage stages t1 t1h t1m t2 t2h t2m table title writer
+seller-product-export-proposal address chain data desktop endpoint id log-index logic now out passcode proxy rest-keys roots table writer
+seller-product-import address chain data desktop dry-run endpoint file keep log-index logic now passcode proxy registry reimport relist rest-keys roots table writer
+seller-product-left address chain data desktop endpoint id log-index logic now orders-left passcode proxy rest-keys roots table writer
+seller-product-link address chain data desktop endpoint guild-panel guild-seq guild-sig id judge-sig log-index logic now out passcode proxy rest-keys roots table terms writer
+seller-product-list address chain data desktop draft endpoint log-index logic now passcode proxy rest-keys roots table writer
+seller-product-listed address chain data desktop endpoint id log-index logic now on passcode proxy rest-keys roots table writer
+seller-product-live address chain data desktop endpoint id log-index logic now passcode proxy rest-keys roots table writer
+seller-product-new address auto-open auto-relist chain chain-token data desktop draft-file endpoint every-chain id limit-orders log-index logic max-count max-orders note now passcode price proxy publish-chain registry rest-keys roots series-id stage stages t1 t1h t1m t2 t2h t2m table title writer
+seller-product-post address chain data desktop endpoint gas-limit gasless id log-index logic max-fee now passcode priority-fee proxy registry rest-keys roots send table wait writer
+seller-product-publish address auto-open auto-relist bundle chain chain-token data desktop draft-file endpoint every-chain gas-limit gasless id limit-orders log-index logic max-count max-fee max-orders note now passcode price priority-fee proxy publish-chain registry rest-keys roots send series-id stage stages t1 t1h t1m t2 t2h t2m table title wait writer
+seller-product-qr address chain data desktop endpoint id log-index logic now out passcode proxy rest-keys roots table writer
+seller-product-refresh address candidate chain data desktop endpoint fees-seen gas-limit gasless id log-index logic max-fee now passcode priority-fee proxy reason registry rest-keys roots send table wait writer
+seller-product-resign address block chain data desktop endpoint id log-index logic now out passcode proxy registry rest-keys roots table wait writer
+seller-product-revoke address chain data desktop endpoint gas-limit gasless id log-index logic max-fee now passcode priority-fee proxy registry rest-keys roots send table wait writer
+seller-product-save address auto-open auto-relist chain chain-token data desktop draft-file endpoint every-chain id limit-orders log-index logic max-count max-orders note now passcode price proxy publish-chain registry rest-keys roots series-id stage stages t1 t1h t1m t2 t2h t2m table title writer
+seller-product-show address chain data desktop endpoint id log-index logic now passcode proxy rest-keys roots table writer
+seller-product-updates address candidate chain data desktop endpoint id log-index logic now passcode proxy reason registry rest-keys roots table writer
+seller-receipt-paste address chain data desktop endpoint gas-limit id listing logic max-fee now passcode priority-fee proxy receipt registry rest-keys roots table terms wait writer
+seller-redraw address amanah chain data desktop endpoint gas-limit gasless instance log-index logic max-fee member now passcode priority-fee proxy rest-keys roots send table wait writer
+seller-refund address chain company data desktop endpoint export-proposal gas-limit gasless instance log-index logic max-fee now passcode priority-fee proxy rest-keys roots send table time-check wait writer
+seller-seal address chain data desktop endpoint home instance kit log-index logic machine manifest manifest-dir manifest-file now out passcode proxy registry rest-keys roots table writer
+seller-seat-set address chain data desktop endpoint log-index logic now passcode proxy rest-keys roots table writer
+seller-self-check chain data desktop endpoint logic now passcode proxy rest-keys roots table writer
+seller-settings-cli-path chain data desktop endpoint log-index logic now on passcode proxy rest-keys roots table writer
+seller-settings-company address chain company data desktop endpoint log-index logic now on passcode proxy rest-keys roots table writer
+seller-settings-endpoints address chain data desktop endpoint logic nodes now passcode proxy rest-keys roots table writer
+seller-settings-files-add address chain data desktop endpoint logic now passcode proxy rest-keys roots table url writer
+seller-settings-files-remove address chain data desktop endpoint logic now passcode proxy rest-keys roots table url writer
+seller-settings-inbox-add address chain data desktop endpoint logic now passcode proxy rest-keys roots table url writer
+seller-settings-inbox-remove address chain data desktop endpoint logic now passcode proxy rest-keys roots table url writer
+seller-settings-log-asks address asks chain data desktop endpoint logic now passcode proxy rest-keys roots table writer
+seller-settings-log-index-add address chain data desktop endpoint logic now passcode proxy rest-keys roots table url writer
+seller-settings-log-index-remove address chain data desktop endpoint logic now passcode proxy rest-keys roots table url writer
+seller-settings-messages address chain data desktop endpoint logic now on passcode proxy rest-keys roots table wait writer
+seller-settings-past-cases chain data desktop endpoint log-index logic now on passcode proxy rest-keys roots table writer
+seller-settings-proxy chain data desktop endpoint log-index logic now passcode proxy rest-keys roots table way writer
+seller-settings-rest-add address base chain data desktop endpoint logic now passcode proxy rest-key-file rest-keys roots table writer
+seller-settings-rest-mode address chain data desktop endpoint logic now on passcode proxy rest-keys roots table writer
+seller-settings-rest-remove address base chain data desktop endpoint logic now passcode proxy rest-keys roots table writer
+seller-settings-time-check address chain data desktop endpoint log-index logic now on passcode proxy rest-keys roots table writer
+seller-settings-token-add address chain data decimals desktop endpoint label log-index logic now passcode proxy rest-keys roots table token writer
+seller-settings-token-decimals chain data decimals desktop endpoint log-index logic now passcode proxy rest-keys roots table token writer
+seller-settings-token-remove chain data desktop endpoint log-index logic now passcode proxy rest-keys roots table token writer
+seller-settings-update-check chain data desktop endpoint logic now on passcode proxy rest-keys roots table writer
+seller-settings-update-fetch chain data desktop endpoint logic now on passcode proxy rest-keys roots table writer
+seller-settings-update-small chain data desktop endpoint logic now on passcode proxy rest-keys roots table writer
+seller-settings-zikaron address chain data desktop endpoint log-index logic now passcode proxy rest-keys roots table writer zikaron-dir
+seller-settings-zikaron-link address chain data desktop endpoint log-index logic now on passcode proxy rest-keys roots table writer
+seller-settings-zone address chain data desktop endpoint log-index logic now passcode proxy rest-keys roots table writer zone
+seller-settle address buyer-bps chain data desktop endpoint expiry expiry-word gas-limit gasless instance log-index logic max-fee now passcode priority-fee proxy rest-keys roots send sig-buyer sig-seller table wait writer
+seller-settle-offer address buyer-bps case chain company data desktop endpoint expiry export-proposal gas-limit gasless instance log-index logic max-fee now passcode priority-fee proxy rest-keys roots send table time-check wait writer
+seller-statement-export address chain data desktop endpoint instance log-index logic now out passcode proxy registry rest-keys roots table writer
+seller-sweep address chain data desktop endpoint gas-limit gasless instance log-index logic max-fee now passcode priority-fee proxy rest-keys roots send table token wait who writer
+seller-terms-build address block chain data desktop endpoint id log-index logic now out passcode proxy registry rest-keys roots table writer
+seller-terms-check chain data endpoint file log-index logic now passcode proxy rest-keys roots table writer
+seller-terms-hash chain data endpoint file log-index logic now passcode proxy rest-keys roots table writer
+seller-update-cancel chain data desktop endpoint logic now passcode proxy rest-keys roots table writer
+seller-update-check chain data desktop endpoint logic now passcode proxy rest-keys roots table writer
+seller-update-fetch chain data desktop endpoint logic now passcode proxy rest-keys roots table writer
+seller-update-install chain data desktop endpoint logic now passcode proxy rest-keys roots table writer
+seller-vault-accounts chain data desktop endpoint log-index logic now passcode proxy rest-keys roots table writer
+seller-vault-backup address again chain data desktop endpoint file-passcode log-index logic now out passcode proxy rest-keys roots table writer
+seller-vault-derive address chain data desktop endpoint log-index logic now passcode proxy rest-keys role roots table writer
+seller-vault-import chain data desktop endpoint key label log-index logic now passcode proxy rest-keys roots table test-mode writer
+seller-vault-import-words chain data desktop endpoint label log-index logic now passcode phrase proxy rest-keys roots table test-mode writer
+seller-vault-init address chain data desktop endpoint label log-index logic mnemonic-out now passcode phrase proxy rest-keys roots table test-mode writer
+seller-vault-list chain data endpoint log-index logic now passcode proxy rest-keys roots table writer
+seller-vault-lock chain data endpoint log-index logic now passcode proxy rest-keys roots table writer
+seller-vault-new-key chain data desktop endpoint label log-index logic now passcode proxy rest-keys roots table test-mode writer
+seller-vault-passcode again chain data desktop endpoint log-index logic new-passcode now passcode proxy rest-keys roots table writer
+seller-vault-phrase address chain data desktop endpoint log-index logic now passcode proxy rest-keys roots table writer
+seller-vault-primary address chain data desktop endpoint log-index logic now passcode proxy rest-keys roots table writer
+seller-vault-rebuild again chain data desktop endpoint file file-passcode label log-index logic new-passcode now proxy rest-keys roots table test-mode writer
+seller-vault-recover address again chain data desktop endpoint log-index logic new-passcode now passcode phrase proxy rest-keys roots table writer
+seller-vault-remove address chain data desktop endpoint log-index logic now passcode proxy rest-keys roots table writer
+seller-vault-rename address chain data desktop endpoint label log-index logic now passcode proxy rest-keys roots table writer
+seller-vault-reset chain data desktop endpoint label log-index logic now passcode phrase proxy rest-keys roots table test-mode writer
+seller-vault-restore chain data desktop endpoint file file-passcode label log-index logic now passcode proxy rest-keys roots table test-mode writer
+seller-vault-rotate address chain company continue data desktop endpoint export-proposal gas-limit gasless leave-coins let-expire log-index logic max-fee now once-more passcode priority-fee proxy rest-keys roots send table time-check to wait writer
+seller-vault-switch address chain data desktop endpoint log-index logic now passcode proxy rest-keys roots table writer
+seller-vault-unlock chain data desktop endpoint log-index logic now passcode proxy rest-keys roots table writer
+seller-wallet-allowance-revoke address chain data desktop endpoint flow gas-limit logic max-fee now passcode priority-fee proxy rest-keys roots send table token wait writer
+seller-wallet-balance address chain data desktop logic now passcode proxy rest-keys roots token writer
+seller-wallet-bridge address amount amount-text chain data desktop endpoint from-chain gas-limit logic max-fee now passcode priority-fee proxy rest-keys roots send table to-chain token wait writer
+seller-wallet-bridge-next address chain data desktop endpoint flow gas-limit logic max-fee now passcode priority-fee proxy rest-keys roots send table wait writer
+seller-wallet-flows address chain data desktop endpoint from-chain logic now passcode proxy rest-keys roots scan table tx writer
+seller-wallet-former-move address chain data desktop endpoint former gas-limit gasless log-index logic max-fee now passcode priority-fee proxy rest-keys roots send table token wait writer
+seller-wallet-quote address amount amount-text chain data desktop endpoint from-token gasless logic now passcode proxy rest-keys roots slippage-bps table to-token writer
+seller-wallet-send address amount amount-text chain data desktop endpoint gas-limit logic max-fee now passcode priority-fee proxy rest-keys roots send table to to-again token units-text wait writer
+seller-wallet-swap address amount amount-text chain data deadline-mins desktop endpoint from-token gas-limit gasless logic max-fee now passcode priority-fee proxy rest-keys roots send slippage-bps table to-token via wait writer
+seller-wallet-swap-cancel address chain data desktop endpoint flow gas-limit logic max-fee now passcode priority-fee proxy rest-keys roots send table wait writer
+seller-wallet-tx address chain data desktop endpoint logic now passcode proxy rest-keys roots table tx writer
+seller-wallet-unwrap address amount amount-text chain data desktop endpoint gas-limit logic max-fee now passcode priority-fee proxy rest-keys roots send table wait writer
+seller-wallet-wrap address amount amount-text chain data desktop endpoint gas-limit logic max-fee now passcode priority-fee proxy rest-keys roots send table wait writer
+seller-watch address buyer-key buyer-payout candidate chain data desktop endpoint from-block gas-limit id log-index logic max-fee now open-by passcode price-feed priority-fee proxy registry rest-keys roots scan send table terms wait writer
+seller-zikaron-kits chain data desktop endpoint home log-index logic machine now passcode proxy rest-keys roots table writer
+seller-zikaron-status chain data desktop endpoint home log-index logic machine now passcode proxy rest-keys roots table writer

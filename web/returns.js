@@ -205,7 +205,13 @@
 
   /* 订单里的一块：退到哪一步、轮到谁、什么时候到期。seller 为真时是卖家那一面 */
   function panel(o, b, seller, done, sue, talk) {
-    const r = b && b.return; if (!r || r.phase === 'ended' || o.status === 'closed') return null;
+    const r = b && b.return, paid_ = b && b.settlement;
+    /* 没在本站申请退款、卖家直接在 Eravon 里发出的和解：一样写明轮到买家 */
+    if (paid_ && o.status !== 'closed' && !(r && r.phase === 'settle')) {
+      const [h, t] = (seller ? T.s : T.b).settleSent, price = Number(o.price);
+      return el('section', { class: 'rtbox', 'data-return': 'sent' }, el('h4', {}, icon('box', 15), h), el('p', {}, t(A.fmtTime(paid_.until), pctOf(paid_.bps))), sumOf(price, paid_.bps, !seller, false));
+    }
+    if (!r || r.phase === 'ended' || o.status === 'closed') return null;
     const W = seller ? T.s : T.b, sued = o.status === 'disputed', price = Number(o.price), bps = r.offer ? r.offer.bps : 0, all = r.phase === 'settle' && bps === 10000, late = r.over && ['asked', 'got', 'settle'].includes(r.phase);
     /* 部分退款与退货共用同一套阶段，只有「待答复」与「驳回」两处的话不同；全额的部分退款就是一次退款 */
     const sentS = r.phase === 'settle' && !all ? r.settlement : null, at = sentS ? 'settleSent' : r.part && r.phase === 'asked' ? 'part' : r.part && r.phase === 'declined' ? 'partNo' : r.phase;

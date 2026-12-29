@@ -7210,6 +7210,25 @@ async fn returns_between_the_two_sides() {
         "{v}"
     );
     assert_eq!(desk().await["talks"]["state"], "settling");
+    // Asked for nowhere here, it is the buyer's to accept just the same; and what the buyer asks for
+    // after it is the seller's to answer.
+    assert_eq!(v["settlement"]["bps"], 3000, "{v}");
+    db().execute("DELETE FROM returns WHERE id = ?", [id]).unwrap();
+    let v = mine(shop_t.clone(), some.clone()).await;
+    assert_eq!((&v["return"], v["settlement"]["bps"].as_i64()), (&Value::Null, Some(3000)), "{v}");
+    assert_eq!(
+        (&desk().await["talks"]["state"], &desk().await["talks"]["bps"]),
+        (&json!("offered"), &json!(3000))
+    );
+    let (st, v) = part(json!(5000), false).await;
+    assert_eq!(st, 200, "{v}");
+    db().execute(
+        "UPDATE returns SET asked_at = 3000000000, offered_at = 3000000000 WHERE chain = ? AND address = ?",
+        rusqlite::params![ALPHA as i64, some],
+    )
+    .unwrap();
+    let v = mine(shop_t.clone(), some.clone()).await;
+    assert_eq!((&v["settlement"], v["return"]["phase"].as_str()), (&Value::Null, Some("asked")), "{v}");
     // Strangers see none of it.
     let (_, v) = srv.get(&format!("/api/orders?order={two}")).await;
     assert_eq!(v["orders"][0]["shop"]["address"], shop, "the shop as both sides name it: {v}");

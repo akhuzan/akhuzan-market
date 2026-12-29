@@ -288,7 +288,7 @@ pub(crate) async fn call(site: &Site, name: &str, args: &Args) -> Result<Option<
                 .await?;
             json!({
                 "site": site.base, "file": file,
-                "next": "Save file, exactly as it is, as a .json file; hand it in under the order with Eravon's seller-complaint-write --attach (or buyer-…), or Submit evidence in its window. Messages here are enquiries: what was agreed after the case opened belongs in the case messages.",
+                "next": "Save file, exactly as it is, as a .json file; in a dispute, put it in a folder by itself and hand it in with Eravon's seller-commit (buyer-commit for a buyer): instance, manifest-dir with that folder, and send true; or Submit evidence in its window. Messages here are enquiries: what was agreed after the case opened belongs in the case messages.",
             })
         }
         _ => return Ok(None),
@@ -701,11 +701,37 @@ fn percent(bps: &Value) -> String {
     format!("{}%", bps.as_f64().unwrap_or(0.0) / 100.0)
 }
 
+/// How a seller hands in evidence.
+fn evidence(at: &str) -> String {
+    format!("Hand in the proof of delivery in Eravon, before the judge rules: files with seller-commit, instance {at}, manifest-dir (a folder with only those files) and send true; case messages with seller-message-evidence, instance {at}, messages (their ids, from seller-message-list) and send true.")
+}
+
 /// Whose turn an order is, until when, and what to do: (turn, by, next).
 fn waits(o: &Value) -> (&'static str, Value, String) {
     let at = o["order"].as_str().unwrap_or_default();
     let r = &o["return"];
     let id = &r["id"];
+    // A settlement the seller has already sent waits for the buyer, whether or not it was asked for
+    // here; one at another share than the two agreed to does not count.
+    let sent = &o["settlement"];
+    if sent.is_object() && (r["phase"] != "settle" || r["settlement"].is_object()) {
+        let more = if o["status"] == "disputed" {
+            format!(
+                " The dispute goes on meanwhile, and the judge may rule: evidence is still handed in. {}",
+                evidence(at)
+            )
+        } else {
+            String::new()
+        };
+        return (
+            "buyer",
+            sent["until"].clone(),
+            format!(
+                "The settlement of {} is posted in Eravon, and the buyer accepts it there; the order then closes. Do not send it again.{more}",
+                percent(&sent["bps"])
+            ),
+        );
+    }
     if r.is_object() {
         let (due, bps) = (r["due"].clone(), percent(&r["offer"]["bps"]));
         let share = r["offer"].is_object();
@@ -727,13 +753,6 @@ fn waits(o: &Value) -> (&'static str, Value, String) {
             }
             "given" => return ("buyer", due, "The buyer has the return address and sends the goods.".into()),
             "sent" => return ("seller", Value::Null, format!("The goods are on their way back ({}). Once they arrive: goods_return id {id} do got.", r["number"].as_str().unwrap_or_default())),
-            "settle" if r["settlement"].is_object() => {
-                return (
-                    "buyer",
-                    r["settlement"]["until"].clone(),
-                    format!("The settlement of {bps} is posted in Eravon, and the buyer accepts it there; the order then closes. Nothing for the seller to do: do not send it again."),
-                )
-            }
             "settle" if r["offer"]["bps"] == 10_000 => {
                 return ("seller", due, format!("Both agreed to the whole price back: refund it in Eravon, seller-refund, instance {at}."))
             }
@@ -749,7 +768,7 @@ fn waits(o: &Value) -> (&'static str, Value, String) {
                 return (
                     "seller",
                     due,
-                    format!("Both agreed to {bps} back. Send that settlement in Eravon: seller-settle-offer, instance {at}, buyer-bps {}; the buyer accepts it there.", r["offer"]["bps"]),
+                    format!("Both agreed to {bps} back. Send that settlement in Eravon: seller-settle-offer, instance {at}, buyer-bps {}, expiry (Unix seconds, some days ahead) and send true; the buyer accepts it there.", r["offer"]["bps"]),
                 )
             }
             _ => {}
@@ -773,7 +792,7 @@ fn waits(o: &Value) -> (&'static str, Value, String) {
         "disputed" => (
             "seller",
             Value::Null,
-            format!("In dispute. Hand in the proof of delivery in Eravon (seller-complaint-write, or seller-message-evidence for messages). Until the ruling both sides may still settle: seller-settle-offer, instance {at}."),
+            format!("In dispute. {} Until the ruling both sides may still settle: seller-settle-offer, instance {at}, buyer-bps, expiry (Unix seconds) and send true.", evidence(at)),
         ),
         _ => ("nobody", Value::Null, "Finished.".into()),
     }
@@ -825,7 +844,7 @@ fn guide(topic: &str) -> Option<&'static str> {
         "list" => "1. Pictures: add_pictures.\n2. Ask the seller for the price, pieces, times, places and freight, and whether there are variants. market_info has the categories.\n3. make_listing with check_only first; settle the problems it names, and keep the code it gives.\n4. make_listing with that code and without check_only. If the person chose to be asked each time, show them the listings and what was filled in first.\n5. Publish the package in Eravon as next says. Then listing_status: a new item is looked at by a person and comes onto the shelf once it passes.\n\nThe package must be published unchanged: the site matches what is on chain with what it wrote.",
         "change" => "my_items has every item with its id. change_listing takes the id and only what changes: price, stock, freight, words, pictures, variants. Alone, it renews the listing. Publish the package in Eravon; it replaces the version on sale. Orders already open keep the terms they were signed with. A package not published yet: make_listing again with the same code, and import it again.\n\nPieces left only: set_stock here and seller-product-left in Eravon with the same number, no new version needed. Taking an item off sale: seller-product-revoke in Eravon.\n\nThe seller key was changed in Eravon: the person opens Seller, Shop on this site, presses Move to the new address, and confirms with the new address in Eravon. The shop then goes on under it; list under the new address from then on.",
         "orders" => "my_orders says for each order whose turn it is, until when, and the next step.\n\nPaid: open the case in time (24 hours unless the listing says otherwise). Opened: a judge is drawn, then the time to deliver runs. Goods: the buyer sends the address in the case messages in Eravon; send the goods, report it here with report_progress (shipped with the tracking number, then received once they arrive: the buyer's order page shows these, and a promised return without a reason counts its days from received), submit delivery with seller-claim. Delivered: the buyer confirms, or the time passes and seller-advance collects the price (instance, case, and seat: status.seats in seller-order-show, less one). seller-expire is only for a paid order whose case was never opened in time: it returns the money to the buyer. Finished: the deposit comes back.\n\nTo look after orders on your own, look again every few minutes: receipts expire and deadlines cost money.",
-        "returns" => "The buyer asks on this site; my_orders shows it with the time to answer. goods_return moves it along: given (after sending the return address in the case messages), got, offer (a share of the price, also for goods that came back damaged or incomplete), agree, decline, object. decline and object are the end of that request on this site: no offer is taken after them, and what is left is to talk in the case messages or a dispute the judge rules on. Use them only when the seller agrees to no refund at all. It moves no money. A full refund: seller-refund in Eravon. A share: seller-settle-offer in Eravon with the bps both agreed to, which the buyer accepts there. Without an agreement the buyer may open a dispute, and a judge decides between the listing's refund shares.",
+        "returns" => "The buyer asks on this site; my_orders shows it with the time to answer. goods_return moves it along: given (after sending the return address in the case messages), got, offer (a share of the price, also for goods that came back damaged or incomplete), agree, decline, object. decline and object are the end of that request on this site: no offer is taken after them, and what is left is to talk in the case messages or a dispute the judge rules on. Use them only when the seller agrees to no refund at all. It moves no money. A full refund: seller-refund in Eravon. A share: seller-settle-offer in Eravon with instance, buyer-bps (the share both agreed to) and expiry, which the buyer accepts there. Without an agreement the buyer may open a dispute, and a judge decides between the listing's refund shares: hand in evidence with seller-commit (files) or seller-message-evidence (case messages) before the ruling. seller-complaint-write is something else, a complaint about the judge.",
         "buying-agent" => "declare_agent says which platforms, how the price is marked up, where it is sent; it is reviewed. set_agent_terms has the freight table and what cannot be sent. Then list_requests: for each, quote_request or decline_request. Sent abroad, quote each item with stage goods; when it reaches the warehouse, report_progress stored with its weight; once the buyer has several there, the parcel is packed (pack_parcel) and its freight quoted with quote_request and parcel. report_progress tells the buyer of every step.",
         "digital" => "make_listing with digital: what the buyer gets, in which format, under which licence. After the case opens, deliver in Eravon's case messages (seller-message-send or seller-message-send-file to all), then seller-claim. seller-product-autodeliver does both by itself for each order, from one file or one entry of a list each. The buyer has to have case messages turned on; seller-message-lines says.",
         _ => return None,
@@ -891,7 +910,17 @@ mod tests {
             .2
             .contains("30.5%"));
         let sent = json!({"status": "delivered", "return": {"phase": "settle", "offer": {"bps": 3050}, "settlement": {"at": "a", "until": "b"}}});
-        assert!(turn(sent.clone()) == "buyer" && waits(&sent).2.contains("do not send it again"));
+        let mut sent = sent;
+        sent["settlement"] = json!({"bps": 3050, "at": "a", "until": "b"});
+        assert!(turn(sent.clone()) == "buyer" && waits(&sent).2.contains("Do not send it again"));
+        // Sent straight in Eravon, in a dispute no return was asked for in.
+        let mut sued = json!({"order": "0xa1", "status": "disputed"});
+        assert!(turn(sued.clone()) == "seller" && waits(&sued).2.contains("seller-commit, instance 0xa1, manifest-dir"));
+        sued["settlement"] = json!({"bps": 5000, "at": "a", "until": "b"});
+        assert!(turn(sued.clone()) == "buyer" && waits(&sued).2.contains("settlement of 50%") && waits(&sued).2.contains("seller-commit"));
+        // At another share than the two agreed to, the one agreed to is still to be sent.
+        let other = json!({"status": "delivered", "settlement": {"bps": 2000, "until": "b"}, "return": {"phase": "settle", "offer": {"bps": 3050}, "settlement": null}});
+        assert_eq!(turn(other), "seller");
         let whole = waits(&json!({"status": "delivered", "return": {"phase": "settle", "offer": {"bps": 10_000}}})).2;
         assert!(whole.contains("seller-refund"), "Eravon takes no settlement at the whole price: {whole}");
     }
