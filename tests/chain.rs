@@ -1803,6 +1803,16 @@ async fn a_shop_keeps_its_record_over_its_keys() {
         (me["sellers"] == json!([account])).then_some(())
     })
     .await;
+    // The key it signs in with is the account's own: refused in so many words, not answered as done.
+    let r = srv
+        .http
+        .delete(format!("{}/api/me/sellers/{account}", srv.base))
+        .bearer_auth(&token)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(r.status(), 403);
+    assert!(r.text().await.unwrap().contains("signs in with"));
 
     let order = order_at("d1");
     open_order(&a, &order, &account, &first.terms_hash, 25_000_000, 105, true);
@@ -1842,8 +1852,8 @@ async fn a_shop_keeps_its_record_over_its_keys() {
         (&json!([stranger]), &json!(0), &json!([])),
         "{other}"
     );
-    // Unlinking the old key does not wash the record.
-    assert_eq!(link(reqwest::Method::DELETE, &account).await.unwrap().status(), 200);
+    // The old key is the account's own and stays linked; trying to be rid of it washes nothing.
+    assert_eq!(link(reqwest::Method::DELETE, &account).await.unwrap().status(), 403);
     tokio::time::sleep(Duration::from_secs(2)).await;
     assert_eq!(shop(next.clone()).unwrap()["disputes"].as_array().unwrap().len(), 1);
 }
@@ -5883,6 +5893,17 @@ async fn stock_and_sold_out() {
     let stock_file = srv.data().join("public").join("stock.json");
     let stock = || serde_json::from_slice::<Value>(&std::fs::read(&stock_file).unwrap_or_default()).unwrap_or(Value::Null);
     wait("stock.json", || async { stock()["stock"][&pot_id]["left"] == 5 }).await;
+    let item = |id: String| {
+        let base = srv.base.clone();
+        async move { tool_json(&mcp(&base, &[], vec![call_tool(1, "get_item", json!({"id": id}))]).await[0])["item"].clone() }
+    };
+    let it = item(pot_id.clone()).await;
+    assert_eq!(
+        (it["left"].as_u64(), it["soldOut"].as_bool(), it.get("limit")),
+        (Some(5), Some(false), None),
+        "one number, the one that counts: {it}"
+    );
+    assert!(it["phases"][0]["listings"][0]["payLink"].is_string());
     assert_eq!(stock()["format"], "akhuzan.market.stock/1");
     assert_eq!(stock()["stock"][&pot_id]["opened"], 0);
     assert!(stock()["stock"].get(&cup_id).is_none());
@@ -5924,6 +5945,17 @@ async fn stock_and_sold_out() {
     assert_eq!(st, 200);
     wait("the cup's stock", || async { stock()["stock"][&cup_id]["left"] == 0 }).await;
     assert_eq!(stock()["stock"][&cup_id]["opened"], 1, "the orders opened when it was set");
+    // What an AI is told of it is what the page shows: out of stock, no payment link, and no other count.
+    let it = item(cup_id.clone()).await;
+    assert_eq!(
+        (it["left"].as_u64(), it["soldOut"].as_bool(), it.get("limit")),
+        (Some(0), Some(true), None),
+        "{it}"
+    );
+    assert!(it["phases"][0]["listings"].as_array().unwrap().iter().all(|l| l["payLink"].is_null()), "{it}");
+    let src = it["images"][0]["url"].as_str().unwrap().to_string();
+    assert_eq!(src, format!("{}/img/{pic}.jpg", srv.base));
+    assert_eq!(srv.http.get(&src).send().await.unwrap().status(), 200, "the picture is there");
     assert_eq!(put(&token, json!({"item": cup_id, "left": null})).await.0, 200);
     wait("the number gone", || async { stock()["stock"].get(&cup_id).is_none() }).await;
 
@@ -7556,6 +7588,22 @@ async fn an_ai_runs_a_shop_by_address() {
         v["chains"][0]["id"].is_u64() && v["chains"][0]["usdc"].as_str().is_some_and(|a| a.starts_with("0x")),
         "{v}"
     );
+
+    // A stopped shop: its AI says so, with the reason, and does not send it to publish again.
+    assert!(srv.cli(&["stop", "add", &seller, "--note", "演练停用"]).0);
+    let v = poll("the stop", || async {
+        let v = ai.call("my_items", json!({"all": true})).await;
+        (v["items"][0]["state"] == "stopped by the market").then_some(v)
+    })
+    .await;
+    assert_eq!(
+        (v["stopped"][0]["note"].as_str(), v["items"][0]["onSale"].clone()),
+        (Some("演练停用"), json!([])),
+        "{v}"
+    );
+    let v = ai.call("my_shop", json!({})).await;
+    assert!(v["onSale"] == 0 && v["todo"][0].as_str().unwrap().contains("stopped showing this shop"), "{v}");
+    assert!(srv.cli(&["stop", "remove", &seller]).0);
 
     // The list of connections, and the end of one.
     let (_, l) = srv.get_as("/api/me/connections", &session).await;

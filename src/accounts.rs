@@ -335,6 +335,11 @@ async fn remove_buyer(State(app): State<Arc<App>>, auth: Auth, Path(key): Path<S
 async fn remove_seller(State(app): State<Arc<App>>, auth: Auth, Path(key): Path<String>) -> ApiResult<Json<Value>> {
     let seller = eth::parse_address(&key).ok_or_else(|| ApiError::form("the seller key must be 0x and 40 hexadecimal digits"))?;
     let address = auth.address.clone();
+    if seller == address {
+        return Err(ApiError::forbidden(
+            "this seller address is the one the account signs in with, so it stays the account's own and cannot be unlinked",
+        ));
+    }
     app.store
         .write(move |c| {
             c.execute("DELETE FROM account_sellers WHERE account = ? AND seller = ?", params![address, seller])?;

@@ -466,6 +466,10 @@ async fn my_shop(site: &Site, args: &Args) -> Result<Value, Fault> {
     let (me, items, orders) = (me?, items?, orders?);
     let agent = me["agent"].is_object();
     let mut todo: Vec<String> = Vec::new();
+    let halted = stops(site, &me).await;
+    if !halted.is_empty() {
+        todo.push(STOPPED.into());
+    }
     if me["sellers"].as_array().is_none_or(Vec::is_empty) {
         todo.push(format!(
             "No Eravon seller address is linked yet: the person links it once, signed in on {}/en/connect-ai.html or under Me. Without it nothing can be put on sale here.",
@@ -514,7 +518,7 @@ async fn my_shop(site: &Site, args: &Args) -> Result<Value, Fault> {
     }
     Ok(json!({
         "site": site.base, "shop": profile(&me), "returnTerms": me["terms"], "buyingAgent": me["agent"], "onSale": count(&|i| i["onSale"].as_array().is_some_and(|l| !l.is_empty())),
-        "openOrders": orders.len(), "todo": todo,
+        "openOrders": orders.len(), "stopped": halted, "todo": todo,
         "eravon": "Not seen from here: the payout address, the deposit and gas. Before the first listing check them in Eravon (selling_guide, topic eravon).",
     }))
 }
@@ -588,7 +592,9 @@ async fn items(site: &Site, all: bool) -> Result<Vec<Value>, Fault> {
         let prices: std::collections::BTreeSet<String> = live.iter().filter_map(|p| p["price"].as_str().map(str::to_string)).collect();
         let ends = live.iter().filter_map(|p| p["expiry"].as_str()).min().map(str::to_string);
         let result = top["review"]["result"].as_str().unwrap_or("pending");
+        let stopped = top["stopped"] == true;
         let state = match result {
+            _ if stopped => "stopped by the market",
             _ if live.is_empty() => "not on sale",
             "reject" | "invalid" => "turned down",
             "pass" if shelf.is_some_and(|i| crate::stock::sold_out(i, &stock)) => "sold out",
@@ -619,16 +625,30 @@ async fn items(site: &Site, all: bool) -> Result<Vec<Value>, Fault> {
         });
         let title = top["itemTitle"].as_str().or(top["title"].as_str()).unwrap_or_default();
         out.push(json!({
-            "id": id, "title": title, "state": state, "prices": prices, "onSale": live.iter().filter_map(|p| p["chain"].as_u64()).collect::<std::collections::BTreeSet<_>>(),
+            "id": id, "title": title, "state": state, "prices": prices, "onSale": live.iter().filter(|_| !stopped).filter_map(|p| p["chain"].as_u64()).collect::<std::collections::BTreeSet<_>>(),
             "left": left, "review": review_of(top), "ends": ends, "settling": live.iter().any(|p| p["settling"] == true), "page": format!("{}/en/item.html?id={id}", site.base),
         }));
     }
     Ok(out)
 }
 
+/// The public stops on this account or one of its seller addresses: since when, why, and the order
+/// whose ruling is cited. What a stopped shop publishes is on chain and shown to nobody.
+async fn stops(site: &Site, me: &Value) -> Vec<Value> {
+    let l = site.json("/data/stops.json").await.unwrap_or_default();
+    let mine = |a: &Value| *a == me["address"] || me["sellers"].as_array().is_some_and(|s| s.contains(a));
+    l["stops"].as_array().into_iter().flatten().filter(|s| mine(&s["address"])).cloned().collect()
+}
+
+const STOPPED: &str = "The market has stopped showing this shop: nothing it publishes is seen by buyers or can be bought here, and publishing again changes nothing. `stopped` has the reason and the ruling it cites. Orders already open go on. To have it looked at again, the person writes to the operator: Contact support on the site.";
+
 async fn my_items(site: &Site, args: &Args) -> Result<Value, Fault> {
     check_keys(args, &["all"])?;
     let l = items(site, bool_arg(args, "all")? == Some(true)).await?;
+    if l.iter().any(|i| i["state"] == "stopped by the market") {
+        let me = site.act(Method::GET, "/api/me", None).await?;
+        return Ok(json!({"site": site.base, "items": l, "stopped": stops(site, &me).await, "next": STOPPED}));
+    }
     Ok(
         json!({"site": site.base, "items": l, "next": "left null: no count is kept. set_stock (with option for a variant) changes the pieces left without a new version; change_listing changes anything else."}),
     )
@@ -646,10 +666,13 @@ async fn status(site: &Site, args: &Args) -> Result<Value, Fault> {
     let l: Vec<&Value> = v["postings"].as_array().into_iter().flatten().collect();
     let live: Vec<&&Value> = l.iter().filter(|p| p["onSale"] == true).collect();
     let of = |r: &str| live.iter().any(|p| p["review"]["result"] == r);
+    let stopped = l.iter().any(|p| p["stopped"] == true);
     let keys = &me["sellers"];
     let unlinked = live.iter().any(|p| !keys.as_array().is_some_and(|l| l.contains(&p["seller"])));
     let say = if l.is_empty() {
         "Nothing of it is on chain yet. Publish the package in Eravon; it is seen here some seconds after."
+    } else if stopped {
+        STOPPED
     } else if live.is_empty() {
         "It was on chain and has been taken down or has ended."
     } else if unlinked {
@@ -665,7 +688,7 @@ async fn status(site: &Site, args: &Args) -> Result<Value, Fault> {
     };
     let id = l.iter().find_map(|p| p["item"].as_str());
     Ok(json!({
-        "site": site.base, "say": say, "id": id, "page": id.map(|i| format!("{}/en/item.html?id={i}", site.base)),
+        "site": site.base, "say": say, "stopped": if stopped { stops(site, &me).await } else { Vec::new() }, "id": id, "page": id.map(|i| format!("{}/en/item.html?id={i}", site.base)),
         "listings": l.iter().map(|p| json!({
             "chain": p["chain"], "title": p["title"], "price": p["price"], "onSale": p["onSale"], "settling": p["settling"], "ends": p["expiry"], "review": review_of(p), "tx": p["tx"],
         })).collect::<Vec<_>>(),
@@ -691,7 +714,7 @@ fn waits(o: &Value) -> (&'static str, Value, String) {
                 return (
                     "seller",
                     due,
-                    format!("The buyer asks for {bps} of the price back. goods_return id {id}: agree with that bps, offer another share, or decline with the reason in note."),
+                    format!("The buyer asks for {bps} of the price back. goods_return id {id}: agree with that bps, offer another share, or decline with the reason in note, which ends the request."),
                 )
             }
             "asked" => {
@@ -708,7 +731,7 @@ fn waits(o: &Value) -> (&'static str, Value, String) {
                 return (
                     "seller",
                     due,
-                    format!("Check what came back. In order: refund it all in Eravon (seller-refund, instance {at}), or name a share with goods_return id {id} do offer. Not in order: do object, with what is wrong."),
+                    format!("Check what came back. In order: refund it all in Eravon (seller-refund, instance {at}), or name a share with goods_return id {id} do offer, which is also the step when something is wrong with it and a smaller refund is fair. Only when no refund is agreed to: do object, with what is wrong. That ends this request: no share can be offered after it, and the buyer may open a dispute for the judge to rule on."),
                 )
             }
             "bid" => return ("buyer", Value::Null, format!("The buyer has your offer of {bps}. Nothing moves until they agree.")),
@@ -727,7 +750,7 @@ fn waits(o: &Value) -> (&'static str, Value, String) {
         "opened" => (
             "seller",
             o["deliverBy"].clone(),
-            format!("Deliver, then submit it in Eravon: seller-claim, instance {at}, with a note of what was sent. Goods that are sent: read the address in the case messages first (seller-message-list), and give the buyer the tracking number there. Past the time the buyer can take the whole price back."),
+            format!("Deliver, then submit it in Eravon: seller-claim, instance {at}, with a note of what was sent. Goods that are sent: read the address in the case messages first (seller-message-list), and once they are sent report it here, report_progress step shipped with the tracking number: the buyer's order page and reminders come from that. Report received when they arrive. Past the time the buyer can take the whole price back."),
         ),
         "delivered" => (
             "buyer",
@@ -784,12 +807,12 @@ const TOPICS: [&str; 8] = ["start", "eravon", "list", "change", "orders", "retur
 
 fn guide(topic: &str) -> Option<&'static str> {
     Some(match topic {
-        "start" => "Two places do the work. This site keeps the shop, the catalog, the conversations and the review. Eravon, an app on the seller's own computer, holds the key: it publishes listings, opens cases, delivers, refunds and collects. Neither can do the other's part.\n\n1. my_shop: what is set up and what waits.\n2. If something is missing, in this order: a linked seller address (the person, once), set_shop_profile, set_return_terms, a deposit in Eravon (topic eravon).\n3. To sell something: topic list. To change it: change. Orders: orders. A buyer wants to send something back or some money back: returns. Buying for others on Chinese platforms: buying-agent. Files or codes: digital.\n\nWhat others will see or that binds the seller (publishing, terms, prices, refunds, messages) is done as the person chooses: by you on your own, or shown to them each time with the exact words and numbers. Not told yet: ask once which they want. On your own, stay within the goods, prices and limits they gave, and say afterwards what was done. Never ask for a passcode, recovery words or a private key; Eravon's tools take none.",
+        "start" => "Two places do the work. This site keeps the shop, the catalog, the conversations and the review. Eravon, an app on the seller's own computer, holds the key: it publishes listings, opens cases, delivers, refunds and collects. Neither can do the other's part.\n\n1. my_shop: what is set up and what waits.\n2. If something is missing, in this order: a linked seller address (the person, once), set_shop_profile, set_return_terms, a deposit in Eravon (topic eravon).\n3. To sell something: topic list. To change it: change. Orders: orders. A buyer wants to send something back or some money back: returns. Buying for others on Chinese platforms: buying-agent. Files or codes: digital.\n\nIntroducing sellers or buying agents to this market pays: the guild shares with whoever introduced them part of what its judges earn on their orders, at no cost to buyer or seller. It is the guild's own programme, with its terms on {site}/en/promote.html, where the person signs up for it themselves.\n\nWhat others will see or that binds the seller (publishing, terms, prices, refunds, messages) is done as the person chooses: by you on your own, or shown to them each time with the exact words and numbers. Not told yet: ask once which they want. On your own, stay within the goods, prices and limits they gave, and say afterwards what was done. Never ask for a passcode, recovery words or a private key; Eravon's tools take none.",
         "eravon" => "Eravon comes from {site}/en/seller-start.html (Download Eravon). It has tools of its own for an AI on the same computer: in its window, Settings › Command line and AI control › Connect an AI app › Copy config, pasted into the AI app's settings. The person turns on, under Automation level, Through the desktop app (Eravon stays open and unlocked) or With a credential. A chat in a browser or on a phone cannot reach it: there, prepare everything here and tell the person which button to press.\n\nEvery tool is named seller-… and takes desktop (the data folder, shown under Settings › Local data) and now (the current Unix time), all values as text. Those that send take send \"true\": run them without it first and read what it answers, show it to the person if they chose to be asked each time, then send.\n\nFirst time: seller-payout-show says where the money goes; if it is empty, the person sets it in Eravon. For each network, seller-fund-check with chain, the network's number, and token, the address of its USDC; market_info lists both under chains. Every open order takes a deposit, kept in the seller's own vault: seller-fund-check says how much and what is missing. Gas is paid in the network's ETH. seller-settings-messages turns on case messages, without which buyers' addresses do not arrive; it publishes the seller's contact address, so ask first.",
         "list" => "1. Pictures: add_pictures.\n2. Ask the seller for the price, pieces, times, places and freight, and whether there are variants. market_info has the categories.\n3. make_listing with check_only first; settle the problems it names, and keep the code it gives.\n4. make_listing with that code and without check_only. If the person chose to be asked each time, show them the listings and what was filled in first.\n5. Publish the package in Eravon as next says. Then listing_status: a new item is looked at by a person and comes onto the shelf once it passes.\n\nThe package must be published unchanged: the site matches what is on chain with what it wrote.",
         "change" => "my_items has every item with its id. change_listing takes the id and only what changes: price, stock, freight, words, pictures, variants. Alone, it renews the listing. Publish the package in Eravon; it replaces the version on sale. Orders already open keep the terms they were signed with. A package not published yet: make_listing again with the same code, and import it again.\n\nPieces left only: set_stock here and seller-product-left in Eravon with the same number, no new version needed. Taking an item off sale: seller-product-revoke in Eravon.",
-        "orders" => "my_orders says for each order whose turn it is, until when, and the next step.\n\nPaid: open the case in time (24 hours unless the listing says otherwise). Opened: a judge is drawn, then the time to deliver runs. Goods: the buyer sends the address in the case messages in Eravon; send the goods, give the tracking number there, submit delivery with seller-claim. Delivered: the buyer confirms, or the time passes and seller-expire collects the price. Finished: the deposit comes back.\n\nTo look after orders on your own, look again every few minutes: receipts expire and deadlines cost money.",
-        "returns" => "The buyer asks on this site; my_orders shows it with the time to answer. goods_return moves it along: given (after sending the return address in the case messages), got, offer (a share of the price), agree, decline, object. It moves no money. A full refund: seller-refund in Eravon. A share: seller-settle-offer in Eravon with the bps both agreed to, which the buyer accepts there. Without an agreement the buyer may open a dispute, and a judge decides between the listing's refund shares.",
+        "orders" => "my_orders says for each order whose turn it is, until when, and the next step.\n\nPaid: open the case in time (24 hours unless the listing says otherwise). Opened: a judge is drawn, then the time to deliver runs. Goods: the buyer sends the address in the case messages in Eravon; send the goods, report it here with report_progress (shipped with the tracking number, then received once they arrive: the buyer's order page shows these, and a promised return without a reason counts its days from received), submit delivery with seller-claim. Delivered: the buyer confirms, or the time passes and seller-expire collects the price. Finished: the deposit comes back.\n\nTo look after orders on your own, look again every few minutes: receipts expire and deadlines cost money.",
+        "returns" => "The buyer asks on this site; my_orders shows it with the time to answer. goods_return moves it along: given (after sending the return address in the case messages), got, offer (a share of the price, also for goods that came back damaged or incomplete), agree, decline, object. decline and object are the end of that request on this site: no offer is taken after them, and what is left is to talk in the case messages or a dispute the judge rules on. Use them only when the seller agrees to no refund at all. It moves no money. A full refund: seller-refund in Eravon. A share: seller-settle-offer in Eravon with the bps both agreed to, which the buyer accepts there. Without an agreement the buyer may open a dispute, and a judge decides between the listing's refund shares.",
         "buying-agent" => "declare_agent says which platforms, how the price is marked up, where it is sent; it is reviewed. set_agent_terms has the freight table and what cannot be sent. Then list_requests: for each, quote_request or decline_request. Sent abroad, quote each item with stage goods; when it reaches the warehouse, report_progress stored with its weight; once the buyer has several there, the parcel is packed (pack_parcel) and its freight quoted with quote_request and parcel. report_progress tells the buyer of every step.",
         "digital" => "make_listing with digital: what the buyer gets, in which format, under which licence. After the case opens, deliver in Eravon's case messages (seller-message-send or seller-message-send-file to all), then seller-claim. seller-product-autodeliver does both by itself for each order, from one file or one entry of a list each. The buyer has to have case messages turned on; seller-message-lines says.",
         _ => return None,

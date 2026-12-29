@@ -470,7 +470,7 @@ AI 用 §5.3.2 的模型、规则与当天的总次数，每个聊天一天至�
 
 **买家的指引。** `buying_guide` 从头到尾写怎么买：`start`（两处各办什么）、`pay`（取哪一条付款链接，用 Eravon 的 `buyer-open` 核对、`buyer-link-pay` 一次签单付款，再把回执交到本站）、`after`（发收货地址、确认、评价）、`back`（撤单、退货与部分退款、和解、争议）。`get_item` 的答复带 `next`，指到付款那一段。
 
-**卖家的工具。** `selling_guide`（从头到尾怎么卖，哪一步在本站、哪一步在 Eravon）、`my_shop`（店铺现状与待办）、`set_shop_profile`、`set_return_terms`、`add_pictures`、`make_listing`、`change_listing`、`offer_price`、`quote_request`、`listing_status`、`my_items`、`my_orders`、`export_conversation`。发布、开案、交付、退款、和解在 Eravon，由 Eravon 自己的工具（`eravon mcp`）办。
+**卖家的工具。** `selling_guide`（从头到尾怎么卖，哪一步在本站、哪一步在 Eravon）、`my_shop`（店铺现状与待办）、`set_shop_profile`、`set_return_terms`、`add_pictures`、`make_listing`、`change_listing`、`offer_price`、`quote_request`、`listing_status`、`my_items`、`my_orders`、`export_conversation`。被停用的店，`my_shop`、`my_items` 与 `listing_status` 写明已停用，并带公开名单里的缘由与所引的单。发布、开案、交付、退款、和解在 Eravon，由 Eravon 自己的工具（`eravon mcp`）办。
 
 **商品包。** `POST /api/me/package` 照一份描述写出 Eravon 要导入的草稿与商品包，上架页与 AI 用的是同一份规则（`goods.rs`）：`{goods, lang?, item?, copy?, quote?, offer?, check?, code?}`。`goods` 是商品的描述；带 `item`（目录里的商品 id）时只写要改的几项，其余照链上现在的，一项不写即续期；`copy` 从它另起一件。`quote` 是代购对请求的报价，`offer` 是店铺给一位买家的价。答 `{problems:[{field, say}]}`，或 `{item, review, drafts, chains, watch, packages:[{name, fingerprint, url, listings, until}]}`；`review` 为 `kept` 的不必重新审核。`check` 只看不做。隐私报价先存好原件再给包。包的链接 `GET /api/packages/<钥>/<文件名>` 一天有效，不用登录，内容加密存放。
 
@@ -482,7 +482,7 @@ AI 用 §5.3.2 的模型、规则与当天的总次数，每个聊天一天至�
 
 **库存。** 链上只知道一件商品开了几单，不知道卖家手里有几件；那个数在卖家的 Eravon 里（限单的「还剩几单」），卖家也可以在本站卖家区设一个：`PUT /api/me/stock` `{item, option, left}`（`item` 是目录里的商品 id，`option` 是哪一种规格，如 `2.1`，没有规格的不写；`left` 为 0 至 100000，`null` 为不再单独设）。只有与这件商品的卖家钥互认的账号可以设（代理令牌可用）。服务器记下这个数与当时的已开案数，公布在 `stock.json`（`akhuzan.market.stock/1`）：`stock:{<商品 id>:{left, opened, at}}`，有规格的键是 `<商品 id>#<规格>`。卖家之后又发布了带 `limit` 的新版的，以新版的 `limit` 为准。它不进 `catalog.json`：目录里只有任何人能从链上重新推导的东西。
 
-页面上的剩余件数 = `stock.left − (目录里现在的 opened − stock.opened)`，不小于 0；没设库存的用 `limit.left`；两样都没有即不限。剩余为 0 或 `soldOut` 为真时显示「无货」，不能下单。目录只写链上算得出的数，读目录的程序要连 `stock.json` 一起读；MCP 的 `get_item` 与 `search_items` 已经合好，给出 `left` 与 `soldOut`。本站与 Eravon 各记各的数，都随这件商品新开的案递减，起点相同就一直对得上；改数时两边都要改，卖家区的改库存面板要卖家确认 Eravon 里已改成同一个数才提交。两边之间没有自动同步。
+页面上的剩余件数 = `stock.left − (目录里现在的 opened − stock.opened)`，不小于 0；没设库存的用 `limit.left`；两样都没有即不限。剩余为 0 或 `soldOut` 为真时显示「无货」，不能下单。目录只写链上算得出的数，读目录的程序要连 `stock.json` 一起读；MCP 的 `get_item` 与 `search_items` 已经合好，给出 `left` 与 `soldOut`，不再带出目录里的限单数；无货的那一份没有付款链接。`get_item` 的每张图带 `url`。各档运费共用一种规格的库存：已开数按各档合计，服务器与页面同一条算法。本站与 Eravon 各记各的数，都随这件商品新开的案递减，起点相同就一直对得上；改数时两边都要改，卖家区的改库存面板要卖家确认 Eravon 里已改成同一个数才提交。两边之间没有自动同步。
 
 **押金。** 付款键只在读到卖家的可用押金够开这一单时才给：按所选网络、这一种组合的价格与它的金库算。不够写「卖家押金不足」，还没读到写「正在核对押金」，隔几秒再看；所选网络不够而别的网络够的，先选够的那个。报价卡与「支付第 n 期」同样判。
 

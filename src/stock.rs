@@ -71,37 +71,52 @@ pub fn counted(s: &Value, opened: u64, limit: Option<u64>, posted: Option<&str>)
         .or(limit)
 }
 
-/// Pieces left of a catalog item, and of one variant of it, by the seller's number or by the
-/// order limit; None: no count is kept (spec §5.8).
+/// Pieces left of a catalog item, or of one variant of it, by the seller's number or by the order
+/// limit; None: no count is kept (spec §5.8). The one rule for it here; the pages' is `optionLeft`
+/// and `stockLeft` in base.js, the same. Freight tiers of a variant share its pieces, so what has
+/// been sold is counted over all of them; an item in several variants has what those still sold
+/// have together.
 pub fn left_of(it: &Value, option: Option<&str>, stock: &Value) -> Option<u64> {
-    let set = |key: &str, opened: u64, limit: Option<u64>, posted: Option<&str>| counted(&stock["stock"][key], opened, limit, posted);
     let id = it["id"].as_str().unwrap_or_default();
-    let Some(o) = option else {
-        return set(id, it["opened"].as_u64().unwrap_or(0), it["limit"]["left"].as_u64(), it["postedAt"].as_str());
+    let parts = it["parts"].as_array().map(Vec::as_slice).unwrap_or(&[]);
+    if parts.is_empty() {
+        return counted(
+            &stock["stock"][id],
+            it["opened"].as_u64().unwrap_or(0),
+            it["limit"]["left"].as_u64(),
+            it["postedAt"].as_str(),
+        );
+    }
+    let named = it["options"].as_array().is_some_and(|o| !o.is_empty());
+    let one = |o: &str| {
+        let of: Vec<&Value> = parts.iter().filter(|p| p["option"] == o).collect();
+        let sold: u64 = of.iter().filter_map(|p| p["opened"].as_u64()).sum();
+        let limit = of.iter().filter_map(|p| p["limit"]["max"].as_u64()).map(|m| m.saturating_sub(sold)).min();
+        let posted = of
+            .iter()
+            .flat_map(|p| p["listings"].as_array().into_iter().flatten())
+            .filter_map(|l| l["postedAt"].as_str())
+            .max();
+        let (key, opened) = if named {
+            (format!("{id}#{o}"), sold)
+        } else {
+            (id.to_string(), it["opened"].as_u64().unwrap_or(0))
+        };
+        counted(&stock["stock"][&key], opened, limit, posted)
     };
-    let of: Vec<&Value> = it["parts"].as_array().into_iter().flatten().filter(|p| p["option"] == o).collect();
-    let opened = of.iter().filter_map(|p| p["opened"].as_u64()).sum();
-    let limit = of.iter().filter_map(|p| p["limit"]["left"].as_u64()).min();
-    let posted = of
-        .iter()
-        .flat_map(|p| p["listings"].as_array().into_iter().flatten())
-        .filter_map(|l| l["postedAt"].as_str())
-        .max();
-    set(&format!("{id}#{o}"), opened, limit, posted)
+    match option {
+        Some(o) => one(o),
+        None => {
+            let sold: std::collections::BTreeSet<&str> = parts.iter().filter(|p| p["soldOut"] != true).filter_map(|p| p["option"].as_str()).collect();
+            sold.into_iter().map(one).sum()
+        }
+    }
 }
 
-/// Whether nothing of a catalog item is left: taken down sold out, or no pieces by the seller's
-/// number or by the order limit, for every variant (spec §5.8).
+/// Whether nothing of a catalog item can be bought: taken down sold out, or no pieces left of any
+/// variant (spec §5.8).
 pub fn sold_out(it: &Value, stock: &Value) -> bool {
-    if it["soldOut"] == true {
-        return true;
-    }
-    let parts = it["parts"].as_array().map(Vec::as_slice).unwrap_or(&[]);
-    if parts.is_empty() || it["options"].as_array().is_some_and(Vec::is_empty) {
-        return left_of(it, None, stock) == Some(0);
-    }
-    let options: std::collections::BTreeSet<&str> = parts.iter().filter_map(|p| p["option"].as_str()).collect();
-    options.iter().all(|o| left_of(it, Some(o), stock) == Some(0))
+    it["soldOut"] == true || left_of(it, None, stock) == Some(0)
 }
 
 async fn set(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): JsonBody<SetReq>) -> ApiResult<Json<Value>> {
@@ -167,11 +182,23 @@ async fn set(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): Jso
 mod tests {
     use super::*;
 
+    /// Freight tiers of one thing share its pieces: a limit on each tier is a limit on them together.
+    #[test]
+    fn freight_tiers_share_the_pieces() {
+        let tier = |id: &str, opened: u64| json!({"id": id, "option": "0", "opened": opened, "soldOut": false, "limit": {"max": 5, "opened": opened, "left": 5 - opened}, "listings": [{"postedAt": "2026-01-02T00:00:00Z"}]});
+        let of =
+            |a: u64, b: u64| json!({"id": "a", "opened": a + b, "soldOut": false, "options": [], "limit": null, "parts": [tier("0-1", a), tier("0-2", b)]});
+        assert_eq!(left_of(&of(2, 1), None, &json!({})), Some(2), "a count is kept, over both");
+        assert!(!sold_out(&of(2, 1), &json!({})) && sold_out(&of(3, 2), &json!({})));
+        let set = json!({"stock": {"a": {"left": 4, "opened": 3, "at": "2026-01-03T00:00:00Z"}}});
+        assert_eq!(left_of(&of(3, 2), None, &set), Some(2), "restocked by hand since");
+    }
+
     #[test]
     fn sold_out_by_variant() {
         let part =
             |o: &str, opened: u64, left: Value| json!({"option": o, "opened": opened, "limit": left, "listings": [{"postedAt": "2026-01-02T00:00:00Z"}]});
-        let it = json!({"id": "a", "soldOut": false, "options": [{"name": "色"}], "parts": [part("1", 2, json!({"left": 0})), part("2", 1, Value::Null), part("2", 3, Value::Null)]});
+        let it = json!({"id": "a", "soldOut": false, "options": [{"name": "色"}], "parts": [part("1", 2, json!({"max": 2, "opened": 2, "left": 0})), part("2", 1, Value::Null), part("2", 3, Value::Null)]});
         assert!(!sold_out(&it, &json!({})), "the second variant has no limit");
         let set = |at: &str| json!({"stock": {"a#2": {"left": 3, "opened": 1, "at": at}}});
         assert!(sold_out(&it, &set("2026-01-03T00:00:00Z")), "three opened since the seller said three");

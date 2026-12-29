@@ -255,7 +255,7 @@ fn own_tools() -> Value {
         },
         {
             "name": "get_item",
-            "description": "One catalog item with its shop: phases, prices, listings on each chain with their Eravon payment links, delivery text, refund tiers, buyer reviews. `left` is how many pieces are left now, of the item or of each variant (null: no count is kept); buy nothing whose `soldOut` is true.",
+            "description": "One catalog item with its shop: phases, prices, listings on each chain with their Eravon payment links, delivery text, refund tiers, buyer reviews. Each picture has its url: look at them, or show them, before buying. `left` is how many pieces are left now, of the item and of each variant (null: no count is kept). What is out of stock has `soldOut` true and no payment link.",
             "inputSchema": {"type": "object", "additionalProperties": false, "required": ["id"], "properties": {
                 "id": {"type": "string", "description": "The item id, e.g. e204ed08-k3f9x2ab."}
             }}
@@ -466,7 +466,7 @@ fn own_tools() -> Value {
         },
         {
             "name": "report_progress",
-            "description": "Needs --token-file. For buying agents: report one step of an order; the buyer is reminded the first time. Steps by what the order covers: inside China ordered, shipped, received; one price abroad ordered, stored, checked, sent, customs, received; goods order ordered, stored, checked; freight order sent, customs, received (they show on every goods order in the parcel). A parcel that was sent and will not arrive: lost, in the place of received; then refund the orders in it in Eravon. Reporting a step again corrects it. It moves no money: delivery is still submitted in Eravon.",
+            "description": "Needs --token-file. For shops that send goods and for buying agents: report one step of an order. The buyer's order page on this site shows it with the tracking number, and the buyer is reminded the first time; a message in Eravon does neither. The days a buyer has to return goods run from received. Steps by what the order covers: a shop's own goods shipped, received; bought for the buyer inside China ordered, shipped, received; one price abroad ordered, stored, checked, sent, customs, received; goods order ordered, stored, checked; freight order sent, customs, received (they show on every goods order in the parcel). A parcel that was sent and will not arrive: lost, in the place of received; then refund the orders in it in Eravon. Reporting a step again corrects it. It moves no money: delivery is still submitted in Eravon.",
             "inputSchema": {"type": "object", "additionalProperties": false, "required": ["chain", "order", "step"], "properties": {
                 "chain": {"type": "integer"}, "order": {"type": "string", "description": "The order's address."},
                 "step": {"type": "string", "enum": ["ordered", "shipped", "stored", "checked", "sent", "customs", "received", "lost"]},
@@ -479,7 +479,7 @@ fn own_tools() -> Value {
         },
         {
             "name": "goods_return",
-            "description": "Needs --token-file. One step of goods going back, or of a partial refund with nothing sent back, for either side of an order (list_buying shows the return of each order, whose turn it is and until when). The buyer asks (ask: chain, order, reason; with bps for a partial refund), sends (sent: the tracking number) or withdraws before sending (cancel). The seller says the return address was given in the case messages (given), that the goods arrived (got), names the share of the price to refund (offer, with bps), turns the return down with a note (decline), which the terms may not allow, or says what is wrong with what came back (object). agree, with that bps, comes from the side whose answer the share awaits; the seller then sends that settlement in Eravon and the buyer accepts it there. It moves no money: the seller refunds in Eravon.",
+            "description": "Needs --token-file. One step of goods going back, or of a partial refund with nothing sent back, for either side of an order (list_buying shows the return of each order, whose turn it is and until when). The buyer asks (ask: chain, order, reason; with bps for a partial refund), sends (sent: the tracking number) or withdraws before sending (cancel). The seller says the return address was given in the case messages (given), that the goods arrived (got), names the share of the price to refund (offer, with bps; also when what came back is not in order and a smaller refund is fair), turns the return down with a note (decline), which the terms may not allow, or says what is wrong with what came back and agrees to no refund (object). decline and object end this request on the site: no share can be offered after them, the two talk in the case messages, or the buyer opens a dispute and the judge rules. agree, with that bps, comes from the side whose answer the share awaits; the seller then sends that settlement in Eravon and the buyer accepts it there. It moves no money: the seller refunds in Eravon.",
             "inputSchema": {"type": "object", "additionalProperties": false, "required": ["do"], "properties": {
                 "do": {"type": "string", "enum": ["ask", "sent", "agree", "cancel", "given", "got", "offer", "object", "decline"]},
                 "chain": {"type": "integer", "description": "With ask."}, "order": {"type": "string", "description": "With ask: the order's address."},
@@ -706,29 +706,55 @@ async fn stock_of(site: &Site) -> Value {
     site.json("/data/stock.json").await.unwrap_or_default()
 }
 
-/// Write into a catalog item what its page shows: the pieces left (`left`, null when no count
-/// is kept) of the item or of each variant, and whether it is out of stock now.
+/// Write into a catalog item what its page shows, and let nothing else in it speak of stock: the
+/// pieces left now (`left`, null when no count is kept) and whether it is out of stock, for the
+/// item and each variant. The order limits the listings were published with go, and so does the
+/// payment link of whatever is out of stock: the page gives none either.
 fn counted(it: &mut Value, stock: &Value) {
-    let single = it["options"].as_array().is_none_or(Vec::is_empty);
+    let out = crate::stock::sold_out(it, stock);
+    let left = crate::stock::left_of(it, None, stock);
     let of: Vec<Option<u64>> = it["parts"]
         .as_array()
         .into_iter()
         .flatten()
-        .map(|p| crate::stock::left_of(it, p["option"].as_str().filter(|_| !single), stock))
+        .map(|p| crate::stock::left_of(it, p["option"].as_str(), stock))
         .collect();
-    let (left, out) = (crate::stock::left_of(it, None, stock), crate::stock::sold_out(it, stock));
-    if let Some(ps) = it["parts"].as_array_mut() {
-        for (p, n) in ps.iter_mut().zip(of) {
-            p["left"] = json!(n);
-            if n == Some(0) {
-                p["soldOut"] = json!(true);
-            }
+    let mut gone: std::collections::HashSet<String> = std::collections::HashSet::new();
+    let hashes = |l: &Value| -> Vec<String> {
+        l.as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|x| x["termsHash"].as_str().map(str::to_string))
+            .collect()
+    };
+    for (p, n) in it["parts"].as_array_mut().into_iter().flatten().zip(of) {
+        let none = out || p["soldOut"] == true || n == Some(0);
+        p["left"] = json!(if none { Some(0) } else { n });
+        p["soldOut"] = json!(none);
+        if let Some(m) = p.as_object_mut() {
+            m.remove("limit");
+        }
+        if none {
+            gone.extend(hashes(&p["listings"]));
         }
     }
-    if single {
-        it["left"] = json!(left);
+    let lists = |v: &mut Value, gone: &std::collections::HashSet<String>| {
+        for l in v["listings"].as_array_mut().into_iter().flatten() {
+            if out || l["termsHash"].as_str().is_some_and(|h| gone.contains(h)) {
+                l["payLink"] = Value::Null;
+            }
+        }
+    };
+    for k in ["parts", "phases"] {
+        for x in it[k].as_array_mut().into_iter().flatten() {
+            lists(x, &gone);
+        }
     }
+    it["left"] = json!(if out { Some(0) } else { left });
     it["soldOut"] = json!(out);
+    if let Some(m) = it.as_object_mut() {
+        m.remove("limit");
+    }
 }
 
 async fn get_item(site: &Site, args: &Map<String, Value>) -> Result<Value, Fault> {
@@ -738,6 +764,9 @@ async fn get_item(site: &Site, args: &Map<String, Value>) -> Result<Value, Fault
     let mut v = v?;
     let mut it = v["item"].take();
     counted(&mut it, &stock);
+    for im in it["images"].as_array_mut().into_iter().flatten() {
+        im["url"] = json!(im["sha256"].as_str().map(|s| format!("{}/img/{s}.jpg", site.base)));
+    }
     Ok(json!({"site": site.base, "item": it, "seller": v["seller"], "next": crate::buying::NEXT}))
 }
 
