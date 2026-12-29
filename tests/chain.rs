@@ -1036,7 +1036,7 @@ async fn catalog_from_the_chain() {
     let pr: Value = serde_json::from_slice(&std::fs::read(srv.data().join("public/profiles.json")).unwrap()).unwrap();
     assert_eq!(
         pr["accounts"][&shop],
-        json!({"nickname": "耳机铺", "bio": "", "city": "上海", "avatar": null, "sellers": [seller],
+        json!({"nickname": "耳机铺", "bio": "", "city": "上海", "avatar": null, "sellers": [seller], "lineage": [],
                "returns": {"give": 0, "send": 0, "check": 0, "days": 0, "freight": "buyer", "fault": "seller", "keep": null, "platform": false, "full": false, "words": ""}})
     );
     // Deposits: min(balance, allowance to the logic).
@@ -2040,6 +2040,13 @@ async fn sample_mode() {
             "declare_agent",
             "withdraw_agent",
             "set_stock",
+            "my_saved",
+            "save_item",
+            "follow_shop",
+            "my_notices",
+            "set_notices",
+            "notice_address",
+            "notice_channel",
             "write_review",
             "buying_guide",
             "selling_guide",
@@ -2670,7 +2677,7 @@ async fn reviews_referrals_and_mcp() {
         .unwrap();
     assert_eq!(bare.status(), 401, "nobody signed in");
     assert_eq!(right(&reader).await.1["can"], false);
-    let proved = (200, json!({"account": reader_address, "address": eravon}));
+    let proved = (200, json!({"account": reader_address, "address": eravon, "replaced": null}));
     assert_eq!(answer(&l["n"], sig.clone()).await, proved);
     assert_eq!(answer(&l["n"], sig).await, proved, "the page loaded again");
     assert_eq!(right(&reader).await.1["can"], true);
@@ -7896,4 +7903,231 @@ async fn connecting_holds_its_doors() {
         .unwrap();
     assert_eq!(srv.get_as("/api/me", &ai.access).await.0, 401);
     assert_eq!(renew(ai.renew.clone()).await.0, 400);
+}
+
+/// A shop whose key was changed in Eravon goes on under the new key once that key has signed:
+/// the old one signs nobody in and adds nothing, and stays in the shop's record.
+#[tokio::test]
+async fn a_changed_key_hands_the_shop_over() {
+    let (a, a_url) = start_mock(ALPHA, true).await;
+    let (b, b_url) = start_mock(BETA, true).await;
+    let srv = start(&a_url, &b_url).await;
+    let (old, token) = srv.sign_in(7).await;
+    let (_, elsewhere) = srv.sign_in(7).await;
+    let next_key = SigningKey::from_slice(&[8; 32]).unwrap();
+    let next = address_of(&next_key);
+    let pic = srv.upload(&token, 5).await["sha256"].as_str().unwrap().to_string();
+    let sell = |key: &str, item: &str| {
+        let block = format!("item {item}\ncategory home/tableware\naccount {old}");
+        spec(ALPHA, key, &goods("茶杯", "白瓷。", &block, &[(&pic, "杯.jpg")]))
+    };
+    let mut first = sell(&old, "cup00001");
+    first.expiry = 1_900_000_000;
+    let first = post_listing(&a, &first, 101);
+    set_latest(&a, 104);
+    srv.indexed(104, 100).await;
+    let pass = |id: String| {
+        let srv = &srv;
+        async move {
+            let key = srv.pending_key(&id).await;
+            assert!(srv.cli(&["review", "pass", &key]).0);
+        }
+    };
+    pass(id_of(&old, "cup00001")).await;
+    poll("the shop in the catalog", || async {
+        srv.catalog()["sellers"].as_array().filter(|l| l.len() == 1).cloned()
+    })
+    .await;
+    let order = order_at("d1");
+    open_order(&a, &order, &old, &first.terms_hash, 25_000_000, 105, true);
+    set_latest(&a, 108);
+    srv.indexed(108, 100).await;
+
+    let says = |m: &Mock, of: &str, to: &str| {
+        let data = format!("{}{}", &topic("current(address)")[..10], pad(of));
+        m.lock()
+            .unwrap()
+            .calls
+            .insert((akhuzan_market::keys::BOOK.into(), data), format!("0x{}", pad(to)));
+    };
+    let replace = |t: &str| {
+        let (srv, path, t) = (&srv, format!("/api/me/sellers/{old}/replace"), t.to_string());
+        async move { srv.post_json(&path, &t, json!({"lang": "en"})).await }
+    };
+    // The chains cannot be read; then neither shows a change; then only one of them does.
+    let (st, v) = replace(&token).await;
+    assert!(st >= 500 && v.to_string().contains("could not be read"), "{st} {v}");
+    says(&a, &old, &old);
+    says(&b, &old, &old);
+    let (st, v) = replace(&token).await;
+    assert!(st == 403 && v.to_string().contains("change it in Eravon first"), "{v}");
+    says(&b, &old, &next);
+    let (st, v) = replace(&token).await;
+    assert!(st == 403 && v.to_string().contains("still sells on alpha"), "{v}");
+    let v = srv.get_as("/api/me/keys", &token).await.1;
+    assert_eq!(v["keys"], json!([{"address": old, "changedTo": next, "waiting": [ALPHA], "unclear": false}]));
+    says(&a, &old, &next);
+    let (_, stranger) = srv.sign_in(9).await;
+    assert_eq!(replace(&stranger).await.0, 404, "not a shop of that account");
+
+    let (st, v) = replace(&token).await;
+    assert_eq!((st, v["address"].as_str()), (200, Some(next.as_str())), "{v}");
+    let l = read_proof_link(v["link"].as_str().unwrap());
+    let text = format!(
+        "eravon.address/1\nsite:127.0.0.1\naccount:{}\naddress:{}\nnonce:{}\nexpires:{}\nback:{}",
+        l["u"],
+        l["a"],
+        l["n"],
+        l["x"],
+        hex(&Sha256::digest(&l["back"]))
+    );
+    let answer = |k: &SigningKey| srv_answer(&srv, &token, &l["n"], personal_sign(k, &text));
+    let (st, _) = answer(&SigningKey::from_slice(&[7; 32]).unwrap()).await;
+    assert_eq!(st, 403, "the old key cannot sign for the new one");
+    assert_eq!(srv.get_as("/api/me", &token).await.1["sellers"], json!([old]), "nothing changed yet");
+    let (st, v) = answer(&next_key).await;
+    assert_eq!((st, v["replaced"].as_str()), (200, Some(old.as_str())), "{v}");
+    assert_eq!(answer(&next_key).await.0, 200, "the page can be loaded again");
+
+    let me = srv.get_as("/api/me", &token).await.1;
+    assert_eq!((&me["sellers"], &me["proven"]), (&json!([next]), &json!([next])), "{me}");
+    assert_eq!(srv.get_as("/api/me", &elsewhere).await.0, 401, "a session of the old key has ended");
+    assert_eq!(srv.sign_in(8).await.0, next);
+    let (_, by_next) = srv.sign_in(8).await;
+    assert_eq!(srv.get_as("/api/me", &by_next).await.1["address"], old.as_str(), "the same account");
+    // The old key opens nothing and cannot come back.
+    let ch = srv.post_json("/api/auth/challenge", "", json!({"address": old})).await.1;
+    let sig = personal_sign(&SigningKey::from_slice(&[7; 32]).unwrap(), ch["message"].as_str().unwrap());
+    let (st, v) = srv
+        .post_json("/api/auth/login", "", json!({"address": old, "nonce": ch["nonce"], "signature": sig}))
+        .await;
+    assert!(st == 403 && v["error"]["code"] == "E_REPLACED" && v.to_string().contains(&next), "{v}");
+    let r = srv
+        .http
+        .put(format!("{}/api/me/sellers/{old}", srv.base))
+        .bearer_auth(&token)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(r.status(), 403);
+    assert_eq!(replace(&token).await.0, 403);
+
+    // Eravon takes the old listings down as it changes the key. The open order is still the shop's
+    // to deliver, and the record goes on under the new key.
+    revoke(&a, &old, &first.terms_hash, 109);
+    let left = srv.get_as("/api/me/former", &token).await.1;
+    assert_eq!(left["former"][0]["address"], old.as_str(), "{left}");
+    post_listing(&a, &sell(&next, "cup00002"), 109);
+    set_latest(&a, 112);
+    srv.indexed(112, 100).await;
+    pass(id_of(&next, "cup00002")).await;
+    let p = poll("the change in the shop's profile", || async {
+        let p: Value = serde_json::from_slice(&std::fs::read(srv.data().join("public/profiles.json")).ok()?).ok()?;
+        Some(p["accounts"][&old].clone()).filter(|p| p["sellers"] == json!([next]))
+    })
+    .await;
+    assert_eq!((&p["lineage"][0]["from"], &p["lineage"][0]["to"]), (&json!(old), &json!(next)), "{p}");
+    assert_eq!(
+        srv.get_as("/api/me", &token).await.1["sellers"],
+        json!([next]),
+        "the old key is not linked again by its postings"
+    );
+    let mut ai = Ai::register(&srv, "http://localhost/callback").await;
+    ai.connect(&srv, &token, true).await;
+    let v = ai.call("get_shop", json!({"seller": old})).await;
+    assert_eq!(
+        (&v["shop"]["address"], &v["profile"]["changedAddresses"][0]["from"]),
+        (&json!(next), &json!(old)),
+        "{v}"
+    );
+}
+
+async fn srv_answer(srv: &Srv, token: &str, nonce: &str, signature: String) -> (u16, Value) {
+    srv.post_json("/api/proofs", token, json!({"nonce": nonce, "signature": signature})).await
+}
+
+/// A buyer who only ever speaks to an AI: it saves, follows, sets the reminders up, and the
+/// orders of the address the account signs in with are told without asking.
+#[tokio::test]
+async fn an_ai_keeps_a_buyer_informed() {
+    let (a, a_url) = start_mock(ALPHA, true).await;
+    let (_b, b_url) = start_mock(BETA, true).await;
+    let srv = start(&a_url, &b_url).await;
+    let (seller, shop) = srv.sign_in(51).await;
+    let (buyer, session) = srv.sign_in(52).await;
+    let pic = srv.upload(&shop, 5).await["sha256"].as_str().unwrap().to_string();
+    let block = format!("item cup00001\ncategory home/tableware\naccount {seller}");
+    let l = post_listing(&a, &spec(ALPHA, &seller, &goods("茶杯", "白瓷。", &block, &[(&pic, "杯.jpg")])), 101);
+    set_latest(&a, 104);
+    srv.indexed(104, 100).await;
+    let item = id_of(&seller, "cup00001");
+    let key = srv.pending_key(&item).await;
+    assert!(srv.cli(&["review", "pass", &key]).0);
+    poll("the item", || async { srv.item(&item) }).await;
+
+    let mut ai = Ai::register(&srv, "http://localhost/callback").await;
+    ai.connect(&srv, &session, true).await;
+    ai.call("save_item", json!({"item": item})).await;
+    ai.call("follow_shop", json!({"shop": seller})).await;
+    let v = ai.call("my_saved", json!({})).await;
+    assert_eq!(
+        (&v["items"][0]["title"], &v["items"][0]["soldOut"], &v["shops"][0]["shop"]),
+        (&json!("茶杯"), &json!(false), &json!(seller)),
+        "{v}"
+    );
+    assert_eq!(
+        srv.get_as("/api/me/records", &session).await.1["fav"],
+        json!([item]),
+        "the same list the pages show"
+    );
+    ai.call("save_item", json!({"item": item, "on": false})).await;
+    ai.call("follow_shop", json!({"shop": seller, "on": false})).await;
+    let v = ai.call("my_saved", json!({})).await;
+    assert_eq!((&v["items"], &v["shops"]), (&json!([]), &json!([])), "{v}");
+
+    let v = ai.call("my_notices", json!({})).await;
+    assert!(
+        v["ownAddresses"] == json!([buyer]) && v["kinds"]["orders"] == true && v["next"].is_string(),
+        "{v}"
+    );
+    let v = ai.call("set_notices", json!({"kind": "watch", "on": false})).await;
+    assert!(v["kinds"]["watch"] == false && v["kinds"]["orders"] == true, "{v}");
+    let v = ai.call("set_notices", json!({"kind": "watch", "on": true})).await;
+    assert_eq!(v["kinds"]["watch"], true, "{v}");
+    let v = ai.call("notice_address", json!({"address": BUYER})).await;
+    assert_eq!(v["addedAddresses"], json!([BUYER]), "{v}");
+    let v = ai.call("notice_address", json!({"address": BUYER, "on": false})).await;
+    assert_eq!(v["addedAddresses"], json!([]), "{v}");
+
+    // A connection that only reads is shown the lists and none of the switches.
+    let mut reader = Ai::register(&srv, "http://localhost/callback").await;
+    reader.connect(&srv, &session, false).await;
+    let v = reader.rpc("tools/list", json!({})).await.to_string();
+    assert!(
+        v.contains("my_saved") && v.contains("my_notices") && !v.contains("notice_channel") && !v.contains("save_item\""),
+        "{v}"
+    );
+
+    // With a channel, an order of the sign-in address is told though nobody named the address.
+    let db = || rusqlite::Connection::open(srv.data().join("akhuzan-market.db")).unwrap();
+    db().execute(
+        "INSERT INTO telegram_links (account, chat, lang, created_at) VALUES (?, 951, 'en', 1)",
+        [&buyer],
+    )
+    .unwrap();
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() as i64;
+    let block = ((now - T0) / 12) as u64 + 5;
+    let order = order_at("e1");
+    open_order(&a, &order, &seller, &l.terms_hash, 25_000_000, block, true);
+    bought_by(&a, &buyer);
+    set_latest(&a, block + 3);
+    poll("the reminder", || async {
+        let c = db();
+        c.busy_timeout(Duration::from_secs(10)).unwrap();
+        let n: i64 = c
+            .query_row("SELECT COUNT(*) FROM notes WHERE account = ? AND kind = 'buy-opened'", [&buyer], |r| r.get(0))
+            .unwrap();
+        (n == 1).then_some(())
+    })
+    .await;
 }

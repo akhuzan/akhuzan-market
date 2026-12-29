@@ -274,11 +274,7 @@ async fn report(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): 
                 }
                 // The accounts that asked to hear of this buyer key's orders.
                 None => {
-                    let named: Vec<String> = tx
-                        .prepare("SELECT account FROM account_buyers WHERE buyer = ?")?
-                        .query_map([&n.buyer], |r| r.get(0))?
-                        .collect::<rusqlite::Result<_>>()?;
-                    for who in named {
+                    for (who, _) in crate::accounts::told_of(&tx, &n.buyer, now)? {
                         crate::notify::queue(&tx, &format!("s:{}:{}:{step}:{who}", n.chain, n.address), &who, &kind, "orders.html", now)?;
                     }
                 }

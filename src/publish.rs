@@ -73,9 +73,16 @@ pub fn profiles_json(c: &Connection, catalog: &Value) -> Result<Value> {
     let mut out = Map::new();
     for (a, sellers) in named {
         if let Some(acc) = crate::accounts::load(c, &a)? {
+            // Keys changed before, each with the one that followed it, where the shop sold with them.
+            let sold = |k: &str| {
+                let l = catalog["sellers"].as_array().map(Vec::as_slice).unwrap_or(&[]);
+                l.iter()
+                    .any(|s| s["account"] == a.as_str() && s["keys"].as_array().is_some_and(|l| l.iter().any(|x| x == k)))
+            };
+            let changed: Vec<_> = crate::keys::lineage(c, &a)?.into_iter().filter(|(old, ..)| sold(old)).collect();
             out.insert(
                 a,
-                json!({"nickname": acc.nickname, "bio": acc.bio, "city": acc.city, "avatar": acc.avatar_url(), "sellers": sellers, "returns": crate::shop::returns_json(c, &acc.address)?}),
+                json!({"lineage": crate::keys::lineage_json(&changed), "nickname": acc.nickname, "bio": acc.bio, "city": acc.city, "avatar": acc.avatar_url(), "sellers": sellers, "returns": crate::shop::returns_json(c, &acc.address)?}),
             );
         }
     }

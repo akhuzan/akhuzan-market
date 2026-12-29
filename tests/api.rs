@@ -2014,6 +2014,8 @@ async fn agent_tokens() {
     assert_eq!(srv.get("/api/conversations", t).await.1.as_array().unwrap().len(), 1);
     assert_eq!(srv.get(&format!("/api/conversations/{id}"), t).await.0, 200);
     assert_eq!(srv.get("/api/unread", t).await.0, 200);
+    assert_eq!(srv.get("/api/me/saved", t).await.1, json!({"fav": [], "follow": []}));
+    assert_eq!(srv.get("/api/me/notify", t).await.0, 200);
     // What it may not: anything that changes who the account is or what it holds.
     for (method, path, body) in [
         (reqwest::Method::PUT, "/api/me", Some(json!({"nickname": "x"}))),
@@ -2023,8 +2025,10 @@ async fn agent_tokens() {
         (reqwest::Method::DELETE, "/api/me/avatar", None),
         (reqwest::Method::DELETE, "/api/me/buyer-avatar", None),
         (reqwest::Method::PUT, "/api/me/sellers/0x1111111111111111111111111111111111111111", None),
-        (reqwest::Method::GET, "/api/me/notify", None),
         (reqwest::Method::POST, "/api/me/telegram", Some(json!({}))),
+        (reqwest::Method::DELETE, "/api/me/email", None),
+        (reqwest::Method::POST, "/api/me/notify/test", Some(json!({}))),
+        (reqwest::Method::GET, "/api/me/records", None),
         (reqwest::Method::POST, "/api/auth/logout", None),
         (
             reqwest::Method::POST,

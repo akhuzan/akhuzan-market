@@ -575,7 +575,8 @@ fn sync_items(c: &Connection, s: &Snapshot) -> Result<()> {
         .collect();
     for a in own {
         c.execute(
-            "INSERT OR IGNORE INTO account_sellers (account, seller, created_at) SELECT address, address, ?2 FROM accounts WHERE address = ?1",
+            "INSERT OR IGNORE INTO account_sellers (account, seller, created_at) SELECT address, address, ?2 FROM accounts
+             WHERE address = ?1 AND NOT EXISTS (SELECT 1 FROM key_lineage WHERE old = ?1)",
             params![a, db::now()],
         )?;
     }

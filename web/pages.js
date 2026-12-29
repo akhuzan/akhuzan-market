@@ -605,6 +605,7 @@
             sp.hasAccount ? crow(S.shopAcct, s.account, { copy: s.account }) : null,
             f ? crow(S.vault, f, { copy: f, link: X('address', f) }) : null,
             av != null ? crow(S.fundAvail, `${num(av)} USDC`, { mono: false }) : null),
+          (sp.lineage || []).length ? el('div', { class: 'cgroup', id: 'lineage' }, el('h3', {}, S.kc.log), sp.lineage.map(A.lineageRow)) : null,
           ref ? el('div', { class: 'cgroup' }, el('h3', {}, S.referrer),
             crow(L(ref, 'name'), ref.address, { copy: ref.address, link: X('address', ref.address) }),
             ref.declarations.filter(d => d.chain === net).map(d => crow(`${d.bps / 100}% · ${d.clientDays >= 36500 ? '∞' : dur(d.clientDays * 86400)}`, d.id, { copy: d.id }))) : null,

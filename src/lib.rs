@@ -31,6 +31,7 @@ pub mod help;
 pub mod images;
 pub mod inbox;
 pub mod index;
+pub mod keys;
 pub mod listing;
 pub mod lookup;
 pub mod mail;

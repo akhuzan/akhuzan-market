@@ -21,7 +21,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use crate::app::App;
-use crate::auth::Auth;
+use crate::auth::{Actor, Auth, Keeper};
 use crate::crypto::{hex_encode, random};
 use crate::db;
 use crate::derive::Snapshot;
@@ -233,14 +233,11 @@ pub fn from_snapshot(app: &App, c: &Connection, snap: &Snapshot, now: i64) -> Re
             }
         }
     }
-    // The buyer's side, for accounts that named the buyer key (spec §5.6): the case opened, the
+    // The buyer's side, for the accounts the buyer key is known to belong to or that named it (spec §5.6): the case opened, the
     // seller delivered, the confirmation window is about to run out, the order closed. Only
     // what happened after the key was named.
     for o in &snap.orders {
-        let named: Vec<(String, i64)> = c
-            .prepare("SELECT account, created_at FROM account_buyers WHERE buyer = ?")?
-            .query_map([&o.buyer], |r| Ok((r.get(0)?, r.get(1)?)))?
-            .collect::<rusqlite::Result<_>>()?;
+        let named = crate::accounts::told_of(c, &o.buyer, now)?;
         if named.is_empty() {
             continue;
         }
@@ -368,11 +365,24 @@ fn of_items(app: &App, c: &Connection, snap: &Snapshot, now: i64) -> Result<usiz
             )?
             .query_map([], |r| r.get(0))?
             .collect::<rusqlite::Result<_>>()?;
+        // A shop that changed its key is followed under any it has had.
+        let keys: std::collections::HashMap<&str, &Value> = snap.catalog["sellers"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|s| Some((s["address"].as_str()?, &s["keys"])))
+            .collect();
         for a in accounts {
             let Ok((fav, follow)) = crate::records::wanted(app, c, &a) else { continue };
             for (kind, id, seller) in &events {
                 let wants = match *kind {
-                    "shop-new" => follow.contains(seller),
+                    "shop-new" => {
+                        follow.contains(seller)
+                            || keys
+                                .get(seller.as_str())
+                                .and_then(|k| k.as_array())
+                                .is_some_and(|l| l.iter().any(|k| follow.iter().any(|f| k == f)))
+                    }
                     _ => fav.contains(id),
                 };
                 if wants && !crate::accounts::bound(c, &a, seller)? {
@@ -559,7 +569,7 @@ pub fn words(kind: &str, lang: &str) -> (&'static str, &'static str) {
 
 // ---------------------------------------------------------------- the account's settings
 
-async fn status(State(app): State<Arc<App>>, auth: Auth) -> ApiResult<Json<Value>> {
+async fn status(State(app): State<Arc<App>>, Actor(auth): Actor) -> ApiResult<Json<Value>> {
     let (account, a) = (auth.address.clone(), app.clone());
     let (devices, phones, linked, email, off) = app
         .store
@@ -591,7 +601,7 @@ struct ChooseReq {
     off: Vec<String>,
 }
 
-async fn choose(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody<ChooseReq>) -> ApiResult<Json<Value>> {
+async fn choose(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): JsonBody<ChooseReq>) -> ApiResult<Json<Value>> {
     if req.off.iter().any(|k| !KINDS.contains(&k.as_str())) {
         return Err(ApiError::form(format!("off lists kinds of {}", KINDS.join(", "))));
     }
@@ -607,7 +617,7 @@ async fn choose(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody
             Ok::<_, ApiError>(())
         })
         .await?;
-    status(State(app), auth).await
+    status(State(app), Actor(auth)).await
 }
 
 pub const LANG_FORM: &str = "lang is zh, en, es, ar, fr or id";
@@ -689,7 +699,7 @@ struct LinkReq {
 }
 
 /// A one-time address at the bot: opening it and pressing Start links the chat.
-async fn link(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody<LinkReq>) -> ApiResult<Json<Value>> {
+async fn link(State(app): State<Arc<App>>, Keeper(auth): Keeper, JsonBody(req): JsonBody<LinkReq>) -> ApiResult<Json<Value>> {
     let Some(t) = app.cfg.notify.telegram.as_ref() else {
         return Err(ApiError::not_found("this site has no Telegram bot"));
     };
@@ -711,7 +721,7 @@ async fn link(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody<L
     ))
 }
 
-async fn unlink(State(app): State<Arc<App>>, auth: Auth) -> ApiResult<Json<Value>> {
+async fn unlink(State(app): State<Arc<App>>, Keeper(auth): Keeper) -> ApiResult<Json<Value>> {
     let account = auth.address.clone();
     app.store
         .write(move |c| {
@@ -724,7 +734,7 @@ async fn unlink(State(app): State<Arc<App>>, auth: Auth) -> ApiResult<Json<Value
 }
 
 /// A reminder to oneself, to see that a channel works. One in thirty seconds.
-async fn test(State(app): State<Arc<App>>, auth: Auth) -> ApiResult<Json<Value>> {
+async fn test(State(app): State<Arc<App>>, Keeper(auth): Keeper) -> ApiResult<Json<Value>> {
     let (account, now) = (auth.address.clone(), db::now());
     let queued = app
         .store

@@ -7,6 +7,7 @@
 // 买家：选规格与收货地，价格、库存与付款链接随之变化；不寄的地方可先询价；浏览器直接读链核对
 // 卖家：改价不重新审核；改说明要；复制一件；续期；按规格改库存
 // 数字商品：交付内容、按小时的期限，付款后引导去消息
+import { createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { start, REPO, SELLER, BUYER } from './buying-env.mjs';
@@ -290,6 +291,20 @@ try {
 
   step('解除绑定之后，名下没了结的单还在店铺订单页');
   await A.api('DELETE', '/me/sellers/' + SELLER); await A.go('/seller-orders.html', `!!document.querySelector('#leftkey')`); await A.has('#leftkey', '已解除绑定'); await A.until('订单还在', `document.querySelectorAll('.sorders .lrow').length > 0`); ok(!(await A.ev(`[...document.querySelectorAll('.bindrow .linkbtn')].length`)), '不再给「解除」'); await A.shot('y1-leftkey'); await A.shot('y1-leftkey', 375, 760); await A.api('PUT', '/me/sellers/' + SELLER);
+
+  step('换钥：在 Eravon 里换过之后，用新地址签一次，店铺由新地址接续，旧地址留在记录里');
+  await A.api('PUT', '/me/sellers/' + SELLER); await A.go('/seller-shop.html', `!!document.querySelector('#mykeys [data-key]')`); await sleep(600); ok(!(await A.ev(`!!document.querySelector('[data-replace]')`)), '没换过钥时不出现「换到新地址」');
+  const nk = await A.ev(`(async () => { const k = await AMKeys.generate(); localStorage.setItem('t.nk', k.priv); return k.address; })()`); chain.succeed(SELLER, nk);
+  await A.go('/seller-shop.html', `!!document.querySelector('[data-replace]')`); await A.has('#mykeys', '已在 Eravon 中换钥'); await A.shot('k1-keys'); await A.shot('k1-keys', 375, 812);
+  await A.click('[data-replace]'); await A.until('签名的窗', `!!document.querySelector('#prove')`); await A.has('.sheet', '换到新的卖家地址'); await A.shot('k2-sheet'); await A.shot('k2-sheet', 375, 812);
+  const pl = new URLSearchParams((await A.ev(`document.querySelector('#prove-go').href`)).split('?')[1]), pb = Buffer.from(pl.get('back'), 'base64url').toString(); ok(pl.get('a') === nk, '请新地址签名');
+  const psaid = `eravon.address/1\nsite:${new URL(SITE).hostname}\naccount:${pl.get('u')}\naddress:${nk}\nnonce:${pl.get('n')}\nexpires:${pl.get('x')}\nback:${createHash('sha256').update(pb).digest('hex')}`;
+  const psig = await A.ev(`AMKeys.signPersonal(localStorage.getItem('t.nk'), ${J(psaid)})`);
+  await A.go(pb.replace(SITE, '') + '&eravon_proof=' + psig, `document.querySelector('#proven h1')?.textContent === '已换到新地址'`); await A.shot('k3-back'); await A.click('#proven .btn.primary');
+  await A.until('更换记录', `!!document.querySelector('#lineage .crow')`); ok(!(await A.text('#mykeys .cbox')).includes(SELLER.slice(-4)), '旧地址不再是卖家地址'); await A.shot('k4-done'); await A.shot('k4-done', 375, 812);
+  await chain.publish(l4[0].doc.drafts[0], { seller: nk }); await pass(`${nk.slice(2, 18)}-${id2.slice(17)}`); await B.until('新地址的店', `fetch('/data/profiles.json', { cache: 'no-store' }).then(r => r.json()).then(p => Object.values(p.accounts).some(a => (a.lineage || []).length))`, 25);
+  await B.go('/shop.html?s=' + nk + '#chain', `!!document.querySelector('#lineage .crow')`); await B.has('#lineage', '地址更换记录'); await B.shot('k5-shop'); await B.shot('k5-shop', 375, 812);
+  await B.go('/ar/shop.html?s=' + nk + '#chain', `!!document.querySelector('#lineage .crow')`); await B.shot('k6-shop-ar');
 
   ok(!A.errs.length && !B.errs.length, '页面没有报错 ' + [...A.errs, ...B.errs].join('\n')); code = 0; console.log('全检通过');
 } catch (e) { console.error(String(e && e.stack || e)); } finally { kill(); env.stop(); process.exit(code); }

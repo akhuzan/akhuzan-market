@@ -131,6 +131,20 @@ pub fn buyers_of(c: &Connection, account: &str) -> rusqlite::Result<Vec<String>>
         .collect()
 }
 
+/// The accounts told of a buyer key's orders, each from when: those that named the key, and
+/// those it is known to belong to. Of the latter only the last day is news: nobody asked.
+pub fn told_of(c: &Connection, buyer: &str, now: i64) -> rusqlite::Result<Vec<(String, i64)>> {
+    c.prepare(
+        "SELECT account, MIN(since) FROM (
+           SELECT account, created_at AS since FROM account_buyers WHERE buyer = ?1
+           UNION ALL SELECT account, MAX(at, ?2) FROM proven_addresses WHERE address = ?1
+           UNION ALL SELECT address, MAX(created_at, ?2) FROM accounts WHERE address = ?1 AND made = 0
+         ) GROUP BY account ORDER BY account",
+    )?
+    .query_map(params![buyer, now - 86_400], |r| Ok((r.get(0)?, r.get(1)?)))?
+    .collect()
+}
+
 pub fn sellers_of(c: &Connection, account: &str) -> rusqlite::Result<Vec<String>> {
     c.prepare("SELECT seller FROM account_sellers WHERE account = ? ORDER BY seller")?
         .query_map([account], |r| r.get(0))?
@@ -280,6 +294,7 @@ async fn add_seller(State(app): State<Arc<App>>, auth: Auth, Path(key): Path<Str
     let address = auth.address.clone();
     app.store
         .write(move |c| {
+            crate::keys::in_use(c, &seller)?;
             let n: i64 = c.query_row("SELECT COUNT(*) FROM account_sellers WHERE account = ?", [&address], |r| r.get(0))?;
             if n >= SELLERS_MAX && !bound(c, &address, &seller)? {
                 return Err(ApiError::form(format!("an account names at most {SELLERS_MAX} seller keys")));
@@ -297,7 +312,7 @@ async fn add_seller(State(app): State<Arc<App>>, auth: Auth, Path(key): Path<Str
 
 /// Name a buyer key to be told of its orders (spec §5.6). No proof is asked: the orders of a
 /// key are public on chain, and naming one tells this account no more than the chain does.
-async fn add_buyer(State(app): State<Arc<App>>, auth: Auth, Path(key): Path<String>) -> ApiResult<Json<Value>> {
+async fn add_buyer(State(app): State<Arc<App>>, Actor(auth): Actor, Path(key): Path<String>) -> ApiResult<Json<Value>> {
     let buyer = eth::parse_address(&key).ok_or_else(|| ApiError::form("the buyer key must be 0x and 40 hexadecimal digits"))?;
     let address = auth.address.clone();
     app.store
@@ -320,7 +335,7 @@ async fn add_buyer(State(app): State<Arc<App>>, auth: Auth, Path(key): Path<Stri
     Ok(Json(account_of(&app, &auth).await?.private_json()))
 }
 
-async fn remove_buyer(State(app): State<Arc<App>>, auth: Auth, Path(key): Path<String>) -> ApiResult<Json<Value>> {
+async fn remove_buyer(State(app): State<Arc<App>>, Actor(auth): Actor, Path(key): Path<String>) -> ApiResult<Json<Value>> {
     let buyer = eth::parse_address(&key).ok_or_else(|| ApiError::form("the buyer key must be 0x and 40 hexadecimal digits"))?;
     let address = auth.address.clone();
     app.store
@@ -337,7 +352,7 @@ async fn remove_seller(State(app): State<Arc<App>>, auth: Auth, Path(key): Path<
     let address = auth.address.clone();
     if seller == address {
         return Err(ApiError::forbidden(
-            "this seller address is the one the account signs in with, so it stays the account's own and cannot be unlinked",
+            "this seller address is the one the account signs in with. To stop using it, change the key in Eravon; the key that takes over then signs for the shop (POST /api/me/sellers/<address>/replace)",
         ));
     }
     app.store
@@ -423,6 +438,7 @@ async fn delete_me(State(app): State<Arc<App>>, auth: Auth) -> ApiResult<Json<Va
             crate::tokens::forget(&tx, &address)?;
             crate::connect::forget(&tx, &address)?;
             crate::proofs::forget(&tx, &address)?;
+            crate::keys::forget(&tx, &address)?;
             crate::records::forget(&tx, &address)?;
             crate::referrers::forget(&tx, &address)?;
             tx.commit()?;

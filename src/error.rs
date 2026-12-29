@@ -57,6 +57,15 @@ impl ApiError {
         )
     }
     /// The user name is somebody else's already.
+    /// A seller key that was changed: only the key that followed it is taken.
+    pub fn replaced(new: &str) -> ApiError {
+        ApiError::new(
+            StatusCode::FORBIDDEN,
+            "E_REPLACED",
+            format!("this address was changed in Eravon and is no longer used here; use the one that followed it, {new}"),
+        )
+    }
+
     pub fn taken() -> ApiError {
         ApiError::new(StatusCode::CONFLICT, "E_TAKEN", "that user name is taken")
     }

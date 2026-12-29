@@ -51,7 +51,10 @@ function chain() {
   const status = keccak('status()').slice(0, 10), seatOf = keccak('seatOf(bytes32,uint64)').slice(0, 10), bal = '0x70a08231', alw = '0xdd62ed3e';
   const push = (address, topics, data) => { const block = latest() + 1, tx = '0x' + pad((++seq).toString(16)); logs.push({ address, topics, data, block, i: logs.filter(l => l.block === block).length, tx }); return tx; };
   const q = n => '0x' + n.toString(16), many = v => v == null ? null : [].concat(v).map(x => x.toLowerCase());
+  /* 继任簿：一把钥现在由哪一把接续；没换过的答它自己 */
+  const BOOK = '0x3db7c505dd25361f1a66f6c5bd96b48df27f668c', heir = keccak('current(address)').slice(0, 10), heirs = new Map();
   const call = (to, data) => {
+    if (to === BOOK && data.startsWith(heir)) { const k = '0x' + data.slice(-40); return '0x' + pad(heirs.get(k) || k); }
     const o = orders.get(to);
     if (ended.has(to) && data.startsWith(status)) return '0x' + [ended.get(to), ...Array(15).fill(0)].map(word).join('');
     if (data.startsWith(bal) && ended.has('0x' + data.slice(-40))) return '0x' + word(0);
@@ -82,20 +85,20 @@ function chain() {
   return {
     T, rpc, latest,
     /* 商品包里的一份草稿 → 条款与上架文档 → 公告板的一条 Posted，与 Eravon 卖家席同形 */
-    publish(p, { days = 90 } = {}) {
+    publish(p, { days = 90, seller = SELLER } = {}) {
       if (p.ladder) p = { ...p, deliveryDays: +p.t1 + (+(p.t1h || 0)) / 24 + (+(p.t1m || 0)) / 1440, confirmDays: +p.t2 + (+(p.t2h || 0)) / 24 + (+(p.t2m || 0)) / 1440, openWindowSeconds: p.openWindow, deliveryNotes: p.deliveryNote, tiers: p.ladder.map(t => ({ pct: +t.pct, when: t.name })), series: p.seriesId ? { id: p.seriesId, stage: +p.stage, stages: +p.stages } : null };
       /* 分期：后一期的开案期限由前一期推出，与 Eravon 同一条算式（行会轨；候选应答 1 天、裁决 7 天） */
       if (p.series) { const k = p.series.id, b = stagesOf.get(k); if (p.series.stage > 1 && b) p.openWindowSeconds = Math.max(p.openWindowSeconds, b.open + 3 * (2 * 86400 + b.t1) + b.t2 + 7 * 86400 + 1); stagesOf.set(k, { open: p.openWindowSeconds, t1: Math.round(p.deliveryDays * 86400), t2: Math.round(p.confirmDays * 86400) }); }
       const goods = [p.name, p.description, p.goodsRefs].filter(Boolean).join('\n\n'), amount = String(Math.round(p.price * 1e6)), now = Math.floor(Date.now() / 1000), nonce = Date.now() * 1000 + (++seq);
       const ladder = p.tiers.map(t => ({ buyerBps: Math.round(t.pct * 100), feeBearer: t.pct === 0 ? 0 : 1, note_md: t.when, sellerBps: 10000 - Math.round(t.pct * 100) }));
       const guilds = [{ amanahHash: sha('amanah'), pointer: `galeed:guild:${CHAIN}:${GUILD}`, quoteHash: sha('quote') }];
-      const order = { amount, buyerMayOpen: false, confirmWindow: Math.round(p.confirmDays * 86400), deliveryWindow: Math.round(p.deliveryDays * 86400), expiry: now + days * 86400, ladder: ladder.map(({ note_md, ...r }) => r), nonce, openWindow: p.openWindowSeconds, sellerFund: SELLER, sellerKey: SELLER, sellerPayout: SELLER };
+      const order = { amount, buyerMayOpen: false, confirmWindow: Math.round(p.confirmDays * 86400), deliveryWindow: Math.round(p.deliveryDays * 86400), expiry: now + days * 86400, ladder: ladder.map(({ note_md, ...r }) => r), nonce, openWindow: p.openWindowSeconds, sellerFund: seller, sellerKey: seller, sellerPayout: seller };
       const { ladder: _, ...plain } = order;
       const terms = { v: 'eravon.terms/1', chainId: CHAIN, logic: LOGIC, token: USDC, ...plain, ...(p.goodsPrivate ? { goodsHash: sha(goods) } : { goods_md: goods }), delivery_md: `${p.deliveryDays < 1 ? Math.round(p.deliveryDays * 24) + ' 小时' : p.deliveryDays + ' 天'}内交付 · 交付后 ${p.confirmDays} 天内确认` + (p.deliveryNotes ? '\n\n' + p.deliveryNotes : ''), ladder, judges: [], guilds, ...(p.series ? { series: p.series } : {}) };
       const md = '```eravon.terms/1\n' + canon(terms) + '\n```\n', hash = sha(md);
       const doc = Buffer.from(canon({ v: 'eravon.listing/1', chainId: CHAIN, token: USDC, logic: LOGIC, proxyCodeHash: PCH, terms: { hash, inline_md: md }, order, judges: [], guilds: guilds.map(g => ({ ...g, seq: 1, panelHash: sha('panel'), sig: '0x' })) }));
       const body = Buffer.alloc(Math.ceil(doc.length / 32) * 32); doc.copy(body);
-      push(BOARD, [T.posted, '0x' + pad(SELLER), hash, sha(doc)], '0x' + word(32) + word(doc.length) + body.toString('hex'));
+      push(BOARD, [T.posted, '0x' + pad(seller), hash, sha(doc)], '0x' + word(32) + word(doc.length) + body.toString('hex'));
       return { termsHash: hash, amount, goodsSha: sha(goods), terms };
     },
     /* 某个地址上有多少 USDC（最小单位）；卖家授权给合约的押金 */
@@ -116,6 +119,8 @@ function chain() {
       push(a, [T.opened, id, '0x' + pad(SELLER), '0x' + pad(BUYER)], '0x' + pad('0') + word(amount) + termsHash.slice(2));
       return a;
     },
+    /* 在 Eravon 里换了钥 */
+    succeed(old, next) { heirs.set(old.toLowerCase(), next.toLowerCase()); },
     revoke(termsHash) { gone.add(termsHash); push(LOGIC, [T.revoked, '0x' + pad(SELLER), termsHash], '0x'); },
     /* 卖家提交交付 */
     deliver(a) { const o = orders.get(a); if (o) o.claimed = Math.floor(Date.now() / 1000); push(a, [T.claimed], '0x' + randomBytes(32).toString('hex')); },

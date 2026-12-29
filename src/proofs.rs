@@ -157,6 +157,7 @@ pub fn holds(c: &Connection, account: &str, address: &str) -> rusqlite::Result<b
 
 /// Whether the account may take the address: it is no account of its own, and there is room.
 fn admits(c: &Connection, account: &str, address: &str) -> ApiResult<()> {
+    crate::keys::in_use(c, address)?;
     if address != account && is_account(c, address)? || password_of(c, address)?.is_some() {
         return Err(ApiError::is_account());
     }
@@ -184,7 +185,7 @@ fn take(c: &Connection, account: &str, address: &str, at: i64) -> ApiResult<()> 
 
 /// Write down a request to be answered. The oldest open ones give way, so that a page opened
 /// again never runs out.
-async fn request(app: &App, account: String, address: String, nonce: String, expires: i64, back: String) -> ApiResult<()> {
+async fn request(app: &App, account: String, address: String, nonce: String, expires: i64, back: String, replaces: Option<String>) -> ApiResult<()> {
     app.store
         .write(move |c| {
             let tx = c.transaction()?;
@@ -195,8 +196,8 @@ async fn request(app: &App, account: String, address: String, nonce: String, exp
                 params![account, OPEN_MAX - 1],
             )?;
             tx.execute(
-                "INSERT INTO proof_requests (nonce, account, address, expires_at, back, done) VALUES (?,?,?,?,?,0)",
-                params![nonce, account, address, expires, back],
+                "INSERT INTO proof_requests (nonce, account, address, expires_at, back, done, replaces) VALUES (?,?,?,?,?,0,?)",
+                params![nonce, account, address, expires, back, replaces],
             )?;
             tx.commit()?;
             Ok::<_, ApiError>(())
@@ -220,18 +221,22 @@ struct LinkReq {
 }
 
 async fn link(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody<LinkReq>) -> ApiResult<Json<Value>> {
-    open(&app)?;
     let address = eth::parse_address(&req.address).ok_or_else(|| ApiError::form("address must be 0x and 40 hexadecimal digits"))?;
-    let lang = crate::consts::lang_of(&req.lang).ok_or_else(|| ApiError::form(crate::notify::LANG_FORM))?;
+    ask(&app, &auth.address, &address, &req.lang, None, db::now()).await.map(Json)
+}
+
+/// A link for Eravon to sign with the key of `address`. With `replaces`, the answer also hands
+/// the shop over from that older key (`keys`).
+pub async fn ask(app: &App, account: &str, address: &str, lang: &str, replaces: Option<String>, now: i64) -> ApiResult<Value> {
+    open(app)?;
+    let lang = crate::consts::lang_of(lang).ok_or_else(|| ApiError::form(crate::notify::LANG_FORM))?;
     let page = crate::consts::page_in(lang, "proven.html");
     let nonce = hex_encode(&random::<16>()?);
-    let expires = db::now() + PROOF_TTL;
+    let expires = now + PROOF_TTL;
     // The account is there for the page to say whom to sign in as; nothing here reads it back.
-    let back = format!("{}{page}?n={nonce}&u={}", app.cfg.site_origin, auth.address);
-    request(&app, auth.address.clone(), address.clone(), nonce.clone(), expires, back.clone()).await?;
-    Ok(Json(
-        json!({"link": proof_link(&back, &auth.address, &address, &nonce, expires), "nonce": nonce, "address": address, "expiresAt": iso(expires)}),
-    ))
+    let back = format!("{}{page}?n={nonce}&u={account}", app.cfg.site_origin);
+    request(app, account.into(), address.into(), nonce.clone(), expires, back.clone(), replaces).await?;
+    Ok(json!({"link": proof_link(&back, account, address, &nonce, expires), "nonce": nonce, "address": address, "expiresAt": iso(expires)}))
 }
 
 #[derive(Deserialize)]
@@ -246,7 +251,7 @@ async fn wallet(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody
     let nonce = hex_encode(&random::<16>()?);
     let expires = db::now() + PROOF_TTL;
     let message = wallet_text(app.cfg.domain(), &app.cfg.site_origin, &auth.address, &address, &nonce, expires);
-    request(&app, auth.address, address.clone(), nonce.clone(), expires, WALLET.into()).await?;
+    request(&app, auth.address, address.clone(), nonce.clone(), expires, WALLET.into(), None).await?;
     Ok(Json(json!({"message": message, "nonce": nonce, "address": address, "expiresAt": iso(expires)})))
 }
 
@@ -282,20 +287,21 @@ struct AnswerReq {
 async fn answer(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody<AnswerReq>) -> ApiResult<Json<Value>> {
     let sig = eth::parse_signature(req.signature.trim()).map_err(|_| ApiError::form("signature must be 65 bytes of hex with v 0, 1, 27 or 28 and low s"))?;
     let nonce = req.nonce.clone();
-    let row: Option<(String, String, i64, bool, String)> = app
+    type Row = (String, String, i64, bool, String, Option<String>);
+    let row: Option<Row> = app
         .store
         .read(move |c| {
             Ok::<_, ApiError>(
                 c.query_row(
-                    "SELECT account, address, expires_at, done, back FROM proof_requests WHERE nonce = ?",
+                    "SELECT account, address, expires_at, done, back, replaces FROM proof_requests WHERE nonce = ?",
                     [nonce],
-                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)),
                 )
                 .optional()?,
             )
         })
         .await?;
-    let Some((account, address, expires, done, back)) = row else {
+    let Some((account, address, expires, done, back, replaces)) = row else {
         return Err(ApiError::not_found("this link is unknown or has expired; ask for a new one"));
     };
     if account != auth.address {
@@ -316,21 +322,29 @@ async fn answer(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody
         if expires <= now {
             return Err(ApiError::not_found("this link is unknown or has expired; ask for a new one"));
         }
-        let (n, acc, addr) = (req.nonce.clone(), account.clone(), address.clone());
+        let (n, acc, addr, old) = (req.nonce.clone(), account.clone(), address.clone(), replaces.clone());
         app.store
             .write(move |c| {
                 let tx = c.transaction()?;
                 // Spent once; the account may have been deleted since.
                 if tx.execute("UPDATE proof_requests SET done = 1 WHERE nonce = ? AND done = 0", [&n])? == 1 {
                     take(&tx, &acc, &addr, now)?;
+                    if let Some(old) = &old {
+                        crate::keys::hand_over(&tx, &acc, old, &addr, now)?;
+                        // Any other session may have been opened with the old key.
+                        tx.execute("DELETE FROM sessions WHERE address = ? AND token_hash != ?", params![acc, &auth.token_hash[..]])?;
+                    }
                 }
                 tx.commit()?;
                 Ok::<_, ApiError>(())
             })
             .await?;
         tracing::info!("an address was proven");
+        if replaces.is_some() {
+            app.market.changed();
+        }
     }
-    Ok(Json(json!({"account": account, "address": address})))
+    Ok(Json(json!({"account": account, "address": address, "replaced": replaces})))
 }
 
 /// Take an address off the account: it no longer opens it, and the account's other sessions

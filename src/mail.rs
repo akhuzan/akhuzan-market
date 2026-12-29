@@ -22,7 +22,7 @@ use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWrite
 use tokio_rustls::rustls;
 
 use crate::app::App;
-use crate::auth::Auth;
+use crate::auth::Keeper;
 use crate::crypto::{derive, hex_encode, random, sha256};
 use crate::db;
 use crate::error::{ApiError, ApiResult, JsonBody};
@@ -224,7 +224,7 @@ struct AskReq {
 
 /// Send a code to the address. The answer comes once the mail service has taken the letter,
 /// so an address it refuses is said here and not waited for.
-async fn ask(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody<AskReq>) -> ApiResult<Json<Value>> {
+async fn ask(State(app): State<Arc<App>>, Keeper(auth): Keeper, JsonBody(req): JsonBody<AskReq>) -> ApiResult<Json<Value>> {
     let Some(m) = app.cfg.mail.clone() else {
         return Err(ApiError::not_found("this site sends no mail"));
     };
@@ -281,7 +281,7 @@ struct ConfirmReq {
     code: String,
 }
 
-async fn confirm(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody<ConfirmReq>) -> ApiResult<Json<Value>> {
+async fn confirm(State(app): State<Arc<App>>, Keeper(auth): Keeper, JsonBody(req): JsonBody<ConfirmReq>) -> ApiResult<Json<Value>> {
     let (account, now, a) = (auth.address.clone(), db::now(), app.clone());
     let hash = code_hash(&app, &account, req.code.trim());
     let shown = app
@@ -317,7 +317,7 @@ async fn confirm(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBod
     Ok(Json(json!({"address": shown})))
 }
 
-async fn remove(State(app): State<Arc<App>>, auth: Auth) -> ApiResult<Json<Value>> {
+async fn remove(State(app): State<Arc<App>>, Keeper(auth): Keeper) -> ApiResult<Json<Value>> {
     let account = auth.address.clone();
     app.store.write(move |c| Ok::<_, ApiError>(forget(c, &account)?)).await?;
     Ok(Json(json!({"address": null})))

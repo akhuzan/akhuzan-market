@@ -14,7 +14,7 @@ use serde_json::{json, Value};
 use std::sync::Arc;
 
 use crate::app::App;
-use crate::auth::Auth;
+use crate::auth::{Actor, Auth};
 use crate::error::{ApiError, ApiResult, JsonBody};
 use crate::eth;
 use crate::rank::Event;
@@ -92,6 +92,7 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/me/records/event", post(event))
         .route("/me/records/merge", post(merge))
         .route("/me/records/hist", delete(clear_hist))
+        .route("/me/saved", get(saved))
         .route("/me/rules", put(set_rules).delete(clear_rules))
         .route("/me/fav/{id}", put(add_fav).delete(remove_fav))
         .route("/me/follow/{address}", put(add_follow).delete(remove_follow))
@@ -285,7 +286,14 @@ async fn event(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody<
     Ok(Json(json!({ "seen": r.seen })))
 }
 
-async fn add_fav(State(app): State<Arc<App>>, auth: Auth, Path(id): Path<String>) -> ApiResult<Json<Value>> {
+/// What the account saved and the shops it follows, and nothing of what it looked at: for its AI.
+async fn saved(State(app): State<Arc<App>>, Actor(auth): Actor) -> ApiResult<Json<Value>> {
+    let a = app.clone();
+    let (fav, follow) = app.store.read(move |c| wanted(&a, c, &auth.address)).await?;
+    Ok(Json(json!({"fav": fav, "follow": follow})))
+}
+
+async fn add_fav(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): Path<String>) -> ApiResult<Json<Value>> {
     let index = crate::ranking::index(&app);
     let item = index.item(&id).ok_or_else(|| ApiError::not_found("no such item in the catalog"))?.clone();
     let r = update(&app, &auth.address, move |r| {
@@ -302,7 +310,7 @@ async fn add_fav(State(app): State<Arc<App>>, auth: Auth, Path(id): Path<String>
     Ok(Json(json!({ "fav": r.fav })))
 }
 
-async fn remove_fav(State(app): State<Arc<App>>, auth: Auth, Path(id): Path<String>) -> ApiResult<Json<Value>> {
+async fn remove_fav(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): Path<String>) -> ApiResult<Json<Value>> {
     let r = update(&app, &auth.address, move |r| {
         r.fav.retain(|x| *x != id);
         Ok(())
@@ -311,7 +319,7 @@ async fn remove_fav(State(app): State<Arc<App>>, auth: Auth, Path(id): Path<Stri
     Ok(Json(json!({ "fav": r.fav })))
 }
 
-async fn add_follow(State(app): State<Arc<App>>, auth: Auth, Path(address): Path<String>) -> ApiResult<Json<Value>> {
+async fn add_follow(State(app): State<Arc<App>>, Actor(auth): Actor, Path(address): Path<String>) -> ApiResult<Json<Value>> {
     let a = eth::parse_address(&address).ok_or_else(|| ApiError::form("the address must be 0x and 40 hexadecimal digits"))?;
     let r = update(&app, &auth.address, move |r| {
         if !r.follow.contains(&a) {
@@ -326,7 +334,7 @@ async fn add_follow(State(app): State<Arc<App>>, auth: Auth, Path(address): Path
     Ok(Json(json!({ "follow": r.follow })))
 }
 
-async fn remove_follow(State(app): State<Arc<App>>, auth: Auth, Path(address): Path<String>) -> ApiResult<Json<Value>> {
+async fn remove_follow(State(app): State<Arc<App>>, Actor(auth): Actor, Path(address): Path<String>) -> ApiResult<Json<Value>> {
     let a = eth::parse_address(&address).ok_or_else(|| ApiError::form("the address must be 0x and 40 hexadecimal digits"))?;
     let r = update(&app, &auth.address, move |r| {
         r.follow.retain(|x| *x != a);

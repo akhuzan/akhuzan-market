@@ -496,7 +496,8 @@ fn own_tools() -> Value {
             "name": "hand_in_receipt",
             "description": "For a buyer who has just paid through Eravon: pass the receipt on to the shop, which needs it to open the case. No account needed. Per order the answer says told (the shop has it), unpaid (the money is not on chain yet: try again shortly), opened (nothing more to do) or late.",
             "inputSchema": {"type": "object", "additionalProperties": false, "required": ["receipt"], "properties": {
-                "receipt": {"type": "string", "description": "The receipt text, starting eravon-receipt: (or eravon-receipts: for several): an order's `receipt` or `receipts` in the answer of buyer-link-pay, or `receiptText` of buyer-order-sign."}
+                "receipt": {"type": "string", "description": "The receipt text, starting eravon-receipt: (or eravon-receipts: for several): an order's `receipt` or `receipts` in the answer of buyer-link-pay, or `receiptText` of buyer-order-sign."},
+                "remind": {"type": "boolean", "description": "Left out or true: the connected account is reminded of these orders. false: it is not."}
             }}
         },
         {
@@ -551,6 +552,59 @@ fn own_tools() -> Value {
                 "item": {"type": "string", "description": "The item id."},
                 "option": {"type": "string", "description": "For an item in variants: which one, as my_items names it (option, e.g. 2.1)."},
                 "left": {"type": "integer", "minimum": -1, "description": "Pieces left now; -1 takes the number away, and the listing's own order limit counts again."}
+            }}
+        },
+        {
+            "name": "my_saved",
+            "description": "Needs --token-file. The items the account saved and the shops it follows, with today's price and whether an item is sold out.",
+            "inputSchema": {"type": "object", "additionalProperties": false, "properties": {}}
+        },
+        {
+            "name": "save_item",
+            "description": "Needs --token-file. Save an item, or take it off the saved ones. The account is told when a saved item gets cheaper or comes back in stock.",
+            "inputSchema": {"type": "object", "additionalProperties": false, "required": ["item"], "properties": {
+                "item": {"type": "string", "description": "The item id."},
+                "on": {"type": "boolean", "description": "Left out or true: save it. false: take it off."}
+            }}
+        },
+        {
+            "name": "follow_shop",
+            "description": "Needs --token-file. Follow a shop, or stop. The account is told when a shop it follows has a new item.",
+            "inputSchema": {"type": "object", "additionalProperties": false, "required": ["shop"], "properties": {
+                "shop": {"type": "string", "description": "The shop's seller address (seller of any of its items)."},
+                "on": {"type": "boolean", "description": "Left out or true: follow it. false: stop."}
+            }}
+        },
+        {
+            "name": "my_notices",
+            "description": "Needs --token-file. How the account is told of things: which kinds are on, over which channels (browser, Telegram, e-mail, the market's app), and whose orders: its own addresses, and the buyer addresses added. With no channel nothing is sent, whatever is on.",
+            "inputSchema": {"type": "object", "additionalProperties": false, "properties": {}}
+        },
+        {
+            "name": "set_notices",
+            "description": "Needs --token-file. Switch one kind of reminder on or off: messages (new messages), trade (buying requests and quotes), orders (an order opened, delivered, closed), due (a deadline is near), watch (saved items and followed shops). Before switching due off, say that the shop is paid once the time to confirm has passed.",
+            "inputSchema": {"type": "object", "additionalProperties": false, "required": ["kind", "on"], "properties": {
+                "kind": {"type": "string", "enum": crate::notify::KINDS},
+                "on": {"type": "boolean"}
+            }}
+        },
+        {
+            "name": "notice_address",
+            "description": "Needs --token-file. Hear of the orders of a buyer address: each step, and when the time to confirm is running out. The addresses the account signs in with, and those of receipts handed in with hand_in_receipt, are on already. The site then knows the address is this account's; off deletes that.",
+            "inputSchema": {"type": "object", "additionalProperties": false, "required": ["address"], "properties": {
+                "address": {"type": "string", "description": "The buyer address in Eravon, 0x and 40 hexadecimal digits."},
+                "on": {"type": "boolean", "description": "Left out or true: add it. false: take it off."}
+            }}
+        },
+        {
+            "name": "notice_channel",
+            "description": "For a connected app. Set up where reminders go. email, add: sends a six-digit code to the address; then confirm with the code the person reads there. telegram, add: gives a link the person opens in Telegram and presses Start. remove takes a channel off; test sends one reminder over every channel. Use only an address the person gave you. Browser reminders are switched on in the browser itself: Me, Notifications.",
+            "inputSchema": {"type": "object", "additionalProperties": false, "required": ["do"], "properties": {
+                "do": {"type": "string", "enum": ["add", "confirm", "remove", "test"]},
+                "channel": {"type": "string", "enum": ["email", "telegram"], "description": "Not needed for test."},
+                "email": {"type": "string", "description": "With email, add: the address."},
+                "code": {"type": "string", "description": "With email, confirm: the six digits."},
+                "lang": {"type": "string", "enum": crate::consts::LANGS, "description": "The language of the reminders; left out: en."}
             }}
         },
         {
@@ -883,10 +937,8 @@ async fn get_shop(site: &Site, args: &Map<String, Value>) -> Result<Value, Fault
     check_keys(args, &["seller"])?;
     let seller = addr_arg(args, "seller")?;
     let c = site.json("/data/catalog.json").await?;
-    let s = c["sellers"]
-        .as_array()
-        .and_then(|l| l.iter().find(|s| s["address"] == seller.as_str()))
-        .ok_or_else(|| Fault::Tool(format!("no shop at {seller}")))?;
+    let s = shop_of(&c, &seller).ok_or_else(|| Fault::Tool(format!("no shop at {seller}")))?;
+    let seller = s["address"].as_str().unwrap_or_default().to_string();
     // The profile is the account that names this key back.
     let profiles = site.json("/data/profiles.json").await?;
     let profile = profiles["accounts"]
@@ -895,7 +947,7 @@ async fn get_shop(site: &Site, args: &Map<String, Value>) -> Result<Value, Fault
             m.iter()
                 .find(|(_, p)| p["sellers"].as_array().is_some_and(|l| l.iter().any(|k| k == seller.as_str())))
         })
-        .map(|(account, p)| json!({"account": account, "nickname": p["nickname"], "bio": p["bio"], "city": p["city"]}));
+        .map(|(account, p)| json!({"account": account, "nickname": p["nickname"], "bio": p["bio"], "city": p["city"], "changedAddresses": p["lineage"]}));
     let items: Vec<Value> = c["items"]
         .as_array()
         .map(Vec::as_slice)
@@ -1136,6 +1188,47 @@ async fn read_screenshot(site: &Site, args: &Map<String, Value>) -> Result<Value
     Ok(json!({"site": site.base, "id": id, "picture": B64.encode(a.body)}))
 }
 
+fn put_or_delete(on: bool) -> reqwest::Method {
+    if on {
+        reqwest::Method::PUT
+    } else {
+        reqwest::Method::DELETE
+    }
+}
+
+/// The catalog's shop at a seller address, or the one that has sold with it before.
+fn shop_of<'a>(catalog: &'a Value, seller: &str) -> Option<&'a Value> {
+    let l = catalog["sellers"].as_array()?;
+    let had = |s: &&Value| s["keys"].as_array().is_some_and(|k| k.iter().any(|x| x == seller));
+    l.iter().find(|s| s["address"] == seller).or_else(|| l.iter().find(had))
+}
+
+/// How the account is reminded, in one answer.
+async fn notices(site: &Site) -> Result<Value, Fault> {
+    let n = site.act(reqwest::Method::GET, "/api/me/notify", None).await?;
+    let me = site.act(reqwest::Method::GET, "/api/me", None).await?;
+    let off = n["off"].as_array().cloned().unwrap_or_default();
+    let kinds: Map<String, Value> = crate::notify::KINDS
+        .iter()
+        .map(|k| (k.to_string(), json!(!off.iter().any(|x| x == k))))
+        .collect();
+    let mut own: Vec<Value> = me["proven"].as_array().cloned().unwrap_or_default();
+    if me["made"] != true {
+        own.insert(0, me["address"].clone());
+    }
+    let channels = json!({
+        "browser": n["push"]["devices"], "app": n["app"]["devices"],
+        "telegram": n["telegram"]["linked"], "email": n["email"]["address"],
+    });
+    let none = n["push"]["devices"] == 0 && n["app"]["devices"] == 0 && n["telegram"]["linked"] != true && !n["email"]["address"].is_string();
+    let mut out =
+        json!({"kinds": kinds, "channels": channels, "ownAddresses": own, "addedAddresses": me["buyers"], "page": format!("{}/me.html#notify", site.base)});
+    if none {
+        out["next"] = json!("No channel is set up, so nothing is sent: offer notice_channel, email or telegram, or the page.");
+    }
+    Ok(out)
+}
+
 async fn account_tool(site: &Site, name: &str, args: &Map<String, Value>) -> Result<Value, Fault> {
     use reqwest::Method;
     let v = match name {
@@ -1284,6 +1377,105 @@ async fn account_tool(site: &Site, name: &str, args: &Map<String, Value>) -> Res
                 Some(json!({"item": item_id(item)?, "option": str_arg(args, "option")?, "left": left})),
             )
             .await?
+        }
+        "my_saved" => {
+            check_keys(args, &[])?;
+            let v = site.act(Method::GET, "/api/me/saved", None).await?;
+            let (c, stock) = (site.json("/data/catalog.json").await?, stock_of(site).await);
+            let profiles = site.json("/data/profiles.json").await?;
+            let of = |k: &str| v[k].as_array().cloned().unwrap_or_default();
+            let all = |k: &str| c[k].as_array().map(Vec::as_slice).unwrap_or(&[]);
+            let items: Vec<Value> = of("fav")
+                .iter()
+                .map(|id| match all("items").iter().find(|i| i["id"] == *id) {
+                    Some(i) => {
+                        let mut i = i.clone();
+                        counted(&mut i, &stock);
+                        json!({"id": id, "title": i["title"], "price": i["price"], "soldOut": i["soldOut"], "seller": i["seller"], "page": format!("{}/item.html?id={}", site.base, id.as_str().unwrap_or_default())})
+                    }
+                    None => json!({"id": id, "gone": true}),
+                })
+                .collect();
+            let shops: Vec<Value> = of("follow")
+                .iter()
+                .map(|k| match shop_of(&c, k.as_str().unwrap_or_default()) {
+                    Some(s) => json!({"shop": s["address"], "name": profiles["accounts"][s["account"].as_str().unwrap_or_default()]["nickname"], "page": format!("{}/shop.html?s={}", site.base, s["address"].as_str().unwrap_or_default())}),
+                    None => json!({"shop": k, "gone": true}),
+                })
+                .collect();
+            json!({"items": items, "shops": shops})
+        }
+        "save_item" => {
+            check_keys(args, &["item", "on"])?;
+            let item = item_id(str_arg(args, "item")?.ok_or_else(|| Fault::Params("item is required".into()))?)?;
+            let on = bool_arg(args, "on")?.unwrap_or(true);
+            site.act(put_or_delete(on), &format!("/api/me/fav/{item}"), None).await?;
+            json!({"item": item, "saved": on})
+        }
+        "follow_shop" => {
+            check_keys(args, &["shop", "on"])?;
+            let shop = addr_arg(args, "shop")?;
+            let on = bool_arg(args, "on")?.unwrap_or(true);
+            if on && shop_of(&site.json("/data/catalog.json").await?, &shop).is_none() {
+                return Err(Fault::Tool(format!("no shop at {shop}")));
+            }
+            site.act(put_or_delete(on), &format!("/api/me/follow/{shop}"), None).await?;
+            json!({"shop": shop, "following": on})
+        }
+        "my_notices" => {
+            check_keys(args, &[])?;
+            notices(site).await?
+        }
+        "set_notices" => {
+            check_keys(args, &["kind", "on"])?;
+            let kind = str_arg(args, "kind")?.filter(|k| crate::notify::KINDS.contains(k));
+            let kind = kind.ok_or_else(|| Fault::Params(format!("kind is one of {}", crate::notify::KINDS.join(", "))))?;
+            let on = bool_arg(args, "on")?.ok_or_else(|| Fault::Params("on is required".into()))?;
+            let now = site.act(Method::GET, "/api/me/notify", None).await?;
+            let mut off: Vec<Value> = now["off"].as_array().cloned().unwrap_or_default();
+            off.retain(|k| k != kind);
+            if !on {
+                off.push(json!(kind));
+            }
+            site.act(Method::PUT, "/api/me/notify", Some(json!({"off": off}))).await?;
+            notices(site).await?
+        }
+        "notice_address" => {
+            check_keys(args, &["address", "on"])?;
+            let on = bool_arg(args, "on")?.unwrap_or(true);
+            site.act(put_or_delete(on), &format!("/api/me/buyers/{}", addr_arg(args, "address")?), None)
+                .await?;
+            notices(site).await?
+        }
+        "notice_channel" => {
+            check_keys(args, &["do", "channel", "email", "code", "lang"])?;
+            let need = |k: &str| Ok::<_, Fault>(str_arg(args, k)?.ok_or_else(|| Fault::Params(format!("{k} is required")))?.to_string());
+            let lang = str_arg(args, "lang")?.unwrap_or("en");
+            let what = need("do")?;
+            if what == "test" {
+                return site.act(Method::POST, "/api/me/notify/test", Some(json!({}))).await;
+            }
+            match (need("channel")?.as_str(), what.as_str()) {
+                ("email", "add") => {
+                    let v = site
+                        .act(Method::POST, "/api/me/email", Some(json!({"email": need("email")?, "lang": lang})))
+                        .await?;
+                    json!({"sent": v["sent"], "expiresAt": v["expiresAt"], "next": "Ask the person for the six digits in the letter, then do confirm with code."})
+                }
+                ("email", "confirm") => {
+                    site.act(Method::POST, "/api/me/email/confirm", Some(json!({"code": need("code")?}))).await?;
+                    notices(site).await?
+                }
+                ("telegram", "add") => {
+                    let v = site.act(Method::POST, "/api/me/telegram", Some(json!({"lang": lang}))).await?;
+                    json!({"link": v["link"], "expiresAt": v["expiresAt"], "next": "The person opens the link in Telegram and presses Start; my_notices then shows it linked."})
+                }
+                (c @ ("email" | "telegram"), "remove") => {
+                    site.act(Method::DELETE, &format!("/api/me/{c}"), None).await?;
+                    notices(site).await?
+                }
+                _ => return Err(Fault::Params("do is add, confirm (email), remove or test; channel is email or telegram".into())),
+            }
         }
         "withdraw_agent" => {
             check_keys(args, &[])?;
@@ -1722,9 +1914,31 @@ async fn call_tool(site: &Site, name: &str, args: &Map<String, Value>) -> Result
         }
         "read_screenshot" => read_screenshot(site, args).await,
         "hand_in_receipt" => {
-            check_keys(args, &["receipt"])?;
+            check_keys(args, &["receipt", "remind"])?;
             let receipt = str_arg(args, "receipt")?.ok_or_else(|| Fault::Params("receipt is required".into()))?;
-            site.say(reqwest::Method::POST, "/api/receipts", Some(json!({"receipt": receipt})), false).await
+            let mut v = site
+                .say(reqwest::Method::POST, "/api/receipts", Some(json!({"receipt": receipt})), false)
+                .await?;
+            // The account hears of what its AI bought, unless it said otherwise.
+            if site.token.is_some() && bool_arg(args, "remind")?.unwrap_or(true) {
+                let taken = |o: &&Value| matches!(o["state"].as_str(), Some("told" | "opened"));
+                let buyers: std::collections::BTreeSet<String> = v["orders"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter(taken)
+                    .filter_map(|o| Some(o["buyer"].as_str()?.to_string()))
+                    .collect();
+                let mut on = !buyers.is_empty();
+                for b in &buyers {
+                    on &= site.act(reqwest::Method::PUT, &format!("/api/me/buyers/{b}"), None).await.is_ok();
+                }
+                v["reminders"] = json!(on);
+                if on {
+                    v["next"] = json!("The account is reminded of these orders. my_notices says over which channels; with none, offer notice_channel.");
+                }
+            }
+            Ok(v)
         }
         other => match crate::selling::call(site, other, args).await? {
             Some(v) => Ok(v),
@@ -1834,7 +2048,9 @@ fn instructions(site: &Site) -> String {
 }
 
 /// Tools that change nothing, here or on any chain.
-const READS: [&str; 27] = [
+const READS: [&str; 29] = [
+    "my_saved",
+    "my_notices",
     "search_items",
     "get_item",
     "verify_item",

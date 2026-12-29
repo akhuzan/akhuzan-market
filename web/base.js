@@ -137,7 +137,7 @@
         bar: '尚未开启通知', barGo: '开启通知', eDenied: '浏览器拒绝了通知权限。请在浏览器的网站设置里允许通知。', eFail: '开启失败。请稍后重试。' },
       tk: { t: 'AI 代理令牌', none: '暂无令牌', make: '新建令牌', label: '用途（选填）', labelPh: '我的 AI 代理', made: '令牌已建 · 只显示这一次', keep: '请保存在仅你可读的地方，并交给 AI 代理。', revoke: '吊销', revoke2: '再点一次吊销', revoked: '已吊销',
         used: t => `最近使用 ${t}`, unused: '尚未使用', until: t => `${t} 到期`, full: '令牌已满 5 枚。请先吊销一枚。',
-        hint: '令牌可读写会话、发送代购请求、提交代购声明与评价；无法修改资料、退货条例、密码与卖家地址，也无法动用资金。' },
+        hint: '令牌可读写会话、发送代购请求、提交代购声明与评价，管理收藏、关注与通知种类；无法修改资料、退货条例、密码与卖家地址，也无法动用资金。' },
       tz: { k: '显示时区', sys: '跟随系统', pick: '选择时区', search: '搜索城市、地区或 UTC+8', hint: '', none: '无匹配项' },
       acctMenu: '我的账户', mOrders: '订单', mSettings: '设置', secOverview: '概览', secAccount: '账户', secSecurity: '安全', secPrivacy: '隐私', acctAddr: '账号地址', loginBy: '登录方式', bySig: '钱包签名', sessionK: '登录状态', signedIn: '已登录', notIn: '未登录', delAcctHint: '资料、头像与登录状态随即删除；已发出的咨询消息保留给对方。', clearHint: '清除本设备上的记录、买家地址与登录状态；账号在服务器上的记录不受影响。',
       fe: { t: '费用', guild: '查看行会报价',
@@ -196,7 +196,7 @@
         codeK: '排序代码', codeNone: '未填写', codeSet: '已填写', histK: '浏览记录', exportK: '我的记录', exportV: '导出', source: '排序代码' }, legalK: '条款与隐私', addrNone: '尚未添加买家地址',
       payWait: '等待付款', payCheck: '正在核对付款', payPart: (a, b) => `已到账 ${a} USDC，还差 ${b} USDC`, cancelOnly: '已结案 · 买家取消', readingList: '正在读取',
       depChecking: '正在核对押金', depNoPay: '卖家押金不足', depNoPayHint: '该网络上的卖家押金不足以开案。请换一个网络，或咨询卖家。', depNoQuote: '卖家押金不足，暂时无法付款',
-      quoteGone: '这条报价已失效', quoteGoneSub: '请回到会话，在这次请求上重新点「报价」。', quoteBack: '返回会话', tabDone: '已完成，可以关闭本页', tabDoneSub: '原来的页面已接着往下走。', keyLogin: '用它登录', keyLoginHint: '换钥后，先把新地址设为登录方式，旧钥停用后仍能进店。', oldLink2: '在 Eravon 中导入后即更新这件商品，旧版随之下架。更早导入的旧版，请在 Eravon 中手动下架一次。', otherShop: n => `该地址是店铺「${n}」的卖家地址，但尚未绑定到那家店的账号，所以登录的是一个新账号。请退出，用原来的方式登录，再在「我的 › 安全」中绑定这个地址。`,
+      quoteGone: '这条报价已失效', quoteGoneSub: '请回到会话，在这次请求上重新点「报价」。', quoteBack: '返回会话', tabDone: '已完成，可以关闭本页', tabDoneSub: '原来的页面已接着往下走。', keyLogin: '用它登录', keyLoginHint: '设为登录方式后，可用该地址登录本店。在 Eravon 中换钥后，回到这里换到新地址。', oldLink2: '在 Eravon 中导入后即更新这件商品，旧版随之下架。更早导入的旧版，请在 Eravon 中手动下架一次。', otherShop: n => `该地址是店铺「${n}」的卖家地址，但尚未绑定到那家店的账号，所以登录的是一个新账号。请退出，用原来的方式登录，再在「我的 › 安全」中绑定这个地址。`,
       settling: '确认中', chainNow: '链上状态', chainSame: '相符', chainAhead: s => `链上为「${s}」，页面稍后更新`, chainNone: '无法读取链上状态。请稍后重试。', chainUnopened: '尚未开案', paidSeen: v => `链上已到账 · ${v} USDC`, paidNot: '链上未见款项', reading: '正在读取链上状态', eSettling: '链上最新状态尚在确认中。请稍后重试。', unchecked: '无法核对链上状态',
       /* 回执：买家付款后，卖家凭它认出订单、开案 */
       rcp: {
@@ -212,6 +212,7 @@
       ev: { paid: '付款', opened: '开案', delivered: '交付', confirmed: '确认收货', disputed: '申请退款', settled: '和解', ruled: '裁决', resigned: '判官辞任', lapsed: '未裁决 · 按默认比例', refunded: '退款', closed: '结案' },
       act: { confirm: '确认收货', dispute: '申请退款', cancel: '取消订单', show: '查看订单', addr: '发收货地址', saddr: '看收货地址', claim: '提交交付', refund: '退款', settle: '和解要约' }, timeline: '详情', dRec: '链上记录', dInfo: '订单信息', unread: '尚未核对', hide: '收起', orderAddrK: '订单地址', stageOf: (a, b) => `第 ${a} 期，共 ${b} 期`,
       payNext: n => `支付第 ${n} 期`, writeReview: '写评价', reviewPh: '至多 500 字', reviewDone: '已发布评价', reviewDeny: '无法发布评价。请确认该订单由本账号购买，且尚未评价。',
+      kc: { tag: '已在 Eravon 中换钥', go: '换到新地址', t: '换到新的卖家地址', lede: '请在 Eravon 中用新地址确认，不花费 Gas。确认后，店铺由新地址接续，旧地址停用，并留在店铺的地址记录中。', from: '旧地址', to: '新地址', act: '在 Eravon 中确认', copy: '复制确认链接', done: '已换到新地址', doneP: '店铺由新地址接续，旧地址已停用。', shop: '返回店铺', wait: n => `${n} 上尚未换钥，请先在 Eravon 中换完。`, log: '地址更换记录', used: '该地址已停用，请用换钥后的新地址登录。' },
       prove: { t: '验证买家地址', lede: '请在 Eravon 中点「确认」，证明该订单由你购买。不花费 Gas，每个买家地址只需验证一次。', acct: '本站账号', go: '在 Eravon 中验证', qr: '用手机上的 Eravon 扫码', phone: '手机浏览器需登录同一账号；无法登录时，可把返回的地址复制到此浏览器打开。', copy: '复制验证链接', wait: '等待 Eravon 确认', done: '已验证',
         later: '请用该订单的退款地址登录后评价。退款地址在 Eravon 中的，待 Eravon 更新后可评价。', busy: '正在验证', back: '请回到原来的页面继续。', login: '验证后，也可用该 Eravon 身份登录本账号。', taken: '该地址已是本站的另一个账号。请用它登录，或先删除那个账号。', bad: '验证未完成', stale: '链接已失效，请重新验证。', retry: '重试', who: '请登录发起验证的账号', notMine: '无法在此登录时，可复制本页地址，在已登录该账号的浏览器中打开。请勿发给他人。如果不是你本人发起的验证，请关闭此页。', copyPage: '复制本页地址', other: '切换账号' }, pendingGone: '移除',
       inEravon: '下单后的收货地址、沟通、确认收货、申请退款与取消订单请在 Eravon 中操作',
@@ -390,7 +391,7 @@
         bar: 'Notifications are off', barGo: 'Turn on notifications', eDenied: 'The browser refused notification permission. Please allow notifications in the browser’s site settings.', eFail: 'Turning it on failed. Please try again later.' },
       tk: { t: 'Agent tokens', none: 'No tokens', make: 'New token', label: 'What it is for (optional)', labelPh: 'My AI agent', made: 'Token made · shown this once', keep: 'Please keep it where only you can read it, and give it to your AI agent.', revoke: 'Revoke', revoke2: 'Click again to revoke', revoked: 'Revoked',
         used: t => `Last used ${t}`, unused: 'Not used yet', until: t => `Expires ${t}`, full: 'You hold 5 tokens already. Please revoke one first.',
-        hint: 'A token can read and write conversations, send buying requests, and submit declarations and reviews. It cannot change your profile, return policy, password or seller addresses, and cannot move money.' },
+        hint: 'A token can read and write conversations, send buying requests, submit declarations and reviews, and manage saved items, followed shops and kinds of notifications. It cannot change your profile, return policy, password or seller addresses, and cannot move money.' },
       tz: { k: 'Time zone', sys: 'Follow the system', pick: 'Choose a time zone', search: 'Search a city, a region or UTC+8', hint: '', none: 'No match' },
       acctMenu: 'My account', mOrders: 'Orders', mSettings: 'Settings', secOverview: 'Overview', secAccount: 'Account', secSecurity: 'Security', secPrivacy: 'Privacy', acctAddr: 'Account address', loginBy: 'Signed in with', bySig: 'A wallet signature', sessionK: 'Session', signedIn: 'Signed in', notIn: 'Not signed in', delAcctHint: 'Profile, picture and sign-in state are removed at once; enquiries you already sent remain with the other party.', clearHint: 'Clears this device’s records, buyer addresses and sign-in; your account’s records on the server stay.',
       fe: { t: 'Fees', guild: 'See the guild’s quote',
@@ -449,7 +450,7 @@
         codeK: 'Ranking code', codeNone: 'Not set', codeSet: 'Set', histK: 'Browsing record', exportK: 'My records', exportV: 'Export', source: 'Ranking code' }, legalK: 'Terms and privacy', addrNone: 'No buyer address added yet',
       payWait: 'Waiting for payment', payCheck: 'Checking the payment', payPart: (a, b) => `${a} USDC received, ${b} USDC to go`, cancelOnly: 'Closed · cancelled by the buyer', readingList: 'Reading',
       depChecking: 'Checking the deposit', depNoPay: 'Seller’s deposit is short', depNoPayHint: 'The seller’s deposit on this network cannot open a case. Choose another network or ask the seller.', depNoQuote: 'The seller’s deposit is short; this cannot be paid now',
-      quoteGone: 'This quote has expired', quoteGoneSub: 'Go back to the conversation and choose Quote on that request again.', quoteBack: 'Back to the conversation', tabDone: 'Done. You can close this page.', tabDoneSub: 'The page you came from has gone on.', keyLogin: 'Sign in with it', keyLoginHint: 'After changing keys, make the new address a way to sign in first, so you can still reach the shop once the old key is gone.', oldLink2: 'Importing it in Eravon updates this item and takes the old version down. Take down by hand, once, any version imported before this.', otherShop: n => `This address sells for the shop “${n}”, but it is not linked to that shop’s account, so you are in a new account. Sign out, sign in the way you did before, and link this address under Me › Security.`,
+      quoteGone: 'This quote has expired', quoteGoneSub: 'Go back to the conversation and choose Quote on that request again.', quoteBack: 'Back to the conversation', tabDone: 'Done. You can close this page.', tabDoneSub: 'The page you came from has gone on.', keyLogin: 'Sign in with it', keyLoginHint: 'Once it is a way to sign in, you can reach this shop with that address. After changing its key in Eravon, come back here to move to the new address.', oldLink2: 'Importing it in Eravon updates this item and takes the old version down. Take down by hand, once, any version imported before this.', otherShop: n => `This address sells for the shop “${n}”, but it is not linked to that shop’s account, so you are in a new account. Sign out, sign in the way you did before, and link this address under Me › Security.`,
       settling: 'Confirming', chainNow: 'On chain', chainSame: 'Matches', chainAhead: s => `On chain: ${s}. This page will follow shortly`, chainNone: 'The chain cannot be read. Please try again later.', chainUnopened: 'Not opened yet', paidSeen: v => `Received on chain · ${v} USDC`, paidNot: 'No payment seen on chain', reading: 'Reading the chain', eSettling: 'The latest step is still being confirmed. Please try again later.', unchecked: 'Not checked against the chain',
       /* Receipts: with one the seller recognises the paid order and opens its case */
       rcp: {
@@ -465,6 +466,7 @@
       ev: { paid: 'Paid', opened: 'Case opened', delivered: 'Delivered', confirmed: 'Receipt confirmed', disputed: 'Refund requested', settled: 'Settled', ruled: 'Ruling', resigned: 'Judge resigned', lapsed: 'No ruling · default split', refunded: 'Refunded', closed: 'Closed' },
       act: { confirm: 'Confirm receipt', dispute: 'Request refund', cancel: 'Cancel order', show: 'View order', addr: 'Send address', saddr: 'Read address', claim: 'Submit delivery', refund: 'Refund', settle: 'Offer settlement' }, timeline: 'Details', dRec: 'On chain', dInfo: 'Order', unread: 'Not checked yet', hide: 'Hide', orderAddrK: 'Order address', stageOf: (a, b) => `Phase ${a} of ${b}`,
       payNext: n => `Pay phase ${n}`, writeReview: 'Write a review', reviewPh: 'Up to 500 characters', reviewDone: 'Review published', reviewDeny: 'Unable to publish. Check that this account bought the order and has not reviewed it yet.',
+      kc: { tag: 'Key changed in Eravon', go: 'Move to the new address', t: 'Move to the new seller address', lede: 'Confirm with the new address in Eravon. It costs no gas. The shop then goes on under the new address; the old one stops working and stays in the shop’s address record.', from: 'Old address', to: 'New address', act: 'Confirm in Eravon', copy: 'Copy confirmation link', done: 'Moved to the new address', doneP: 'The shop goes on under the new address. The old one no longer works.', shop: 'Back to the shop', wait: n => `Not changed on ${n} yet. Please finish the change in Eravon first.`, log: 'Address changes', used: 'This address is no longer in use. Please sign in with the one it was changed for.' },
       prove: { t: 'Verify your buyer address', lede: 'Press Confirm in Eravon to show that you bought this order. It costs no gas, and each buyer address is verified once.', acct: 'Account here', go: 'Verify in Eravon', qr: 'Scan with Eravon on your phone', phone: 'Your phone’s browser must be signed in to the same account. If it cannot be, open the return address in this browser instead.', copy: 'Copy verification link', wait: 'Waiting for Eravon', done: 'Verified',
         later: 'Sign in with the order’s refund address to review it. If the refund address is in Eravon, you can review after the next Eravon update.', busy: 'Verifying', back: 'Go back to the page you came from.', login: 'Once verified, that Eravon identity can also sign in to this account.', taken: 'That address is another account here. Sign in with it, or delete that account first.', bad: 'Not verified', stale: 'The link has expired. Please verify again.', retry: 'Try again', who: 'Sign in to the account that asked', notMine: 'If you cannot sign in here, copy this page’s address and open it in the browser where that account is signed in. Do not send it to anyone else. If you did not start this yourself, close this page.', copyPage: 'Copy page address', other: 'Switch account' }, pendingGone: 'Remove',
       inEravon: 'After ordering, please use Eravon to send the address, talk to the seller, confirm receipt, ask for a refund or cancel',
@@ -777,6 +779,8 @@
         opts.copy ? el('button', { type: 'button', class: 'mini', 'aria-label': S.copyV, title: S.copyV, html: ICON.copy, onclick: e => copyText(opts.copy, e.currentTarget) }) : el('span', { class: 'mini' }),
         opts.view ? el('button', { type: 'button', class: 'mini', 'data-raw': opts.view.k, 'aria-label': S.raw.k, title: S.raw.k, html: ICON.doc, onclick: opts.view.go }) : opts.link ? el('a', { class: 'mini', href: opts.link, target: '_blank', rel: 'noopener', 'aria-label': opts.linkLabel || S.open, title: opts.linkLabel || S.open, html: ICON.ext }) : el('span', { class: 'mini' })));
   }
+  /* 卖家地址换过一次：旧的换成了哪一个，什么时候 */
+  const lineageRow = r => crow(fmtDate(r.at), short(r.from) + ' → ' + short(r.to), { full: r.from + ' → ' + r.to, copy: r.from });
   function emptyState(title, sub, ...acts) { return el('div', { class: 'empty' }, el('b', {}, title), sub ? el('p', {}, sub) : null, acts.filter(Boolean).length ? el('div', { class: 'acts' }, acts) : null); }
   const segOf = (opts, cur, onpick) => el('div', { class: 'seg sm', role: 'tablist' }, opts.map(([k, label]) => el('button', { type: 'button', role: 'tab', 'aria-selected': k === cur, class: k === cur ? 'on' : '', onclick: () => onpick(k) }, label)));
   /* 弹层：手机从底部升起，桌面居中 */
@@ -867,6 +871,8 @@
       for (const c of cat.categories) { named(c, c.id); for (const x of c.subs) named(x, c.id + '/' + x.id); }
       CAT = cat; PROF = (prof && prof.accounts) || {}; if (state) STATE = state; if (conf) CONF = conf; PHOTOS = (photos && photos.items) || {};
       CAT._items = new Map(CAT.items.map(i => [i.id, i])); CAT._sellers = new Map(CAT.sellers.map(s => [s.address, s]));
+      /* 换过钥的店：旧地址也认得出它，旧链接与关注照旧有效 */
+      for (const s of CAT.sellers) for (const k of s.keys || []) if (!CAT._sellers.has(k)) CAT._sellers.set(k, s);
       const bar = $('.sample'); if (bar) { bar.textContent = CONF.rehearsal ? S.rehearsal : S.sample; bar.hidden = !CAT.sample && !CONF.rehearsal; }
       if (CONF.rehearsal) rehearse();
       return CAT;
@@ -1005,7 +1011,7 @@
   /* 店铺 = 卖家钥在标记块里写了账号，且该账号也认了这把卖家钥（profiles.json 的 sellers）。只有一头的不算：名字用卖家钥地址的缩写，没有咨询 */
   function shopOf(s) {
     const q = s && s.account && PROF[s.account], bound = !!(q && (q.sellers || []).includes(s.address)), p = bound ? q : {};
-    return { address: s ? (bound ? s.account : s.address) : '0x0', nickname: L(p, 'nickname') || (s ? short(s.address) : ''), city: L(p, 'city') || '', bio: L(p, 'bio') || '', avatar: p.avatar ? ROOT + p.avatar.replace(/^\//, '') : null, hasAccount: bound, returns: p.returns || null };
+    return { address: s ? (bound ? s.account : s.address) : '0x0', nickname: L(p, 'nickname') || (s ? short(s.address) : ''), city: L(p, 'city') || '', bio: L(p, 'bio') || '', avatar: p.avatar ? ROOT + p.avatar.replace(/^\//, '') : null, hasAccount: bound, returns: p.returns || null, lineage: p.lineage || [] };
   }
   const catOf = id => CAT.categories.find(c => c.id === id);
   const catName = id => { const c = catOf(id); return c ? c.label : id; };
@@ -1703,7 +1709,7 @@
     if (!CAT) try { CONF = Object.assign({}, CONF, await api('GET', '/config')); } catch (e) { }
     const acct = await me(); if (!acct) return openLogin(() => openBind(then, any));
     const G = S.lg, B = S.bd, body = el('div', { class: 'login', id: 'bind' }), err = el('div', { class: 'err' });
-    const fail = e => { err.textContent = e.userMsg || (e.code === 'E_TAKEN' ? S.prove.taken : e.code === 'E_RATE' ? S.rate : e.code === 'E_FORBIDDEN' ? S.sigErr : S.netErr); err.classList.add('on'); };
+    const fail = e => { err.textContent = e.userMsg || (e.code === 'E_REPLACED' ? S.kc.used : e.code === 'E_TAKEN' ? S.prove.taken : e.code === 'E_RATE' ? S.rate : e.code === 'E_FORBIDDEN' ? S.sigErr : S.netErr); err.classList.add('on'); };
     const done = (a, had) => { if (had && !any) { pick(); return fail({ userMsg: B.had }); } sh.close(); toast(B.done); then(a); };
     const put = (...kids) => { err.classList.remove('on'); body.replaceChildren(...kids.filter(Boolean), err); };
     const opt = (id, k, hint, off, f) => el('button', { type: 'button', class: 'opt', id, disabled: off, onclick: f }, el('span', {}, el('b', {}, k), el('small', {}, hint)), off ? null : icon('right', 16));
@@ -2037,7 +2043,7 @@
 
   /* 圣山契约行会的网站，本站的六种语言它都有 */
   const GUILD_SITE = 'https://akhuzan.xyz/' + (LANG === 'zh' ? '' : LANG + '/');
-  window.AM = { $, $$, qs, B, PAGE, ROOT, LANG, EN, DL, GUILD_SITE, LOC, SORT, words, S, ICON, catIcon, el, icon, short, num, toast, store, isAddr, fmtTime, fmtDate, tzOf, sysTz, tzOffset, tzList, dur, isAndroid, isIOS, isMobile, copyText, avatarOf, crow, emptyState, segOf, sheetOf,
+  window.AM = { lineageRow, $, $$, qs, B, PAGE, ROOT, LANG, EN, DL, GUILD_SITE, LOC, SORT, words, S, ICON, catIcon, el, icon, short, num, toast, store, isAddr, fmtTime, fmtDate, tzOf, sysTz, tzOffset, tzList, dur, isAndroid, isIOS, isMobile, copyText, avatarOf, crow, emptyState, segOf, sheetOf,
     loadCatalog, get CAT() { return CAT; }, get PROF() { return PROF; }, get STATE() { return STATE; }, get CONF() { return CONF; }, get PHOTOS() { return PHOTOS; },
     locked, previewUrl: () => CONF.previewUrl || '', transcriptSigner: () => CONF.transcriptSigner || '', L, itemOf, sellerOf, shopOf, catOf, catName, subOf, subName, chainOf, netName, netShort, prefChain, scan, netSeg, img, imgSha, staged, fundAvail, depositNeed, depositOk, depositAny, BRAND,
     evAsk, GET, platOf, platName, platformOfUrl, findLink, hostOf, asrBadge, loadAgents, rankedAgents, ccName, countries, placeName, places, shipText, scopeOf, capText, needsAddr, avatarRow, avatarBlob, chainCards, liveSub, liveOf, feeText, scopeTag, agentCard, agentView, agentHref, agentUrl, copyAgentLink, agentName, agentProfile, agentRecord, openAgent, pasteBox, pastedReq, get AGENTS() { return AGENTS; },

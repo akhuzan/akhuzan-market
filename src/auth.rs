@@ -95,7 +95,13 @@ async fn login(State(app): State<Arc<App>>, JsonBody(req): JsonBody<LoginReq>) -
 
 /// Sign in to the account of the address (`proofs::account_of`).
 async fn enter(app: &Arc<App>, address: String) -> ApiResult<Json<Value>> {
-    let account = app.store.read(move |c| Ok::<_, ApiError>(crate::proofs::account_of(c, &address)?)).await?;
+    let account = app
+        .store
+        .read(move |c| {
+            crate::keys::in_use(c, &address)?;
+            Ok::<_, ApiError>(crate::proofs::account_of(c, &address)?)
+        })
+        .await?;
     let (token, expires, account) = session(app, account, false).await?;
     Ok(Json(json!({"token": token, "expiresAt": iso(expires), "account": account.private_json()})))
 }

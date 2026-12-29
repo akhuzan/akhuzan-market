@@ -121,16 +121,17 @@
     });
   }
   /* 请 Eravon 证明一个买家地址归本站账号。签名由 Eravon 带回 proven.html，那一页开在另一个标签页或手机上，所以这里隔几秒问一次账号 */
-  async function proveSheet(buyer, then) {
-    const P = S.prove; let r;
-    const ask = async () => { r = await A.api('POST', '/proofs/link', { address: buyer, lang: LANG }); };
+  /* old：换钥后的旧卖家地址。给了它，签名的是接续它的新地址，签完店铺换到新地址 */
+  async function proveSheet(buyer, then, old) {
+    const P = old ? Object.assign({}, S.prove, { t: S.kc.t, lede: S.kc.lede, login: '', go: S.kc.act, copy: S.kc.copy, done: S.kc.done }) : S.prove; let r;
+    const ask = async () => { r = old ? await A.api('POST', `/me/sellers/${old}/replace`, { lang: LANG }) : await A.api('POST', '/proofs/link', { address: buyer, lang: LANG }); };
     try { await ask(); } catch (e) { return toast(e.code === 'E_RATE' ? S.rate : e.code === 'E_TAKEN' ? P.taken : S.netErr); }
     const go = isIOS ? null : el('a', { class: 'btn primary', id: 'prove-go', href: r.link }, P.go);
     const cp = el('button', { type: 'button', class: 'btn', id: 'prove-copy', onclick: e => copyText(r.link, e.currentTarget) }, P.copy);
     const code = el('div', { class: 'qrbox' }), draw = () => { if (window.AMQR && !A.isAndroid) code.innerHTML = window.AMQR.svg(r.link, 264); };
     draw();
     const sh = sheetOf(P.t, el('div', { class: 'form', id: 'prove' }, el('p', { class: 'hint' }, A.CONF.eravonLogin ? P.lede + P.login : P.lede),
-      el('div', { class: 'cbox' }, crow(S.buyerAddr, buyer, { copy: buyer }), crow(P.acct, A.session.account.address, { copy: A.session.account.address })),
+      el('div', { class: 'cbox' }, old ? [crow(S.kc.from, old, { copy: old }), crow(S.kc.to, buyer, { copy: buyer })] : crow(S.buyerAddr, buyer, { copy: buyer }), crow(P.acct, A.session.account.address, { copy: A.session.account.address })),
       window.AMQR && !A.isAndroid ? [el('label', {}, P.qr), code, el('p', { class: 'hint center' }, P.phone)] : null, el('p', { class: 'hint center', role: 'status' }, P.wait)), [cp, go]);
     let busy = false, over = false;
     const look = async () => {
@@ -140,7 +141,7 @@
       try {
         const me = await A.api('GET', '/me');
         if (!sh.mask.isConnected) return;
-        if (me.proven.includes(buyer)) { clearInterval(timer); document.removeEventListener('visibilitychange', look); A.session.account = me; over = true; sh.close(); toast(P.done); then(); }
+        if (old ? !me.sellers.includes(old) : me.proven.includes(buyer)) { clearInterval(timer); document.removeEventListener('visibilitychange', look); A.session.account = me; over = true; sh.close(); toast(P.done); then(); }
         /* 链接快到期时换一条 */
         else if (Date.parse(r.expiresAt) - Date.now() < 5 * 60e3) { await ask(); off(); off = A.waitFor('prove:' + r.nonce, look, () => sh.mask.isConnected || over); if (go) go.href = r.link; draw(); }
       } catch (e) { /* 断线时不打扰：下一次再问 */ } finally { busy = false; }
@@ -336,14 +337,15 @@
       const add = () => { const v = inp.value.trim(); if (!isAddr(v)) { err.classList.add('on'); return; } const a = store.get('buyers', []).filter(x => x.toLowerCase() !== v.toLowerCase()); a.push(v.toLowerCase()); store.set('buyers', a); load(); };
       inp.addEventListener('keydown', e => { if (e.key === 'Enter') add(); });
       inp.addEventListener('input', () => err.classList.remove('on'));
-      const isOn = a => !!watched && watched.includes(a.toLowerCase());
+      /* 登录本账号的地址本来就提醒，不必逐个开 */
+      const isOwn = a => A.ownAddrs(A.session.account).includes(a.toLowerCase()), isOn = a => !!watched && (isOwn(a) || watched.includes(a.toLowerCase()));
       /* 从这台浏览器移除一个地址时，它若开着通知，一并关掉 */
-      const remove = async a => { store.set('buyers', store.get('buyers', []).filter(x => x !== a)); if (isOn(a)) await setWatch(a, false); load(); };
+      const remove = async a => { store.set('buyers', store.get('buyers', []).filter(x => x !== a)); if (watched && watched.includes(a.toLowerCase())) await setWatch(a, false); load(); };
       const anyOn = addrs.some(isOn);
       return el('div', { class: 'addrbar' },
         el('div', { class: 'addin' }, inp, el('button', { type: 'button', class: 'btn primary', onclick: add }, S.addAddr)), err,
         addrs.length ? el('div', { class: 'addrs' }, addrs.map(a => el('span', { class: 'addr' + (isOn(a) ? ' watched' : '') }, el('span', { class: 'mono' }, short(a)),
-          watched ? el('button', { type: 'button', class: 'bell', 'data-watch': a, 'aria-pressed': isOn(a), title: isOn(a) ? W.turnOff : W.turnOn, 'aria-label': isOn(a) ? W.turnOff : W.turnOn, onclick: () => setWatch(a, !isOn(a)) }, icon('bell', 13), el('span', {}, isOn(a) ? W.on : W.off)) : null,
+          watched && isOwn(a) ? el('span', { class: 'bell', 'data-own': a }, icon('bell', 13), el('span', {}, W.on)) : watched ? el('button', { type: 'button', class: 'bell', 'data-watch': a, 'aria-pressed': isOn(a), title: isOn(a) ? W.turnOff : W.turnOn, 'aria-label': isOn(a) ? W.turnOff : W.turnOn, onclick: () => setWatch(a, !isOn(a)) }, icon('bell', 13), el('span', {}, isOn(a) ? W.on : W.off)) : null,
           el('button', { type: 'button', 'aria-label': S.removeAddr, title: S.removeAddr, html: ICON.x, onclick: () => remove(a) })))) : null,
         addrs.length ? el('p', { class: 'hint', id: 'bw-hint' }, watched ? (anyOn && channel === false ? W.noChannel : W.hint) : W.login) : el('p', { class: 'hint', id: 'buyer-why' }, S.buyerWhy),
         A.CAT.sample ? null : el('p', { class: 'hint' }, el('button', { type: 'button', class: 'linkbtn', id: 'rc-paste', onclick: () => openPaste(() => { draw(); load(); }) }, RC.paste)));
@@ -479,7 +481,7 @@
     const test = async () => { try { const r = await A.api('POST', '/me/notify/test', {}); toast(r.queued ? N.testSent : N.testNone); } catch (e) { toast(e.code === 'E_RATE' ? S.rate : S.netErr); } };
     function draw() {
       const denied = pushable() && Notification.permission === 'denied';
-      const any = notified(st);
+      const any = notified(st), acc_ = A.session.account || {}, own = A.ownAddrs(acc_).filter(a => !(acc_.sellers || []).includes(a) && !buyers.includes(a));
       host.replaceChildren(
         el('div', { class: 'box', id: 'nt-box' },
           row(N.push, el('span', { class: sub ? '' : 'faint', id: 'nt-push' }, !pushable() ? N.pushNo : denied ? N.pushDenied : sub ? N.pushOn : N.pushOff, st.push.devices > 0 ? el('small', { class: 'faint' }, S.sep + N.devices(st.push.devices)) : null),
@@ -491,8 +493,8 @@
           st.email ? row(N.ml.k, el('span', { class: st.email.address ? '' : 'faint', id: 'nt-mail', dir: st.email.address ? 'ltr' : null }, st.email.address || N.tgOff),
             el('button', { type: 'button', class: 'btn sm' + (st.email.address ? '' : ' primary'), id: 'nt-mail-btn', onclick: st.email.address ? mailOff : mailSheet }, st.email.address ? N.tgUnlink : N.tgLink)) : null,
           any ? row(N.test, el('span'), el('button', { type: 'button', class: 'linkbtn', id: 'nt-test', onclick: test }, N.test)) : null,
-          row(S.bw.k, el('span', { class: 'addrs', id: 'nt-buyers' }, buyers.length ? buyers.map(b => el('span', { class: 'addr' }, el('span', { class: 'mono' }, short(b)),
-            el('button', { type: 'button', 'aria-label': S.bw.turnOff, title: S.bw.turnOff, html: ICON.x, onclick: async () => { try { buyers = (await A.api('DELETE', '/me/buyers/' + b)).buyers || []; } catch (e) { toast(S.netErr); } draw(); } })))
+          row(S.bw.k, el('span', { class: 'addrs', id: 'nt-buyers' }, own.length || buyers.length ? own.map(b => el('span', { class: 'addr' }, el('span', { class: 'mono' }, short(b)))).concat(buyers.map(b => el('span', { class: 'addr' }, el('span', { class: 'mono' }, short(b)),
+            el('button', { type: 'button', 'aria-label': S.bw.turnOff, title: S.bw.turnOff, html: ICON.x, onclick: async () => { try { buyers = (await A.api('DELETE', '/me/buyers/' + b)).buyers || []; } catch (e) { toast(S.netErr); } draw(); } }))))
             : el('span', { class: 'faint' }, S.bw.none)))),
         el('h3', { class: 'ntk' }, S.kinds.t), el('div', { class: 'box', id: 'nt-kinds' }, (st.kinds || []).map(k => el('label', { class: 'row swrow' }, el('span', { class: 'k' }, S.kinds[k]), el('span', { class: 'v' },
           el('span', { class: 'switch solo' }, el('input', { type: 'checkbox', role: 'switch', 'data-kind': k, checked: !st.off.includes(k), 'aria-label': S.kinds[k], onchange: e => {
@@ -696,7 +698,7 @@
     }
     function saved(which) {
       if (which === 'follow') {
-        const ss = store.get('follow', []).map(a => CAT._sellers.get(a)).filter(Boolean);
+        const ss = [...new Set(store.get('follow', []).map(a => CAT._sellers.get(a)).filter(Boolean))];
         if (!ss.length) return el('div', { class: 'empty-s' }, S.noFollow);
         return el('div', { class: 'shoplist' }, ss.map(s => {
           const sp = shopOf(s), its = CAT.items.filter(it => it.seller === s.address && it.images[0]).slice(0, 4);
@@ -1623,6 +1625,27 @@
     if (!acct) return sellerLogin(box, S.zShop);
     const took = a => { acct = a; A.session.account = a; A.paintAccount(); };
     let adding = false;
+    /* 链上说哪把钥已经换过。读链要一会儿：先画页面，读到了只换这一节，别处填到一半的字不动 */
+    let chain = null;
+    async function readKeys() {
+      if (A.CAT.sample) return;
+      try { chain = await A.api('GET', '/me/keys'); } catch (e) { return; }
+      const now = $('#mykeys', box); if (now && !adding) now.replaceWith(keySec());
+    }
+    const unbind = async k => { try { took(await A.api('DELETE', '/me/sellers/' + k)); toast(S.unbindDone); draw(); } catch (e) { toast(S.netErr); } };
+    function keySec() {
+      const keys = acct.sellers || [], said = k => (chain ? chain.keys : []).find(x => x.address === k) || {};
+      return el('section', { class: 'sec', id: 'mykeys' }, el('h2', {}, S.myKeysT),
+            keys.length ? el('div', { class: 'cbox' }, keys.map(k => {
+              const s_ = A.CAT._sellers.get(k), st = bindState(s_ && s_.account ? [s_.account] : [], acct.address);
+              const ch = said(k), moved = !!ch.changedTo;
+              return el('div', { class: 'keyrow', 'data-key': k }, el('div', { class: 'kv' }, el('span', { class: 'mono', title: k }, short(k)), el('span', { class: 'tag ' + (moved ? 'warm' : st.cls) }, moved ? S.kc.tag : st.text), moved && ch.waiting.length ? el('small', { class: 'faint' }, S.kc.wait(ch.waiting.map(netName).join(S.comma))) : null),
+                el('div', { class: 'act' }, s_ ? el('a', { class: 'linkbtn', href: 'shop.html?s=' + k }, S.viewShop) : null, moved ? (ch.waiting.length ? null : el('button', { type: 'button', class: 'btn sm primary', 'data-replace': k, onclick: () => proveSheet(ch.changedTo, async () => { took(A.session.account); draw(); await readKeys(); }, k) }, S.kc.go)) : A.ownAddrs(acct).includes(k) ? null : el('button', { type: 'button', class: 'linkbtn', 'data-keylogin': k, onclick: () => A.openBind(() => { acct = A.session.account; draw(); }) }, S.keyLogin), moved || k === acct.address ? null : el('button', { type: 'button', class: 'linkbtn', onclick: () => unbind(k) }, S.unbind)));
+            })) : null,
+            chain && chain.lineage.length ? [el('h3', { class: 'ntk' }, S.kc.log), el('div', { class: 'cbox', id: 'lineage' }, chain.lineage.map(A.lineageRow))] : null,
+            keys.some(k => !A.ownAddrs(acct).includes(k) && !said(k).changedTo) ? el('p', { class: 'hint', id: 'keylogin' }, S.keyLoginHint) : null,
+            adding || !keys.length ? bindForm(() => { adding = false; acct = A.session.account; draw(); }, { title: false }) : el('div', { class: 'acts' }, el('button', { type: 'button', class: 'btn sm', onclick: () => { adding = true; draw(); } }, S.addKey)));
+    }
     function draw() {
       const nick = el('input', { class: 'inp', id: 'p-nick', maxlength: 24, value: acct.nickname || '', placeholder: S.nickPh });
       const city = el('input', { class: 'inp', id: 'p-city', maxlength: 24, value: acct.city || '' });
@@ -1640,7 +1663,6 @@
         try { took(await A.api('PUT', '/me', { nickname: nick.value.trim(), city: city.value.trim(), bio: bio.value.trim() })); toast(S.saved); draw(); }
         catch (e) { save.disabled = false; err.textContent = e.code === 'E_RATE' ? S.rate : S.netErr; err.classList.add('on'); }
       } }, S.save);
-      const unbind = async k => { try { took(await A.api('DELETE', '/me/sellers/' + k)); toast(S.unbindDone); draw(); } catch (e) { toast(S.netErr); } };
       const keys = acct.sellers || [];
       const funds = keys.map(k => A.CAT._sellers.get(k)).filter(Boolean).flatMap(s => Object.entries(s.funds || {}).map(([chain, fund]) => ({ chain: +chain, fund, k: s.address, av: A.fundAvail(chain, fund) })));
       box.replaceChildren(
@@ -1652,21 +1674,14 @@
               el('label', { for: 'p-nick' }, S.shopName), nick, el('label', { for: 'p-city' }, S.city), city, el('label', { for: 'p-bio' }, S.bio), bio,
               el('p', { class: 'hint' }, S.shopHint), err, el('div', { class: 'acts' }, save))),
           el('section', { class: 'sec', id: 'terms' }, el('h2', {}, A.rt.T.rules), A.gd.termsBox(() => A.session.account.terms || null, () => { acct = A.session.account; }).el),
-          el('section', { class: 'sec' }, el('h2', {}, S.myKeysT),
-            keys.length ? el('div', { class: 'cbox' }, keys.map(k => {
-              const s_ = A.CAT._sellers.get(k), st = bindState(s_ && s_.account ? [s_.account] : [], acct.address);
-              return el('div', { class: 'keyrow' }, el('div', { class: 'kv' }, el('span', { class: 'mono', title: k }, short(k)), el('span', { class: 'tag ' + st.cls }, st.text)),
-                el('div', { class: 'act' }, s_ ? el('a', { class: 'linkbtn', href: 'shop.html?s=' + k }, S.viewShop) : null, A.ownAddrs(acct).includes(k) ? null : el('button', { type: 'button', class: 'linkbtn', 'data-keylogin': k, onclick: () => A.openBind(() => { acct = A.session.account; draw(); }) }, S.keyLogin), k === acct.address ? null : el('button', { type: 'button', class: 'linkbtn', onclick: () => unbind(k) }, S.unbind)));
-            })) : null,
-            keys.some(k => !A.ownAddrs(acct).includes(k)) ? el('p', { class: 'hint', id: 'keylogin' }, S.keyLoginHint) : null,
-            adding || !keys.length ? bindForm(() => { adding = false; acct = A.session.account; draw(); }, { title: false }) : el('div', { class: 'acts' }, el('button', { type: 'button', class: 'btn sm', onclick: () => { adding = true; draw(); } }, S.addKey))),
+          keySec(),
           funds.length ? el('section', { class: 'sec' }, el('h2', {}, S.depT),
             el('div', { class: 'cbox' }, funds.map(f => crow(`${netName(f.chain)} · ${S.fundAvail}${new Set(funds.map(x => x.k)).size > 1 ? ' · ' + short(f.k) : ''}`, f.av == null ? '—' : `${num(f.av)} USDC`, { mono: false, link: scan('address', f.fund, f.chain) })))) : null,
           el('section', { class: 'sec' }, el('h2', {}, S.acctT),
             el('div', { class: 'cbox' }, crow(S.acctT, acct.address, { copy: acct.address })),
             el('div', { class: 'acts' }, el('button', { type: 'button', class: 'btn sm', onclick: async () => { await A.logout(); location.reload(); } }, S.logout)))));
     }
-    draw();
+    draw(); readKeys();
   }
 
   /* ---------- 判决记录：判官对本站订单作出的每一份裁决，附链上锚定；判决书全文在行会的站上 ---------- */
@@ -1968,10 +1983,11 @@
         box2.hidden = false; return;
       }
       try {
-        await A.api('POST', '/proofs', { nonce, signature });
+        const got = await A.api('POST', '/proofs', { nonce, signature });
         history.replaceState(null, '', location.pathname);
         if (await A.handTo('prove:' + nonce)) return A.closeTab(() => box.replaceChildren(tabDone()));
-        show(true, P.done, P.back, orders());
+        if (got.replaced) show(true, S.kc.done, S.kc.doneP, el('a', { class: 'btn primary', href: 'seller-shop.html' }, S.kc.shop));
+        else show(true, P.done, P.back, orders());
       } catch (e) {
         if (e.code === 'E_AUTH') return send();
         if (['E_NOT_FOUND', 'E_FORM', 'E_FORBIDDEN', 'E_TAKEN'].includes(e.code)) show(false, P.bad, e.code === 'E_TAKEN' ? P.taken : P.stale, orders());
@@ -2002,7 +2018,7 @@
       } catch (e) {
         if (e.code === 'E_OTHER') show(false, V.other, V.otherSub, el('button', { type: 'button', class: 'btn', onclick: ev => copyText(location.href, ev.currentTarget) }, S.prove.copyPage), A.appKey() || '');
         else if (e.code === 'E_TAKEN') show(false, S.prove.bad, S.prove.taken);
-        else if (['E_NOT_FOUND', 'E_FORM', 'E_FORBIDDEN'].includes(e.code)) show(false, V.bad, e.code === 'E_FORBIDDEN' ? V.sig : V.stale, again());
+        else if (['E_NOT_FOUND', 'E_FORM', 'E_FORBIDDEN', 'E_REPLACED'].includes(e.code)) show(false, V.bad, e.code === 'E_REPLACED' ? S.kc.used : e.code === 'E_FORBIDDEN' ? V.sig : V.stale, again());
         else show(false, V.bad, e.code === 'E_RATE' ? S.rate : S.netErr, el('button', { type: 'button', class: 'btn primary', onclick: send }, S.prove.retry));
       }
     };

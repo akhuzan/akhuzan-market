@@ -401,7 +401,7 @@ async fn hand_in(State(app): State<Arc<App>>, JsonBody(req): JsonBody<HandReq>) 
             }
         };
         let of = |k: &str| t.get("series").and_then(|x| x[k].as_u64()).unwrap_or(1);
-        out.push(json!({"chain": s.chain, "order": order, "state": state, "seller": s.seller, "title": s.title, "item": s.item, "price": num::price(&s.amount, consts::DECIMALS),
+        out.push(json!({"chain": s.chain, "order": order, "state": state, "buyer": r.buyer_key, "seller": s.seller, "title": s.title, "item": s.item, "price": num::price(&s.amount, consts::DECIMALS),
             "got": got, "image": s.image, "stage": of("stage"), "stages": of("stages")}));
     }
     Ok(Json(json!({"orders": out})))

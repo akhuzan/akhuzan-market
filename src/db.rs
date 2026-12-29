@@ -898,6 +898,18 @@ CREATE TABLE unopened (
   PRIMARY KEY (chain, block, log_index)
 ) WITHOUT ROWID;
 "#,
+    r#"
+-- A seller key that was changed in Eravon: the key that took over signed for it here. The old key
+-- stays in the shop's record and opens nothing any more (`keys`).
+CREATE TABLE key_lineage (
+  old     TEXT    PRIMARY KEY,
+  new     TEXT    NOT NULL,
+  account TEXT    NOT NULL,
+  at      INTEGER NOT NULL
+) WITHOUT ROWID;
+CREATE INDEX key_lineage_account ON key_lineage (account);
+ALTER TABLE proof_requests ADD COLUMN replaces TEXT;
+"#,
 ];
 
 pub fn now() -> i64 {
