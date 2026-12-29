@@ -7229,6 +7229,20 @@ async fn returns_between_the_two_sides() {
     .unwrap();
     let v = mine(shop_t.clone(), some.clone()).await;
     assert_eq!((&v["settlement"], v["return"]["phase"].as_str()), (&Value::Null, Some("asked")), "{v}");
+    // The buyer's AI reads how to accept it where it reads the order.
+    db().execute("DELETE FROM returns WHERE chain = ? AND address = ?", rusqlite::params![ALPHA as i64, some])
+        .unwrap();
+    let mut ai = Ai::register(&srv, "http://localhost/callback").await;
+    ai.connect(&srv, &buyer_t, true).await;
+    let v = ai.call("list_buying", json!({})).await;
+    let next = |i: &str| v["orders"].as_array().unwrap().iter().find(|o| o["order"] == i).unwrap()["next"].clone();
+    let how = next(&some);
+    let how = how.as_str().unwrap();
+    assert!(
+        how.contains("30%") && how.contains("buyer-settle") && how.contains("no newline") && how.contains(&some),
+        "{how}"
+    );
+    assert_eq!(next(&two), Value::Null, "nothing sent there");
     // Strangers see none of it.
     let (_, v) = srv.get(&format!("/api/orders?order={two}")).await;
     assert_eq!(v["orders"][0]["shop"]["address"], shop, "the shop as both sides name it: {v}");

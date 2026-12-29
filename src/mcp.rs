@@ -1267,6 +1267,13 @@ async fn explain(site: &Site, orders: &mut Value) {
         if let Some(why) = o["refundCause"].as_u64().and_then(|n| REFUND_WHY.get(n as usize)) {
             o["refundReason"] = json!(why);
         }
+        if o["role"] == "buyer" && o["settlement"].is_object() {
+            let share = o["settlement"]["bps"].as_f64().unwrap_or(0.0) / 100.0;
+            o["next"] = json!(format!(
+                "The seller has sent a settlement: {share}% of the price back to the buyer, the rest to the seller, and the order closes. If the person agrees: in Eravon, buyer-offers with instance {} lists it; save its document, exactly as it is and with no newline added, in a file; buyer-settle with settle, the path of that file, and send true. It cannot be taken back.",
+                o["order"].as_str().unwrap_or_default()
+            ));
+        }
     }
 }
 
