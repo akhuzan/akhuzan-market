@@ -474,7 +474,7 @@ AI 用 §5.3.2 的模型、规则与当天的总次数，每个聊天一天至�
 
 **买家的指引。** `buying_guide` 从头到尾写怎么买：`start`（两处各办什么）、`pay`（取哪一条付款链接，用 Eravon 的 `buyer-open` 核对、`buyer-link-pay` 一次签单付款，再把回执交到本站）、`after`（发收货地址、确认、评价）、`back`（撤单、退货与部分退款、和解、争议）。`get_item` 的答复带 `next`，指到付款那一段。
 
-**卖家的工具。** `selling_guide`（从头到尾怎么卖，哪一步在本站、哪一步在 Eravon）、`my_shop`（店铺现状与待办）、`set_shop_profile`、`set_return_terms`、`add_pictures`、`make_listing`、`change_listing`、`offer_price`、`quote_request`、`listing_status`、`my_items`、`my_orders`、`export_conversation`。被停用的店，`my_shop`、`my_items` 与 `listing_status` 写明已停用，并带公开名单里的缘由与所引的单。发布、开案、交付、退款、和解在 Eravon，由 Eravon 自己的工具（`eravon mcp`）办。
+**卖家的工具。** `selling_guide`（从头到尾怎么卖，哪一步在本站、哪一步在 Eravon）、`my_shop`（店铺现状与待办）、`set_shop_profile`、`set_return_terms`、`terms_template`、`add_pictures`、`make_listing`、`change_listing`、`offer_price`、`quote_request`、`listing_status`、`my_items`、`my_orders`、`export_conversation`。被停用的店，`my_shop`、`my_items` 与 `listing_status` 写明已停用，并带公开名单里的缘由与所引的单。发布、开案、交付、退款、和解在 Eravon，由 Eravon 自己的工具（`eravon mcp`）办。
 
 **商品包。** `POST /api/me/package` 照一份描述写出 Eravon 要导入的草稿与商品包，上架页与 AI 用的是同一份规则（`goods.rs`）：`{goods, lang?, item?, copy?, quote?, offer?, check?, code?}`。`goods` 是商品的描述；带 `item`（目录里的商品 id）时只写要改的几项，其余照链上现在的，一项不写即续期；`copy` 从它另起一件。`quote` 是代购对请求的报价，`offer` 是店铺给一位买家的价。答 `{problems:[{field, say}]}`，或 `{item, review, drafts, chains, watch, packages:[{name, fingerprint, url, listings, until}]}`；`review` 为 `kept` 的不必重新审核。`check` 只看不做。隐私报价先存好原件再给包。包的链接 `GET /api/packages/<钥>/<文件名>` 一天有效，不用登录，内容加密存放。
 
@@ -538,6 +538,10 @@ AI 用 §5.3.2 的模型、规则与当天的总次数，每个聊天一天至�
 **不提供的地方。** 受美国或欧盟全面制裁的古巴（`CU`）、伊朗（`IR`）与朝鲜（`KP`）不在任何一处名单里，`ship-from`、`serves` 与 `ship-to` 写了它们的标记块作废（约法 R8）。
 
 **上架页的默认值。** 发货地先填账号所在地，寄送先填发货国。交付期限按发货地到最远一处收货地的距离（两国中心点之间的球面距离，`web/centers.json`）给出：本国之内 7 天；2,500 公里内 15，5,000 内 25，9,000 内 35，12,500 内 45，更远或含 `*` 的 60。确认期限要容得下退货：本国之内 30 天，寄往国外 90 天，数字商品 7 天；页面写明买家一直未确认的，到期才能收款，押金同时锁定。都可以随意改，改过的不再动。
+
+**条款模板。** 账号可以像存收货地址那样存几套上架条款，各有名字（至多 24 字，不重名），至多 20 套，其中一套是默认的；第一套自动为默认，删掉默认的那套，由余下最早的一套接替。一套的内容：`{deliver:{home, abroad, digital}, confirm:{home, abroad, digital}, open, refunds:[{percent, when}], note, shipFrom, chains}`，`deliver.digital` 与 `open` 以小时计，其余以天计；为 `null`、为空的一项照网站的默认值。`GET /api/me/templates` 读，`POST` 同址 `{name, terms, default}` 添加，`PUT /api/me/templates/<id>` 整套换掉，`PUT /api/me/templates/<id>/default` 设为默认，`DELETE` 删除，都交回 `{templates:[…]}`；`GET /api/me` 的 `templates` 也带着。改动须是登录的账号或「替我办事」的应用，读不限。
+
+上架页一打开就填好默认的那套，可换选别的或「网站默认值」，再逐件修改；修改、续期与复制旧商品的，先照原商品，换选了模板才照模板换，模板没写的仍照原商品。这一页改过模板里的几项时，出现「更新模板」与「另存为新模板」。由服务器组包时（`POST /api/me/package`，AI 的 `make_listing`、`change_listing`、`quote_request`）同一套规矩：`template` 写哪一套（id 或名字），不写用默认的，改旧商品的不写就不用，`none` 是网站默认值；用了哪套写在答复的 `template`，填进去的写在 `filled`。不用于报价的：退款档位（报价另有自己的），隐私报价的补充说明，货款单的交付期限（跟着仓储天数走）。AI 用 `terms_template`（`do` 为 `add`、`change`、`default`、`delete`）管理，`my_shop` 的 `termTemplates` 读回。
 
 ### 5.10 时间与时区
 
@@ -793,6 +797,7 @@ JSON 进出。出错：HTTP 状态码加 `{"error":{"code":"E_…","message":"�
 | `POST /api/auth/logout` | 是 | `{ok:true}` |
 | `GET /api/me` | 是 | 账号 `{address, username, nickname, bio, city, avatar, createdAt, sellers, buyerNickname}`；`username` 是本站账号的用户名，钱包登录的账号为 `null`；`avatar` 是网址或 `null`，`sellers` 是绑定的卖家地址（卖家钥），`buyerNickname` 是买家昵称 |
 | `PUT /api/me/sellers/<卖家钥>`、`DELETE /api/me/sellers/<卖家钥>` | 是 | 绑定或解除一个 Eravon 卖家地址，交回账号 |
+| `GET`、`POST /api/me/templates`，`PUT`、`DELETE /api/me/templates/<id>`，`PUT /api/me/templates/<id>/default` | 是 | 条款模板（5.8） |
 | `GET /api/me/keys`、`POST /api/me/sellers/<旧地址>/replace` `{lang}` | 是 | 各卖家地址在链上换过钥没有；请新地址签名接续店铺（第七节） |
 | `PUT /api/me/agent` `{platforms, rule, proofs, home, ship}`、`DELETE /api/me/agent` | 是 | 提交（或改写）代购声明、撤回声明，交回账号；账号的 `agent` 为 `{platforms, rule, proofs, home, ship, scope, key, review:{result, codes, note, at}, stopped}` 或 `null`（5.4） |
 | `GET /api/places` | | 各地有几个账号在等代购（5.4）|

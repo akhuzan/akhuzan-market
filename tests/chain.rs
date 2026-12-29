@@ -2081,6 +2081,7 @@ async fn sample_mode() {
             "my_shop",
             "set_shop_profile",
             "set_return_terms",
+            "terms_template",
             "add_pictures",
             "make_listing",
             "change_listing",
@@ -8294,4 +8295,252 @@ async fn an_ai_keeps_a_buyer_informed() {
         (n == 1).then_some(())
     })
     .await;
+}
+
+/// Sets of listing terms, kept like addresses: the default one, or the one named, fills what a
+/// listing leaves out; and an AI does with them everything the page does.
+#[tokio::test]
+async fn terms_templates_fill_listings() {
+    let (a, a_url) = start_mock(ALPHA, true).await;
+    let (_b, b_url) = start_mock(BETA, true).await;
+    let srv = start(&a_url, &b_url).await;
+    let (seller, session) = srv.sign_in(61).await;
+    let (_, stranger) = srv.sign_in(62).await;
+    let call = |t: &str, m: reqwest::Method, path: String, body: Value| {
+        let (t, srv) = (t.to_string(), &srv);
+        async move {
+            let r = srv
+                .http
+                .request(m, format!("{}/api/me/templates{path}", srv.base))
+                .bearer_auth(t)
+                .json(&body)
+                .send()
+                .await
+                .unwrap();
+            (r.status().as_u16(), r.json::<Value>().await.unwrap_or(Value::Null)["templates"].clone())
+        }
+    };
+    use reqwest::Method;
+    let add = |name: &str, terms: Value| call(&session, Method::POST, String::new(), json!({"name": name, "terms": terms}));
+    assert_eq!(srv.get_as("/api/me", &session).await.1["templates"], json!([]));
+    for bad in [
+        json!({"confirm": {"home": 0}}),
+        json!({"confirm": {"home": 366}}),
+        json!({"open": 73}),
+        json!({"refunds": [{"percent": 0, "when": "x"}]}),
+        json!({"shipFrom": "China"}),
+        json!({"chains": [5]}),
+        json!({"price": "3"}),
+    ] {
+        assert_eq!(add("甲", bad.clone()).await.0, 400, "{bad}");
+    }
+    assert_eq!(add(" ", json!({})).await.0, 400, "a name is due");
+    let (st, l) = add(
+        "国内小件",
+        json!({"deliver": {"home": 5}, "confirm": {"home": 14}, "note": "用气泡膜包装。", "shipFrom": "CN-ZJ"}),
+    )
+    .await;
+    assert_eq!(
+        (st, &l[0]["default"], &l[0]["confirm"]["home"]),
+        (200, &json!(true), &json!(14)),
+        "the first is the default: {l}"
+    );
+    assert_eq!(add("国内小件", json!({})).await.0, 400, "a name once");
+    let one = l[0]["id"].as_str().unwrap().to_string();
+    for (m, p) in [
+        (Method::PUT, format!("/{one}")),
+        (Method::DELETE, format!("/{one}")),
+        (Method::PUT, format!("/{one}/default")),
+    ] {
+        assert_eq!(call(&stranger, m, p.clone(), json!({"name": "x"})).await.0, 404, "another account's: {p}");
+    }
+
+    // A read-only connection sees them and changes nothing.
+    let mut reader = Ai::register(&srv, "http://localhost/callback").await;
+    reader.connect(&srv, &session, false).await;
+    let v = reader.rpc("tools/list", json!({})).await.to_string();
+    assert!(!v.contains("\"terms_template\"") && v.contains("\"my_shop\""), "{v}");
+
+    let mut ai = Ai::register(&srv, "http://localhost/callback").await;
+    ai.connect(&srv, &session, true).await;
+    ai.call("set_return_terms", json!({"give": 3, "send": 7, "check": 3})).await;
+    // Added, seen, changed, made the default and deleted by the AI.
+    let v = ai
+        .call(
+            "terms_template",
+            json!({"do": "add", "name": "寄往国外", "deliver_home": 6, "deliver_abroad": 40, "confirm_abroad": 80, "open_hours": 48, "chains": [BETA],
+                   "refunds": [{"percent": 100, "when": "没有送到"}, {"percent": 0, "when": "照说明交付"}]}),
+        )
+        .await;
+    assert_eq!(v["termTemplates"].as_array().unwrap().len(), 2, "{v}");
+    assert!(v["termTemplates"][0]["default"] == true && v["termTemplates"][1]["default"] == false, "{v}");
+    let v = ai
+        .call(
+            "terms_template",
+            json!({"do": "change", "template": "寄往国外", "note": "附海关申报单。", "open_hours": 36}),
+        )
+        .await;
+    let t = &v["termTemplates"][1];
+    assert!(
+        t["note"] == "附海关申报单。" && t["open"] == 36 && t["deliver"]["abroad"] == 40 && t["refunds"][0]["percent"] == 0.0,
+        "what is left out stays: {v}"
+    );
+    assert_eq!(ai.call("my_shop", json!({})).await["termTemplates"], v["termTemplates"]);
+    let no = ai
+        .rpc(
+            "tools/call",
+            json!({"name": "terms_template", "arguments": {"do": "change", "template": "没有这套", "note": "x"}}),
+        )
+        .await;
+    assert!(no["result"]["isError"] == true && no.to_string().contains("my_shop lists them"), "{no}");
+
+    let pic = srv.upload(&session, 5).await["sha256"].as_str().unwrap().to_string();
+    let item = |more: Value| {
+        let mut g = json!({"name": "茶杯", "description": "白瓷。", "category": "home/tableware", "pictures": [pic], "price": "25",
+                           "shipping": [{"to": ["CN"], "freight": "0"}], "language": "zh", "check_only": true});
+        g.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        g
+    };
+    let times = |v: &Value| {
+        let l = &v["listings"][0];
+        ["deliver_within", "confirm_within", "open_within"].map(|k| l[k].as_str().unwrap_or_else(|| panic!("{v}")).to_string())
+    };
+    // The default one fills what is left out, says so, and what the listing says itself comes first.
+    let v = ai.call("make_listing", item(json!({}))).await;
+    assert_eq!(times(&v), ["5d", "14d", "1d"], "{v}");
+    let terms = v["listings"][0]["terms"].as_str().unwrap().to_string();
+    assert!(
+        v["template"] == "国内小件" && terms.contains("从浙江寄往") && terms.contains("用气泡膜包装。"),
+        "{v}"
+    );
+    assert!(v["filled"].to_string().contains("terms template 国内小件"), "{v}");
+    let v = ai
+        .call(
+            "make_listing",
+            item(json!({"confirm_within": "20d", "deliver_within": "3d", "note": "另行说明。"})),
+        )
+        .await;
+    assert_eq!(times(&v)[..2], ["3d", "20d"], "{v}");
+    let terms = v["listings"][0]["terms"].as_str().unwrap().to_string();
+    assert!(terms.contains("另行说明。") && !terms.contains("气泡膜"), "{terms}");
+    // Another by its name or its id; none of them; one that is not there.
+    let id = t["id"].as_str().unwrap().to_string();
+    for which in ["寄往国外", id.as_str()] {
+        let v = ai
+            .call("make_listing", item(json!({"template": which, "shipping": [{"to": ["DE"], "freight": "0"}]})))
+            .await;
+        assert_eq!(times(&v), ["40d", "80d", "36h"], "{v}");
+        assert!(v["chains"] == json!([BETA]) && v["listings"][0].to_string().contains("没有送到"), "{v}");
+    }
+    let v = ai.call("make_listing", item(json!({"template": "none", "deliver_within": "3d"}))).await;
+    assert!(times(&v) == ["3d", "30d", "1d"] && v["template"].is_null(), "{v}");
+    let v = ai.call("make_listing", item(json!({"template": "没有这套"}))).await;
+    assert_eq!(v["problems"][0]["field"], "template", "{v}");
+
+    // An item on chain keeps its own terms when it is changed, unless a set is named for it.
+    let block = format!("item cup00001\ncategory home/tableware\nship-from CN-GD\naccount {seller}\nserves CN\npostage 0");
+    post_listing(&a, &spec(ALPHA, &seller, &goods("茶杯", "白瓷。", &block, &[(&pic, "杯.jpg")])), 101);
+    set_latest(&a, 104);
+    srv.indexed(104, 100).await;
+    let old = id_of(&seller, "cup00001");
+    let v = poll("the item to change", || async {
+        let v = ai
+            .call("change_listing", json!({"item": old, "price": "26", "refunds": [{"percent": 0, "when": "照说明"}, {"percent": 100, "when": "未送到"}], "check_only": true, "language": "zh"}))
+            .await;
+        v["listings"].is_array().then_some(v)
+    })
+    .await;
+    let own = times(&v);
+    assert!(own != ["5d", "14d", "1d"] && v["template"].is_null(), "{v}");
+    let v = ai
+        .call(
+            "change_listing",
+            json!({"item": old, "template": "寄往国外", "check_only": true, "language": "zh"}),
+        )
+        .await;
+    let now = times(&v);
+    assert_eq!(
+        (now[0].as_str(), &now[1], now[2].as_str()),
+        ("6d", &own[1], "36h"),
+        "the set where it speaks, the item's own where not: {v}"
+    );
+    assert!(v["listings"][0]["terms"].as_str().unwrap().contains("附海关申报单。"), "{v}");
+
+    let v = ai.call("terms_template", json!({"do": "default", "template": id})).await;
+    assert!(v["termTemplates"][0]["default"] == false && v["termTemplates"][1]["default"] == true, "{v}");
+    assert_eq!(ai.call("make_listing", item(json!({}))).await["template"], "寄往国外");
+    let v = ai.call("terms_template", json!({"do": "delete", "template": "寄往国外"})).await;
+    assert!(
+        v["termTemplates"].as_array().unwrap().len() == 1 && v["termTemplates"][0]["default"] == true,
+        "the oldest left takes over: {v}"
+    );
+    let v = ai.call("terms_template", json!({"do": "delete", "template": "国内小件"})).await;
+    assert_eq!(v["termTemplates"], json!([]));
+    let v = ai.call("make_listing", item(json!({"deliver_within": "3d"}))).await;
+    assert!(times(&v) == ["3d", "30d", "1d"] && v["template"].is_null(), "{v}");
+}
+
+/// A buying agent's AI answers requests with the shop's templates: the times and words of the
+/// default one or of the one it names, never the refund tiers, which quotes have of their own.
+#[tokio::test]
+async fn an_ai_quotes_with_a_template() {
+    let (a, a_url) = start_mock(ALPHA, true).await;
+    let (_b, b_url) = start_mock(BETA, true).await;
+    let srv = start(&a_url, &b_url).await;
+    let (agent, session) = srv.sign_in(71).await;
+    let (_, buyer) = srv.sign_in(72).await;
+    set_latest(&a, 103);
+    srv.indexed(103, 100).await;
+    let mut ai = Ai::register(&srv, "http://localhost/callback").await;
+    ai.connect(&srv, &session, true).await;
+    ai.call("set_return_terms", json!({"give": 3, "send": 7, "check": 3})).await;
+    ai.call(
+        "declare_agent",
+        json!({"platforms": ["jd", "taobao"], "rule": "标价的 9%", "proofs": ["waybill"], "home": true, "ship": {"to": ["JP"], "channels": ["express"], "storage": 30}}),
+    )
+    .await;
+    let me = srv.get_as("/api/me", &session).await.1;
+    assert!(srv.cli(&["agent", "pass", me["agent"]["key"].as_str().unwrap()]).0);
+    let l = json!([{"percent": 0, "when": "只给上架用甲"}, {"percent": 100, "when": "只给上架用乙"}]);
+    ai.call("terms_template", json!({"do": "add", "name": "代购", "deliver_home": 9, "confirm_home": 21, "deliver_abroad": 33, "confirm_abroad": 75, "open_hours": 36, "note": "附开箱照片。", "refunds": l})).await;
+    ai.call("terms_template", json!({"do": "add", "name": "急件", "deliver_home": 2, "confirm_home": 12}))
+        .await;
+    let ask = |body: Value| {
+        let (srv, buyer) = (&srv, buyer.clone());
+        async move {
+            let (st, v) = srv.post_json("/api/requests", &buyer, body).await;
+            assert_eq!(st, 200, "{v}");
+            v["requests"].as_array().or(v.as_array()).unwrap()[0]["ref"].as_str().unwrap().to_string()
+        }
+    };
+    let link = |u: &str| json!([{"url": u, "spec": "黑色", "qty": 1}]);
+    let home = ask(json!({"agents": [agent], "links": link("https://item.jd.com/100012043978.html")})).await;
+    let away = ask(json!({"agents": [agent], "links": link("https://item.jd.com/100012043979.html"), "country": "JP"})).await;
+    let quote = |r: &str, more: Value| {
+        let mut g = json!({"request": r, "name": "耳机", "price": "100", "category": "electronics/audio", "source": {"url": "https://item.jd.com/100012043978.html", "price": "650"},
+                           "proofs": ["waybill"], "language": "zh", "check_only": true});
+        g.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        g
+    };
+    let read = |v: &Value| {
+        let l = &v["listings"][0];
+        assert!(l.is_object(), "{v}");
+        assert!(!l.to_string().contains("只给上架用"), "a quote has refund tiers of its own: {l}");
+        ["deliver_within", "confirm_within", "open_within"].map(|k| l[k].as_str().unwrap().to_string())
+    };
+    let v = ai.call("quote_request", quote(&home, json!({}))).await;
+    assert_eq!(read(&v), ["9d", "21d", "36h"], "{v}");
+    assert!(
+        v["template"] == "代购" && v["listings"][0]["terms"].as_str().unwrap().contains("附开箱照片。"),
+        "{v}"
+    );
+    let v = ai.call("quote_request", quote(&home, json!({"template": "急件"}))).await;
+    assert_eq!(read(&v), ["2d", "12d", "1d"], "{v}");
+    let v = ai
+        .call("quote_request", quote(&home, json!({"template": "none", "deliver_within": "5d"})))
+        .await;
+    assert!(read(&v) == ["5d", "30d", "1d"] && v["template"].is_null(), "{v}");
+    let abroad = json!({"source": {"url": "https://item.jd.com/100012043979.html", "price": "650"}, "stage": "all", "freight_yuan": "120", "weight": 500});
+    let v = ai.call("quote_request", quote(&away, abroad)).await;
+    assert_eq!(read(&v), ["33d", "75d", "36h"], "one price abroad: {v}");
 }

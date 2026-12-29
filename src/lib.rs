@@ -71,6 +71,7 @@ pub mod shots;
 pub mod statics;
 pub mod stock;
 pub mod telegram;
+pub mod templates;
 pub mod tokens;
 pub mod transcript;
 pub mod verify;

@@ -1611,6 +1611,7 @@
                 abroadMore,
                 el('p', { class: 'hint' }, G.declHint), err, el('div', { class: 'acts' }, save))),
             acct.agent ? el('section', { class: 'sec', id: 'ag-returns' }, el('h2', {}, A.rt.T.rules), A.gd.termsBox(() => A.session.account.terms || null, () => { took(A.session.account); }).el) : null,
+            acct.agent ? el('section', { class: 'sec', id: 'ag-templates' }, el('h2', {}, A.gd.T.df.t), A.gd.templatesBox().el) : null,
             A.bu.termsForm(acct, a => { took(a); draw(); })),
           el('ol', { class: 'guide side' }, G.steps.map(([h, t], i) => el('li', { class: 'gstep' }, el('span', { class: 'num' }, String(i + 1)), el('div', {}, el('h3', {}, h), el('p', {}, t)))))));
     }
@@ -1674,6 +1675,7 @@
               el('label', { for: 'p-nick' }, S.shopName), nick, el('label', { for: 'p-city' }, S.city), city, el('label', { for: 'p-bio' }, S.bio), bio,
               el('p', { class: 'hint' }, S.shopHint), err, el('div', { class: 'acts' }, save))),
           el('section', { class: 'sec', id: 'terms' }, el('h2', {}, A.rt.T.rules), A.gd.termsBox(() => A.session.account.terms || null, () => { acct = A.session.account; }).el),
+          el('section', { class: 'sec', id: 'shop-templates' }, el('h2', {}, A.gd.T.df.t), A.gd.templatesBox().el),
           keySec(),
           funds.length ? el('section', { class: 'sec' }, el('h2', {}, S.depT),
             el('div', { class: 'cbox' }, funds.map(f => crow(`${netName(f.chain)} · ${S.fundAvail}${new Set(funds.map(x => x.k)).size > 1 ? ' · ' + short(f.k) : ''}`, f.av == null ? '—' : `${num(f.av)} USDC`, { mono: false, link: scan('address', f.fund, f.chain) })))) : null,
@@ -2128,6 +2130,7 @@
   }
   const newItemId = () => { const a = new Uint8Array(10); crypto.getRandomValues(a); return [...a].map(b => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join(''); };
   /* 发货地的选择器：一个可搜的列表，「不设置」之下是国内省份与全部国家或地区。值是地点码，空串是不设置 */
+  A.placePicker = placePicker;
   function placePicker(id) {
     let v = '';
     const btn = el('button', { type: 'button', class: 'inp sel pick', id });
@@ -2290,13 +2293,22 @@
     fromPick.el.addEventListener('change', () => { freight.moved(); retime(); upd(); });
     let ownDays = !!was, ownConf = !!was;
     const farHint = el('p', { class: 'hint farhint', id: 'f-far', hidden: true }); $('#f-dd').closest('.grid3').after(farHint);
+    /* 选中的条款模板（templates 的一套；「网站默认值」是空的一套；修改旧商品没换选时是 null）：没自己改过的期限照它填。货款单的交付期限跟着仓储天数走，不用它 */
+    let house = null, tplId = was ? '' : 'site';
+    const awayNow = () => { if (quoting) return !!abroad; const w = GD.windowFor(fromPick.value || A.pl.region.get() || 'CN', freight.value.tiers.flatMap(t => t.serves)); return w.confirm === GD.CONFIRM.abroad; };
+    const kindNow = () => how.value === 'digital' ? 'digital' : !bought() || quoting ? (awayNow() ? 'abroad' : 'home') : 'home';
+    function houseTimes() {
+      if (!house || fast.checked) return; const k = kindNow(), D = house.deliver[k], C = house.confirm[k], unit = $('#f-ddu').dataset.u || 'd';
+      if (D && !ownDays && !(abroad && stageSel.value === 'goods') && (unit === 'h') === (k === 'digital')) $('#f-dd').value = D;
+      if (C && !ownConf) $('#f-cd').value = C;
+    }
     function retime() {
-      const off = quoting || bought() || how.value === 'digital' || fast.checked || $('#f-phased').checked, dd = $('#f-dd'), cd = $('#f-cd'); if (off) { farHint.hidden = true; return; }
+      const off = quoting || bought() || how.value === 'digital' || fast.checked || $('#f-phased').checked, dd = $('#f-dd'), cd = $('#f-cd'); if (off) { farHint.hidden = true; houseTimes(); return; }
       const w = GD.windowFor(fromPick.value || A.pl.region.get() || 'CN', freight.value.tiers.flatMap(t => t.serves));
-      if (!ownDays) dd.value = w.days; if (!ownConf) cd.value = w.confirm;
+      if (!ownDays) dd.value = w.days; if (!ownConf) cd.value = w.confirm; houseTimes();
       farHint.hidden = !w.to && !w.any; if (farHint.hidden) return;
       const same = +dd.value === w.days && +cd.value === w.confirm;
-      farHint.replaceChildren(w.any ? GT.farAny(w.days, w.confirm) : GT.far(A.pl.wordOf(w.to), num(w.km), w.days, w.confirm), ...(same ? [] : [' ', el('button', { type: 'button', class: 'linkbtn', id: 'f-faruse', onclick: () => { ownDays = ownConf = false; retime(); upd(); } }, GT.farUse)]));
+      farHint.replaceChildren(w.any ? GT.farAny(w.days, w.confirm) : GT.far(A.pl.wordOf(w.to), num(w.km), w.days, w.confirm), ...(same ? [] : [' ', el('button', { type: 'button', class: 'linkbtn', id: 'f-faruse', onclick: () => { ownDays = ownConf = !!house; dd.value = w.days; cd.value = w.confirm; retime(); upd(); } }, GT.farUse)]));
     }
     if (quoting && abroad && !fast.checked) $('#f-cd').value = GD.CONFIRM.abroad;
     $('#f-cd').closest('.field').append(el('p', { class: 'hint', id: 'f-cdhint' }, GT.cdHint));
@@ -2318,7 +2330,7 @@
       freight.el.closest('.field').hidden = dig || !!quoting;
       if (dig) kindSel.value = 'own'; if (dig) srcMore.hidden = true;
       /* 数字商品按小时算交付期限，实物按天 */
-      const u = $('#f-ddu'), un = fast.checked ? 'm' : dig && !$('#f-phased').checked ? 'h' : 'd'; if ((u.dataset.u || 'd') !== un) { u.dataset.u = un; u.textContent = GD.unitWord(un); $('#f-dd').value = { m: 30, h: 24, d: 7 }[un]; $('#f-cd').value = un === 'm' ? 20 : dig ? 7 : quoting && abroad ? GD.CONFIRM.abroad : GD.CONFIRM.home; ownConf = !!was && ownConf; }
+      const u = $('#f-ddu'), un = fast.checked ? 'm' : dig && !$('#f-phased').checked ? 'h' : 'd'; if ((u.dataset.u || 'd') !== un) { u.dataset.u = un; u.textContent = GD.unitWord(un); $('#f-dd').value = { m: 30, h: 24, d: 7 }[un]; $('#f-cd').value = un === 'm' ? 20 : dig ? 7 : quoting && abroad ? GD.CONFIRM.abroad : GD.CONFIRM.home; ownConf = !!was && ownConf; ownDays = !!was && ownDays; }
       $('#f-cd').nextElementSibling.textContent = fast.checked ? GT.minute : GT.dayU; $('#f-open').nextElementSibling.textContent = fast.checked ? GT.minute : GT.hour;
       $$('.phu').forEach(e => { e.textContent = fast.checked ? GT.minute : S.dayU; }); $('#f-open').placeholder = fast.checked ? 60 : 24;
       const oh = $('#f-open').closest('.field').querySelector('.hint'); if (!oh.dataset.h) oh.dataset.h = oh.textContent; oh.textContent = ($('#f-phased').checked ? S.phaseOpenHint + (EN ? ' ' : '') : '') + (fast.checked ? oh.dataset.h.replace('24 小时，至多 72 小时', '60 分钟，至多 72 分钟').replace('24 hours, at most 72', '60 minutes, at most 72').replace('24 horas, máximo 72', '60 minutos, máximo 72').replace('24 heures, 72 au plus', '60 minutes, 72 au plus').replace('24 jam, paling lama 72', '60 menit, paling lama 72').replace('24 ساعة، والحد 72', '60 دقيقة، والحد 72') : oh.dataset.h);
@@ -2381,7 +2393,7 @@
     const defNet = ((parcel && CAT.chains.find(c => c.id === parcel.chain)) || CAT.chains.find(c => c.id === 8453) || CAT.chains[0] || {}).id;
     $('#f-nets').append(A.chainCards(CAT.chains.map(c => c.id), { role: 'seller', multi: true, checked: [defNet] }));
     const tiersHost = $('#tiers');
-    const addTier = (pct, when) => { const row = el('div', { class: 'tierrow' }, el('div', { class: 'unit' }, el('input', { class: 'inp', type: 'number', min: 0, max: 100, step: 1, value: pct, 'aria-label': S.tierPct }), el('em', {}, '%')), el('input', { class: 'inp', value: when, placeholder: S.tierWhen, 'aria-label': S.tierWhen }), el('button', { type: 'button', class: 'rm', 'aria-label': S.rmTier, html: ICON.x, onclick: () => { row.remove(); upd(); } })); tiersHost.append(row); };
+    const addTier = (pct, when) => { tiersHost.append(GD.tierRow(pct, when, () => upd())); };
     /* 代购报价用代购的退款档位：凭证不全、核对不上、货物因购货资金来路被追缴，各有其档；寄往海外的按报价方式另有一套 */
     (quoting && !abroad ? S.ag.tiers : S.defTiers).forEach(t => addTier(...t));
     /* 报价方式：运费单没有来源链接与平台标价，分类是国际寄送；货款单不写运费、重量与含税 */
@@ -2394,7 +2406,7 @@
       if (fr) { $('#f-cat').value = 'services/shipping'; paintCharge(true); $$('input', proofBox).forEach(i => { i.checked = i.value === 'waybill'; }); }
       syncFrom();
       $('#f-dd').value = { all: 45, goods: +storeIn.value + 60, freight: 45 }[st];
-      tiersHost.replaceChildren(); AG.tiersAbroad[st].forEach(t => addTier(...t));
+      tiersHost.replaceChildren(); AG.tiersAbroad[st].forEach(t => addTier(...t)); houseTimes();
     }
     if (abroad) { stageSel.value = parcel ? 'freight' : 'goods'; stageSel.addEventListener('change', () => { applyStage(); upd(); }); applyStage(); }
     $('#addtier').onclick = () => { addTier('', ''); upd(); };
@@ -2420,7 +2432,7 @@
       return {
         name: $('#f-name').value.trim(), category, sub, unit: GD.UNIT[$('#f-ddu').dataset.u || 'd'], unitC: fast.checked ? 60 : 86400, unitO: fast.checked ? 60 : 3600, variants: !phased && !quoting && variants.on ? variants.value : null, ship2: how.value === 'digital' || bought() && !!abroad || quoting ? null : freight.value, terms: quoting ? null : (A.session.account && A.session.account.terms) || null, description: $('#f-desc').value.trim(), delivery: how.value === 'digital' ? digital.text : $('#f-del').value.trim(), price,
         deliveryDays: +$('#f-dd').value, confirmDays: +$('#f-cd').value, openHours: $('#f-open').value.trim() === '' ? (fast.checked ? 60 : 24) : +$('#f-open').value, how: bought() ? 'physical' : how.value, shipFrom: bought() || how.value === 'digital' ? '' : fromPick.value, limitText: lim, limit: lim ? Math.floor(+lim) : null,
-        tiers: $$('.tierrow', tiersHost).map(r => ({ pct: +$$('input', r)[0].value, when: $$('input', r)[1].value.trim(), raw: $$('input', r)[0].value })),
+        tiers: GD.readTiers(tiersHost),
         phases, referrer: sel.value, chains: $$('#f-nets input:checked').map(i => +i.value),
         buy: kindSel.value === 'buy', srcLink: A.findLink(srcIn.value), srcPlat: (A.platformOfUrl(A.findLink(srcIn.value) || '') || {}).id || null, srcPrice: srcPrice.value.trim(), proofs: $$('input:checked', proofBox).map(i => i.value),
         moreLinks: kindSel.value === 'buy' ? moreLinks : [], abroad, stage: abroad ? stageSel.value : null, freight: freightIn.value.trim(), weightKg: weightIn.value.trim(), duty: dutyCk.checked, rate: abroad ? readRate() : null, until: untilIn.value, store: +storeIn.value, grams: parcel ? charged() : null,
@@ -2464,16 +2476,13 @@
       if (!(d.confirmDays >= 1)) errs.cd = S.eCd;
       /* 退货条例是条款全文的一部分：没设过的，实物不能上架、不能报价。运费单上没有要退的东西 */
       if (noTerms(d)) errs.terms = GT.tFirst;
-      if (d.tiers.length < 2) errs.tiers = S.eT2;
-      else if (d.tiers.some(t => t.raw === '' || !(t.pct >= 0 && t.pct <= 100) || !t.when)) errs.tiers = S.eT;
-      else if (new Set(d.tiers.map(t => t.pct)).size !== d.tiers.length) errs.tiers = S.eTdup;
-      else if (!d.tiers.some(t => t.pct === 0) || !d.tiers.some(t => t.pct === 100)) errs.tiers = S.eTends;
+      { const m = GD.badTiers(d.tiers); if (m) errs.tiers = m; }
       if (d.phases && (d.phases.length < 2 || d.phases.some(p => !p.name || !(p.price > 0) || !(p.days >= 1)))) errs.phases = S.ePh;
       return errs;
     }
-    let shown = false;
+    let shown = false, ready = false;
     function upd() {
-      const d = read(), errs = shown ? check(d) : {}; firstT.hidden = !noTerms(d);
+      const d = read(), errs = shown ? check(d) : {}; firstT.hidden = !noTerms(d); if (ready) paintKeep(d);
       $$('.err[data-for]').forEach(e => { const m = errs[e.dataset.for]; e.textContent = m || ''; e.classList.toggle('on', !!m); });
       const me_ = A.session.account;
       const blank = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3 4"><rect width="3" height="4" fill="#ededea"/></svg>');
@@ -2584,11 +2593,12 @@
       if (quoting) A.draft.set('quote', Object.assign({}, quoting, { done: [...new Set([...quotedUrls, ...asked.filter((l, i) => chosen.has(i)).map(l => l.url)])] }));
       const panel = pubWatch(rec);
       const rest = asked.length - new Set([...asked.map((l, i) => i).filter(i => chosen.has(i) || quotedUrls.has(asked[i].url))]).size;
-      $('#pubwatch').replaceChildren(panel, rest > 0 ? el('button', { type: 'button', class: 'btn', id: 'quotenext', onclick: () => { const q = Object.assign({}, quoting, { keep: { fast: fast.checked, nets: $$('#f-nets input:checked').map(i => +i.value), v: ['f-store', 'f-until', 'f-dd', 'f-cd', 'f-open'].map(k => ($('#' + k) || {}).value) }, done: [...quotedUrls, ...asked.filter((l, i) => chosen.has(i)).map(l => l.url)] }); A.bu.startQuote(q); } }, U.next(rest)) : '');
+      $('#pubwatch').replaceChildren(panel, rest > 0 ? el('button', { type: 'button', class: 'btn', id: 'quotenext', onclick: () => { const q = Object.assign({}, quoting, { keep: { fast: fast.checked, tpl: tplId, nets: $$('#f-nets input:checked').map(i => +i.value), v: ['f-store', 'f-until', 'f-dd', 'f-cd', 'f-open'].map(k => ($('#' + k) || {}).value) }, done: [...quotedUrls, ...asked.filter((l, i) => chosen.has(i)).map(l => l.url)] }); A.bu.startQuote(q); } }, U.next(rest)) : '');
       panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     });
     $('#pk').replaceWith(A.promptKey(() => build(b => A.openPrompt('publish', { zip: store.get('lastzip', 'akhuzan-xxxxxxxx.zip'), guild: EN ? CAT.guild.nameEn : CAT.guild.name, chains: b.d.chains.map(id => ({ id, name: netName(id), pointer: `galeed:guild:${id}:${CAT.guild.address}` })), old: !!was && mode !== 'copy' }, { title: S.publishT })), true));
-    document.addEventListener('am:account', () => { terms.ask(true); upd(); });
+    /* 进了页面才登录的：还没动手填，就补上他默认的那套模板 */
+    document.addEventListener('am:account', () => { if (ready) { if (!was && tplId === 'site' && !$('#f-name').value.trim() && !imgs.length) useDefault(); else fillSel(); } terms.ask(true); upd(); });
     /* 改的只是价格、库存与运费，就不用重新审核；别的一动就要。先说清楚，免得改完才发现商品暂时不展示 */
     function paintAgain(d) {
       const n = $('#f-again'); if (!was || mode === 'copy' || !A.session.account) { n.hidden = true; return; }
@@ -2636,12 +2646,63 @@
       syncVar(); drawThumbs();
       if (mode === 'edit') $('#sellform').prepend(el('div', { class: 'bindrow' }, el('div', {}, el('small', {}, GD.updates() ? S.oldLink2 : S.gsl.oldLink))));
     }
-    syncVar(); if (was) await fill();
+    /* 条款模板：选一套，这几项就照它换过来；它没写的，新商品按网站默认，旧商品照原来的 */
+    const F = GT.df, tplSel = el('select', { class: 'sel', id: 'f-tpl' }), tplEdit = el('button', { type: 'button', class: 'linkbtn', id: 'edittpl', onclick: () => { const t = GD.templates().find(x => x.id === tplId); if (t) GD.templateSheet(t, n => { fillSel(); useSet(n.id); }); } }, GT.tEdit);
+    const tplF = el('div', { class: 'field', id: 'fw-tpl', hidden: true }, el('div', { class: 'lab' }, el('label', { for: 'f-tpl' }, F.t), tplEdit), tplSel);
+    $('#f-dd').closest('.grid3').before(tplF); if (A.CONF.rehearsal) fast.closest('.field').before(tplF);
+    const fillSel = () => {
+      const l = GD.templates().slice().sort((a, b) => b.default - a.default); tplSel.replaceChildren(...[was ? el('option', { value: '' }, F.orig) : null, ...l.map(t => el('option', { value: t.id }, t.name + (t.default ? S.sep + F.isDef : ''))), el('option', { value: 'site' }, F.site)].filter(Boolean));
+      if (tplId && tplId !== 'site' && !l.some(t => t.id === tplId)) tplId = was ? '' : 'site'; tplSel.value = tplId; tplF.hidden = !l.length; tplEdit.hidden = !tplId || tplId === 'site';
+    };
+    const siteTimes = () => { if (how.value === 'digital') return [24, 7]; if (abroad) return [{ all: 45, goods: +storeIn.value + 60, freight: 45 }[stageSel.value], GD.CONFIRM.abroad]; if (bought()) return [7, GD.CONFIRM.home]; const w = GD.windowFor(fromPick.value || regionWas || 'CN', freight.value.tiers.flatMap(t => t.serves)); return [w.days, w.confirm]; };
+    const regionWas = A.pl.region.get() || '', netsNow = () => $$('#f-nets input:checked').map(i => +i.value), setNets = l => $$('#f-nets input').forEach(i => { i.checked = l.includes(+i.value); });
+    let first = null, lastNote = '';
+    const snap = () => ({ dd: $('#f-dd').value, cd: $('#f-cd').value, open: $('#f-open').value, note: $('#f-del').value, from: fromPick.value, nets: netsNow(), tiers: GD.readTiers(tiersHost).map(t => [t.pct, t.when]) });
+    const setTiers = l => { tiersHost.replaceChildren(); l.forEach(t => addTier(...t)); };
+    function useSet(id) {
+      tplId = id; house = id === 'site' ? GD.NOD : GD.templates().find(t => t.id === id) || null; fillSel();
+      const h = house || GD.NOD, o = was && id !== 'site' ? first : null, k = () => kindNow(), nt = $('#f-del');
+      /* 自己写的补充说明不替他换掉；上一套模板带来的才换 */
+      if (!hide && how.value !== 'digital' && (!nt.value.trim() || nt.value === lastNote || !house)) nt.value = h.note || (o ? o.note : ''); lastNote = nt.value;
+      if (!quoting && !bought() && how.value !== 'digital') { fromPick.value = h.shipFrom || (o ? o.from : regionWas); freight.moved(); }
+      if (!quoting) setTiers(h.refunds.length ? h.refunds.map(r => [r.percent, r.when]) : o ? o.tiers : S.defTiers);
+      const nets = h.chains.filter(c => CAT.chains.some(x => x.id === c)); if (!parcel) setNets(nets.length ? nets : o ? o.nets : [defNet]);
+      if (!fast.checked) {
+        $('#f-open').value = h.open || (o ? o.open : ''); ownDays = ownConf = false; const [d, c] = siteTimes(); $('#f-dd').value = d; $('#f-cd').value = c; retime();
+        if (o) { if (!h.deliver[k()]) { $('#f-dd').value = o.dd; ownDays = true; } if (!h.confirm[k()]) { $('#f-cd').value = o.cd; ownConf = true; } }
+      }
+      upd();
+    }
+    tplSel.addEventListener('change', () => useSet(tplSel.value));
+    /* 这一页改过的几项：更新选中的那一套，或另存一套。与网站默认一样的不存，免得日后网站的建议到不了他 */
+    const updK = el('button', { type: 'button', class: 'linkbtn', id: 'updtpl' }), newK = el('button', { type: 'button', class: 'linkbtn', id: 'savetpl' }, F.saveAs);
+    const keepF = el('div', { class: 'field', id: 'fw-keep', hidden: true }, el('div', { class: 'keeps' }, updK, newK), el('p', { class: 'hint' }, F.keepHint));
+    $('#f-again').before(keepF);
+    const blank = { home: null, abroad: null, digital: null }, whole = t => { const v = Object.assign({}, GD.NOD, t ? GD.bare(t) : {}); v.deliver = Object.assign({}, blank, v.deliver); v.confirm = Object.assign({}, blank, v.confirm); return v; };
+    const mine = () => GD.templates().find(t => t.id === tplId) || null;
+    function toKeep(d) {
+      const v = whole(mine()), k = kindNow(), site = siteTimes(), or = (x, own, usual) => own == null && x === usual ? null : x, same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+      if (!d.phases) v.deliver[k] = or(d.deliveryDays, v.deliver[k], site[0]); v.confirm[k] = or(d.confirmDays, v.confirm[k], site[1]); v.open = or(d.openHours, v.open, 24);
+      const l = d.tiers.map(t => ({ percent: t.pct, when: t.when })).sort((a, b) => a.percent - b.percent); if (v.refunds.length || !same(l.map(t => [t.percent, t.when]), S.defTiers)) v.refunds = l;
+      if (d.how !== 'digital') v.note = d.delivery; if (d.how !== 'digital' && !d.buy && (v.shipFrom || d.shipFrom !== regionWas)) v.shipFrom = d.shipFrom || '';
+      if (v.chains.length || !same(d.chains, [defNet])) v.chains = d.chains.slice().sort((a, b) => a - b); return v;
+    }
+    const norm = v => JSON.stringify([v.deliver.home, v.deliver.abroad, v.deliver.digital, v.confirm.home, v.confirm.abroad, v.confirm.digital, v.open, v.refunds.map(r => [r.percent, r.when]), v.note, v.shipFrom, v.chains]);
+    function paintKeep(d) {
+      const t = mine(), off = !!quoting || fast.checked || !A.session.account || !!A.CAT.sample; keepF.hidden = off || norm(toKeep(d)) === norm(whole(t));
+      updK.hidden = !t; updK.textContent = t ? F.upd(t.name) : ''; newK.hidden = GD.templates().length >= 20;
+    }
+    const keeping = f => () => { const d = read(), e = check(d), bad = e.dd || e.cd || e.open || e.tiers || e.nets; if (bad) return toast(bad); f(toKeep(d)); };
+    updK.onclick = keeping(async v => { const t = mine(); updK.disabled = true; try { await GD.setTemplates('PUT', '/' + t.id, { name: t.name, terms: v }); house = mine(); toast(S.saved); } catch (x) { toast(x.code === 'E_RATE' ? S.rate : S.netErr); } updK.disabled = false; upd(); });
+    newK.onclick = keeping(v => GD.templateSheet(v, t => { tplId = t.id; house = t; lastNote = $('#f-del').value; fillSel(); upd(); }));
+    ready = true;
+    const useDefault = () => { const t = GD.templates().find(x => x.default); fillSel(); if (t) useSet(t.id); };
+    syncVar(); if (was) { await fill(); first = snap(); lastNote = first.note; fillSel(); } else useDefault();
     /* 继续报下一件：上一件填的仓储天数、网络与期限接着用 */
     if (quoting && quoting.keep) {
-      const k = quoting.keep; if (k.fast !== fast.checked) { fast.checked = k.fast; syncFrom(); }
+      const k = quoting.keep; if (k.tpl && k.tpl !== tplId && (k.tpl === 'site' || GD.templates().some(t => t.id === k.tpl))) useSet(k.tpl); if (k.fast !== fast.checked) { fast.checked = k.fast; syncFrom(); }
       if (k.nets.length) $$('#f-nets input').forEach(i => { i.checked = k.nets.includes(+i.value); });
-      ['f-store', 'f-until', 'f-dd', 'f-cd', 'f-open'].forEach((id, i) => { const x = $('#' + id); if (x && k.v[i] != null) x.value = k.v[i]; }); ownDays = true;
+      ['f-store', 'f-until', 'f-dd', 'f-cd', 'f-open'].forEach((id, i) => { const x = $('#' + id); if (x && k.v[i] != null) x.value = k.v[i]; }); ownDays = ownConf = true;
     }
     upd();
   }

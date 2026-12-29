@@ -1773,6 +1773,23 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 .gterms{margin:0;padding:12px 14px;border-radius:var(--r-s);background:var(--bg2);font:13.5px/1.7 var(--font);color:var(--ink2);white-space:pre-wrap;overflow-wrap:anywhere}
 .gtbox .lab{margin-bottom:7px}
 .gtbox .gterms+.hint{margin-top:8px}
+.tpls{border-top:1px solid var(--line2);border-bottom:1px solid var(--line2)}
+.tpl{padding:14px 2px;font-size:13.5px;line-height:1.7;color:var(--ink2)}
+.tpl+.tpl{border-top:1px dashed var(--line2)}
+.tpl header{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-bottom:8px}
+.tpl header b{font-size:15px;color:var(--ink);overflow-wrap:anywhere}
+.tpl .act{display:flex;gap:14px;margin-inline-start:auto}
+.tplbox .hint{margin-top:10px}
+.keeps{display:flex;flex-wrap:wrap;gap:6px 18px}
+.dfrows{display:grid;gap:8px;white-space:normal}
+.dfrow{display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px}
+html:not([lang^=zh]) .dfrow{grid-template-columns:120px minmax(0,1fr)}
+.dfrow>span{color:var(--ink3)}
+.dfrow p{margin:0}
+.dfrow>div{white-space:pre-wrap}
+#dfform .lab{margin-bottom:8px}
+#dfform #d-tiers{margin-top:12px}
+@media (max-width:560px){#dfform .grid3 .inp{padding-inline:11px 38px}#dfform .grid3 .unit em{inset-inline-end:9px;font-size:12px}#dfform .grid3{grid-template-columns:repeat(3,minmax(0,1fr))}#dfform .grid3 .f>label{min-height:2.6em;display:flex;align-items:flex-end}}
 .gtform{display:flex;flex-direction:column;gap:14px}
 .gtform .grid2,.gtform .grid3{gap:14px 12px;align-items:end}
 .gtform>.hint{margin:-4px 0 0}

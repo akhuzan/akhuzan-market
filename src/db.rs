@@ -915,6 +915,19 @@ ALTER TABLE proof_requests ADD COLUMN replaces TEXT;
 CREATE INDEX opened_instance ON opened (chain, instance);
 CREATE INDEX postings_key ON postings (chain, key);
 "#,
+    r#"
+-- An account's sets of listing terms (`templates`), one of them the one new listings begin with.
+CREATE TABLE term_templates (
+  account    TEXT    NOT NULL,
+  id         TEXT    NOT NULL,
+  name       TEXT    NOT NULL,
+  body       TEXT    NOT NULL,
+  chosen     INTEGER NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (account, id)
+) WITHOUT ROWID;
+"#,
 ];
 
 pub fn now() -> i64 {

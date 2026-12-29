@@ -61,6 +61,10 @@ struct MakeReq {
     /// The code in the market block, chosen by the page that waits for the posting.
     #[serde(default)]
     code: Option<String>,
+    /// The set of the shop's terms to fill in what is left out, by id or name; left out, the
+    /// default one, and for an item being changed none; `none`: the site's own defaults.
+    #[serde(default)]
+    template: Option<String>,
 }
 
 #[derive(Clone, Deserialize)]
@@ -103,8 +107,24 @@ async fn make(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): Js
     }
     let me = auth.address.clone();
     let who = me.clone();
-    let said = app.store.read(move |c| Ok::<_, ApiError>(pledge::declared(c, &who)?)).await?;
-    let given = match req.goods {
+    // An item changed or copied keeps its own terms unless a set is named for it.
+    let (asked_set, new) = (req.template.clone(), req.item.is_none());
+    let (said, picked) = app
+        .store
+        .read(move |c| {
+            let set = if new || asked_set.is_some() {
+                crate::templates::pick(c, &who, asked_set.as_deref())
+            } else {
+                Ok(None)
+            };
+            Ok::<_, ApiError>((pledge::declared(c, &who)?, set))
+        })
+        .await?;
+    let (template, house) = match picked {
+        Ok(p) => p.unzip(),
+        Err(e) => return Ok(problem("template", e.message)),
+    };
+    let mut given = match req.goods {
         Value::Null => Map::new(),
         Value::Object(m) => m,
         _ => return Err(ApiError::form("goods is an object")),
@@ -128,6 +148,32 @@ async fn make(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): Js
     if let Some(o) = &req.offer {
         return offer(&app, &me, o, &said, zh, req.check).await;
     }
+    let asked = match &req.quote {
+        Some(q) => Some(request_of(&app, &me, q, &said).await?),
+        None => None,
+    };
+    // What a new listing leaves out is the shop's own default where it has one; the times, which
+    // hang on where the goods go, are filled in by `goods::compose`.
+    let mut from_house = Vec::new();
+    if let Some(d) = &house {
+        let quoted = asked.is_some();
+        let hidden = asked.as_ref().is_some_and(|a| a.request["private"]["goods"] == true);
+        let sent = !quoted && !given.contains_key("digital") && !given.contains_key("source");
+        let chains: Vec<u64> = d.chains.iter().copied().filter(|c| app.cfg.chain(*c).is_some()).collect();
+        let parts = [
+            ("note", json!(d.note), !d.note.is_empty() && !hidden && !given.contains_key("digital")),
+            ("ship_from", json!(d.ship_from), !d.ship_from.is_empty() && sent),
+            ("refunds", json!(d.refunds), !d.refunds.is_empty() && !quoted),
+            ("chains", json!(chains), !chains.is_empty()),
+        ];
+        for (k, v, fits) in parts {
+            if fits && !given.contains_key(k) {
+                from_house.push(format!("{k}: {}", v.as_str().map_or_else(|| v.to_string(), str::to_string)));
+                given.insert(k.into(), v);
+            }
+        }
+    }
+    let mut had = None;
     let goods = {
         let mut base = match &was {
             Some((_, g)) => serde_json::to_value(g).map_err(anyhow::Error::from)?,
@@ -141,6 +187,10 @@ async fn make(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): Js
             if given.contains_key("phases") {
                 b.remove("options");
                 b.remove("variants");
+            }
+            if let (Some(_), Some((_, g))) = (&house, &was) {
+                had = Some([&g.deliver_within, &g.confirm_within, &g.open_within].map(|s| goods::span(s)));
+                ["deliver_within", "confirm_within", "open_within"].iter().for_each(|k| drop(b.remove(*k)));
             }
             b.extend(given);
         }
@@ -159,10 +209,6 @@ async fn make(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): Js
             ),
         ));
     }
-    let asked = match &req.quote {
-        Some(q) => Some(request_of(&app, &me, q, &said).await?),
-        None => None,
-    };
     let changing = was.is_some() && !req.copy;
     let code = match (&was, changing) {
         (Some((v, _)), true) => v["item"].as_str().unwrap_or_default().to_string(),
@@ -204,16 +250,24 @@ async fn make(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): Js
             asked: asked.as_ref().zip(req.quote.as_ref()),
             series: &series,
             today: &iso(db::now())[..10],
+            house: house.as_ref(),
+            had,
         },
     );
-    let made = match made {
+    let mut made = match made {
         Ok(m) => m,
         Err(p) => return Ok(told(p)),
     };
+    if let Some(name) = &template {
+        made.filled.extend(from_house);
+        made.filled.push(format!(
+            "what was left out is filled in from the terms template {name}, then from the site's defaults"
+        ));
+    }
     let kept = was.as_ref().filter(|_| changing).map(|(v, g)| kept(v, g, &goods, &made));
     let mut out = json!({
         "item": code, "review": match (&req.quote, kept) { (Some(_), _) => "none", (_, Some(true)) => "kept", _ => "needed" },
-        "drafts": made.drafts, "chains": made.chains, "watch": made.watch, "hidden": made.hidden, "filled": made.filled,
+        "drafts": made.drafts, "chains": made.chains, "watch": made.watch, "hidden": made.hidden, "filled": made.filled, "template": template,
     });
     if !req.check {
         finish(&app, &me, &made, req.quote.is_none(), zh, &mut out).await?;

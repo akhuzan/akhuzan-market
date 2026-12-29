@@ -44,14 +44,15 @@ fn goods_properties() -> Map<String, Value> {
         "phases": {"type": "array", "description": "For work paid in stages, 2 to 16, instead of price and options. Each is an order of its own; the next opens once the one before is paid out.", "items": {"type": "object", "additionalProperties": false, "required": ["name", "price", "deliver_within"], "properties": {
             "name": {"type": "string"}, "price": money, "deliver_within": {"type": "string", "description": "e.g. 7d"}, "note": {"type": "string"}
         }}},
-        "deliver_within": {"type": "string", "description": "By when, counted from the judge taking the case, the seller has sent the goods and submitted the delivery in Eravon: 7d, 24h. Past it the buyer can take the whole price back, so ask the seller, and leave room for slow post (the site suggests 7d inside one country, 15d to 60d abroad)."},
-        "confirm_within": {"type": "string", "description": "How long the buyer has to check after delivery; it must leave room for a return. Left out: 30d when it only goes inside one country, 90d for all places when any is abroad, 7d for digital goods."},
-        "open_within": {"type": "string", "description": "How long the seller has to open the case after payment, at most 72h. Left out: 24h."},
-        "refunds": {"type": "array", "description": "The shares a judge may give back, with what each is for; 0 and 100 are among them. Left out: 0, 30 and 100 with the site's words, given back in filled.", "items": {"type": "object", "additionalProperties": false, "required": ["percent", "when"], "properties": {
+        "deliver_within": {"type": "string", "description": "By when, counted from the judge taking the case, the seller has sent the goods and submitted the delivery in Eravon: 7d, 24h. Past it the buyer can take the whole price back, so ask the seller unless a terms template (my_shop, termTemplates) has it, and leave room for slow post (the site suggests 7d inside one country, 15d to 60d abroad)."},
+        "confirm_within": {"type": "string", "description": "How long the buyer has to check after delivery; it must leave room for a return. Left out: the terms template, else 30d when it only goes inside one country, 90d for all places when any is abroad, 7d for digital goods."},
+        "open_within": {"type": "string", "description": "How long the seller has to open the case after payment, at most 72h. Left out: the terms template, else 24h."},
+        "refunds": {"type": "array", "description": "The shares a judge may give back, with what each is for; 0 and 100 are among them. Left out: the terms template, else 0, 30 and 100 with the site's words, given back in filled.", "items": {"type": "object", "additionalProperties": false, "required": ["percent", "when"], "properties": {
             "percent": {"type": "number", "minimum": 0, "maximum": 100}, "when": {"type": "string"}
         }}},
         "note": {"type": "string", "description": "The seller's own additions to the delivery terms. The public terms (shipping, returns) are written by the site."},
-        "chains": {"type": "array", "items": {"type": "integer"}, "description": "Networks to sell on by chain id, of those market_info lists. Left out: Base. Each needs its own deposit and gas."},
+        "template": {"type": "string", "description": "Which of the shop's sets of terms fills in what is left out (times, refund tiers, note, place of dispatch, networks), by id or name: my_shop lists them under termTemplates. Left out: the default one; an item being changed or copied keeps its own terms unless one is named here, and what the set says then replaces them. none: the site's own defaults."},
+        "chains": {"type": "array", "items": {"type": "integer"}, "description": "Networks to sell on by chain id, of those market_info lists. Left out: the terms template, else Base. Each needs its own deposit and gas."},
         "source": {"type": "object", "additionalProperties": false, "description": "For goods bought for the buyer on another platform.", "properties": {
             "url": {"type": "string"}, "price": {"type": "string", "description": "The listed price there, in yuan."}
         }},
@@ -120,6 +121,29 @@ pub fn tools() -> Vec<Value> {
                 "platform": {"type": "boolean", "description": "A buying agent's: goods may go straight back to the platform's shop."},
                 "full": {"type": "boolean", "description": "A buying agent's: a return without a reason gives back the whole price."},
                 "words": {"type": "string", "description": "Anything else, up to 800 characters."}
+            }}
+        }),
+        json!({
+            "name": "terms_template",
+            "description": "The shop's sets of listing terms, each under a name, kept like addresses in an address book: times, refund tiers, the seller's own words, where it ships from, networks. New listings and quotes begin with the default one; make_listing, change_listing and quote_request take another by template. my_shop lists them under termTemplates. do add: a new set, named; the first is the default. do change: what is left out stays; 0, or an empty list or text, goes back to the site's own default. do default: new listings begin with it. do delete: takes it away; where it was the default, the oldest left becomes it. Items on sale and open orders keep their terms whatever is done here. Ask for each value and show the result. The return policy is separate: set_return_terms.",
+            "inputSchema": {"type": "object", "additionalProperties": false, "required": ["do"], "properties": {
+                "do": {"type": "string", "enum": ["add", "change", "default", "delete"]},
+                "template": {"type": "string", "description": "change, default, delete: which one, by id or name."},
+                "name": {"type": "string", "description": "add: its name, up to 24 characters, e.g. Small parcels. change: a new name."},
+                "make_default": {"type": "boolean", "description": "add, change: also make it the default."},
+                "deliver_home": {"type": "integer", "minimum": 0, "maximum": 365, "description": "Days to deliver inside the seller's own country. The site's default: 7 on its page; an AI has to say one."},
+                "deliver_abroad": {"type": "integer", "minimum": 0, "maximum": 365, "description": "Days to deliver abroad."},
+                "deliver_digital": {"type": "integer", "minimum": 0, "maximum": 2160, "description": "Hours to deliver digital goods."},
+                "confirm_home": {"type": "integer", "minimum": 0, "maximum": 365, "description": "Days the buyer has to confirm after delivery, inside the country; leave room for a return. The seller is paid when it ends if the buyer says nothing. The site's default: 30."},
+                "confirm_abroad": {"type": "integer", "minimum": 0, "maximum": 365, "description": "The same for goods sent abroad. The site's default: 90."},
+                "confirm_digital": {"type": "integer", "minimum": 0, "maximum": 365, "description": "The same for digital goods. The site's default: 7."},
+                "open_hours": {"type": "integer", "minimum": 0, "maximum": 72, "description": "Hours to open the case after payment. The site's default: 24."},
+                "refunds": {"type": "array", "description": "The refund tiers of make_listing. Quotes keep tiers of their own.", "items": {"type": "object", "additionalProperties": false, "required": ["percent", "when"], "properties": {
+                    "percent": {"type": "number", "minimum": 0, "maximum": 100}, "when": {"type": "string"}
+                }}},
+                "note": {"type": "string", "description": "The seller's own additions to the delivery terms, up to 800 characters."},
+                "ship_from": {"type": "string", "description": PLACES},
+                "chains": {"type": "array", "items": {"type": "integer"}, "description": "Networks by chain id."}
             }}
         }),
         json!({
@@ -218,11 +242,18 @@ pub(crate) async fn call(site: &Site, name: &str, args: &Args) -> Result<Option<
         "my_shop" => my_shop(site, args).await?,
         "set_shop_profile" => set_profile(site, args).await?,
         "set_return_terms" => set_terms(site, args).await?,
+        "terms_template" => template(site, args).await?,
         "add_pictures" => add_pictures(site, args).await?,
         "make_listing" => {
             let (mut goods, lang, check) = parted(args, &[]);
             let code = goods.remove("code").unwrap_or(Value::Null);
-            made(site, json!({"goods": goods, "lang": lang, "check": check, "code": code}), "published").await?
+            let set = goods.remove("template").unwrap_or(Value::Null);
+            made(
+                site,
+                json!({"goods": goods, "lang": lang, "check": check, "code": code, "template": set}),
+                "published",
+            )
+            .await?
         }
         "change_listing" => {
             let (mut goods, lang, check) = parted(args, &[]);
@@ -231,10 +262,11 @@ pub(crate) async fn call(site: &Site, name: &str, args: &Args) -> Result<Option<
                 .and_then(|v| v.as_str().map(str::to_string))
                 .ok_or_else(|| Fault::Params("item is required".into()))?;
             let copy = goods.remove("copy") == Some(Value::Bool(true));
+            let set = goods.remove("template").unwrap_or(Value::Null);
             let kind = if copy { "published" } else { "changed" };
             made(
                 site,
-                json!({"item": item_id(&item)?, "copy": copy, "goods": goods, "lang": lang, "check": check}),
+                json!({"item": item_id(&item)?, "copy": copy, "goods": goods, "lang": lang, "check": check, "template": set}),
                 kind,
             )
             .await?
@@ -261,14 +293,20 @@ pub(crate) async fn call(site: &Site, name: &str, args: &Args) -> Result<Option<
                 "storage_days",
                 "parcel",
             ];
-            let (goods, lang, check) = parted(args, &own);
+            let (mut goods, lang, check) = parted(args, &own);
+            let set = goods.remove("template").unwrap_or(Value::Null);
             let mut quote = Map::new();
             for k in own {
                 if let Some(v) = args.get(k).filter(|v| !v.is_null()) {
                     quote.insert(if k == "freight_yuan" { "freight".into() } else { k.to_string() }, v.clone());
                 }
             }
-            made(site, json!({"goods": goods, "quote": quote, "lang": lang, "check": check}), "offered").await?
+            made(
+                site,
+                json!({"goods": goods, "quote": quote, "lang": lang, "check": check, "template": set}),
+                "offered",
+            )
+            .await?
         }
         "listing_status" => status(site, args).await?,
         "my_items" => my_items(site, args).await?,
@@ -433,6 +471,84 @@ async fn set_terms(site: &Site, args: &Args) -> Result<Value, Fault> {
     )
 }
 
+async fn template(site: &Site, args: &Args) -> Result<Value, Fault> {
+    const TIMES: [(&str, &str, &str); 6] = [
+        ("deliver_home", "deliver", "home"),
+        ("deliver_abroad", "deliver", "abroad"),
+        ("deliver_digital", "deliver", "digital"),
+        ("confirm_home", "confirm", "home"),
+        ("confirm_abroad", "confirm", "abroad"),
+        ("confirm_digital", "confirm", "digital"),
+    ];
+    let mut keys: Vec<&str> = TIMES.iter().map(|t| t.0).collect();
+    keys.extend(["open_hours", "refunds", "note", "ship_from", "chains"]);
+    let parts = keys.clone();
+    keys.extend(["do", "template", "name", "make_default"]);
+    check_keys(args, &keys)?;
+    let what = str_arg(args, "do")?.unwrap_or_default();
+    let name = str_arg(args, "name")?.map(str::to_string);
+    let held = site.act(Method::GET, "/api/me/templates", None).await?["templates"].clone();
+    let one = |w: &str| {
+        let l = held.as_array().map(Vec::as_slice).unwrap_or(&[]);
+        l.iter().find(|t| t["id"] == w).or_else(|| l.iter().find(|t| t["name"] == w)).cloned()
+    };
+    let mut set = json!({"deliver": {}, "confirm": {}});
+    let mut old = Value::Null;
+    if what != "add" {
+        let w = str_arg(args, "template")?.ok_or_else(|| Fault::Params("template is required: the id or name of the set".into()))?;
+        old = one(w).ok_or_else(|| Fault::Tool(format!("no set of terms is called {w}; my_shop lists them")))?;
+        set = old.clone();
+        if let Some(m) = set.as_object_mut() {
+            ["id", "name", "default", "at"].iter().for_each(|k| drop(m.remove(*k)));
+        }
+    }
+    let at = format!("/api/me/templates/{}", old["id"].as_str().unwrap_or_default());
+    let v = match what {
+        "delete" => site.act(Method::DELETE, &at, None).await?,
+        "default" => site.act(Method::PUT, &format!("{at}/default"), None).await?,
+        "add" | "change" => {
+            let make = bool_arg(args, "make_default")? == Some(true);
+            if what == "change" && !make && name.is_none() && !parts.iter().any(|k| args.contains_key(*k)) {
+                return Err(Fault::Params("say what to change".into()));
+            }
+            let time = |v: &Value| if *v == 0 { Value::Null } else { v.clone() };
+            for (arg, part, kind) in TIMES {
+                if let Some(v) = args.get(arg) {
+                    set[part][kind] = time(v);
+                }
+            }
+            if let Some(v) = args.get("open_hours") {
+                set["open"] = time(v);
+            }
+            let empty = [
+                ("refunds", "refunds", json!([])),
+                ("note", "note", json!("")),
+                ("ship_from", "shipFrom", json!("")),
+                ("chains", "chains", json!([])),
+            ];
+            for (arg, key, none) in empty {
+                if let Some(v) = args.get(arg) {
+                    set[key] = if v.is_null() { none } else { v.clone() };
+                }
+            }
+            let name = name
+                .or_else(|| old["name"].as_str().map(str::to_string))
+                .ok_or_else(|| Fault::Params("name is required".into()))?;
+            let body = json!({"name": name, "terms": set, "default": make});
+            let (how, to) = if what == "add" {
+                (Method::POST, "/api/me/templates")
+            } else {
+                (Method::PUT, at.as_str())
+            };
+            site.act(how, to, Some(body)).await?
+        }
+        _ => return Err(Fault::Params("do is add, change, default or delete".into())),
+    };
+    Ok(
+        json!({"site": site.base, "termTemplates": v["templates"], "next": "New listings and quotes begin with the one whose default is true, unless template names another. deliver.digital and open are in hours, the other times in days; what is null or empty is the site's own default."}),
+    )
+}
+
 async fn add_pictures(site: &Site, args: &Args) -> Result<Value, Fault> {
     check_keys(args, &["photos", "urls", "key"])?;
     if let Some(k) = str_arg(args, "key")? {
@@ -517,7 +633,7 @@ async fn my_shop(site: &Site, args: &Args) -> Result<Value, Fault> {
         todo.push("Unread messages: list_conversations".into());
     }
     Ok(json!({
-        "site": site.base, "shop": profile(&me), "returnTerms": me["terms"], "buyingAgent": me["agent"], "onSale": count(&|i| i["onSale"].as_array().is_some_and(|l| !l.is_empty())),
+        "site": site.base, "shop": profile(&me), "returnTerms": me["terms"], "termTemplates": me["templates"], "buyingAgent": me["agent"], "onSale": count(&|i| i["onSale"].as_array().is_some_and(|l| !l.is_empty())),
         "openOrders": orders.len(), "stopped": halted, "todo": todo,
         "eravon": "Not seen from here: the payout address, the deposit and gas. Before the first listing check them in Eravon (selling_guide, topic eravon).",
     }))
@@ -841,7 +957,7 @@ fn guide(topic: &str) -> Option<&'static str> {
     Some(match topic {
         "start" => "Two places do the work. This site keeps the shop, the catalog, the conversations and the review. Eravon, an app on the seller's own computer, holds the key: it publishes listings, opens cases, delivers, refunds and collects. Neither can do the other's part.\n\n1. my_shop: what is set up and what waits.\n2. If something is missing, in this order: a linked seller address (the person, once), set_shop_profile, set_return_terms, a deposit in Eravon (topic eravon).\n3. To sell something: topic list. To change it: change. Orders: orders. A buyer wants to send something back or some money back: returns. Buying for others on Chinese platforms: buying-agent. Files or codes: digital.\n\nIntroducing sellers or buying agents to this market pays: the guild shares with whoever introduced them part of what its judges earn on their orders, at no cost to buyer or seller. It is the guild's own programme, with its terms on {site}/en/promote.html, where the person signs up for it themselves.\n\nWhat others will see or that binds the seller (publishing, terms, prices, refunds, messages) is done as the person chooses: by you on your own, or shown to them each time with the exact words and numbers. Not told yet: ask once which they want. On your own, stay within the goods, prices and limits they gave, and say afterwards what was done. Never ask for a passcode, recovery words or a private key; Eravon's tools take none.",
         "eravon" => "Eravon comes from {site}/en/seller-start.html (Download Eravon). It has tools of its own for an AI on the same computer: in its window, Settings › Command line and AI control › Connect an AI app › Copy config, pasted into the AI app's settings. The person turns on, under Automation level, Through the desktop app (Eravon stays open and unlocked) or With a credential. A chat in a browser or on a phone cannot reach it: there, prepare everything here and tell the person which button to press.\n\nEvery tool is named seller-… and takes desktop (the data folder, shown under Settings › Local data) and now (the current Unix time), all values as text. Those that send take send \"true\": run them without it first and read what it answers, show it to the person if they chose to be asked each time, then send.\n\nFirst time: seller-payout-show says where the money goes; if it is empty, the person sets it in Eravon. For each network, seller-fund-check with chain, the network's number, and token, the address of its USDC; market_info lists both under chains. Every open order takes a deposit, kept in the seller's own vault: seller-fund-check says how much and what is missing. Gas is paid in the network's ETH. seller-settings-messages turns on case messages, without which buyers' addresses do not arrive; it publishes the seller's contact address, so ask first.",
-        "list" => "1. Pictures: add_pictures.\n2. Ask the seller for the price, pieces, times, places and freight, and whether there are variants. market_info has the categories.\n3. make_listing with check_only first; settle the problems it names, and keep the code it gives.\n4. make_listing with that code and without check_only. If the person chose to be asked each time, show them the listings and what was filled in first.\n5. Publish the package in Eravon as next says. Then listing_status: a new item is looked at by a person and comes onto the shelf once it passes.\n\nThe package must be published unchanged: the site matches what is on chain with what it wrote.",
+        "list" => "1. Pictures: add_pictures.\n2. Ask the seller for the price, pieces, times, places and freight, and whether there are variants. market_info has the categories.\n3. make_listing with check_only first; settle the problems it names, and keep the code it gives. A shop with more than a few items: keep its usual times, refund tiers, notes, place of dispatch and networks as a set with terms_template, one set for each kind of goods, and leave them out of each listing from then on: the default set fills them in, or the one named by template.\n4. make_listing with that code and without check_only. If the person chose to be asked each time, show them the listings and what was filled in first.\n5. Publish the package in Eravon as next says. Then listing_status: a new item is looked at by a person and comes onto the shelf once it passes.\n\nThe package must be published unchanged: the site matches what is on chain with what it wrote.",
         "change" => "my_items has every item with its id. change_listing takes the id and only what changes: price, stock, freight, words, pictures, variants. Alone, it renews the listing. Publish the package in Eravon; it replaces the version on sale. Orders already open keep the terms they were signed with. A package not published yet: make_listing again with the same code, and import it again.\n\nPieces left only: set_stock here and seller-product-left in Eravon with the same number, no new version needed. Taking an item off sale: seller-product-revoke in Eravon.\n\nThe seller key was changed in Eravon: the person opens Seller, Shop on this site, presses Move to the new address, and confirms with the new address in Eravon. The shop then goes on under it; list under the new address from then on.",
         "orders" => "my_orders says for each order whose turn it is, until when, and the next step.\n\nPaid: open the case in time (24 hours unless the listing says otherwise). Opened: a judge is drawn, then the time to deliver runs. Goods: the buyer sends the address in the case messages in Eravon; send the goods, report it here with report_progress (shipped with the tracking number, then received once they arrive: the buyer's order page shows these, and a promised return without a reason counts its days from received), submit delivery with seller-claim. Delivered: the buyer confirms, or the time passes and seller-advance collects the price (instance, case, and seat: status.seats in seller-order-show, less one). seller-expire is only for a paid order whose case was never opened in time: it returns the money to the buyer. Finished: the deposit comes back.\n\nTo look after orders on your own, look again every few minutes: receipts expire and deadlines cost money.",
         "returns" => "The buyer asks on this site; my_orders shows it with the time to answer. goods_return moves it along: given (after sending the return address in the case messages), got, offer (a share of the price, also for goods that came back damaged or incomplete), agree, decline, object. decline and object are the end of that request on this site: no offer is taken after them, and what is left is to talk in the case messages or a dispute the judge rules on. Use them only when the seller agrees to no refund at all. It moves no money. A full refund: seller-refund in Eravon. A share: seller-settle-offer in Eravon with instance, buyer-bps (the share both agreed to) and expiry, which the buyer accepts there. Without an agreement the buyer may open a dispute, and a judge decides between the listing's refund shares: hand in evidence with seller-commit (files; my_orders writes out what it takes) or seller-message-evidence (case messages) before the ruling. seller-complaint-write is something else, a complaint about the judge.",

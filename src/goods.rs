@@ -131,7 +131,7 @@ pub struct Phase {
     pub note: String,
 }
 
-#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Refund {
     pub percent: f64,
@@ -222,6 +222,10 @@ pub struct Known<'a> {
     pub asked: Option<(&'a Asked, &'a Quote)>,
     pub series: &'a str,
     pub today: &'a str,
+    /// The set of the shop's terms it is filled in with; and, for an item being changed, the times
+    /// it has now (deliver, confirm, open), which stand where the set says nothing.
+    pub house: Option<&'a crate::templates::Set>,
+    pub had: Option<[Option<u64>; 3]>,
 }
 
 /// Drafts ready to be packed.
@@ -461,6 +465,16 @@ pub(crate) fn note_of(terms: &str, own: &str, zh: bool) -> String {
         .flatten()
         .collect::<Vec<_>>()
         .join("\n\n")
+}
+
+pub const REFUNDS: &str = "2 to 16 tiers {percent, when}, each percent once, from 0 (delivered as described) to 100 (not delivered)";
+
+/// Whether refund tiers, in order, are ones a judge can rule by.
+pub fn refunds_ok(l: &[Refund]) -> bool {
+    let ends = l.first().is_some_and(|r| r.percent == 0.0) && l.last().is_some_and(|r| r.percent == 100.0);
+    let twice = l.windows(2).any(|w| w[0].percent == w[1].percent);
+    let plain = |r: &Refund| !r.when.trim().is_empty() && (r.percent * 100.0).fract() == 0.0;
+    ends && !twice && l.len() <= 16 && l.iter().all(plain)
 }
 
 fn check_text(e: &mut Faults, field: &str, s: &str) {
@@ -846,6 +860,13 @@ pub fn compose(g: &Goods, k: &Known) -> Result<Made, Vec<Problem>> {
         }
     };
     let far = leaves || abroad.is_some();
+    let house = k.house.cloned().unwrap_or_default();
+    let had = k.had.unwrap_or_default();
+    let kind_of = |t: crate::templates::Times| match (digital.is_some(), far) {
+        (true, _) => t.digital,
+        (_, true) => t.abroad,
+        _ => t.home,
+    };
     let deliver = if phased {
         0
     } else {
@@ -854,7 +875,15 @@ pub fn compose(g: &Goods, k: &Known) -> Result<Made, Vec<Problem>> {
             "all" | "freight" => Some(45 * DAY),
             _ => None,
         };
-        window(&mut e, "deliver_within", &g.deliver_within, otherwise)
+        // Goods quoted alone are held until their freight is paid: their time is the storage's.
+        let own = kind_of(house.deliver).filter(|_| stage != "goods");
+        let unit = if digital.is_some() { 3600 } else { DAY };
+        window(
+            &mut e,
+            "deliver_within",
+            &g.deliver_within,
+            own.map(|n| u64::from(n) * unit).or(had[0]).or(otherwise),
+        )
     };
     let usual = if digital.is_some() {
         7
@@ -863,8 +892,18 @@ pub fn compose(g: &Goods, k: &Known) -> Result<Made, Vec<Problem>> {
     } else {
         30
     };
-    let confirm = window(&mut e, "confirm_within", &g.confirm_within, Some(usual * DAY));
-    let open = window(&mut e, "open_within", &g.open_within, Some(DAY));
+    let confirm = window(
+        &mut e,
+        "confirm_within",
+        &g.confirm_within,
+        Some(kind_of(house.confirm).map(|n| u64::from(n) * DAY).or(had[1]).unwrap_or(usual * DAY)),
+    );
+    let open = window(
+        &mut e,
+        "open_within",
+        &g.open_within,
+        Some(house.open.map(|h| u64::from(h) * 3600).or(had[2]).unwrap_or(DAY)),
+    );
     let mut filled: Vec<String> = Vec::new();
     if !phased && g.deliver_within.trim().is_empty() && deliver > 0 {
         filled.push(format!("deliver_within {}", span_text(deliver)));
@@ -893,13 +932,8 @@ pub fn compose(g: &Goods, k: &Known) -> Result<Made, Vec<Problem>> {
         let l: Vec<String> = refunds.iter().map(|r| format!("{}% {}", r.percent, r.when)).collect();
         filled.push(format!("refunds: {}", l.join("; ")));
     }
-    let ends = refunds.first().is_some_and(|r| r.percent == 0.0) && refunds.last().is_some_and(|r| r.percent == 100.0);
-    let twice = refunds.windows(2).any(|w| w[0].percent == w[1].percent);
-    if !ends || twice || refunds.len() > 16 || refunds.iter().any(|r| r.when.trim().is_empty() || (r.percent * 100.0).fract() != 0.0) {
-        e.add(
-            "refunds",
-            "2 to 16 tiers {percent, when}, each percent once, from 0 (delivered as described) to 100 (not delivered)",
-        );
+    if !refunds_ok(&refunds) {
+        e.add("refunds", REFUNDS);
     }
     refunds.iter().for_each(|r| check_text(&mut e, "refunds", &r.when));
     let mut chains: Vec<u64> = if g.chains.is_empty() {

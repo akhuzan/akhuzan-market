@@ -62,6 +62,8 @@ pub struct Account {
     pub ask_password: bool,
     /// The terms its shop puts into what it publishes, or null (spec §5.8).
     pub terms: Value,
+    /// Its sets of listing terms (`templates`).
+    pub templates: Value,
 }
 
 impl Account {
@@ -74,7 +76,7 @@ impl Account {
             "address": self.address, "nickname": self.nickname, "bio": self.bio, "city": self.city,
             "avatar": self.avatar_url(), "createdAt": iso(self.created_at), "sellers": self.sellers, "buyers": self.buyers, "proven": self.proven,
             "buyerNickname": self.buyer_nickname, "buyerAvatar": self.buyer_avatar.as_deref().map(App::img_url),
-            "agent": self.agent, "username": self.username, "words": self.words, "made": self.made, "askPassword": self.ask_password, "terms": self.terms,
+            "agent": self.agent, "username": self.username, "words": self.words, "made": self.made, "askPassword": self.ask_password, "terms": self.terms, "templates": self.templates,
         })
     }
     /// What anyone sees.
@@ -89,6 +91,7 @@ pub fn load(c: &Connection, address: &str) -> rusqlite::Result<Option<Account>> 
     let proven = crate::proofs::proven_of(c, address)?;
     let agent = crate::agents::private_json(c, address)?;
     let terms = crate::shop::terms_json(c, address)?;
+    let templates = crate::templates::json_of(c, address)?;
     let vault: Option<(String, bool)> = c
         .query_row(
             "SELECT username, account = '' FROM vaults WHERE address = ?1 AND account = '' OR account = ?1",
@@ -119,6 +122,7 @@ pub fn load(c: &Connection, address: &str) -> rusqlite::Result<Option<Account>> 
                 made,
                 ask_password: vault.is_none() && !made && !passed,
                 terms: terms.clone(),
+                templates: templates.clone(),
             })
         },
     )
@@ -439,6 +443,7 @@ async fn delete_me(State(app): State<Arc<App>>, auth: Auth) -> ApiResult<Json<Va
             crate::connect::forget(&tx, &address)?;
             crate::proofs::forget(&tx, &address)?;
             crate::keys::forget(&tx, &address)?;
+            crate::templates::forget(&tx, &address)?;
             crate::records::forget(&tx, &address)?;
             crate::referrers::forget(&tx, &address)?;
             tx.commit()?;
