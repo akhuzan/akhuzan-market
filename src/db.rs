@@ -816,6 +816,64 @@ CREATE TABLE returns (
 CREATE INDEX returns_order ON returns (chain, address, id);
 CREATE INDEX returns_open ON returns (ended_at, declined_at);
 "#,
+    // 37: AI apps connected by address (spec §5.7). `connections` is one app one account let in:
+    // `acts` false reads only. `connection_renewals` holds the SHA-256 of the tokens it renews with,
+    // one after the other; `taken_at` is when one was used. Its access tokens are agent tokens that
+    // name it. `connect_asks` is a request waiting for the account's
+    // word, then the code given for it. `packages` is a product package made for an account, sealed,
+    // for as long as its link lives; `picture_links` lets a phone or a program hand pictures in.
+    r#"
+CREATE TABLE connections (
+  id         TEXT    PRIMARY KEY,
+  account    TEXT    NOT NULL,
+  client     TEXT    NOT NULL,
+  name       TEXT    NOT NULL,
+  acts       INTEGER NOT NULL,
+  created_at INTEGER NOT NULL,
+  used_at    INTEGER,
+  expires_at INTEGER NOT NULL
+) WITHOUT ROWID;
+CREATE INDEX connections_account ON connections (account);
+CREATE TABLE connection_renewals (
+  hash       BLOB    PRIMARY KEY,
+  connection TEXT    NOT NULL,
+  taken_at   INTEGER
+) WITHOUT ROWID;
+CREATE INDEX connection_renewals_of ON connection_renewals (connection);
+ALTER TABLE agent_tokens ADD COLUMN connection TEXT NOT NULL DEFAULT '';
+CREATE TABLE connect_clients (
+  id         TEXT    PRIMARY KEY,
+  name       TEXT    NOT NULL,
+  redirects  TEXT    NOT NULL,
+  created_at INTEGER NOT NULL,
+  used_at    INTEGER NOT NULL
+) WITHOUT ROWID;
+CREATE TABLE connect_asks (
+  id         TEXT    PRIMARY KEY,
+  client     TEXT    NOT NULL,
+  name       TEXT    NOT NULL,
+  redirect   TEXT    NOT NULL,
+  state      TEXT    NOT NULL,
+  challenge  TEXT    NOT NULL,
+  expires_at INTEGER NOT NULL,
+  code       BLOB,
+  account    TEXT,
+  acts       INTEGER
+) WITHOUT ROWID;
+CREATE TABLE packages (
+  id         BLOB    PRIMARY KEY,
+  account    TEXT    NOT NULL,
+  nonce      BLOB    NOT NULL,
+  body       BLOB    NOT NULL,
+  expires_at INTEGER NOT NULL
+) WITHOUT ROWID;
+CREATE TABLE picture_links (
+  id         BLOB    PRIMARY KEY,
+  account    TEXT    NOT NULL,
+  shas       TEXT    NOT NULL,
+  expires_at INTEGER NOT NULL
+) WITHOUT ROWID;
+"#,
 ];
 
 pub fn now() -> i64 {

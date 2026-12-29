@@ -1,8 +1,8 @@
 //! Sign-in with an Ethereum address (spec §5.1) and bearer sessions.
 
 use axum::extract::{FromRequestParts, State};
-use axum::http::header;
 use axum::http::request::Parts;
+use axum::http::{header, Method};
 use axum::routing::post;
 use axum::{Json, Router};
 use base64::Engine;
@@ -657,8 +657,42 @@ impl FromRequestParts<Arc<App>> for Actor {
         };
         let now = db::now();
         let found = app.store.write(move |c| Ok::<_, ApiError>(crate::tokens::account_of(c, &token, now)?)).await?;
-        let (address, token_hash) = found.ok_or_else(|| ApiError::auth("this agent token is not valid: it was revoked or has expired"))?;
-        Ok(Actor(Auth { address, token_hash }))
+        let held = found.ok_or_else(|| ApiError::auth("this agent token is not valid: it was revoked or has expired"))?;
+        let reads = parts.method == Method::GET || READ_BY_POST.contains(&parts.uri.path().trim_start_matches("/api"));
+        if held.app == Some(false) && !reads {
+            return Err(ApiError::forbidden(
+                "this connection only reads: the account chose so when it connected the app. To let it act, connect it again and choose that",
+            ));
+        }
+        parts.extensions.insert(Lets(held.app));
+        Ok(Actor(Auth {
+            address: held.account,
+            token_hash: held.hash,
+        }))
+    }
+}
+
+/// Requests that are sent as a POST and change nothing.
+const READ_BY_POST: [&str; 1] = ["/me/public-terms"];
+
+/// What `Actor` found out about the token of a request, for `Keeper`.
+#[derive(Clone, Copy)]
+struct Lets(Option<bool>);
+
+/// The account itself, or an AI app it connected and let act (`connect`): for what the consent
+/// page names beyond an ordinary agent token, the shop's profile and its terms. A token made by
+/// hand is refused, as it was before there were connections.
+pub struct Keeper(pub Auth);
+
+impl FromRequestParts<Arc<App>> for Keeper {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(parts: &mut Parts, app: &Arc<App>) -> ApiResult<Keeper> {
+        let Actor(auth) = Actor::from_request_parts(parts, app).await?;
+        match parts.extensions.get::<Lets>() {
+            Some(Lets(None)) => Err(ApiError::auth("an agent token cannot do this; it is for the signed-in account alone")),
+            _ => Ok(Keeper(auth)),
+        }
     }
 }
 

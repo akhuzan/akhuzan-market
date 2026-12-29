@@ -109,8 +109,13 @@ async fn upload(State(app): State<Arc<App>>, Actor(auth): Actor, ip: Option<Exte
     if body.content_type != "image/jpeg" || image::guess_format(&body.bytes).ok() != Some(ImageFormat::Jpeg) {
         return Err(ApiError::form("item pictures must be JPEG (Content-Type: image/jpeg)"));
     }
-    let sha = hex_encode(&sha256(&body.bytes));
-    let account = auth.address.clone();
+    Ok(Json(store(&app, &auth.address, ip.map(|Extension(ClientIp(ip))| ip), body.bytes).await?))
+}
+
+/// Keep a JPEG for the account, byte for byte, and make its renditions.
+pub async fn store(app: &Arc<App>, address: &str, ip: Option<std::net::IpAddr>, bytes: axum::body::Bytes) -> ApiResult<Value> {
+    let sha = hex_encode(&sha256(&bytes));
+    let account = address.to_string();
     let s = sha.clone();
     let (existing, today, mine, site) = app
         .store
@@ -129,10 +134,10 @@ async fn upload(State(app): State<Arc<App>>, Actor(auth): Actor, ip: Option<Exte
         })
         .await?;
     if let Some((w, h, bytes)) = existing {
-        return Ok(Json(image_json(&sha, w, h, bytes)));
+        return Ok(image_json(&sha, w, h, bytes));
     }
-    let size = body.bytes.len() as i64;
-    let (pw, ph) = ImageReader::with_format(Cursor::new(&body.bytes), ImageFormat::Jpeg)
+    let size = bytes.len() as i64;
+    let (pw, ph) = ImageReader::with_format(Cursor::new(&bytes), ImageFormat::Jpeg)
         .into_dimensions()
         .map_err(|_| ApiError::form("the picture does not decode as JPEG"))?;
     if size as u64 > BYTES_BASE + pw as u64 * ph as u64 {
@@ -150,7 +155,7 @@ async fn upload(State(app): State<Arc<App>>, Actor(auth): Actor, ip: Option<Exte
         tracing::warn!("the site's daily picture allowance is used up; uploads are refused until it frees");
         return Err(ApiError::rate("the market takes no more pictures today; try again tomorrow"));
     }
-    if let Some(Extension(ClientIp(ip))) = ip {
+    if let Some(ip) = ip {
         if !app.limiter.charge(ip, size as u64, IP_DAILY_BYTES, std::time::Instant::now()) {
             return Err(ApiError::rate(format!(
                 "at most {} MB of pictures a day from one address",
@@ -162,7 +167,6 @@ async fn upload(State(app): State<Arc<App>>, Actor(auth): Actor, ip: Option<Exte
     let _permit = app.image_jobs.acquire().await.map_err(|e| ApiError::from(anyhow!("image jobs: {e}")))?;
     let dir = app.cfg.img_dir();
     let s = sha.clone();
-    let bytes = body.bytes;
     let (w, h) = tokio::task::spawn_blocking(move || -> ApiResult<(u32, u32)> {
         let (w, h) = ImageReader::with_format(Cursor::new(&bytes), ImageFormat::Jpeg)
             .into_dimensions()
@@ -183,7 +187,7 @@ async fn upload(State(app): State<Arc<App>>, Actor(auth): Actor, ip: Option<Exte
     .await
     .map_err(|e| ApiError::from(anyhow!("image task: {e}")))??;
 
-    let (account, s) = (auth.address.clone(), sha.clone());
+    let (account, s) = (address.to_string(), sha.clone());
     app.store
         .write(move |c| {
             c.execute(
@@ -195,7 +199,7 @@ async fn upload(State(app): State<Arc<App>>, Actor(auth): Actor, ip: Option<Exte
         .await?;
     // A picture a listing names may make its item public.
     app.market.changed();
-    Ok(Json(image_json(&sha, w as i64, h as i64, size)))
+    Ok(image_json(&sha, w as i64, h as i64, size))
 }
 
 /// Remove item pictures uploaded more than `UNREFERENCED_DAYS` ago that no listing record

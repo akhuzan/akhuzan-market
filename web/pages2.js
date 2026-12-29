@@ -1062,18 +1062,11 @@
         if (values.some(v => !v)) return say(O.eOpt); if (!/^[1-9]\d?$/.test(q)) return say(O.eQty); if (!GD.MONEY.test(price) || !(+price > 0)) return say(O.ePrice); if (!dig && !place) return say(O.eTo); if (!(Number.isInteger(dd) && dd >= 1)) return say(S.eDd); if (!dig && !GD.timed(acct.terms)) return say(GD.T.tFirst);
         go.disabled = true;
         try {
-          const files = []; for (const [i, im] of w.images.entries()) { const r = await fetch(imgSha(im.sha256)); if (!r.ok) continue; const u8 = new Uint8Array(await r.arrayBuffer()); if (await sha256(u8) === im.sha256) files.push({ name: `img-${i + 1}.jpg`, sha: im.sha256, data: u8 }); }
-          const same = was && JSON.stringify(was.values) === JSON.stringify(values) && String(was.qty) === q && was.price === price && (was.country || '') === (dig ? '' : place) && (was.note || '') === note.value.trim();
-          const ref = same ? was.ref : (await A.api('POST', `/conversations/${th.id}/offer`, { values, qty: +q, price, place: dig ? '' : place, note: note.value.trim() })).ref;
-          const item = newItemId(), secs = dd * GD.UNIT[unit], title = GD.partTitle(w.title, values, '0') + (+q > 1 ? ` × ${q}` : ''), own_ = GD.ownNote(w.delivery), duty = !dig && w.duty && GD.landOf(place) !== GD.landOf(w.shipFrom) ? w.duty : null;
-          const block = ['```akhuzan.market/1', 'item ' + item, `category ${w.category}/${w.sub}`, w.shipFrom ? 'ship-from ' + w.shipFrom : null, dig ? 'delivery digital' : null, 'account ' + acct.address, dig ? null : 'serves ' + place, duty ? 'duty ' + duty : null, 'limit 1', w.ruling === 'ask' ? 'ruling ask' : null, w.source ? `source ${w.source.platform} ${w.source.url}` : null, w.source && w.source.price ? 'source-price ' + w.source.price : null, w.proofs.length ? 'proof ' + w.proofs.join(' ') : null, 'quote ' + ref, '```'].filter(Boolean).join('\n');
-          const delivery = GD.noteOf((await GD.publicTerms([title + '\n\n' + block]))[0], [own_, note.value.trim()].filter(Boolean).join('\n'));
-          const refs = files.length ? '\n\n```eravon.goods-refs/1\n' + files.map(f => `image ${f.sha} ${f.name}`).join('\n') + '\n```' : '';
-          const tiers = w.tiers.slice().sort((a, b) => a.bps - b.bps).map(t => ({ pct: t.bps / 100, when: t.note }));
-          const draft = Object.assign({ name: title, description: (w.description ? w.description + '\n\n' : '') + block + refs, price, deliveryNote: delivery, ladder: tiers.map(t => ({ name: t.when, pct: String(t.pct) })), openWindow: w.openWindow, buyerMayOpen: false, limitOrders: true, maxOrders: 1 }, GD.lap('t1', secs), GD.lap('t2', w.confirmWindow));
-          const chains = [+net.value], [pack] = await GD.bundles({ drafts: [draft], files, chains });
+          const r = await A.api('POST', '/me/package', { lang: A.DL, offer: { conversation: th.id, values, qty: +q, price, place: dig ? '' : place, deliver_within: dd + unit, note: note.value.trim(), chain: +net.value, again: was ? was.ref : null } });
+          if (r.problems) { go.disabled = false; return say(r.problems.map(p => p.say).join(' ')); }
+          const [pack] = await GD.packsOf(r.packages);
           const a = el('a', { href: URL.createObjectURL(pack.blob), download: pack.name }); document.body.append(a); a.click(); a.remove(); store.set('lastzip', pack.name);
-          const rec = { item, account: acct.address, at: Date.now(), zip: pack.name, conv: th.id, product: { name: title, description: w.description, deliveryNotes: delivery, images: files.map(f => f.sha), price, deliverySeconds: secs, confirmSeconds: w.confirmWindow, tiers, phases: null, parts: [{ id: '0-1', title, price, serves: dig ? null : [place], postage: dig ? null : '0', limit: 1 }], options: null, duty, category: w.category, sub: w.sub, openWindowSeconds: w.openWindow, buyerMayOpen: false, shipFrom: w.shipFrom || '', deliveryKind: w.how, referrer: '', limit: null, chains, source: w.source, proofs: w.proofs, quote: ref, ship: null } };
+          const rec = { item: r.item, account: acct.address, at: Date.now(), zip: pack.name, conv: th.id, product: r.watch };
           pubAdd(rec); sh.swap(O.t, el('div', { class: 'form' }, el('p', { class: 'hint' }, O.next), pubWatch(rec))); await poll();
         } catch (e) { go.disabled = false; say(e.code === 'E_RATE' ? S.rate : S.netErr); }
       } }, O.make);
@@ -2473,8 +2466,8 @@
     f.addEventListener('submit', e => e.preventDefault());
     f.addEventListener('input', upd);
     f.addEventListener('change', upd);
-    /* 商品包：各项条款、要填进 Eravon 的商品说明(带市场标记块)、图片与清单。分期商品每一期在 Eravon 里是一件商品，说明里带同一个商品号。 */
-    function compose(d, acct) {
+    /* 随填随变的公开条款要一份标记块才写得出：这里照填到一半的内容拼一份，只作预览。商品包里的由服务器写 */
+    function blocks(d, acct) {
       paintRef();
       const by = cameBy(), ref = CAT.referrers.find(r => r.address === (CAT.referrers.some(x => x.address === by) ? by : d.referrer));
       const more = d.buy ? d.moreLinks.map(u => ({ platform: (A.platformOfUrl(u) || {}).id || 'other', url: u })) : [];
@@ -2484,71 +2477,46 @@
       const goodsOnly = d.stage === 'goods';
       const ship = d.abroad ? { to: d.abroad, stage: d.stage, freight: d.stage === 'all' ? d.freight : null, weight: d.stage === 'freight' ? d.grams : goodsOnly || !d.weightKg ? null : Math.round(+d.weightKg * 1000), dutyPaid: !goodsOnly && d.duty,
         rate: goodsOnly ? Object.assign({}, d.rate, { until: d.until }) : null, storage: goodsOnly ? d.store : null, parcel: parcel ? parcel.number : null } : null;
-      const files = imgs.map((im, i) => ({ name: `img-${i + 1}.jpg`, sha: im.sha, data: im.u8 }));
-      const goodsRefs = files.length ? '\n\n```eravon.goods-refs/1\n' + files.map(x => `image ${x.sha} ${x.name}`).join('\n') + '\n```' : '';
       const opts = d.variants ? d.variants.options : [], tiers2 = d.ship2 ? d.ship2.tiers : [null], many = opts.length > 0 || tiers2.length > 1;
       const rows = d.variants ? d.variants.rows.filter(r => r.on) : [{ values: [], picks: [], price: String(d.price), stock: d.limit > 0 ? String(d.limit) : '', pic: null }];
       const idOf = (r, i) => (r.picks.join('.') || '0') + '-' + (i + 1);
-      /* 卖完的规格仍列在商品里、写作无货，但没有件数可发：不出它的新版，原来那一版的限单数照旧管着它 */
-      const all = tiers2.flatMap((t, i) => rows.map(r => idOf(r, i))), sold = d.variants ? rows.filter(r => r.stock !== '0') : rows;
-      /* 已开出的案数：改商品时，限单数是「已开的加上还能卖的」 */
-      const openedOf = r => { if (!was || mode === 'copy') return 0; if (!opts.length) return was.opened; const same = JSON.stringify(was.options) === JSON.stringify(opts); return same ? was.parts.filter(p => p.option === r.picks.join('.')).reduce((a, p) => a + p.opened, 0) : 0; };
+      const all = tiers2.flatMap((t, i) => rows.map(r => idOf(r, i)));
       const blockOf = (r, t, i) => ['```akhuzan.market/1', 'item ' + itemId, 'category ' + d.category + '/' + d.sub, d.shipFrom ? 'ship-from ' + d.shipFrom : null, d.how === 'digital' ? 'delivery digital' : null, 'account ' + acct.address,
         ref ? 'referrer ' + ref.address : null,
         ...(d.phases ? ['title ' + d.name] : many ? ['title ' + d.name, ...opts.map(o => `option ${o.name}=${o.values.join('|')}`), 'part ' + idOf(r, i), 'parts ' + all.join(' '), r.pic ? 'pic ' + (r.pic + 1) : null] : []),
         ...(t ? ['serves ' + t.serves.join(' '), t.postage !== '0' ? 'postage ' + t.postage : null, d.ship2.ask ? 'elsewhere ask' : null, d.ship2.duty ? 'duty ' + d.ship2.duty : null] : []),
-        r.stock !== '' ? 'limit ' + (+r.stock + openedOf(r)) : null,
+        r.stock !== '' ? 'limit ' + r.stock : null,
         ...(src ? ['source ' + src.platform + ' ' + src.url, ...more.map(m => 'source ' + m.platform + ' ' + m.url), src.price ? 'source-price ' + src.price : null] : []),
         proofs.length ? 'proof ' + proofs.join(' ') : null, quoting ? 'quote ' + quoting.ref : null, quoting ? (wish.ruling && !hide ? 'ruling digest' : null) : askRuling.checked ? 'ruling ask' : null, quoting && !parcel && asked.length > 1 ? 'covers ' + [...chosen].sort((x, y) => x - y).map(i => i + 1).join(' ') : null,
         ...(ship ? ['ship-to ' + ship.to, 'stage ' + ship.stage, ship.freight ? 'freight ' + ship.freight : null, ship.weight ? 'weight ' + ship.weight : null, ship.dutyPaid ? 'duty paid' : null,
           ...(ship.rate ? [`rate ${ship.rate.channel} ${ship.rate.first} ${ship.rate.firstPrice} ${ship.rate.step} ${ship.rate.stepPrice}`, 'rate-until ' + ship.rate.until, ship.rate.volume ? 'volume ' + ship.rate.volume : null, 'storage ' + ship.storage] : []), ship.parcel ? 'parcel ' + ship.parcel : null] : []),
         '```'].filter(Boolean).join('\n');
-      const sorted = d.tiers.slice().sort((a, b) => a.pct - b.pct), lap = GD.lap('t1', d.deliveryDays * d.unit);
-      const base = { ladder: sorted.map(t => ({ name: t.when, pct: String(t.pct) })), ...GD.lap('t2', d.confirmDays * d.unitC), openWindow: d.openHours * d.unitO };
-      const words = (d.description ? d.description + '\n\n' : '');
-      let drafts, parts = null;
-      if (d.phases) {
-        const sid = '0x' + hex(crypto.getRandomValues(new Uint8Array(32))), t = d.ship2 ? d.ship2.tiers[0] : null, blk = blockOf(Object.assign({}, rows[0], { stock: d.limit > 0 ? String(d.limit) : '' }), t, 0);
-        drafts = d.phases.map((p, k) => Object.assign({}, base, { name: `${d.name} · ${p.name}`, key: `${itemId}.p${k + 1}`, group: itemId, description: (k === 0 ? words : '') + blk + (k === 0 ? goodsRefs : ''), price: String(p.price), ...GD.lap('t1', p.days * (d.unitC === 60 ? 60 : 86400)), deliveryNote: p.notes, seriesId: sid, stage: String(k + 1), stages: String(d.phases.length) }, k === 0 ? { buyerMayOpen: false } : {}, d.limit > 0 ? { limitOrders: true, maxOrders: d.limit } : {}));
-      } else {
-        parts = tiers2.flatMap((t, i) => sold.map(r => ({ id: idOf(r, i), title: many ? GD.partTitle(d.name, r.values, t ? t.postage : '0') : d.name, price: t ? GD.plus(r.price, t.postage) : String(r.price), serves: t ? t.serves : null, postage: t ? t.postage : null, limit: r.stock !== '' ? +r.stock + openedOf(r) : null, left: r.stock !== '' ? +r.stock : null, block: blockOf(r, t, i) })));
-        drafts = parts.map(p => Object.assign({}, base, lap, { name: p.title, key: quoting ? itemId : `${itemId}.${p.id}`, group: itemId, ...(d.how === 'digital' ? { digital: true } : {}), description: words + p.block + goodsRefs, price: p.price, deliveryNote: d.delivery, buyerMayOpen: false }, p.left != null ? { limitOrders: true, maxOrders: p.left } : {}));
-      }
-      const description = drafts[0].description;
-      /* 等待面板拿来与链上逐项对照的那几项 */
-      const watch = { name: d.name, description: d.description, deliveryNotes: d.phases ? null : d.delivery, images: files.map(x => x.sha), price: d.phases ? d.price : (parts[0] || {}).price, deliverySeconds: d.deliveryDays * d.unit, confirmSeconds: d.confirmDays * d.unitC,
-        tiers: sorted.map(t => ({ pct: t.pct, when: t.when })), phases: d.phases ? d.phases.map(p => ({ name: `${d.name} · ${p.name}`, price: p.price, seconds: p.days * (d.unitC === 60 ? 60 : 86400), notes: p.notes })) : null,
-        duty: d.ship2 && d.ship2.duty || null, freight: d.phases && d.ship2 ? { serves: d.ship2.tiers[0].serves, postage: d.ship2.tiers[0].postage } : null,
-        parts: parts && parts.map(({ block, left, ...p }) => p), all: many ? all : null, options: many ? opts : null,
-        category: d.category, sub: d.sub, openWindowSeconds: d.openHours * d.unitO, buyerMayOpen: false, shipFrom: d.shipFrom || '', deliveryKind: d.how, referrer: ref ? ref.address : '', limit: d.phases && d.limit > 0 ? d.limit : null, chains: d.chains, source: src, proofs, quote: quoting ? quoting.ref : null, ship };
-      return { d, files, description, acct, watch, drafts };
+      return d.phases ? [d.name + ' · ' + d.phases[0].name + '\n\n' + blockOf(rows[0], d.ship2 ? d.ship2.tiers[0] : null, 0)]
+        : tiers2.flatMap((t, i) => rows.filter(r => r.stock !== '0').map(r => (many ? GD.partTitle(d.name, r.values, t ? t.postage : '0') : d.name) + '\n\n' + blockOf(r, t, i)));
     }
     const noteLang = () => was ? GD.lawLang(was.delivery) : A.DL;
-    /* 每一份草稿的交付说明：公开条款由服务器照它的标记块写，接上卖家自己的补充。等待面板对照的也是这一份 */
-    async function seal(b) {
-      if (hide) {
-        /* 隐私报价：条款与补充说明写进商品说明，排在标记块前面；交付说明只有固定的隐私条款 */
-        const lang = noteLang(), r = await A.api('POST', '/me/public-terms', { goods: b.drafts.map(x => GD.goodsOf(x.name, x.description)), lang, private: true });
-        b.drafts.forEach((x, i) => {
-          const at = x.description.lastIndexOf('```akhuzan.market/1\n'), agreed = GD.noteOf(r.texts[i], x.deliveryNote, lang);
-          x.description = x.description.slice(0, at) + agreed + '\n\n' + x.description.slice(at); x.deliveryNote = r.clause; x.goodsPrivate = true;
-        });
-        const x = b.drafts[0]; b.description = x.description; b.watch.description = x.description.slice(0, x.description.lastIndexOf('```akhuzan.market/1\n')).trim(); b.watch.deliveryNotes = x.deliveryNote;
-        b.watch.parts.forEach((p, i) => { p.notes = b.drafts[i].deliveryNote; });
-        return b;
-      }
-      const lang = noteLang(), l = await GD.publicTerms(b.drafts.map(x => GD.goodsOf(x.name, x.description)), lang);
-      b.drafts.forEach((x, i) => { x.deliveryNote = GD.noteOf(l[i], x.deliveryNote, lang); });
-      if (b.watch.phases) b.watch.phases.forEach((x, i) => { x.notes = b.drafts[i].deliveryNote; });
-      else { b.watch.deliveryNotes = b.drafts[0].deliveryNote; b.watch.parts.forEach((x, i) => { x.notes = b.drafts[i].deliveryNote; }); }
-      return b;
+    /* 这一页填的，写成交给服务器的那份描述（goods.rs）：商品包由它照同一套规则写，AI 代理上架走的也是它 */
+    const spanOf = sec => sec % 86400 === 0 ? sec / 86400 + 'd' : sec % 3600 === 0 ? sec / 3600 + 'h' : Math.round(sec / 60) + 'm';
+    function describe(d) {
+      const dig = d.how === 'digital', by = cameBy(), ref = CAT.referrers.find(r => r.address === (CAT.referrers.some(x => x.address === by) ? by : d.referrer));
+      const goods = { name: d.name, description: d.description, category: d.category + '/' + d.sub, pictures: imgs.map(im => im.sha), digital: dig ? digital.value : null, note: dig ? '' : d.delivery, ship_from: d.shipFrom,
+        shipping: d.ship2 ? d.ship2.tiers.map(t => ({ to: t.serves, freight: t.postage })) : [], elsewhere: d.ship2 && d.ship2.ask ? 'ask' : 'no', duty: d.ship2 && d.ship2.duty || '',
+        price: d.phases || d.variants ? '' : String(d.price), stock: !d.variants && !quoting && d.limit > 0 ? d.limit : null,
+        options: d.variants ? d.variants.options : [], variants: d.variants ? d.variants.rows.filter(r => r.on).map(r => ({ values: r.values, price: String(r.price), stock: r.stock === '' ? null : +r.stock, picture: r.pic == null ? null : r.pic + 1 })) : [],
+        phases: d.phases ? d.phases.map(p => ({ name: p.name, price: String(p.price), deliver_within: spanOf(p.days * d.unitC), note: p.notes })) : [],
+        deliver_within: d.phases ? '' : spanOf(d.deliveryDays * d.unit), confirm_within: spanOf(d.confirmDays * d.unitC), open_within: spanOf(d.openHours * d.unitO),
+        refunds: d.tiers.map(t => ({ percent: t.pct, when: t.when })), chains: d.chains, source: d.buy && d.srcLink ? { url: d.srcLink, price: d.srcPrice } : null, proofs: d.buy || d.stage === 'freight' ? d.proofs : [], private_ruling: quoting ? null : askRuling.checked, referrer: ref ? ref.address : '' };
+      const body = { lang: noteLang(), goods, code: itemId }; if (was && mode !== 'copy') body.item = was.id;
+      if (quoting) body.quote = { request: quoting.ref, covers: [...chosen].sort((x, y) => x - y).map(i => i + 1), stage: parcel ? '' : d.stage || '', freight: d.stage === 'all' ? d.freight : '', duty_paid: !!d.duty, parcel: parcel ? parcel.number : '',
+        weight: parcel ? d.grams : d.stage === 'all' && d.weightKg ? Math.round(+d.weightKg * 1000) : null, rate: d.stage === 'goods' ? d.rate : null, rate_until: d.stage === 'goods' ? d.until : '', storage_days: d.stage === 'goods' ? d.store : null };
+      return body;
     }
     /* 预览用：还没填的先用占位的字，写不成一份有效标记块时不问 */
     function previewGoods() {
       try {
         const d = read(), c = CAT.categories[0]; d.name = d.name || 'x'; if (!d.sub) { d.category = c.id; d.sub = c.subs[0].id; }
         if (d.ship2 && (freight.check() || !d.ship2.tiers.length)) d.ship2 = null; if (d.variants && variants.check(1)) d.variants = null;
-        const seen = new Map(); compose(d, A.session.account).drafts.forEach(x => { const g = GD.goodsOf(x.name, x.description), k = (/\nserves [^\n]*/.exec(g) || [''])[0]; if (!seen.has(k)) seen.set(k, g); });
+        const seen = new Map(); blocks(d, A.session.account).forEach(g => { const k = (/\nserves [^\n]*/.exec(g) || [''])[0]; if (!seen.has(k)) seen.set(k, g); });
         return { goods: [...seen.values()].slice(0, 3), lang: noteLang() };
       } catch (e) { return null; }
     }
@@ -2565,14 +2533,12 @@
         catch (e) { status.textContent = e.code === 'E_RATE' ? S.rate : S.uploadErr; return; }
         status.textContent = '';
         let b; try {
-          b = await seal(compose(d, acct));
-        } catch (e) { status.textContent = e.code === 'E_RATE' ? S.rate : S.netErr; return; }
-        /* 原件先存好再给商品包：链上只有哈希，没存的话买家看不到自己买的是什么 */
-        if (hide) {
-          const texts = b.drafts.map(x => x.name + '\n\n' + x.description), own = await Promise.all(texts.map(A.pv.sha));
-          try { const r = await A.api('POST', '/me/originals', { goods: texts }); if (JSON.stringify(r.sha256) !== JSON.stringify(own)) throw 0; } catch (e) { status.textContent = e.code === 'E_RATE' ? S.rate : A.pv.T.sell.eKeep; return; }
-          b.sums = own;
-        }
+          const r = await A.api('POST', '/me/package', describe(d));
+          if (r.problems) { status.textContent = r.problems.map(p => p.say).join(' '); return; }
+          b = { d, acct, drafts: r.drafts, description: r.drafts[0].description, watch: r.watch, packs: await GD.packsOf(r.packages), sums: r.goodsSha || null };
+          /* 隐私报价：链上只有哈希，原件服务器已先存好。这里照草稿重算一遍，对得上才给包 */
+          if (r.hidden && JSON.stringify(await Promise.all(r.drafts.map(x => A.pv.sha(x.name + '\n\n' + x.description)))) !== JSON.stringify(b.sums)) { status.textContent = A.pv.T.sell.eKeep; return; }
+        } catch (e) { status.textContent = e.code === 'E_RATE' ? S.rate : e.code === 'E_NOT_FOUND' ? S.gsl.gone : S.netErr; return; }
         const pre = el('pre', { class: 'code', tabindex: '0' }, b.description);
         out.replaceChildren(el('div', { class: 'lab' }, el('span', {}, S.pkgText), el('button', { type: 'button', class: 'linkbtn', onclick: e => copyText(b.description, null, pre).then(ok => ok && toast(S.copied)) }, S.pkgCopy)), pre);
         out.hidden = false; upd();
@@ -2580,7 +2546,7 @@
       });
     }
     $('#dl').onclick = () => build(async b => {
-      const packs = await GD.bundles({ drafts: b.drafts, files: b.files, chains: b.d.chains, whole: !quoting });
+      const packs = b.packs;
       for (const p of packs) { const a = el('a', { href: URL.createObjectURL(p.blob), download: p.name }); document.body.append(a); a.click(); a.remove(); if (packs.length > 1) await new Promise(r => setTimeout(r, 400)); }
       const names = packs.map(p => p.name); store.set('lastzip', names.join(' '));
       status.textContent = S.zipDone(names.length > 1 ? S.gsl.packs(names.length) : names[0]);
@@ -2602,7 +2568,10 @@
     function paintAgain(d) {
       const n = $('#f-again'); if (!was || mode === 'copy' || !A.session.account) { n.hidden = true; return; }
       if (terms.text == null) { n.hidden = true; return; }
-      const w = compose(d, A.session.account).watch, same = (a, b) => JSON.stringify(a) === JSON.stringify(b), t = x => normText(x || '');
+      const by = cameBy(), ref = CAT.referrers.find(r => r.address === (CAT.referrers.some(x => x.address === by) ? by : d.referrer));
+      const w = { name: d.name, description: d.description, category: d.category, sub: d.sub, deliveryKind: d.how, shipFrom: d.shipFrom || '', images: imgs.map(im => im.sha), deliverySeconds: d.deliveryDays * d.unit, confirmSeconds: d.confirmDays * d.unitC, openWindowSeconds: d.openHours * d.unitO,
+        tiers: d.tiers.slice().sort((a, b) => a.pct - b.pct), source: d.buy ? { url: d.srcLink } : null, proofs: d.buy ? PROOFS.filter(k => d.proofs.includes(k)) : [], referrer: ref ? ref.address : '' };
+      const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), t = x => normText(x || '');
       const note = t(GD.plainNote(was.delivery)), now = t(GD.plainNote(GD.noteOf(terms.text, d.delivery, noteLang())));
       const keep = !d.phases && !was.phases.length && w.name === was.title && t(w.description) === t(was.description) && now === note && w.category === was.category && w.sub === was.sub && w.deliveryKind === was.how && (w.shipFrom || null) === was.shipFrom
         && same(w.images, was.images.map(i => i.sha256)) && same(d.variants ? d.variants.options : [], was.options) && w.deliverySeconds === was.deliveryWindow && w.confirmSeconds === was.confirmWindow && w.openWindowSeconds === was.openWindow

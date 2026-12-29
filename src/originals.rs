@@ -153,12 +153,17 @@ struct KeepReq {
 /// The agent hands in the goods texts of a private quote's bundle, byte for byte as Eravon will
 /// hash them. Answered with their hashes, in order.
 async fn keep(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): JsonBody<KeepReq>) -> ApiResult<Json<Value>> {
-    if req.goods.is_empty() || req.goods.len() > TEXTS_MAX || req.goods.iter().any(|g| g.len() > TEXT_BYTES_MAX) {
+    Ok(Json(json!({"sha256": keep_texts(&app, &auth.address, req.goods).await?})))
+}
+
+/// Keep these goods texts for the account's private quotes; their hashes, in order.
+pub(crate) async fn keep_texts(app: &Arc<App>, account: &str, goods: Vec<String>) -> ApiResult<Vec<String>> {
+    if goods.is_empty() || goods.len() > TEXTS_MAX || goods.iter().any(|g| g.len() > TEXT_BYTES_MAX) {
         return Err(ApiError::form(format!("goods is 1 to {TEXTS_MAX} goods texts")));
     }
-    let me = auth.address.clone();
+    let me = account.to_string();
     let mut told = Vec::new();
-    for g in &req.goods {
+    for g in &goods {
         let b = listing::market_block(g).map_err(|_| ApiError::form("a goods text carries no valid market block"))?;
         if g.chars().any(listing::unsafe_char) {
             return Err(ApiError::form("a goods text holds a control or direction-changing character"));
@@ -168,14 +173,14 @@ async fn keep(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): Js
         }
         told.push(b.quote.ok_or_else(|| ApiError::form("only a quote for a request can be private"))?);
     }
-    let shas: Vec<String> = req.goods.iter().map(|g| format!("0x{}", hex_encode(&sha256(g.as_bytes())))).collect();
+    let shas: Vec<String> = goods.iter().map(|g| format!("0x{}", hex_encode(&sha256(g.as_bytes())))).collect();
     let (a, now, out) = (app.clone(), db::now(), shas.clone());
     let kept = app
         .store
         .write(move |c| {
             let tx = c.transaction()?;
             let mut kept = Vec::new();
-            for ((text, number), sha) in req.goods.into_iter().zip(told).zip(shas) {
+            for ((text, number), sha) in goods.into_iter().zip(told).zip(shas) {
                 let (buyer, agent) = crate::messages::request_sides(&tx, &number)?
                     .filter(|(_, agent)| *agent == me)
                     .ok_or_else(|| ApiError::forbidden("that request did not go to this account"))?;
@@ -206,7 +211,7 @@ async fn keep(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): Js
     for (sha, o) in kept {
         app.originals.put(sha, o);
     }
-    Ok(Json(json!({"sha256": out})))
+    Ok(out)
 }
 
 /// The originals of the account's private quotes, as buyer or as agent, newest first: what each

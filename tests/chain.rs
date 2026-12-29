@@ -246,6 +246,8 @@ struct Spec {
     nonce: u64,
     /// The first rung's note; None for the usual one.
     note: Option<String>,
+    /// The share back and the words of every rung; None for the usual three.
+    rungs: Option<Vec<(u64, String)>>,
     /// Seconds the buyer waits for the case to open.
     open_window: u64,
     /// Seconds the buyer has to confirm once delivered.
@@ -266,6 +268,7 @@ fn spec(chain: u64, seller: &str, goods: &str) -> Spec {
         guild: true,
         nonce: 1,
         note: None,
+        rungs: None,
         open_window: 86_400,
         confirm_window: 259_200,
     }
@@ -293,6 +296,19 @@ fn build(s: &Spec) -> (String, Vec<u8>) {
         {"buyerBps": 5000, "feeBearer": 2, "sellerBps": 5000},
         {"buyerBps": 10000, "feeBearer": 1, "sellerBps": 0, "note_md": "未交付"}
     ]);
+    let ladder = match &s.rungs {
+        Some(l) => json!(l
+            .iter()
+            .map(|(b, w)| json!({"buyerBps": b, "feeBearer": 0, "sellerBps": 10000 - b, "note_md": w}))
+            .collect::<Vec<_>>()),
+        None => ladder,
+    };
+    let bare: Vec<Value> = ladder
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| json!({"buyerBps": r["buyerBps"], "feeBearer": r["feeBearer"], "sellerBps": r["sellerBps"]}))
+        .collect();
     let guilds = if s.guild {
         json!([{"amanahHash": format!("0x{}", "11".repeat(32)), "pointer": format!("galeed:guild:{}:{}", s.chain, consts::GUILD_ADDRESS), "quoteHash": format!("0x{}", "22".repeat(32))}])
     } else {
@@ -318,7 +334,7 @@ fn build(s: &Spec) -> (String, Vec<u8>) {
     let md = format!("```eravon.terms/1\n{t}\n```\n");
     let order = json!({
         "amount": s.amount.to_string(), "buyerMayOpen": true, "confirmWindow": s.confirm_window, "deliveryWindow": 604_800, "expiry": s.expiry,
-        "ladder": [{"buyerBps": 0, "feeBearer": 0, "sellerBps": 10000}, {"buyerBps": 5000, "feeBearer": 2, "sellerBps": 5000}, {"buyerBps": 10000, "feeBearer": 1, "sellerBps": 0}],
+        "ladder": bare,
         "nonce": s.nonce, "openWindow": s.open_window, "sellerFund": s.seller, "sellerKey": s.seller, "sellerPayout": s.seller,
     });
     let doc = json!({
@@ -6843,4 +6859,644 @@ async fn returns_between_the_two_sides() {
     // Strangers see none of it.
     let (_, v) = srv.get(&format!("/api/orders?order={two}")).await;
     assert!(!v.to_string().contains("\"return\"") && !v.to_string().contains("differs"), "{v}");
+}
+
+// ---------------------------------------------------------------- an AI app connected by address
+
+/// An app as its maker's servers behave: it registers, sends the person here, and keeps its token.
+struct Ai {
+    base: String,
+    http: reqwest::Client,
+    client: String,
+    redirect: String,
+    access: String,
+    renew: String,
+}
+
+fn b64url(b: &[u8]) -> String {
+    use base64::Engine;
+    base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(b)
+}
+
+/// The parameters of an address.
+fn params_of(url: &str) -> HashMap<String, String> {
+    reqwest::Url::parse(url).unwrap().query_pairs().into_owned().collect()
+}
+
+impl Ai {
+    async fn register(srv: &Srv, redirect: &str) -> Ai {
+        let http = reqwest::Client::builder().redirect(reqwest::redirect::Policy::none()).build().unwrap();
+        // Without a token the site says where to get one.
+        let r = http
+            .post(format!("{}/mcp", srv.base))
+            .json(&json!({"jsonrpc": "2.0", "id": 1, "method": "initialize"}))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(r.status(), 401);
+        let say = r.headers()["www-authenticate"].to_str().unwrap().to_string();
+        let at = say.split("resource_metadata=\"").nth(1).unwrap().split('"').next().unwrap().to_string();
+        let meta: Value = http.get(at).send().await.unwrap().json().await.unwrap();
+        assert_eq!(meta["resource"], format!("{}/mcp", srv.base));
+        let server = format!("{}/.well-known/oauth-authorization-server", meta["authorization_servers"][0].as_str().unwrap());
+        let server: Value = http.get(server).send().await.unwrap().json().await.unwrap();
+        assert_eq!(server["code_challenge_methods_supported"], json!(["S256"]));
+        let r = http
+            .post(server["registration_endpoint"].as_str().unwrap())
+            .json(&json!({"client_name": "Claude Code", "redirect_uris": [redirect], "token_endpoint_auth_method": "none"}))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(r.status(), 201);
+        let client = r.json::<Value>().await.unwrap()["client_id"].as_str().unwrap().to_string();
+        Ai {
+            base: srv.base.clone(),
+            http,
+            client,
+            redirect: redirect.into(),
+            access: String::new(),
+            renew: String::new(),
+        }
+    }
+
+    /// Open the consent page: its address.
+    async fn ask(&self, verifier: &str, redirect: &str, state: &str) -> String {
+        let r = self
+            .http
+            .get(format!("{}/oauth/authorize", self.base))
+            .query(&[
+                ("response_type", "code"),
+                ("client_id", self.client.as_str()),
+                ("redirect_uri", redirect),
+                ("state", state),
+                ("code_challenge", b64url(&Sha256::digest(verifier.as_bytes())).as_str()),
+                ("code_challenge_method", "S256"),
+                ("resource", format!("{}/mcp", self.base).as_str()),
+                ("scope", "read act"),
+            ])
+            .header("accept-language", "zh-CN,zh;q=0.9")
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(r.status(), 302);
+        r.headers()["location"].to_str().unwrap().to_string()
+    }
+
+    async fn token(&self, form: &[(&str, &str)]) -> (u16, Value) {
+        let r = self.http.post(format!("{}/oauth/token", self.base)).form(form).send().await.unwrap();
+        (r.status().as_u16(), r.json().await.unwrap())
+    }
+
+    /// The whole of it: the person signed in with `session` agrees.
+    async fn connect(&mut self, srv: &Srv, session: &str, acts: bool) {
+        let verifier = "v".repeat(60);
+        let page = self.ask(&verifier, &self.redirect.clone(), "st 1").await;
+        let id = page
+            .strip_prefix("/connect-ai.html?r=")
+            .expect("the page in the browser's language")
+            .to_string();
+        let (st, v) = srv.get(&format!("/api/connect/{id}")).await;
+        assert_eq!((st, v["maker"].as_str()), (200, Some("here")), "{v}");
+        let (st, v) = srv.post_json(&format!("/api/connect/{id}"), session, json!({"acts": acts})).await;
+        assert_eq!(st, 200, "{v}");
+        let back = params_of(v["to"].as_str().unwrap());
+        assert_eq!((back["state"].as_str(), back["iss"].as_str()), ("st 1", self.base.as_str()));
+        let form = [
+            ("grant_type", "authorization_code"),
+            ("code", back["code"].as_str()),
+            ("client_id", self.client.as_str()),
+            ("redirect_uri", self.redirect.as_str()),
+            ("code_verifier", verifier.as_str()),
+        ];
+        let (st, v) = self.token(&form).await;
+        assert_eq!(st, 200, "{v}");
+        self.access = v["access_token"].as_str().unwrap().into();
+        self.renew = v["refresh_token"].as_str().unwrap().into();
+        assert_eq!(v["scope"], if acts { "read act" } else { "read" });
+        let (st, v) = self.token(&form).await;
+        assert_eq!((st, v["error"].as_str()), (400, Some("invalid_grant")), "a code is good once");
+    }
+
+    async fn rpc(&self, method: &str, params: Value) -> Value {
+        let r = self
+            .http
+            .post(format!("{}/mcp", self.base))
+            .bearer_auth(&self.access)
+            .header("mcp-protocol-version", "2025-11-25")
+            .json(&json!({"jsonrpc": "2.0", "id": 7, "method": method, "params": params}))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(r.status(), 200);
+        r.json().await.unwrap()
+    }
+
+    async fn call(&self, name: &str, args: Value) -> Value {
+        let v = self.rpc("tools/call", json!({"name": name, "arguments": args})).await;
+        assert!(v["error"].is_null(), "{name}: {v}");
+        let out = tool_json(&v);
+        assert_eq!(v["result"]["isError"], false, "{name}: {out}");
+        out
+    }
+
+    async fn fails(&self, name: &str, args: Value) -> String {
+        let v = self.rpc("tools/call", json!({"name": name, "arguments": args})).await;
+        if let Some(m) = v["error"]["message"].as_str() {
+            return m.to_string();
+        }
+        assert_eq!(v["result"]["isError"], true, "{name}: {v}");
+        tool_json(&v)["error"].as_str().unwrap().to_string()
+    }
+}
+
+/// What Eravon would publish of a package's draft.
+fn as_published(seller: &str, d: &Value, nonce: u64, chain: u64) -> Spec {
+    let s = |k: &str| d[k].as_str().unwrap_or_default().to_string();
+    let (whole, frac) = d["price"]
+        .as_str()
+        .unwrap()
+        .split_once('.')
+        .map(|(a, b)| (a.to_string(), format!("{b:0<6}")))
+        .unwrap_or((s("price"), "000000".into()));
+    Spec {
+        nonce,
+        amount: format!("{whole}{frac}").parse().unwrap(),
+        delivery: Some(format!("7 天内交付 · 交付后 30 天内确认\n\n{}", s("deliveryNote"))),
+        rungs: Some(
+            d["ladder"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|r| {
+                    (
+                        (r["pct"].as_str().unwrap().parse::<f64>().unwrap() * 100.0) as u64,
+                        r["name"].as_str().unwrap().to_string(),
+                    )
+                })
+                .collect(),
+        ),
+        confirm_window: 30 * 86_400,
+        series: d["seriesId"]
+            .as_str()
+            .map(|id| (id.to_string(), s("stage").parse().unwrap(), s("stages").parse().unwrap())),
+        ..spec(chain, seller, &format!("{}\n\n{}", s("name"), s("description")))
+    }
+}
+
+/// The files in a package: `bundle.json` read, the pictures by name.
+fn unzip(b: &[u8]) -> (Value, Vec<(String, Vec<u8>)>) {
+    let n = |at: usize, k: usize| b[at..at + k].iter().rev().fold(0usize, |a, x| a << 8 | *x as usize);
+    let (mut at, mut out) = (0, Vec::new());
+    while n(at, 4) == 0x0403_4b50 {
+        let (len, name) = (n(at + 18, 4), n(at + 26, 2));
+        let from = at + 30 + name + n(at + 28, 2);
+        out.push((String::from_utf8(b[at + 30..at + 30 + name].to_vec()).unwrap(), b[from..from + len].to_vec()));
+        at = from + len;
+    }
+    let doc = serde_json::from_slice(&out.remove(0).1).unwrap();
+    (doc, out)
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_ai_runs_a_shop_by_address() {
+    let (a, a_url) = start_mock(ALPHA, true).await;
+    let (_b, b_url) = start_mock(BETA, true).await;
+    let srv = start(&a_url, &b_url).await;
+    let (shop, session) = srv.sign_in(41).await;
+    let (buyer, buyer_token) = srv.sign_in(42).await;
+    let seller = format!("0x{}", "4a".repeat(20));
+    set_latest(&a, 103);
+    srv.indexed(103, 100).await;
+
+    let mut ai = Ai::register(&srv, "http://localhost/callback").await;
+    ai.redirect = "http://localhost:51234/callback".into();
+    ai.connect(&srv, &session, true).await;
+    let v = ai
+        .rpc(
+            "initialize",
+            json!({"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}}),
+        )
+        .await;
+    assert_eq!(v["result"]["protocolVersion"], "2025-11-25");
+    let v = ai.rpc("tools/list", json!({})).await;
+    let tools = v["result"]["tools"].as_array().unwrap().clone();
+    let tool = |n: &str| tools.iter().find(|t| t["name"] == n);
+    assert!(tool("verify_item").is_none(), "a check of the site is not asked of the site");
+    assert!(tool("reply_support_mail").is_none(), "the desk's tools are the desk's");
+    assert_eq!(tool("search_items").unwrap()["annotations"]["readOnlyHint"], true);
+    assert_eq!(
+        tool("send_message").unwrap()["annotations"],
+        json!({"title": "Send message", "readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": false})
+    );
+    assert!(!v.to_string().contains("Needs --token-file."), "nobody here has a file");
+
+    // A shop from nothing: what is missing is said, and set.
+    let v = ai.call("my_shop", json!({})).await;
+    let todo = v["todo"].to_string();
+    assert!(
+        todo.contains("No Eravon seller address") && todo.contains("No return policy") && todo.contains("no name"),
+        "{v}"
+    );
+    let v = ai.call("add_pictures", json!({})).await;
+    let photo = {
+        let img = RgbImage::from_fn(2400, 1800, |x, y| image::Rgb([(x % 251) as u8, (y % 241) as u8, 9]));
+        let mut out = Cursor::new(Vec::new());
+        DynamicImage::ImageRgb8(img).write_to(&mut out, ImageFormat::Png).unwrap();
+        out.into_inner()
+    };
+    let up = v["upload"].as_str().unwrap().to_string();
+    let r = srv.http.post(&up).body(photo).send().await.unwrap();
+    assert_eq!(r.status(), 200);
+    assert_eq!(srv.http.post(&up).body("not a picture").send().await.unwrap().status(), 400);
+    let v = ai.call("add_pictures", json!({"key": v["key"]})).await;
+    let pic = v["pictures"][0]["sha256"].as_str().unwrap().to_string();
+    let v = ai
+        .call("add_pictures", json!({"urls": ["https://127.0.0.1/a.jpg", "http://x.example/a.jpg"]}))
+        .await;
+    assert!(v["pictures"].as_array().unwrap().iter().all(|p| p["error"].is_string()), "{v}");
+    let v = ai
+        .call("set_shop_profile", json!({"name": "山脚杂货", "about": "手作陶器", "picture": pic}))
+        .await;
+    assert!(v["shop"]["name"] == "山脚杂货" && v["shop"]["picture"].is_string(), "{v}");
+
+    // Without the policy no goods; then it is set, and kept whole when one number changes.
+    let cup = json!({
+        "name": "白瓷杯", "description": "手作，容量 200 毫升。", "category": "home/tableware", "pictures": [pic], "ship_from": "CN-JX",
+        "shipping": [{"to": ["CN"], "freight": "0"}, {"to": ["*"], "freight": 6.5}], "price": 25, "stock": 4, "deliver_within": "7d", "chains": [ALPHA], "language": "zh"
+    });
+    let v = ai.call("make_listing", cup.clone()).await;
+    assert_eq!(v["problems"][0]["field"], "return_terms", "{v}");
+    ai.call("set_return_terms", json!({"give": 3, "send": 7, "check": 3})).await;
+    let v = ai.call("set_return_terms", json!({"days": 7})).await;
+    assert_eq!((v["terms"]["give"].as_u64(), v["terms"]["days"].as_u64()), (Some(3), Some(7)), "{v}");
+    let mut bad = cup.clone();
+    (bad["price"], bad["category"], bad["deliver_within"]) = (json!("0"), json!("x/y"), json!("soon"));
+    let v = ai.call("make_listing", bad).await;
+    let fields: Vec<&str> = v["problems"].as_array().unwrap().iter().map(|p| p["field"].as_str().unwrap()).collect();
+    assert_eq!(fields, ["category", "price", "deliver_within"], "all at once: {v}");
+    let mut look = cup.clone();
+    look["check_only"] = json!(true);
+    let v = ai.call("make_listing", look).await;
+    assert!(v["packages"].is_null() && v["drafts"].as_array().unwrap().len() == 2, "{v}");
+
+    // The package, taken by its link alone, is what the site then reads on chain.
+    let v = ai.call("make_listing", cup).await;
+    assert_eq!(v["review"], "needed");
+    let code = v["code"].as_str().unwrap().to_string();
+    let url = v["packages"][0]["url"].as_str().unwrap().to_string();
+    let zip = srv.http.get(&url).send().await.unwrap().bytes().await.unwrap();
+    let (doc, files) = unzip(&zip);
+    assert_eq!(
+        (doc["v"].as_str(), doc["chains"].clone(), files.len()),
+        (Some("eravon.goods.bundle/1"), json!([ALPHA]), 1)
+    );
+    assert_eq!(sha_hex(&files[0].1), format!("0x{pic}"));
+    assert_eq!(
+        srv.http.get(url.replace("/api/packages/", "/api/packages/0")).send().await.unwrap().status(),
+        404
+    );
+    let v = ai.call("listing_status", json!({"code": code})).await;
+    assert!(v["say"].as_str().unwrap().starts_with("Nothing of it is on chain"), "{v}");
+    for (n, d) in doc["drafts"].as_array().unwrap().iter().enumerate() {
+        post_listing(&a, &as_published(&seller, d, n as u64 + 1, ALPHA), 104);
+    }
+    set_latest(&a, 107);
+    wait("seen on chain", || async {
+        ai.call("listing_status", json!({"code": code})).await["listings"].as_array().unwrap().len() == 2
+    })
+    .await;
+    let v = ai.call("listing_status", json!({"code": code})).await;
+    assert!(v["say"].as_str().unwrap().contains("has not linked"), "{v}");
+    assert_eq!(
+        srv.http
+            .put(format!("{}/api/me/sellers/{seller}", srv.base))
+            .bearer_auth(&ai.access)
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        401,
+        "linking an address is the person's own to do"
+    );
+    assert_eq!(
+        srv.http
+            .put(format!("{}/api/me/sellers/{seller}", srv.base))
+            .bearer_auth(&session)
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        200
+    );
+    let id = id_of(&seller, &code);
+    let key = srv.pending_key(&id).await;
+    wait("under review", || async {
+        ai.call("listing_status", json!({"code": code})).await["say"]
+            .as_str()
+            .unwrap()
+            .contains("under review")
+    })
+    .await;
+    assert!(srv.cli(&["review", "reject", &key, "--codes", "M-IMAGE", "--note", "图太暗"]).0);
+    wait("turned down", || async {
+        ai.call("my_items", json!({})).await["items"][0]["state"] == "turned down"
+    })
+    .await;
+    let v = ai.call("my_items", json!({})).await;
+    assert!(
+        v["items"][0]["review"]["note"] == "图太暗" && v["items"][0]["review"]["reasons"][0]["why"].as_str().unwrap().contains("picture"),
+        "{v}"
+    );
+    assert!(srv.cli(&["review", "pass", &key]).0);
+    wait("on the shelf", || async {
+        ai.call("my_items", json!({})).await["items"][0]["state"] == "on the shelf"
+    })
+    .await;
+
+    // Cheaper: only the price is said, everything else is read back, and no new review.
+    let v = ai.call("change_listing", json!({"item": id, "price": "22.5"})).await;
+    assert_eq!((v["review"].as_str(), v["code"].as_str()), (Some("kept"), Some(code.as_str())), "{v}");
+    let d = &v["drafts"];
+    assert_eq!(
+        (d[0]["price"].as_str(), d[1]["price"].as_str(), d[0]["maxOrders"].as_u64()),
+        (Some("22.5"), Some("29"), Some(4)),
+        "{v}"
+    );
+    let words = |d: &Value| d["description"].as_str().unwrap().to_string();
+    assert_eq!(words(&d[0]), words(&doc["drafts"][0]), "the text is byte for byte the one that passed");
+    assert_eq!(d[0]["deliveryNote"], doc["drafts"][0]["deliveryNote"]);
+    let v = ai.call("change_listing", json!({"item": id, "description": "手作，容量 220 毫升。"})).await;
+    assert_eq!(v["review"], "needed");
+    let v = ai.call("change_listing", json!({"item": id, "copy": true, "name": "青瓷杯"})).await;
+    assert!(v["code"] != code.as_str() && v["review"] == "needed", "{v}");
+    assert!(ai
+        .fails("change_listing", json!({"item": format!("{}-nosuchitem", &id[..8])}))
+        .await
+        .contains("no such item"));
+
+    // A buyer writes; the AI answers and names a price for them alone.
+    let (_, conv) = srv.post_json("/api/conversations", &buyer_token, json!({"item": id})).await;
+    srv.post_json(
+        &format!("/api/conversations/{}/messages", conv["id"]),
+        &buyer_token,
+        json!({"text": "三只多少？"}),
+    )
+    .await;
+    let v = ai.call("my_shop", json!({})).await;
+    assert!(v["todo"].to_string().contains("Unread messages"), "{v}");
+    ai.call("send_message", json!({"id": conv["id"], "text": "三只 60，寄浙江包邮。"})).await;
+    let v = ai.call("offer_price", json!({"conversation": conv["id"], "qty": 3, "price": 60})).await;
+    assert_eq!(v["problems"][0]["field"], "offer.place", "{v}");
+    let v = ai
+        .call(
+            "offer_price",
+            json!({"conversation": conv["id"], "qty": 3, "price": 60, "place": "CN-ZJ", "note": "一起寄"}),
+        )
+        .await;
+    assert_eq!(
+        (v["drafts"][0]["name"].as_str(), v["drafts"][0]["price"].as_str()),
+        (Some("白瓷杯 × 3"), Some("60")),
+        "{v}"
+    );
+    let number = v["ref"].as_str().unwrap().to_string();
+    let (_, read) = srv.get_as(&format!("/api/conversations/{}", conv["id"]), &buyer_token).await;
+    assert_eq!(read["messages"].as_array().unwrap().last().unwrap()["request"]["ref"], number.as_str());
+    post_listing(&a, &as_published(&seller, &v["drafts"][0], 9, ALPHA), 108);
+    set_latest(&a, 111);
+    wait("the offer", || async {
+        srv.get(&format!("/api/quotes?ref={number}")).await.1["quotes"][0]["price"] == "60"
+    })
+    .await;
+    let v = ai.call("export_conversation", json!({"id": conv["id"]})).await;
+    assert!(
+        v["file"]["signature"].is_string() && v["file"]["timeline"].as_array().unwrap().len() == 3,
+        "{v}"
+    );
+
+    // What orders wait for.
+    let hash = srv.item(&id).unwrap()["parts"][0]["listings"][0]["termsHash"].as_str().unwrap().to_string();
+    let at = order_at("d6");
+    open_order(&a, &at, &seller, &hash, 25_000_000, 112, true);
+    set_latest(&a, 115);
+    wait("the order", || async {
+        ai.call("my_orders", json!({})).await["orders"].as_array().unwrap().len() == 1
+    })
+    .await;
+    let v = ai.call("my_orders", json!({})).await;
+    let o = &v["orders"][0];
+    assert!(
+        o["status"] == "opened" && ["judge", "seller"].contains(&o["turn"].as_str().unwrap()) && o["next"].is_string(),
+        "{v}"
+    );
+    let v = ai.call("selling_guide", json!({"topic": "eravon"})).await;
+    assert!(v["guide"].as_str().unwrap().contains(&srv.base), "{v}");
+
+    // The list of connections, and the end of one.
+    let (_, l) = srv.get_as("/api/me/connections", &session).await;
+    assert_eq!(
+        (l["connections"][0]["name"].as_str(), l["connections"][0]["acts"].as_bool()),
+        (Some("Claude Code"), Some(true)),
+        "{l}"
+    );
+    assert_eq!(srv.get_as("/api/me/connections", &ai.access).await.0, 401, "an app does not see or change them");
+    assert_eq!(
+        srv.get_as("/api/me/tokens", &session).await.1["tokens"],
+        json!([]),
+        "nor do its tokens stand among those made by hand"
+    );
+    let gone = srv
+        .http
+        .delete(format!("{}/api/me/connections/{}", srv.base, l["connections"][0]["id"].as_str().unwrap()))
+        .bearer_auth(&session)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(gone.status(), 200);
+    let r = ai
+        .http
+        .post(format!("{}/mcp", srv.base))
+        .bearer_auth(&ai.access)
+        .json(&json!({"jsonrpc": "2.0", "id": 1, "method": "ping"}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(r.status(), 401);
+    assert!(r.headers()["www-authenticate"].to_str().unwrap().contains("invalid_token"));
+    let _ = (shop, buyer);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn connecting_holds_its_doors() {
+    let (_a, a_url) = start_mock(ALPHA, true).await;
+    let (_b, b_url) = start_mock(BETA, true).await;
+    let srv = start(&a_url, &b_url).await;
+    let (_, session) = srv.sign_in(43).await;
+    let (_, other) = srv.sign_in(44).await;
+    let register = |uris: Value| {
+        let (http, base) = (srv.http.clone(), srv.base.clone());
+        async move {
+            http.post(format!("{base}/oauth/register"))
+                .json(&json!({"client_name": "Claude", "redirect_uris": uris}))
+                .send()
+                .await
+                .unwrap()
+                .status()
+                .as_u16()
+        }
+    };
+    assert_eq!(register(json!(["https://evil.example/cb"])).await, 400);
+    assert_eq!(
+        register(json!(["https://claude.ai/api/mcp/auth_callback", "https://evil.example/cb"])).await,
+        400
+    );
+    assert_eq!(register(json!(["https://claude.ai/api/mcp/auth_callback"])).await, 201);
+
+    let mut ai = Ai::register(&srv, "http://localhost/callback").await;
+    let verifier = "w".repeat(50);
+    // Sent back anywhere else, nobody is asked.
+    for to in ["https://evil.example/cb", "http://localhost/other", "https://claude.ai/api/mcp/auth_callback"] {
+        assert_eq!(ai.ask(&verifier, to, "s").await, "/connect-ai.html?e=app", "{to}");
+    }
+    let page = ai.ask(&verifier, "http://localhost:7/callback", "s").await;
+    let id = page.split("r=").nth(1).unwrap().to_string();
+    // Nobody signed in, nothing given.
+    assert_eq!(
+        srv.http
+            .post(format!("{}/api/connect/{id}", srv.base))
+            .json(&json!({"acts": true}))
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        401
+    );
+    let (_, v) = srv.post_json(&format!("/api/connect/{id}"), &session, json!({"acts": true})).await;
+    let code = params_of(v["to"].as_str().unwrap())["code"].clone();
+    assert_eq!(
+        srv.post_json(&format!("/api/connect/{id}"), &other, json!({"acts": true})).await.0,
+        404,
+        "said once"
+    );
+    // The code without its verifier, and then it is spent.
+    let form = |v: &'static str| {
+        [
+            ("grant_type", "authorization_code"),
+            ("client_id", ""),
+            ("redirect_uri", "http://localhost:7/callback"),
+            ("code_verifier", v),
+            ("code", ""),
+        ]
+    };
+    let mut f = form("xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx");
+    (f[1].1, f[4].1) = (&ai.client, &code);
+    assert_eq!(ai.token(&f).await.1["error"], "invalid_grant");
+    let w = verifier.clone();
+    f[3].1 = &w;
+    assert_eq!(ai.token(&f).await.1["error"], "invalid_grant", "one try");
+    // Turned down.
+    let page = ai.ask(&verifier, "http://localhost:7/callback", "s").await;
+    let id = page.split("r=").nth(1).unwrap().to_string();
+    let v: Value = srv
+        .http
+        .delete(format!("{}/api/connect/{id}", srv.base))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(params_of(v["to"].as_str().unwrap())["error"], "access_denied");
+
+    // One that only reads: no tool that acts is offered, and none is taken.
+    ai.connect(&srv, &session, false).await;
+    let v = ai.rpc("tools/list", json!({})).await;
+    let names: Vec<&str> = v["result"]["tools"].as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap()).collect();
+    assert!(
+        names.contains(&"my_orders") && !names.contains(&"send_message") && !names.contains(&"make_listing"),
+        "{names:?}"
+    );
+    assert!(v["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|t| t["annotations"]["readOnlyHint"] == true));
+    assert!(ai.fails("send_message", json!({"id": 1, "text": "x"})).await.contains("only reads"));
+    assert_eq!(
+        srv.post_json("/api/me/picture-link", &ai.access, Value::Null).await.0,
+        403,
+        "nor past the tools"
+    );
+    ai.call("my_shop", json!({})).await;
+
+    // Renewing: twice at once is taken, long after is a copy and ends it.
+    let app = ai.client.clone();
+    let renew = |r: String| {
+        let (http, base, client) = (srv.http.clone(), srv.base.clone(), app.clone());
+        async move {
+            let r = http
+                .post(format!("{base}/oauth/token"))
+                .form(&[("grant_type", "refresh_token"), ("refresh_token", &r), ("client_id", &client)])
+                .send()
+                .await
+                .unwrap();
+            (r.status().as_u16(), r.json::<Value>().await.unwrap())
+        }
+    };
+    let first = ai.renew.clone();
+    let (st, one) = renew(first.clone()).await;
+    let (st2, two) = renew(first.clone()).await;
+    assert_eq!((st, st2), (200, 200));
+    for v in [&one, &two] {
+        assert_eq!(srv.get_as("/api/me", v["access_token"].as_str().unwrap()).await.0, 200);
+    }
+    {
+        let c = rusqlite::Connection::open(srv.data().join("akhuzan-market.db")).unwrap();
+        c.busy_timeout(Duration::from_secs(5)).unwrap();
+        c.execute("UPDATE connection_renewals SET taken_at = taken_at - 1000 WHERE taken_at IS NOT NULL", [])
+            .unwrap();
+    }
+    assert_eq!(renew(first).await.1["error"], "invalid_grant");
+    assert_eq!(
+        renew(two["refresh_token"].as_str().unwrap().into()).await.1["error"],
+        "invalid_grant",
+        "ended for whoever holds the rest"
+    );
+    assert_eq!(srv.get_as("/api/me", two["access_token"].as_str().unwrap()).await.0, 401);
+
+    // A token made by hand works at the same address, and keeps to what it could do.
+    let (_, v) = srv.post_json("/api/me/tokens", &session, json!({"label": "x"})).await;
+    ai.access = v["token"].as_str().unwrap().into();
+    ai.call("my_account", json!({})).await;
+    assert!(ai.fails("set_shop_profile", json!({"name": "x"})).await.contains("signed-in account alone"));
+    // Not for a page of another site, and only by POST.
+    let send = |m: reqwest::Method, origin: &'static str| {
+        ai.http
+            .request(m, format!("{}/mcp", srv.base))
+            .bearer_auth(&ai.access)
+            .header("origin", origin)
+            .json(&json!({"jsonrpc": "2.0", "id": 1, "method": "ping"}))
+            .send()
+    };
+    assert_eq!(send(reqwest::Method::POST, "https://evil.example").await.unwrap().status(), 403);
+    assert_eq!(send(reqwest::Method::POST, "https://claude.ai").await.unwrap().status(), 200);
+    assert_eq!(send(reqwest::Method::GET, "https://claude.ai").await.unwrap().status(), 405);
+    let note = ai
+        .http
+        .post(format!("{}/mcp", srv.base))
+        .bearer_auth(&ai.access)
+        .json(&json!({"jsonrpc": "2.0", "method": "notifications/initialized"}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(note.status(), 202);
+    // Giving it back ends it.
+    ai.connect(&srv, &session, true).await;
+    ai.http
+        .post(format!("{}/oauth/revoke", srv.base))
+        .form(&[("token", &ai.access)])
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(srv.get_as("/api/me", &ai.access).await.0, 401);
+    assert_eq!(renew(ai.renew.clone()).await.0, 400);
 }

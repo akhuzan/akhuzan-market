@@ -540,34 +540,64 @@ struct OfferReq {
 
 async fn offer(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): Path<String>, JsonBody(req): JsonBody<OfferReq>) -> ApiResult<Json<Value>> {
     let id = parse_id(&id)?;
-    let values: Vec<String> = req.values.iter().map(|v| clean_text(v)).collect();
+    let number = make_offer(&app, &auth.address, id, &req.values, req.qty, &req.price, &req.place, &req.note).await?;
+    Ok(Json(json!({"ref": number})))
+}
+
+/// The catalog item a conversation is about, for the shop in it.
+pub(crate) fn shop_item(c: &Connection, id: i64, me: &str) -> ApiResult<String> {
+    let conv = load_for(c, id, me)?;
+    if conv.role(me) != "seller" || conv.agent().is_some() || conv.support() {
+        return Err(ApiError::forbidden("only the shop makes an offer in a conversation about its item"));
+    }
+    Ok(conv.item)
+}
+
+/// What an offer of this shop said, when it stands in that conversation.
+pub(crate) fn offer_said(app: &App, c: &Connection, number: &str, conversation: i64, me: &str) -> ApiResult<Option<Value>> {
+    let here: Option<i64> = c
+        .query_row(
+            "SELECT 1 FROM requests WHERE number = ? AND conversation = ? AND agent = ?",
+            params![number, conversation, me],
+            |r| r.get(0),
+        )
+        .optional()?;
+    Ok(match here {
+        Some(_) => request_by(app, c, number)?.filter(|r| r["kind"] == "offer"),
+        None => None,
+    })
+}
+
+/// Put a shop's price for one buyer into their conversation; its number, for the listing that
+/// carries it out.
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn make_offer(app: &Arc<App>, me: &str, id: i64, values: &[String], qty: u32, price: &str, place: &str, note: &str) -> ApiResult<String> {
+    let values: Vec<String> = values.iter().map(|v| clean_text(v)).collect();
     if values.len() > 2 || values.iter().any(|v| v.is_empty() || v.chars().count() > crate::listing::OPTION_VALUE_MAX) {
         return Err(ApiError::form("values are the variant's, one for each option"));
     }
-    if !(1..=QTY_MAX).contains(&req.qty) {
+    if !(1..=QTY_MAX).contains(&qty) {
         return Err(ApiError::form(format!("qty is 1 to {QTY_MAX}")));
     }
-    if req.price == "0" || !crate::listing::money_ok(&req.price) {
+    if price == "0" || !crate::listing::money_ok(price) {
         return Err(ApiError::form("price is an amount in USDC with at most two decimals"));
     }
-    if !req.place.is_empty() && !crate::consts::place_ok(&req.place) {
+    if !place.is_empty() && !crate::consts::place_ok(place) {
         return Err(ApiError::form("place is an ISO 3166 code of a country or a province of China"));
     }
-    let note = clean_text(&req.note);
+    let note = clean_text(note);
     if note.chars().count() > 200 {
         return Err(ApiError::form("note is at most 200 characters"));
     }
-    let sender = auth.address_bytes()?;
-    let me = auth.address;
+    let sender = sender_bytes(me)?;
+    let (me, price, place) = (me.to_string(), price.to_string(), place.to_string());
     let a = app.clone();
     let number = crate::crypto::hex_encode(&crate::crypto::random::<10>()?);
-    let out = json!({"ref": number});
+    let out = number.clone();
     app.store
         .write(move |c| {
+            shop_item(c, id, &me)?;
             let conv = load_for(c, id, &me)?;
-            if conv.role(&me) != "seller" || conv.agent().is_some() || conv.support() {
-                return Err(ApiError::forbidden("only the shop makes an offer in a conversation about its item"));
-            }
             let now = db::now();
             let made: i64 = c.query_row(
                 "SELECT COUNT(*) FROM requests WHERE agent = ? AND created_at > ?",
@@ -578,8 +608,8 @@ async fn offer(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): Path<S
                 return Err(ApiError::rate(format!("at most {DAILY_OFFERS} offers a day")));
             }
             let body = json!({
-                "kind": "offer", "ref": number, "item": conv.item, "values": values, "qty": req.qty, "price": req.price,
-                "country": req.place, "note": note, "links": [],
+                "kind": "offer", "ref": number, "item": conv.item, "values": values, "qty": qty, "price": price,
+                "country": place, "note": note, "links": [],
             });
             let sealed = a.cipher.seal(id, &sender, now, &format!("{REQUEST_MARK}{body}"))?;
             let tx = c.transaction()?;
@@ -596,7 +626,7 @@ async fn offer(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): Path<S
             Ok::<_, ApiError>(())
         })
         .await?;
-    Ok(Json(out))
+    Ok(out)
 }
 
 /// Requests listed at most, the newest.

@@ -15,8 +15,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use crate::app::App;
-use crate::auth::Auth;
-use crate::auth::{account_of, Actor};
+use crate::auth::{account_of, Actor, Keeper};
 use crate::db::{self, iso};
 use crate::derive::{Rec, Snapshot};
 use crate::error::{ApiError, ApiResult, JsonBody};
@@ -150,8 +149,9 @@ struct SaveReq {
     terms: Option<Terms>,
 }
 
-/// For the signed-in account alone: the terms go on chain with everything published after.
-async fn save(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody<SaveReq>) -> ApiResult<Json<Value>> {
+/// For the signed-in account, and an AI app it let act: the terms go on chain with everything
+/// published after.
+async fn save(State(app): State<Arc<App>>, Keeper(auth): Keeper, JsonBody(req): JsonBody<SaveReq>) -> ApiResult<Json<Value>> {
     let terms = req.terms.map(Terms::checked).transpose()?;
     let me = auth.address.clone();
     app.store

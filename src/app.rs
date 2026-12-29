@@ -161,6 +161,8 @@ pub fn router(app: Arc<App>) -> Router {
         .merge(crate::shop::routes())
         .merge(crate::pledge::routes())
         .merge(crate::parcels::routes())
+        .merge(crate::package::routes())
+        .merge(crate::pictures::routes())
         .merge(crate::returns::routes())
         .merge(crate::receipts::routes())
         .merge(crate::shots::routes())
@@ -178,6 +180,7 @@ pub fn router(app: Arc<App>) -> Router {
         .merge(crate::places::routes())
         .merge(crate::phone::routes())
         .merge(crate::tokens::routes())
+        .merge(crate::connect::api_routes())
         .merge(crate::stock::routes())
         .merge(crate::fees::routes())
         .merge(crate::records::routes())
@@ -191,10 +194,15 @@ pub fn router(app: Arc<App>) -> Router {
         api
     };
     let api = api.fallback(api_not_found).method_not_allowed_fallback(api_not_found);
-    Router::new()
+    let site = Router::new()
         .nest("/api", api)
         .route("/.well-known/assetlinks.json", crate::phone::links_route())
-        .fallback(statics::serve)
+        .merge(crate::connect::routes())
+        .fallback(statics::serve);
+    // An AI app's tools speak to the same site, from inside.
+    let inner = site.clone().with_state(app.clone());
+    let mcp = move |State(app): State<Arc<App>>, req: Request| crate::mcp::remote(app, inner.clone(), req);
+    site.route(crate::connect::PATH, axum::routing::any(mcp))
         // Outermost last: headers on every answer, the visitor's bucket before a slot is taken.
         .layer(axum::middleware::from_fn_with_state(app.clone(), guard))
         .layer(axum::middleware::from_fn_with_state(app.clone(), limit))
@@ -350,6 +358,7 @@ async fn housekeeping(app: Arc<App>) {
                 c.execute("DELETE FROM proof_requests WHERE expires_at <= ?", [now])?;
                 c.execute("DELETE FROM eravon_logins WHERE expires_at <= ?", [now])?;
                 crate::shots::prune(c, now)?;
+                crate::connect::prune(c, now)?;
                 let s = c.execute("DELETE FROM sessions WHERE expires_at <= ?", [now])?;
                 Ok::<_, anyhow::Error>((n, s))
             })

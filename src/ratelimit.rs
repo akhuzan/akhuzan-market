@@ -23,20 +23,36 @@ pub enum Class {
     Receipt,
     /// POST /api/support/ask: each is an answer the site pays for.
     Ask,
+    /// POST /mcp and the token exchange: many people's AI apps come from their makers' few addresses.
+    Agent,
+    /// One account's calls at /mcp, whatever address they come from (`account_key`).
+    Tool,
     /// Any other POST, PUT or DELETE.
     Write,
     /// Everything else.
     Read,
 }
 
+/// An account's own place in the table: a private IPv6 block made of its address, so that it can
+/// meet no visitor's.
+pub fn account_key(account: &str) -> IpAddr {
+    let h = crate::crypto::sha256(account.as_bytes());
+    let mut b = [0u8; 16];
+    b[..8].copy_from_slice(&h[..8]);
+    b[0] = 0xfd;
+    IpAddr::V6(Ipv6Addr::from(b))
+}
+
 impl Class {
     /// Requests a visitor may make in a minute; also the burst allowed at once.
-    pub fn per_minute(self) -> u32 {
+    pub const fn per_minute(self) -> u32 {
         match self {
             Class::SignIn => 20,
             Class::Image => 60,
             Class::Receipt => 30,
             Class::Ask => 12,
+            Class::Agent => 6000,
+            Class::Tool => 240,
             Class::Write => 120,
             Class::Read => 1200,
         }
@@ -53,10 +69,17 @@ impl Class {
             || path.starts_with("/api/auth/vault/")
         {
             Class::SignIn
-        } else if path == "/api/images" || path == "/api/shots" || path == "/api/me/avatar" {
+        } else if path == "/api/images"
+            || path.starts_with("/api/me/pictures")
+            || path.starts_with("/api/pictures/")
+            || path == "/api/shots"
+            || path == "/api/me/avatar"
+        {
             Class::Image
         } else if path == "/api/receipts" {
             Class::Receipt
+        } else if path == "/mcp" || path == "/oauth/token" {
+            Class::Agent
         } else if path == "/api/support/ask" {
             Class::Ask
         } else {

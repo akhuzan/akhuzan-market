@@ -166,6 +166,19 @@ impl<S: Send + Sync, T: DeserializeOwned> FromRequest<S> for WideJson<T> {
     }
 }
 
+/// Largest photograph handed in as the camera made it.
+pub const PHOTO_LIMIT: usize = 24 * 1024 * 1024;
+
+/// A photograph as it is, whatever type the sender says: at most `PHOTO_LIMIT` bytes.
+pub struct PhotoBody(pub Bytes);
+
+impl<S: Send + Sync> FromRequest<S> for PhotoBody {
+    type Rejection = ApiError;
+    async fn from_request(req: Request, _: &S) -> ApiResult<Self> {
+        Ok(PhotoBody(read_limited(req.into_body(), PHOTO_LIMIT).await?))
+    }
+}
+
 /// An image upload: the raw bytes and their declared media type, at most `IMAGE_LIMIT` bytes.
 pub struct ImageBody {
     pub content_type: String,

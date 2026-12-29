@@ -7,6 +7,10 @@
 //! send buying requests, declare as a buying agent, upload pictures, write reviews. It cannot
 //! change the profile, the password or the keys the account vouches for, delete the account,
 //! or make and revoke tokens: those handlers take `Auth`, which no agent token satisfies.
+//!
+//! An AI app connected by address (`connect`) holds agent tokens too, short ones it renews. Its
+//! account said on the consent page whether it may act or only read, and one that may act also
+//! writes the shop's profile and terms (`auth::Keeper`), which the page names.
 
 use axum::extract::{Path, State};
 use axum::routing::{delete, get};
@@ -39,24 +43,46 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/me/tokens/{id}", delete(revoke))
 }
 
+/// What a live agent token lets its holder do.
+pub struct Held {
+    pub account: String,
+    pub hash: [u8; 32],
+    /// None: a token the account made by hand, which acts as it always has. Some: one of a
+    /// connected AI app (`connect`), and whether the account let it act or only read.
+    pub app: Option<bool>,
+}
+
 /// The account a token acts for, when it is a live agent token. Marks it used.
-pub fn account_of(c: &Connection, token: &str, now: i64) -> rusqlite::Result<Option<(String, [u8; 32])>> {
+pub fn account_of(c: &Connection, token: &str, now: i64) -> rusqlite::Result<Option<Held>> {
     if !token.starts_with(PREFIX) {
         return Ok(None);
     }
     let hash = sha256(token.as_bytes());
-    let row: Option<(String, i64, Option<i64>)> = c
-        .query_row("SELECT account, expires_at, used_at FROM agent_tokens WHERE token_hash = ?", [&hash[..]], |r| {
-            Ok((r.get(0)?, r.get(1)?, r.get(2)?))
-        })
+    let row = c
+        .query_row(
+            "SELECT t.account, t.expires_at, t.used_at, t.connection, n.acts FROM agent_tokens t
+             LEFT JOIN connections n ON n.id = t.connection WHERE t.token_hash = ?",
+            [&hash[..]],
+            |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, i64>(1)?,
+                    r.get::<_, Option<i64>>(2)?,
+                    r.get::<_, String>(3)?,
+                    r.get::<_, Option<bool>>(4)?,
+                ))
+            },
+        )
         .optional()?;
-    let Some((account, _, used)) = row.filter(|(_, expires, _)| *expires > now) else {
+    // A token of a connection that is gone is gone with it.
+    let Some((account, _, used, connection, acts)) = row.filter(|(_, expires, _, conn, acts)| *expires > now && (conn.is_empty() || acts.is_some())) else {
         return Ok(None);
     };
     if used.is_none_or(|u| u < now - USED_STEP) {
         c.execute("UPDATE agent_tokens SET used_at = ? WHERE token_hash = ?", params![now, &hash[..]])?;
+        c.execute("UPDATE connections SET used_at = ? WHERE id = ?", params![now, connection])?;
     }
-    Ok(Some((account, hash)))
+    Ok(Some(Held { account, hash, app: acts }))
 }
 
 /// Whether this is the hash of an agent token still good.
@@ -70,7 +96,7 @@ pub fn live(c: &Connection, hash: &[u8; 32], now: i64) -> rusqlite::Result<bool>
 
 fn rows(c: &Connection, account: &str, now: i64) -> rusqlite::Result<Vec<Value>> {
     let mut st = c.prepare(
-        "SELECT token_hash, label, created_at, used_at, expires_at FROM agent_tokens WHERE account = ? AND expires_at > ? ORDER BY created_at, token_hash",
+        "SELECT token_hash, label, created_at, used_at, expires_at FROM agent_tokens WHERE account = ? AND expires_at > ? AND connection = '' ORDER BY created_at, token_hash",
     )?;
     let out = st
         .query_map(params![account, now], |r| {
@@ -110,7 +136,9 @@ async fn create(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody
         .store
         .write(move |c| {
             c.execute("DELETE FROM agent_tokens WHERE expires_at <= ?", [now])?;
-            let have: i64 = c.query_row("SELECT COUNT(*) FROM agent_tokens WHERE account = ?", [&account], |r| r.get(0))?;
+            let have: i64 = c.query_row("SELECT COUNT(*) FROM agent_tokens WHERE account = ? AND connection = ''", [&account], |r| {
+                r.get(0)
+            })?;
             if have >= TOKENS_MAX {
                 return Err(ApiError::forbidden(format!(
                     "an account holds at most {TOKENS_MAX} agent tokens; revoke one first"
@@ -137,7 +165,7 @@ async fn revoke(State(app): State<Arc<App>>, auth: Auth, Path(id): Path<String>)
         .store
         .write(move |c| {
             let n = c.execute(
-                "DELETE FROM agent_tokens WHERE account = ? AND substr(token_hash, 1, 8) = ?",
+                "DELETE FROM agent_tokens WHERE account = ? AND connection = '' AND substr(token_hash, 1, 8) = ?",
                 params![account, prefix],
             )?;
             if n == 0 {

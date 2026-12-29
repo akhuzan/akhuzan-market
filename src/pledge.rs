@@ -118,6 +118,77 @@ async fn write(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): J
     Ok(Json(out))
 }
 
+/// The heading of the seller's own words in a delivery note.
+pub fn own_heading(zh: bool) -> &'static str {
+    OWN[usize::from(!zh)]
+}
+
+/// The form the note had before there were public terms, by language: its heading, then the two
+/// lines on import duties that stood outside it.
+const EARLIER: [[&str; 3]; 2] = [
+    ["【店铺条款】", "寄往境外的进口关税由买家承担。", "进口关税已含在价格内，由卖家承担。"],
+    [
+        "[Shop terms]",
+        "Import duties outside the country of dispatch are paid by the buyer.",
+        "Import duties are included in the price and paid by the seller.",
+    ],
+];
+
+/// A delivery note without the line of windows Eravon opens it with.
+fn past_windows(note: &str) -> &str {
+    let (first, rest) = note.split_once("\n\n").unwrap_or((note, ""));
+    let zh = first.contains("内交付 · 交付后 ") && first.ends_with("内确认");
+    let en = first.starts_with("Delivery within ") && first.contains(" · confirmation within ") && first.ends_with(" of delivery");
+    if !first.contains('\n') && (zh || en) {
+        rest
+    } else {
+        note
+    }
+}
+
+/// What the seller wrote into a delivery note themselves: past the windows and the public terms.
+pub fn own_words_of(note: &str) -> String {
+    let s = past_windows(note);
+    let at = |h: &str| {
+        if s.starts_with(h) {
+            Some(0)
+        } else {
+            s.find(&format!("\n{h}")).map(|i| i + 1)
+        }
+    };
+    for o in OWN {
+        if let Some(i) = at(&format!("{o}\n")) {
+            return s[i + o.len() + 1..].trim().to_string();
+        }
+    }
+    if HEAD.iter().any(|h| at(h).is_some()) {
+        return String::new();
+    }
+    let mut o = s;
+    for [h, ..] in EARLIER {
+        if let Some(i) = o.rfind(h).filter(|i| *i == 0 || o.as_bytes()[i - 1] == b'\n') {
+            o = &o[..i];
+        }
+    }
+    let duties: Vec<&str> = EARLIER.iter().flatten().copied().collect();
+    o.split('\n').filter(|l| !duties.contains(l)).collect::<Vec<_>>().join("\n").trim().to_string()
+}
+
+/// A delivery note without its windows and the two lines written from the freight: what a review
+/// looks at (spec §六).
+pub fn without_freight(note: &str) -> String {
+    let lines = past_windows(note)
+        .split('\n')
+        .filter(|l| !["寄送：", "进口关税：", "Shipping: ", "Import duties: "].iter().any(|k| l.starts_with(k)));
+    lines.collect::<Vec<_>>().join("\n").trim().to_string()
+}
+
+/// The public terms of a private quote, which stand in its goods text under a heading of their own.
+pub fn held(b: &MarketBlock, said: &Declared, zh: bool) -> String {
+    let (t, k) = (text(b, said, zh), usize::from(!zh));
+    t.strip_prefix(HEAD[k]).map(|rest| format!("{}{rest}", HELD[k])).unwrap_or(t)
+}
+
 /// Whether what a posting sells can be sent back. A freight order carries goods another order
 /// sold: they go back under that one.
 fn goes_back(b: &MarketBlock) -> bool {

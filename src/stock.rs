@@ -60,19 +60,21 @@ pub fn left_now(pieces: u64, opened_then: u64, opened_now: u64) -> u64 {
     pieces.saturating_sub(opened_now.saturating_sub(opened_then))
 }
 
+/// What is left by the seller's own number `s` (an entry of `stock.json`), or by what the order
+/// limit leaves. The seller's number counts until the item is posted again with a limit.
+pub fn counted(s: &Value, opened: u64, limit: Option<u64>, posted: Option<&str>) -> Option<u64> {
+    let stale = limit.is_some() && s["at"].as_str().zip(posted).is_some_and(|(a, b)| a < b);
+    s["left"]
+        .as_u64()
+        .filter(|_| !stale)
+        .map(|n| left_now(n, s["opened"].as_u64().unwrap_or(0), opened))
+        .or(limit)
+}
+
 /// Pieces left of a catalog item, and of one variant of it, by the seller's number or by the
 /// order limit; None: no count is kept (spec §5.8).
 pub fn left_of(it: &Value, option: Option<&str>, stock: &Value) -> Option<u64> {
-    // The seller's number counts until the item is posted again with a limit of its own.
-    let set = |key: &str, opened: u64, limit: Option<u64>, posted: Option<&str>| {
-        let s = &stock["stock"][key];
-        let stale = limit.is_some() && s["at"].as_str().zip(posted).is_some_and(|(a, b)| a < b);
-        s["left"]
-            .as_u64()
-            .filter(|_| !stale)
-            .map(|n| left_now(n, s["opened"].as_u64().unwrap_or(0), opened))
-            .or(limit)
-    };
+    let set = |key: &str, opened: u64, limit: Option<u64>, posted: Option<&str>| counted(&stock["stock"][key], opened, limit, posted);
     let id = it["id"].as_str().unwrap_or_default();
     let Some(o) = option else {
         return set(id, it["opened"].as_u64().unwrap_or(0), it["limit"]["left"].as_u64(), it["postedAt"].as_str());

@@ -42,8 +42,7 @@
   const usdc = u => { const s = String(u).padStart(7, '0'), f = s.slice(-6).replace(/0+$/, ''); return s.slice(0, -6) + (f ? '.' + f : ''); };
   const plus = (a, b) => usdc((units(a) || 0n) + (units(b) || 0n));
 
-  /* 一段期限写成 Eravon 草稿的日、时、分三格；秒数合哪一种整单位，就按哪一种显示 */
-  const lap = (k, sec) => { const o = { [k]: String(Math.floor(sec / 86400)) }, h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60); if (h) o[k + 'h'] = String(h); if (m) o[k + 'm'] = String(m); return o; };
+  /* 秒数合哪一种整单位，就按哪一种显示 */
   const UNIT = { d: 86400, h: 3600, m: 60 }, unitOf = sec => sec % 86400 === 0 ? 'd' : sec % 3600 === 0 ? 'h' : 'm', unitWord = u => ({ d: T.dayU, h: T.hour, m: T.minute })[u];
 
   /* ---------- 地区 ---------- */
@@ -222,7 +221,7 @@
     const f = (l, x, k) => el('div', { class: 'field' }, el('label', { for: x.id }, l), x, k ? el('div', { class: 'err', 'data-for': k }) : null);
     const host = el('div', { id: 'fw-digital', class: 'gdig' }, f(T.dT, what, 'what'), el('div', { class: 'grid2' }, f(T.dForm, form), f(T.dLic, lic)));
     const KEYS = { zh: ['内容：', '格式：', '授权范围：'], en: ['Contents: ', 'Format: ', 'Licence: '] }; let lang = A.DL;
-    return { el: host, what, get text() { return [what, form, lic].map((x, i) => x.value.trim() ? KEYS[lang][i] + x.value.trim() : null).filter(Boolean).join('\n'); },
+    return { el: host, what, get value() { return { contents: what.value.trim(), format: form.value.trim(), licence: lic.value.trim() }; }, get text() { return [what, form, lic].map((x, i) => x.value.trim() ? KEYS[lang][i] + x.value.trim() : null).filter(Boolean).join('\n'); },
       /* 从交付说明读回：认得中英两种写法；认不出的整段放进「内容」 */
       set text(t) {
         lang = (t || '').startsWith(KEYS.zh[0]) ? 'zh' : (t || '').startsWith(KEYS.en[0]) ? 'en' : A.DL;
@@ -236,8 +235,6 @@
 /* 几份上架记录各自的公开条款。goods 是每份的第一行加标记块；shop 是还没存的店铺条款，用来预览 */
   const publicTerms = async (goods, lang = A.DL, shop) => (await A.api('POST', '/me/public-terms', Object.assign({ goods, lang }, shop ? { shop } : {}))).texts;
   const noteOf = (pub, own, lang = A.DL) => [pub || null, (own || '').trim() ? NOTE[lang].own + '\n' + own.trim() : null].filter(Boolean).join('\n\n');
-  /* 说明里只取标记块，配上第一行：服务器只看这两样 */
-  const goodsOf = (name, description) => name + '\n\n' + (/```akhuzan\.market\/1\n[\s\S]*?\n```/.exec(description) || [''])[0];
   /* 原先发布时用的是哪一种语言的条款；没有条款的照这一页的 */
   const lawLang = text => Object.keys(NOTE).find(k => [NOTE[k].head, NOTE[k].own, ...OLD[k]].some(x => (text || '').includes(x))) || A.DL;
   const noLead = text => (text || '').replace(/^(?:[^\n]*内交付 · 交付后 [^\n]*内确认|Delivery within [^\n]* · confirmation within [^\n]* of delivery)(\n\n|$)/, '');
@@ -414,47 +411,12 @@
     return { list: [...seen.values()].map(f => [placesWord(f.serves, 6), f.postage === '0' ? T.free : `${num(f.postage)} USDC`]), other: seen.size && it.elsewhere ? (it.elsewhere === 'ask' ? T.otherAsk : T.otherNo) : null };
   }
 
-  /* ---------- 商品包：Eravon 能直接导入的 eravon.goods.bundle/1 ---------- */
-  const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
-  const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
-  /* 只存不压；文件名只用 ASCII，不带说明位 */
-  function zip(files) {
-    const enc = new TextEncoder(), parts = [], cent = []; let off = 0;
-    for (const f of files) {
-      const name = enc.encode(f.name), data = f.data, crc = crc32(data);
-      const lh = new DataView(new ArrayBuffer(30));
-      lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint32(14, crc, true); lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true); lh.setUint16(26, name.length, true);
-      parts.push(new Uint8Array(lh.buffer), name, data);
-      const ch = new DataView(new ArrayBuffer(46));
-      ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true);
-      ch.setUint32(16, crc, true); ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true); ch.setUint16(28, name.length, true); ch.setUint32(42, off, true);
-      cent.push(new Uint8Array(ch.buffer), name);
-      off += 30 + name.length + data.length;
-    }
-    const csize = cent.reduce((a, b) => a + b.length, 0), end = new DataView(new ArrayBuffer(22));
-    end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, csize, true); end.setUint32(16, off, true);
-    return new Blob([...parts, ...cent, new Uint8Array(end.buffer)], { type: 'application/zip' });
-  }
-  /* 规范写法：成员按字节序、无空格、整数 */
-  const canon = o => JSON.stringify(o, (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a < b ? -1 : 1)) : v);
   const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
-  /* 包的两种写法。新写法给每份草稿带编号，Eravon 再导入时认得是同一件，发新版后把旧版下架；按站开关，配得上的 Eravon 发出后才打开 */
-  const updates = () => !!A.CONF.eravonUpdate, packSize = () => updates() ? 64 : 16;
-  /* 几份草稿装成几个包：旧写法一个包至多 16 份，新写法 64 份。whole：这几份就是这件商品现有的全部 */
-  async function bundles({ drafts, files, chains, whole }) {
-    const PACK = packSize(), two = updates(); if (!two) drafts = drafts.map(({ key, group, digital, ...d }) => d);
-    const CAT = A.CAT, origin = A.CONF.siteOrigin || location.origin, url = /^https:\/\//.test(origin) ? origin : 'https://akhuzanmarket.xyz', out = [];
-    for (let i = 0; i < drafts.length; i += PACK) {
-      const doc = { v: two ? 'eravon.goods.bundle/2' : 'eravon.goods.bundle/1', ...(two && whole && drafts.length <= PACK ? { whole: true } : {}), from: { name: EN ? 'Akhuzan Market' : '圣山市场', url }, chains: chains.slice().sort((a, b) => a - b), token: 'USDC',
-        candidates: [{ kind: 'guild', address: CAT.guild.address.toLowerCase(), label: (EN ? CAT.guild.nameEn : CAT.guild.name).slice(0, 40) }],
-        drafts: drafts.slice(i, i + PACK), files: files.map(f => ({ path: 'images/' + f.name, sha256: f.sha, bytes: f.data.length })) };
-      const json = new TextEncoder().encode(canon(doc)), print = hex(await crypto.subtle.digest('SHA-256', json));
-      out.push({ name: `akhuzan-${print.slice(0, 8)}.zip`, print, blob: zip([{ name: 'bundle.json', data: json }, ...files.map(f => ({ name: 'images/' + f.name, data: f.data }))]) });
-    }
-    return out;
-  }
+  /* ---------- 商品包：服务器写好的，照它给的链接取回（package.rs） ---------- */
+  const updates = () => !!A.CONF.eravonUpdate;
+  const packsOf = l => Promise.all(l.map(async p => { const r = await fetch(new URL(p.url).pathname); if (!r.ok) throw new A.ApiError('E_HTTP', r.status); return { name: p.name, print: p.fingerprint, blob: new Blob([await r.arrayBuffer()], { type: 'application/zip' }) }; }));
   /* 一份草稿的第一行：名称、规格、含运费 */
   const partTitle = (title, values, postage) => title + (values.length ? ' · ' + values.join(' / ') : '') + (postage !== '0' ? (EN ? ` · incl. freight ${postage} USDC` : ` · 含运费 ${postage} USDC`) : '');
 
-  A.gd = { T, CONFIRM, reach, spanAt, nearBy, nearNote, landOf, centersP, windowFor, publicTerms, timed, noteOf, goodsOf, plainNote, pubBox, splitNote, BACK, backRows, backView, backWord, textsOf, openRaw, claimFacts, ladderOf, lap, UNIT, unitOf, unitWord, MONEY, units, usdc, plus, EVERY, placeWord, placesWord, fit, placeList, freightEditor, variantEditor, digitalFields, lawLang, termsSheet, termsBox, ownNote, partsOf, optOf, chooser, freightRows, needsPlace, bundles, updates, partTitle };
+  A.gd = { T, CONFIRM, reach, spanAt, nearBy, nearNote, landOf, centersP, windowFor, publicTerms, timed, noteOf, plainNote, pubBox, splitNote, BACK, backRows, backView, backWord, textsOf, openRaw, claimFacts, ladderOf, UNIT, unitOf, unitWord, MONEY, units, usdc, plus, EVERY, placeWord, placesWord, fit, placeList, freightEditor, variantEditor, digitalFields, lawLang, termsSheet, termsBox, ownNote, partsOf, optOf, chooser, freightRows, needsPlace, packsOf, updates, partTitle };
 })();

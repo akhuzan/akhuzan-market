@@ -9,7 +9,7 @@ use serde_json::{json, Value};
 use std::sync::Arc;
 
 use crate::app::App;
-use crate::auth::{account_of, Actor, Auth};
+use crate::auth::{account_of, Actor, Auth, Keeper};
 use crate::db::iso;
 use crate::error::{ApiError, ApiResult, ImageBody, JsonBody};
 use crate::{eth, images};
@@ -212,7 +212,7 @@ struct ProfileReq {
     buyer_nickname: Option<String>,
 }
 
-async fn update_me(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody<ProfileReq>) -> ApiResult<Json<Value>> {
+async fn update_me(State(app): State<Arc<App>>, Keeper(auth): Keeper, JsonBody(req): JsonBody<ProfileReq>) -> ApiResult<Json<Value>> {
     let nickname = field("nickname", req.nickname, NICKNAME_MAX)?;
     let bio = field("bio", req.bio, BIO_MAX)?;
     let city = field("city", req.city, CITY_MAX)?;
@@ -233,7 +233,7 @@ async fn update_me(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonB
     Ok(Json(account_of(&app, &auth).await?.private_json()))
 }
 
-async fn set_avatar(State(app): State<Arc<App>>, auth: Auth, body: ImageBody) -> ApiResult<Json<Value>> {
+async fn set_avatar(State(app): State<Arc<App>>, Keeper(auth): Keeper, body: ImageBody) -> ApiResult<Json<Value>> {
     let avatar = images::encode_avatar(&app, body).await?;
     replace_avatar(&app, &auth.address, Face::Shop, Some(avatar)).await?;
     app.market.changed();
@@ -416,6 +416,7 @@ async fn delete_me(State(app): State<Arc<App>>, auth: Auth) -> ApiResult<Json<Va
             tx.execute("DELETE FROM vaults WHERE address = ?1 OR account = ?1", [&address])?;
             crate::notify::forget(&tx, &address)?;
             crate::tokens::forget(&tx, &address)?;
+            crate::connect::forget(&tx, &address)?;
             crate::proofs::forget(&tx, &address)?;
             crate::records::forget(&tx, &address)?;
             crate::referrers::forget(&tx, &address)?;
