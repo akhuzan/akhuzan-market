@@ -794,7 +794,7 @@
         return [...e.childNodes].some(n => { if (n.nodeType !== 3 || !n.data.trim()) return false; const g = document.createRange(); g.selectNodeContents(n); return [...g.getClientRects()].some(q => q.right > x - w / 2 && q.left < x + w / 2 && q.bottom > b - w / 2 && q.top < b + w / 2); });
       });
     };
-    let t; const look = () => { clearTimeout(t); t = setTimeout(() => key.classList.toggle('aside', key.getAttribute('aria-expanded') !== 'true' && over()), 140); };
+    let t; const look = () => { clearTimeout(t); t = setTimeout(() => key.classList.toggle('yields', key.getAttribute('aria-expanded') !== 'true' && over()), 140); };
     addEventListener('scroll', look, { passive: true }); addEventListener('resize', look); new ResizeObserver(look).observe(document.body); look();
   }
   function sheetOf(title, body, foot) {

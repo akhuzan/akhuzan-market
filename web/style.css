@@ -204,8 +204,8 @@ main.wrap{min-height:60vh}
 .totop svg{width:20px;height:20px}
 .totop.on{opacity:1;pointer-events:auto;transform:none}
 .totop:hover{color:var(--ink)}
-.totop.aside,.hpkey.aside{opacity:0;pointer-events:none;transform:translateX(24px)}
-[dir=rtl] :is(.totop,.hpkey).aside{transform:translateX(-24px)}
+.totop.yields,.hpkey.yields{opacity:0;pointer-events:none;transform:translateX(24px)}
+[dir=rtl] :is(.totop,.hpkey).yields{transform:translateX(-24px)}
 @media (max-width:760px){.totop{inset-inline-end:14px;bottom:calc(72px + env(safe-area-inset-bottom,0px));width:40px;height:40px}body.has-buybar .totop{bottom:calc(88px + env(safe-area-inset-bottom,0px))}}
 
 /* ---------- 页脚 ---------- */
