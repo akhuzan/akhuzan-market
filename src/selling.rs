@@ -17,7 +17,7 @@ const PLACES: &str = "Places: a country by ISO 3166 (US, DE), CN for mainland Ch
 
 /// The properties a listing is described by, for a new one and for a change alike.
 fn goods_properties() -> Map<String, Value> {
-    let money = json!({"type": ["string", "number"], "description": "USDC, at most two decimals."});
+    let money = json!({"type": "string", "description": "USDC, at most two decimals."});
     let v = json!({
         "name": {"type": "string", "description": "Up to 60 characters."},
         "description": {"type": "string", "description": "What is sold, in the seller's words: what it is, condition, size, what is in the box. The delivery terms go into note."},
@@ -28,18 +28,18 @@ fn goods_properties() -> Map<String, Value> {
         }},
         "ship_from": {"type": "string", "description": PLACES},
         "shipping": {"type": "array", "maxItems": 3, "description": format!("Where it goes and what the freight is, 1 to 3 tiers; the freight is added to the price. {PLACES}"), "items": {"type": "object", "additionalProperties": false, "required": ["to", "freight"], "properties": {
-            "to": {"type": "array", "items": {"type": "string"}}, "freight": {"type": ["string", "number"], "description": "USDC; \"0\" is free."}
+            "to": {"type": "array", "items": {"type": "string"}}, "freight": {"type": "string", "description": "USDC; \"0\" is free."}
         }}},
         "elsewhere": {"type": "string", "enum": ["no", "ask"], "description": "Places in no tier: not sent there (no), or buyers ask first (ask)."},
         "duty": {"type": "string", "enum": ["buyer", "paid"], "description": "Import duties, when it is sent abroad: paid by the buyer, or included in the price."},
-        "price": {"type": ["string", "number"], "description": "USDC for one piece without freight. Leave out with options or phases."},
-        "stock": {"type": ["integer", "null"], "minimum": 1, "description": "Pieces for sale; null or left out: not counted. Freight tiers of one item share them."},
+        "price": {"type": "string", "description": "USDC for one piece without freight. Leave out with options or phases."},
+        "stock": {"type": "integer", "minimum": -1, "description": "Pieces for sale; left out, or -1 when an item had a number: not counted. Freight tiers of one item share them."},
         "options": {"type": "array", "maxItems": 2, "description": "Up to two, e.g. Color and Size.", "items": {"type": "object", "additionalProperties": false, "required": ["name", "values"], "properties": {
             "name": {"type": "string", "description": "Up to 12 characters."}, "values": {"type": "array", "items": {"type": "string"}, "description": "Up to 20, each up to 24 characters."}
         }}},
         "variants": {"type": "array", "description": "With options: the combinations for sale. One left out is not sold.", "items": {"type": "object", "additionalProperties": false, "required": ["values", "price"], "properties": {
-            "values": {"type": "array", "items": {"type": "string"}, "description": "One value of each option, in their order."}, "price": money, "stock": {"type": ["integer", "null"], "minimum": 0},
-            "picture": {"type": ["integer", "null"], "description": "Which of pictures shows it, from 1."}
+            "values": {"type": "array", "items": {"type": "string"}, "description": "One value of each option, in their order."}, "price": money, "stock": {"type": "integer", "minimum": -1, "description": "Left out or -1: not counted."},
+            "picture": {"type": "integer", "description": "Which of pictures shows it, from 1."}
         }}},
         "phases": {"type": "array", "description": "For work paid in stages, 2 to 16, instead of price and options. Each is an order of its own; the next opens once the one before is paid out.", "items": {"type": "object", "additionalProperties": false, "required": ["name", "price", "deliver_within"], "properties": {
             "name": {"type": "string"}, "price": money, "deliver_within": {"type": "string", "description": "e.g. 7d"}, "note": {"type": "string"}
@@ -53,7 +53,7 @@ fn goods_properties() -> Map<String, Value> {
         "note": {"type": "string", "description": "The seller's own additions to the delivery terms. The public terms (shipping, returns) are written by the site."},
         "chains": {"type": "array", "items": {"type": "integer"}, "description": "Networks to sell on by chain id, of those market_info lists. Left out: Base. Each needs its own deposit and gas."},
         "source": {"type": "object", "additionalProperties": false, "description": "For goods bought for the buyer on another platform.", "properties": {
-            "url": {"type": "string"}, "price": {"type": ["string", "number"], "description": "The listed price there, in yuan."}
+            "url": {"type": "string"}, "price": {"type": "string", "description": "The listed price there, in yuan."}
         }},
         "proofs": {"type": "array", "items": {"type": "string", "enum": crate::consts::PROOFS}, "description": "With source: what is handed over with the goods."},
         "private_ruling": {"type": "boolean", "description": "Whether the buyer may ask, before a ruling, that only its hash be published. Left out: yes."},
@@ -116,7 +116,7 @@ pub fn tools() -> Vec<Value> {
                 "days": {"type": "integer", "minimum": 0, "maximum": 90, "description": "Days from delivery for a return without a reason; 0 promises none."},
                 "freight": {"type": "string", "enum": ["buyer", "seller"], "description": "Who pays to send back goods the buyer no longer wants."},
                 "fault": {"type": "string", "enum": ["buyer", "seller"], "description": "Who pays to send back goods that are not as described."},
-                "keep": {"type": ["string", "null"], "description": "Below this many USDC the goods need not be sent back; null for none."},
+                "keep": {"type": "string", "description": "Below this many USDC the goods need not be sent back; \"0\" for none."},
                 "platform": {"type": "boolean", "description": "A buying agent's: goods may go straight back to the platform's shop."},
                 "full": {"type": "boolean", "description": "A buying agent's: a return without a reason gives back the whole price."},
                 "words": {"type": "string", "description": "Anything else, up to 800 characters."}
@@ -149,7 +149,7 @@ pub fn tools() -> Vec<Value> {
             "description": format!("A price for one buyer who asked about an item of this shop: say the variant, how many pieces, the whole price with freight and where it goes. It appears in that conversation, can be paid once, and is in no list. {PACKAGE_SAYS}"),
             "inputSchema": {"type": "object", "additionalProperties": false, "required": ["conversation", "qty", "price"], "properties": {
                 "conversation": {"type": "integer", "description": "The conversation's id, from list_conversations."}, "values": {"type": "array", "items": {"type": "string"}, "description": "One value of each of the item's options."},
-                "qty": {"type": "integer", "minimum": 1, "maximum": 99}, "price": {"type": ["string", "number"], "description": "USDC for all of it, freight included."},
+                "qty": {"type": "integer", "minimum": 1, "maximum": 99}, "price": {"type": "string", "description": "USDC for all of it, freight included."},
                 "place": {"type": "string", "description": PLACES}, "deliver_within": {"type": "string", "description": "Left out: the item's own."},
                 "note": {"type": "string", "description": "Up to 200 characters, added to the terms."}, "chain": {"type": "integer"},
                 "language": {"type": "string", "enum": ["zh", "en"]}, "check_only": {"type": "boolean"}
@@ -162,12 +162,12 @@ pub fn tools() -> Vec<Value> {
                 "request": {"type": "string", "description": "The request's ref."},
                 "covers": {"type": "array", "items": {"type": "integer"}, "description": "Which of the request's items, from 1; left out: all (at home)."},
                 "stage": {"type": "string", "enum": ["goods", "all"], "description": "Sent abroad only; left out: goods."},
-                "freight_yuan": {"type": ["string", "number"], "description": "Stage all: the freight inside the price."},
+                "freight_yuan": {"type": "string", "description": "Stage all: the freight inside the price."},
                 "weight": {"type": "integer", "description": "Grams: stage all, what the freight was reckoned on; with parcel, what the packed parcel weighs."},
                 "box_cm": {"type": "array", "items": {"type": "number"}, "description": "With parcel: length, width, height."},
                 "duty_paid": {"type": "boolean", "description": "The agent pays the destination's import duty."},
                 "rate": {"type": "object", "description": "Stage goods: {channel: post|express|line, first, firstPrice, step, stepPrice, volume}, grams and USDC. Left out: the agent's own table.", "properties": {
-                    "channel": {"type": "string"}, "first": {"type": "integer"}, "firstPrice": {"type": "string"}, "step": {"type": "integer"}, "stepPrice": {"type": "string"}, "volume": {"type": ["integer", "null"]}
+                    "channel": {"type": "string"}, "first": {"type": "integer"}, "firstPrice": {"type": "string"}, "step": {"type": "integer"}, "stepPrice": {"type": "string"}, "volume": {"type": "integer"}
                 }},
                 "rate_until": {"type": "string", "description": "YYYY-MM-DD; left out: 60 days past the free storage."},
                 "storage_days": {"type": "integer", "minimum": 7, "maximum": 365},
@@ -303,6 +303,20 @@ fn parted(args: &Args, not: &[&str]) -> (Map<String, Value>, Value, bool) {
     let lang = m.remove("language").unwrap_or(Value::Null);
     let check = m.remove("check_only") == Some(Value::Bool(true));
     not.iter().for_each(|k| drop(m.remove(*k)));
+    // No number is said as -1: not every AI app can say null.
+    let none = |v: &mut Value| {
+        if v.as_i64() == Some(-1) {
+            *v = Value::Null;
+        }
+    };
+    if let Some(v) = m.get_mut("stock") {
+        none(v);
+    }
+    for v in m.get_mut("variants").and_then(Value::as_array_mut).into_iter().flatten() {
+        if let Some(s) = v.get_mut("stock") {
+            none(s);
+        }
+    }
     m.retain(|k, v| !v.is_null() || k == "stock");
     (m, lang, check)
 }
@@ -410,6 +424,9 @@ async fn set_terms(site: &Site, args: &Args) -> Result<Value, Fault> {
     };
     t.remove("at");
     t.extend(args.clone());
+    if t.get("keep").and_then(Value::as_str) == Some("0") {
+        t.insert("keep".into(), Value::Null);
+    }
     let me = site.act(Method::PUT, "/api/me/terms", Some(json!({"terms": t}))).await?;
     Ok(
         json!({"site": site.base, "terms": me["terms"], "next": "It applies to what is published from now on. Items on sale keep the terms they were signed with until they are renewed (change_listing with the item alone)."}),
@@ -613,7 +630,7 @@ async fn my_items(site: &Site, args: &Args) -> Result<Value, Fault> {
     check_keys(args, &["all"])?;
     let l = items(site, bool_arg(args, "all")? == Some(true)).await?;
     Ok(
-        json!({"site": site.base, "items": l, "next": "left null: no count is kept. set_stock changes the pieces left without a new version; change_listing changes anything else."}),
+        json!({"site": site.base, "items": l, "next": "left null: no count is kept. set_stock (with option for a variant) changes the pieces left without a new version; change_listing changes anything else."}),
     )
 }
 
@@ -795,6 +812,25 @@ mod tests {
             for r in s["required"].as_array().into_iter().flatten() {
                 assert!(s["properties"][r.as_str().unwrap()].is_object(), "{n} {r}");
             }
+        }
+    }
+
+    /// Gemini and others read one plain type for each value.
+    #[test]
+    fn schemas_name_one_type_each() {
+        fn walk(v: &Value, at: &str) {
+            match v {
+                Value::Object(m) => {
+                    assert!(!m.get("type").is_some_and(Value::is_array), "{at}: several types");
+                    assert!(!["oneOf", "anyOf", "allOf"].iter().any(|k| m.contains_key(*k)), "{at}: a choice of schemas");
+                    m.iter().for_each(|(k, x)| walk(x, &format!("{at}.{k}")));
+                }
+                Value::Array(a) => a.iter().for_each(|x| walk(x, at)),
+                _ => {}
+            }
+        }
+        for t in crate::mcp::own_and_selling() {
+            walk(&t["inputSchema"], t["name"].as_str().unwrap());
         }
     }
 

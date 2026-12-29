@@ -818,7 +818,8 @@ CREATE INDEX returns_open ON returns (ended_at, declined_at);
 "#,
     // 37: AI apps connected by address (spec §5.7). `connections` is one app one account let in:
     // `acts` false reads only. `connection_renewals` holds the SHA-256 of the tokens it renews with,
-    // one after the other; `taken_at` is when one was used. Its access tokens are agent tokens that
+    // one after the other; `taken_at` is when one was used. `keeps`: its maker asks for one that stays.
+    // Its access tokens are agent tokens that
     // name it. `connect_asks` is a request waiting for the account's
     // word, then the code given for it. `packages` is a product package made for an account, sealed,
     // for as long as its link lives; `picture_links` lets a phone or a program hand pictures in.
@@ -829,6 +830,7 @@ CREATE TABLE connections (
   client     TEXT    NOT NULL,
   name       TEXT    NOT NULL,
   acts       INTEGER NOT NULL,
+  keeps      INTEGER NOT NULL,
   created_at INTEGER NOT NULL,
   used_at    INTEGER,
   expires_at INTEGER NOT NULL

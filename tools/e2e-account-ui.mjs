@@ -205,8 +205,8 @@ try {
   await click('#p-avrm');
   await until('头像移除', () => ev(`!document.querySelector('.sheet .avslot img')`));
   ok(true, '点「移除头像」后回到字头像');
-  step('AI 代理令牌：从「我的 › 安全」进接入页，建一枚、用它读账号、吊销');
-  await go('/me.html#security'); await until('接入 AI 一行', () => ev(`!!document.querySelector('#ai-entry a[href="connect-ai.html"]')`));
+  step('AI 代理令牌：从「我的」进接入页，建一枚、用它读账号、吊销');
+  await go('/me.html'); await until('接入 AI 入口', () => ev(`!!document.querySelector('a#ai-entry[href="connect-ai.html"]')`));
   await go('/connect-ai.html');
   await until('令牌一栏', () => ev(`!!document.getElementById('tk-new')`));
   ok((await text('#tk-box')).includes('暂无令牌'), '起初「暂无令牌」');

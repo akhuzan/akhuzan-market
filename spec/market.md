@@ -448,21 +448,21 @@ AI 用 §5.3.2 的模型、规则与当天的总次数，每个聊天一天至�
 
 令牌能做什么由接口自己说：接口声明「代理可用」的才收令牌，其余只认会话。**代理可用的**：读账号（`GET /api/me`），会话与消息（`/api/conversations…`、`/api/unread`），发代购请求与截图（`POST /api/requests`、`/api/shots`），提交与撤回代购声明、改服务数字（`/api/me/agent`、`/api/me/agent/terms`），读代购订单、更新进度、退货、合箱（`/api/buying`、`/api/progress`、`/api/returns`、`/api/parcels`），设库存（`PUT /api/me/stock`），取回执（`GET /api/me/receipts`），传商品图（`POST /api/images`），写评价（`GET /api/reviews/right`、`POST /api/reviews`）。**代理不可用的**：改资料、头像与店铺条款、绑定与解绑卖家地址、地址证明、本站账号的密码与助记词、删除账号、通知的设置、举报、令牌本身的建与吊销、退出登录。令牌碰不到钱：付款与发布在 Eravon 中由本人确认。
 
-**接入 AI。** 每个人都可以把自己的 AI 直接接到 `<站点>/mcp`（MCP，可流式 HTTP）：在 AI 里填这个地址，AI 打开本站，账号登录后在同意书上选「只看」或「替我办事」，不必下载程序，也不必抄令牌。`connect-ai.html` 是接入页（地址、各家的添加步骤、已接入的、代理令牌），带 `?r=<请求号>` 时是同意书。
+**接入 AI。** 每个人都可以把自己的 AI 直接接到 `<站点>/mcp`（MCP，可流式 HTTP）：在 AI 里填这个地址，AI 打开本站，账号登录后在同意书上选「只看」或「替我办事」，不必下载程序，也不必抄令牌。入口只有一处，在「我的」（买家与卖家同一页，账号卡片与订单之下；电脑上「我的账户」的菜单与侧栏里也列出）。`connect-ai.html` 是接入页（地址、各家的添加步骤、已接入的、代理令牌），带 `?r=<请求号>` 时是同意书。
 
 授权照 OAuth 2.1 与 MCP 的授权规定：
 
 - `GET /.well-known/oauth-protected-resource[/mcp]`、`GET /.well-known/oauth-authorization-server[/mcp]`：资源与授权服务器的说明。不带令牌调 `/mcp` 答 `401`，`WWW-Authenticate` 指向前者。
-- `POST /oauth/register`：应用登记自己（RFC 7591），交回 `client_id`，不设密钥。以自己说明文件的网址作 `client_id` 的（CIMD）只收 claude.ai、claude.com 与 chatgpt.com 的。
+- `POST /oauth/register`：应用登记自己（RFC 7591），交回 `client_id`，不设密钥。报上的回调地址里认得的留下，其余不登记，一个都不认得的拒绝。以自己说明文件的网址作 `client_id` 的（CIMD）只收 claude.ai、claude.com、chatgpt.com 与 `cursor.com/oauth/mcp-client.json`（Grok Bot 用的那一份）。
 - `GET /oauth/authorize`：须带 PKCE（S256）；存下请求，按浏览器的语言转到同意书。请求等 30 分钟。
-- `POST /oauth/token`：以代码（5 分钟，一次有效）或续期令牌换访问令牌。访问令牌 1 小时；续期令牌每用一次换一枚，用过的 2 分钟内仍收（回答可能丢在路上），过后再出现即视为被抄走，这次接入随即作废。90 天没有续期的作废。
+- `POST /oauth/token`：以代码（5 分钟，一次有效）或续期令牌换访问令牌。访问令牌 1 小时；续期令牌每用一次换一枚，用过的 2 分钟内仍收（回答可能丢在路上），过后再出现即视为被抄走，这次接入随即作废。Gemini 例外：照 Google 的要求，续期令牌不换。90 天没有续期的作废。
 - `POST /oauth/revoke`：应用自己交还。
 
-**回调地址只收三类**：Claude 与 ChatGPT 公布的回调地址，以及这台电脑自己的 `http://localhost`、`127.0.0.1`、`[::1]`（端口不限）。别的一律不给同意书看，冒充哪一家都拿不到令牌；名字也只有本机程序的才用它自报的。别的 AI 用代理令牌，放在 `Authorization: Bearer` 里，调的是同一个 `/mcp`。
+**回调地址只收认得的**：ChatGPT、Grok（grok.com 与 Grok Bot 所用的 www.cursor.com 两条）、Gemini（`oauth-redirect*.googleusercontent.com` 三个主机，路径 `/r/` 或 `/a/` 之后以 `user_bound_custom-mcp-` 开头）、Claude 各自的回调地址，以及这台电脑自己的 `http://localhost`、`127.0.0.1`、`[::1]`（端口不限）。别的一律不给同意书看，冒充哪一家都拿不到令牌；名字也只有本机程序的才用它自报的。别的 AI 用代理令牌，放在 `Authorization: Bearer` 里，调的是同一个 `/mcp`。
 
 访问令牌也是 `amk_` 令牌，照上面「代理可用的」办，另有两处不同：选了「只看」的，凡改动一律拒绝，工具清单里也没有会改动的；选了「替我办事」的，另可改店铺资料与头像（`PUT /api/me`、`/api/me/avatar`）和退货条例（`PUT /api/me/terms`），同意书上写明。手工建的令牌仍不能。`GET /api/me/connections` 列出已接入的，`DELETE /api/me/connections/<id>` 断开，令牌随即失效；一个账号至多 10 个。
 
-**`/mcp`。** 一次请求一条消息，答一份 JSON，没有会话，也没有推送：`GET` 答 `405`，通知答 `202`。版本 `2024-11-05` 至 `2025-11-25`，带别的 `MCP-Protocol-Version` 答 `400`。带 `Origin` 的只收本站、claude.ai、claude.com 与 chatgpt.com。每个账号每分钟至多 240 次。工具在服务器内部走本站自己的接口，接口不许的它也办不到。每件工具标明是否只读（`readOnlyHint`）。`verify_item` 不在其中：由本站自己核对证明不了什么，商品页在看的人自己的浏览器里核。
+**`/mcp`。** 一次请求一条消息，答一份 JSON，没有会话，也没有推送：`GET` 答 `405`，通知答 `202`。版本 `2024-11-05` 至 `2025-11-25`，带别的 `MCP-Protocol-Version` 答 `400`。带 `Origin` 的只收本站与这四家的网站。每个参数只写一种类型，不用 `anyOf`：有的 AI 读不了。每个账号每分钟至多 240 次。工具在服务器内部走本站自己的接口，接口不许的它也办不到。每件工具标明是否只读（`readOnlyHint`）。`verify_item` 不在其中：由本站自己核对证明不了什么，商品页在看的人自己的浏览器里核。
 
 **卖家的工具。** `selling_guide`（从头到尾怎么卖，哪一步在本站、哪一步在 Eravon）、`my_shop`（店铺现状与待办）、`set_shop_profile`、`set_return_terms`、`add_pictures`、`make_listing`、`change_listing`、`offer_price`、`quote_request`、`listing_status`、`my_items`、`my_orders`、`export_conversation`。发布、开案、交付、退款、和解在 Eravon，由 Eravon 自己的工具（`eravon mcp`）办。
 

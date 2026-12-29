@@ -37,8 +37,8 @@ try {
   step('接入页');
   await A.go('/connect-ai.html', `!!document.querySelector('#ai-none')`);
   ok((await A.text('#ai-addr')) === SITE + '/mcp', '接入地址是本站的 /mcp');
-  await A.has('.aiway', '自定义连接器'); await A.shot('c1-set'); await A.shot('c1-set', 375, 800);
-  for (const [k, w] of [['chatgpt', 'Add custom MCP server'], ['code', 'claude mcp add --transport http --scope user akhuzan-market ' + SITE + '/mcp'], ['codex', 'codex mcp login akhuzan-market'], ['other', 'Authorization: Bearer']]) { await A.click(`.seg [data-k=${k}]`); await A.has('.aiway', w); }
+  ok((await A.ev(`[...document.querySelectorAll('.seg [role=tab]')].map(b => b.textContent).join()`)) === 'ChatGPT,Grok Bot,Gemini,Claude,其他', '次序：ChatGPT、Grok Bot、Gemini、Claude、其他'); await A.shot('c1-set'); await A.shot('c1-set', 375, 800);
+  for (const [k, w] of [['chatgpt', 'Add custom MCP server'], ['grok', 'Remote HTTPS'], ['gemini', 'Add a custom app'], ['claude', '自定义连接器'], ['other', 'Authorization: Bearer']]) { await A.click(`.seg [data-k=${k}]`); await A.has('.aiway', w); if (k === 'grok' || k === 'gemini') { await A.shot('c1-' + k); await A.shot('c1-' + k, 375, 800); } }
   await A.shot('c2-other', 375, 800); await A.has('#ai-eravon', '经桌面 App 操作');
 
   step('同意书：没登录先登录，没选不能同意');
@@ -52,7 +52,8 @@ try {
   let t = await take(a, got.code); ok(t.scope === 'read act' && t.refresh_token, '换到令牌');
   const me = await call(t.access_token, 'my_shop'); ok(me.shop.name === '南山杂货' && me.shop.sellerAddresses[0] === SELLER, '工具替这个账号办事');
   await A.go('/connect-ai.html', `!!document.querySelector('[data-con]')`); await A.has('#ai-list', '替我办事'); await A.shot('c6-connected'); await A.shot('c6-connected', 375, 800);
-  await A.go('/me.html#security', `!!document.querySelector('#ai-entry')`); await A.has('#ai-entry', '已接入 1 个'); await A.go('/seller-shop.html', `!!document.querySelector('#ai-entry')`); await A.has('#ai-entry', '已接入 1 个');
+  await A.go('/me.html', `/1/.test((document.querySelector('#ai-count') || {}).textContent)`); await A.has('#ai-entry', '已接入 1 个'); await A.shot('c6-me'); await A.shot('c6-me', 375, 800); await A.click('#ai-entry'); await A.until('点进接入页', `!!document.querySelector('[data-con]')`);
+  await A.go('/me.html#security', `!!document.querySelector('.acctmain .box')`); ok(await A.ev(`!document.querySelector('#ai-entry')`), '「安全」里不再有这一行');
 
   step('选图页：不用登录，传完 AI 就取得到');
   const link = await call(t.access_token, 'add_pictures'); const p = new URL(link.pageZh); await B.go(p.pathname + p.search, `!!document.querySelector('#ph-pick')`); await B.shot('c7-photos', 375, 800);
@@ -60,6 +61,13 @@ try {
   await B.has('#photos', '已上传 3 张'); await B.has('#photos .err', '1 张无法读取'); await B.shot('c8-photos'); await B.shot('c8-photos', 375, 800);
   const pics = await call(t.access_token, 'add_pictures', { key: link.key }); ok(pics.pictures.length === 3, 'AI 取到三张');
   await B.go('/photos.html?k=00', `!!document.querySelector('.paid')`); await B.has('#photos', '该链接已过期');
+
+  step('四家各用自己的名字，写明内容发给哪家公司');
+  const reg = async u => (await (await post('/oauth/register', { client_name: 'x', redirect_uris: [u] })).json()).client_id;
+  for (const [name, who, u] of [['ChatGPT', 'OpenAI', 'https://chatgpt.com/connector/oauth/abc'], ['Grok Bot', 'SpaceXSI (xAI)', 'https://grok.com/connectors-oauth-exchange-code/'], ['Gemini', 'Google', 'https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-1-x'], ['Claude', 'Anthropic', 'https://claude.ai/api/mcp/auth_callback']]) {
+    const q = new URLSearchParams({ response_type: 'code', client_id: await reg(u), redirect_uri: u, state: 's', code_challenge: createHash('sha256').update('v'.repeat(50)).digest('base64url'), code_challenge_method: 'S256' }), r = await fetch(`${SITE}/oauth/authorize?${q}`, { redirect: 'manual', headers: { 'accept-language': 'zh' } });
+    await A.go(r.headers.get('location'), `!!document.querySelector('.askai')`); await A.has('.askai h1', name + ' 请求接入你的账号'); await A.has('.asknotes', '会发给 ' + who); }
+  await A.shot('c11-maker');
 
   step('断开：再点一次才断，断了令牌随即失效');
   await A.go('/connect-ai.html', `!!document.querySelector('[data-con]')`); await A.click('[data-con] .btn'); await A.has('[data-con]', '再点一次断开'); await A.click('[data-con] .btn'); await A.until('断开', `!!document.querySelector('#ai-none')`); ok((await post('/mcp', { jsonrpc: '2.0', id: 1, method: 'ping' }, { authorization: 'Bearer ' + t.access_token })).status === 401, '令牌随即失效');

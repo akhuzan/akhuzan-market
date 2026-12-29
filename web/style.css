@@ -2357,14 +2357,22 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 .more.backlink{margin:0;font-size:inherit}
 
 /* 接入 AI：接入页、同意书与选图页 */
+.aicard{display:flex;align-items:center;gap:12px;padding:14px 16px;border:1px solid var(--line);border-radius:var(--r);transition:border-color .15s}
+.aicard:hover{border-color:var(--line2)}
+.aicard .aiic{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--accent-soft);color:var(--accent-ink)}
+.aicard .meta{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.aicard .meta b{font-size:15.5px}
+.aicard .meta small{font-size:12.5px;line-height:1.5;color:var(--ink3)}
+.aicard>.faint{flex:none;font-size:13px}
+.aicard>.ic{flex:none;color:var(--ink3)}
+.aicard .aiic .ic svg{width:22px;height:22px}
+@media (max-width:560px){.seg.ais{display:flex}.seg.ais button{flex:1 1 auto;justify-content:center;padding:0 6px;font-size:13px}}
 .aiway{margin-top:18px}
 .aisteps .gstep{padding:12px 0;border-top:0}
 .aisteps .gstep .num{width:26px;height:26px;font-size:13px}
 .aiway>.acts{margin-top:14px}
 .aiway>.hint{margin-top:6px}
 #ai-addr{overflow-wrap:anywhere;user-select:all}
-.cmd{display:flex;flex-wrap:wrap;align-items:flex-start;gap:10px;margin-top:10px}
-.cmd .code{flex:1 1 320px;min-width:0}
 .evp{margin:0 0 6px;color:var(--ink2);font-size:14.5px}
 #ai-eravon>.hint{margin-top:8px}
 #ai-tokens .note{margin:10px 2px 0;font-size:12.5px;line-height:1.6;color:var(--ink3)}

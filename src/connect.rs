@@ -2,9 +2,9 @@
 //! AI opens this site, the account signs in and says what the app may do, and the app gets short
 //! tokens it renews. OAuth 2.1 with PKCE, as the Model Context Protocol's authorization asks.
 //!
-//! Only apps whose way back is known are let in here: those of Claude and ChatGPT, by the address
-//! their makers publish, and a program on the same computer, which nothing on the internet can
-//! stand in for. A link that would hand the token to anybody else is refused before the account
+//! Only apps whose way back is known are let in here: those of ChatGPT, Grok, Gemini and Claude,
+//! by the addresses their makers publish, and a program on the same computer, which nothing on the
+//! internet can stand in for. A link that would hand the token to anybody else is refused before the account
 //! sees a page to agree on. Other programs use a token made by hand (`tokens`).
 
 use axum::body::Bytes;
@@ -77,8 +77,11 @@ pub fn address(app: &App) -> String {
 /// Who a way back belongs to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Maker {
-    Claude,
     ChatGpt,
+    /// Grok on the web, and Grok Bot, which signs in as Cursor.
+    Grok,
+    Gemini,
+    Claude,
     /// A program on the computer whose browser is open: `http://localhost:<port>/…`.
     Here,
 }
@@ -86,9 +89,21 @@ pub enum Maker {
 impl Maker {
     pub fn key(self) -> &'static str {
         match self {
-            Maker::Claude => "claude",
             Maker::ChatGpt => "chatgpt",
+            Maker::Grok => "grok",
+            Maker::Gemini => "gemini",
+            Maker::Claude => "claude",
             Maker::Here => "here",
+        }
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            Maker::ChatGpt => "ChatGPT",
+            Maker::Grok => "Grok Bot",
+            Maker::Gemini => "Gemini",
+            Maker::Claude => "Claude",
+            Maker::Here => "",
         }
     }
 }
@@ -115,6 +130,17 @@ pub fn maker_of(redirect: &str) -> Option<Maker> {
                 .is_some_and(|id| !id.is_empty() && id.len() <= 128 && id.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_')));
             (own || u.path() == "/connector_platform_oauth_redirect").then_some(Maker::ChatGpt)
         }
+        "grok.com" if u.path() == "/connectors-oauth-exchange-code/" => Some(Maker::Grok),
+        "www.cursor.com" if ["/agents/mcp/oauth/callback", "/bot/mcp/oauth/callback"].contains(&u.path()) => Some(Maker::Grok),
+        // One address for each person and server, under a beginning of its own; the same hosts carry
+        // other products' sign-ins under other names.
+        "oauth-redirect.googleusercontent.com" | "oauth-redirect-sandbox.googleusercontent.com" | "oauth-redirect-test.googleusercontent.com" => {
+            let own = ["/r/", "/a/"].iter().find_map(|p| u.path().strip_prefix(p)).is_some_and(|s| {
+                s.strip_prefix("user_bound_custom-mcp-")
+                    .is_some_and(|x| !x.is_empty() && x.len() <= 200 && x.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_')))
+            });
+            own.then_some(Maker::Gemini)
+        }
         _ => None,
     }
 }
@@ -126,6 +152,7 @@ fn known_document(client: &str) -> Option<Maker> {
     match u.host_str()? {
         "claude.ai" | "claude.com" => Some(Maker::Claude),
         "chatgpt.com" => Some(Maker::ChatGpt),
+        "cursor.com" if u.path() == "/oauth/mcp-client.json" => Some(Maker::Grok),
         _ => None,
     }
 }
@@ -260,10 +287,15 @@ async fn registered(app: &Arc<App>, body: &[u8]) -> Result<Value, Fault> {
         .as_array()
         .map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect())
         .unwrap_or_default();
-    if redirects.is_empty() || redirects.len() > 10 || redirects.iter().any(|r| r.len() > 500 || maker_of(r).is_none()) {
+    // Some apps name every address they might use, one of their own scheme among them: the known
+    // ones are kept and the answer says which, as RFC 7591 has it.
+    let named = redirects.len();
+    let redirects: Vec<String> = redirects.into_iter().filter(|r| r.len() <= 500 && maker_of(r).is_some()).collect();
+    if redirects.is_empty() || named > 20 {
+        tracing::info!("an app was not registered: none of its addresses is known here");
         return fault(
             "invalid_redirect_uri",
-            "this site connects Claude, ChatGPT and programs on the same computer (http://localhost); another app takes an agent token made on the site",
+            "this site connects ChatGPT, Grok, Gemini, Claude and programs on the same computer (http://localhost); another app takes an agent token made on the site",
         );
     }
     let name = name_of(v["client_name"].as_str().unwrap_or_default());
@@ -305,10 +337,7 @@ async fn authorize(State(app): State<Arc<App>>, headers: HeaderMap, RawQuery(q):
     };
     let named = match known_document(&client) {
         // Its own maker's address back, or a program of that maker's on this computer.
-        Some(m) if m == maker || maker == Maker::Here => Some(match m {
-            Maker::Claude => "Claude".to_string(),
-            _ => "ChatGPT".to_string(),
-        }),
+        Some(m) if m == maker || maker == Maker::Here => Some(m.name().to_string()),
         Some(_) => None,
         None => {
             let c = client.clone();
@@ -360,9 +389,8 @@ async fn authorize(State(app): State<Arc<App>>, headers: HeaderMap, RawQuery(q):
     };
     // The name an app gave itself stands only for a program here; the makers' own are ours.
     let name = match maker {
-        Maker::Claude => "Claude".into(),
-        Maker::ChatGpt => "ChatGPT".into(),
         Maker::Here => name,
+        m => m.name().into(),
     };
     let i = id.clone();
     let kept = app
@@ -539,10 +567,12 @@ async fn granted(app: &Arc<App>, body: &[u8]) -> Result<Value, Fault> {
     );
     let (ah, rh) = (sha256(access.as_bytes()), sha256(renew.as_bytes()));
     let client = get("client_id");
-    let acts = match get("grant_type").as_str() {
+    let (acts, kept) = match get("grant_type").as_str() {
         "authorization_code" => {
             let (code, verifier, redirect) = (sha256(get("code").as_bytes()), get("code_verifier"), get("redirect_uri"));
             let id = hex_encode(&random::<16>()?);
+            // Google asks that the token its app renews with stay the same.
+            let keeps = maker_of(&redirect) == Some(Maker::Gemini);
             app.store
                 .write(move |c| {
                     let now = db::now();
@@ -584,13 +614,13 @@ async fn granted(app: &Arc<App>, body: &[u8]) -> Result<Value, Fault> {
                     // Connecting the same app again takes the place of the one before.
                     drop_where(&tx, "account = ?1 AND client = ?2", params![account, client])?;
                     tx.execute(
-                        "INSERT INTO connections (id, account, client, name, acts, created_at, expires_at) VALUES (?,?,?,?,?,?,?)",
-                        params![id, account, client, name, acts, now, now + IDLE_TTL],
+                        "INSERT INTO connections (id, account, client, name, acts, keeps, created_at, expires_at) VALUES (?,?,?,?,?,?,?,?)",
+                        params![id, account, client, name, acts, keeps, now, now + IDLE_TTL],
                     )?;
                     tx.execute("UPDATE connect_clients SET used_at = ? WHERE id = ?", params![now, client])?;
                     hand(&tx, &ah, &rh, &account, &id, now)?;
                     tx.commit()?;
-                    Ok::<_, Fault>(acts)
+                    Ok::<_, Fault>((acts, false))
                 })
                 .await?
         }
@@ -602,7 +632,7 @@ async fn granted(app: &Arc<App>, body: &[u8]) -> Result<Value, Fault> {
                     let tx = c.transaction()?;
                     let row = tx
                         .query_row(
-                            "SELECT n.id, n.account, n.client, n.acts, n.expires_at, r.taken_at FROM connection_renewals r
+                            "SELECT n.id, n.account, n.client, n.acts, n.expires_at, r.taken_at, n.keeps FROM connection_renewals r
                              JOIN connections n ON n.id = r.connection WHERE r.hash = ?",
                             [&given[..]],
                             |r| {
@@ -613,38 +643,43 @@ async fn granted(app: &Arc<App>, body: &[u8]) -> Result<Value, Fault> {
                                     r.get::<_, bool>(3)?,
                                     r.get::<_, i64>(4)?,
                                     r.get::<_, Option<i64>>(5)?,
+                                    r.get::<_, bool>(6)?,
                                 ))
                             },
                         )
                         .optional()?;
                     let gone = || fault("invalid_grant", "this connection has ended; connect again");
-                    let Some((id, account, of, acts, until, taken)) = row else { return gone() };
+                    let Some((id, account, of, acts, until, taken, keeps)) = row else {
+                        return gone();
+                    };
                     // One used long ago that turns up again was copied: the connection ends for both.
                     if until <= now || of != client || taken.is_some_and(|t| now - t > TWICE_TTL) {
                         drop_where(&tx, "id = ?1", params![id])?;
                         tx.commit()?;
                         return gone();
                     }
-                    tx.execute(
-                        "UPDATE connection_renewals SET taken_at = COALESCE(taken_at, ?) WHERE hash = ?",
-                        params![now, &given[..]],
-                    )?;
+                    if !keeps {
+                        tx.execute(
+                            "UPDATE connection_renewals SET taken_at = COALESCE(taken_at, ?) WHERE hash = ?",
+                            params![now, &given[..]],
+                        )?;
+                    }
                     tx.execute(
                         "UPDATE connections SET used_at = ?, expires_at = ? WHERE id = ?",
                         params![now, now + IDLE_TTL, id],
                     )?;
                     tx.execute("DELETE FROM agent_tokens WHERE connection = ? AND expires_at <= ?", params![id, now])?;
                     tx.execute("UPDATE connect_clients SET used_at = ? WHERE id = ?", params![now, client])?;
-                    hand(&tx, &ah, &rh, &account, &id, now)?;
+                    hand(&tx, &ah, if keeps { &given } else { &rh }, &account, &id, now)?;
                     tx.commit()?;
-                    Ok::<_, Fault>(acts)
+                    Ok::<_, Fault>((acts, keeps))
                 })
                 .await?
         }
         _ => return fault("unsupported_grant_type", "grant_type is authorization_code or refresh_token"),
     };
     Ok(json!({
-        "access_token": access, "token_type": "Bearer", "expires_in": ACCESS_TTL, "refresh_token": renew,
+        "access_token": access, "token_type": "Bearer", "expires_in": ACCESS_TTL, "refresh_token": if kept { get("refresh_token") } else { renew },
         "scope": if acts { "read act" } else { "read" },
     }))
 }
@@ -652,7 +687,7 @@ async fn granted(app: &Arc<App>, body: &[u8]) -> Result<Value, Fault> {
 /// A new access token and the token to renew it with.
 fn hand(c: &Connection, access: &[u8; 32], renew: &[u8; 32], account: &str, connection: &str, now: i64) -> rusqlite::Result<()> {
     c.execute(
-        "INSERT INTO connection_renewals (hash, connection) VALUES (?,?)",
+        "INSERT OR IGNORE INTO connection_renewals (hash, connection) VALUES (?,?)",
         params![&renew[..], connection],
     )?;
     c.execute(
@@ -769,6 +804,17 @@ mod tests {
             ("https://claude.com/api/mcp/auth_callback", Maker::Claude),
             ("https://chatgpt.com/connector_platform_oauth_redirect", Maker::ChatGpt),
             ("https://chatgpt.com/connector/oauth/ab_C-9", Maker::ChatGpt),
+            ("https://grok.com/connectors-oauth-exchange-code/", Maker::Grok),
+            ("https://www.cursor.com/agents/mcp/oauth/callback", Maker::Grok),
+            ("https://www.cursor.com/bot/mcp/oauth/callback", Maker::Grok),
+            (
+                "https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-1234-akhuzanmarket_xyz",
+                Maker::Gemini,
+            ),
+            (
+                "https://oauth-redirect-sandbox.googleusercontent.com/a/user_bound_custom-mcp-52da",
+                Maker::Gemini,
+            ),
             ("http://localhost:3118/callback", Maker::Here),
             ("http://127.0.0.1/callback", Maker::Here),
             ("http://[::1]:9/x", Maker::Here),
@@ -785,6 +831,13 @@ mod tests {
             "http://claude.ai/api/mcp/auth_callback",
             "https://chatgpt.com/connector/oauth/a/b",
             "https://chatgpt.com/connector/oauth/",
+            "https://grok.com/connectors-oauth-exchange-code",
+            "https://cursor.com/agents/mcp/oauth/callback",
+            "cursor://anysphere.cursor-mcp/oauth/callback",
+            "https://oauth-redirect.googleusercontent.com/r/some-other-project",
+            "https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-1/x",
+            "https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-",
+            "https://evil.googleusercontent.com/r/user_bound_custom-mcp-1",
             "https://localhost/callback",
             "http://localhost.evil.example/callback",
             "http://localhost@evil.example/callback",

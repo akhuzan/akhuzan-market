@@ -1780,7 +1780,7 @@
       const link = (href, label) => el('a', { href }, label);
       menu.replaceChildren(...[
         a ? el('div', { class: 'hd' }, myProfile(a).nickname) : null,
-        link('orders.html', S.mOrders), link('me.html#fav', S.favT), link('me.html#seen', S.seenT), link('me.html#account', S.mSettings),
+        link('orders.html', S.mOrders), link('me.html#fav', S.favT), link('me.html#seen', S.seenT), window.AM.ai ? link('connect-ai.html', window.AM.ai.T.t) : null, link('me.html#account', S.mSettings),
         el('hr'),
         a ? el('button', { type: 'button', onclick: () => logout().then(() => location.reload()) }, S.logout)
           : el('button', { type: 'button', onclick: () => openLogin() }, S.login)].filter(Boolean));
@@ -1809,7 +1809,7 @@
     const tb = $('.tabbar');
     if (tb) {
       const cur = ZONE === 'seller' ? { seller: 'items', sell: 'items', sagent: 'agent', sorders: 'orders', parcels: 'orders', messages: 'messages', sshop: 'shop' }[PAGE]
-        : { feed: 'feed', agents: 'agents', agent: 'agents', request: 'agents', category: 'category', list: 'category', item: 'category', shop: 'category', messages: 'messages', orders: 'me', parcels: 'me', me: 'me' }[PAGE];
+        : { feed: 'feed', agents: 'agents', agent: 'agents', request: 'agents', category: 'category', list: 'category', item: 'category', shop: 'category', messages: 'messages', orders: 'me', parcels: 'me', me: 'me', connectai: 'me' }[PAGE];
       const tab = (href, k, ic, label, badge) => el('a', { href, class: cur === k ? 'on' : '' }, el('span', { class: 'ti' }, icon(ic), badge ? el('i', { class: 'unread', hidden: true }) : null), el('span', {}, label));
       if (ZONE === 'seller') tb.replaceChildren(tab('seller.html', 'items', 'grid', S.zItems), tab('seller-agent.html', 'agent', 'link', S.ag.nav), tab('seller-orders.html', 'orders', 'orders', B.tOrders), tab('seller-messages.html', 'messages', 'chat', B.tMsgs, true), tab('seller-shop.html', 'shop', 'shop', S.zShop));
       else tb.replaceChildren(tab('index.html', 'feed', 'home', B.tFeed), tab('agents.html', 'agents', 'link', S.ag.nav), tab('category.html', 'category', 'grid', S.zItems), tab('messages.html', 'messages', 'chat', B.tMsgs, true), tab('me.html', 'me', 'me', B.tMe));

@@ -249,7 +249,7 @@ fn own_tools() -> Value {
                 "category": {"type": "string", "description": "Main category id, e.g. electronics, food, home, services."},
                 "sub": {"type": "string", "description": "Subcategory id, e.g. audio."},
                 "chain": {"type": "integer", "description": "Only items payable on this chain id (1, 10, 8453)."},
-                "max_price": {"type": ["string", "number"], "description": "Highest price in USDC, e.g. \"300\" or \"12.5\"."},
+                "max_price": {"type": "string", "description": "Highest price in USDC, e.g. \"300\" or \"12.5\"."},
                 "limit": {"type": "integer", "minimum": 1, "maximum": SEARCH_MAX, "description": "At most this many results (default 20)."}
             }}
         },
@@ -381,9 +381,9 @@ fn own_tools() -> Value {
             "description": "Needs --token-file. Send a buying request to one or more agents: the links, where the goods go, the variant and quantity. It goes into the private conversation with each agent (one conversation for each agent, with every request in it); the answer gives the conversation's id and the request's reference to read quotes with. The full delivery address is given in Eravon after paying, never here.",
             "inputSchema": {"type": "object", "additionalProperties": false, "required": ["agents", "links"], "properties": {
                 "agents": {"type": "array", "items": {"type": "string"}, "description": "Account addresses of up to 5 agents (from list_agents)."},
-                "links": {"type": "array", "items": {"anyOf": [{"type": "string"}, {"type": "object", "additionalProperties": false, "properties": {
-                    "url": {"type": "string", "description": "Left out when there is no link: then spec says what to look for."}, "spec": {"type": "string", "description": "The variant, or without a link what the thing is, at most 200 characters."}, "qty": {"type": "integer", "minimum": 1, "maximum": 999}}}]},
-                    "description": "1 to 10 items: a link, or {url, spec, qty}, or {spec, qty} for something without a link that the agent is to find."},
+                "links": {"type": "array", "items": {"type": "object", "additionalProperties": false, "properties": {
+                    "url": {"type": "string", "description": "Left out when there is no link: then spec says what to look for."}, "spec": {"type": "string", "description": "The variant, or without a link what the thing is, at most 200 characters."}, "qty": {"type": "integer", "minimum": 1, "maximum": 999}}},
+                    "description": "1 to 10 items, each {url, spec, qty}, or {spec, qty} for something without a link that the agent is to find."},
                 "country": {"type": "string", "description": "CN (the default) or the destination abroad, two upper-case letters."},
                 "spec": {"type": "string", "description": "Variant and quantity for the request as a whole, when the links do not say it."},
                 "city": {"type": "string", "description": "Delivery city (for freight); no street address."},
@@ -521,7 +521,7 @@ fn own_tools() -> Value {
             "description": "Needs --token-file. For buying agents: pause or resume taking requests, and set the freight table and what each destination forbids. A field left out stays as it was; rates and banned replace the whole list. Shown at once, without review.",
             "inputSchema": {"type": "object", "additionalProperties": false, "properties": {
                 "paused": {"type": "boolean"},
-                "fee": {"type": ["object", "null"], "description": "The markup as numbers: {bps: 800, min: \"20\"} is 8 % and at least 20 yuan an order."},
+                "fee": {"type": "object", "additionalProperties": false, "required": ["bps"], "properties": {"bps": {"type": "integer"}, "min": {"type": "string"}}, "description": "The markup as numbers: {bps: 800, min: \"20\"} is 8 % and at least 20 yuan an order."},
                 "rates": {"type": "array", "items": {"type": "object"}, "description": "Rows {to: [country codes], rate: {channel, first, firstPrice, step, stepPrice, volume}, days: [least, most]}: grams and USDC."},
                 "banned": {"type": "array", "items": {"type": "object"}, "description": "Rows {to: [country codes], text}; an empty to is every destination."}
             }}
@@ -532,11 +532,11 @@ fn own_tools() -> Value {
             "inputSchema": {"type": "object", "additionalProperties": false, "required": ["platforms"], "properties": {
                 "platforms": {"type": "array", "items": {"type": "string"}, "description": "Platform ids (see market_info)."},
                 "rule": {"type": "string", "description": "One line on the markup, at most 60 characters. Needed when fee is not given."},
-                "fee": {"type": ["object", "null"], "description": "The markup as numbers: {bps: 800, min: \"20\"} is 8 % and at least 20 yuan an order. Not part of the review."},
+                "fee": {"type": "object", "additionalProperties": false, "required": ["bps"], "properties": {"bps": {"type": "integer"}, "min": {"type": "string"}}, "description": "The markup as numbers: {bps: 800, min: \"20\"} is 8 % and at least 20 yuan an order. Not part of the review."},
                 "proofs": {"type": "array", "items": {"type": "string", "enum": ["waybill", "invoice", "serial", "record"]}},
                 "home": {"type": "boolean", "description": "Buys for delivery inside China (default true)."},
-                "cap": {"type": ["integer", "null"], "description": "The most one order's goods may cost on the platform, in whole yuan. Null or absent: no cap."},
-                "ship": {"type": ["object", "null"], "description": "Sending abroad: {to: [country codes], channels: [post, express, line], forwarder, merge, storage}. Null or absent: nothing sent abroad."}
+                "cap": {"type": "integer", "description": "The most one order's goods may cost on the platform, in whole yuan. Null or absent: no cap."},
+                "ship": {"type": "object", "additionalProperties": false, "required": ["to", "channels"], "properties": {"to": {"type": "array", "items": {"type": "string"}}, "channels": {"type": "array", "items": {"type": "string", "enum": ["post", "express", "line"]}}, "forwarder": {"type": "string"}, "merge": {"type": "boolean"}, "storage": {"type": "integer"}}, "description": "Sending abroad: {to: [country codes], channels: [post, express, line], forwarder, merge, storage}. Left out: nothing sent abroad."}
             }}
         },
         {
@@ -549,7 +549,8 @@ fn own_tools() -> Value {
             "description": "Needs --token-file. For sellers: say how many pieces are left of an item the account sells. The site then counts down by the orders the item opens, and shows it as out of stock at 0. The site and the seller's Eravon each keep their own count: set the same number in Eravon (seller-product-left --orders-left) so the two agree.",
             "inputSchema": {"type": "object", "additionalProperties": false, "required": ["item", "left"], "properties": {
                 "item": {"type": "string", "description": "The item id."},
-                "left": {"type": ["integer", "null"], "minimum": 0, "description": "Pieces left now; null takes the number away, and the listing's own order limit counts again."}
+                "option": {"type": "string", "description": "For an item in variants: which one, as my_items names it (option, e.g. 2.1)."},
+                "left": {"type": "integer", "minimum": -1, "description": "Pieces left now; -1 takes the number away, and the listing's own order limit counts again."}
             }}
         },
         {
@@ -1241,15 +1242,19 @@ async fn account_tool(site: &Site, name: &str, args: &Map<String, Value>) -> Res
             site.act(Method::PUT, "/api/me/agent", Some(body)).await?["agent"].clone()
         }
         "set_stock" => {
-            check_keys(args, &["item", "left"])?;
+            check_keys(args, &["item", "option", "left"])?;
             let item = str_arg(args, "item")?.ok_or_else(|| Fault::Params("item is required".into()))?;
             let left = match args.get("left") {
-                Some(Value::Null) => Value::Null,
+                Some(v) if v.is_null() || v.as_i64() == Some(-1) => Value::Null,
                 Some(v) if v.as_u64().is_some() => v.clone(),
-                _ => return Err(Fault::Params("left is a whole number of pieces, or null".into())),
+                _ => return Err(Fault::Params("left is a whole number of pieces, or -1 for no number".into())),
             };
-            site.act(Method::PUT, "/api/me/stock", Some(json!({"item": item_id(item)?, "left": left})))
-                .await?
+            site.act(
+                Method::PUT,
+                "/api/me/stock",
+                Some(json!({"item": item_id(item)?, "option": str_arg(args, "option")?, "left": left})),
+            )
+            .await?
         }
         "withdraw_agent" => {
             check_keys(args, &[])?;
@@ -1834,7 +1839,7 @@ const FINAL: [&str; 7] = [
 /// Tools of the help desk's own account.
 const DESK: [&str; 3] = ["list_support_mail", "read_support_mail", "reply_support_mail"];
 
-fn own_and_selling() -> Vec<Value> {
+pub(crate) fn own_and_selling() -> Vec<Value> {
     let mut l = match own_tools() {
         Value::Array(a) => a,
         _ => Vec::new(),
@@ -1891,7 +1896,14 @@ pub async fn remote(app: Arc<crate::app::App>, inner: axum::Router, req: axum::e
     let h = req.headers();
     let text = |k: &str| h.get(k).and_then(|v| v.to_str().ok()).map(str::to_string);
     // A page of another site must not speak through a visitor's browser.
-    let own = [app.cfg.site_origin.as_str(), "https://claude.ai", "https://claude.com", "https://chatgpt.com"];
+    let own = [
+        app.cfg.site_origin.as_str(),
+        "https://chatgpt.com",
+        "https://grok.com",
+        "https://gemini.google.com",
+        "https://claude.ai",
+        "https://claude.com",
+    ];
     if text("origin").is_some_and(|o| !own.contains(&o.as_str())) {
         return (StatusCode::FORBIDDEN, "origin not allowed").into_response();
     }

@@ -202,7 +202,7 @@ L = {
 # 本站的语言，与各自的叫法。后几种在页面上的文字在 sample/lang_pages.py 与 lang_more.py，脚本里的文字在 web/lang/
 LANGS = [('zh', '中文'), ('en', 'English'), ('es', 'Español'), ('ar', 'العربية'), ('fr', 'Français'), ('id', 'Bahasa Indonesia')]
 # 这几页与卖家区另载 <语言>-more.js；别的页用不着它
-MORE_WORDS = {'rulings', 'data', 'fees', 'promote', 'legal'}
+MORE_WORDS = {'connectai', 'rulings', 'data', 'fees', 'promote', 'legal'}
 
 
 def build(lang):
@@ -296,7 +296,7 @@ def build(lang):
     page('paid.html', 'paid', t['t_paid'] + ' · ' + B, 'paid', '<div id="paid"></div>')
     page('proven.html', 'proven', t['t_proven'] + ' · ' + B, 'orders', '<div id="proven"></div>')
     page('signin.html', 'signin', t['t_signin'] + ' · ' + B, 'me', '<div id="signin"></div>')
-    page('connect-ai.html', 'connectai', t['t_connect'] + ' · ' + B, 'connect', '<div id="connectai"></div>', 'seller')
+    page('connect-ai.html', 'connectai', t['t_connect'] + ' · ' + B, 'me', '<div id="connectai"></div>')
     page('photos.html', 'photos', t['t_photos'] + ' · ' + B, 'connect', '<div id="photos"></div>')
     page('support.html', 'support', t['t_support'] + ' · ' + B, 'support', '<div id="support"></div>')
     page('desk.html', 'desk', 'Akhuzan Market', 'desk', '<div id="desk"></div>')

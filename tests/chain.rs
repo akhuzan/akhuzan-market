@@ -7391,11 +7391,23 @@ async fn connecting_holds_its_doors() {
         }
     };
     assert_eq!(register(json!(["https://evil.example/cb"])).await, 400);
-    assert_eq!(
-        register(json!(["https://claude.ai/api/mcp/auth_callback", "https://evil.example/cb"])).await,
-        400
-    );
     assert_eq!(register(json!(["https://claude.ai/api/mcp/auth_callback"])).await, 201);
+
+    // An app that names more than is known keeps the known; what else it named is refused later.
+    let mixed: Value = srv
+        .http
+        .post(format!("{}/oauth/register", srv.base))
+        .json(&json!({"client_name": "Cursor", "redirect_uris": ["cursor://anysphere.cursor-mcp/oauth/callback", "https://www.cursor.com/agents/mcp/oauth/callback", "https://evil.example/cb", "http://localhost:8787/callback"]}))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(
+        mixed["redirect_uris"],
+        json!(["https://www.cursor.com/agents/mcp/oauth/callback", "http://localhost:8787/callback"])
+    );
 
     let mut ai = Ai::register(&srv, "http://localhost/callback").await;
     let verifier = "w".repeat(50);
@@ -7508,6 +7520,44 @@ async fn connecting_holds_its_doors() {
         "ended for whoever holds the rest"
     );
     assert_eq!(srv.get_as("/api/me", two["access_token"].as_str().unwrap()).await.0, 401);
+
+    // Gemini keeps the token it renews with, as Google asks; Grok is called by its own name.
+    let google = "https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-77-site_example";
+    let mut gemini = Ai::register(&srv, google).await;
+    let page = gemini.ask(&verifier, google, "g").await;
+    let id = page.split("r=").nth(1).unwrap().to_string();
+    assert_eq!(srv.get(&format!("/api/connect/{id}")).await.1, json!({"name": "Gemini", "maker": "gemini"}));
+    let (_, v) = srv.post_json(&format!("/api/connect/{id}"), &session, json!({"acts": true})).await;
+    let back = params_of(v["to"].as_str().unwrap());
+    let form = [
+        ("grant_type", "authorization_code"),
+        ("code", back["code"].as_str()),
+        ("client_id", gemini.client.as_str()),
+        ("redirect_uri", google),
+        ("code_verifier", verifier.as_str()),
+    ];
+    let (_, v) = gemini.token(&form).await;
+    gemini.renew = v["refresh_token"].as_str().unwrap().into();
+    for _ in 0..2 {
+        let (st, v) = gemini
+            .token(&[("grant_type", "refresh_token"), ("refresh_token", &gemini.renew), ("client_id", &gemini.client)])
+            .await;
+        assert_eq!((st, v["refresh_token"].as_str()), (200, Some(gemini.renew.as_str())), "{v}");
+        let c = rusqlite::Connection::open(srv.data().join("akhuzan-market.db")).unwrap();
+        c.busy_timeout(Duration::from_secs(5)).unwrap();
+        c.execute("UPDATE connection_renewals SET taken_at = taken_at - 1000 WHERE taken_at IS NOT NULL", [])
+            .unwrap();
+    }
+    let grok = "https://www.cursor.com/agents/mcp/oauth/callback";
+    let bot = Ai {
+        client: "https://cursor.com/oauth/mcp-client.json".into(),
+        ..Ai::register(&srv, grok).await
+    };
+    let page = bot.ask(&verifier, grok, "k").await;
+    assert_eq!(
+        srv.get(&format!("/api/connect/{}", page.split("r=").nth(1).unwrap())).await.1["name"],
+        "Grok Bot"
+    );
 
     // A token made by hand works at the same address, and keeps to what it could do.
     let (_, v) = srv.post_json("/api/me/tokens", &session, json!({"label": "x"})).await;

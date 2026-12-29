@@ -692,6 +692,7 @@
           : el('div', { class: 'whocard' }, el('span', { class: 'av lg ghost', html: ICON.me }), el('div', { class: 'meta' }, el('b', {}, S.notIn)), loginBtn()),
         el('a', { class: 'oshort', href: 'orders.html' }, el('div', { class: 'oh' }, el('b', {}, S.ordersT), icon('right', 14)),
           el('div', { class: 'og' }, ['pending', 'opened', 'delivered', 'disputed'].map(k => el('span', {}, el('b', {}, counts[k] || 0), el('small', {}, S.st[k]))))),
+        A.ai.entry(acct),
         el('div', { class: 'box mine3' },
           secRow('fav', S.favT, String(fav.length)), secRow('seen', S.seenT, String(seen.length)), secRow('follow', S.followT, String(follow.length)),
           linkRow(S.msgs, 'messages.html'), linkRow(S.sup.t, 'support.html')),
@@ -773,7 +774,6 @@
           acct && acct.words ? row(S.lg.words, el('span'), el('button', { type: 'button', class: 'linkbtn', onclick: () => showWords(acct) }, S.lg.show)) : null,
           acct ? row(S.sessionK, el('span', { class: 'faint' }, S.signedIn), el('button', { type: 'button', class: 'btn sm', onclick: async () => { await A.logout(); acct = null; draw(); } }, S.logout)) : null),
         acct ? linkedBox() : null,
-        acct ? el('div', { class: 'box' }, A.ai.entry()) : null,
         acct ? el('div', { class: 'box' }, row(S.delAcct, twice('del', S.delBtn, S.delAcct2, async () => {
           try { await A.api('DELETE', '/me'); store.del('session'); A.dropRecords(); A.session.account = null; acct = null; toast(S.delDone); A.paintAccount(); draw(); } catch (e) { toast(S.netErr); }
         }))) : null,
@@ -915,7 +915,7 @@
           el('nav', { class: 'acctnav', 'aria-label': S.acctMenu },
             el('h3', {}, S.acctMenu),
             item('overview', S.secOverview), el('a', { href: 'orders.html' }, el('span', {}, S.mOrders), icon('right', 13)),
-            item('fav', S.favT, n('fav')), item('seen', S.seenT, n('seen')), item('follow', S.followT, n('follow')),
+            item('fav', S.favT, n('fav')), item('seen', S.seenT, n('seen')), item('follow', S.followT, n('follow')), el('a', { href: 'connect-ai.html' }, el('span', {}, A.ai.T.t), icon('right', 13)),
             el('h3', {}, S.mSettings),
             SETS.map(([k, t]) => item(k, t))),
           el('div', { class: 'acctmain' }, el('h2', {}, titles[sec]), body)));
@@ -1650,7 +1650,6 @@
               el('label', { for: 'p-nick' }, S.shopName), nick, el('label', { for: 'p-city' }, S.city), city, el('label', { for: 'p-bio' }, S.bio), bio,
               el('p', { class: 'hint' }, S.shopHint), err, el('div', { class: 'acts' }, save))),
           el('section', { class: 'sec', id: 'terms' }, el('h2', {}, A.rt.T.rules), A.gd.termsBox(() => A.session.account.terms || null, () => { acct = A.session.account; }).el),
-          el('section', { class: 'sec' }, el('h2', {}, A.ai.T.t), el('div', { class: 'box' }, A.ai.entry())),
           el('section', { class: 'sec' }, el('h2', {}, S.myKeysT),
             keys.length ? el('div', { class: 'cbox' }, keys.map(k => {
               const s_ = A.CAT._sellers.get(k), st = bindState(s_ && s_.account ? [s_.account] : [], acct.address);
