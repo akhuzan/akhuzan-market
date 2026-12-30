@@ -70,7 +70,10 @@ const READ: &[(&str, &str)] = &[
     ("seller-product-new", "makes a draft"),
     ("seller-product-publish", "publishes a draft or a package"),
     ("seller-product-revoke", "takes a listing down"),
-    ("seller-receipt-paste", "takes in a buyer's receipt and records the order"),
+    (
+        "seller-receipt-paste",
+        "takes in a buyer's receipt; opens the case, or returns the money past its time, at once",
+    ),
     ("seller-refund", "refunds the whole price"),
     ("seller-settings-messages", "turns case messages on or off"),
     ("seller-settle-offer", "signs a settlement and posts it for the buyer"),
