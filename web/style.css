@@ -2468,12 +2468,11 @@ html:not([lang^=zh]) .dfrow{grid-template-columns:120px minmax(0,1fr)}
 .card.want .price b.ask{font-size:16px;line-height:1.3;white-space:normal}.card.want .price{min-width:0;white-space:normal;display:flex;flex-wrap:wrap;align-items:baseline}.card.want .fav{flex:none}
 body[data-page=wantnew] main.col{--col:640px}
 .card.want .pr{min-height:30px}
-.wtop{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:26px 0 14px}
-.wtop .lhead{margin:0}
-.wsearch{position:relative;flex:0 1 380px}
-.wsearch .ic{position:absolute;inset-inline-start:15px;top:50%;transform:translateY(-50%);color:var(--ink3);font-size:17px;pointer-events:none}
-.wsearch .inp{border-radius:var(--r-pill);padding-inline-start:40px;height:42px}
-.wone{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 16px}
+.wtop{margin:26px 0 14px}
+.wsearch{position:relative;flex:1 1 auto}
+.wsearch .ic{position:absolute;inset-inline-start:18px;top:50%;transform:translateY(-50%);color:var(--ink3);font-size:18px;pointer-events:none}
+.wsearch .inp{border-radius:var(--r-pill);padding-inline-start:46px;height:48px;font-size:15.5px}
+.wone{display:flex;align-items:center;gap:14px;margin:0 0 20px}
 .wone .fbtn{display:inline-flex}
 .wfilter{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:0 0 16px;padding:14px;border-radius:var(--r);background:var(--bg2)}
 .wfilter[hidden]{display:none}.wfilter #w-min{width:150px}.wfilter .sel{width:auto}
@@ -2485,9 +2484,11 @@ body[data-page=wantnew] main.col{--col:640px}
 .wgal .gallery{position:static}
 .wgal .gallery .main,.wgal .thumbs{width:100%}
 .wgal>.main{position:relative;aspect-ratio:3/4;border-radius:18px;overflow:hidden}
-.wh{display:flex;align-items:flex-start;gap:10px}
-.wh h1{flex:1;font-size:23px;line-height:1.4;margin:2px 0 0;overflow-wrap:anywhere}
-.wh .fav{flex:none}
+.wmain h1{font-size:23px;line-height:1.4;margin:2px 0 0;overflow-wrap:anywhere}
+.wacts{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
+.wact{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border:1px solid var(--line);border-radius:var(--r-pill);background:var(--card);font-size:13.5px;color:var(--ink2)}
+.wact:hover{border-color:var(--accent-line);color:var(--ink)}
+#w-fav.on{color:var(--heart)}#w-fav.on svg path{fill:currentColor}
 .wprice{display:flex;align-items:baseline;gap:8px;margin:10px 0 4px}
 .wprice .price b{font-size:28px}.wprice .price b.ask{font-size:21px}
 .wplace{display:flex;align-items:center;gap:6px;margin:6px 0 16px;font-size:14.5px;color:var(--ink2)}
@@ -2495,7 +2496,6 @@ body[data-page=wantnew] main.col{--col:640px}
 .wnote{margin:0;font-size:15px;line-height:1.75;white-space:pre-wrap;overflow-wrap:anywhere}
 .wlinks{display:grid;gap:8px}
 .wlinks .srclink{display:flex;align-items:center;gap:8px;padding:10px 14px;border-radius:var(--r-s);background:var(--bg2);font-size:13.5px;min-width:0;overflow-wrap:anywhere}
-.wfoot{display:flex;align-items:center;gap:14px;margin:26px 0 0}
 .wside h2{margin-bottom:4px}
 .wside .hint{margin:0 0 14px}.wside .wkeys+.hint,.wside .wgate+.hint{margin:14px 0 0}
 .wkeys{display:grid;gap:10px}
@@ -2588,10 +2588,10 @@ a.wrow:hover{border-color:var(--line2);box-shadow:var(--shadow-s)}
 .cdots{display:flex;flex-wrap:wrap;gap:10px}.cdots button{width:30px;height:30px;border-radius:50%;border:1px solid var(--line2);padding:0}.cdots button.on{outline:2px solid var(--accent-line);outline-offset:2px}
 @media (max-width:1100px){.wdet{grid-template-columns:minmax(240px,340px) minmax(0,1fr)}.wside{grid-column:2;position:static}}
 @media (max-width:760px){
-  .wtop{flex-direction:column;align-items:stretch;gap:12px;margin:16px 0 12px}.wsearch{flex:none}
+  .wtop{margin:16px 0 12px}.wone{flex-wrap:wrap;gap:12px;margin-bottom:16px}.wsearch{flex:1 0 100%}.wsearch .inp{height:46px}.wone .fbtn{margin-inline-start:auto}
   .wdet{grid-template-columns:minmax(0,1fr);gap:16px;padding-bottom:84px}.wgal{position:static}.wside{grid-column:auto}
   .wfilter{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.wfilter #w-min,.wfilter .sel{width:100%}
-  .wgal>.main{aspect-ratio:16/9}.wh h1{font-size:20px}
+  .wgal>.main{aspect-ratio:16/9}.wmain h1{font-size:20px}
   body:has(.wantbar) .tabbar{display:none}body:has(.wantbar) .wside .wkeys{display:none}
   .wantbar{display:flex}.wantbar .btn{flex:1 1 auto;min-width:0;height:auto;min-height:46px;padding:4px 12px;white-space:normal;line-height:1.2;text-align:center;font-size:14px}
   .cstyles{grid-template-columns:repeat(2,minmax(0,1fr))}.ctwo:not([hidden]){grid-template-columns:minmax(0,1fr);gap:18px}

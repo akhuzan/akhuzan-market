@@ -56,13 +56,13 @@
   /* ---------- 收藏：记在账号上 ---------- */
   const marks = () => (A.REC && A.REC.wants) || [];
   function heart(w, big) {
-    const b = el('button', { type: 'button', class: 'fav' + (big ? ' iconbtn' : ''), 'aria-label': S.fav, html: ICON.heart, onclick: async e => {
+    const b = el('button', { type: 'button', class: big ? 'wact' : 'fav', id: big ? 'w-fav' : null, 'aria-label': big ? null : S.fav, html: big ? null : ICON.heart, onclick: async e => {
       e.preventDefault(); e.stopPropagation();
       if (!A.session.token) return A.openLogin(() => location.reload());
       const on = !marks().includes(w.id);
       try { const r = await A.api(on ? 'PUT' : 'DELETE', '/me/want/' + encodeURIComponent(w.id)); if (A.REC) A.REC.wants = r.wants; paint(); toast(on ? S.favOn : S.favOff); } catch (x) { toast(S.netErr); }
     } });
-    const paint = () => { const on = marks().includes(w.id); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); };
+    const paint = () => { const on = marks().includes(w.id); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); if (big) b.replaceChildren(icon('heart', 16), on ? S.favOn : S.fav); };
     paint(); return b;
   }
 
@@ -105,20 +105,20 @@
     }
     const q = el('input', { class: 'inp', id: 'w-q', type: 'search', placeholder: T.search, 'aria-label': T.search, value: st.q, enterkeyhint: 'search' });
     let timer; q.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => { st.q = q.value.trim(); draw(); }, 200); });
-    const head = el('div', { class: 'wtop' }, el('div', { class: 'lhead' }, el('h1', {}, T.t), cnt), el('div', { class: 'wsearch' }, icon('search', 17), q));
-    /* 一行：推荐、最新，后面是筛选；其余条件都收在筛选里 */
+    const head = el('div', { class: 'lhead wtop' }, el('h1', {}, T.t), cnt), find = el('div', { class: 'wsearch' }, icon('search', 18), q);
+    /* 一行：搜索、推荐与最新、筛选；手机上搜索独占一行。其余条件都收在筛选里 */
     const places = [...new Set(all.filter(w => w.country).map(w => w.country))].sort((a, b) => A.gd.placeWord(a).localeCompare(A.gd.placeWord(b)));
     const pick = (id, k, any, l) => el('select', { class: 'sel sm', id, 'aria-label': any, onchange: e => { st[k] = e.target.value; draw(); } }, el('option', { value: '' }, any), l.map(([x, t]) => el('option', { value: x, selected: x === st[k] }, t)));
     const panel = el('div', { class: 'wfilter', id: 'w-filter', hidden: true }, el('input', { class: 'inp sm', id: 'w-min', type: 'number', min: 0, inputmode: 'decimal', placeholder: T.least, 'aria-label': T.least, value: st.min, onchange: e => { st.min = e.target.value; draw(); } }),
       pick('w-to', 'to', T.anyPlace, places.map(x => [x, A.gd.placeWord(x)])), pick('w-kind', 'kind', T.anyKind, [['goods', T.goods], ['digital', T.digital]]),
       reach ? el('label', { class: 'switch sm' }, el('input', { type: 'checkbox', role: 'switch', id: 'w-reach', checked: st.reach, onchange: e => { st.reach = e.target.checked; store.set('wantReach', st.reach); draw(); } }), el('span', { class: 'knob', 'aria-hidden': 'true' }), T.reach) : null);
-    const fbtn = el('button', { type: 'button', class: 'fbtn', id: 'w-fbtn', 'aria-expanded': 'false', 'aria-controls': 'w-filter', onclick: () => { panel.hidden = !panel.hidden; fbtn.setAttribute('aria-expanded', !panel.hidden); fbtn.classList.toggle('on', !panel.hidden); } }, icon('filter'), el('span', {}, S.filter)), bar = el('div', { class: 'wone' }, fbtn);
+    const fbtn = el('button', { type: 'button', class: 'fbtn', id: 'w-fbtn', 'aria-expanded': 'false', 'aria-controls': 'w-filter', onclick: () => { panel.hidden = !panel.hidden; fbtn.setAttribute('aria-expanded', !panel.hidden); fbtn.classList.toggle('on', !panel.hidden); } }, icon('filter'), el('span', {}, S.filter)), bar = el('div', { class: 'wone' }, find, fbtn);
     function draw() {
       const p = new URLSearchParams(); for (const k of ['q', 'to', 'min', 'kind']) if (st[k]) p.set(k, st[k]); if (st.sort !== 'rec') p.set('sort', st.sort);
       history.replaceState(null, '', location.pathname + (String(p) ? '?' + p : ''));
       const words = st.q.toLowerCase().split(/\s+/).filter(Boolean), at = w => Date.parse(w.at), like = w => -Math.min(w.bids, 10) * 0.4 - (Date.now() - at(w)) / DAY * 0.5;
       const l = all.filter(w => words.every(x => (w.title + ' ' + w.note).toLowerCase().includes(x)) && (!st.to || w.country === st.to) && (!st.kind || (st.kind === 'digital') === w.digital) && (!st.min || !w.budget || +w.budget >= +st.min) && (!st.reach || fits(reach, w))).sort((a, b) => (st.sort === 'latest' ? 0 : like(b) - like(a)) || at(b) - at(a));
-      const seg = segOf([['rec', T.rec], ['latest', T.latest]], st.sort, k => { st.sort = k; draw(); }), was = $('.seg', bar); if (was) was.replaceWith(seg); else bar.prepend(seg);
+      const seg = segOf([['rec', T.rec], ['latest', T.latest]], st.sort, k => { st.sort = k; draw(); }), was = $('.seg', bar); if (was) was.replaceWith(seg); else fbtn.before(seg);
       fbtn.classList.toggle('act', !!(st.to || st.min || st.kind || st.reach)); cnt.textContent = T.count(l.length); host.replaceChildren(...l.map(w => card(w)));
       if (!l.length) host.append(emptyState(all.length ? T.noMatch : T.none, null, all.length && st.reach ? el('button', { type: 'button', class: 'btn', onclick: () => { $('#w-reach').click(); } }, T.all) : null));
     }
@@ -204,11 +204,11 @@
         gate ? el('div', { class: 'wgate' }, el('p', {}, gate[0]), el('a', { class: 'btn primary sm', href: gate[1] }, gate[2])) : el('div', { class: 'wkeys' }, keys()), el('p', { class: 'hint' }, T.bidNote)]);
     box.replaceChildren(el('a', { class: 'acctup wback', href: 'seller.html' }, icon('left', 16), T.t), el('div', { class: 'wdet' },
       el('div', { class: 'wgal' }, w.images.length ? A.gallery(w.images) : el('div', { class: 'main' }, thing(w))),
-      el('div', { class: 'wmain' }, el('div', { class: 'wh' }, el('h1', { dir: 'auto' }, w.title), heart(w, true)), tr ? tr.below(w.title + (w.note ? '\n' + w.note : '')) : null, el('div', { class: 'wprice' }, priceEl(w), w.budget ? el('small', { class: 'faint' }, w.digital ? '' : T.incl) : null), el('p', { class: 'wplace' }, icon(w.digital ? 'dl' : 'pin', 16), place(w)),
+      el('div', { class: 'wmain' }, el('h1', { dir: 'auto' }, w.title), tr ? tr.below(w.title + (w.note ? '\n' + w.note : '')) : null, el('div', { class: 'wprice' }, priceEl(w), w.budget ? el('small', { class: 'faint' }, w.digital ? '' : T.incl) : null), el('p', { class: 'wplace' }, icon(w.digital ? 'dl' : 'pin', 16), place(w)),
+        el('div', { class: 'wacts' }, mine ? null : heart(w, true), el('button', { type: 'button', class: 'wact', onclick: async () => { if (await A.copyText(location.href)) toast(S.linkCopied); } }, icon('link', 16), S.share), mine ? null : el('button', { type: 'button', class: 'wact', onclick: () => A.openReport('want', w.id) }, icon('flag', 16), S.report)),
         el('div', { class: 'box' }, row(T.k.qty, T.qty(w.qty)), row(T.k.within, w.within ? T.withinV(w.within) : null), w.digital ? row(T.k.kind, T.digitalV) : row(T.k.cond, T.cond[w.condition]), row(T.k.match, w.similar ? T.similar : T.exact), row(T.k.proofs, w.proofs.map(p => S.src.proof[p]).join(S.comma)), row(T.k.buyer, w.dealt ? T.dealt : T.fresh)),
         w.note ? [el('h2', {}, T.k.note), el('p', { class: 'wnote', dir: 'auto' }, w.note)] : null,
-        w.links.length ? [el('h2', {}, T.k.links), el('div', { class: 'wlinks' }, w.links.map(l => el('a', { class: 'srclink', href: l.url, target: '_blank', rel: 'noopener noreferrer nofollow' }, icon('link', 15), `${A.platName(l.platform)}${S.sep}${A.hostOf(l.url)}`, icon('ext', 13))))] : null,
-        el('div', { class: 'wfoot' }, A.shareBtn('iconbtn'), mine ? null : el('button', { type: 'button', class: 'linkbtn', onclick: () => A.openReport('want', w.id) }, S.report))), side),
+        w.links.length ? [el('h2', {}, T.k.links), el('div', { class: 'wlinks' }, w.links.map(l => el('a', { class: 'srclink', href: l.url, target: '_blank', rel: 'noopener noreferrer nofollow' }, icon('link', 15), `${A.platName(l.platform)}${S.sep}${A.hostOf(l.url)}`, icon('ext', 13))))] : null), side),
       live && !mine && !gate ? el('div', { class: 'buybar wantbar', id: 'wbar' }, keys().reverse()) : '');
   }
 
