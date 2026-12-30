@@ -10,7 +10,7 @@
     ask: 'Shops name a price', incl: 'with freight', qty: n => n === 1 ? '1 piece' : `${n} pieces`, within: n => `within ${n} days`, bids: n => n ? (n === 1 ? '1 price so far' : `${n} prices so far`) : 'No prices yet', left: n => n === 1 ? '1 day left' : `${n} days left`, today: 'ends today',
     cond: { any: 'New or used', new: 'New only', used: 'Used is fine' }, condShort: { new: 'new', used: 'used' }, exact: 'This one only', similar: 'Something similar is fine', dealt: 'Has bought here before', fresh: 'No purchases here yet',
     k: { qty: 'Quantity', within: 'Arrive by', cond: 'Condition', match: 'Model', proofs: 'Proofs asked for', buyer: 'Buyer', note: 'Details', links: 'Reference links', kind: 'Delivery' }, withinV: n => `within ${n} days of payment`, digitalV: 'As files or text',
-    bid: 'Name a price', bidAgain: 'Change price', sendItem: 'Send my item', askQ: 'Ask', bidNote: 'Only the buyer sees your price.', full: 'This request has all the prices it can take.', gone: 'This request is not public', own: 'This is your own request', manage: 'Manage',
+    bid: 'Name a price', bidAgain: 'Change price', sendItem: 'Send my item', askQ: 'Ask', bidNote: 'Only the buyer sees your price.', full: 'This request has all the prices it can take.', gone: 'This request is not public', own: 'This is your own request', manage: 'Manage', goBid: 'Name a price as a seller', goBidP: 'Only this buyer sees the price.', others: 'All requests',
     needKey: 'Link your shop’s Eravon address to name a price.', needTerms: 'Set your return policy to name a price.', link: 'Link address', setTerms: 'Set return policy',
     price: 'Goods', freight: 'Freight', days: 'Days to arrive', valid: 'Price stands for', day: 'days', bidWords: 'Notes', bidPh: 'Condition, what comes with it', pics: 'Photos', opt: 'Optional', send: 'Send to buyer', sent: 'Sent to the buyer', over: b => `Above the budget of ${b} USDC`,
     ePrice: 'Enter a price with at most two decimals.', eFreight: 'Enter the freight; 0 if it is free.', eDays: 'Enter 1 to 365 days.', eValid: 'Enter 1 to 30 days.', eTimes: 'You have changed this price ten times.', noItems: 'No item of yours ships there', pickItem: 'Choose an item', askPh: 'What size do you need?', askHint: 'One message until the buyer answers.', wait: 'You can write again once the buyer answers.',
@@ -29,7 +29,7 @@
     ask: '请卖家报价', incl: '含运费', qty: n => `${n} 件`, within: n => `${n} 天内`, bids: n => n ? `${n} 家已报价` : '还没有报价', left: n => `剩 ${n} 天`, today: '今天截止',
     cond: { any: '全新、二手都行', new: '只要全新', used: '二手也行' }, condShort: { new: '全新', used: '二手' }, exact: '只要这一款', similar: '类似的也行', dealt: '在本站成交过', fresh: '还没有成交记录',
     k: { qty: '件数', within: '最晚收到', cond: '新旧', match: '款式', proofs: '要的凭证', buyer: '买家', note: '要求', links: '参考链接', kind: '交付方式' }, withinV: n => `付款后 ${n} 天内`, digitalV: '文件或文字',
-    bid: '报价', bidAgain: '改报价', sendItem: '发我的商品', askQ: '问一句', bidNote: '你的报价只有买家看得到。', full: '这条求购的报价已满。', gone: '这条求购目前没有公开', own: '这是你的求购', manage: '管理',
+    bid: '报价', bidAgain: '改报价', sendItem: '发我的商品', askQ: '问一句', bidNote: '你的报价只有买家看得到。', full: '这条求购的报价已满。', gone: '这条求购目前没有公开', own: '这是你的求购', manage: '管理', goBid: '去卖家区报价', goBidP: '报价只有这位买家看得到。', others: '全部求购',
     needKey: '绑定店铺的 Eravon 地址后才能报价。', needTerms: '设置退货条例后才能报价。', link: '绑定地址', setTerms: '设置退货条例',
     price: '商品价格', freight: '运费', days: '几天送到', valid: '报价有效', day: '天', bidWords: '说明', bidPh: '成色、附带的东西', pics: '图片', opt: '选填', send: '发给买家', sent: '已发给买家', over: b => `高于预算 ${b} USDC`,
     ePrice: '请填写价格，最多两位小数。', eFreight: '请填写运费，包邮填 0。', eDays: '请填写 1 到 365 天。', eValid: '请填写 1 到 30 天。', eTimes: '这份报价已改过十次，不能再改。', noItems: '没有能寄到那里的在售商品', pickItem: '选择商品', askPh: '要多大的尺寸？', askHint: '买家回复前只能发一条。', wait: '买家回复后才能继续发。',
@@ -68,10 +68,12 @@
     paint(); return b;
   }
 
+  /* 两区各有一页：买家区的看得到、发得出，报价在卖家区 */
+  const BUYER = ZONE === 'buyer', pageOf = w => (BUYER ? 'wants.html?id=' : 'want.html?id=') + w.id, HOME = BUYER ? 'wants.html' : 'seller.html';
   function card(w, tag) {
-    return el('a', { class: 'card rise want', href: 'want.html?id=' + w.id, 'data-want': w.id },
+    return el('a', { class: 'card rise want', href: pageOf(w), 'data-want': w.id },
       el('div', { class: 'ph' }, thing(w), tag ? el('span', { class: 'wtag' }, tag) : null),
-      el('div', { class: 'body' }, el('h3', { dir: 'auto' }, w.title), el('div', { class: 'pr' }, priceEl(w), heart(w)),
+      el('div', { class: 'body' }, el('h3', { dir: 'auto' }, w.title), el('div', { class: 'pr' }, priceEl(w), BUYER ? null : heart(w)),
         el('div', { class: 'terms' }, facts(w)), el('div', { class: 'who' }, `${T.bids(w.bids)}${S.sep}${leftOf(w)}`)));
   }
 
@@ -85,7 +87,7 @@
   }
   const fits = (set, w) => w.digital || set.has('*') || set.has(w.country) || [...set].some(p => p.split('-')[0] === w.country);
 
-  /* ---------- 求购页：卖家浏览 ---------- */
+  /* ---------- 求购页：两区同一页；买家区多「发布求购」与「我的求购」，不按寄送范围筛 ---------- */
   async function pageBoard() {
     const box = $('#wants'), old = (qs.get('k') || '').toLowerCase();
     /* 「商品」页的旧地址都带着卖家地址 */
@@ -93,9 +95,9 @@
     const host = el('div', { class: 'feed' }); box.replaceChildren(host); A.skeleton(host);
     let all = [], mine = null;
     try { await A.loadCatalog(); await A.me(); all = (await A.api('GET', '/wants')).wants; } catch (e) { return box.replaceChildren(emptyState(S.netErr, null, el('button', { type: 'button', class: 'btn', onclick: () => location.reload() }, S.retry))); }
-    const acct = A.session.account, reach = reachOf();
+    const acct = A.session.account, reach = BUYER ? null : reachOf();
     /* v：从「我的」进来的两份清单，我的报价与收藏；平时是全部 */
-    const v = ['mine', 'saved'].includes(qs.get('v')) ? qs.get('v') : '', st = { q: qs.get('q') || '', to: qs.get('to') || '', min: qs.get('min') || '', kind: qs.get('kind') || '', sort: qs.get('sort') === 'latest' ? 'latest' : 'rec', reach: !!reach && store.get('wantReach', true) };
+    const v = !BUYER && ['mine', 'saved'].includes(qs.get('v')) ? qs.get('v') : '', st = { q: qs.get('q') || '', to: qs.get('to') || '', min: qs.get('min') || '', kind: qs.get('kind') || '', sort: qs.get('sort') === 'latest' ? 'latest' : 'rec', reach: !!reach && store.get('wantReach', true) };
     if (v && !acct) return box.replaceChildren(emptyState(S.needLoginSeller, null, el('button', { type: 'button', class: 'btn primary', onclick: () => A.openLogin(() => location.reload()) }, S.login)));
     if (v === 'mine') try { mine = (await A.api('GET', '/me/bids')).bids; } catch (e) { return box.replaceChildren(emptyState(S.netErr)); }
     if (acct) await A.syncRecords();
@@ -107,7 +109,7 @@
     }
     const q = el('input', { class: 'inp', id: 'w-q', type: 'search', placeholder: T.search, 'aria-label': T.search, value: st.q, enterkeyhint: 'search' });
     let timer; q.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => { st.q = q.value.trim(); draw(); }, 200); });
-    const head = el('div', { class: 'lhead wtop' }, el('h1', {}, T.t), cnt), find = el('div', { class: 'wsearch' }, icon('search', 18), q);
+    const head = el('div', { class: 'lhead wtop' }, el('h1', {}, T.t), cnt, BUYER ? el('div', { class: 'wown' }, el('a', { class: 'btn', id: 'w-mine', href: 'my-wants.html' }, T.mineT), el('a', { class: 'btn primary', id: 'w-post', href: 'want-new.html' }, icon('plus', 15), T.post)) : null), find = el('div', { class: 'wsearch' }, icon('search', 18), q);
     /* 一行：搜索、推荐与最新、筛选；手机上搜索独占一行。其余条件都收在筛选里 */
     const pick = (id, k, any, l) => el('select', { class: 'sel sm', id, 'aria-label': any, onchange: e => { st[k] = e.target.value; draw(); } }, el('option', { value: '' }, any), l.map(([x, t]) => el('option', { value: x, selected: x === st[k] }, t)));
     const panel = el('div', { class: 'wfilter', id: 'w-filter', hidden: true }, el('input', { class: 'inp sm', id: 'w-min', type: 'number', min: 0, inputmode: 'decimal', placeholder: T.least, 'aria-label': T.least, value: st.min, onchange: e => { st.min = e.target.value; draw(); } }),
@@ -185,8 +187,8 @@
 
   /* ---------- 求购详情 ---------- */
   async function pageWant() {
-    const box = $('#want'), id = qs.get('id') || '';
-    let d; try { await A.loadCatalog(); await A.me(); d = await A.api('GET', '/wants/' + encodeURIComponent(id)); if (A.session.account) await A.syncRecords(); } catch (e) { return box.replaceChildren(emptyState(e.code === 'E_NOT_FOUND' ? T.gone : S.netErr, null, el('a', { class: 'btn', href: 'seller.html' }, T.t))); }
+    const box = $('#want') || $('#wants'), id = qs.get('id') || '';
+    let d; try { await A.loadCatalog(); await A.me(); d = await A.api('GET', '/wants/' + encodeURIComponent(id)); if (A.session.account) await A.syncRecords(); } catch (e) { return box.replaceChildren(emptyState(e.code === 'E_NOT_FOUND' ? T.gone : S.netErr, null, el('a', { class: 'btn', href: HOME }, T.t))); }
     const w = d.want, acct = A.session.account, tr = A.tr.session('w' + w.id, () => w.lang);
     document.title = `${T.t} · ${w.title}`;
     const chat = r => { location.href = 'seller-messages.html#c=' + r.conversation; };
@@ -199,18 +201,18 @@
     const keys = () => [el('button', { type: 'button', class: 'btn primary', 'data-act': 'bid', onclick: act(() => bidSheet(w, d.bid, chat)) }, has ? T.bidAgain : T.bid), el('button', { type: 'button', class: 'btn', 'data-act': 'item', onclick: act(() => itemSheet(w, chat)) }, T.sendItem),
       d.conversation ? el('a', { class: 'btn', href: 'seller-messages.html#c=' + d.conversation }, T.openChat) : el('button', { type: 'button', class: 'btn', 'data-act': 'ask', onclick: act(() => askSheet(w, chat)) }, T.askQ)];
     const undo = el('button', { type: 'button', class: 'linkbtn', id: 'unbid', onclick: async () => { try { await A.api('DELETE', `/wants/${w.id}/bid`); toast(T.withdrawn); location.reload(); } catch (e) { toast(S.netErr); } } }, T.withdraw);
-    const side = el('aside', { class: 'pcard wside' }, el('h2', {}, T.bid), el('p', { class: 'hint' }, `${T.bids(w.bids)}${live ? S.sep + leftOf(w) : ''}`),
-      mine ? [el('p', {}, T.own), el('a', { class: 'btn primary', href: 'my-wants.html#w=' + w.id }, T.manage)] : !live ? el('p', { class: 'tag warm' }, T.st[w.state]) : [
+    const side = el('aside', { class: 'pcard wside' }, el('h2', {}, BUYER ? T.t : T.bid), el('p', { class: 'hint' }, `${T.bids(w.bids)}${live ? S.sep + leftOf(w) : ''}`),
+      mine ? [el('p', {}, T.own), el('a', { class: 'btn primary', href: 'my-wants.html#w=' + w.id }, T.manage)] : BUYER ? [live ? null : el('p', { class: 'tag warm' }, T.st[w.state]), el('div', { class: 'wkeys' }, el('a', { class: 'btn primary', href: 'want-new.html' }, icon('plus', 15), T.post), live ? el('a', { class: 'btn', id: 'w-tobid', href: 'want.html?id=' + w.id }, T.goBid) : null), live ? el('p', { class: 'hint' }, T.goBidP) : null] : !live ? el('p', { class: 'tag warm' }, T.st[w.state]) : [
         d.bid ? el('div', { class: 'mybid' }, el('b', {}, `${num(d.bid.price)} USDC`), el('small', {}, d.bid.expired ? T.gonePrice : T.until(A.fmtDate(d.bid.until))), undo) : null,
         gate ? el('div', { class: 'wgate' }, el('p', {}, gate[0]), el('a', { class: 'btn primary sm', href: gate[1] }, gate[2])) : el('div', { class: 'wkeys' }, keys()), el('p', { class: 'hint' }, T.bidNote)]);
-    box.replaceChildren(el('a', { class: 'acctup wback', href: 'seller.html' }, icon('left', 16), T.t), el('div', { class: 'wdet' },
+    box.replaceChildren(el('a', { class: 'acctup wback', href: HOME }, icon('left', 16), T.t), el('div', { class: 'wdet' },
       el('div', { class: 'wgal' }, w.images.length ? A.gallery(w.images) : el('div', { class: 'main' }, thing(w))),
       el('div', { class: 'wmain' }, el('h1', { dir: 'auto' }, w.title), tr ? tr.below(w.title + (w.note ? '\n' + w.note : '')) : null, el('div', { class: 'wprice' }, priceEl(w), w.budget ? el('small', { class: 'faint' }, w.digital ? '' : T.incl) : null), el('p', { class: 'wplace' }, icon(w.digital ? 'dl' : 'pin', 16), place(w)),
-        el('div', { class: 'wkit' }, mine ? null : heart(w, true), el('button', { type: 'button', class: 'wact', onclick: async () => { if (await A.copyText(location.href)) toast(S.linkCopied); } }, icon('link', 16), S.share), mine ? null : el('button', { type: 'button', class: 'wact', onclick: () => A.openReport('want', w.id) }, icon('flag', 16), S.report)),
+        el('div', { class: 'wkit' }, mine || BUYER ? null : heart(w, true), el('button', { type: 'button', class: 'wact', onclick: async () => { if (await A.copyText(location.href)) toast(S.linkCopied); } }, icon('link', 16), S.share), mine ? null : el('button', { type: 'button', class: 'wact', onclick: () => A.openReport('want', w.id) }, icon('flag', 16), S.report)),
         el('div', { class: 'box' }, row(T.k.qty, T.qty(w.qty)), row(T.k.within, w.within ? T.withinV(w.within) : null), w.digital ? row(T.k.kind, T.digitalV) : row(T.k.cond, T.cond[w.condition]), row(T.k.match, w.similar ? T.similar : T.exact), row(T.k.proofs, w.proofs.map(p => S.src.proof[p]).join(S.comma)), row(T.k.buyer, w.dealt ? T.dealt : T.fresh)),
         w.note ? [el('h2', {}, T.k.note), el('p', { class: 'wnote', dir: 'auto' }, w.note)] : null,
         w.links.length ? [el('h2', {}, T.k.links), el('div', { class: 'wlinks' }, w.links.map(l => el('a', { class: 'srclink', href: l.url, target: '_blank', rel: 'noopener noreferrer nofollow' }, icon('link', 15), `${A.platName(l.platform)}${S.sep}${A.hostOf(l.url)}`, icon('ext', 13))))] : null), side),
-      live && !mine && !gate ? el('div', { class: 'buybar wantbar', id: 'wbar' }, keys().reverse()) : '');
+      live && !mine && !gate && !BUYER ? el('div', { class: 'buybar wantbar', id: 'wbar' }, keys().reverse()) : '');
   }
 
   /* ---------- 我的求购：买家 ---------- */
@@ -238,12 +240,12 @@
     }
     function draw() {
       const w = at(); document.title = w ? w.title : T.mineT;
-      if (!w) return box.replaceChildren(...head(S.acctMenu, 'me.html', T.mineT, newBtn()), l.length ? el('div', { class: 'wlist' }, l.map(rowOf)) : emptyState(T.noneMine, T.postP, newBtn()));
+      if (!w) return box.replaceChildren(...head(S.acctMenu, 'me.html', T.mineT, el('div', { class: 'wown' }, el('a', { class: 'btn sm', id: 'w-all', href: 'wants.html' }, T.others), newBtn())), l.length ? el('div', { class: 'wlist' }, l.map(rowOf)) : emptyState(T.noneMine, T.postP, newBtn()));
       const os = w.offers.slice().sort(by === 'price' ? (a, b) => a.price - b.price : (a, b) => (a.days || 999) - (b.days || 999)).sort((a, b) => b.picked - a.picked || a.expired - b.expired), btn = (t, f, cls = '') => el('button', { type: 'button', class: 'btn sm ' + cls, onclick: f }, t), up = w.state === 'live' || w.state === 'pending' || w.state === 'rejected';
       box.replaceChildren(el('a', { class: 'acctup wback', href: 'my-wants.html', onclick: e => { e.preventDefault(); history.pushState(null, '', location.pathname); draw(); } }, icon('left', 16), T.mineT),
         el('div', { class: 'wrow big' }, el('span', { class: 'wph' }, thing(w)), el('div', { class: 'm' }, el('b', { dir: 'auto' }, w.title), el('small', {}, `${w.budget ? `${T.budget} ${num(w.budget)} USDC` : T.ask}${S.sep}${place(w)}`), el('small', {}, line(w))), el('span', { class: 'tag ' + (w.state === 'live' ? 'ok' : w.state === 'rejected' ? 'warm' : '') }, T.st[w.state])),
         w.state === 'rejected' ? el('p', { class: 'hint warn' }, `${T.why}${EN ? ': ' : '：'}${why(w)}`) : null,
-        el('div', { class: 'acts wacts2' }, up ? [el('a', { class: 'btn sm', href: 'want-new.html?edit=' + w.id }, T.editB), w.state === 'live' ? btn(T.found, () => act(w, 'found', T.marked)) : null, btn(T.take, () => act(w, 'withdraw', T.taken))] : [btn(T.reopen, () => act(w, 'reopen', T.reopened), 'primary'), w.state === 'found' && w.offers.some(o => o.picked && !o.order) ? btn(T.take, () => act(w, 'withdraw', T.taken)) : null], w.state === 'live' ? el('a', { class: 'btn sm', href: 'want.html?id=' + w.id }, T.view) : null),
+        el('div', { class: 'acts wacts2' }, up ? [el('a', { class: 'btn sm', href: 'want-new.html?edit=' + w.id }, T.editB), w.state === 'live' ? btn(T.found, () => act(w, 'found', T.marked)) : null, btn(T.take, () => act(w, 'withdraw', T.taken))] : [btn(T.reopen, () => act(w, 'reopen', T.reopened), 'primary'), w.state === 'found' && w.offers.some(o => o.picked && !o.order) ? btn(T.take, () => act(w, 'withdraw', T.taken)) : null], w.state === 'live' ? el('a', { class: 'btn sm', href: pageOf(w) }, T.view) : null),
         w.state === 'pending' || w.state === 'rejected' ? '' : el('section', { class: 'sec' }, el('div', { class: 'sechead' }, el('h2', {}, os.length ? T.offers(os.length) : T.noOffers), os.length > 1 ? segOf([['price', T.byPrice], ['days', T.byDays]], by, k => { by = k; draw(); }) : null),
           os.length ? el('div', { class: 'woffers' }, os.map(o => offer(w, o))) : w.state === 'live' && !w.digital ? el('a', { class: 'btn sm', href: 'agents.html?to=' + w.country }, T.toAgent) : null));
     }
@@ -336,6 +338,6 @@
   const noHit = q => el('div', { class: 'wnohit' }, el('p', {}, T.noHit), el('a', { class: 'btn primary', id: 'want-it', href: 'want-new.html?q=' + encodeURIComponent(q) }, T.wantIt(q)));
 
   A.wants = { spot, T, card, bidCard, bidFoot, headLine, entry, noHit, bidSheet, catSel, stateOf };
-  A.pages = Object.assign(A.pages || {}, { seller: pageBoard, want: pageWant, mywants: pageMine, wantnew: pageNew });
+  A.pages = Object.assign(A.pages || {}, { seller: pageBoard, wants: () => qs.get('id') ? pageWant() : pageBoard(), want: pageWant, mywants: pageMine, wantnew: pageNew });
   const told = store.get('wantsaid', ''); if (told && PAGE === 'mywants') { store.set('wantsaid', ''); toast(told); }
 })();

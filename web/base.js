@@ -1841,7 +1841,7 @@
     const tb = $('.tabbar');
     if (tb) {
       const cur = ZONE === 'seller' ? { seller: 'wants', want: 'wants', sitems: 'shop', sell: 'shop', sagent: 'agent', sorders: 'orders', parcels: 'orders', messages: 'messages', sshop: 'shop' }[PAGE]
-        : { feed: 'feed', agents: 'agents', agent: 'agents', request: 'agents', category: 'category', list: 'category', item: 'category', shop: 'category', messages: 'messages', orders: 'me', parcels: 'me', me: 'me', mywants: 'me', wantnew: 'me', connectai: 'me' }[PAGE];
+        : { feed: 'feed', agents: 'agents', agent: 'agents', request: 'agents', category: 'category', list: 'category', item: 'category', shop: 'category', messages: 'messages', orders: 'me', parcels: 'me', me: 'me', wants: 'me', mywants: 'me', wantnew: 'me', connectai: 'me' }[PAGE];
       const tab = (href, k, ic, label, badge) => el('a', { href, class: cur === k ? 'on' : '' }, el('span', { class: 'ti' }, icon(ic), badge ? el('i', { class: 'unread', hidden: true }) : null), el('span', {}, label));
       if (ZONE === 'seller') tb.replaceChildren(tab('seller.html', 'wants', 'want', S.zWants), tab('seller-agent.html', 'agent', 'link', S.ag.nav), tab('seller-orders.html', 'orders', 'orders', B.tOrders), tab('seller-messages.html', 'messages', 'chat', B.tMsgs, true), tab('seller-shop.html', 'shop', 'me', B.tMe));
       else tb.replaceChildren(tab('index.html', 'feed', 'home', B.tFeed), tab('agents.html', 'agents', 'link', S.ag.nav), tab('category.html', 'category', 'grid', S.zItems), tab('messages.html', 'messages', 'chat', B.tMsgs, true), tab('me.html', 'me', 'me', B.tMe));

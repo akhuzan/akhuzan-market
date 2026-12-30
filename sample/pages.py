@@ -202,7 +202,7 @@ L = {
 # 本站的语言，与各自的叫法。后几种在页面上的文字在 sample/lang_pages.py 与 lang_more.py，脚本里的文字在 web/lang/
 LANGS = [('zh', '中文'), ('en', 'English'), ('es', 'Español'), ('ar', 'العربية'), ('fr', 'Français'), ('id', 'Bahasa Indonesia')]
 # 这几页与卖家区另载 <语言>-more.js；别的页用不着它
-MORE_WORDS = {'mywants', 'wantnew', 'connectai', 'rulings', 'data', 'fees', 'promote', 'legal'}
+MORE_WORDS = {'wants', 'mywants', 'wantnew', 'connectai', 'rulings', 'data', 'fees', 'promote', 'legal'}
 
 
 def build(lang):
@@ -235,7 +235,7 @@ def build(lang):
         return f'''<header class="top"><div class="wrap">
 <a class="brand" href="index.html"><b>{t["brand"]}</b><small>{t["sub"]}</small></a>
 <form class="search" role="search" action="list.html" autocomplete="off">{IC["search"]}<input name="q" type="search" placeholder="{t["search"]}" aria-label="{t["searchL"]}" enterkeyhint="search"><button class="sbtn" type="submit">{t["searchB"]}</button><div class="suggest" role="listbox" hidden></div></form>
-<nav class="nav">{a("agents.html", t["agents"], "agents")}{a("category.html", t["goods"], "category")}{a("start.html", t["start"], "start")}<a href="messages.html" class="only{' on' if on == 'messages' else ''}" aria-label="{t["msgs"]}" title="{t["msgs"]}"><span class="ti">{IC["chat"]}<i class="unread dot" hidden></i></span></a><div class="acctwrap"><a href="me.html" class="acct{' on' if on in ('me', 'orders') else ''}" aria-haspopup="true">{IC["me"]}<span>{t["acct"]}</span></a><div class="acctmenu"></div></div><button type="button" class="placesw" aria-haspopup="dialog"></button>{lang_sw}{sw}</nav>
+<nav class="nav">{a("agents.html", t["agents"], "agents")}{a("wants.html", t["sWants"], "wants")}{a("category.html", t["goods"], "category")}{a("start.html", t["start"], "start")}<a href="messages.html" class="only{' on' if on == 'messages' else ''}" aria-label="{t["msgs"]}" title="{t["msgs"]}"><span class="ti">{IC["chat"]}<i class="unread dot" hidden></i></span></a><div class="acctwrap"><a href="me.html" class="acct{' on' if on in ('me', 'orders') else ''}" aria-haspopup="true">{IC["me"]}<span>{t["acct"]}</span></a><div class="acctmenu"></div></div><button type="button" class="placesw" aria-haspopup="dialog"></button>{lang_sw}{sw}</nav>
 </div></header>'''
 
     def fcol(h, links):
@@ -309,6 +309,7 @@ def build(lang):
     page('seller.html', 'seller', t['sWants'] + ' · ' + B, 'seller', '<div id="wants"></div>', 'seller')
     page('want.html', 'want', t['t_want'] + ' · ' + B, 'seller', '<div id="want"></div>', 'seller')
     page('seller-items.html', 'sitems', t['t_sitems'] + ' · ' + B, 'shop', '<div id="seller"></div>', 'seller')
+    page('wants.html', 'wants', t['sWants'] + ' · ' + B, 'wants', '<div id="wants"></div>')
     page('my-wants.html', 'mywants', t['t_mywants'] + ' · ' + B, 'me', '<div id="mywants"></div>')
     page('want-new.html', 'wantnew', t['t_wantnew'] + ' · ' + B, 'me', '<div id="wantnew"></div>')
     page('seller-orders.html', 'sorders', t['t_sorders'] + ' · ' + B, 'orders', '<div id="seller"></div>', 'seller')

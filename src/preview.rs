@@ -306,7 +306,7 @@ pub async fn card(public_dir: &Path, rel: &str, query: &str) -> Option<Card> {
 /// The card of a want's page (spec §5.15), of one that is up.
 pub async fn want_card(app: &std::sync::Arc<crate::app::App>, rel: &str, query: &str) -> Option<Card> {
     let (lang, page) = split(rel);
-    if page != "want.html" {
+    if page != "want.html" && page != "wants.html" {
         return None;
     }
     let id = param(query, "id")?;
