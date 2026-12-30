@@ -16,7 +16,7 @@ use crate::pledge::{self, Declared};
 /// Characters of an item's name.
 pub const NAME_MAX: usize = 60;
 pub const PICTURES_MAX: usize = 9;
-const EVERY: &str = "*";
+pub const EVERY: &str = "*";
 pub const DAY: u64 = 86_400;
 const REFS: &str = "```eravon.goods-refs/1";
 const BLOCK: &str = "```akhuzan.market/1";
@@ -95,7 +95,7 @@ pub struct Digital {
     pub licence: String,
 }
 
-#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Sending {
     pub to: Vec<String>,

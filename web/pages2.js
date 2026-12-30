@@ -274,7 +274,7 @@
             : opened && o.status === 'delivered' && !(more && more.o.return && !['ended', 'late'].includes(more.o.return.phase)) ? el('button', { type: 'button', class: 'btn sm', 'data-talk': o.order, onclick: () => openTalk(o, now, more && more.o.conversation, it) }, S.fd.talk) : null,
           canReview ? el('button', { type: 'button', class: 'btn sm', onclick: () => openReview(o, redraw.reload) }, S.writeReview) : null,
           bought && bought.o.kind === 'goods' && !bought.o.parcel && bought.o.steps.some(s => s.step === 'stored') && o.status !== 'closed' ? el('a', { class: 'btn sm primary', href: 'parcels.html' }, A.bu.T.goPack) : null,
-          next && !A.locked() && nextDep === false ? el('button', { type: 'button', class: 'btn sm', disabled: true }, S.depNoPay) : next && !A.locked() ? Object.assign(el('a', { class: 'btn sm primary', href: isIOS ? null : A.payHref(next.payLink, o.item, 1, A.needsAddr(it, o.quote)), onclick: e => { if (CAT.sample) { e.preventDefault(); toast(S.samplePay); } else if (isIOS) { e.preventDefault(); A.sendAI('buy', { physical: A.needsAddr(it, o.quote), id: o.item, link: next.payLink, price: '', chainId: o.chain, chainName: netName(o.chain), guild: EN ? CAT.guild.nameEn : CAT.guild.name }); } } }, S.payNext(next.stage)), { onpay: () => { const ph = it && it.phases[next.stage - 1]; store.set('paying', { item: o.item, count: 1, price: ph ? ph.price : '', title: ph ? ph.title : null, stage: next.stage, stages: o.stages }); } }) : null,
+          next && !A.locked() && nextDep === false ? el('button', { type: 'button', class: 'btn sm', disabled: true }, S.depNoPay) : next && !A.locked() ? Object.assign(el('a', { class: 'btn sm primary', href: isIOS ? null : A.payHref(next.payLink, o.item, 1, A.needsAddr(it, o.quote)), onclick: e => { if (CAT.sample) { e.preventDefault(); toast(S.samplePay); } else if (isIOS) { e.preventDefault(); A.sendAI('buy', { ruling: !!it && it.ruling === 'ask' && A.pv.wants(it.id), physical: A.needsAddr(it, o.quote), id: o.item, link: next.payLink, price: '', chainId: o.chain, chainName: netName(o.chain), guild: EN ? CAT.guild.nameEn : CAT.guild.name }); } } }, S.payNext(next.stage)), { onpay: () => { const ph = it && it.phases[next.stage - 1]; store.set('paying', { item: o.item, count: 1, price: ph ? ph.price : '', title: ph ? ph.title : null, stage: next.stage, stages: o.stages }); } }) : null,
           opened && !isIOS ? null : pkey)),
       open_ ? el('div', { class: 'otl' },
         osec(S.dRec, o.events.map(e => orow(S.ev[e.k] || e.k, el('time', {}, fmtTime(e.at)), e.tx ? openMark(scan('tx', e.tx, o.chain)) : null)), 'line'),
@@ -2666,14 +2666,28 @@
     const siteTimes = () => { if (how.value === 'digital') return [24, 7]; if (abroad) return [{ all: 45, goods: +storeIn.value + 60, freight: 45 }[stageSel.value], GD.CONFIRM.abroad]; if (bought()) return [7, GD.CONFIRM.home]; const w = GD.windowFor(fromPick.value || regionWas || 'CN', freight.value.tiers.flatMap(t => t.serves)); return [w.days, w.confirm]; };
     const regionWas = A.pl.region.get() || '', netsNow = () => $$('#f-nets input:checked').map(i => +i.value), setNets = l => $$('#f-nets input').forEach(i => { i.checked = l.includes(+i.value); });
     let first = null, lastNote = '';
-    const snap = () => ({ dd: $('#f-dd').value, cd: $('#f-cd').value, open: $('#f-open').value, note: $('#f-del').value, from: fromPick.value, nets: netsNow(), tiers: GD.readTiers(tiersHost).map(t => [t.pct, t.when]) });
+    const snap = () => ({ dd: $('#f-dd').value, cd: $('#f-cd').value, open: $('#f-open').value, note: $('#f-del').value, from: fromPick.value, nets: netsNow(), tiers: GD.readTiers(tiersHost).map(t => [t.pct, t.when]), ship: freight.value, proofs: proofsNow(), ruling: askRuling.checked, ref: sel.value });
+    const proofsNow = () => $$('input:checked', proofBox).map(i => i.value), setProofs = l => $$('input', proofBox).forEach(i => { i.checked = l.includes(i.value); });
+    /* 报价本来带着自己声明的凭证；别的照平台的习惯 */
+    const usualProofs = () => { if (quoting) return setProofs(((A.session.account && A.session.account.agent) || {}).proofs || []); ownProofs = false; lastPlat = null; setProofs([]); readSource(); };
     const setTiers = l => { tiersHost.replaceChildren(); l.forEach(t => addTier(...t)); };
     function useSet(id) {
-      tplId = id; house = id === 'site' ? GD.NOD : GD.templates().find(t => t.id === id) || null; fillSel();
+      const last = house || GD.NOD; tplId = id; house = id === 'site' ? GD.NOD : GD.templates().find(t => t.id === id) || null; fillSel();
       const h = house || GD.NOD, o = was && id !== 'site' ? first : null, k = () => kindNow(), nt = $('#f-del');
       /* 自己写的补充说明不替他换掉；上一套模板带来的才换 */
       if (!hide && how.value !== 'digital' && (!nt.value.trim() || nt.value === lastNote || !house)) nt.value = h.note || (o ? o.note : ''); lastNote = nt.value;
       if (!quoting && !bought() && how.value !== 'digital') { fromPick.value = h.shipFrom || (o ? o.from : regionWas); freight.moved(); }
+      /* 货源：来源链接已经填了的、改旧商品的，不替他换 */
+      if (!quoting && !was && how.value !== 'digital' && !srcIn.value.trim() && (h.bought || last.bought)) { kindSel.value = h.bought ? 'buy' : 'own'; srcMore.hidden = !h.bought; syncFrom(); }
+      if (h.proofs.length) { ownProofs = true; setProofs(h.proofs); } else if (o) setProofs(o.proofs); else if (last.proofs.length) usualProofs();
+      /* 寄送与运费、判决书、中间人只用于自己上架的 */
+      if (!quoting) {
+        if (h.shipping.length || h.elsewhere || h.duty) freight.value = GD.shipIn(h); else if (o) freight.value = o.ship; else if (last.shipping.length || last.elsewhere || last.duty || id === 'site') freight.reset();
+        askRuling.checked = h.privateRuling == null ? (o ? o.ruling : true) : h.privateRuling;
+        if (!sel.disabled && !sel.hidden) { const there = h.referrer && [...sel.options].some(x => x.value === h.referrer); sel.value = there ? h.referrer : o ? o.ref : ''; }
+      }
+      /* 数字商品的格式与授权：自己写的不换，上一套带来的才换 */
+      [[digital.form, 'format'], [digital.lic, 'licence']].forEach(([x, k]) => { if (!x.value.trim() || x.value === last[k]) x.value = h[k]; });
       if (!quoting) setTiers(h.refunds.length ? h.refunds.map(r => [r.percent, r.when]) : o ? o.tiers : S.defTiers);
       const nets = h.chains.filter(c => CAT.chains.some(x => x.id === c)); if (!parcel) setNets(nets.length ? nets : o ? o.nets : [defNet]);
       if (!fast.checked) {
@@ -2687,21 +2701,27 @@
     const updK = el('button', { type: 'button', class: 'linkbtn', id: 'updtpl' }), newK = el('button', { type: 'button', class: 'linkbtn', id: 'savetpl' }, F.saveAs);
     const keepF = el('div', { class: 'field', id: 'fw-keep', hidden: true }, el('div', { class: 'keeps' }, updK, newK), el('p', { class: 'hint' }, F.keepHint));
     $('#f-again').before(keepF);
-    const blank = { home: null, abroad: null, digital: null }, whole = t => { const v = Object.assign({}, GD.NOD, t ? GD.bare(t) : {}); v.deliver = Object.assign({}, blank, v.deliver); v.confirm = Object.assign({}, blank, v.confirm); return v; };
+    const blank = { home: null, abroad: null, digital: null }, whole = t => { const v = Object.assign({}, GD.NOD, t ? GD.bare(t) : {}); v.deliver = Object.assign({}, blank, v.deliver); v.confirm = Object.assign({}, blank, v.confirm); v.elsewhere = v.elsewhere === 'ask' ? 'ask' : ''; v.duty = v.duty === 'paid' ? 'paid' : ''; return v; };
     const mine = () => GD.templates().find(t => t.id === tplId) || null;
     function toKeep(d) {
       const v = whole(mine()), k = kindNow(), site = siteTimes(), or = (x, own, usual) => own == null && x === usual ? null : x, same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
       if (!d.phases) v.deliver[k] = or(d.deliveryDays, v.deliver[k], site[0]); v.confirm[k] = or(d.confirmDays, v.confirm[k], site[1]); v.open = or(d.openHours, v.open, 24);
       const l = d.tiers.map(t => ({ percent: t.pct, when: t.when })).sort((a, b) => a.percent - b.percent); if (v.refunds.length || !same(l.map(t => [t.percent, t.when]), S.defTiers)) v.refunds = l;
       if (d.how !== 'digital') v.note = d.delivery; if (d.how !== 'digital' && !d.buy && (v.shipFrom || d.shipFrom !== regionWas)) v.shipFrom = d.shipFrom || '';
-      if (v.chains.length || !same(d.chains, [defNet])) v.chains = d.chains.slice().sort((a, b) => a - b); return v;
+      if (v.chains.length || !same(d.chains, [defNet])) v.chains = d.chains.slice().sort((a, b) => a - b);
+      v.privateRuling = askRuling.checked ? null : false; if (!sel.disabled && !sel.hidden) v.referrer = sel.value;
+      if (d.how === 'digital') { v.format = digital.form.value.trim(); v.licence = digital.lic.value.trim(); return v; }
+      /* 运费在模板里留空的，这一件填了多少都不算改动 */
+      const ship = freight.value, now = GD.shipOut(ship), leftOpen = (t, i) => v.shipping[i] && !v.shipping[i].freight && same(v.shipping[i].to, t.to) ? { to: t.to, freight: '' } : t;
+      v.shipping = freight.plain && !v.shipping.length ? [] : now.shipping.map(leftOpen); v.elsewhere = now.elsewhere; if (ship.duty) v.duty = now.duty;
+      v.bought = !!d.buy; if (d.buy && ownProofs) v.proofs = PROOFS.filter(k => d.proofs.includes(k)); return v;
     }
-    const norm = v => JSON.stringify([v.deliver.home, v.deliver.abroad, v.deliver.digital, v.confirm.home, v.confirm.abroad, v.confirm.digital, v.open, v.refunds.map(r => [r.percent, r.when]), v.note, v.shipFrom, v.chains]);
+    const norm = v => JSON.stringify([v.deliver.home, v.deliver.abroad, v.deliver.digital, v.confirm.home, v.confirm.abroad, v.confirm.digital, v.open, v.refunds.map(r => [r.percent, r.when]), v.note, v.shipFrom, v.chains, v.shipping.map(t => [t.to, t.freight]), v.elsewhere, v.duty, v.bought, v.proofs, v.format, v.licence, v.privateRuling === false, v.referrer]);
     function paintKeep(d) {
       const t = mine(), off = !!quoting || fast.checked || !A.session.account || !!A.CAT.sample; keepF.hidden = off || norm(toKeep(d)) === norm(whole(t));
       updK.hidden = !t; updK.textContent = t ? F.upd(t.name) : ''; newK.hidden = GD.templates().length >= 20;
     }
-    const keeping = f => () => { const d = read(), e = check(d), bad = e.dd || e.cd || e.open || e.tiers || e.nets; if (bad) return toast(bad); f(toKeep(d)); };
+    const keeping = f => () => { const d = read(), e = check(d), bad = e.dd || e.cd || e.open || e.tiers || e.nets || (d.how !== 'digital' && freight.check(true)); if (bad) return toast(bad); f(toKeep(d)); };
     updK.onclick = keeping(async v => { const t = mine(); updK.disabled = true; try { await GD.setTemplates('PUT', '/' + t.id, { name: t.name, terms: v }); house = mine(); toast(S.saved); } catch (x) { toast(x.code === 'E_RATE' ? S.rate : S.netErr); } updK.disabled = false; upd(); });
     newK.onclick = keeping(v => GD.templateSheet(v, t => { tplId = t.id; house = t; lastNote = $('#f-del').value; fillSel(); upd(); }));
     ready = true;

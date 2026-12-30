@@ -11,7 +11,7 @@
     frT: 'Shipping', to: 'Ships to', postage: 'Freight', postagePh: '0 for free', addTier: 'Add a freight tier', other: 'Other places', otherNo: 'Not shipped', otherAsk: 'Ask first', mainland: 'Mainland China', every: 'Everywhere else', addPlace: 'Add places', find: 'Search', noPlace: 'No results', placeN: (l, n) => `${l} and ${n} more`,
     eServe: 'Choose at least one place for each tier.', eTwice: p => `${p} is in two tiers.`, ePost: 'Enter the freight of each tier with at most two decimals; 0 for free.',
     duty: { buyer: 'Paid by the buyer', paid: 'Included in the price' }, dutyT: 'Import duties', dutyShort: 'duties paid by you', dutyIn: 'duties included', far: (p, km, d, c) => `${p} is about ${km} km away. Suggested: ${d} days to deliver, ${c} to confirm.`, farAny: (d, c) => `For places anywhere, suggested: ${d} days to deliver, ${c} to confirm.`, farUse: 'Use these', free: 'Free shipping', incl: v => `Includes ${v} USDC freight`, ships: 'Ships to', pickPlace: 'Choose where to ship', pickOpt: 'Choose a variant', notThere: 'Not shipped there', askFirst: 'Ask for a price first', askThere: 'Ask about shipping there', from: 'from', choose: 'Choose variant',
-    df: { t: 'Terms templates', hint: 'New listings and quotes start with the default one. You can choose another, or change any part of a listing. Published items and existing orders stay as they are.', none: 'No templates yet. New listings use the site’s defaults.', addK: 'Add a template', name: 'Name', namePh: 'Small parcels', isDef: 'Default', mkDef: 'Make default', del_: 'Delete', del2: 'Click again to delete', gone: 'Deleted', site: 'Site defaults', orig: 'As the item has them', saveAs: 'Save as a new template', keepHint: 'Keeps the times, refund tiers, delivery notes, place of dispatch and networks on this page for later listings.', eName: 'Enter a name of up to 24 characters.', eSame: 'Another template has this name.', dd: 'Delivery', cd: 'Confirmation', open: 'Opening the case', tiers: 'Refund tiers', note: 'Delivery notes', from: 'Ships from', nets: 'Networks', home: 'In your country', abroad: 'Abroad', dig: 'Digital goods', blank: 'Anything left empty uses the site’s default. Leave room for a return in the time to confirm; if the buyer never confirms, you are paid when it ends.', own: 'Use my own refund tiers', quoteT: 'Not used in buying quotes, which have tiers of their own.', eTime: 'Times are whole numbers: 1 to 365 days to deliver or confirm, 1 to 2160 hours to deliver digital goods, 1 to 72 hours to open.', addT: '＋ Add a tier', upd: n => `Update “${n}”` },
+    df: { gTime: 'Times', gShip: 'Dispatch and freight', gBack: 'Refunds and notes', gMore: 'Other', ownShip: 'Set my own places and freight', later: 'Set when listing', quoteS: 'Not used in buying quotes.', proofsK: 'Proofs', proofsS: 'Used for goods from another platform and for quotes.', ref: 'Referrer', noRef: 'None', ruleK: 'Rulings', ruleNo: 'Published in full', t: 'Terms templates', hint: 'New listings and quotes start with the default one. You can choose another, or change any part of a listing. Published items and existing orders stay as they are.', none: 'No templates yet. New listings use the site’s defaults.', addK: 'Add a template', name: 'Name', namePh: 'Small parcels', isDef: 'Default', mkDef: 'Make default', del_: 'Delete', del2: 'Click again to delete', gone: 'Deleted', site: 'Site defaults', orig: 'As the item has them', saveAs: 'Save as a new template', keepHint: 'Keeps what stays the same on this page, such as times, freight, refund tiers and notes, for later listings.', eName: 'Enter a name of up to 24 characters.', eSame: 'Another template has this name.', dd: 'Delivery', cd: 'Confirmation', open: 'Opening the case', tiers: 'Refund tiers', note: 'Delivery notes', from: 'Ships from', nets: 'Networks', home: 'In your country', abroad: 'Abroad', dig: 'Digital goods', blank: 'Anything left empty uses the site’s default. Leave room for a return in the time to confirm; if the buyer never confirms, you are paid when it ends.', own: 'Use my own refund tiers', quoteT: 'Not used in buying quotes, which have tiers of their own.', eTime: 'Times are whole numbers: 1 to 365 days to deliver or confirm, 1 to 2160 hours to deliver digital goods, 1 to 72 hours to open.', addT: '＋ Add a tier', upd: n => `Update “${n}”` },
     tEdit: 'Edit', tSet: 'Set the return policy', tFirst: 'Set your return policy before you list or quote goods. It is part of the terms both sides sign.', tGive: 'Give a return address', tSend: 'Buyer sends it back', tCheck: 'Check and refund', tTimes: 'For returns without a dispute. A partial refund is answered within the first time, and settled within the third. Keep the three together shorter than the time to confirm.', tHint: 'Shown on your page and added to the terms of every item you publish. A change applies to items published afterwards.', noAsk: 'Promise returns without a reason', plat: 'Let buyers send goods straight back to the platform’s shop', backL: 'Refund for a return without a reason', back: { plat: 'What the platform gives back', full: 'The whole price' }, wordsPhA: 'What happens when the platform no longer takes returns, or goods cannot be sent back from abroad', cdHint: 'If the buyer never confirms, you are paid when this time ends, and your deposit stays locked until then.', tInto: 'Added to this item’s terms',
     days: 'Days from delivery', daysU: 'days', wFreight: 'Return freight, no reason', wFault: 'Return freight, not as described', who: { buyer: 'Buyer pays', seller: 'Seller pays' }, keep: 'No need to send back below', keepPh: 'Optional', words: 'Other terms', wordsPh: 'Warranty, invoices, what cannot be returned', tClear: 'Remove shop terms',
     note: 'Delivery notes', pub: 'Public terms', pubHint: 'Made from what you have declared in public. They go into the delivery note, are imported into Eravon with the package, and are written on chain when you publish.', pubWait: 'Shown once you have signed in and filled in the form.', pubNone: 'Nothing declared yet.', full: 'Read in full', eDays: 'Enter 1 to 90 days.', eKeep: 'Enter an amount in USDC with at most two decimals.',
@@ -25,7 +25,7 @@
     frT: '寄送', to: '寄往', postage: '运费', postagePh: '0 为包邮', addTier: '添加一档运费', other: '其他地区', otherNo: '不寄', otherAsk: '先询价', mainland: '中国大陆', every: '其余所有地区', addPlace: '添加地区', find: '搜索', noPlace: '没有结果', placeN: (l, n) => `${l}等 ${n} 处`,
     eServe: '请为每一档选择寄往的地区。', eTwice: p => `${p}出现在两档里。`, ePost: '请填写每一档的运费，最多两位小数；包邮填 0。',
     duty: { buyer: '买家自付', paid: '已含在价格内' }, dutyT: '进口关税', dutyShort: '关税自付', dutyIn: '已含关税', far: (p, km, d, c) => `距${p}约 ${km} 公里，建议交付 ${d} 天、确认 ${c} 天。`, farAny: (d, c) => `寄往其余所有地区，建议交付 ${d} 天、确认 ${c} 天。`, farUse: '采用建议', free: '包邮', incl: v => `含运费 ${v} USDC`, ships: '寄往', pickPlace: '选择收货地', pickOpt: '选择规格', notThere: '暂不寄往该地', askFirst: '需先询价', askThere: '询问能否寄送', from: '起', choose: '选择规格',
-    df: { t: '条款模板', hint: '上架新商品与报价时自动填入默认的一套，可以换选其他模板，也可以逐件修改。已发布的商品与已有的订单不变。', none: '还没有模板。上架时按网站默认值填写。', addK: '添加模板', name: '名称', namePh: '国内小件', isDef: '默认', mkDef: '设为默认', del_: '删除', del2: '再点一次删除', gone: '已删除', site: '网站默认值', orig: '照原商品', saveAs: '另存为新模板', keepHint: '保存这一页的期限、退款档位、补充说明、发货地与发布网络，以后上架时套用。', eName: '请填写名称，最多 24 个字。', eSame: '已有同名的模板。', dd: '交付期限', cd: '确认期限', open: '开案期限', tiers: '退款档位', note: '补充说明', from: '发货地', nets: '发布网络', home: '国内', abroad: '国外', dig: '数字商品', blank: '留空的项目按网站默认值填写。确认期限须容得下退货；买家一直未确认的，到期才能收款。', own: '自定退款档位', quoteT: '不用于代购报价，报价的档位按报价方式填写。', eTime: '期限须为整数：交付与确认 1 至 365 天，数字商品交付 1 至 2160 小时，开案 1 至 72 小时。', addT: '＋ 添加一档', upd: n => `更新模板「${n}」` },
+    df: { gTime: '期限', gShip: '发货地与运费', gBack: '退款与说明', gMore: '其他', ownShip: '自定寄送地区与运费', later: '上架时填', quoteS: '不用于代购报价。', proofsK: '承诺的凭证', proofsS: '用于代购的商品与报价。', ref: '中间人', noRef: '不登记', ruleK: '判决书', ruleNo: '公布全文', t: '条款模板', hint: '上架新商品与报价时自动填入默认的一套，可以换选其他模板，也可以逐件修改。已发布的商品与已有的订单不变。', none: '还没有模板。上架时按网站默认值填写。', addK: '添加模板', name: '名称', namePh: '国内小件', isDef: '默认', mkDef: '设为默认', del_: '删除', del2: '再点一次删除', gone: '已删除', site: '网站默认值', orig: '照原商品', saveAs: '另存为新模板', keepHint: '保存这一页的期限、运费、退款档位、补充说明等固定项，以后上架时套用。', eName: '请填写名称，最多 24 个字。', eSame: '已有同名的模板。', dd: '交付期限', cd: '确认期限', open: '开案期限', tiers: '退款档位', note: '补充说明', from: '发货地', nets: '发布网络', home: '国内', abroad: '国外', dig: '数字商品', blank: '留空的项目按网站默认值填写。确认期限须容得下退货；买家一直未确认的，到期才能收款。', own: '自定退款档位', quoteT: '不用于代购报价，报价的档位按报价方式填写。', eTime: '期限须为整数：交付与确认 1 至 365 天，数字商品交付 1 至 2160 小时，开案 1 至 72 小时。', addT: '＋ 添加一档', upd: n => `更新模板「${n}」` },
     tEdit: '修改', tSet: '设置退货条例', tFirst: '上架或报价实物前，请先设置退货条例。它是双方签署的条款全文的一部分。', tGive: '卖家提供退货地址', tSend: '买家寄回', tCheck: '卖家核对并退款', tTimes: '适用于没有争议的退货。部分退款的答复按第一项，发出和解按第三项。三项相加请短于确认期限。', tHint: '显示在你的页面，并写入此后发布的每件商品的条款。修改只对之后发布的商品生效。', noAsk: '承诺无理由退货', plat: '允许买家直接退货给原平台', backL: '无理由退货的退款', back: { plat: '原平台实际退回的金额', full: '全部货款' }, wordsPhA: '原平台已过退货期、海外寄不回时怎样处理', cdHint: '买家一直未确认的，到期才能收款，押金同时锁定。', tInto: '写入本商品的条款',
     days: '签收后', daysU: '天', wFreight: '无理由退货的寄回运费', wFault: '商品与描述不符的寄回运费', who: { buyer: '买家承担', seller: '卖家承担' }, keep: '低于此价格不用寄回', keepPh: '选填', words: '其他条款', wordsPh: '保修、发票、不能退的情况', tClear: '删除店铺条款',
     note: '交付说明', pub: '公开条款', pubHint: '由你公开声明的条款自动生成，写在交付说明的开头，随商品包导入 Eravon，发布时上链。', pubWait: '登录并填好各项后显示。', pubNone: '尚未声明任何条款。', full: '查看全文', eDays: '天数为 1 至 90。', eKeep: '请填写 USDC 金额，最多两位小数。',
@@ -98,43 +98,49 @@
 
   /* ---------- 上架：寄往哪里、运费多少 ---------- */
   /* 几档，每档一组地区一个运费。地区按大洲或逐个国家选；中国卖家还能按省选 */
-  function freightEditor(onchange, start) {
+  /* p 是编号的前缀：上架页用 f，条款模板的窗用 d；later 为真时，运费可以留空，上架时再填 */
+  function freightEditor(onchange, start, p = 'f', later) {
     const first = () => [{ serves: start && start() ? [landOf(start())] : LANG === 'zh' ? ['CN'] : [], postage: '0' }];
     let tiers = first(), ask = false, duty = 'buyer', own = false, fields = [];
-    const host = el('div', { class: 'gfreight', id: 'fw-freight' });
+    const host = el('div', { class: 'gfreight', id: p + 'w-freight' });
     const set = () => { own = true; draw(); onchange(); };
     const read = () => { fields.forEach((f, i) => { if (tiers[i]) tiers[i].serves = f.value; }); };
     const abroad = () => { const from = landOf(start && start()) || 'CN'; return tiers.some(t => t.serves.some(c => c === EVERY || landOf(c) !== from)); };
     function draw() {
-      const other = el('select', { class: 'sel', id: 'f-elsewhere', onchange: e => { ask = e.target.value === 'ask'; onchange(); } }, el('option', { value: 'no' }, T.otherNo), el('option', { value: 'ask' }, T.otherAsk));
+      const other = el('select', { class: 'sel', id: p + '-elsewhere', onchange: e => { ask = e.target.value === 'ask'; onchange(); } }, el('option', { value: 'no' }, T.otherNo), el('option', { value: 'ask' }, T.otherAsk));
       other.value = ask ? 'ask' : 'no';
       fields = tiers.map((t, i) => {
-        const f = A.pl.destField({ id: 'f-serve' + i, value: t.serves, title: T.addPlace, home: true, every: true, provs: true }); f.el.classList.add('gplaces');
+        const f = A.pl.destField({ id: p + '-serve' + i, value: t.serves, title: T.addPlace, home: true, every: true, provs: true }); f.el.classList.add('gplaces');
         /* 一个地方只在一档里：在这一档选上，就从别的档里拿掉 */
         f.el.addEventListener('change', e => { e.stopPropagation(); own = true; fields.forEach((x, k) => { if (k !== i) x.drop(f.value); }); read(); paintDuty(); onchange(); });
         return f;
       });
       host.replaceChildren(el('div', { class: 'lab' }, el('span', {}, T.frT)),
         ...tiers.map((t, i) => {
-          const pay = el('input', { class: 'inp', id: 'f-post' + i, inputmode: 'decimal', value: t.postage, placeholder: T.postagePh, 'aria-label': T.postage, oninput: e => { t.postage = e.target.value.trim(); } });
+          const pay = el('input', { class: 'inp', id: p + '-post' + i, inputmode: 'decimal', value: t.postage, placeholder: later ? T.df.later : T.postagePh, 'aria-label': T.postage, oninput: e => { t.postage = e.target.value.trim(); } });
           return el('div', { class: 'gtier', 'data-tier': i }, fields[i].el,
             el('div', { class: 'gpost' }, el('span', {}, T.postage), el('div', { class: 'unit' }, pay, el('em', {}, 'USDC'))),
             tiers.length > 1 ? el('button', { type: 'button', class: 'grm', 'aria-label': S.remove, html: ICON.x, onclick: () => { read(); tiers.splice(i, 1); set(); } }) : null);
         }),
-        el('div', { class: 'gfoot' }, tiers.length < 3 ? el('button', { type: 'button', class: 'linkbtn', id: 'f-addserve', onclick: () => { read(); tiers.push({ serves: tiers.some(t => t.serves.includes(EVERY)) ? [] : [EVERY], postage: '' }); set(); } }, '＋ ' + T.addTier) : el('span', {}),
-          el('label', { class: 'gother' }, el('span', {}, T.other), other)),
-        el('label', { class: 'gother gduty', id: 'fw-duty2' }, el('span', {}, T.dutyT), el('select', { class: 'sel', id: 'f-duty2', onchange: e => { duty = e.target.value; onchange(); } }, ['buyer', 'paid'].map(k => el('option', { value: k, selected: k === duty }, T.duty[k])))),
+        el('div', { class: 'gfoot' }, tiers.length < 3 ? el('button', { type: 'button', class: 'linkbtn', id: p + '-addserve', onclick: () => { read(); tiers.push({ serves: tiers.some(t => t.serves.includes(EVERY)) ? [] : [EVERY], postage: '' }); set(); } }, '＋ ' + T.addTier) : null),
+        /* 两项各占一行，名称与选项各对齐成一列 */
+        el('div', { class: 'gelse' },
+          el('label', { class: 'gother' }, el('span', {}, T.other), other),
+          el('label', { class: 'gother gduty', id: p + 'w-duty2' }, el('span', {}, T.dutyT), el('select', { class: 'sel', id: p + '-duty2', onchange: e => { duty = e.target.value; onchange(); } }, ['buyer', 'paid'].map(k => el('option', { value: k, selected: k === duty }, T.duty[k]))))),
         el('div', { class: 'err', 'data-for': 'freight2' }));
       paintDuty();
     }
     /* 只寄本国时不涉及关税 */
-    function paintDuty() { $('#fw-duty2', host).hidden = !abroad(); }
+    function paintDuty() { $('.gduty', host).hidden = !abroad(); }
     draw();
     return { el: host, get value() { read(); return { tiers: tiers.map(t => ({ serves: t.serves.slice(), postage: t.postage })), ask, duty: abroad() ? duty : null }; },
       set value(v) { own = true; tiers = v.tiers.length ? v.tiers.map(t => ({ serves: t.serves.slice(), postage: t.postage })) : first(); ask = !!v.ask; duty = v.duty || 'buyer'; draw(); },
       /* 发货地换了：卖家自己还没动过寄送的，跟着改成新的所在国 */
       moved() { if (!own) tiers = first(); else read(); draw(); },
-      check() { const v = this.value, seen = new Set(); for (const t of v.tiers) { if (!t.serves.length) return T.eServe; if (!MONEY.test(t.postage)) return T.ePost; for (const c of t.serves) { if (seen.has(c)) return T.eTwice(placeWord(c)); seen.add(c); } } return null; } };
+      /* 回到没填过的样子；是不是还是那个样子 */
+      reset() { own = false; tiers = first(); ask = false; duty = 'buyer'; draw(); },
+      get plain() { read(); return JSON.stringify(tiers.map(t => [t.serves, t.postage])) === JSON.stringify(first().map(t => [t.serves, t.postage])); },
+      check(open) { const v = this.value, seen = new Set(); for (const t of v.tiers) { if (!t.serves.length) return T.eServe; if (!MONEY.test(t.postage) && !(open && !t.postage)) return T.ePost; for (const c of t.serves) { if (seen.has(c)) return T.eTwice(placeWord(c)); seen.add(c); } } return null; } };
   }
 
   /* ---------- 上架：按路程给期限的默认值 ----------
@@ -223,7 +229,7 @@
     const f = (l, x, k) => el('div', { class: 'field' }, el('label', { for: x.id }, l), x, k ? el('div', { class: 'err', 'data-for': k }) : null);
     const host = el('div', { id: 'fw-digital', class: 'gdig' }, f(T.dT, what, 'what'), el('div', { class: 'grid2' }, f(T.dForm, form), f(T.dLic, lic)));
     const KEYS = { zh: ['内容：', '格式：', '授权范围：'], en: ['Contents: ', 'Format: ', 'Licence: '] }; let lang = A.DL;
-    return { el: host, what, get value() { return { contents: what.value.trim(), format: form.value.trim(), licence: lic.value.trim() }; }, get text() { return [what, form, lic].map((x, i) => x.value.trim() ? KEYS[lang][i] + x.value.trim() : null).filter(Boolean).join('\n'); },
+    return { el: host, what, form, lic, get value() { return { contents: what.value.trim(), format: form.value.trim(), licence: lic.value.trim() }; }, get text() { return [what, form, lic].map((x, i) => x.value.trim() ? KEYS[lang][i] + x.value.trim() : null).filter(Boolean).join('\n'); },
       /* 从交付说明读回：认得中英两种写法；认不出的整段放进「内容」 */
       set text(t) {
         lang = (t || '').startsWith(KEYS.zh[0]) ? 'zh' : (t || '').startsWith(KEYS.en[0]) ? 'en' : A.DL;
@@ -325,7 +331,13 @@
     draw(); return { el: host, draw };
   }
   /* ---------- 条款模板：像收货地址那样存几套，一套是默认；空着的按网站默认 ---------- */
-  const NOD = { deliver: {}, confirm: {}, open: null, refunds: [], note: '', shipFrom: '', chains: [] };
+  const NOD = { deliver: {}, confirm: {}, open: null, refunds: [], note: '', shipFrom: '', chains: [], shipping: [], elsewhere: '', duty: '', bought: false, proofs: [], format: '', licence: '', privateRuling: null, referrer: '' };
+  /* 模板里的寄送与运费 ↔ 运费编辑框里的 */
+  const shipIn = t => ({ tiers: t.shipping.map(x => ({ serves: x.to, postage: x.freight })), ask: t.elsewhere === 'ask', duty: t.duty === 'paid' ? 'paid' : 'buyer' });
+  const shipOut = v => ({ shipping: v.tiers.map(x => ({ to: x.serves, freight: x.postage })), elsewhere: v.ask ? 'ask' : '', duty: v.duty === 'paid' ? 'paid' : '' });
+  const shipWords = t => t.shipping.map(x => `${placesWord(x.to)}${S.sep}${x.freight === '' ? T.df.later : x.freight === '0' ? T.free : num(x.freight) + ' USDC'}`).concat(t.elsewhere === 'ask' ? T.other + S.sep + T.otherAsk : [], t.duty === 'paid' ? T.dutyT + S.sep + T.duty.paid : []);
+  /* 账号经中间人或推广人的链接来的，那一位已经定下，模板里不再选 */
+  const refsToPick = () => (A.REC && A.REC.referredBy) ? [] : A.CAT.referrers;
   const templates = () => (A.session.account && A.session.account.templates) || [];
   /* 存、设默认、删除都交回全部模板 */
   const setTemplates = async (method, path, body) => { const r = await A.api(method, '/me/templates' + path, body); if (A.session.account) A.session.account.templates = r.templates; return r.templates; };
@@ -352,20 +364,38 @@
     const err = el('div', { class: 'err' }), say = m => { err.textContent = m || ''; err.classList.toggle('on', !!m); return m; };
     const go = el('button', { type: 'button', class: 'btn primary', id: 'd-save', onclick: async () => {
       const int = (i, max) => { const v = i.value.trim(); if (!v) return null; return /^[1-9]\d{0,3}$/.test(v) && +v <= max ? +v : NaN; }, nm = name.value.trim();
-      const v = { deliver: { home: int(x.ddH, 365), abroad: int(x.ddA, 365), digital: int(x.ddD, 2160) }, confirm: { home: int(x.cdH, 365), abroad: int(x.cdA, 365), digital: int(x.cdD, 365) }, open: int(x.open, 72), note: note.value.trim(), shipFrom: from.value || '', chains: $$('input:checked', nets).map(i => +i.value) };
+      const v = { deliver: { home: int(x.ddH, 365), abroad: int(x.ddA, 365), digital: int(x.ddD, 2160) }, confirm: { home: int(x.cdH, 365), abroad: int(x.cdA, 365), digital: int(x.cdD, 365) }, open: int(x.open, 72), note: note.value.trim(), shipFrom: from.value || '', chains: $$('input:checked', nets).map(i => +i.value),
+        bought: kind.value === 'buy', proofs: $$('input:checked', proofs).map(i => i.value), format: form.value.trim(), licence: lic.value.trim(), privateRuling: rule.checked ? null : false, referrer: ref.value };
+      Object.assign(v, ships.checked ? shipOut(freight.value) : { shipping: [], elsewhere: '', duty: '' });
       const l = own.checked ? readTiers(host) : [];
-      if (say(!nm || nm === 'none' ? F.eName : templates().some(t => t.name === nm && !(had && t.id === had.id)) ? F.eSame : [...Object.values(v.deliver), ...Object.values(v.confirm), v.open].some(Number.isNaN) ? F.eTime : own.checked ? badTiers(l) : null)) { if (err.textContent === F.eName || err.textContent === F.eSame) name.focus(); return; }
+      if (say(!nm || nm === 'none' ? F.eName : templates().some(t => t.name === nm && !(had && t.id === had.id)) ? F.eSame : [...Object.values(v.deliver), ...Object.values(v.confirm), v.open].some(Number.isNaN) ? F.eTime : (ships.checked && freight.check(true)) || (own.checked ? badTiers(l) : null))) { $$('.tplg', body).forEach(g => { if ([['dg-time', F.eTime], ['dg-ship', ships.checked && freight.check(true)], ['dg-back', own.checked && badTiers(l)]].some(([id, m]) => g.id === id && m === err.textContent)) g.open = true; }); if (err.textContent === F.eName || err.textContent === F.eSame) name.focus(); return; }
       v.refunds = l.map(t => ({ percent: t.pct, when: t.when })); go.disabled = true;
       try { const all = await setTemplates(had ? 'PUT' : 'POST', had ? '/' + had.id : '', { name: nm, terms: v, default: !!(def && def.checked) }); sh.close(); A.toast(S.saved); done(all.find(t => t.name === nm)); }
       catch (e) { go.disabled = false; say(e.code === 'E_RATE' ? S.rate : S.netErr); }
     } }, S.save);
     const lab = t => el('div', { class: 'lab' }, el('b', {}, t));
+    /* 寄送与运费：打开才算自己定；不打开的按网站默认，寄发货地所在的国家，包邮 */
+    const ships = el('input', { type: 'checkbox', role: 'switch', id: 'd-ownship', checked: !!(d.shipping.length || d.elsewhere || d.duty) }), freight = freightEditor(() => say(''), () => from.value || A.pl.region.get(), 'd', true);
+    if (ships.checked) freight.value = shipIn(d); const shipBox = el('div', { class: 'dship' }, freight.el), showShip = () => { shipBox.hidden = !ships.checked; }; ships.addEventListener('change', showShip); showShip(); from.el.addEventListener('change', () => freight.moved());
+    const kind = el('select', { class: 'sel', id: 'd-kind' }, el('option', { value: 'own' }, S.src.kOwn), el('option', { value: 'buy' }, S.src.kBuy)); kind.value = d.bought ? 'buy' : 'own';
+    const proofs = el('div', { class: 'netcks', id: 'd-proofs' }, ['waybill', 'invoice', 'serial', 'record'].map(k => el('label', { class: 'netck' }, el('input', { type: 'checkbox', value: k, checked: d.proofs.includes(k) }), S.src.proof[k])));
+    const line = (id, v, ph) => el('input', { class: 'inp', id, maxlength: 200, value: v, placeholder: ph }), form = line('d-form', d.format, T.dFormPh), lic = line('d-lic', d.licence, T.dLicPh);
+    const rule = el('input', { type: 'checkbox', id: 'd-ruling', checked: d.privateRuling !== false });
+    const refs = refsToPick(), ref = el('select', { class: 'sel', id: 'd-ref' }, el('option', { value: '' }, F.noRef), refs.map(r => el('option', { value: r.address }, `${A.L(r, 'name') || A.short(r.address)} · ${A.short(r.address)}`))); ref.value = refs.some(r => r.address === d.referrer) ? d.referrer : '';
+    /* 几组各自收起；有内容的那几组打开就看得到 */
+    const group = (id, t, open, ...kids) => el('details', { class: 'tplg', id, open }, el('summary', {}, el('b', {}, t), icon('down', 16)), el('div', { class: 'in' }, kids));
+    const agent = !!(A.session.account && A.session.account.agent);
     const body = el('div', { class: 'form gtform', id: 'dfform' }, f(F.name, name), el('p', { class: 'hint' }, F.blank),
-      el('div', {}, lab(F.dd), el('div', { class: 'grid3' }, f(F.home, x.ddH, T.daysU), f(F.abroad, x.ddA, T.daysU), f(F.dig, x.ddD, T.hour))),
-      el('div', {}, lab(F.cd), el('div', { class: 'grid3' }, f(F.home, x.cdH, T.daysU), f(F.abroad, x.cdA, T.daysU), f(F.dig, x.cdD, T.daysU))),
-      el('div', { class: 'grid2' }, f(F.open, x.open, T.hour), el('div', { class: 'f' }, el('label', { for: 'd-from' }, F.from), from.el)),
-      el('div', {}, lab(F.tiers), el('label', { class: 'switch' }, own, el('span', { class: 'knob', 'aria-hidden': 'true' }), F.own), box, A.session.account && A.session.account.agent ? el('p', { class: 'hint' }, F.quoteT) : null),
-      f(F.note, note), el('div', {}, lab(F.nets), nets), def ? el('label', { class: 'pvopt' }, def, el('span', {}, el('b', {}, F.mkDef))) : null, err);
+      group('dg-time', F.gTime, true, el('div', {}, lab(F.dd), el('div', { class: 'grid3' }, f(F.home, x.ddH, T.daysU), f(F.abroad, x.ddA, T.daysU), f(F.dig, x.ddD, T.hour))),
+        el('div', {}, lab(F.cd), el('div', { class: 'grid3' }, f(F.home, x.cdH, T.daysU), f(F.abroad, x.cdA, T.daysU), f(F.dig, x.cdD, T.daysU))), f(F.open, x.open, T.hour)),
+      group('dg-ship', F.gShip, ships.checked || !!d.shipFrom, el('div', { class: 'f' }, el('label', { for: 'd-from' }, F.from), from.el),
+        el('label', { class: 'switch' }, ships, el('span', { class: 'knob', 'aria-hidden': 'true' }), F.ownShip), shipBox, agent ? el('p', { class: 'hint' }, F.quoteS) : null),
+      group('dg-back', F.gBack, d.refunds.length > 0 || !!d.note, el('div', {}, lab(F.tiers), el('label', { class: 'switch' }, own, el('span', { class: 'knob', 'aria-hidden': 'true' }), F.own), box, agent ? el('p', { class: 'hint' }, F.quoteT) : null), f(F.note, note)),
+      group('dg-more', F.gMore, d.chains.length > 0 || d.bought || d.proofs.length > 0 || !!(d.format || d.licence || d.referrer) || d.privateRuling === false, el('div', {}, lab(F.nets), nets),
+        f(S.src.kind, kind), el('div', {}, lab(S.src.proofsL), proofs, el('p', { class: 'hint' }, F.proofsS)),
+        el('div', { class: 'grid2' }, f(F.dig + S.sep + T.dForm, form), f(F.dig + S.sep + T.dLic, lic)), refs.length ? f(F.ref, ref) : null,
+        el('label', { class: 'pvopt' }, rule, el('span', {}, el('b', {}, A.pv.T.sell.ask)))),
+      def ? el('label', { class: 'pvopt' }, def, el('span', {}, el('b', {}, F.mkDef))) : null, err);
     body.addEventListener('input', () => say(''));
     const sh = sheetOf(had ? had.name : F.addK, body, go); return sh;
   }
@@ -377,7 +407,8 @@
     function draw() {
       const l = templates().slice().sort((a, b) => b.default - a.default), row = (k, v) => v ? el('div', { class: 'dfrow' }, el('span', {}, k), el('div', {}, v)) : null;
       host.replaceChildren(l.length ? el('div', { class: 'tpls' }, l.map(d => {
-        const rows = [row(F.dd, times(d.deliver, T.hour)), row(F.cd, times(d.confirm, T.daysU)), row(F.open, d.open ? `${num(d.open)} ${T.hour}` : ''), row(F.tiers, d.refunds.length ? d.refunds.map(r => el('p', { dir: 'auto' }, `${num(r.percent)}% ${r.when}`)) : null), row(F.note, d.note ? el('p', { dir: 'auto' }, d.note) : null), row(F.from, d.shipFrom ? placeWord(d.shipFrom) : ''), row(F.nets, d.chains.map(A.netName).join(S.comma))].filter(Boolean);
+        const rows = [row(F.dd, times(d.deliver, T.hour)), row(F.cd, times(d.confirm, T.daysU)), row(F.open, d.open ? `${num(d.open)} ${T.hour}` : ''), row(F.tiers, d.refunds.length ? d.refunds.map(r => el('p', { dir: 'auto' }, `${num(r.percent)}% ${r.when}`)) : null), row(F.note, d.note ? el('p', { dir: 'auto' }, d.note) : null), row(F.from, d.shipFrom ? placeWord(d.shipFrom) : ''), row(T.frT, (l => l.length ? l.map(t => el('p', {}, t)) : null)(shipWords(d))), row(F.nets, d.chains.map(A.netName).join(S.comma)),
+          row(S.src.kind, d.bought ? S.src.kBuy : ''), row(F.proofsK, d.proofs.map(k => S.src.proof[k]).join(S.comma)), row(F.dig, [d.format, d.licence].filter(Boolean).join(S.sep)), row(F.ref, (r => r ? A.L(r, 'name') || A.short(r.address) : '')(A.CAT.referrers.find(r => r.address === d.referrer))), row(F.ruleK, d.privateRuling === false ? F.ruleNo : '')].filter(Boolean);
         let sure = false; const del = el('button', { type: 'button', class: 'linkbtn', 'data-del': d.id, onclick: e => { if (!sure) { sure = true; del.textContent = F.del2; return; } act(async () => { await setTemplates('DELETE', '/' + d.id); A.toast(F.gone); })(e); } }, F.del_);
         return el('article', { class: 'tpl', 'data-tpl': d.id }, el('header', {}, el('b', {}, d.name), d.default ? el('span', { class: 'tag ok' }, F.isDef) : null,
           el('span', { class: 'act' }, d.default ? null : el('button', { type: 'button', class: 'linkbtn', 'data-def': d.id, onclick: act(() => setTemplates('PUT', '/' + d.id + '/default')) }, F.mkDef), el('button', { type: 'button', class: 'linkbtn', 'data-edit': d.id, onclick: () => templateSheet(d, draw) }, T.tEdit), del)),
@@ -483,5 +514,5 @@
   /* 一份草稿的第一行：名称、规格、含运费 */
   const partTitle = (title, values, postage) => title + (values.length ? ' · ' + values.join(' / ') : '') + (postage !== '0' ? (EN ? ` · incl. freight ${postage} USDC` : ` · 含运费 ${postage} USDC`) : '');
 
-  A.gd = { NOD, tierRow, readTiers, badTiers, templates, setTemplates, templateSheet, templatesBox, bare, T, CONFIRM, reach, spanAt, nearBy, nearNote, landOf, centersP, windowFor, publicTerms, timed, noteOf, plainNote, pubBox, splitNote, BACK, backRows, backView, backWord, textsOf, openRaw, claimFacts, ladderOf, UNIT, unitOf, unitWord, MONEY, units, usdc, plus, EVERY, placeWord, placesWord, fit, placeList, freightEditor, variantEditor, digitalFields, lawLang, termsSheet, termsBox, ownNote, partsOf, optOf, chooser, freightRows, needsPlace, packsOf, updates, partTitle };
+  A.gd = { NOD, tierRow, readTiers, badTiers, templates, setTemplates, templateSheet, templatesBox, bare, shipIn, shipOut, T, CONFIRM, reach, spanAt, nearBy, nearNote, landOf, centersP, windowFor, publicTerms, timed, noteOf, plainNote, pubBox, splitNote, BACK, backRows, backView, backWord, textsOf, openRaw, claimFacts, ladderOf, UNIT, unitOf, unitWord, MONEY, units, usdc, plus, EVERY, placeWord, placesWord, fit, placeList, freightEditor, variantEditor, digitalFields, lawLang, termsSheet, termsBox, ownNote, partsOf, optOf, chooser, freightRows, needsPlace, packsOf, updates, partTitle };
 })();

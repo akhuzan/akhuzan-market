@@ -350,6 +350,8 @@ back:<回跳地址原文字节的 SHA-256，小写十六进制>
 
 `POST /api/support/ask` 带 `chat`（浏览器标签页自己起的 32 位十六进制编号）时，这次的问题与回答加密保存 90 天，供客服查看；不记是哪个账号、来自哪个网络地址，本站只留编号的摘要。`DELETE /api/support/ask/<chat>` 是用户清除对话，服务器上的随即删除。`GET /api/desk/ai` 与 `GET /api/desk/ai/<id>` 只有客服账号登录后读得到，代理令牌不行。
 
+**材料随网站一起换。** AI 客服读的材料（`src/support-*.md` 与上手页、条款页）和 AI 接入线的工具与指南（`src/mcp.rs`、`src/selling.rs`、`src/buying.rs`、`web/prompts.js`）只写现行的做法：网站改了，就把原来那几句换掉，不在后面补一条，也不留旧做法；同一件事只写在一处，上手页写过的不再写。`src/ai_sync.rs` 在每次测试时查四样：客服材料里的页名键名，网页上现在都有；每个接口要么有 AI 工具用到，要么写明为什么不给；条款模板的每一项，AI 都设得了；客服材料的总长不超过定数。
+
 ### 5.4 代购声明与停用名单
 
 **代购声明。** 账号可以声明自己替买家在别的平台代买：`platforms`（接哪些平台的链接，取自第二节的平台表，至少一个）、`fee`（加价的数字：`{bps, min}`，标价的万分比 0 至 10000 与每单至少多少元；可空）与 `rule`（加价的补充说明，至多 60 字），两样至少写一样；价格由代购自己定，本站不设标准加价、`proofs`（交付哪些凭证，取自 `waybill`、`invoice`、`serial`、`record`）、`home`（做不做国内代购，即收货地在境内的订单，缺省 `true`）、`ship`（做跨境代购时写，不做为 `null`；`home` 为 `false` 时须有它，两样至少做一样：`to` 可寄往的国家或地区，ISO 3166-1 两位大写、不含 `CN`、1 至 250 个、按字母排；`channels` 渠道，取自 `post`（邮政小包与 EMS）、`express`（国际快递）、`line`（专线与集运），至少一个；`forwarder` 合作的转运公司或集运仓，至多 40 字，可空；`merge` 能否把几单合成一箱；`storage` 免费仓储天数，0 至 365）。`cap`（每单金额上限，可不写或为 `null`：这一单商品在平台上的标价合计至多多少，人民币元，1 至 9,999,999 的整数，不含加价与运费；它是代购自己公布的接单范围，买家照它选人，本站不拿它拦报价）。验货照片经开案后的案内消息交给买家，本站不另设一项。声明经运营方审核通过才出现在代购名单里；审核按声明的内容定键（SHA-256(`akhuzan.market.agent/1`、账号、平台、凭证、加价说明，换行分开；有 `ship` 时再加一行它的 JSON，只做跨境时再加一行 `abroad only`，有 `cap` 时再加一行 `cap <元>`)），改了内容就重新待审，内容没变则沿用原结论。`fee` 不在键里：它只有数字，改了立即生效。命令行：`akhuzan-market agent list|pass|reject`。
@@ -550,9 +552,9 @@ AI 用 §5.3.2 的模型、规则与当天的总次数，每个聊天一天至�
 
 **上架页的默认值。** 发货地先填账号所在地，寄送先填发货国。交付期限按发货地到最远一处收货地的距离（两国中心点之间的球面距离，`web/centers.json`）给出：本国之内 7 天；2,500 公里内 15，5,000 内 25，9,000 内 35，12,500 内 45，更远或含 `*` 的 60。确认期限要容得下退货：本国之内 30 天，寄往国外 90 天，数字商品 7 天；页面写明买家一直未确认的，到期才能收款，押金同时锁定。都可以随意改，改过的不再动。
 
-**条款模板。** 账号可以像存收货地址那样存几套上架条款，各有名字（至多 24 字，不重名），至多 20 套，其中一套是默认的；第一套自动为默认，删掉默认的那套，由余下最早的一套接替。一套的内容：`{deliver:{home, abroad, digital}, confirm:{home, abroad, digital}, open, refunds:[{percent, when}], note, shipFrom, chains}`，`deliver.digital` 与 `open` 以小时计，其余以天计；为 `null`、为空的一项照网站的默认值。`GET /api/me/templates` 读，`POST` 同址 `{name, terms, default}` 添加，`PUT /api/me/templates/<id>` 整套换掉，`PUT /api/me/templates/<id>/default` 设为默认，`DELETE` 删除，都交回 `{templates:[…]}`；`GET /api/me` 的 `templates` 也带着。改动须是登录的账号或「替我办事」的应用，读不限。
+**条款模板。** 账号可以像存收货地址那样存几套上架条款，各有名字（至多 24 字，不重名），至多 20 套，其中一套是默认的；第一套自动为默认，删掉默认的那套，由余下最早的一套接替。一套的内容：`{deliver:{home, abroad, digital}, confirm:{home, abroad, digital}, open, refunds:[{percent, when}], note, shipFrom, chains, shipping:[{to, freight}], elsewhere, duty, bought, proofs, format, licence, privateRuling, referrer}`，`deliver.digital` 与 `open` 以小时计，其余以天计；为 `null`、为空的一项照网站的默认值。`shipping`、`elsewhere`、`duty` 与商品包的同名各项同义（至多三档），`freight` 可以为空，留到上架时逐件填；`bought` 是货从别的平台代购，`proofs` 用于这样的商品与报价；`format`、`licence` 是数字商品的格式与授权范围；`privateRuling` 为 `false` 是不同意「买家要求的，判决书只公布哈希摘要」，默认同意；`referrer` 须在中间人名单里，经中间人或推广人的链接来的账号不用这一项。`GET /api/me/templates` 读，`POST` 同址 `{name, terms, default}` 添加，`PUT /api/me/templates/<id>` 整套换掉，`PUT /api/me/templates/<id>/default` 设为默认，`DELETE` 删除，都交回 `{templates:[…]}`；`GET /api/me` 的 `templates` 也带着。改动须是登录的账号或「替我办事」的应用，读不限。
 
-上架页一打开就填好默认的那套，可换选别的或「网站默认值」，再逐件修改；修改、续期与复制旧商品的，先照原商品，换选了模板才照模板换，模板没写的仍照原商品。这一页改过模板里的几项时，出现「更新模板」与「另存为新模板」。由服务器组包时（`POST /api/me/package`，AI 的 `make_listing`、`change_listing`、`quote_request`）同一套规矩：`template` 写哪一套（id 或名字），不写用默认的，改旧商品的不写就不用，`none` 是网站默认值；用了哪套写在答复的 `template`，填进去的写在 `filled`。不用于报价的：退款档位（报价另有自己的），隐私报价的补充说明，货款单的交付期限（跟着仓储天数走）。AI 用 `terms_template`（`do` 为 `add`、`change`、`default`、`delete`）管理，`my_shop` 的 `termTemplates` 读回。
+上架页一打开就填好默认的那套，可换选别的或「网站默认值」，再逐件修改；修改、续期与复制旧商品的，先照原商品，换选了模板才照模板换，模板没写的仍照原商品。这一页改过模板里的几项时，出现「更新模板」与「另存为新模板」。由服务器组包时（`POST /api/me/package`，AI 的 `make_listing`、`change_listing`、`quote_request`）同一套规矩：`template` 写哪一套（id 或名字），不写用默认的，改旧商品的不写就不用，`none` 是网站默认值；用了哪套写在答复的 `template`，填进去的写在 `filled`。模板里运费留空的，AI 不写 `shipping` 就组不成包，答复写明是哪一档；模板写了代购而这一件没有来源的，写进 `filled` 提醒，不替它编。经中间人的链接来的账号，由服务器组包时也固定写上那一位。不用于报价的：寄送与运费、判决书、中间人、退款档位（报价另有自己的），隐私报价的补充说明，货款单的交付期限（跟着仓储天数走）。AI 用 `terms_template`（`do` 为 `add`、`change`、`default`、`delete`）管理，`my_shop` 的 `termTemplates` 读回。
 
 ### 5.10 时间与时区
 

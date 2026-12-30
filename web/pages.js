@@ -312,7 +312,7 @@
     const pp = {};
     const setPP = () => Object.assign(pp, { physical: A.needsAddr(it), id: it.id, link: Lg.payLink, price: it.parts && it.parts.length ? priceNow() : ph0.price, count: qty, chainId: Lg.chain, chainName: netName(Lg.chain), guild: EN ? CAT.guild.nameEn : CAT.guild.name });
     setPP();
-    const buyByAI = () => A.sendAI('buy', pp);
+    const buyByAI = () => A.sendAI('buy', Object.assign({}, pp, { ruling: it.ruling === 'ask' && A.pv.wants(it.id) }));
     const shut = A.locked();
     const mainLabel = () => full ? S.soldOut : V.need ? A.gd.T[V.need === 'place' ? 'pickPlace' : 'pickOpt'] : V.refused ? (V.ask ? A.gd.T.askThere : A.gd.T.notThere) : shut ? S.locked : depOf(Lg) === false ? S.depNoPay : depOf(Lg) == null ? S.depChecking : isIOS ? S.toai.k : isStaged ? S.payStage(1) : S.pay;
     const payBtn = () => {

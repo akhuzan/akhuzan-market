@@ -1777,8 +1777,10 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 .gadd:hover{background:var(--accent-soft)}
 .gpost{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:center;font-size:13.5px;color:var(--ink2)}
 .gtier .grm{margin-top:6px}
-.gfoot{display:flex;justify-content:space-between;align-items:center;min-height:36px;gap:12px;flex-wrap:wrap}
-.gother{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;color:var(--ink2);white-space:nowrap}
+.gfoot{display:flex;align-items:center;min-height:36px}
+.gfoot:empty{display:none}
+.gelse{display:grid;grid-template-columns:auto minmax(0,max-content);gap:10px;justify-content:start;align-items:center}
+.gother{display:contents;font-size:13.5px;color:var(--ink2)}
 .gother .sel{width:auto;height:36px;padding-top:0;padding-bottom:0}
 .gterms{margin:0;padding:12px 14px;border-radius:var(--r-s);background:var(--bg2);font:13.5px/1.7 var(--font);color:var(--ink2);white-space:pre-wrap;overflow-wrap:anywhere}
 .gtbox .lab{margin-bottom:7px}
@@ -1802,6 +1804,17 @@ html:not([lang^=zh]) .dfrow{grid-template-columns:120px minmax(0,1fr)}
 .dfrow p{margin:0}
 .dfrow>div{white-space:pre-wrap}
 #dfform .lab{margin-bottom:8px}
+.tplg{border-top:1px solid var(--line2)}
+.tplg>summary{display:flex;align-items:center;justify-content:space-between;min-height:48px;cursor:pointer;list-style:none}
+.tplg>summary::-webkit-details-marker{display:none}
+.tplg>summary .ic{color:var(--ink3);transition:transform .15s}
+.tplg[open]>summary .ic{transform:rotate(180deg)}
+.tplg>.in{display:flex;flex-direction:column;gap:16px;padding:4px 0 18px}
+.gtform .tplg+.tplg{margin-top:-14px}
+.tplg .netcks+.hint{margin-top:8px}
+.dship .gtier,.dship .gtier:not(:has(.grm)){grid-template-columns:minmax(0,1fr)}
+.dship .gtier:has(.grm) .gpost{padding-inline-end:44px}
+.dship .gtier .grm{position:absolute;inset-inline-end:0;bottom:6px;margin:0}
 #dfform #d-tiers{margin-top:12px}
 @media (max-width:560px){#dfform .grid3 .inp{padding-inline:11px 38px}#dfform .grid3 .unit em{inset-inline-end:9px;font-size:12px}#dfform .grid3{grid-template-columns:repeat(3,minmax(0,1fr))}#dfform .grid3 .f>label{min-height:2.6em;display:flex;align-items:flex-end}}
 .gtform{display:flex;flex-direction:column;gap:14px}
@@ -2075,7 +2088,6 @@ html:not([lang^=zh]) .dfrow{grid-template-columns:120px minmax(0,1fr)}
 .regionf{display:grid;gap:8px}
 .regionf .lb{font-size:13px;color:var(--ink2)}
 .regionf .hint{margin:0}
-.gduty{margin-top:8px;justify-content:flex-end;width:100%}
 .gfreight .gduty[hidden]{display:none}
 .farhint{margin:-8px 0 22px}
 /* 手机页头留给搜索；所在地在首页与「我的」里改 */

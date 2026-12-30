@@ -8442,6 +8442,90 @@ async fn terms_templates_fill_listings() {
     let v = ai.call("make_listing", item(json!({"template": "没有这套"}))).await;
     assert_eq!(v["problems"][0]["field"], "template", "{v}");
 
+    // Where it ships, what stays the same from item to item, and what a listing says over it.
+    for bad in [
+        json!({"shipping": [{"to": [], "freight": "0"}]}),
+        json!({"shipping": [{"to": ["CN"], "freight": "0"}, {"to": ["CN"], "freight": "1"}]}),
+        json!({"shipping": [{"to": ["CN"], "freight": "x"}]}),
+        json!({"elsewhere": "maybe"}),
+        json!({"proofs": ["promise"]}),
+        json!({"licence": "长".repeat(201)}),
+        json!({"referrer": format!("0x{}", "5".repeat(40))}),
+    ] {
+        assert_eq!(add("乙", bad.clone()).await.0, 400, "{bad}");
+    }
+    let v = ai
+        .call(
+            "terms_template",
+            json!({"do": "add", "name": "亚洲小件", "deliver_abroad": 20, "elsewhere": "ask", "duty": "paid", "private_ruling": false,
+                   "shipping": [{"to": ["CN"], "freight": "0"}, {"to": ["JP", "KR"], "freight": "6"}],
+                   "proofs": ["record", "waybill"], "digital_format": "PDF", "digital_licence": "可商用，不得转售", "bought": true}),
+        )
+        .await;
+    let t = v["termTemplates"].as_array().unwrap().last().unwrap().clone();
+    assert!(
+        t["proofs"] == json!(["waybill", "record"]) && t["privateRuling"] == false && t["bought"] == true && t["shipping"][1]["to"] == json!(["JP", "KR"]),
+        "{t}"
+    );
+    let asia = |more: Value| {
+        let mut g = item(json!({"template": "亚洲小件"}));
+        g.as_object_mut().unwrap().remove("shipping");
+        g.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        g
+    };
+    let v = ai.call("make_listing", asia(json!({}))).await;
+    let all = v["listings"].to_string();
+    assert!(
+        v["listings"].as_array().unwrap().len() == 2 && all.contains("日本") && all.contains("已含在价格内") && !all.contains("哈希摘要"),
+        "two tiers from the set, duties paid, no private ruling: {v}"
+    );
+    assert!(v["filled"].to_string().contains("give source with its url"), "said, not passed over: {v}");
+    let v = ai
+        .call(
+            "make_listing",
+            asia(json!({"deliver_within": "7d", "source": {"url": "https://item.jd.com/100012043978.html"}, "shipping": [{"to": ["CN"], "freight": "2"}]})),
+        )
+        .await;
+    let one = v["listings"].to_string();
+    assert!(
+        v["listings"].as_array().unwrap_or_else(|| panic!("{v}")).len() == 1 && !one.contains("日本") && v["filled"].to_string().contains("proofs"),
+        "what the listing says comes first, the proofs from the set: {v}"
+    );
+    let v = ai
+        .call(
+            "make_listing",
+            asia(json!({"deliver_within": "24h", "category": "digital/templates", "digital": {"contents": "3 组笔刷", "format": "ABR"}})),
+        )
+        .await;
+    let digital = v["listings"][0]["terms"].as_str().unwrap_or_else(|| panic!("{v}")).to_string();
+    assert!(
+        digital.contains("格式：ABR") && digital.contains("授权范围：可商用，不得转售"),
+        "its own format, the set's licence: {digital}"
+    );
+    // A freight left open has to be said; back to the site's defaults with nothing in it.
+    let v = ai
+        .call(
+            "terms_template",
+            json!({"do": "change", "template": "亚洲小件", "shipping": [{"to": ["US"], "freight": ""}], "private_ruling": true}),
+        )
+        .await;
+    assert!(v["termTemplates"].as_array().unwrap().last().unwrap()["privateRuling"].is_null(), "{v}");
+    let v = ai.call("make_listing", asia(json!({}))).await;
+    assert!(
+        v["problems"][0]["field"] == "shipping" && v["problems"][0]["say"].to_string().contains("tier 1"),
+        "{v}"
+    );
+    let v = ai
+        .call(
+            "terms_template",
+            json!({"do": "change", "template": "亚洲小件", "shipping": [], "bought": false, "elsewhere": "", "duty": ""}),
+        )
+        .await;
+    assert!(v["termTemplates"].as_array().unwrap().last().unwrap()["shipping"] == json!([]), "{v}");
+    let v = ai.call("make_listing", asia(json!({}))).await;
+    assert_eq!(v["problems"][0]["field"], "shipping", "an AI has to say where it goes: {v}");
+    ai.call("terms_template", json!({"do": "delete", "template": "亚洲小件"})).await;
+
     // An item on chain keeps its own terms when it is changed, unless a set is named for it.
     let block = format!("item cup00001\ncategory home/tableware\nship-from CN-GD\naccount {seller}\nserves CN\npostage 0");
     post_listing(&a, &spec(ALPHA, &seller, &goods("茶杯", "白瓷。", &block, &[(&pic, "杯.jpg")])), 101);

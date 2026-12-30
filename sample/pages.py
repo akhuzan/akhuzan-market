@@ -47,7 +47,7 @@ L = {
                    ('准备押金', '每笔订单开案时从金库划出押金，结案后退回。按圣山契约行会现行报价，押金是售价的 7.5%：卖 100 USDC 的商品，备 7.5 USDC。同时出售几单，就备几份。另备少量 ETH 支付手续费。押金不足时无法开案。', None),
                    ('上架', '填写商品、选择发布网络并下载商品包，在 Eravon 中发布。页面每秒读取链上记录，读取到后与商品包逐项核对；审核通过后自动上架。', 'sellbtn'),
                    ('开通消息', '在 Eravon「设置 › 消息与通知」中打开「接收案内消息」。判官接单后，买家在消息中发送收货地址，交付凭证也在消息中提供。', None),
-                   ('接单与开案', '本站默认见款自动开案，开案期限 24 小时，买家不可自行开案。买家付款后，订单出现在本站「订单」页的「待开案」：复制回执，在 Eravon 的「订单」页点「粘贴回执」，随即开案。逾期未开案，买家可全额取回。', None),
+                   ('接单与开案', '本站默认见款自动开案，开案期限默认 24 小时，买家不可自行开案。买家付款后，订单出现在本站「订单」页的「待开案」：复制回执，在 Eravon 的「订单」页点「粘贴回执」，随即开案。逾期未开案，买家可全额取回。', None),
                    ('库存', '限量商品请在卖家区「商品 › 库存」中设置剩余件数，并将 Eravon 中的剩余单数改为相同数值。两边均随开案递减；售完后 Eravon 下架该商品，本站显示「无货」。', None),
                    ('发货', '判官接单后，在消息中查看买家的收货地址，按条款发货并提交交付凭证。买家尚未发送地址的，请在消息中提醒。', None),
                    ('买家申请退货或退款时', '没有争议时，你随时可以在 Eravon 中全额退款。上架前先设好退货条例，写明几天内提供退货地址、买家几天内寄回、几天内核对并退款；它随条款一起签署。买家申请退货或部分退款的，按这几个天数办理。买家发起争议的，由判官裁决：买家需预付诉讼费，数额为成交价的 5%，与你开案时预付的相同。判官依双方证据裁决，诉讼费由败诉方支付。请保留发货与验货凭证。', None),
@@ -335,12 +335,13 @@ def build(lang):
   <div class="field"><div class="lab"><span>{t["nets"]}</span></div><div class="nets" id="f-nets"></div><p class="hint">{t["netsHint"]}</p><div class="err" data-for="nets"></div></div>
   <div class="grid2">
     <div class="field"><label for="f-price">{t["price"]}</label><div class="unit"><input class="inp" id="f-price" type="number" min="0" step="any" placeholder="268"><em>USDC</em></div><div class="err" data-for="price"></div></div>
-    <div class="field" id="fw-from"><label for="f-from">{t["from"]}</label><div id="f-fromslot"></div></div>
+    <div class="field"><label for="f-limit">{t["limit"]}</label><input class="inp" id="f-limit" type="number" min="0" step="1" placeholder="{t["limitP"]}"><div class="err" data-for="limit"></div></div>
   </div>
-  <div class="field" id="f-freightslot"></div>
   <div class="field"><label class="switch"><input type="checkbox" id="f-phased" role="switch"><span class="knob" aria-hidden="true"></span>{t["phased"]}</label>
     <div id="phasebox" hidden><div id="phases"></div><button type="button" class="linkbtn" id="addphase">＋ {t["addPhase"]}</button><div class="err" data-for="phases"></div></div></div>
   <section class="termsec" id="fw-terms"><h2>{t["termsH"]}</h2>
+  <div class="field" id="fw-from"><label for="f-from">{t["from"]}</label><div id="f-fromslot"></div></div>
+  <div class="field" id="f-freightslot"></div>
   <div class="grid2" id="fw-times">
     <div class="field"><label for="f-dd">{t["dd"]}</label><div class="unit"><input class="inp" id="f-dd" type="number" min="1" step="1" value="7"><em id="f-ddu">{t["day"]}</em></div><div class="err" data-for="dd"></div></div>
     <div class="field"><label for="f-cd">{t["cd"]}</label><div class="unit"><input class="inp" id="f-cd" type="number" min="1" step="1" value="30"><em>{t["day"]}</em></div><div class="err" data-for="cd"></div></div>
@@ -350,10 +351,7 @@ def build(lang):
   <div class="field" id="f-termslot"></div>
   <div class="field" id="fw-del"><label for="f-del">{t["delL"]}</label><textarea class="ta sm" id="f-del" placeholder="{t["delP"]}"></textarea></div>
   </section>
-  <div class="grid2">
-    <div class="field"><label for="f-ref">{t["ref"]}</label><select class="sel" id="f-ref"><option value="">{t["refNone"]}</option></select></div>
-    <div class="field"><label for="f-limit">{t["limit"]}</label><input class="inp" id="f-limit" type="number" min="0" step="1" placeholder="{t["limitP"]}"><div class="err" data-for="limit"></div></div>
-  </div>
+  <div class="field"><label for="f-ref">{t["ref"]}</label><select class="sel" id="f-ref"><option value="">{t["refNone"]}</option></select></div>
   <p class="gnotice" id="f-again" hidden></p>
   <div class="out"><button type="button" class="btn primary lg" id="dl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>{t["dl"]}</button><span id="pk"></span><span class="zipname faint" id="zipname" role="status"></span></div>
   <div class="pkgout" id="pkgout" hidden></div>

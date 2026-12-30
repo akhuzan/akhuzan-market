@@ -9,6 +9,8 @@
 pub mod accounts;
 pub mod admin;
 pub mod agents;
+#[cfg(test)]
+mod ai_sync;
 pub mod app;
 pub mod asked;
 pub mod auth;

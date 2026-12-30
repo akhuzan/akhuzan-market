@@ -109,7 +109,7 @@ async fn make(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): Js
     let who = me.clone();
     // An item changed or copied keeps its own terms unless a set is named for it.
     let (asked_set, new) = (req.template.clone(), req.item.is_none());
-    let (said, picked) = app
+    let (said, picked, came_by) = app
         .store
         .read(move |c| {
             let set = if new || asked_set.is_some() {
@@ -117,9 +117,14 @@ async fn make(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): Js
             } else {
                 Ok(None)
             };
-            Ok::<_, ApiError>((pledge::declared(c, &who)?, set))
+            let by: String = c
+                .query_row("SELECT referred_by FROM accounts WHERE address = ?", [&who], |r| r.get(0))
+                .optional()?
+                .unwrap_or_default();
+            Ok::<_, ApiError>((pledge::declared(c, &who)?, set, by.to_lowercase()))
         })
         .await?;
+    let referrers = crate::templates::referrers(&app);
     let (template, house) = match picked {
         Ok(p) => p.unzip(),
         Err(e) => return Ok(problem("template", e.message)),
@@ -158,13 +163,65 @@ async fn make(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): Js
     if let Some(d) = &house {
         let quoted = asked.is_some();
         let hidden = asked.as_ref().is_some_and(|a| a.request["private"]["goods"] == true);
-        let sent = !quoted && !given.contains_key("digital") && !given.contains_key("source");
+        // Digital goods and goods from another platform, as said now or as the item has them.
+        let held = |k: &str| match given.get(k) {
+            Some(v) => v.is_object().then(|| v.clone()),
+            None => was
+                .as_ref()
+                .and_then(|(_, g)| serde_json::to_value(g).ok()?.get(k).filter(|v| v.is_object()).cloned()),
+        };
+        let (digital, source) = (held("digital"), held("source"));
+        let held_physical = digital.is_none();
+        let ships = !quoted && digital.is_none();
+        let sent = ships && source.is_none();
+        let to_fill = ships && !d.shipping.is_empty() && !given.contains_key("shipping");
+        if let Some(i) = d.shipping.iter().position(|t| to_fill && t.freight.is_empty()) {
+            return Ok(problem(
+                "shipping",
+                format!(
+                    "the terms template {} leaves the freight of tier {} to be said for each item: give shipping, with to as the template has it ({}) and the freight",
+                    template.as_deref().unwrap_or_default(),
+                    i + 1,
+                    json!(d.shipping)
+                ),
+            ));
+        }
+        // Said now, or kept from the item, the contents stay; the form and the licence are the set's
+        // where nothing else was said.
+        let digital = digital.filter(|_| !(d.format.is_empty() && d.licence.is_empty())).map(|mut v| {
+            for (k, own) in [("format", &d.format), ("licence", &d.licence)] {
+                if !own.is_empty() && given.get("digital").is_none_or(|g| g.get(k).is_none()) {
+                    v[k] = json!(own);
+                }
+            }
+            v
+        });
+        if let Some(v) = digital.clone().filter(|v| given.get("digital") != Some(v)) {
+            from_house.push(format!("digital: {v}"));
+            given.insert("digital".into(), v);
+        }
+        if d.bought && ships && source.is_none() {
+            from_house.push("the terms template is for goods from another platform: give source with its url, unless this item is the shop's own".into());
+        }
+        let known = referrers.contains(&d.referrer);
+        if !d.referrer.is_empty() && !quoted && !known && came_by.is_empty() {
+            from_house.push(format!(
+                "referrer {} of the template is no longer on the market's list and was left out",
+                d.referrer
+            ));
+        }
         let chains: Vec<u64> = d.chains.iter().copied().filter(|c| app.cfg.chain(*c).is_some()).collect();
         let parts = [
-            ("note", json!(d.note), !d.note.is_empty() && !hidden && !given.contains_key("digital")),
+            ("note", json!(d.note), !d.note.is_empty() && !hidden && held_physical),
             ("ship_from", json!(d.ship_from), !d.ship_from.is_empty() && sent),
             ("refunds", json!(d.refunds), !d.refunds.is_empty() && !quoted),
             ("chains", json!(chains), !chains.is_empty()),
+            ("shipping", json!(d.shipping), to_fill),
+            ("elsewhere", json!(d.elsewhere), ships && !d.elsewhere.is_empty()),
+            ("duty", json!(d.duty), ships && !d.duty.is_empty()),
+            ("proofs", json!(d.proofs), !d.proofs.is_empty() && (quoted || source.is_some())),
+            ("private_ruling", json!(d.private_ruling), !quoted && d.private_ruling.is_some()),
+            ("referrer", json!(d.referrer), !quoted && known && came_by.is_empty()),
         ];
         for (k, v, fits) in parts {
             if fits && !given.contains_key(k) {
@@ -172,6 +229,10 @@ async fn make(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): Js
                 given.insert(k.into(), v);
             }
         }
+    }
+    // An account a referrer's link brought in names that referrer, whoever writes the listing.
+    if asked.is_none() && referrers.contains(&came_by) {
+        given.insert("referrer".into(), json!(came_by));
     }
     let mut had = None;
     let goods = {
@@ -228,11 +289,6 @@ async fn make(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): Js
         _ => 0,
     };
     let chains: Vec<u64> = app.cfg.chains.iter().map(|c| c.id).collect();
-    let referrers: Vec<String> = app
-        .market
-        .snapshot()
-        .map(|s| s.referrers.iter().map(|r| r.address.to_lowercase()).collect())
-        .unwrap_or_default();
     let series = format!("0x{}", hex_encode(&random::<32>()?));
     let made = goods::compose(
         &goods,

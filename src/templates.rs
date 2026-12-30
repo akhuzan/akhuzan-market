@@ -1,6 +1,6 @@
 //! Sets of listing terms a shop keeps under names of its own, as an address book keeps addresses
-//! (spec §5.8): the times, the refund tiers, its own words, where it ships from and the networks
-//! it sells on. New listings and quotes begin with the default one, or with another chosen for
+//! (spec §5.8): the times, where it ships to and for how much, the refund tiers, its own words,
+//! and what else stays the same from item to item. New listings and quotes begin with the default one, or with another chosen for
 //! them. A part a set leaves out is the site's own default. Nothing here binds anyone: the listing
 //! does, once it is published, so a change reaches only what is made afterwards.
 
@@ -18,7 +18,8 @@ use crate::consts;
 use crate::crypto::{hex_encode, random};
 use crate::db::{self, iso};
 use crate::error::{ApiError, ApiResult, JsonBody};
-use crate::goods::{refunds_ok, Refund, REFUNDS};
+use crate::goods::{refunds_ok, Refund, Sending, EVERY, REFUNDS};
+use crate::listing::money_ok;
 
 /// Days a delivery or a confirmation may take, hours a digital delivery may.
 const DAYS_MAX: u32 = 365;
@@ -58,7 +59,25 @@ pub struct Set {
     pub note: String,
     pub ship_from: String,
     pub chains: Vec<u64>,
+    /// Freight left empty is filled in for each item. Not used in a quote, nor are `elsewhere`,
+    /// `duty`, `private_ruling` and `referrer`.
+    pub shipping: Vec<Sending>,
+    pub elsewhere: String,
+    pub duty: String,
+    /// The goods come from another platform, and what is handed over with them.
+    pub bought: bool,
+    pub proofs: Vec<String>,
+    /// Of digital goods.
+    pub format: String,
+    pub licence: String,
+    /// False: the buyer may not ask for a ruling published as its hash only. Null is the site's
+    /// default, that they may.
+    pub private_ruling: Option<bool>,
+    pub referrer: String,
 }
+
+/// Characters of a digital item's format or licence.
+const LINE_MAX: usize = 200;
 
 impl Set {
     fn checked(mut self, app: &App) -> ApiResult<Set> {
@@ -97,8 +116,51 @@ impl Set {
         if self.chains.iter().any(|c| app.cfg.chain(*c).is_none()) {
             return bad("chains are chain ids of this market".into());
         }
+        let mut seen = std::collections::BTreeSet::new();
+        for t in &self.shipping {
+            if t.to.is_empty() || t.to.iter().any(|c| c != EVERY && !consts::place_ok(c)) {
+                return bad("shipping: to names countries by ISO 3166 (US), provinces of China (CN-ZJ), CN, or \"*\" for everywhere else".into());
+            }
+            if t.to.iter().any(|c| !seen.insert(c.as_str())) {
+                return bad("shipping: a place is in one tier only".into());
+            }
+            if !t.freight.is_empty() && !money_ok(&t.freight) {
+                return bad("shipping: freight is USDC with at most two decimals; \"0\" is free, empty is filled in for each item".into());
+            }
+        }
+        if self.shipping.len() > 3 {
+            return bad("shipping has at most 3 tiers".into());
+        }
+        if !matches!(self.elsewhere.as_str(), "" | "no" | "ask") || !matches!(self.duty.as_str(), "" | "buyer" | "paid") {
+            return bad("elsewhere is no or ask; duty is buyer or paid".into());
+        }
+        if self.proofs.iter().any(|p| !consts::PROOFS.contains(&p.as_str())) {
+            return bad(format!("proofs are {}", consts::PROOFS.join(", ")));
+        }
+        self.proofs = consts::PROOFS
+            .iter()
+            .filter(|p| self.proofs.iter().any(|x| x == *p))
+            .map(|p| p.to_string())
+            .collect();
+        for t in [&mut self.format, &mut self.licence] {
+            *t = crate::accounts::clean(t);
+            if t.chars().count() > LINE_MAX || t.contains("```") {
+                return bad(format!("format and licence are one line of at most {LINE_MAX} characters each"));
+            }
+        }
+        self.private_ruling = self.private_ruling.filter(|on| !on);
+        self.referrer = self.referrer.to_lowercase();
+        if !self.referrer.is_empty() && !referrers(app).contains(&self.referrer) {
+            return bad("referrer is not one of this market's; leave it empty for none".into());
+        }
         Ok(self)
     }
+}
+
+/// The guild's referrers, by address.
+pub fn referrers(app: &App) -> Vec<String> {
+    let known = app.market.snapshot().map(|s| s.referrers.iter().map(|r| r.address.to_lowercase()).collect());
+    known.unwrap_or_default()
 }
 
 /// The account's sets as it sees them, in the order they were made.

@@ -141,6 +141,6 @@
     setInterval(async () => { if (document.hidden) return; try { const n = await get(), s = JSON.stringify(n); if (s !== was) { was = s; l = n; draw(); } } catch (e) { } }, 5000);
   }
 
-  A.pv = { T, sha, originals, fill, options, said, byDefault, check, quoteBox, sums, paySheet, detail, askBox, digestTick, save, read };
+  A.pv = { wants, T, sha, originals, fill, options, said, byDefault, check, quoteBox, sums, paySheet, detail, askBox, digestTick, save, read };
   if (A.PAGE === 'judge') judge();
 })();
