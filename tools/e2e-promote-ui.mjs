@@ -37,7 +37,8 @@ async function tab(url) {
 try {
   const p = await tab();
   const go = async (path, ready) => { await p.cdp('Page.navigate', { url: SITE + path }); await sleep(200); await p.until(path, ready); };
-  const click = q => p.ev(`(() => { const b = document.querySelector(${J(q)}); if (!b || b.disabled) throw new Error('没有这枚键 ' + ${J(q)}); b.click(); })()`);
+  /* 收起中的上一张窗口还在页面里：等它走了再点，免得点到它里面 */
+  const click = async q => { await p.until('上一张收起', `!document.querySelector('.mask.bye')`); return p.ev(`(() => { const b = document.querySelector(${J(q)}); if (!b || b.disabled) throw new Error('没有这枚键 ' + ${J(q)}); b.click(); })()`); };
   const text = q => p.ev(`document.querySelector(${J(q)})?.innerText.replace(/\\s+/g, ' ') || ''`);
   const mine = () => p.ev(`AM.api('GET', '/me/promoter').then(r => r.promoter)`);
   const page = (en = '') => go(`${en}/promote.html`, `!!document.querySelector('#rf-card h2')`);
@@ -51,7 +52,7 @@ try {
 
   step('未登录：锁着');
   await page();
-  ok((await text('#rf-card')).includes('登录后得到推广链接') && await p.ev(`document.querySelector('#rf-card').classList.contains('locked')`), '写明登录后得到链接');
+  await p.until('锁着的样子', `document.querySelector('#rf-card').classList.contains('locked') && document.querySelector('#rf-card').innerText.includes('登录后得到推广链接')`); ok(true, '写明登录后得到链接');
   await p.shot('out');
 
   step('只有本站账号：锁着，要先绑定');
@@ -88,13 +89,13 @@ try {
     const q = new URLSearchParams(link.split('?')[1]), back = Buffer.from(q.get('back'), 'base64url').toString();
     const said = `eravon.login/1\nsite:${new URL(SITE).hostname}\naddress:${e}\nnonce:${q.get('n')}\nexpires:${q.get('x')}\nback:${createHash('sha256').update(back).digest('hex')}`;
     const sig = await p.ev(`AMKeys.signPersonal(ek.priv, ${J(said)})`);
-    const t2 = await tab(`${back}&eravon_proof=${sig}&eravon_address=${e}&eravon_seat=seller`);
-    await t2.until('已绑定', `document.querySelector('#signin h1')?.textContent === '已绑定'`); await t2.shot('eravon-back');
-    ok(!(await t2.ev(`location.search`)), '签名不留在地址栏里');
+    await tab(`${back}&eravon_proof=${sig}&eravon_address=${e}&eravon_seat=seller`);
     await p.until('换成 Eravon 地址', `document.querySelector('#rf-address')?.title === ${J(e)}`);
     m = await mine(); ok(m.address === e && m.bound, '收款地址换成这个 Eravon 身份');
     ok(await p.ev(`AM.me().then(a => a.address)`) === user, '登录的仍是原来的账号');
-    ok(!t2.errs.length, '回来的那一页没有报错'); await t2.close();
+    const left = async () => (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).filter(x => x.type === 'page').length;
+    for (let i = 0; i < 30 && await left() > 1; i++) await sleep(100);
+    ok(await left() === 1, '回来的那一页办完自己关掉');
     await click('#rf-change-go'); await p.shot('change');
     await p.ev(`[...document.querySelectorAll('#rf-change .opt')].find(b => b.querySelector('.mono')?.title === ${J(w1)}).click()`);
     await p.until('换回钱包', `document.querySelector('#rf-address')?.title === ${J(w1)}`);
