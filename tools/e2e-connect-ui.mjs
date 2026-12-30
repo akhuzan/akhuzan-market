@@ -52,7 +52,7 @@ try {
   let t = await take(a, got.code); ok(t.scope === 'read act' && t.refresh_token, '换到令牌');
   const me = await call(t.access_token, 'my_shop'); ok(me.shop.name === '南山杂货' && me.shop.sellerAddresses[0] === SELLER, '工具替这个账号办事');
   await A.go('/connect-ai.html', `!!document.querySelector('[data-con]')`); await A.has('#ai-list', '替我办事'); await A.shot('c6-connected'); await A.shot('c6-connected', 375, 800);
-  await A.go('/me.html', `/1/.test((document.querySelector('#ai-count') || {}).textContent)`); await A.has('#ai-entry', '已接入 1 个'); await A.shot('c6-me'); await A.shot('c6-me', 375, 800); await A.click('#ai-entry'); await A.until('点进接入页', `!!document.querySelector('[data-con]')`);
+  await A.go('/me.html', `/1/.test((document.querySelector('#ai-count') || {}).textContent)`); await A.has('#ai-entry', '已接入 1 个'); ok(await A.ev(`document.querySelectorAll('#ai-entry svg').length`) === 1, '这张卡片只有箭头，机器人头只归 AI 客服'); await A.shot('c6-me'); await A.shot('c6-me', 375, 800); await A.click('#ai-entry'); await A.until('点进接入页', `!!document.querySelector('[data-con]')`);
   await A.go('/me.html#security', `!!document.querySelector('.acctmain .box')`); ok(await A.ev(`!document.querySelector('#ai-entry')`), '「安全」里不再有这一行');
 
   step('选图页：不用登录，传完 AI 就取得到');

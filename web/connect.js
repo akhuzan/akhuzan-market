@@ -138,7 +138,7 @@
   function entry(acct) {
     const n = el('span', { class: 'faint', id: 'ai-count' }, '');
     if (acct) A.api('GET', '/me/connections').then(r => { if (r.connections.length) n.textContent = T.rowN(r.connections.length); }, () => { });
-    return el('a', { class: 'aicard', id: 'ai-entry', href: 'connect-ai.html' }, el('span', { class: 'aiic' }, icon('bot', 22)), el('span', { class: 'meta' }, el('b', {}, T.t), el('small', {}, T.short)), n, icon('right', 14));
+    return el('a', { class: 'aicard', id: 'ai-entry', href: 'connect-ai.html' }, el('span', { class: 'meta' }, el('b', {}, T.t), el('small', {}, T.short)), n, icon('right', 14));
   }
   A.ai = { T, entry };
   A.pages = Object.assign(A.pages || {}, { connectai: pageConnect, photos: pagePhotos });

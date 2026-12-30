@@ -2430,13 +2430,11 @@ html:not([lang^=zh]) .dfrow{grid-template-columns:120px minmax(0,1fr)}
 /* 接入 AI：接入页、同意书与选图页 */
 .aicard{display:flex;align-items:center;gap:12px;padding:14px 16px;border:1px solid var(--line);border-radius:var(--r);transition:border-color .15s}
 .aicard:hover{border-color:var(--line2)}
-.aicard .aiic{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--accent-soft);color:var(--accent-ink)}
 .aicard .meta{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
 .aicard .meta b{font-size:15.5px}
 .aicard .meta small{font-size:12.5px;line-height:1.5;color:var(--ink3)}
 .aicard>.faint{flex:none;font-size:13px}
 .aicard>.ic{flex:none;color:var(--ink3)}
-.aicard .aiic .ic svg{width:22px;height:22px}
 .aiway{margin-top:18px}
 .aisteps .gstep{padding:12px 0;border-top:0}
 .aisteps .gstep .num{width:26px;height:26px;font-size:13px}
