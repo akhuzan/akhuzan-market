@@ -212,7 +212,7 @@
       const a = info.ai, sw = a ? el('input', { type: 'checkbox', role: 'switch', id: 'dk-ai', checked: a.on, 'aria-label': D.ai, onchange: async e => { const want = e.target.checked; try { info = await A.api('PUT', '/desk', { ai: want }); toast(want ? D.aiOn : D.aiOff); } catch (x) { toast(S.netErr); } drawBar(); } }) : null;
       bar.replaceChildren(el('div', { class: 'box' },
         el('label', { class: 'row swrow' }, el('span', { class: 'k' }, D.ai), el('span', { class: 'v' }, a ? el('span', { class: 'faint' }, D.used(a.today, a.perDay)) : el('span', { class: 'faint' }, D.noAi), sw ? el('span', { class: 'switch solo' }, sw, el('span', { class: 'knob', 'aria-hidden': 'true' })) : null)),
-        el('div', { class: 'row' }, el('span', { class: 'k' }, D.mcp), el('span', { class: 'v' }, el('button', { type: 'button', class: 'btn sm', id: 'dk-mcp', onclick: () => A.openPrompt('desk', { site: (A.CONF && A.CONF.siteOrigin) || location.origin }, { title: D.mcp }) }, S.promptKey), el('a', { class: 'btn sm', href: 'me.html#security' }, D.token))),
+        el('div', { class: 'row' }, el('span', { class: 'k' }, D.mcp), el('span', { class: 'v' }, el('button', { type: 'button', class: 'btn sm', id: 'dk-mcp', onclick: () => A.sendAI('desk', { site: (A.CONF && A.CONF.siteOrigin) || location.origin }) }, S.toai.k), el('a', { class: 'btn sm', href: 'me.html#security' }, D.token))),
         el('div', { class: 'row' }, el('span', { class: 'k' }, S.nt.k), el('span', { class: 'v' }, el('a', { class: 'btn sm', href: 'me.html#notify' }, D.noti)))));
     }
     /* 站内会话与邮件排在一起：邮件的编号前加 m */

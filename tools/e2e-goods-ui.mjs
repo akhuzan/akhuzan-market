@@ -174,7 +174,7 @@ try {
   await B.go('/item.html?id=' + id3, `!!document.querySelector('.payslot a')`); ok((await B.ev(`document.querySelector('.payslot a').href`)).endsWith('&ship=0'), '数字商品的付款链接写明不用寄送'); ok(!(await B.text('.info')).includes('寄往') && (await B.text('.info')).includes('6 小时'), '商品页写 6 小时交付，不问收货地'); await B.shot('b3-digital');
 
   await B.ev(`localStorage.setItem('am.paying', JSON.stringify({ item: ${J(id3)}, count: 1, price: '9' }))`); const t = await B.ev(`AM.payToken()`); await B.go(`/paid.html?id=${id3}&t=${t}&eravon_status=paid&eravon_chain=8453&eravon_order=0x${'e1'.repeat(20)}`, `!!document.querySelector('#digstep')`); await B.has('#digstep', '在 Eravon 消息中收取'); await B.shot('b4-paid');
-  await A.go('/seller.html', `!!document.querySelector('[data-auto]')`); await A.click('[data-auto]'); await A.has('.sheet', 'seller-message-send-file'); await A.shot('s8-auto');
+  await A.go('/seller.html', `!!document.querySelector('[data-auto]')`); await A.ev(`(() => { window.__copied = []; navigator.clipboard.writeText = async t => { window.__copied.push(t); }; })()`); await A.click('[data-auto]'); ok((await A.until('复制的', `window.__copied[0]`)).includes('seller-message-send-file'), '自动交付：发给 AI 助手'); await A.shot('s8-auto');
 
   step('付款回执：回跳即交给卖家，卖家在待开案里复制');
   const rc = (o, by) => 'eravon-receipt:' + Buffer.from(J({ buyerKey: BUYER, buyerPayout: BUYER, candidate: 0, openBy: Math.floor(Date.now() / 1000) + by, prev: '0x' + '0'.repeat(40), sig: '0x' + '33'.repeat(65), termsHash: o.termsHash, v: 'eravon.receipt/1' })).toString('base64url');
@@ -194,7 +194,7 @@ try {
   const back = JSON.parse(Buffer.from(all.slice('eravon-receipts:'.length), 'base64url')); ok(all.startsWith('eravon-receipts:') && back.each.length === 3 && [r1, r2, r3].includes('eravon-receipt:' + Buffer.from(J(back.each[0])).toString('base64url')), '三单合成一段');
   const hrefs = JSON.parse(await A.ev(`JSON.stringify([...document.querySelectorAll('#toopen [data-open], #toopen [data-openall]')].map(a => a.getAttribute('href')))`));
   ok(hrefs.length === 4 && hrefs.every(h => /^eravon:\/\/receipt\?r=eravon-receipts?:[\w-]+$/.test(h) && h.length <= 4096), '「在 Eravon 中开案」：回执原样放进链接，三单各一条、合起来一条');
-  await A.click('#rc-pk'); await A.has('.sheet', 'seller-receipt-paste'); await A.has('.sheet', '/api/me/receipts');
+  await A.click('#rc-pk'); const byAI = await A.until('发给 AI 的', `window.__copied[1]`); ok(byAI.includes('seller-receipt-paste') && byAI.includes('/api/me/receipts'), '待开案：发给 AI 助手');
   ok(chain.open(d5p, r1) === at, '开出的单就在回执推出的地址上'); await A.until('开案后从待开案里消失', `document.querySelectorAll('[data-rc]').length === 2`, 20);
 
   step('报价用复制的链接付款：付款结果页按报价的价核，报价卡撤下付款键');

@@ -7,9 +7,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 /// What each named command does, as Eravon's reference has it.
 const READ: &[(&str, &str)] = &[
+    ("buyer-address-prove", "signs that an address belongs to a website account; sends no transaction"),
     ("buyer-cancel", "takes back a paid order whose case is not open"),
     ("buyer-chain-add", "adds a network to this home"),
-    ("buyer-choose", "picks a candidate judge of a link"),
     ("buyer-commit", "commits a manifest of evidence files and delivers them to the judge"),
     ("buyer-complaint-write", "writes a complaint about the judge; sends nothing"),
     ("buyer-confirm", "confirms receipt: the shop is paid"),
@@ -17,6 +17,7 @@ const READ: &[(&str, &str)] = &[
     ("buyer-expire", "returns the money of an order never opened, past its time"),
     ("buyer-link-pay", "signs, pays and gives the receipt in one"),
     ("buyer-list", "lists the buyer's orders"),
+    ("buyer-login-sign", "signs a website sign-in link; sends no transaction"),
     ("buyer-message-evidence", "commits case messages as evidence"),
     ("buyer-message-lines", "says which lines of an order can be written on"),
     ("buyer-message-list", "lists an order's case messages"),
@@ -31,16 +32,21 @@ const READ: &[(&str, &str)] = &[
     ("buyer-shipto-list", "lists the saved shipping addresses"),
     ("buyer-shipto-send", "sends a shipping address to the seller, hidden from the judge"),
     ("buyer-show", "shows one order"),
+    ("buyer-vault-init", "makes the vault and its first identity; the words go to a file"),
+    ("buyer-vault-list", "lists the identities of the vault, locked or not"),
     ("buyer-wallet-balance", "reads the wallet's balances"),
+    ("seller-address-prove", "signs that an address belongs to a website account; sends no transaction"),
     (
         "seller-advance",
         "moves an opened case past a deadline; collects once the time to confirm is over",
     ),
+    ("seller-chain-add", "adds a network to this home"),
     ("seller-claim", "submits delivery"),
     ("seller-commit", "commits a manifest of evidence files and delivers them to the judge"),
     ("seller-complaint-write", "writes a complaint about the judge; sends nothing"),
     ("seller-expire", "returns the money of an order never opened, past its time"),
     ("seller-fund-check", "reads the deposit vault"),
+    ("seller-login-sign", "signs a website sign-in link; sends no transaction"),
     ("seller-message-evidence", "commits case messages as evidence"),
     ("seller-message-lines", "says which lines of an order can be written on"),
     ("seller-message-list", "lists an order's case messages"),
@@ -62,6 +68,8 @@ const READ: &[(&str, &str)] = &[
     ("seller-refund", "refunds the whole price"),
     ("seller-settings-messages", "turns case messages on or off"),
     ("seller-settle-offer", "signs a settlement and posts it for the buyer"),
+    ("seller-vault-init", "makes the vault and its first identity; the words go to a file"),
+    ("seller-vault-list", "lists the identities of the vault, locked or not"),
     ("seller-watch", "opens the orders that are paid"),
 ];
 
@@ -95,12 +103,15 @@ fn every_command_named_is_eravon_s_and_has_been_read() {
         })
         .collect();
     let read: BTreeMap<&str, &str> = READ.iter().copied().collect();
-    let prompts = include_str!("../web/prompts.js");
+    // The texts for either seat are written once, the seat left open.
+    let written = include_str!("../web/prompts.js");
+    let of = |seat: &str| written.replace("${seat}-", seat).replace("${p.seat}-", seat);
+    let prompts = [of("buyer-"), of("seller-")].concat();
     let sources = [
         ("buying.rs", include_str!("buying.rs")),
         ("selling.rs", include_str!("selling.rs")),
         ("mcp.rs", include_str!("mcp.rs")),
-        ("prompts.js", prompts),
+        ("prompts.js", prompts.as_str()),
     ];
     let mut seen = BTreeSet::new();
     for (file, text) in sources {

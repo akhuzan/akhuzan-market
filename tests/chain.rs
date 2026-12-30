@@ -5696,6 +5696,7 @@ async fn receipts_reach_the_shop() {
     // Through the tools: a buyer's agent without an account, the shop's with its token.
     let told = tool_json(&mcp(&srv.base, &[], vec![call_tool(1, "hand_in_receipt", json!({"receipt": good}))]).await[0]);
     assert_eq!(told["orders"][0]["state"], "told", "{told}");
+    assert_eq!(told["page"], format!("{}/en/orders.html#receipt={good}", srv.base), "what the person opens on a phone");
 
     // Deployed and not opened yet, the money there: still the shop's to open. Then the ways an
     // order that never opens ends: taken back by the buyer, or refunded with the time run out.

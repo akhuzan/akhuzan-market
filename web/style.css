@@ -176,6 +176,14 @@ main.wrap{min-height:60vh}
 .pk:hover{background:var(--accent-soft);border-color:var(--accent-line)}
 .pk svg{width:16px;height:16px}
 .pk.lg{height:50px;padding:0 18px}
+.pk.ai{white-space:nowrap}
+.pk.ai .brief,.pk.ai.short .full{display:none}
+.pk.ai.short .brief{display:inline}
+.pk.lg.short{min-width:48px;padding:0 13px;font-size:15px;font-weight:600}
+.brought:not(:empty){margin-bottom:14px}
+.pk.ai.lead{height:42px;padding:0 20px;gap:7px;font-size:14.5px;font-weight:600;background:var(--accent);border-color:transparent;color:var(--on-accent)}
+.pk.ai.lead:hover{background:var(--accent-h)}
+#ai-acts{display:grid;gap:10px}
 .pk.icon-only{width:50px;padding:0;color:var(--ink2)}
 .pk.icon-only svg{width:20px;height:20px}
 .pk.icon-only:hover{color:var(--ink);background:var(--bg2);border-color:var(--line2)}
@@ -362,9 +370,12 @@ button.ag:hover,a.ag:hover{box-shadow:var(--shadow);transform:translateY(-2px);b
 /* 动作键与它的提示词键并成一对：提示词键贴在右边，一眼看得出是这个动作的 */
 .pkjoin{display:inline-flex;flex:none}
 .pkjoin>.btn{border-top-right-radius:0;border-bottom-right-radius:0}
-.pkjoin>.pk{border-top-left-radius:0;border-bottom-left-radius:0;margin-inline-start:-1px;height:auto;align-self:stretch}
+.pkjoin>.btn+.pk{border-top-left-radius:0;border-bottom-left-radius:0;margin-inline-start:-1px;height:auto;align-self:stretch}
 .pkjoin>.btn.primary+.pk{border-color:transparent;background:var(--accent-soft);margin-inline-start:2px}
-@media (max-width:760px){.pkjoin>.pk span:not(.ic){display:none}.pkjoin>.pk{padding:0 10px}}
+@media (max-width:760px){.pkjoin>.pk .full{display:none}.pkjoin>.pk .brief{display:inline}.pkjoin>.pk{padding:0 10px}}
+#buycard .bpay:has(.pk.ai){flex-direction:column;gap:8px}
+#buycard .bpay>.pk.ai{height:42px}
+#buycard .bpay:has(.pk.ai)>.btn{flex:none;width:100%}
 .stkstep{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:var(--r);background:var(--bg2);font-size:13.5px}
 .stkstep p{margin:0}
 .stkstep .btn{flex:none}
@@ -633,7 +644,7 @@ button.ag:hover,a.ag:hover{box-shadow:var(--shadow);transform:translateY(-2px);b
 .buybar{display:none}
 @media (max-width:900px){
   .buybar{display:flex;gap:8px;align-items:center;position:fixed;inset-inline-start:0;inset-inline-end:0;bottom:0;z-index:40;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid var(--line)}
-  .buybar .btn.lg{flex:1;height:48px}
+  .buybar .btn.lg{flex:1;height:48px;padding:0 10px}
   .buybar .pk.lg{height:48px}
   .buybar .pk.icon-only{width:48px}
   .actions{display:none}
@@ -652,9 +663,8 @@ button.ag:hover,a.ag:hover{box-shadow:var(--shadow);transform:translateY(-2px);b
 .brow span:last-child{text-align:end;color:var(--ink2)}
 .brow .warn{color:var(--warm)}
 .buycard .qty{margin:0;flex-wrap:wrap;gap:8px 12px}
-.bpay,.bpay .pkjoin{display:flex}
+.bpay{display:flex}
 .bpay .btn{flex:1}
-.bpay .pkjoin{flex:1}
 .shopcard .sl{display:flex;gap:12px;align-items:center;min-width:0}
 .shopcard .av{width:42px;height:42px;font-size:17px;flex:none}
 .shopcard .meta{min-width:0}
@@ -1867,7 +1877,7 @@ html:not([lang^=zh]) .dfrow{grid-template-columns:120px minmax(0,1fr)}
 .payslot:has(.rlink) .paylink{min-width:220px}
 .bpay:has(.rlink){flex-wrap:wrap;gap:8px}
 .bpay .rlink{flex:1 0 100%}
-@media (max-width:420px){.buybar{gap:8px}.buybar .pk.lg:not(.icon-only){padding:0 14px}.buybar .pk.lg:not(.icon-only) span:not(.ic){display:none}.buybar .paylink{min-width:0;padding:0 14px}}
+@media (max-width:420px){.buybar{gap:8px}.buybar .pk.lg:not(.icon-only){padding:0 12px}.buybar .paylink{min-width:0;padding:0 14px}}
 .buybar:has(.rlink){flex-wrap:wrap}
 .buybar .btn.rlink{flex:1 0 100%;max-width:none;order:9;height:40px}
 .rlpair{display:inline-flex;gap:10px;margin-inline-start:auto}
@@ -2138,11 +2148,8 @@ html:not([lang^=zh]) .dfrow{grid-template-columns:120px minmax(0,1fr)}
 .claimdoc h4{margin:0;font-size:15.5px}
 .claimpick{display:flex;flex-wrap:wrap;gap:8px}
 .claimdoc .acts .pk{height:42px;padding-inline:16px}
-/* 右侧付款卡窄：长语言与分期商品里，提示词键只留图标，付款键可折行 */
-#buycard .pkjoin{display:flex;max-width:100%}
-#buycard .pkjoin .paylink{flex:1;min-width:0;height:auto;min-height:50px;padding-block:6px;white-space:normal;line-height:1.25;text-align:center;text-wrap:balance}
-#buycard .pkjoin.slim .paylink{padding-inline:16px}
-#buycard .pkjoin.slim .pk>span:not(.ic),:is(:lang(es),:lang(fr),:lang(id),:lang(ar)) #buycard .pkjoin .pk>span:not(.ic){display:none}
+/* 右侧付款卡窄：付款与「发给 AI 助手」上下排，付款键可折行 */
+#buycard .bpay .paylink{height:auto;min-height:50px;padding-block:6px;white-space:normal;line-height:1.25;text-align:center;text-wrap:balance}
 @media (max-width:560px){.sheet footer{flex-wrap:wrap}.sheet footer .btn{padding-inline:16px}.sheet footer .btn.ghost.atleft{margin-inline-start:0;padding-inline:4px}}
 /* 附来的译文：上面写明是机器翻译 */
 .msg .b.two>.trby{display:block;margin-bottom:3px;font-size:11.5px;opacity:.72}
@@ -2152,7 +2159,7 @@ html:not([lang^=zh]) .dfrow{grid-template-columns:120px minmax(0,1fr)}
 [dir=rtl] .sel{background-position:left 10px center}
 [dir=rtl] .sel.sm{background-position:left 8px center}
 [dir=rtl] .pkjoin>.btn{border-radius:0 var(--r-pill) var(--r-pill) 0}
-[dir=rtl] .pkjoin>.pk{border-radius:var(--r-pill) 0 0 var(--r-pill)}
+[dir=rtl] .pkjoin>.btn+.pk{border-radius:var(--r-pill) 0 0 var(--r-pill)}
 [dir=rtl] time{direction:ltr;unicode-bidi:isolate}
 /* 长语言与窄屏：键不折行，数带着单位写全，三格的名称顶端对齐 */
 .linkbtn{white-space:nowrap}

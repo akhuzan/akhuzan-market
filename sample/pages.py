@@ -52,16 +52,16 @@ L = {
                    ('发货', '判官接单后，在消息中查看买家的收货地址，按条款发货并提交交付凭证。买家尚未发送地址的，请在消息中提醒。', None),
                    ('买家申请退货或退款时', '没有争议时，你随时可以在 Eravon 中全额退款。上架前先设好退货条例，写明几天内提供退货地址、买家几天内寄回、几天内核对并退款；它随条款一起签署。买家申请退货或部分退款的，按这几个天数办理。买家发起争议的，由判官裁决：买家需预付诉讼费，数额为成交价的 5%，与你开案时预付的相同。判官依双方证据裁决，诉讼费由败诉方支付。请保留发货与验货凭证。', None),
                    ('不可出售的品类', '约法 R1 至 R10 所列品类；礼品卡与点卡按 R1 处理。', 'covbtn')],
-        'agentB': [('安装', '将以下提示词复制给你的 AI 代理。', 'deploy'),
+        'agentB': [('安装', '把安装步骤发给替你操作的 AI 助手。', 'deploy'),
                    ('接入 AI', '让自己的 AI 直接在本站查商品、找代购、发请求、看报价。', 'mcp'),
                    ('资金上限', '代理的买家地址只存入单笔订单所需的金额；退款地址填写自己的钱包。', None),
                    ('自动或逐次确认', '付款、确认收货与申请退款，可以让代理自动办理，也可以每次先问你。代理会先问你选哪一种。', None),
                    ('转回本地', '安装本地 Eravon 后换钥，身份与记录保留。', None)],
-        'agentS': [('安装', '将以下提示词复制给你的 AI 代理。', 'deploy'),
+        'agentS': [('安装', '把安装步骤发给替你操作的 AI 助手。', 'deploy'),
                    ('接入 AI', '让自己的 AI 直接在本站上架、改价、回复咨询、处理订单与退货。', 'mcp'),
                    ('收款与押金', '收款地址填写自己的钱包；代理的卖家地址只存入押金所需的金额。', None),
                    ('自动或逐次确认', '发布、提交交付、退款与和解，可以让代理自动办理，也可以每次先问你。代理会先问你选哪一种。', None),
-                   ('自动开案', '需要无人值守时，请让代理每隔几分钟从本站取一次回执并开案。提示词在「订单」页的「待开案」一栏，也附在上架后的发布提示词里。', None),
+                   ('自动开案', '需要无人值守时，请让代理每隔几分钟从本站取一次回执并开案。在「订单」页的「待开案」一栏点「发给 AI 助手」，即可交代它这样做。', None),
                    ('转回本地', '安装本地 Eravon 后换钥，身份与记录保留。', None)],
         'faqB': [('没有银行账户或银行卡，可以买吗？', '可以。只需要一个存有 USDC 的钱包。Eravon 就是这个钱包，装在手机上即可使用，不需要银行账户或银行卡。'),
                  ('我只有波场上的 USDT，怎么办？', '请先兑换。把它转入交易所，换成 USDC，再提到 Eravon 中的收款地址。圣山市场支持三条网络：以太坊主网、OP Mainnet 和 Base，选其中一条即可，以商品或报价支持的网络为准。'),
@@ -105,7 +105,7 @@ L = {
                  ('买家申请部分退款怎么办？', '商品不寄回。请在订单页写明的期限前答复：同意买家填写的金额，提出其他金额，或驳回并写明理由。双方同意后，请到 Eravon 中点「达成和解」，按订单上写的比例发出，买家同意后结案。其余货款归你，判官的待命费从你的押金中支付，其余押金退回。'),
                  ('买家发起争议怎么办？', '买家在 Eravon 中点「申请退款」即发起争议，需预付诉讼费，数额为成交价的 5%，与你开案时预付的相同。判官依双方证据与退款档位裁决，诉讼费由败诉方支付。裁决之前，双方同意即可和解结案：你在 Eravon 中点「达成和解」，退款比例由双方商定，也可以全额退还；买家同意后，双方预付的诉讼费随即退回。争议中不能由你单方面退款。'),
                  ('店铺的排名能提升吗？', '排序由服务器按公开代码计算，成交数、点击量与评价不参与；本站不出售展示位。')],
-        'askB': '发代购请求', 'dlE': '下载 Eravon', 'mkToken': '新建令牌', 'useA': '使用 AI 代理', 'sellB': '上架商品', 'covB': '查看约法', 'ordB': '查看订单', 'copy': '复制', 'startHB': '买家上手', 'startHS': '卖家上手',
+        'askB': '发代购请求', 'dlE': '下载 Eravon', 'mkToken': '新建令牌', 'useA': '使用 AI 代理', 'sellB': '上架商品', 'covB': '查看约法', 'ordB': '查看订单', 'copy': '复制', 'toAI': '发给 AI 助手', 'startHB': '买家上手', 'startHS': '卖家上手',
     },
     'en': {
         'html': 'en', 'langL': 'Language', 'brand': 'Akhuzan Market', 'sample': 'Sample · items, sellers, orders and chain records are examples', 'search': 'Search', 'searchL': 'Search', 'searchB': 'Search',
@@ -141,16 +141,16 @@ L = {
                    ('Ship', 'After the judge accepts the case, read the buyer’s delivery address in the messages, ship under the terms and submit the proofs of delivery. If the buyer has not sent an address, ask for one there.', None),
                    ('When a buyer asks for a return or a refund', 'With no dispute, you can refund in full in Eravon at any time. Set your return policy before you list: the days for giving an address, for the buyer to send the goods, and for checking and refunding. It is signed with the terms, and returns and partial refunds follow it. If the buyer opens a dispute, the judge rules: the buyer prepays a litigation fee of 5% of the price, the same amount you prepaid when the case opened. The judge rules on both sides’ evidence, and the losing party pays the fee. Please keep proof of dispatch and inspection.', None),
                    ('What you cannot sell', 'Anything in covenant items R1 to R10. Gift cards and game credits fall under R1.', 'covbtn')],
-        'agentB': [('Install', 'Copy this prompt to your AI agent.', 'deploy'),
+        'agentB': [('Install', 'Send the setup steps to the AI assistant that will act for you.', 'deploy'),
                    ('Connect your AI', 'Your own AI can search items, find buying agents, send requests and read quotes here.', 'mcp'),
                    ('Limit the funds', 'Keep only one order’s amount at the agent’s buyer address, and use your own wallet as the refund address.', None),
                    ('Automatic or ask each time', 'The agent can pay, confirm receipt and request refunds on its own, or ask you each time. It asks which you prefer first.', None),
                    ('Move to your device', 'Install Eravon locally and rotate the key; your identity and records carry over.', None)],
-        'agentS': [('Install', 'Copy this prompt to your AI agent.', 'deploy'),
+        'agentS': [('Install', 'Send the setup steps to the AI assistant that will act for you.', 'deploy'),
                    ('Connect your AI', 'Your own AI can list items, change prices, answer buyers and handle orders and returns here.', 'mcp'),
                    ('Payout and deposit', 'Use your own wallet as the payout address, and keep only the deposit you need at the agent’s seller address.', None),
                    ('Automatic or ask each time', 'The agent can publish, submit delivery, refund and settle on its own, or ask you each time. It asks which you prefer first.', None),
-                   ('Open cases unattended', 'To run without you, have the agent collect receipts from this site every few minutes and open the cases. The prompt is under To open on your Orders page, and in the publishing prompt you get when you list an item.', None),
+                   ('Open cases unattended', 'To run without you, have the agent collect receipts from this site every few minutes and open the cases. To set it up, press Send to AI assistant under To open on your Orders page.', None),
                    ('Move to your device', 'Install Eravon locally and rotate the key; your identity and records carry over.', None)],
         'faqB': [('I have no bank account or card. Can I buy?', 'Yes. All you need is USDC in a wallet. Eravon is that wallet: install it on your phone; it asks for no bank and no card.'),
                  ('I only have USDT on Tron. What now?', 'Change it first. Send it to an exchange, change it into USDC, and withdraw that to your receiving address in Eravon. Akhuzan Market supports three networks: Ethereum, OP Mainnet and Base. Any one of them will do, as long as the item or quote is on it.'),
@@ -194,7 +194,7 @@ L = {
                  ('A buyer asks for a partial refund. What now?', 'Nothing is sent back. Answer by the time shown on the order: agree to the buyer’s amount, offer another, or turn it down with a reason. Once you both agree, choose “Settle” in Eravon and send the share shown on the order; the order closes when the buyer accepts. The rest of the price is yours; the judge’s standby fee comes out of your deposit and the rest of the deposit returns to you.'),
                  ('A buyer has opened a dispute. What now?', 'A buyer opens one by choosing “Request refund” in Eravon, and prepays a litigation fee of 5% of the price, the same amount you prepaid when the case opened. The judge rules on both sides’ evidence and the refund tiers, and the losing party pays the fee. Before a ruling you can close the order by settlement if both sides agree: choose “Settle” in Eravon with any share you agree on, up to the full price; when the buyer accepts, the litigation fees both sides prepaid are returned. During a dispute you cannot refund on your own.'),
                  ('Can I raise my shop’s ranking?', 'The server ranks with public code, and sales counts, clicks and reviews are never used. The market sells no placement.')],
-        'askB': 'Send a request', 'dlE': 'Download Eravon', 'mkToken': 'Make a token', 'useA': 'Use an AI agent', 'sellB': 'Sell an item', 'covB': 'Read the covenant', 'ordB': 'View orders', 'copy': 'Copy', 'startHB': 'Buyer guide', 'startHS': 'Seller guide',
+        'askB': 'Send a request', 'dlE': 'Download Eravon', 'mkToken': 'Make a token', 'useA': 'Use an AI agent', 'sellB': 'Sell an item', 'covB': 'Read the covenant', 'ordB': 'View orders', 'copy': 'Copy', 'toAI': 'Send to AI assistant', 'startHB': 'Buyer guide', 'startHS': 'Seller guide',
     },
 }
 
@@ -379,7 +379,7 @@ def build(lang):
             elif extra == 'ordbtn':
                 x = f'<div class="acts"><a class="btn" href="orders.html">{t["ordB"]}</a></div>'
             elif extra == 'deploy':
-                x = f'''<pre id="deploy" class="code" tabindex="0" style="margin-top:14px"></pre><div class="acts"><button class="btn primary" id="copydeploy">{t["copy"]}</button></div>'''
+                x = f'''<div class="acts"><button type="button" class="btn primary" id="deploy">{t["toAI"]}</button></div>'''
             elif extra == 'mcp':
                 x = f'<div class="acts"><a class="btn primary" href="connect-ai.html">{t["t_connect"]}</a></div>'
             out.append(f'<li class="gstep"><span class="num">{i + 1}</span><div><h3>{h}</h3><p>{p}</p>{x}</div></li>')

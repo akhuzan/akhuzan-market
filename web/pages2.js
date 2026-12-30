@@ -33,15 +33,11 @@
   const leftDur = s => { const sec = Math.max(0, Math.floor(s)), u = sec >= 2 * 86400 ? 86400 : sec >= 2 * 3600 ? 3600 : 60; return dur(Math.max(1, Math.floor(sec / u)) * u); };
   A.leftDur = leftDur;
   function leftOf(iso, now) { const sec = Math.floor((Date.parse(iso) - now) / 1000); return sec > 0 ? S.leftT(leftDur(sec)) : S.overdue; }
-  /* kind：买家区的订单用 order，卖家区的用 sorder */
-  function orderPrompt(o, acts, kind = 'order') {
-    let act = acts[0];
-    const pre = el('pre', { class: 'code', tabindex: '0' });
-    const render = () => { pre.textContent = window.PROMPTS.make(kind, DL, { order: o.order, orders: o.orders, act, chainId: o.chain, chainName: netName(o.chain) }); };
-    const seg = el('div', {});
-    const drawSeg = () => seg.replaceChildren(acts.length > 1 ? segOf(acts.map(k => [k, S.act[k]]), act, k => { act = k; drawSeg(); render(); }) : '');
-    drawSeg(); render();
-    sheetOf(S.promptKey, [seg, pre], el('button', { class: 'btn primary copy', type: 'button', onclick: e => copyText(pre.textContent, e.currentTarget, pre) }, S.copy));
+  /* 一单能办的几件事：选一件即发给 AI。只有一件的直接发。kind：买家区的订单用 order，卖家区的用 sorder */
+  function orderAI(o, acts, kind = 'order') {
+    const send = act => A.sendAI(kind, { order: o.order, orders: o.orders, act, chainId: o.chain, chainName: netName(o.chain) });
+    if (acts.length === 1) return send(acts[0]);
+    const sh = sheetOf(S.toai.k, el('div', { class: 'login', id: 'ai-acts' }, acts.map(k => el('button', { type: 'button', class: 'opt', 'data-act': k, onclick: async () => { if (await send(k)) sh.close(); } }, el('span', {}, el('b', {}, S.act[k])), icon('right', 16)))));
   }
   /* ---------- 回执 ----------
      买家付款之后、卖家开案之前，链上没有这一单的记录。Eravon 写给买家的回执交到服务器，服务器自己算出订单地址、
@@ -128,11 +124,12 @@
     try { await ask(); } catch (e) { return toast(e.code === 'E_RATE' ? S.rate : e.code === 'E_TAKEN' ? P.taken : S.netErr); }
     const go = isIOS ? null : el('a', { class: 'btn primary', id: 'prove-go', href: r.link }, P.go);
     const cp = el('button', { type: 'button', class: 'btn', id: 'prove-copy', onclick: e => copyText(r.link, e.currentTarget) }, P.copy);
+    const ai = A.aiKey(() => A.sendAI('sign', { seat: old ? 'seller' : 'buyer', address: buyer, link: r.link, until: r.expiresAt }), isIOS ? 'lead' : ''); ai.id = 'prove-ai';
     const code = el('div', { class: 'qrbox' }), draw = () => { if (window.AMQR && !A.isAndroid) code.innerHTML = window.AMQR.svg(r.link, 264); };
     draw();
     const sh = sheetOf(P.t, el('div', { class: 'form', id: 'prove' }, el('p', { class: 'hint' }, A.CONF.eravonLogin ? P.lede + P.login : P.lede),
       el('div', { class: 'cbox' }, old ? [crow(S.kc.from, old, { copy: old }), crow(S.kc.to, buyer, { copy: buyer })] : crow(S.buyerAddr, buyer, { copy: buyer }), crow(P.acct, A.session.account.address, { copy: A.session.account.address })),
-      window.AMQR && !A.isAndroid ? [el('label', {}, P.qr), code, el('p', { class: 'hint center' }, P.phone)] : null, el('p', { class: 'hint center', role: 'status' }, P.wait)), [cp, go]);
+      window.AMQR && !A.isAndroid ? [el('label', {}, P.qr), code, el('p', { class: 'hint center' }, P.phone)] : null, el('p', { class: 'hint center', role: 'status' }, P.wait)), [A.isMobile ? null : cp, ai, go].filter(Boolean));
     let busy = false, over = false;
     const look = async () => {
       if (!sh.mask.isConnected) { clearInterval(timer); document.removeEventListener('visibilitychange', look); return; }
@@ -226,7 +223,7 @@
       past ? null : el('section', {}, el('p', {}, D.how), A.gd.claimFacts(o.amount || String(Math.round(Number(o.price) * 1e6)), l, true)),
       past ? null : A.pv.askBox(o),
       past || (item ? item.delivery === 'digital' : false) ? null : A.rt.suitRules(true),
-      past ? null : el('div', { class: 'acts' }, isIOS ? null : el('a', { class: 'btn primary toeravon', id: 'claim-go', href: 'eravon://', onclick: e => { if (A.CAT.sample) { e.preventDefault(); toast(S.sampleOpen); } } }, S.toEravon), A.promptKey(() => { sh.close(); orderPrompt(o, ['dispute', 'show']); }))));
+      past ? null : el('div', { class: 'acts' }, isIOS ? null : el('a', { class: 'btn primary toeravon', id: 'claim-go', href: 'eravon://', onclick: e => { if (A.CAT.sample) { e.preventDefault(); toast(S.sampleOpen); } } }, S.toEravon), A.aiKey(() => { sh.close(); orderAI(o, ['dispute', 'show']); }))));
   }
   function orderCard(o, now, openSet, redraw, more, all) {
     /* 代购的单（带会话对方的）与自有商品的单，进度各画各的 */
@@ -252,8 +249,8 @@
     const paidLine = o.local && !o.ended && seen && seen.phase === 0 && seen.balance != null && !(o.pay && o.pay.got > 0) ? el('span', { class: 'dl' + (seen.balance > 0 && seen.balance >= Number(o.price) ? '' : ' soon') }, icon(seen.balance > 0 && seen.balance >= Number(o.price) ? 'check' : 'clock', 14), seen.balance > 0 && seen.balance >= Number(o.price) ? S.paidSeen(num(String(seen.balance))) : S.paidNot) : null;
     const same = seen && seen.status === o.status && (seen.outcome || null) === (o.outcome || null);
     const check = async e => { const b = e.currentTarget; b.disabled = true; b.textContent = S.verifying; await readChain(o); redraw(); };
-    /* 提示词键：开案后贴在「前往 Eravon 订单」右边（它就是那一步的提示词），开案前单独排在末尾 */
-    const pkey = acts ? el('button', { type: 'button', class: 'pk', title: S.promptKey, onclick: () => orderPrompt(o, acts) }, icon('term'), el('span', {}, S.promptKey)) : null;
+    /* 「发给 AI 助手」：开案后贴在「前往 Eravon 订单」右边，开案前单独排在末尾 */
+    const pkey = acts ? A.aiKey(() => orderAI(o, acts)) : null;
     return el('article', { class: 'ocard' + (bought ? ' buying' : '') },
       el('header', {}, bought ? el('a', { class: 'oshop', href: 'agent.html?a=' + bought.o.peer.address }, avatarOf(A.bu.prof(bought.o.peer)), el('b', {}, A.bu.prof(bought.o.peer).nickname), icon('right', 13)) : el(s ? 'a' : 'span', { class: 'oshop', href: s ? 'shop.html?s=' + o.seller : null }, avatarOf(sp), el('b', { dir: 'auto' }, sp.nickname), s ? icon('right', 13) : null), el('span', { class: 'ohead-r' }, o.settling ? el('span', { class: 'tag settling' }, S.settling) : null, el('span', { class: 'ost st-' + o.status }, statusLine(o)))),
       el(it ? 'a' : 'div', { class: 'oitem', href: it ? 'item.html?id=' + it.id : null }, o.image ? el('img', { src: imgSha(o.image, 480), alt: '' }) : el('span', { class: 'noimg' }, icon(o.ship && o.ship.stage === 'freight' ? 'plane' : 'box', 24)),
@@ -277,7 +274,7 @@
             : opened && o.status === 'delivered' && !(more && more.o.return && !['ended', 'late'].includes(more.o.return.phase)) ? el('button', { type: 'button', class: 'btn sm', 'data-talk': o.order, onclick: () => openTalk(o, now, more && more.o.conversation, it) }, S.fd.talk) : null,
           canReview ? el('button', { type: 'button', class: 'btn sm', onclick: () => openReview(o, redraw.reload) }, S.writeReview) : null,
           bought && bought.o.kind === 'goods' && !bought.o.parcel && bought.o.steps.some(s => s.step === 'stored') && o.status !== 'closed' ? el('a', { class: 'btn sm primary', href: 'parcels.html' }, A.bu.T.goPack) : null,
-          next && !A.locked() && nextDep === false ? el('button', { type: 'button', class: 'btn sm', disabled: true }, S.depNoPay) : next && !A.locked() ? Object.assign(el('a', { class: 'btn sm primary', href: isIOS ? null : A.payHref(next.payLink, o.item, 1, A.needsAddr(it, o.quote)), onclick: e => { if (CAT.sample) { e.preventDefault(); toast(S.samplePay); } else if (isIOS) { e.preventDefault(); A.openPrompt('buy', { physical: A.needsAddr(it, o.quote), id: o.item, link: next.payLink, price: '', chainId: o.chain, chainName: netName(o.chain), guild: EN ? CAT.guild.nameEn : CAT.guild.name }, { title: S.payTitle, refund: true }); } } }, S.payNext(next.stage)), { onpay: () => { const ph = it && it.phases[next.stage - 1]; store.set('paying', { item: o.item, count: 1, price: ph ? ph.price : '', title: ph ? ph.title : null, stage: next.stage, stages: o.stages }); } }) : null,
+          next && !A.locked() && nextDep === false ? el('button', { type: 'button', class: 'btn sm', disabled: true }, S.depNoPay) : next && !A.locked() ? Object.assign(el('a', { class: 'btn sm primary', href: isIOS ? null : A.payHref(next.payLink, o.item, 1, A.needsAddr(it, o.quote)), onclick: e => { if (CAT.sample) { e.preventDefault(); toast(S.samplePay); } else if (isIOS) { e.preventDefault(); A.sendAI('buy', { physical: A.needsAddr(it, o.quote), id: o.item, link: next.payLink, price: '', chainId: o.chain, chainName: netName(o.chain), guild: EN ? CAT.guild.nameEn : CAT.guild.name }); } } }, S.payNext(next.stage)), { onpay: () => { const ph = it && it.phases[next.stage - 1]; store.set('paying', { item: o.item, count: 1, price: ph ? ph.price : '', title: ph ? ph.title : null, stage: next.stage, stages: o.stages }); } }) : null,
           opened && !isIOS ? null : pkey)),
       open_ ? el('div', { class: 'otl' },
         osec(S.dRec, o.events.map(e => orow(S.ev[e.k] || e.k, el('time', {}, fmtTime(e.at)), e.tx ? openMark(scan('tx', e.tx, o.chain)) : null)), 'line'),
@@ -312,7 +309,7 @@
     const box = $('#orders');
     try { await A.loadCatalog(); } catch (e) { return fail(box); }
     let tab = tabNow(KS);
-    const openSet = new Set();
+    const openSet = new Set(), rcHost = el('div', { class: 'brought' });
     let data = { now: new Date().toISOString(), orders: [] }, loadErr = false, skew = 0, body = null, read = false;
     const took = d => { data = d; read = true; skew = (Date.parse(d.now) || Date.now()) - Date.now(); };
     async function load() { loadErr = false; try { took(await fetchOrders(store.get('buyers', []))); } catch (e) { loadErr = true; } draw(); }
@@ -322,6 +319,9 @@
     async function loadWatch() {
       const a = await A.me();
       watched = a ? (a.buyers || []) : null;
+      /* 账号名下的买家地址（AI 替他付款、别的设备上开过提醒的）：这台设备一并列出 */
+      const here = store.get('buyers', []), more = (watched || []).filter(x => !here.some(y => y.toLowerCase() === x));
+      if (more.length) { store.set('buyers', here.concat(more)); load(); }
       if (a) { try { const st = await A.api('GET', '/me/notify'); channel = notified(st); } catch (e) { channel = null; } }
       draw();
     }
@@ -354,7 +354,7 @@
       body = el('div', {});
       const H = S.how;
       box.replaceChildren(el('div', { class: 'pagehead' }, el('h1', {}, S.ordersT)), A.bu.tabs('orders'),
-        el('div', { class: 'opage' }, el('div', {}, addrBar(store.get('buyers', [])), body),
+        el('div', { class: 'opage' }, el('div', {}, rcHost, addrBar(store.get('buyers', [])), body),
           el('aside', { class: 'oside' },
             el('div', { class: 'ocardinfo', id: 'ohow' }, el('h3', {}, H.t), el('ol', {}, H.steps.map(([h, t], i) => el('li', {}, el('i', {}, String(i + 1)), el('div', {}, el('b', {}, h), el('span', {}, t)))))))));
       drawBody();
@@ -378,6 +378,9 @@
     let bd = null;
     const boughtOf = o => { const x = bd && bd.orders.find(b => b.chain === o.chain && b.order === o.order); return x ? { o: x, d: bd } : null; };
     let bwatch = null; A.me().then(a => { if (a) (bwatch = A.bu.buying(d => { const same = bd && JSON.stringify(bd.orders) === JSON.stringify(d.orders); bd = d; if (!same) drawBody(); })).now(); });
+    /* AI 付完款给的链接：回执接在 # 后面，不经服务器日志。读进来即从地址栏拿掉，交一次并把这几单记进本机 */
+    const brought = (/^#receipt=(eravon-receipts?:[\w-]+)$/.exec(decodeURIComponent(location.hash)) || [])[1];
+    if (brought) { history.replaceState(null, '', location.pathname + location.search); rcHost.replaceChildren(receiptLine(brought, l => { notePending(l, brought); tab = 'all'; drawBody(); })); }
     draw(); load(); loadWatch();
     /* 状态变了就地更新：每 2 秒问一次服务器(没变化时只是一个空答复) */
     A.watch(() => { const a = store.get('buyers', []); return a.length ? '/orders?buyer=' + a.join(',') : null; }, async d => { await A.pv.fill(d.orders); took(d); loadErr = false; drawBody(); }, 2000);
@@ -1000,14 +1003,14 @@
       const ag = q.agreed, over = ag && !ag.expired ? A.bu.cents(q.price) - A.bu.cents(ag.price) : 0;
       const dep = A.CAT.sample || !q.payLink ? true : A.depositFor(q.chain, q.amount, q.fund);
       const why = q.order || q.paid ? null : A.locked() ? S.locked : q.payLink ? (dep === true || mineAs !== 'buyer' ? null : dep === false ? S.depNoQuote : S.depChecking) : q.stopped ? G.quoteStopped : q.review.result === 'invalid' ? G.quoteBad : G.quoteOff;
-      const buy = () => A.openPrompt('buy', { physical: !q.digital, id: q.item, link: q.payLink, price: q.price, chainId: q.chain, chainName: netName(q.chain), guild: EN ? A.CAT.guild.nameEn : A.CAT.guild.name, sums: q.hidden ? { goods: q.sum, note: q.delivery } : null }, { title: S.payTitle, refund: true });
+      const buy = () => A.sendAI('buy', { physical: !q.digital, id: q.item, link: q.payLink, price: q.price, chainId: q.chain, chainName: netName(q.chain), guild: EN ? A.CAT.guild.nameEn : A.CAT.guild.name, sums: q.hidden ? { goods: q.sum, note: q.delivery } : null });
       /* 隐私报价：浏览器重算的哈希与链上的对不上，就不给付款键 */
       const asked = (refsOf().find(m => m.request.ref === q.quote) || { request: {} }).request.private;
-      const payKey = () => isIOS ? el('button', { type: 'button', class: 'btn primary', onclick: buy }, S.pay)
+      const payKey = () => isIOS ? el('button', { type: 'button', class: 'btn primary', onclick: buy }, S.toai.k)
         : Object.assign(el('a', { class: 'btn primary', href: A.payHref(q.payLink, q.item, 1, !q.digital) }, S.pay), { onpay: () => store.set('paying', { item: q.item, title: q.title, price: q.price, seller: q.seller, digital: q.digital }) });
       const pay = !q.payLink || mineAs !== 'buyer' || A.locked() || dep !== true || (q.hidden && !q.same) ? null : [
         q.hidden ? el('button', { type: 'button', class: 'btn primary', 'data-check': '', onclick: () => A.pv.paySheet(q, payKey()) }, S.pay) : payKey(),
-        isIOS ? null : A.promptKey(buy)];
+        isIOS ? null : A.aiKey(buy)];
       return el('div', { class: 'quote' + (q.payLink || q.order || q.paid ? '' : ' off') },
         el('h4', {}, q.title, q.ship || q.source ? el('span', { class: 'sctag sc-' + (q.ship ? 'abroad' : 'home') }, G.sc[q.ship ? 'abroad' : 'home']) : null, q.ship ? el('span', { class: 'tag' }, G.stageShort[q.ship.stage]) : null, q.hidden ? el('span', { class: 'tag' }, A.pv.T.k) : null, q.settling ? el('span', { class: 'tag settling' }, S.settling) : null),
         q.source ? el('div', { class: 'src' }, q.assurance === 'own' ? null : el('span', { class: 'asr inline asr-' + q.assurance }, S.src.asr[q.assurance]), el('a', { class: 'srclink', href: q.source.url, target: '_blank', rel: 'noopener noreferrer nofollow' }, `${A.platName(q.source.platform)}${S.sep}${A.hostOf(q.source.url)}`, icon('ext', 13))) : null,
@@ -1431,7 +1434,7 @@
           el('a', { class: 'mini', href: scan('address', r.order, r.chain), target: '_blank', rel: 'noopener', title: S.open, 'aria-label': S.open, html: ICON.ext })))));
       const groups = keys.map(k => rcs.filter(r => r.seller === k));
       return el('section', { class: 'sec', id: 'toopen' }, el('div', { class: 'sechead' }, el('h2', {}, RC.t), el('span', { class: 'lr' }, many ? null : allKeys(rcs),
-        el('button', { type: 'button', class: 'pk', id: 'rc-pk', title: RC.pk, onclick: () => A.openPrompt('receipts', {}, { title: RC.pk }) }, icon('term'), el('span', {}, S.promptKey)))),
+        Object.assign(A.aiKey(() => A.sendAI('receipts', {})), { id: 'rc-pk' }))),
         el('p', { class: 'hint' }, can ? RC.hintOpen : RC.hint),
         groups.map(l => many ? el('div', { class: 'rcgroup', 'data-key': l[0].seller }, el('div', { class: 'sechead' }, el('span', { class: 'mono faint' }, short(l[0].seller)), el('span', { class: 'lr' }, allKeys(l))), rows(l)) : rows(l)));
     }
@@ -1467,7 +1470,7 @@
             el('div', { class: 'gmeta' }, [r.it ? `${num(r.it.price)}${r.it.priceTo && r.it.priceTo !== r.it.price ? '–' + num(r.it.priceTo) : ''} USDC` : r.newest.price ? `${num(r.newest.price)} USDC` : null, r.it && !r.it.soldOut ? (left == null ? K.unl : K.left(left)) : null, r.chains.map(netName).join(S.comma), r.end ? G.until(A.fmtDate(new Date(r.end).toISOString())) : null].filter(Boolean).join(S.sep)),
             r.state.why ? el('p', { class: 'gwhy' }, r.state.why) : null, r.soon ? el('p', { class: 'gwhy' }, G.soon(leftDur((r.end - now) / 1000))) : null,
             own ? el('div', { class: 'gacts' }, el('a', { class: 'btn sm' + (r.soon || r.dead ? ' primary' : ''), href: 'sell.html?' + (r.soon || r.dead ? 'renew=' : 'edit=') + r.id }, r.soon || r.dead ? G.renew : G.edit), el('a', { class: 'btn sm', href: 'sell.html?copy=' + r.id }, G.copy),
-              r.it ? el('button', { type: 'button', class: 'btn sm', 'data-stock': r.id, onclick: () => stockSheet(r.it, draw) }, K.edit) : null, r.it && r.it.delivery === 'digital' ? el('button', { type: 'button', class: 'btn sm', 'data-auto': r.id, onclick: () => A.openPrompt('autodeliver', { title: L(r.it, 'title'), item: r.it.item }, { title: S.autoT }) }, S.autoK) : null) : null)); }))
+              r.it ? el('button', { type: 'button', class: 'btn sm', 'data-stock': r.id, onclick: () => stockSheet(r.it, draw) }, K.edit) : null, r.it && r.it.delivery === 'digital' ? el('button', { type: 'button', class: 'btn sm', 'data-auto': r.id, title: S.toai.k, onclick: () => A.sendAI('autodeliver', { title: L(r.it, 'title'), item: r.it.item }) }, S.autoK) : null) : null)); }))
         : el('div', { class: 'empty-s' }, S.noListings));
     }
     function draw() {
@@ -1493,7 +1496,7 @@
               el('div', { class: 'lt' }, el('b', {}, L(o, 'title') || short(o.order)), el('span', { class: 'faint' }, [netName(o.chain), `${num(o.price)} USDC`, o.status === 'closed' ? null : (o.deliverBy ? `${S.dl.deliverBy} · ${leftOf(o.deliverBy, now)}` : o.confirmBy ? `${S.dl.confirmBy} · ${leftOf(o.confirmBy, now)}` : null), addr === EVERY ? short(o.seller) : null].filter(Boolean).join(' · '))),
               el('div', { class: 'lr' }, o.settling ? el('span', { class: 'tag settling' }, S.settling) : null, el('span', { class: 'ost st-' + o.status }, statusLine(o)),
                 b && b.kind !== 'digital' && o.status !== 'closed' ? el('button', { type: 'button', class: 'btn sm primary', 'data-upd': o.order, onclick: () => A.bu.openUpdate(b, bd, () => bw.now()) }, A.bu.T.upd) : null,
-                el('button', { type: 'button', class: 'pk', onclick: () => orderPrompt(o, { opened: (A.needsAddr(A.itemOf(o.item), o.quote) ? ['saddr'] : []).concat(['claim', 'refund', 'show']), delivered: ['settle', 'refund', 'show'], disputed: ['settle', 'show'] }[o.status] || ['show'], 'sorder') }, icon('term'), el('span', {}, S.promptKey)),
+                A.aiKey(() => orderAI(o, { opened: (A.needsAddr(A.itemOf(o.item), o.quote) ? ['saddr'] : []).concat(['claim', 'refund', 'show']), delivered: ['settle', 'refund', 'show'], disputed: ['settle', 'show'] }[o.status] || ['show'], 'sorder')),
                 el('a', { class: 'mini', href: scan('address', o.order, o.chain), target: '_blank', rel: 'noopener', title: S.open, 'aria-label': S.open, html: ICON.ext })),
               b ? (b.kind === 'own' || b.kind === 'digital' ? (o.stages > 1 ? null : A.bu.ownTrack(o, b.kind === 'digital', b)) : A.bu.track(b, bd)) : null, A.rt.suitBox(o, b), A.rt.panel(o, b, true, () => bw.now()))))]
             : rcs.length ? null : rcsRead ? el('div', { class: 'empty-s' }, S.noSOrders) : el('div', { class: 'empty-s' }, S.readingList)) : null));
@@ -2107,7 +2110,7 @@
       ok && it && it.delivery === 'digital' ? el('div', { class: 'nextstep', id: 'digstep' }, el('b', {}, S.digT), el('p', {}, S.digNext), isIOS ? null : el('a', { class: 'btn sm toeravon', href: 'eravon://', onclick: e => { if (A.CAT.sample) { e.preventDefault(); toast(S.sampleOpen); } } }, S.toEravon)) : null,
       ok && A.needsAddr(it, pm && pm.digital ? 'digital' : !it) ? el('div', { class: 'nextstep', id: 'addrstep' }, el('b', {}, S.addrT), el('p', {}, S.addrNext),
         el('span', { class: 'pkjoin' }, isIOS ? null : el('a', { class: 'btn sm toeravon', href: 'eravon://', onclick: e => { if (A.CAT.sample) { e.preventDefault(); toast(S.sampleOpen); } } }, S.toEravon),
-          A.promptKey(() => orderPrompt({ order: batch[0], orders: batch, chain }, ['addr'])))) : null,
+          A.aiKey(() => orderAI({ order: batch[0], orders: batch, chain }, ['addr'])))) : null,
       qs.get('t') !== A.payToken() && A.appKey() ? el('div', { class: 'acts' }, A.appKey()) : null,
       el('div', { class: 'acts' }, restLink && !A.locked() ? el('a', { class: 'btn primary', id: 'payrest', href: A.payHref(restLink, it.id, want - paidN, A.needsAddr(it)) }, S.payRest(want - paidN)) : null,
         el('a', { class: 'btn' + (restLink && !A.locked() ? '' : ' primary'), href: 'orders.html' }, S.goOrders), el('a', { class: 'btn', href: 'index.html' }, S.goOn))));
@@ -2579,9 +2582,9 @@
         then(b);
       });
     }
-    $('#dl').onclick = () => build(async b => {
+    /* 包已交到卖家或他的 AI 手里：记下它，等链上出现 */
+    async function handed(b) {
       const packs = b.packs;
-      for (const p of packs) { const a = el('a', { href: URL.createObjectURL(p.blob), download: p.name }); document.body.append(a); a.click(); a.remove(); if (packs.length > 1) await new Promise(r => setTimeout(r, 400)); }
       const names = packs.map(p => p.name); store.set('lastzip', names.join(' '));
       status.textContent = S.zipDone(names.length > 1 ? S.gsl.packs(names.length) : names[0]);
       /* 改商品时链上已有旧版：记下它们，等待面板只看这次之后的 */
@@ -2595,8 +2598,14 @@
       const rest = asked.length - new Set([...asked.map((l, i) => i).filter(i => chosen.has(i) || quotedUrls.has(asked[i].url))]).size;
       $('#pubwatch').replaceChildren(panel, rest > 0 ? el('button', { type: 'button', class: 'btn', id: 'quotenext', onclick: () => { const q = Object.assign({}, quoting, { keep: { fast: fast.checked, tpl: tplId, nets: $$('#f-nets input:checked').map(i => +i.value), v: ['f-store', 'f-until', 'f-dd', 'f-cd', 'f-open'].map(k => ($('#' + k) || {}).value) }, done: [...quotedUrls, ...asked.filter((l, i) => chosen.has(i)).map(l => l.url)] }); A.bu.startQuote(q); } }, U.next(rest)) : '');
       panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    });
-    $('#pk').replaceWith(A.promptKey(() => build(b => A.openPrompt('publish', { zip: store.get('lastzip', 'akhuzan-xxxxxxxx.zip'), guild: EN ? CAT.guild.nameEn : CAT.guild.name, chains: b.d.chains.map(id => ({ id, name: netName(id), pointer: `galeed:guild:${id}:${CAT.guild.address}` })), old: !!was && mode !== 'copy' }, { title: S.publishT })), true));
+    }
+    $('#dl').onclick = () => build(async b => { await A.savePacks(b.packs); await handed(b); });
+    /* 备好了包再发：分享菜单只在按下的那一刻打得开 */
+    $('#pk').replaceWith(Object.assign(A.aiKey(() => build(b => {
+      const p = { zip: b.packs.map(x => x.name).join(' '), links: b.sums ? null : b.packs.map(x => x.url), guild: EN ? CAT.guild.nameEn : CAT.guild.name, chains: b.d.chains.map(id => ({ id, name: netName(id) })), old: !!was && mode !== 'copy' };
+      const go = Object.assign(A.aiKey(async () => { if (await A.sendAI('publish', p, b.sums ? b.packs : null)) { sh.close(); await handed(b); } }, 'lead'), { id: 'pk-go' });
+      const sh = sheetOf(S.toai.ready, el('p', { class: 'hint' }, p.zip), go);
+    }), 'lg'), { id: 'pk' }));
     /* 进了页面才登录的：还没动手填，就补上他默认的那套模板 */
     document.addEventListener('am:account', () => { if (ready) { if (!was && tplId === 'site' && !$('#f-name').value.trim() && !imgs.length) useDefault(); else fillSel(); } terms.ask(true); upd(); });
     /* 改的只是价格、库存与运费，就不用重新审核；别的一动就要。先说清楚，免得改完才发现商品暂时不展示 */
@@ -2715,12 +2724,9 @@
     const have = tabs.map(b => b.dataset.k);
     pick(have.includes(location.hash.slice(1)) ? location.hash.slice(1) : have[0]);
     addEventListener('hashchange', () => { const k = location.hash.slice(1); if (have.includes(k)) pick(k); });
-    /* 买家区的上手页给买家席的安装提示词，卖家区的给卖家席的 */
-    const pre = $('#deploy');
-    const render = () => { pre.textContent = window.PROMPTS.make('deploy', DL, { role: A.ZONE }); };
-    $('#copydeploy').onclick = e => copyText(pre.textContent, e.currentTarget, pre);
+    /* 买家区的上手页让 AI 装买家席，卖家区的装卖家席 */
+    $('#deploy').onclick = () => A.sendAI('deploy', { role: A.ZONE });
     $$('[data-goagent]').forEach(a => { a.onclick = e => { e.preventDefault(); pick('agent'); scrollTo({ top: 0, behavior: 'smooth' }); }; });
-    render();
     A.loadCatalog().catch(() => { });
   }
 

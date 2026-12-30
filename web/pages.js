@@ -312,14 +312,14 @@
     const pp = {};
     const setPP = () => Object.assign(pp, { physical: A.needsAddr(it), id: it.id, link: Lg.payLink, price: it.parts && it.parts.length ? priceNow() : ph0.price, count: qty, chainId: Lg.chain, chainName: netName(Lg.chain), guild: EN ? CAT.guild.nameEn : CAT.guild.name });
     setPP();
-    const buyPrompt = () => A.openPrompt('buy', pp, { title: S.payTitle, refund: true });
+    const buyByAI = () => A.sendAI('buy', pp);
     const shut = A.locked();
-    const mainLabel = () => full ? S.soldOut : V.need ? A.gd.T[V.need === 'place' ? 'pickPlace' : 'pickOpt'] : V.refused ? (V.ask ? A.gd.T.askThere : A.gd.T.notThere) : shut ? S.locked : depOf(Lg) === false ? S.depNoPay : depOf(Lg) == null ? S.depChecking : isIOS ? S.payAgent : isStaged ? S.payStage(1) : S.pay;
+    const mainLabel = () => full ? S.soldOut : V.need ? A.gd.T[V.need === 'place' ? 'pickPlace' : 'pickOpt'] : V.refused ? (V.ask ? A.gd.T.askThere : A.gd.T.notThere) : shut ? S.locked : depOf(Lg) === false ? S.depNoPay : depOf(Lg) == null ? S.depChecking : isIOS ? S.toai.k : isStaged ? S.payStage(1) : S.pay;
     const payBtn = () => {
       if (!full && V.need) return el('button', { class: 'btn primary lg', type: 'button', 'data-need': V.need, onclick: () => pickr.focus() }, mainLabel());
       if (!full && V.refused) return el('button', { class: 'btn primary lg', type: 'button', disabled: !V.ask || !sp.hasAccount, onclick: () => openAsk(it) }, mainLabel());
       if (full || shut || depOf(Lg) !== true) return el('button', { class: 'btn primary lg', type: 'button', disabled: true }, mainLabel());
-      if (isIOS) return el('button', { class: 'btn primary lg', type: 'button', onclick: buyPrompt }, mainLabel());
+      if (isIOS) return el('button', { class: 'btn primary lg', type: 'button', onclick: buyByAI }, mainLabel());
       return Object.assign(el('a', { class: 'btn primary lg paylink', href: A.payHref(Lg.payLink, it.id, qty, A.needsAddr(it)), onclick: e => { if (CAT.sample) { e.preventDefault(); toast(S.samplePay); } } }, mainLabel()), { onpay: () => store.set('paying', { item: it.id, count: qty, price: dueNow(), ...(isStaged ? { stage: 1, stages: it.phases.length } : {}), part: (V.part && V.part.id) || null, title: V.part && V.part.id ? V.part.title : null }) });
     };
     const favBtn = () => {
@@ -475,7 +475,7 @@
         brow(S.network, netName(Lg.chain)),
         brow(S.lv.feeK, payFee),
         qtyMax > 1 ? el('div', { class: 'qty' }) : null,
-        el('div', { class: 'bpay' }, isIOS || !canPay() ? payBtn() : el('span', { class: 'pkjoin' + (it.phases.length > 1 ? ' slim' : '') }, payBtn(), A.promptKey(buyPrompt))),
+        el('div', { class: 'bpay' }, isIOS || !canPay() ? payBtn() : [payBtn(), A.aiKey(buyByAI)]),
         leftN != null && !full ? brow(S.stk.t, S.stk.left(leftN)) : null,
         brow(S.openK, S.openV(dur(ph0.openWindow)), 'two'),
         backs.length ? brow(A.rt.T.t, backLink()) : null,
@@ -499,7 +499,7 @@
       $('#ipr', info).replaceWith(Object.assign(priceEl(), { id: 'ipr' }));
       const lt = $('#lefttag', info), lr = $('#leftrow', info); lt.hidden = !full && leftN == null; lt.className = 'tag' + (full || leftN <= 5 ? ' warm' : ''); lt.textContent = full ? S.soldOut : leftN != null ? S.left(leftN) : '';
       lr.hidden = lt.hidden; $('dd', lr).className = full ? 'warn' : ''; $('dd', lr).textContent = full ? S.stk.out : leftN != null ? S.stk.left(leftN) : '';
-      $('.payalso', info).replaceChildren(...[isIOS || !canPay() ? null : A.promptKey(buyPrompt, true), qrBtn()].filter(Boolean));
+      $('.payalso', info).replaceChildren(...[isIOS || !canPay() ? null : A.aiKey(buyByAI, 'lg'), qrBtn()].filter(Boolean));
       $('.settle', info).textContent = 'USDC · ' + netName(Lg.chain);
       const ok = A.depositOk(it, Lg.chain, Lg), dep = $('.dep', info);
       $('#dephint', info).hidden = full || shut || !!V.need || V.refused || depOf(Lg) !== false;
@@ -507,7 +507,7 @@
       $('.payslot', info).replaceWith(el('span', { class: 'payslot' }, payBtn()));
       $('.chainbody', lower).replaceChildren(chainBody()); paintNote(); $('#claimbox .claimfacts', info).replaceWith(A.gd.claimFacts(Lg.amount || ph0.amount, ph0.tiers));
       verifyOut.hidden = true;
-      const bb = $('#buybar'); if (bb) bb.replaceChildren(...[favBtn(), askBtn('pk lg icon-only'), isIOS || !canPay() ? null : A.promptKey(buyPrompt, true), payBtn()].filter(Boolean));
+      const bb = $('#buybar'); if (bb) bb.replaceChildren(...[favBtn(), askBtn('pk lg icon-only'), isIOS || !canPay() ? null : A.aiKey(buyByAI, 'lg short'), payBtn()].filter(Boolean));
     };
     /* 核对：浏览器直接读链，逐项与目录比；不经过本站的服务器 */
     verifyBtn.onclick = async () => {

@@ -60,13 +60,13 @@
       preview: '预览版，尚未开放交易', enterPreview: '进入预览', promoNote: '开站期活动：介绍卖家入驻，6 个月内分得市场仲裁收入的 30%', locked: '尚未开放交易',
       favOn: '已收藏', favOff: '已取消收藏', fav: '收藏', close: '关闭', copied: '已复制', copy: '复制', share: '复制链接', linkCopied: '已复制链接', top: '回到顶部', cancel: '取消', inApp: '在应用中继续', ok: '确定', save: '保存', edit: '编辑', send: '发送', retry: '重试',
       netErr: '无法连接服务器。请稍后重试。', loadErr: '无法读取目录。请刷新页面。',
-      promptKey: '提示词', refund: '退款地址', refundPh: '0x…（选填）', addrErr: '地址格式无效。请填写 0x 开头的 40 位十六进制地址。',
+      toai: { k: '发给 AI 助手', copied: '已复制，粘贴给 AI 助手', filed: '商品包已下载，步骤已复制，请一起发给 AI 助手', ready: '商品包已备好', sign: '由装有 Eravon 的 AI 助手签名，把它给你的链接在本浏览器中打开。', wait: '等待验证', bind: '由装有 Eravon 的 AI 助手签名' }, refund: '退款地址', refundPh: '0x…（选填）', addrErr: '地址格式无效。请填写 0x 开头的 40 位十六进制地址。',
       phases: n => `分 ${n} 期`, priceFrom: 'USDC 起', left: n => n === 1 ? '仅剩 1 件' : `余 ${n} 件`, soldOut: '无货',
       dur: (n, u) => `${n} ${{ d: '天', h: '小时', m: '分钟' }[u]}`, deliverIn: t => `${t}交付`, firstIn: t => `首期 ${t}交付`, howK: '交付方式', depK: '卖家押金', depEnough: '足够开案', depLack: '不足 · 无法开案', fundNeed: '本单所需押金', fullText: '全文', sep: ' · ', comma: '、', digital: '数字交付', physical: '实物交付', fromCity: c => `${c}发货`, fromNone: '不设置', fromSearch: '搜索省份、国家或地区', fromProv: '国内省份', fromCountry: '国家或地区', fromEmpty: '无匹配项', doneN: n => `成交 ${n} 单`, disputesN: n => `争议 ${n} 次`, noDisputes: '无争议', depOk: '押金足够', depShort: '押金不足',
       rec: '推荐', latest: '最新', priceUp: '价格从低到高', priceDn: '价格从高到低', price: '价格', clearHist: '清除浏览记录', histCleared: '已清除浏览记录', code: '排序代码', all: '全部', allCats: '全部分类',
       noFav: '暂无收藏', noSeen: '暂无浏览记录', noFollow: '暂无关注的店铺', noMatch: '没有符合条件的商品', noResult: q => `未找到与「${q}」相关的商品`, tryCats: '请换个关键词，或按分类浏览。', resetF: '清除筛选', noItems: '暂无商品',
       samplePay: '样张数据 · 付款链接不可用', sampleVerify: '样张数据 · 链上无对应记录', payStage: n => `在 Eravon 中支付第 ${n} 期`, firstStage: p => `首期 ${p} USDC`,
-      pay: '在 Eravon 中付款', payAgent: '用 AI 代理付款', payQr: '扫码付款', payQrT: '用手机上的 Eravon 扫码', reviewed: '已审核',
+      pay: '在 Eravon 中付款', payQr: '扫码付款', payQrT: '用手机上的 Eravon 扫码', reviewed: '已审核',
       deliver: '交付期限', deliverV: t => `判官接案后 ${t}内`, confirm: '确认期限', confirmV: t => `交付后 ${t}内`, shipFrom: '发货地', limitK: '限单', limitV: (m, l) => `共 ${m} 单 · 余 ${l} 单`,
       viewTerms: '查看条款', detail: '详情', delivery: '交付', descT: '商品说明', deliveryT: '交付说明', onBoard: '全文已上链', hashOnly: '仅摘要上链 · 正文由卖家另行提供', descSha: '商品说明全文（含图片）SHA‑256', deliverySha: '交付说明全文 SHA-256', termsSha: '条款全文 SHA-256', pubT: '公开条款', ownT: '补充说明', leadT: '期限',
       raw: { k: '查看原文', copy: '复制原文', same: '已在本机重算，与摘要相符', diff: '与摘要不符', running: '正在重算', none: '卖家只把摘要上链，原文另行提供。',
@@ -310,7 +310,7 @@
       rehearsal: '演练站：只用测试网，这里的代币没有价值，数据随时会清空。', copyLink: '复制链接',
       gsl: { mine: '我的商品', title: { edit: '修改商品', renew: '续期', copy: '复制一件' }, edit: '修改', renew: '续期', copy: '复制一件', gone: '未找到这件商品', expired: '已到期', until: d => `有效至 ${d}`, soon: t => `${t}后到期，到期后不再接单`, packs: n => `${n} 个商品包`, posting: (n, t) => `已发布 ${n}/${t} 条`, allMatch: n => `${n} 条均与商品包一致`,
         keep: '仅改动价格、库存、运费或网络，无需重新审核。', again: '改动了商品内容，发布后需重新审核；审核通过前，本商品暂不展示。', oldLink: '新版发布后，请在 Eravon 中下架旧版。旧的付款链接在下架前仍可付款。', eCat: '请选择分类', ePhShip: '分期商品只能设一档运费。' },
-      itemName: '商品名称', yourShop: '你的店铺', zipDone: n => `已生成 · ${n}`, publishT: '用 AI 代理发布', payTitle: '用 AI 代理付款', orderTitle: a => `用 AI 代理${a}`,
+      itemName: '商品名称', yourShop: '你的店铺', zipDone: n => `已生成 · ${n}`,
       pkgText: '商品说明（发布时原样填入 Eravon）', pkgCopy: '复制商品说明',
     },
     en: {
@@ -318,13 +318,13 @@
       preview: 'Preview. Trading is not open yet.', enterPreview: 'Open the preview', promoNote: 'Launch offer: bring in a seller and get 30% of the market’s arbitration income for 6 months', locked: 'Trading not open yet',
       favOn: 'Saved', favOff: 'Removed', fav: 'Save', close: 'Close', copied: 'Copied', copy: 'Copy', share: 'Copy link', linkCopied: 'Link copied', top: 'Back to top', cancel: 'Cancel', inApp: 'Continue in the app', ok: 'OK', save: 'Save', edit: 'Edit', send: 'Send', retry: 'Retry',
       netErr: 'Unable to reach the server. Please try again later.', loadErr: 'Unable to read the catalog. Please refresh the page.',
-      promptKey: 'Prompt', refund: 'Refund address', refundPh: '0x… (optional)', addrErr: 'Invalid address. Please enter 0x followed by 40 hex characters.',
+      toai: { k: 'Send to AI assistant', copied: 'Copied. Paste it to your AI assistant', filed: 'Package downloaded and steps copied. Send both to your AI assistant', ready: 'The package is ready', sign: 'An AI assistant with Eravon signs it. Open the link it gives you in this browser.', wait: 'Waiting for the proof', bind: 'Signed by an AI assistant that has Eravon' }, refund: 'Refund address', refundPh: '0x… (optional)', addrErr: 'Invalid address. Please enter 0x followed by 40 hex characters.',
       phases: n => `${n} phases`, priceFrom: 'USDC and up', left: n => n === 1 ? 'Only 1 left' : `${n} left`, soldOut: 'Out of stock',
       dur: (n, u) => `${n} ${{ d: 'day', h: 'hour', m: 'minute' }[u]}${n === 1 ? '' : 's'}`, deliverIn: t => `${t} delivery`, firstIn: t => `first phase in ${t}`, howK: 'Delivered as', depK: 'Seller deposit', depEnough: 'Enough to open a case', depLack: 'Short · cannot open', fundNeed: 'Deposit this order needs', fullText: 'Full text', sep: ' · ', comma: ', ', digital: 'Digital delivery', physical: 'Shipped goods', fromCity: c => `Ships from ${c}`, fromNone: 'Not set', fromSearch: 'Search provinces, countries or regions', fromProv: 'Provinces of China', fromCountry: 'Countries and regions', fromEmpty: 'No match', doneN: n => `${n} order${n === 1 ? '' : 's'} completed`, disputesN: n => `${n} dispute${n === 1 ? '' : 's'}`, noDisputes: 'no disputes', depOk: 'deposit sufficient', depShort: 'deposit short',
       rec: 'For you', latest: 'Newest', priceUp: 'Price: low to high', priceDn: 'Price: high to low', price: 'Price', clearHist: 'Clear browsing history', histCleared: 'Browsing history cleared', code: 'Ranking code', all: 'All', allCats: 'All categories',
       noFav: 'No saved items', noSeen: 'No recently viewed items', noFollow: 'Not following any shops', noMatch: 'No items match these filters', noResult: q => `No items found for “${q}”`, tryCats: 'Please try another word, or browse by category.', resetF: 'Clear filters', noItems: 'No items yet',
       samplePay: 'Sample data · payment link unavailable', sampleVerify: 'Sample data · not on chain', payStage: n => `Pay phase ${n} in Eravon`, firstStage: p => `${p} USDC for phase 1`,
-      pay: 'Pay in Eravon', payAgent: 'Pay with AI agent', payQr: 'Scan to pay', payQrT: 'Scan with Eravon on your phone', reviewed: 'Reviewed',
+      pay: 'Pay in Eravon', payQr: 'Scan to pay', payQrT: 'Scan with Eravon on your phone', reviewed: 'Reviewed',
       deliver: 'Delivery', deliverV: t => `Within ${t} of the judge taking the case`, confirm: 'Confirmation', confirmV: t => `Within ${t} of delivery`, shipFrom: 'Ships from', limitK: 'Order limit', limitV: (m, l) => `${m} orders · ${l} left`,
       viewTerms: 'View terms', detail: 'Details', delivery: 'Delivery', descT: 'Description', deliveryT: 'Delivery notes', onBoard: 'Full text on chain', hashOnly: 'Digest on chain · the seller provides the text', descSha: 'Description, full text and images, SHA-256', deliverySha: 'Delivery notes, full text, SHA-256', termsSha: 'Terms, full text, SHA-256', pubT: 'Public terms', ownT: 'Additional notes', leadT: 'Windows',
       raw: { k: 'View the text', copy: 'Copy the text', same: 'Hashed again on this device: it matches', diff: 'Does not match the hash', running: 'Hashing', none: 'The seller put only the hash on chain and gives the text separately.',
@@ -560,7 +560,7 @@
       rehearsal: 'Rehearsal site: test networks only. Tokens here are worth nothing and data is cleared at any time.', copyLink: 'Copy link',
       gsl: { mine: 'My items', title: { edit: 'Edit item', renew: 'Renew item', copy: 'Copy item' }, edit: 'Edit', renew: 'Renew', copy: 'Copy', gone: 'Item not found', expired: 'Expired', until: d => `valid to ${d}`, soon: t => `Expires in ${t}; it takes no orders after that`, packs: n => `${n} packages`, posting: (n, t) => `${n} of ${t} posted`, allMatch: n => `All ${n} match the package`,
         keep: 'Only price, stock, freight or networks changed. No new review is needed.', again: 'The item itself changed. It is reviewed again after publishing and is not shown until it passes.', oldLink: 'After publishing the new version, unlist the old one in Eravon. Old payment links work until then.', eCat: 'Choose a category', ePhShip: 'An item in phases takes one freight tier.' },
-      itemName: 'Item name', yourShop: 'Your shop', zipDone: n => `Created · ${n}`, publishT: 'Publish with AI agent', payTitle: 'Pay with AI agent', orderTitle: a => `${a} with AI agent`,
+      itemName: 'Item name', yourShop: 'Your shop', zipDone: n => `Created · ${n}`,
       pkgText: 'Description (enter it in Eravon exactly as shown)', pkgCopy: 'Copy description',
     },
   }, 'base');
@@ -852,7 +852,7 @@
     if (rehearsing) return; rehearsing = true;
     const add = () => $$('a[href^="eravon://"]').forEach(a => {
       if (a.dataset.rl || !a.getAttribute('href').includes('?')) return; a.dataset.rl = '1';
-      /* 与它旁边的键同高；放在「付款｜提示词」这一对的外面，不插进中间 */
+      /* 与它旁边的键同高；放在「付款｜发给 AI 助手」这一对的外面，不插进中间 */
       const at = a.parentElement.classList.contains('pkjoin') ? a.parentElement : a, size = ['lg', 'sm'].find(k => a.classList.contains(k));
       const b = el('button', { type: 'button', class: 'btn rlink' + (size ? ' ' + size : ''), title: S.copyLink, onclick: e => { e.preventDefault(); payStart(a); copyText(a.getAttribute('href'), e.currentTarget); } }, S.copyLink);
       if (at.parentElement.matches('.login .acts')) { const g = el('span', { class: 'rlpair' }); at.replaceWith(g); g.append(b, at); } else at.after(b);
@@ -1730,10 +1730,10 @@
       } catch (e) { fail(e); }
       b.disabled = false; tip.textContent = G.walletHint; tip.classList.remove('on');
     }
-    async function byEravon(ev) {
+    async function byEravon(ev, ai) {
       const b = ev.currentTarget; err.classList.remove('on'); b.disabled = true;
       let r; try { r = await eravonLogin(acct.address); } catch (e) { fail(e); b.disabled = false; return; }
-      const go = el('a', { class: 'btn primary', id: 'bind-open', href: r.link }, G.ev.open);
+      const go = ai ? aiKey(() => sendAI('sign', { seat: ZONE, link: r.link, until: r.expiresAt }), 'lead') : el('a', { class: 'btn primary', id: 'bind-open', href: r.link }, G.ev.open); go.id = 'bind-open';
       const stop = () => { window.removeEventListener('storage', look); document.removeEventListener('visibilitychange', look); };
       const look = async () => {
         if (!sh.mask.isConnected || !go.isConnected) return stop();
@@ -1743,12 +1743,12 @@
       };
       let gone = false; waitFor('sign:' + r.nonce, () => look(), () => gone || (sh.mask.isConnected && go.isConnected));
       window.addEventListener('storage', look); document.addEventListener('visibilitychange', look);
-      put(el('div', { class: 'form' }, el('b', {}, B.waitT), el('p', { class: 'hint', role: 'status' }, B.wait),
-        el('p', { class: 'hint' }, G.ev.none, ' ', el('span', { class: 'evdl' }, el('a', { class: 'more', href: GET, target: '_blank', rel: 'noopener' }, G.ev.get), evAsk())),
+      put(el('div', { class: 'form' }, el('b', {}, ai ? S.toai.wait : B.waitT), el('p', { class: 'hint', role: 'status' }, ai ? S.toai.sign : B.wait),
+        ai ? null : el('p', { class: 'hint' }, G.ev.none, ' ', el('span', { class: 'evdl' }, el('a', { class: 'more', href: GET, target: '_blank', rel: 'noopener' }, G.ev.get), evAsk())),
         el('div', { class: 'acts' }, el('button', { type: 'button', class: 'btn', onclick: () => { stop(); pick(); } }, G.back), go)));
-      go.click();
+      if (!ai) go.click();
     }
-    const pick = () => put(CONF.eravonLogin && !isIOS ? opt('bind-eravon', 'Eravon', B.evHint, false, byEravon) : null,
+    const pick = () => put(CONF.eravonLogin && !isIOS ? opt('bind-eravon', 'Eravon', B.evHint, false, byEravon) : null, CONF.eravonLogin ? opt('bind-ai', S.toai.k, S.toai.bind, false, ev => byEravon(ev, true)) : null,
       window.AMHOOK ? window.AMHOOK.bindWallet({ acct, done, fail, own: a => ownAddrs(acct).includes(a) }) : opt('bind-wallet', B.wallet, window.ethereum ? G.walletHint : G.noWallet, !window.ethereum, byWallet), el('p', { class: 'hint' }, B.note));
     pick();
     const sh = sheetOf(B.t, body);
@@ -1767,27 +1767,35 @@
     });
   }
 
-  /* ---------- 提示词面板 ---------- */
-  function openPrompt(kind, params, opts = {}) {
-    if (kind === 'buy' && locked()) { toast(S.locked); return; } /* 预览版：付款提示词带着付款链接，不给 */
-    const pre = el('pre', { tabindex: '0', class: 'code' });
-    const render = () => { pre.textContent = window.PROMPTS.make(kind, DL, params); };
-    const optBox = el('div', { class: 'form' });
-    if (opts.refund) {
-      const inp = el('input', { class: 'inp mono', id: 'refund', placeholder: S.refundPh, spellcheck: 'false', autocomplete: 'off' });
-      inp.value = kept.get('refund') || '';
-      const err = el('div', { class: 'err' }, S.addrErr);
-      const ok = v => !v || isAddr(v);
-      inp.addEventListener('input', () => { const v = inp.value.trim(); err.classList.toggle('on', !ok(v)); if (ok(v)) { params.refund = v; kept.set('refund', v); render(); } });
-      params.refund = ok(inp.value.trim()) ? inp.value.trim() : '';
-      optBox.append(el('label', { for: 'refund' }, S.refund), inp, err);
+  /* ---------- 发给 AI 助手 ----------
+     手机上打开系统的分享菜单，由人选他自己的 AI；没有分享菜单的复制好，粘贴过去。
+     packs 是要一起交的商品包（隐私报价：拿到链接的人都能下载，所以只交文件）。
+     交回真：发出去了或复制好了；假：人取消了 */
+  async function toAI(text, packs) {
+    const app = window.AkhuzanApp, share = isMobile && navigator.share ? d => navigator.share(d) : null;
+    if (packs && packs.length) {
+      const files = packs.map(p => new File([p.blob], p.name, { type: 'application/zip' }));
+      if (share && navigator.canShare && navigator.canShare({ files })) try { await share({ text, files }); return true; } catch (e) { if (e.name === 'AbortError') return false; }
+      const ok = await copyText(text); await savePacks(packs); if (ok) toast(S.toai.filed); return ok;
     }
-    render();
-    sheetOf(opts.title || S.promptKey, [optBox.childNodes.length ? optBox : null, pre], el('button', { class: 'btn primary copy', type: 'button', onclick: e => copyText(pre.textContent, e.currentTarget, pre) }, S.copy));
+    if (app && app.share) { app.share(text); return true; }
+    if (share) try { await share({ text }); return true; } catch (e) { if (e.name === 'AbortError') return false; }
+    const ok = await copyText(text); if (ok) toast(S.toai.copied); return ok;
+  }
+  async function savePacks(packs) {
+    for (const p of packs) { const a = el('a', { href: URL.createObjectURL(p.blob), download: p.name }); document.body.append(a); a.click(); a.remove(); if (packs.length > 1) await new Promise(r => setTimeout(r, 400)); }
+  }
+  /* 一件事写成给 AI 的文字，随即发出。样张里的商品与订单在链上没有，锁着交易时付款链接不外给 */
+  function sendAI(kind, params, packs) {
+    if (kind === 'buy' && locked()) { toast(S.locked); return Promise.resolve(false); }
+    if (CAT && CAT.sample && !['deploy', 'desk'].includes(kind)) { toast(kind === 'buy' ? S.samplePay : S.sampleOpen); return Promise.resolve(false); }
+    const own = kind === 'buy' && kept.get('refund');
+    return window.AM.toAI(window.PROMPTS.make(kind, DL, Object.assign({}, params, own && isAddr(own) ? { refund: own } : {})), packs);
   }
   /* 要收货地址的：实物商品，以及代购报价（报价不进目录，一律当实物） */
   const needsAddr = (it, quote) => it ? it.delivery !== 'digital' : quote !== 'digital';
-  const promptKey = (onclick, lg) => el('button', { class: 'pk' + (lg ? ' lg' : ''), type: 'button', title: S.promptKey, onclick }, icon('term'), el('span', {}, S.promptKey));
+  /* 贴在主键旁边的一枚；cls 另加样式。地方窄的只写「AI」 */
+  const aiKey = (onclick, cls) => el('button', { class: 'pk ai' + (cls ? ' ' + cls : ''), type: 'button', title: S.toai.k, 'aria-label': S.toai.k, onclick }, el('span', { class: 'full' }, S.toai.k), el('span', { class: 'brief' }, 'AI'));
 
   /* ---------- 顶栏：账号、未读、手机页签、回到顶部、搜索联想 ---------- */
   function paintAccount() {
@@ -2047,7 +2055,7 @@
     loadCatalog, get CAT() { return CAT; }, get PROF() { return PROF; }, get STATE() { return STATE; }, get CONF() { return CONF; }, get PHOTOS() { return PHOTOS; },
     locked, previewUrl: () => CONF.previewUrl || '', transcriptSigner: () => CONF.transcriptSigner || '', L, itemOf, sellerOf, shopOf, catOf, catName, subOf, subName, chainOf, netName, netShort, prefChain, scan, netSeg, img, imgSha, staged, fundAvail, depositNeed, depositOk, depositAny, BRAND,
     evAsk, GET, platOf, platName, platformOfUrl, findLink, hostOf, asrBadge, loadAgents, rankedAgents, ccName, countries, placeName, places, shipText, scopeOf, capText, needsAddr, avatarRow, avatarBlob, chainCards, liveSub, liveOf, feeText, scopeTag, agentCard, agentView, agentHref, agentUrl, copyAgentLink, agentName, agentProfile, agentRecord, openAgent, pasteBox, pastedReq, get AGENTS() { return AGENTS; },
-    ZONE, session, api, watch, ApiError, say, me, myProfile, shopProfile, buyerProfile, openLogin, openPassword, openBind, ownAddrs, needLogin, logout, eravonFinish, vaultKey, vaultSave, wordsView, openReport, openPrompt, promptKey, paintAccount, paintUnread,
+    ZONE, session, api, watch, ApiError, say, me, myProfile, shopProfile, buyerProfile, openLogin, openPassword, openBind, ownAddrs, needLogin, logout, eravonFinish, vaultKey, vaultSave, wordsView, openReport, toAI, sendAI, savePacks, aiKey, paintAccount, paintUnread,
     logEvent, ranked, order, similarTo, sandboxReady, runCustom, card, toggleFav, toggleFollow, syncRecords, dropRecords, rankLocal, setRankLocal, clearHistory, setTz, setRegion, setPrivate, get REC() { return REC; },
     waitFor, handTo, yieldTo, closeTab, depositFor, litigationFee, freshState, leftOfSet, durUp, priceSpan, tiny, rehearse, draft, kept, RULES_FORMAT, ASSURANCES, cleanRules, rulesOf, rulesOn, rulesPaused, setRules, screen, sellerShort, agentShort, rulesNote, verdictTag, toggleBlock, rulesToLink, rulesFromLink, rulesSummary, itemHidden, feedInto, skeleton, payHref, payToken, appKey, stockLeft, optionLeft, soldOut, get STOCK() { return STOCK; }, set STOCK(v) { STOCK = v; } };
   chrome(); searchBox();

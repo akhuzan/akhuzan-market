@@ -2009,6 +2009,8 @@ async fn call_tool(site: &Site, name: &str, args: &Map<String, Value>) -> Result
             let mut v = site
                 .say(reqwest::Method::POST, "/api/receipts", Some(json!({"receipt": receipt})), false)
                 .await?;
+            // Opened on the person's phone, it shows the orders there before the shop has opened them.
+            v["page"] = json!(format!("{}/en/orders.html#receipt={receipt}", site.base));
             // The account hears of what its AI bought, unless it said otherwise.
             if site.token.is_some() && bool_arg(args, "remind")?.unwrap_or(true) {
                 let taken = |o: &&Value| matches!(o["state"].as_str(), Some("told" | "opened"));
@@ -2025,7 +2027,7 @@ async fn call_tool(site: &Site, name: &str, args: &Map<String, Value>) -> Result
                 }
                 v["reminders"] = json!(on);
                 if on {
-                    v["next"] = json!("The account is reminded of these orders. my_notices says over which channels, and which can be set up here.");
+                    v["next"] = json!("Give the person page: opened on the phone or computer they shop on, it shows these orders at once (Chinese without en/, or es/, fr/, id/, ar/ in its place). The account is reminded of these orders. my_notices says over which channels, and which can be set up here.");
                 }
             }
             Ok(v)

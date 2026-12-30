@@ -479,7 +479,7 @@
   const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
   /* ---------- 商品包：服务器写好的，照它给的链接取回（package.rs） ---------- */
   const updates = () => !!A.CONF.eravonUpdate;
-  const packsOf = l => Promise.all(l.map(async p => { const r = await fetch(new URL(p.url).pathname); if (!r.ok) throw new A.ApiError('E_HTTP', r.status); return { name: p.name, print: p.fingerprint, blob: new Blob([await r.arrayBuffer()], { type: 'application/zip' }) }; }));
+  const packsOf = l => Promise.all(l.map(async p => { const r = await fetch(new URL(p.url).pathname); if (!r.ok) throw new A.ApiError('E_HTTP', r.status); return { name: p.name, url: p.url, print: p.fingerprint, blob: new Blob([await r.arrayBuffer()], { type: 'application/zip' }) }; }));
   /* 一份草稿的第一行：名称、规格、含运费 */
   const partTitle = (title, values, postage) => title + (values.length ? ' · ' + values.join(' / ') : '') + (postage !== '0' ? (EN ? ` · incl. freight ${postage} USDC` : ` · 含运费 ${postage} USDC`) : '');
 
