@@ -220,7 +220,7 @@
     const past = o.confirmBy && Date.parse(o.confirmBy) <= now;
     const sh = sheetOf(D.k, el('div', { class: 'claimdoc' },
       o.confirmBy ? el('p', { class: 'dl soon' }, icon('clock', 14), past ? D.past : D.clock(leftDur(Math.floor((Date.parse(o.confirmBy) - now) / 1000)))) : null,
-      past ? null : el('section', {}, el('p', {}, D.how), A.gd.claimFacts(o.amount || String(Math.round(Number(o.price) * 1e6)), l, true)),
+      past ? null : el('section', {}, el('p', {}, D.how), A.rt.suitProof(), A.gd.claimFacts(o.amount || String(Math.round(Number(o.price) * 1e6)), l, true)),
       past ? null : A.pv.askBox(o),
       past || (item ? item.delivery === 'digital' : false) ? null : A.rt.suitRules(true),
       past ? null : el('div', { class: 'acts' }, isIOS ? null : el('a', { class: 'btn primary toeravon', id: 'claim-go', href: 'eravon://', onclick: e => { if (A.CAT.sample) { e.preventDefault(); toast(S.sampleOpen); } } }, S.toEravon), A.aiKey(() => { sh.close(); orderAI(o, ['dispute', 'show']); }))));

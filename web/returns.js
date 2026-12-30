@@ -37,7 +37,7 @@
     stepS: (p, v) => `Open the order in Eravon, choose “Settle” and enter ${p}% as the buyer share. The order closes when the buyer accepts. The judge’s standby fee of ${v} USDC comes out of your deposit; the rest of the deposit returns to you.`,
     bid: [x => `The seller offers to refund ${x} USDC`, (p, k) => `That is ${p}% of the price; the seller keeps ${k} USDC. If you agree, the seller sends the settlement in Eravon.`],
     agree: 'Agree', counter: 'Offer another amount', change: 'Change the amount', declinePT: 'Turn the partial refund down',
-    suit: { t: 'Returns once in dispute', by: 'The Akhuzan covenant applies.', now: ['In dispute', 'The judge rules on both sides’ evidence.'], l: ['Opening a dispute asks for a return and refund; nothing else needs to be requested.', 'Within 3 days, the seller gives a return address in Eravon’s case messages, or writes why the return is refused.', 'Within 7 days of getting the address, the buyer sends the goods and hands in the waybill.', 'Within 3 days of delivery, the seller checks them. If they are right, or no objection comes in time, the refund the terms provide is ruled.', 'If the seller refuses, does not answer in time or will not take the parcel, the judge rules on the evidence, and a refund no longer depends on sending the goods back.', 'The risk on the way back is the buyer’s, who also shows that the parcel arrived. The two sides settle the return freight between them under the terms.'], no: 'These steps do not apply to disputes with nothing to send back, such as goods that never arrived.', till: d => `If the goods are to go back, the seller gives the address or a reason by ${d}.` },
+    suit: { t: 'Returns once in dispute', by: 'The Akhuzan covenant applies.', now: ['In dispute', 'The judge rules on both sides’ evidence.'], ev: 'Both sides hand in all their evidence within 20 days of the dispute.', evBy: d => `Both sides hand in all their evidence by ${d}.`, soon: 'Once it is all in, the ruling usually comes within 10 days. In special cases it can take longer, up to 90 days after the dispute is opened.', l: ['Opening a dispute asks for a return and refund; nothing else needs to be requested.', 'Within 3 days, the seller gives a return address in Eravon’s case messages, or writes why the return is refused.', 'Within 7 days of getting the address, the buyer sends the goods and hands in the waybill.', 'Within 3 days of delivery, the seller checks them. If they are right, or no objection comes in time, the refund the terms provide is ruled.', 'If the seller refuses, does not answer in time or will not take the parcel, the judge rules on the evidence, and a refund no longer depends on sending the goods back.', 'The risk on the way back is the buyer’s, who also shows that the parcel arrived. The two sides settle the return freight between them under the terms.'], no: 'These steps do not apply to disputes with nothing to send back, such as goods that never arrived.', till: d => `If the goods are to go back, the seller gives the address or a reason by ${d}.` },
     nd: n => `${n} day${n === 1 ? '' : 's'}`, unset: 'No return policy yet.', brief: { days: d => `Within ${d} days, no reason needed`, bad: 'If not as described' },
     rules: 'Return policy', r: {
       flow: ['Returns', L => `Ask before the time to confirm runs out. The seller gives an address within ${L.give}, the buyer sends the goods within ${L.send} of it, and the seller checks and refunds within ${L.check} of receiving them. Loss or damage on the way back is the buyer’s.`],
@@ -81,7 +81,7 @@
     stepS: (p, v) => `在 Eravon 中打开该订单，点「达成和解」，退给买家的比例填 ${p}%。买家同意后结案。判官的待命费 ${v} USDC 从你的押金中支付，其余押金退回。`,
     bid: [x => `卖家提出退还 ${x} USDC`, (p, k) => `占货款的 ${p}%，其余 ${k} USDC 归卖家。你同意后，由卖家在 Eravon 发出和解。`],
     agree: '同意', counter: '提出其他金额', change: '修改金额', declinePT: '驳回部分退款申请',
-    suit: { t: '进入争议后的退货', by: '以圣山契约行会约法为准。', now: ['争议中', '由判官依双方证据裁决。'], l: ['提出争议即为要求退货退款，不用另行申请。', '卖家须在 3 天内，经 Eravon 的案内消息提供退货地址，或写明不同意退货的理由。', '买家得到地址后，须在 7 天内寄出并提交运单。', '商品送达后，卖家须在 3 天内核对。核对无误，或逾期没有提出异议的，判给条款约定的退款。', '卖家不同意、逾期不答复或拒收的，由判官依证据裁决；判退款的，不再以寄回为条件。', '寄回途中的风险由买家承担，是否送达由买家证明。寄回运费由双方按条款自行结清。'], no: '没有收到商品等不需要寄回的争议，不适用以上步骤。', till: d => `需要寄回的，卖家须在 ${d} 前提供地址或说明理由。` },
+    suit: { t: '进入争议后的退货', by: '以圣山契约行会约法为准。', now: ['争议中', '由判官依双方证据裁决。'], ev: '双方须在争议提出后 20 天内交齐证据。', evBy: d => `双方须在 ${d} 前交齐证据。`, soon: '证据交齐后，一般 10 天内判决；特殊情况可以延后，最长为争议提出后 90 天。', l: ['提出争议即为要求退货退款，不用另行申请。', '卖家须在 3 天内，经 Eravon 的案内消息提供退货地址，或写明不同意退货的理由。', '买家得到地址后，须在 7 天内寄出并提交运单。', '商品送达后，卖家须在 3 天内核对。核对无误，或逾期没有提出异议的，判给条款约定的退款。', '卖家不同意、逾期不答复或拒收的，由判官依证据裁决；判退款的，不再以寄回为条件。', '寄回途中的风险由买家承担，是否送达由买家证明。寄回运费由双方按条款自行结清。'], no: '没有收到商品等不需要寄回的争议，不适用以上步骤。', till: d => `需要寄回的，卖家须在 ${d} 前提供地址或说明理由。` },
     nd: n => `${n} 天`, unset: '尚未设置退货条例。', brief: { days: d => `签收后 ${d} 天内无理由退货`, bad: '与描述不符可退' },
     rules: '退货条例', r: {
       flow: ['退货流程', L => `买家在确认期限内申请。卖家 ${L.give}内提供退货地址，买家收到地址后 ${L.send}内寄出，卖家收到退货后 ${L.check}内核对并退款。退回途中丢失或损坏的，由买家承担。`],
@@ -92,7 +92,7 @@
   } }, 'returns');
   const FAULTS = ['wrong', 'broken', 'differs', 'missing', 'quality', 'fake'], MINDS = ['unwanted', 'size'];
   /* 三个期限的天数写成词；进了争议的，一律照约法的 3、7、3 天 */
-  const COV = { give: 3, send: 7, check: 3 }, lim = x => ({ give: T.nd(x.give), send: T.nd(x.send), check: T.nd(x.check) });
+  const COV = { give: 3, send: 7, check: 3, proof: 20 }, lim = x => ({ give: T.nd(x.give), send: T.nd(x.send), check: T.nd(x.check) });
   const NONE = { give: 0, send: 0, check: 0, days: 0, freight: 'buyer', fault: 'seller', keep: null, platform: false, full: false, words: '' };
   const fail = (err, m) => { err.textContent = m; err.classList.add('on'); };
   const said = e => e.code === 'E_RATE' ? S.rate : e.code === 'E_FORM' || e.code === 'E_NOT_FOUND' ? T.late409 : S.netErr;
@@ -153,13 +153,15 @@
   const stuck = go => el('p', { class: 'hint stuck' }, S.fd.stuck, ' ', el('button', { type: 'button', class: 'linkbtn', 'data-dispute': '', onclick: go }, S.fd.k));
   /* 进入争议后的退货：约法的步骤与期限。买卖双方看到的是同一份 */
   const suitRules = open => el('details', { class: 'suit', open }, el('summary', {}, T.suit.t), el('ol', { class: 'rtsteps' }, T.suit.l.map(x => el('li', {}, x))), el('p', { class: 'hint' }, T.suit.no), el('p', { class: 'hint' }, el('a', { href: A.GUILD_SITE + 'covenant.html', target: '_blank', rel: 'noopener' }, T.suit.by)));
+  /* 交证据的期限与多久判：有争议起始时间的写到哪一刻，还没发起的写天数 */
+  const suitProof = at => el('p', { class: 'suitproof' }, at ? T.suit.evBy(A.fmtTime(new Date(at + COV.proof * 864e5).toISOString())) : T.suit.ev, document.documentElement.lang.startsWith('zh') ? '' : ' ', T.suit.soon);
   /* 每张单的步骤只建一次，列表重画时放回同一份：展开着的不会自己收起 */
   const suits = new Map(), suitOf = o => { if (!suits.has(o.order)) suits.set(o.order, suitRules(false)); return suits.get(o.order); };
-  /* 争议中的订单，买卖双方的卡上各一块。没有退货记录的，写明第一步该谁做、什么时候到期 */
+  /* 争议中的订单，买卖双方的卡上各一块。没有退货记录的，写明第一步该谁做、什么时候到期；没有东西可寄回的（数字商品、运费单），只写证据与裁决的时间 */
   function suitBox(o, b) {
-    if (o.status !== 'disputed' || !b || b.kind === 'digital' || b.kind === 'freight') return null;
-    const r = b.return, began = b.disputedAt && Date.parse(b.disputedAt);
-    return el('section', { class: 'rtbox', 'data-suit': '' }, el('h4', {}, icon('shield', 15), T.suit.now[0]), el('p', {}, T.suit.now[1], began && !(r && !['ended', 'late', 'declined'].includes(r.phase)) ? ' ' + T.suit.till(A.fmtTime(new Date(began + COV.give * 864e5).toISOString())) : ''), suitOf(o));
+    if (o.status !== 'disputed' || !b) return null;
+    const r = b.return, began = b.disputedAt && Date.parse(b.disputedAt), goods = b.kind !== 'digital' && b.kind !== 'freight';
+    return el('section', { class: 'rtbox', 'data-suit': '' }, el('h4', {}, icon('shield', 15), T.suit.now[0]), el('p', {}, T.suit.now[1]), suitProof(began), goods && began && !(r && !['ended', 'late', 'declined'].includes(r.phase)) ? el('p', {}, T.suit.till(A.fmtTime(new Date(began + COV.give * 864e5).toISOString()))) : null, goods ? suitOf(o) : null);
   }
   /* 填运单号 */
   function openSent(r, act) {
@@ -243,5 +245,5 @@
   }
   /* 能申请什么由服务器答（与它收不收同一条规矩）：back 退货退款，part 部分退款。登录了的照自己这张单的，正在走一次的不再给 */
   const asksOf = (o, b) => (b && b.asks) || o.asks || [];
-  A.rt = { T, NONE, rulesView, openAsk, panel, asksOf, stuck, suitRules, suitBox };
+  A.rt = { T, NONE, rulesView, openAsk, panel, asksOf, stuck, suitRules, suitProof, suitBox };
 })();

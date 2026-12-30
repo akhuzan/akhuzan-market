@@ -847,7 +847,7 @@ fn percent(bps: &Value) -> String {
 
 /// How a seller hands in evidence.
 fn evidence(at: &str, case: &str) -> String {
-    format!("Hand in the proof of delivery in Eravon, before the judge rules: files with seller-commit, instance {at}, case {case}, manifest-dir (a folder with only those files, their names in English letters and digits) and send true; case messages with seller-message-evidence, instance {at}, messages (their ids, from seller-message-list) and send true.")
+    format!("Hand in the proof of delivery in Eravon, all of it within 20 days of the dispute: files with seller-commit, instance {at}, case {case}, manifest-dir (a folder with only those files, their names in English letters and digits) and send true; case messages with seller-message-evidence, instance {at}, messages (their ids, from seller-message-list) and send true.")
 }
 
 /// Whose turn an order is, until when, and what to do: (turn, by, next).
