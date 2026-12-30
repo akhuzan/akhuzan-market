@@ -1613,8 +1613,8 @@
                 el('label', {}, G.proofsL), proofs,
                 abroadMore,
                 el('p', { class: 'hint' }, G.declHint), err, el('div', { class: 'acts' }, save))),
-            acct.agent ? el('section', { class: 'sec', id: 'ag-returns' }, el('h2', {}, A.rt.T.rules), A.gd.termsBox(() => A.session.account.terms || null, () => { took(A.session.account); }).el) : null,
-            acct.agent ? el('section', { class: 'sec', id: 'ag-templates' }, el('h2', {}, A.gd.T.df.t), A.gd.templatesBox().el) : null,
+            /* 退货条例与条款模板全店共用，只在「我的 › 条款」一处改 */
+            acct.agent ? (said => el('a', { class: 'aicard', id: 'ag-terms', href: 'seller-shop.html#terms' }, el('span', { class: 'meta' }, el('b', {}, S.termsT), el('small', {}, A.rt.T.rules + S.sep + A.gd.T.df.t)), said ? el('span', { class: said[1] ? 'due' : 'faint' }, said[0]) : null, icon('right', 14)))(termsSaid(acct)) : null,
             A.bu.termsForm(acct, a => { took(a); draw(); })),
           el('ol', { class: 'guide side' }, G.steps.map(([h, t], i) => el('li', { class: 'gstep' }, el('span', { class: 'num' }, String(i + 1)), el('div', {}, el('h3', {}, h), el('p', {}, t)))))));
     }
@@ -1622,11 +1622,25 @@
   }
 
   /* ---------- 卖家区「店铺」：公开的店铺资料、绑定的 Eravon 卖家地址、各链押金的读数 ---------- */
+  /* 「条款」一项的状况：退货条例没设的先说这一件，设了的写存了几套模板 */
+  const termsSaid = acct => !A.gd.timed(acct.terms) ? [S.unset, true] : (n => n ? [S.setsN(n), false] : null)((acct.templates || []).length);
   async function pageSellerShop() {
     const box = $('#sshop');
     try { await A.loadCatalog(); } catch (e) { return fail(box); }
     let acct = await A.me();
-    if (!acct) return sellerLogin(box, S.zShop);
+    if (!acct) return sellerLogin(box, S.acctMenu);
+    /* 与买家的「我的」同一套：宽屏左边栏目、右边内容；窄屏先是一屏菜单，点一项进到那一页。旧地址上的几节并到新的三页里 */
+    const SECS = { shop: S.zShop, terms: S.termsT, account: S.secAccount }, OLD = { 'shop-templates': 'terms', mykeys: 'account' };
+    const secOf = h => SECS[h] ? h : OLD[h] || null, narrow = matchMedia('(max-width:900px)');
+    let sec = secOf(location.hash.slice(1)), listY = 0;
+    const show = k => { sec = k; draw(); if (narrow.matches) scrollTo(0, k ? 0 : listY); };
+    const go = k => {
+      const into = narrow.matches && !sec && !!k;
+      if (into) listY = scrollY;
+      history[into ? 'pushState' : 'replaceState'](into ? { me: 1 } : null, '', k ? '#' + k : location.pathname + location.search); show(k);
+    };
+    const goUp = () => history.state && history.state.me ? history.back() : go(null);
+    addEventListener('popstate', () => show(secOf(location.hash.slice(1)))); narrow.addEventListener('change', () => { if (!sec) draw(); }); /* 选了哪一页的，宽窄都是那一页，不重画 */
     const took = a => { acct = a; A.session.account = a; A.paintAccount(); };
     let adding = false;
     /* 链上说哪把钥已经换过。读链要一会儿：先画页面，读到了只换这一节，别处填到一半的字不动 */
@@ -1669,22 +1683,36 @@
       } }, S.save);
       const keys = acct.sellers || [];
       const funds = keys.map(k => A.CAT._sellers.get(k)).filter(Boolean).flatMap(s => Object.entries(s.funds || {}).map(([chain, fund]) => ({ chain: +chain, fund, k: s.address, av: A.fundAvail(chain, fund) })));
-      box.replaceChildren(
-        el('div', { class: 'pagehead' }, el('h1', {}, S.zShop)),
-        el('div', {}, wrongDoor(acct),
-          el('section', { class: 'sec first' }, el('h2', {}, S.shopProfileT),
-            el('div', { class: 'form inline' },
-              el('div', { class: 'avrow' }, el('span', { class: 'avslot' }, avatarOf(A.shopProfile(acct), 'xl')), el('label', { class: 'btn sm' }, pick, S.changeAvatar)),
-              el('label', { for: 'p-nick' }, S.shopName), nick, el('label', { for: 'p-city' }, S.city), city, el('label', { for: 'p-bio' }, S.bio), bio,
-              el('p', { class: 'hint' }, S.shopHint), err, el('div', { class: 'acts' }, save))),
-          el('section', { class: 'sec', id: 'terms' }, el('h2', {}, A.rt.T.rules), A.gd.termsBox(() => A.session.account.terms || null, () => { acct = A.session.account; }).el),
-          el('section', { class: 'sec', id: 'shop-templates' }, el('h2', {}, A.gd.T.df.t), A.gd.templatesBox().el),
-          keySec(),
+      const parts = {
+        shop: () => [el('section', { class: 'sec first' },
+          el('div', { class: 'form inline' },
+            el('div', { class: 'avrow' }, el('span', { class: 'avslot' }, avatarOf(A.shopProfile(acct), 'xl')), el('label', { class: 'btn sm' }, pick, S.changeAvatar)),
+            el('label', { for: 'p-nick' }, S.shopName), nick, el('label', { for: 'p-city' }, S.city), city, el('label', { for: 'p-bio' }, S.bio), bio,
+            el('p', { class: 'hint' }, S.shopHint), err, el('div', { class: 'acts' }, save)))],
+        terms: () => [el('section', { class: 'sec first', id: 'terms' }, el('h2', {}, A.rt.T.rules), A.gd.termsBox(() => A.session.account.terms || null, () => { acct = A.session.account; draw(); }).el),
+          el('section', { class: 'sec', id: 'shop-templates' }, el('h2', {}, A.gd.T.df.t), A.gd.templatesBox(() => { acct = A.session.account; draw(); }).el)],
+        account: () => [keySec(),
           funds.length ? el('section', { class: 'sec' }, el('h2', {}, S.depT),
             el('div', { class: 'cbox' }, funds.map(f => crow(`${netName(f.chain)} · ${S.fundAvail}${new Set(funds.map(x => x.k)).size > 1 ? ' · ' + short(f.k) : ''}`, f.av == null ? '—' : `${num(f.av)} USDC`, { mono: false, link: scan('address', f.fund, f.chain) })))) : null,
           el('section', { class: 'sec' }, el('h2', {}, S.acctT),
             el('div', { class: 'cbox' }, crow(S.acctT, acct.address, { copy: acct.address })),
-            el('div', { class: 'acts' }, el('button', { type: 'button', class: 'btn sm', onclick: async () => { await A.logout(); location.reload(); } }, S.logout)))));
+            el('div', { class: 'acts' }, el('button', { type: 'button', class: 'btn sm', onclick: async () => { await A.logout(); location.reload(); } }, S.logout)))],
+      };
+      /* 每一项右边写现在的状况；还没做的用醒目的字 */
+      const said = { shop: null, terms: termsSaid(acct), account: keys.length ? null : [S.unbound, true] };
+      const row = k => el('a', { class: 'row', href: '#' + k, 'data-sec': k, onclick: e => { e.preventDefault(); go(k); } }, el('span', { class: 'k' }, SECS[k]), el('span', { class: 'v ' + (said[k] && said[k][1] ? 'due' : 'faint') }, said[k] ? said[k][0] : '', icon('right', 14)));
+      const home = narrow.matches && !sec, now = sec || 'shop', sp = A.shopProfile(acct);
+      box.replaceChildren(
+        el('div', { class: 'pagehead' + (home ? '' : ' in') }, el('h1', {}, S.acctMenu)),
+        el('div', { class: 'acctpage' + (home ? ' home' : '') },
+          el('a', { class: 'acctup', href: 'seller-shop.html', onclick: e => { e.preventDefault(); goUp(); } }, icon('left', 16), S.acctMenu),
+          el('nav', { class: 'acctnav', 'aria-label': S.acctMenu }, Object.keys(SECS).map(k => el('a', { href: '#' + k, 'data-sec': k, class: now === k ? 'on' : '', 'aria-current': now === k ? 'page' : null, onclick: e => { e.preventDefault(); go(k); } }, el('span', {}, SECS[k]), said[k] ? el('small', { class: said[k][1] ? 'due' : '' }, said[k][0]) : null)),
+            el('a', { href: 'connect-ai.html' }, el('span', {}, A.ai.T.t))),
+          el('div', { class: 'acctmain' }, wrongDoor(acct),
+            home ? el('div', { class: 'stack' },
+              el('a', { class: 'whocard', href: '#shop', onclick: e => { e.preventDefault(); go('shop'); } }, avatarOf(sp, 'lg'), el('div', { class: 'meta' }, el('b', {}, sp.nickname), el('span', { class: 'faint' }, acct.city || short(acct.address)))),
+              el('div', { class: 'box setlist' }, Object.keys(SECS).map(row)), A.ai.entry(acct))
+              : [el('h2', {}, SECS[now]), parts[now]()])));
     }
     draw(); readKeys();
   }
@@ -1991,7 +2019,7 @@
         const got = await A.api('POST', '/proofs', { nonce, signature });
         history.replaceState(null, '', location.pathname);
         if (await A.handTo('prove:' + nonce)) return A.closeTab(() => box.replaceChildren(tabDone()));
-        if (got.replaced) show(true, S.kc.done, S.kc.doneP, el('a', { class: 'btn primary', href: 'seller-shop.html' }, S.kc.shop));
+        if (got.replaced) show(true, S.kc.done, S.kc.doneP, el('a', { class: 'btn primary', href: 'seller-shop.html#account' }, S.kc.shop));
         else show(true, P.done, P.back, orders());
       } catch (e) {
         if (e.code === 'E_AUTH') return send();

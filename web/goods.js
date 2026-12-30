@@ -400,10 +400,12 @@
     const sh = sheetOf(had ? had.name : F.addK, body, go); return sh;
   }
   /* 店铺页的一块：各套模板，默认的在前 */
-  function templatesBox() {
+  /* changed：增删改之后告诉这一页，好把别处写的套数也换过来 */
+  function templatesBox(changed) {
+    const again = () => { draw(); if (changed) changed(); };
     const F = T.df, host = el('div', { class: 'tplbox', id: 'templates' });
     const times = (t, u) => [[F.home, t.home, T.daysU], [F.abroad, t.abroad, T.daysU], [F.dig, t.digital, u]].filter(r => r[1] != null).map(([k, v, un]) => `${k} ${num(v)} ${un}`).join(S.sep);
-    const act = f => async e => { const k = e.currentTarget; k.disabled = true; try { await f(); draw(); } catch (x) { k.disabled = false; A.toast(x.code === 'E_RATE' ? S.rate : S.netErr); } };
+    const act = f => async e => { const k = e.currentTarget; k.disabled = true; try { await f(); again(); } catch (x) { k.disabled = false; A.toast(x.code === 'E_RATE' ? S.rate : S.netErr); } };
     function draw() {
       const l = templates().slice().sort((a, b) => b.default - a.default), row = (k, v) => v ? el('div', { class: 'dfrow' }, el('span', {}, k), el('div', {}, v)) : null;
       host.replaceChildren(l.length ? el('div', { class: 'tpls' }, l.map(d => {
@@ -411,10 +413,10 @@
           row(S.src.kind, d.bought ? S.src.kBuy : ''), row(F.proofsK, d.proofs.map(k => S.src.proof[k]).join(S.comma)), row(F.dig, [d.format, d.licence].filter(Boolean).join(S.sep)), row(F.ref, (r => r ? A.L(r, 'name') || A.short(r.address) : '')(A.CAT.referrers.find(r => r.address === d.referrer))), row(F.ruleK, d.privateRuling === false ? F.ruleNo : '')].filter(Boolean);
         let sure = false; const del = el('button', { type: 'button', class: 'linkbtn', 'data-del': d.id, onclick: e => { if (!sure) { sure = true; del.textContent = F.del2; return; } act(async () => { await setTemplates('DELETE', '/' + d.id); A.toast(F.gone); })(e); } }, F.del_);
         return el('article', { class: 'tpl', 'data-tpl': d.id }, el('header', {}, el('b', {}, d.name), d.default ? el('span', { class: 'tag ok' }, F.isDef) : null,
-          el('span', { class: 'act' }, d.default ? null : el('button', { type: 'button', class: 'linkbtn', 'data-def': d.id, onclick: act(() => setTemplates('PUT', '/' + d.id + '/default')) }, F.mkDef), el('button', { type: 'button', class: 'linkbtn', 'data-edit': d.id, onclick: () => templateSheet(d, draw) }, T.tEdit), del)),
+          el('span', { class: 'act' }, d.default ? null : el('button', { type: 'button', class: 'linkbtn', 'data-def': d.id, onclick: act(() => setTemplates('PUT', '/' + d.id + '/default')) }, F.mkDef), el('button', { type: 'button', class: 'linkbtn', 'data-edit': d.id, onclick: () => templateSheet(d, again) }, T.tEdit), del)),
           el('div', { class: 'dfrows' }, rows.length ? rows : F.site));
       })) : el('div', { class: 'gterms' }, F.none), el('p', { class: 'hint' }, F.hint),
-        templates().length < 20 ? el('div', { class: 'acts' }, el('button', { type: 'button', class: 'btn sm', id: 'addtemplate', onclick: () => A.needLogin(() => templateSheet(null, draw)) }, F.addK)) : '');
+        templates().length < 20 ? el('div', { class: 'acts' }, el('button', { type: 'button', class: 'btn sm', id: 'addtemplate', onclick: () => A.needLogin(() => templateSheet(null, again)) }, F.addK)) : '');
     }
     draw(); return { el: host, draw };
   }

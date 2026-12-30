@@ -4,8 +4,8 @@ Eravon 桌面版的卖家席只有中英文，这里提到它的按键时写英�
 MORE = {
     'es': {
         'covenant': 'https://akhuzan.xyz/es/covenant.html', 'guild': 'https://akhuzan.xyz/es/', 'guildHost': 'akhuzan.xyz/es', 'sellA': 'Vender con un agente de IA',
-        'sItems': 'Artículos', 'sShop': 'Tienda', 'doAgent': 'Ser agente', 'sell': 'Publicar artículo',
-        't_sorders': 'Pedidos de la tienda', 't_smsgs': 'Consultas de compradores', 't_sshop': 'Tienda', 't_sell': 'Publicar artículo', 't_sparcels': 'Paquetes', 't_seller': 'Zona de vendedor', 't_rulings': 'Decisiones', 't_data': 'Datos abiertos', 't_promote': 'Ayudar a promocionar', 't_legal': 'Condiciones y privacidad',
+        'sItems': 'Artículos', 'sShop': 'Yo', 'doAgent': 'Ser agente', 'sell': 'Publicar artículo',
+        't_sorders': 'Pedidos de la tienda', 't_smsgs': 'Consultas de compradores', 't_sshop': 'Mi cuenta', 't_sell': 'Publicar artículo', 't_sparcels': 'Paquetes', 't_seller': 'Zona de vendedor', 't_rulings': 'Decisiones', 't_data': 'Datos abiertos', 't_promote': 'Ayudar a promocionar', 't_legal': 'Condiciones y privacidad',
         'how': 'Tipo', 'howPhys': 'Producto físico', 'howDig': 'Producto digital', 'howPhysS': 'Se envía al comprador', 'howDigS': 'Se entrega en los mensajes de Eravon', 'limit': 'Límite de pedidos (opcional)', 'limitP': 'Sin límite',
         'sellH': 'Publicar artículo', 'steps': ('Completar', 'Publicar en Eravon', 'Revisión', 'Publicado'),
         'img': 'Imágenes', 'name': 'Nombre del artículo', 'nameP': 'Auriculares con cancelación de ruido, nuevos', 'cat': 'Categoría', 'from': 'Sale de (opcional)', 'termsH': 'Condiciones', 'openL': 'Plazo de apertura (opcional)', 'hourU': 'horas',
@@ -50,8 +50,8 @@ MORE = {
     },
     'fr': {
         'covenant': 'https://akhuzan.xyz/fr/covenant.html', 'guild': 'https://akhuzan.xyz/fr/', 'guildHost': 'akhuzan.xyz/fr', 'sellA': 'Vendre avec un agent IA',
-        'sItems': 'Articles', 'sShop': 'Boutique', 'doAgent': 'Devenir agent', 'sell': 'Vendre un article',
-        't_sorders': 'Commandes de la boutique', 't_smsgs': 'Questions des acheteurs', 't_sshop': 'Boutique', 't_sell': 'Vendre un article', 't_sparcels': 'Colis', 't_seller': 'Espace vendeur', 't_rulings': 'Décisions', 't_data': 'Données ouvertes', 't_promote': 'Aider à promouvoir', 't_legal': 'Conditions et confidentialité',
+        'sItems': 'Articles', 'sShop': 'Moi', 'doAgent': 'Devenir agent', 'sell': 'Vendre un article',
+        't_sorders': 'Commandes de la boutique', 't_smsgs': 'Questions des acheteurs', 't_sshop': 'Mon compte', 't_sell': 'Vendre un article', 't_sparcels': 'Colis', 't_seller': 'Espace vendeur', 't_rulings': 'Décisions', 't_data': 'Données ouvertes', 't_promote': 'Aider à promouvoir', 't_legal': 'Conditions et confidentialité',
         'how': 'Type', 'howPhys': 'Produit physique', 'howDig': 'Produit numérique', 'howPhysS': 'Expédié à l’acheteur', 'howDigS': 'Remis dans les messages Eravon', 'limit': 'Limite de commandes (facultatif)', 'limitP': 'Sans limite',
         'sellH': 'Vendre un article', 'steps': ('Remplir', 'Publier dans Eravon', 'Vérification', 'En ligne'),
         'img': 'Images', 'name': 'Nom de l’article', 'nameP': 'Casque à réduction de bruit, neuf', 'cat': 'Catégorie', 'from': 'Expédié de (facultatif)', 'termsH': 'Conditions', 'openL': 'Délai d’ouverture (facultatif)', 'hourU': 'heures',
@@ -96,8 +96,8 @@ MORE = {
     },
     'id': {
         'covenant': 'https://akhuzan.xyz/id/covenant.html', 'guild': 'https://akhuzan.xyz/id/', 'guildHost': 'akhuzan.xyz/id', 'sellA': 'Jual lewat agen AI',
-        'sItems': 'Barang', 'sShop': 'Toko', 'doAgent': 'Jadi agen', 'sell': 'Jual barang',
-        't_sorders': 'Pesanan toko', 't_smsgs': 'Pertanyaan pembeli', 't_sshop': 'Toko', 't_sell': 'Jual barang', 't_sparcels': 'Paket', 't_seller': 'Area penjual', 't_rulings': 'Putusan', 't_data': 'Data terbuka', 't_promote': 'Bantu promosi', 't_legal': 'Ketentuan dan privasi',
+        'sItems': 'Barang', 'sShop': 'Saya', 'doAgent': 'Jadi agen', 'sell': 'Jual barang',
+        't_sorders': 'Pesanan toko', 't_smsgs': 'Pertanyaan pembeli', 't_sshop': 'Akun saya', 't_sell': 'Jual barang', 't_sparcels': 'Paket', 't_seller': 'Area penjual', 't_rulings': 'Putusan', 't_data': 'Data terbuka', 't_promote': 'Bantu promosi', 't_legal': 'Ketentuan dan privasi',
         'how': 'Jenis', 'howPhys': 'Barang fisik', 'howDig': 'Barang digital', 'howPhysS': 'Dikirim ke pembeli', 'howDigS': 'Diserahkan lewat pesan Eravon', 'limit': 'Batas pesanan (opsional)', 'limitP': 'Tanpa batas',
         'sellH': 'Jual barang', 'steps': ('Isi data', 'Tayangkan di Eravon', 'Peninjauan', 'Tayang'),
         'img': 'Gambar', 'name': 'Nama barang', 'nameP': 'Headphone peredam bising, baru', 'cat': 'Kategori', 'from': 'Dikirim dari (opsional)', 'termsH': 'Ketentuan', 'openL': 'Tenggat pembukaan (opsional)', 'hourU': 'jam',
@@ -142,8 +142,8 @@ MORE = {
     },
     'ar': {
         'covenant': 'https://akhuzan.xyz/ar/covenant.html', 'guild': 'https://akhuzan.xyz/ar/', 'guildHost': 'akhuzan.xyz/ar', 'sellA': 'البيع عبر وكيل ذكاء اصطناعي',
-        'sItems': 'المنتجات', 'sShop': 'المتجر', 'doAgent': 'كن وكيلًا', 'sell': 'اعرض منتجًا',
-        't_sorders': 'طلبات المتجر', 't_smsgs': 'أسئلة المشترين', 't_sshop': 'المتجر', 't_sell': 'اعرض منتجًا', 't_sparcels': 'الطرود', 't_seller': 'قسم البائع', 't_rulings': 'القرارات', 't_data': 'بيانات مفتوحة', 't_promote': 'ساعد في الترويج', 't_legal': 'الشروط والخصوصية',
+        'sItems': 'المنتجات', 'sShop': 'حسابي', 'doAgent': 'كن وكيلًا', 'sell': 'اعرض منتجًا',
+        't_sorders': 'طلبات المتجر', 't_smsgs': 'أسئلة المشترين', 't_sshop': 'حسابي', 't_sell': 'اعرض منتجًا', 't_sparcels': 'الطرود', 't_seller': 'قسم البائع', 't_rulings': 'القرارات', 't_data': 'بيانات مفتوحة', 't_promote': 'ساعد في الترويج', 't_legal': 'الشروط والخصوصية',
         'how': 'النوع', 'howPhys': 'منتج ملموس', 'howDig': 'منتج رقمي', 'howPhysS': 'يُشحن إلى المشتري', 'howDigS': 'يُسلّم في رسائل Eravon', 'limit': 'حد الطلبات (اختياري)', 'limitP': 'بلا حد',
         'sellH': 'اعرض منتجًا', 'steps': ('املأ البيانات', 'انشر في Eravon', 'المراجعة', 'معروض'),
         'img': 'الصور', 'name': 'اسم المنتج', 'nameP': 'سماعات عازلة للضوضاء، جديدة', 'cat': 'القسم', 'from': 'يُشحن من (اختياري)', 'termsH': 'الشروط', 'openL': 'مهلة الفتح (اختياري)', 'hourU': 'ساعة',

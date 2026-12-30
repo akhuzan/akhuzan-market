@@ -20,7 +20,7 @@ IC = {
 L = {
     'zh': {
         'html': 'zh-CN', 'langL': '语言', 'brand': '圣山市场', 'sample': '样张 · 商品、卖家、订单与链上记录均为示例', 'search': '搜索商品或店铺', 'searchL': '搜索', 'searchB': '搜索',
-        'zBuyer': '买家', 'zSeller': '卖家', 'zone': '买家与卖家', 'sItems': '商品', 'sShop': '店铺', 't_sorders': '店铺订单', 't_smsgs': '买家咨询', 't_sshop': '店铺', 'acct': '我的账户', 'agents': '代购', 'goods': '商品', 'goodsH': '本站商品', 'allAgents': '全部代购 ›', 'doAgent': '做代购', 'reqT': '代购请求', 'cats': '分类', 'start': '上手', 'msgs': '消息', 'orders': '订单', 'me': '我的', 'sell': '上架商品', 'other': 'EN', 'otherL': 'English',
+        'zBuyer': '买家', 'zSeller': '卖家', 'zone': '买家与卖家', 'sItems': '商品', 'sShop': '我的', 't_sorders': '店铺订单', 't_smsgs': '买家咨询', 't_sshop': '我的账户', 'acct': '我的账户', 'agents': '代购', 'goods': '商品', 'goodsH': '本站商品', 'allAgents': '全部代购 ›', 'doAgent': '做代购', 'reqT': '代购请求', 'cats': '分类', 'start': '上手', 'msgs': '消息', 'orders': '订单', 'me': '我的', 'sell': '上架商品', 'other': 'EN', 'otherL': 'English',
         'tabs': ('首页', '分类', '消息', '订单', '我的'),
         'desc': '用 USDC 购买，货款存入每笔订单的合约，争议按约法裁决。',
         'tag': 'USDC · Ethereum · OP · Base', 'what': 'USDC 担保交易站', 'sub': 'USDC 担保交易', 'eco': '圣山契约行会的担保生态', 'guildHost': 'akhuzan.xyz',
@@ -109,7 +109,7 @@ L = {
     },
     'en': {
         'html': 'en', 'langL': 'Language', 'brand': 'Akhuzan Market', 'sample': 'Sample · items, sellers, orders and chain records are examples', 'search': 'Search', 'searchL': 'Search', 'searchB': 'Search',
-        'zBuyer': 'Buy', 'zSeller': 'Sell', 'zone': 'Buying and selling', 'sItems': 'Items', 'sShop': 'Shop', 't_sorders': 'Shop orders', 't_smsgs': 'Buyer enquiries', 't_sshop': 'Shop', 'acct': 'My account', 'agents': 'Agents', 'goods': 'Items', 'goodsH': 'On this market', 'allAgents': 'All agents ›', 'doAgent': 'Become an agent', 'reqT': 'Buying request', 'cats': 'Categories', 'start': 'Guide', 'msgs': 'Messages', 'orders': 'Orders', 'me': 'Me', 'sell': 'Sell an item', 'other': '中文', 'otherL': '中文',
+        'zBuyer': 'Buy', 'zSeller': 'Sell', 'zone': 'Buying and selling', 'sItems': 'Items', 'sShop': 'Me', 't_sorders': 'Shop orders', 't_smsgs': 'Buyer enquiries', 't_sshop': 'My account', 'acct': 'My account', 'agents': 'Agents', 'goods': 'Items', 'goodsH': 'On this market', 'allAgents': 'All agents ›', 'doAgent': 'Become an agent', 'reqT': 'Buying request', 'cats': 'Categories', 'start': 'Guide', 'msgs': 'Messages', 'orders': 'Orders', 'me': 'Me', 'sell': 'Sell an item', 'other': '中文', 'otherL': '中文',
         'tabs': ('Home', 'Categories', 'Messages', 'Orders', 'Me'),
         'desc': 'Pay in USDC. Each order’s money sits in its own contract, and disputes are decided under a published covenant.',
         'tag': 'USDC · Ethereum · OP · Base', 'what': 'USDC escrow marketplace', 'sub': 'USDC escrow trade', 'eco': 'The Akhuzan Covenant Guild’s escrow ecosystem', 'guildHost': 'akhuzan.xyz/en',
@@ -250,7 +250,7 @@ def build(lang):
 <nav class="tabbar" aria-label="{t["brand"]}"></nav>'''
 
     # 版心：没有侧栏的页整栏居中（col 读与填的，col list 一条条列的），表单带小侧栏的整组居中（col pair），其余占满
-    COL = {'agent': ' col', 'connectai': ' col', 'photos': ' col', 'sshop': ' col', 'start': ' col', 'legal': ' col', 'support': ' col', 'rulings': ' col list', 'fees': ' col list', 'seller': ' col list', 'sorders': ' col list',
+    COL = {'agent': ' col', 'connectai': ' col', 'photos': ' col', 'start': ' col', 'legal': ' col', 'support': ' col', 'rulings': ' col list', 'fees': ' col list', 'seller': ' col list', 'sorders': ' col list',
            'sagent': ' col pair', 'sell': ' col pair', 'promote': ' col pair'}
 
     def ALT(fn):

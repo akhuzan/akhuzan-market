@@ -891,6 +891,10 @@ span.mini{pointer-events:none}
 .acctnav a small{font-size:12px;color:var(--ink3);font-weight:400}
 .acctnav a .ic{color:var(--ink3)}
 .acctmain{min-width:0}
+#sshop .acctmain{max-width:760px}
+#sshop .acctmain>h2+.sec{padding-top:0}
+.due{color:var(--warm)!important}
+#ag-terms{margin-top:34px}
 .acctmain>h2{font-size:17.5px;font-weight:600;margin:6px 0 16px}
 .acctmain .stack{display:flex;flex-direction:column;gap:14px}
 .acctmain .note{margin:-6px 2px 4px;font-size:12.5px;line-height:1.6;color:var(--ink3)}

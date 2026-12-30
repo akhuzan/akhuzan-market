@@ -12,7 +12,7 @@ const given = arg('--site'), env = given ? { site: given, stop() { } } : await s
 const who = given ? null : await demo(env), shots = arg('--shots', join(tmpdir(), 'akhuzan-tidy')); mkdirSync(shots, { recursive: true });
 const { tab, rough, kill } = browser(env.site, shots);
 const PAGES = [['buyer', ['', 'agents.html', 'request.html', 'category.html', 'list.html', 'orders.html', 'parcels.html', 'messages.html', 'me.html', 'me.html#account', 'me.html#notify', 'me.html#security', 'me.html#rules', 'me.html#privacy', 'me.html#fav', 'connect-ai.html', 'start.html', 'promote.html', 'fees.html', 'data.html', 'rulings.html', 'legal.html', 'support.html', 'mail-off.html#t=' + '0'.repeat(40)]],
-  ['agent', ['seller.html', 'seller-orders.html', 'seller-parcels.html', 'seller-messages.html', 'seller-shop.html', 'seller-agent.html', 'sell.html', 'seller-start.html', 'connect-ai.html?e=app', 'photos.html?k=00']]];
+  ['agent', ['seller.html', 'seller-orders.html', 'seller-parcels.html', 'seller-messages.html', 'seller-shop.html', 'seller-shop.html#terms', 'seller-shop.html#account', 'seller-agent.html', 'sell.html', 'seller-start.html', 'connect-ai.html?e=app', 'photos.html?k=00']]];
 /* 弹窗与演练站的「复制链接」键：先在页面里走到那一步，再查。item 是第一件在售商品 */
 const click = q => `(() => { const b = document.querySelector(${JSON.stringify(q)}); if (b) b.click(); return !!b; })()`;
 const STEPS = [['buyer', '', 'places', click('#allplaces')], ['buyer', 'agents.html?to=SY', 'want', `!!document.querySelector('.wantbox')`], ['buyer', 'agents.html?to=JP', 'to', `!!document.querySelector('.ag')`], ['buyer', 'agents.html?to=', 'map', `!!document.querySelector('.wmap .land')`], ['buyer', 'start.html', 'install', `!!AM.pl.installSheet('eravon://launch?e=x')`],

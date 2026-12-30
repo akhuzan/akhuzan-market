@@ -27,8 +27,8 @@ try {
   let key = null; for (let i = 0; i < 40 && !key; i++) { key = ((await A.api('GET', '/me')).body.agent || {}).key || null; if (!key) await sleep(250); } env.cli('agent', 'pass', key);
 
   step('退货条例：没打开的承诺一个字都不提；打开后，代购的页面照样写');
-  await A.go('/seller-agent.html', `!!document.querySelector('#ag-returns #editterms')`); await A.has('#ag-returns', '尚未设置退货条例'); await A.has('#ag-returns', '请先设置退货条例'); await both(A, 'r0-unset');
-  await A.click('#ag-returns #editterms'); await A.until('弹窗', `!!document.querySelector('#t-give')`); ok((await A.ev(`['give', 'send', 'check'].map(k => document.querySelector('#t-' + k).value).join()`)) === '3,7,3', '三个天数先填好 3、7、3');
+  await A.go('/seller-agent.html', `!!document.querySelector('#ag-terms')`); await A.has('#ag-terms', '未设置'); await both(A, 'r0-agent'); await A.click('#ag-terms'); await A.until('到「条款」', `!!document.querySelector('#terms #editterms')`); await A.has('#terms', '尚未设置退货条例'); await A.has('#terms', '请先设置退货条例'); await both(A, 'r0-unset');
+  await A.click('#terms #editterms'); await A.until('弹窗', `!!document.querySelector('#t-give')`); ok((await A.ev(`['give', 'send', 'check'].map(k => document.querySelector('#t-' + k).value).join()`)) === '3,7,3', '三个天数先填好 3、7、3');
   await A.set({ '#t-give': '0' }); await A.click('#t-save'); await A.has('.sheet .err.on', '天数为 1 至 90'); await A.ev(`document.querySelector('.sheet .x').click()`); await sleep(300);
   const terms = b => A.api('POST', '/me/public-terms', { goods: [b], lang: 'zh' }).then(r => r.body.texts[0]);
   const REF = (await B.api('POST', '/requests', { agents: [agent], country: 'CN', city: '杭州', note: '', links: [{ url: 'https://item.jd.com/100012043978.html', spec: '黑色', qty: 1 }] })).body;
@@ -40,13 +40,13 @@ try {
   await A.click('#dl'); await A.has('.err[data-for="terms"].on', '请先设置退货条例'); await A.click('#setterms'); await A.until('弹窗', `!!document.querySelector('#t-give')`); await A.set({ '#t-give': '4', '#t-send': '9', '#t-check': '5' }); await A.click('#t-save'); await A.has('#pubterms', '卖家在 4 天内于案内消息中提供退货地址'); ok(await A.ev(`document.getElementById('needterms').hidden && document.getElementById('f-name').value === '白瓷杯'`), '设好之后提示收起，填的还在'); await A.shot('r1-terms-in-form'); await sleep(500);
   const own = await A.pack(), plain = env.chain.publish(own); ok(own.deliveryNote.includes('退货：买家在确认期限内提出') && !own.deliveryNote.includes('无理由') && +own.t2 === 30, '商品包里写着退货流程，没有多写');
   let wait = null; for (let i = 0; i < 60 && !wait; i++) { wait = env.cli('review', 'list', '--status', 'pending', '--json').split('\n').filter(Boolean).map(l => JSON.parse(l))[0]; if (!wait) await sleep(250); } env.cli('review', 'pass', wait.key);
-  await A.go('/seller-agent.html', `!!document.querySelector('#ag-returns .retrules')`);
-  let rules = await A.text('#ag-returns'); ok(rules.includes('卖家 4 天内提供退货地址') && rules.includes('9 天内寄出') && !/无理由|原平台|不接受|不支持/.test(rules), '条例写着自己定的天数，没有承诺的不提'); await both(A, 'r1-rules');
-  await A.click('#ag-returns #editterms'); await A.until('弹窗', `!!document.querySelector('#t-free')`);
+  await A.go('/seller-shop.html#terms', `!!document.querySelector('#terms .retrules')`);
+  let rules = await A.text('#terms'); ok(rules.includes('卖家 4 天内提供退货地址') && rules.includes('9 天内寄出') && !/无理由|原平台|不接受|不支持/.test(rules), '条例写着自己定的天数，没有承诺的不提'); await both(A, 'r1-rules');
+  await A.click('#terms #editterms'); await A.until('弹窗', `!!document.querySelector('#t-free')`);
   ok(await A.ev(`!document.querySelector('#t-free').checked && !document.querySelector('#t-plat').checked && document.querySelector('#t-days').closest('.grid2').hidden`), '两项承诺缺省都没有选');
   await A.click('#t-free'); await A.click('#t-plat'); await A.set({ '#t-days': '0' }); await A.click('#t-save'); await A.has('.sheet .err.on', '天数为 1 至 90');
   await A.set({ '#t-days': '7', '#t-words': '原平台已过退货期的，寄回代购仓库，按入库验货结果退款。' }); await A.has('.sheet .retrules', '签收后 7 天内'); await both(A, 'r2-terms');
-  await A.click('#t-save'); await A.has('#ag-returns', '可以把商品直接寄给原平台的商家'); await A.has('#ag-returns', '代购加价与已付运费不退');
+  await A.click('#t-save'); await A.has('#terms', '可以把商品直接寄给原平台的商家'); await A.has('#terms', '代购加价与已付运费不退');
   await B.go('/agent.html?a=' + agent, `(document.querySelector('#returns') || {}).innerText`); await B.until('名单更新', `fetch('/data/agents.json', { cache: 'no-store' }).then(r => r.json()).then(j => j.agents[0] && j.agents[0].returns.days === 7)`);
   await B.go('/agent.html?a=' + agent, `!!document.querySelector('#returns .retrules')`); await B.has('#returns', '签收后 7 天内'); await B.has('#returns', '寄回代购仓库'); await both(B, 'r3-agent');
 
