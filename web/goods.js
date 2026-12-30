@@ -22,7 +22,7 @@
     optT: '规格', addOpt: '添加规格', optName: '规格名', optNamePh: ['颜色', '尺码'], optVal: '添加选项', optValPh: ['黑色', '41'], rmOpt: '删除规格', rmVal: v => `删除${v}`,
     combo: '组合', cPrice: '价格', cStock: '库存', cPic: '图片', cOn: '出售', stockPh: '不限', fill: '统一填写', fillP: '价格', fillS: '库存', picT: '选择图片', picNone: '第一张图',
     eOpt: '请填写规格名，并至少添加一个选项。', eRow: '请为出售的每个组合填写大于 0 的价格。', eNoRow: '请至少出售一个组合。', eStock: '库存须为不小于 1 的整数。不再出售的规格请关闭「出售」。', eLimit: '件数须为不小于 1 的整数。不限请留空。', eOut: '已无货。请填写补货后的件数。', eMany: n => `规格与运费共 ${n} 个组合，最多 64 个。`, eName: '规格名与选项不能含有 | 或 =。',
-    frT: '寄送', to: '寄往', postage: '运费', postagePh: '0 为包邮', addTier: '添加一档运费', other: '其他地区', otherNo: '不寄', otherAsk: '先询价', mainland: '中国大陆', every: '其余所有地区', addPlace: '添加地区', find: '搜索', noPlace: '没有结果', placeN: (l, n) => `${l}等 ${n} 处`,
+    frT: '寄送', to: '寄往', postage: '运费', postagePh: '0 为包邮', addTier: '添加一档运费', other: '其他地区', otherNo: '不寄', otherAsk: '先询价', mainland: '中国境内', every: '其余所有地区', addPlace: '添加地区', find: '搜索', noPlace: '没有结果', placeN: (l, n) => `${l}等 ${n} 处`,
     eServe: '请为每一档选择寄往的地区。', eTwice: p => `${p}出现在两档里。`, ePost: '请填写每一档的运费，最多两位小数；包邮填 0。',
     duty: { buyer: '买家自付', paid: '已含在价格内' }, dutyT: '进口关税', dutyShort: '关税自付', dutyIn: '已含关税', far: (p, km, d, c) => `距${p}约 ${km} 公里，建议交付 ${d} 天、确认 ${c} 天。`, farAny: (d, c) => `寄往其余所有地区，建议交付 ${d} 天、确认 ${c} 天。`, farUse: '采用建议', free: '包邮', incl: v => `含运费 ${v} USDC`, ships: '寄往', pickPlace: '选择收货地', pickOpt: '选择规格', notThere: '暂不寄往该地', askFirst: '需先询价', askThere: '询问能否寄送', from: '起', choose: '选择规格',
     df: { gTime: '期限', gShip: '发货地与运费', gBack: '退款与说明', gMore: '其他', ownShip: '自定寄送地区与运费', later: '上架时填', quoteS: '不用于代购报价。', proofsK: '承诺的凭证', proofsS: '用于代购的商品与报价。', ref: '中间人', noRef: '不登记', ruleK: '判决书', ruleNo: '公布全文', t: '条款模板', hint: '上架新商品与报价时自动填入默认的一套，可以换选其他模板，也可以逐件修改。已发布的商品与已有的订单不变。', none: '还没有模板。上架时按网站默认值填写。', addK: '添加模板', name: '名称', namePh: '国内小件', isDef: '默认', mkDef: '设为默认', del_: '删除', del2: '再点一次删除', gone: '已删除', site: '网站默认值', orig: '照原商品', saveAs: '另存为新模板', keepHint: '保存这一页的期限、运费、退款档位、补充说明等固定项，以后上架时套用。', eName: '请填写名称，最多 24 个字。', eSame: '已有同名的模板。', dd: '交付期限', cd: '确认期限', open: '开案期限', tiers: '退款档位', note: '补充说明', from: '发货地', nets: '发布网络', home: '国内', abroad: '国外', dig: '数字商品', blank: '留空的项目按网站默认值填写。确认期限须容得下退货；买家一直未确认的，到期才能收款。', own: '自定退款档位', quoteT: '不用于代购报价，报价的档位按报价方式填写。', eTime: '期限须为整数：交付与确认 1 至 365 天，数字商品交付 1 至 2160 小时，开案 1 至 72 小时。', addT: '＋ 添加一档', upd: n => `更新模板「${n}」` },
@@ -53,7 +53,7 @@
   /* 一串地区写成一句：凑满一洲的写「非洲全部」，其余逐个写，太多时只写前几个 */
   const placesWord = (l, max = 3) => l.length > max ? A.pl.coverText(l, max) : l.map(placeWord).join(S.comma || '、');
   const landOf = c => (c || '').startsWith('CN-') ? 'CN' : c;
-  /* 一档运费对某个收货地：写了这个地方的最贴切，其次写了中国大陆的，再次其余所有地区；0 是不寄 */
+  /* 一档运费对某个收货地：写了这个地方的最贴切，其次写了中国境内的，再次其余所有地区；0 是不寄 */
   const fit = (serves, code) => serves.includes(code) ? 3 : code.startsWith('CN-') && serves.includes('CN') ? 2 : serves.includes(EVERY) ? 1 : 0;
 
   /* 可搜的地点列表。multi 为真时点一下选上、再点一下去掉，列表不收起 */
@@ -66,7 +66,7 @@
     const row = o => el('button', { type: 'button', class: 'pickrow' + (has(o.v) ? ' on' : ''), role: 'option', 'aria-selected': has(o.v), 'data-v': o.v, onclick: () => { onpick(o.v); if (multi) { const y = list.scrollTop; draw(); list.scrollTop = y; } else { close(); btn.focus(); } } }, o.t);
     function draw() {
       const k = q.value.trim().toLowerCase(), f = l => k ? l.filter(o => o.k.includes(k)) : l;
-      const sp = f((specials || []).map(c => ({ v: c, t: placeWord(c), k: (placeWord(c) + ' cn mainland 中国大陆').toLowerCase() }))), pr = f(all.provinces), cs = f(all.countries.filter(o => o.v !== 'CN'));
+      const sp = f((specials || []).map(c => ({ v: c, t: placeWord(c), k: (placeWord(c) + ' cn mainland 中国大陆 境内').toLowerCase() }))), pr = f(all.provinces), cs = f(all.countries.filter(o => o.v !== 'CN'));
       list.replaceChildren(...[!k && none ? row({ v: '', t: none }) : null, ...sp.map(row), pr.length ? el('div', { class: 'pickh' }, S.fromProv) : null, ...pr.map(row),
         cs.length ? el('div', { class: 'pickh' }, S.fromCountry) : null, ...cs.map(row), sp.length || pr.length || cs.length ? null : el('div', { class: 'empty-s' }, T.noPlace)].filter(Boolean));
     }

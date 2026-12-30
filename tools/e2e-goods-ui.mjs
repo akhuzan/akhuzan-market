@@ -57,8 +57,8 @@ try {
   await A.set({ '#f-dd': '20' }); await A.has('#f-far', '采用建议'); await A.click('#f-faruse'); ok((await A.ev(`document.querySelector('#f-dd').value`)) === '25', '改过的随时能换回建议'); await A.set({ '#f-dd': '20' });
   ok(!(await A.ev(`document.querySelector('#fw-duty2').hidden`)), '寄往境外时写明关税谁付'); await A.set({ '#f-post1': '6', '#f-elsewhere': 'ask' });
   await A.shot('s2-sell'); await A.shot('s2-sell', 375, 760);
-  await A.has('#pubterms', '寄送：从广东寄往中国大陆，包邮。其他地区先询价。'); await A.has('#pubterms', '寄往香港、日本、韩国，运费 6 USDC 已含在价格内'); await A.has('#pubterms', '其他条款：保修一年，凭订单号联系。'); ok(true, '公开条款随填随变，两档运费各写一行');
-  const l1 = keep(await A.packs(), 'variants'); ok(l1[0].deliveryNote.includes('寄往中国大陆，包邮。') && l1[5].deliveryNote.includes('寄往香港、日本、韩国，运费 6 USDC') && l1[5].deliveryNote.includes('\n进口关税：寄往境外的，由买家承担。\n') && !l1[0].deliveryNote.includes('进口关税'), '每一份只写自己那一档的寄送；只寄本国的不提关税');
+  await A.has('#pubterms', '寄送：从广东寄往中国境内，包邮。其他地区先询价。'); await A.has('#pubterms', '寄往香港、日本、韩国，运费 6 USDC 已含在价格内'); await A.has('#pubterms', '其他条款：保修一年，凭订单号联系。'); ok(true, '公开条款随填随变，两档运费各写一行');
+  const l1 = keep(await A.packs(), 'variants'); ok(l1[0].deliveryNote.includes('寄往中国境内，包邮。') && l1[5].deliveryNote.includes('寄往香港、日本、韩国，运费 6 USDC') && l1[5].deliveryNote.includes('\n进口关税：寄往境外的，由买家承担。\n') && !l1[0].deliveryNote.includes('进口关税'), '每一份只写自己那一档的寄送；只寄本国的不提关税');
   ok(l1.length === 6 && l1[0].name === '帆布鞋 · 黑色 / 41' && l1[5].name === '帆布鞋 · 米白 / 41 · 含运费 6 USDC' && l1[5].price === '34.5', '三个组合乘两档运费，六份草稿，运费已算进价格');
   ok(l1.every(d => d.deliveryNote.startsWith('【公开条款】\n寄送：从广东寄往') && d.deliveryNote.includes('\n无理由退货：签收后 7 天内') && d.deliveryNote.endsWith('\n\n【补充说明】\n顺丰发货，交付时提供运单号。') && d.t1 === '20' && d.t2 === '90' && d.maxOrders === 5 && d.buyerMayOpen === false), '条款写进每一份，库存写成限单');
   ok(/title 帆布鞋\noption 颜色=黑色\|米白\noption 尺码=41\|42\npart 2.1-2\nparts 1.1-1 1.2-1 2.1-1 1.1-2 1.2-2 2.1-2\npic 2\nserves HK JP KR\npostage 6\nelsewhere ask\nduty buyer\nlimit 5\n/.test(l1[5].description), '标记块写明是哪一份');

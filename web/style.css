@@ -2626,3 +2626,13 @@ a.wrow:hover{border-color:var(--line2);box-shadow:var(--shadow-s)}
 .optsheet .optpop{position:static;max-width:none;padding:0;border:0;border-radius:0;box-shadow:none;background:none}
 .optsheet .opt1{min-height:48px;font-size:15.5px}
 .citem>.wph.none{flex:none}
+.dateb .ic{flex:none;color:var(--ink3)}.dateb{gap:8px}
+.optpop.cal{width:308px;padding:12px;overflow:auto}
+.calh{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}.calh b{font-size:15px}
+.calg{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+.calw{padding:6px 0;font-size:12px;color:var(--ink3)}
+.cald{height:38px;padding:0;border:1px solid transparent;border-radius:11px;background:none;color:var(--ink);font:inherit;font-size:14px}
+.cald:hover:not(:disabled),.cald.at{background:var(--bg2)}.cald.off{color:var(--ink3)}.cald:disabled{color:var(--ink3);opacity:.45;cursor:default}
+.cald.now{border-color:var(--line2)}.cald.on{background:var(--accent-soft);color:var(--on-accent);font-weight:600}
+.optsheet .cal{width:auto}.optsheet .cald{height:46px;font-size:16px}
+[dir=rtl] .calh svg{transform:scaleX(-1)}

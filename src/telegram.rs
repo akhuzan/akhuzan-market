@@ -515,7 +515,7 @@ pub fn place_of(s: &str) -> Option<String> {
     if let Some((cc, _)) = PLACES.iter().find(|(c, t)| c.to_lowercase() == s || t.iter().any(|n| n.to_lowercase() == s)) {
         return Some(cc.to_string());
     }
-    if matches!(s.as_str(), "中国" | "china" | "中国大陆" | "大陆" | "国内") {
+    if matches!(s.as_str(), "中国" | "china" | "中国境内" | "境内" | "中国大陆" | "大陆" | "国内") {
         return Some("CN".into());
     }
     let hit = include_str!("place-names.tsv").lines().find_map(|l| {

@@ -58,7 +58,7 @@
     zh: {
       sample: '样张 · 商品、卖家、订单与链上记录均为示例',
       preview: '预览版，尚未开放交易', enterPreview: '进入预览', promoNote: '开站期活动：介绍卖家入驻，6 个月内分得市场仲裁收入的 30%', locked: '尚未开放交易',
-      findT: '搜索', findNone: '没有匹配的选项', favOn: '已收藏', favOff: '已取消收藏', fav: '收藏', close: '关闭', copied: '已复制', copy: '复制', share: '复制链接', linkCopied: '已复制链接', top: '回到顶部', cancel: '取消', inApp: '在应用中继续', ok: '确定', save: '保存', edit: '编辑', send: '发送', retry: '重试',
+      findT: '搜索', findNone: '没有匹配的选项', calPrev: '上个月', calNext: '下个月', favOn: '已收藏', favOff: '已取消收藏', fav: '收藏', close: '关闭', copied: '已复制', copy: '复制', share: '复制链接', linkCopied: '已复制链接', top: '回到顶部', cancel: '取消', inApp: '在应用中继续', ok: '确定', save: '保存', edit: '编辑', send: '发送', retry: '重试',
       netErr: '无法连接服务器。请稍后重试。', loadErr: '无法读取目录。请刷新页面。',
       toai: { k: '发给 AI 助手', copied: '已复制，粘贴给 AI 助手', filed: '商品包已下载，步骤已复制，请一起发给 AI 助手', ready: '商品包已备好', sign: '由装有 Eravon 的 AI 助手签名，把它给你的链接在本浏览器中打开。', wait: '等待验证', bind: '由装有 Eravon 的 AI 助手签名' }, refund: '退款地址', refundPh: '0x…（选填）', addrErr: '地址格式无效。请填写 0x 开头的 40 位十六进制地址。',
       phases: n => `分 ${n} 期`, priceFrom: 'USDC 起', left: n => n === 1 ? '仅剩 1 件' : `余 ${n} 件`, soldOut: '无货',
@@ -316,7 +316,7 @@
     en: {
       sample: 'Sample · items, sellers, orders and chain records are examples',
       preview: 'Preview. Trading is not open yet.', enterPreview: 'Open the preview', promoNote: 'Launch offer: bring in a seller and get 30% of the market’s arbitration income for 6 months', locked: 'Trading not open yet',
-      findT: 'Search', findNone: 'No option matches', favOn: 'Saved', favOff: 'Removed', fav: 'Save', close: 'Close', copied: 'Copied', copy: 'Copy', share: 'Copy link', linkCopied: 'Link copied', top: 'Back to top', cancel: 'Cancel', inApp: 'Continue in the app', ok: 'OK', save: 'Save', edit: 'Edit', send: 'Send', retry: 'Retry',
+      findT: 'Search', findNone: 'No option matches', calPrev: 'Previous month', calNext: 'Next month', favOn: 'Saved', favOff: 'Removed', fav: 'Save', close: 'Close', copied: 'Copied', copy: 'Copy', share: 'Copy link', linkCopied: 'Link copied', top: 'Back to top', cancel: 'Cancel', inApp: 'Continue in the app', ok: 'OK', save: 'Save', edit: 'Edit', send: 'Send', retry: 'Retry',
       netErr: 'Unable to reach the server. Please try again later.', loadErr: 'Unable to read the catalog. Please refresh the page.',
       toai: { k: 'Send to AI assistant', copied: 'Copied. Paste it to your AI assistant', filed: 'Package downloaded and steps copied. Send both to your AI assistant', ready: 'The package is ready', sign: 'An AI assistant with Eravon signs it. Open the link it gives you in this browser.', wait: 'Waiting for the proof', bind: 'Signed by an AI assistant that has Eravon' }, refund: 'Refund address', refundPh: '0x… (optional)', addrErr: 'Invalid address. Please enter 0x followed by 40 hex characters.',
       phases: n => `${n} phases`, priceFrom: 'USDC and up', left: n => n === 1 ? 'Only 1 left' : `${n} left`, soldOut: 'Out of stock',
@@ -588,6 +588,7 @@
     bot: sv('<rect x="5" y="8" width="14" height="11" rx="3.6"/><path d="M12 8V5.2M2.9 12.4v2.4M21.1 12.4v2.4M10 16h4"/><circle cx="12" cy="4.2" r="1"/><path d="M9.3 12.2v.6M14.7 12.2v.6" stroke-width="2.3"/>', 1.7),
     term: sv('<rect x="3" y="4.5" width="18" height="15" rx="3.5"/><path d="m7.5 10 2.8 2.2-2.8 2.2M13 14.6h3.5"/>'),
     check: sv('<path d="M5 12.5 10 17 19 7"/>', 2.6),
+    cal: sv('<rect x="4" y="5.5" width="16" height="14.5" rx="3"/><path d="M4 10h16M8.5 3.5v3.5M15.5 3.5v3.5"/>'),
     left: sv('<path d="m14.5 6-6 6 6 6"/>', 2.2), right: sv('<path d="m9.5 6 6 6-6 6"/>', 2.2),
     down: sv('<path d="m6 9.5 6 6 6-6"/>', 2.2), upc: sv('<path d="m6 14.5 6-6 6 6"/>', 2.2),
     erase: sv('<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 12.5h9l1-12.5"/>'),
@@ -1045,6 +1046,7 @@
   };
   const placeName = code => {
     if (!code) return '';
+    if (code === 'CN' && !EN) return '中国境内';
     if (code.startsWith('CN-')) { const p = PROV[code.slice(3)]; return p ? p[EN ? 1 : 0] : code; }
     return regionName(code, LANG);
   };
@@ -2069,12 +2071,61 @@
     sel._btn = b; sel._paint = paint; sel.classList.add('selx'); sel.tabIndex = -1; sel.after(b); paint();
     sel.addEventListener('change', paint); new MutationObserver(paint).observe(sel, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class', 'disabled', 'hidden', 'aria-label', 'selected'] });
   }
-  let optShut = null;
+  /* 选项单与日历的外壳：电脑上贴着按键，手机上从底下升起；点别处、滚动、Esc 都收起。交回是不是手机的样子 */
+  function float(b, title, pop, keys) {
+    const phone = matchMedia('(max-width:720px)').matches; let sh = null, up = false, r;
+    const away = e => { if (!pop.contains(e.target) && !b.contains(e.target)) shut(); }, moved = e => { if (!pop.contains(e.target)) shut(); };
+    const shut = float.shut = () => { if (float.of !== b) return; float.of = null; b.setAttribute('aria-expanded', 'false'); document.removeEventListener('keydown', keys, true); document.removeEventListener('pointerdown', away, true); removeEventListener('scroll', moved, true); removeEventListener('resize', shut); if (sh) sh.close(); else pop.remove(); };
+    float.of = b; b.setAttribute('aria-expanded', 'true'); document.addEventListener('keydown', keys, true);
+    if (phone) { sh = sheetOf(title.trim(), pop); sh.mask.classList.add('optsheet'); sh.mask.addEventListener('click', e => { if (e.target === sh.mask || e.target.closest('header .x')) shut(); }); return true; }
+    document.body.append(pop); r = b.getBoundingClientRect(); const below = innerHeight - r.bottom - 14, above = r.top - 14, w = Math.max(r.width, Math.min(pop.offsetWidth, innerWidth - 24)); up = below < Math.min(pop.scrollHeight, 300) && above > below;
+    if (!pop.classList.contains('cal')) pop.style.minWidth = r.width + 'px'; pop.style.maxHeight = Math.min(380, up ? above : below) + 'px'; pop.style.left = Math.max(12, Math.min(document.dir === 'rtl' ? r.right - w : r.left, innerWidth - w - 12)) + 'px'; pop.style[up ? 'bottom' : 'top'] = (up ? innerHeight - r.top + 6 : r.bottom + 6) + 'px';
+    document.addEventListener('pointerdown', away, true); addEventListener('scroll', moved, true); addEventListener('resize', shut); return false;
+  }
+  /* 已经开着的先收起；开着的就是这一枚，点它即收 */
+  float.again = b => { const was = float.of; if (was) float.shut(); return was === b; };
+
+  /* ---------- 日历：<input type="date"> 照常写，值照旧是 2026-12-30，点开是自己的一页月历 ---------- */
+  const dayOf = v => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(v || ''); return m ? new Date(Date.UTC(+m[1], m[2] - 1, +m[3])) : null; }, isoDay = d => d.toISOString().slice(0, 10);
+  const inUTC = o => new Intl.DateTimeFormat(LOC, Object.assign({ timeZone: 'UTC' }, o));
+  function dressDate(inp) {
+    if (inp._btn) { if (inp._btn.previousSibling !== inp) inp.after(inp._btn); return; }
+    const lab = () => inp.getAttribute('aria-label') || (inp.id && ($(`label[for="${inp.id}"]`) || {}).textContent) || '', txt = el('span', { class: 'st' });
+    const b = el('button', { type: 'button', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', onclick: e => { e.preventDefault(); e.stopPropagation(); openMonth(inp, b, lab()); } }, txt, icon('cal', 16));
+    const paint = () => { const d = dayOf(inp.value), w = d ? inUTC({ dateStyle: 'medium' }).format(d) : ''; txt.textContent = w; b.className = inp.className.replace(/\s*\bselx\b/, '') + ' selb dateb'; b.disabled = inp.disabled; b.setAttribute('aria-label', `${lab().trim()} ${w}`.trim()); if (inp.id) b.dataset.for = inp.id; };
+    const d = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value'); Object.defineProperty(inp, 'value', { configurable: true, get() { return d.get.call(this); }, set(v) { d.set.call(this, v); paint(); } });
+    inp.focus = o => b.focus(o); inp.scrollIntoView = o => b.scrollIntoView(o); inp._btn = b; inp.classList.add('selx'); inp.tabIndex = -1; inp.after(b); paint(); inp.addEventListener('change', paint);
+    new MutationObserver(paint).observe(inp, { attributes: true, attributeFilter: ['class', 'disabled', 'aria-label', 'value'] });
+  }
+  function openMonth(inp, b, title) {
+    if (float.again(b)) return;
+    const now = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4), today = isoDay(now), ok = v => (!inp.min || v >= inp.min) && (!inp.max || v <= inp.max);
+    let first = 1; try { const l = new Intl.Locale(LOC), w = l.getWeekInfo ? l.getWeekInfo() : l.weekInfo; if (w) first = w.firstDay % 7; } catch (e) { } if (LANG === 'zh') first = 1;
+    let at = dayOf(inp.value) || dayOf(today); const pop = el('div', { class: 'optpop cal', role: 'dialog', 'aria-label': title });
+    const add = (d, n) => new Date(d.getTime() + n * 864e5), month = n => { const y = at.getUTCFullYear(), m = at.getUTCMonth() + n, last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate(); at = new Date(Date.UTC(y, m, Math.min(at.getUTCDate(), last))); draw(); };
+    const take = v => { if (!ok(v)) return; const was = inp.value; float.shut(); if (v !== was) { inp.value = v; for (const t of ['input', 'change']) inp.dispatchEvent(new Event(t, { bubbles: true })); } b.focus({ preventScroll: true }); };
+    const step = (n, i, l) => el('button', { type: 'button', class: 'iconbtn', 'aria-label': l, title: l, html: ICON[i], 'data-step': n, onclick: () => month(n) });
+    function draw() {
+      const y = at.getUTCFullYear(), m = at.getUTCMonth(), one = new Date(Date.UTC(y, m, 1)), lead = (one.getUTCDay() - first + 7) % 7, from = add(one, -lead), cells = Math.ceil((lead + new Date(Date.UTC(y, m + 1, 0)).getUTCDate()) / 7) * 7, wd = inUTC({ weekday: 'narrow' }), long = inUTC({ dateStyle: 'full' });
+      pop.replaceChildren(el('div', { class: 'calh' }, step(-1, 'left', S.calPrev), el('b', { 'aria-live': 'polite' }, inUTC({ year: 'numeric', month: 'long' }).format(one)), step(1, 'right', S.calNext)),
+        el('div', { class: 'calg' }, Array.from({ length: 7 }, (_, i) => el('span', { class: 'calw', 'aria-hidden': 'true' }, wd.format(add(from, i)))),
+          Array.from({ length: cells }, (_, i) => { const d = add(from, i), v = isoDay(d); return el('button', { type: 'button', tabindex: -1, class: 'cald' + (d.getUTCMonth() !== m ? ' off' : '') + (v === today ? ' now' : '') + (v === inp.value ? ' on' : '') + (v === isoDay(at) ? ' at' : ''), 'data-d': v, 'aria-label': long.format(d), 'aria-pressed': v === inp.value, disabled: !ok(v), onclick: () => take(v) }, num(d.getUTCDate())); })));
+    }
+    const keys = e => {
+      const side = document.dir === 'rtl' ? -1 : 1, n = { ArrowLeft: -side, ArrowRight: side, ArrowUp: -7, ArrowDown: 7 }[e.key];
+      if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); float.shut(); b.focus({ preventScroll: true }); }
+      else if (n) { e.preventDefault(); at = add(at, n); draw(); }
+      else if (e.key === 'PageUp' || e.key === 'PageDown') { e.preventDefault(); month(e.key === 'PageUp' ? -1 : 1); }
+      else if (e.key === 'Enter' && !(e.target.closest && e.target.closest('[data-step]'))) { e.preventDefault(); take(isoDay(at)); }
+      else if (e.key === 'Tab') float.shut();
+    };
+    draw(); float(b, title, pop, keys);
+  }
   function openOptions(sel, b, title) {
-    if (optShut) { const same = optShut.of === b; optShut(); if (same) return; }
-    const all = optionsOf(sel), many = all.length > 12, phone = matchMedia('(max-width:720px)').matches;
+    if (float.again(b)) return;
+    const all = optionsOf(sel), many = all.length > 12;
     const list = el('div', { class: 'optlist', role: 'listbox', 'aria-label': title, tabindex: -1 }), q = many ? el('input', { type: 'search', placeholder: S.findT, 'aria-label': S.findT, autocomplete: 'off', spellcheck: 'false' }) : null;
-    let rows = [], at = -1, sh = null;
+    let rows = [], at = -1;
     const go = i => { if (!rows.length) return; at = (i + rows.length) % rows.length; rows.forEach((r, j) => r.classList.toggle('at', j === at)); rows[at].scrollIntoView({ block: 'nearest' }); };
     const take = o => { const was = sel.value; shut(); if (o.value !== was || !sel.selectedOptions.length) { sel.value = o.value; for (const t of ['input', 'change']) sel.dispatchEvent(new Event(t, { bubbles: true })); } b.focus({ preventScroll: true }); };
     const draw = () => {
@@ -2092,19 +2143,12 @@
       else if (e.key === 'Enter') { e.preventDefault(); if (rows[at]) rows[at].click(); }
       else if (e.key === 'Tab') shut();
     };
-    const away = e => { if (!pop.contains(e.target) && !b.contains(e.target)) shut(); }, moved = e => { if (!pop.contains(e.target)) shut(); };
-    const pop = el('div', { class: 'optpop' }, q ? el('div', { class: 'optq' }, icon('search', 17), q) : null, list);
-    function shut() { if (!optShut) return; optShut = null; b.setAttribute('aria-expanded', 'false'); document.removeEventListener('keydown', keys, true); document.removeEventListener('pointerdown', away, true); removeEventListener('scroll', moved, true); removeEventListener('resize', shut); if (sh) sh.close(); else pop.remove(); }
-    optShut = shut; optShut.of = b; draw(); if (q) q.addEventListener('input', () => { draw(); at = -1; if (q.value) go(0); }); b.setAttribute('aria-expanded', 'true'); document.addEventListener('keydown', keys, true);
-    if (phone) { sh = sheetOf(title.trim(), pop); sh.mask.classList.add('optsheet'); sh.mask.addEventListener('click', e => { if (e.target === sh.mask || e.target.closest('header .x')) shut(); }); }
-    else {
-      document.body.append(pop); const r = b.getBoundingClientRect(), below = innerHeight - r.bottom - 14, above = r.top - 14, h = pop.scrollHeight, up = below < Math.min(h, 300) && above > below, w = Math.max(r.width, Math.min(pop.offsetWidth, innerWidth - 24));
-      pop.style.minWidth = r.width + 'px'; pop.style.maxHeight = Math.min(380, up ? above : below) + 'px'; pop.style.left = Math.max(12, Math.min(document.dir === 'rtl' ? r.right - w : r.left, innerWidth - w - 12)) + 'px'; pop.style[up ? 'bottom' : 'top'] = (up ? innerHeight - r.top + 6 : r.bottom + 6) + 'px';
-      document.addEventListener('pointerdown', away, true); addEventListener('scroll', moved, true); addEventListener('resize', shut);
-    }
+    const pop = el('div', { class: 'optpop' }, q ? el('div', { class: 'optq' }, icon('search', 17), q) : null, list), shut = () => float.shut();
+    draw(); if (q) q.addEventListener('input', () => { draw(); at = -1; if (q.value) go(0); });
+    const phone = float(b, title, pop, keys);
     const i = rows.findIndex(r => r.classList.contains('on')); if (i >= 0) go(i); if (q && !phone) q.focus({ preventScroll: true });
   }
-  const dressAll = n => { if (n.nodeType !== 1) return; if (n.tagName === 'SELECT') dressSelect(n); else if (n.firstElementChild) n.querySelectorAll('select').forEach(dressSelect); };
+  const dress = n => n.tagName === 'SELECT' ? dressSelect(n) : dressDate(n), dressAll = n => { if (n.nodeType !== 1) return; if (n.matches('select,input[type=date]')) dress(n); else if (n.firstElementChild) n.querySelectorAll('select,input[type=date]').forEach(dress); };
   dressAll(document.documentElement);
   new MutationObserver(l => { for (const m of l) { m.addedNodes.forEach(dressAll); m.removedNodes.forEach(n => { if (n._btn && !n.isConnected && n._btn.isConnected) n._btn.remove(); }); } }).observe(document.documentElement, { childList: true, subtree: true });
   document.addEventListener('click', e => { const l = e.target.closest && e.target.closest('label'), c = l && l.control; if (c && c._btn && !c._btn.contains(e.target)) { e.preventDefault(); c._btn.focus(); } });

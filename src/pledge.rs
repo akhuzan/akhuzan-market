@@ -699,7 +699,7 @@ mod tests {
             "[Public terms]\nShipping: from Guangdong to Japan, South Korea, freight of 6 USDC included in the price. Ask first for other places.\nImport duties: "
         ));
         let near = text(&block("category apparel/shoes\nship-from CN-GD\nserves CN CN-XJ\nduty buyer"), &said(), true);
-        assert!(near.contains("寄往中国大陆、新疆，包邮。") && !near.contains("进口关税"), "{near}");
+        assert!(near.contains("寄往中国境内、新疆，包邮。") && !near.contains("进口关税"), "{near}");
         // Nothing declared: goods still say how they go back, and not that a promise is missing.
         assert_eq!(
             text(&block("category apparel/shoes"), &Declared::default(), true),

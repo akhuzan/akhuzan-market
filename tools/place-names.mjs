@@ -5,5 +5,5 @@ import { readFileSync, writeFileSync } from 'node:fs'; import { fileURLToPath } 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), base = readFileSync(join(root, 'web/base.js'), 'utf8');
 const codes = base.match(/const ALL_CC = '([A-Z ]+)'/)[1].split(' ').concat('XK'), prov = Function('return ' + base.match(/const PROV = (\{.*?\});/)[1])(), short = Function('return ' + base.match(/const CC_SHORT = (\{.*?\});/)[1])();
 const zh = new Intl.DisplayNames(['zh-Hans'], { type: 'region' }), en = new Intl.DisplayNames(['en'], { type: 'region' });
-const rows = codes.sort().map(c => [c, c === 'CN' ? '中国大陆' : short.zh[c] || zh.of(c), c === 'CN' ? 'mainland China' : short.en[c] || en.of(c)]).concat(Object.entries(prov).map(([k, [z, e]]) => ['CN-' + k, z, e]));
+const rows = codes.sort().map(c => [c, c === 'CN' ? '中国境内' : short.zh[c] || zh.of(c), c === 'CN' ? 'mainland China' : short.en[c] || en.of(c)]).concat(Object.entries(prov).map(([k, [z, e]]) => ['CN-' + k, z, e]));
 writeFileSync(join(root, 'src/place-names.tsv'), rows.map(r => r.join('\t')).join('\n') + '\n'); console.log(rows.length);

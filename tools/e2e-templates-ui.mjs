@@ -36,7 +36,7 @@ try {
   await A.click('#d-addserve'); await A.click('[data-tier="1"] .dests .gchip > button:last-child'); await A.click('#d-save'); await A.has('.sheet .err.on', '请为每一档选择寄往的地区');
   await country('#d-serve1-add', 'JP', 'KR'); await A.set({ '#d-post1': 'x' }); await A.click('#d-save'); await A.has('.sheet .err.on', '运费'); await A.set({ '#d-post1': '', '#d-elsewhere': 'ask', '#d-duty2': 'paid', '#d-form': 'PDF', '#d-lic': '可商用，不得转售' });
   await A.click('#d-ruling'); await A.shot('t2-full', 1280, 2000); await A.shot('t2-full', 375, 2600); await A.click('#d-save'); await gone();
-  await A.has('#templates', '中国大陆 · 包邮'); await A.has('#templates', '日本、韩国 · 上架时填'); await A.has('#templates', '其他地区 · 先询价'); await A.has('#templates', '进口关税 · 已含在价格内'); await A.has('#templates', 'PDF · 可商用，不得转售'); await A.has('#templates', '公布全文'); await A.shot('t3-shop'); await A.shot('t3-shop', 375, 812);
+  await A.has('#templates', '中国境内 · 包邮'); await A.has('#templates', '日本、韩国 · 上架时填'); await A.has('#templates', '其他地区 · 先询价'); await A.has('#templates', '进口关税 · 已含在价格内'); await A.has('#templates', 'PDF · 可商用，不得转售'); await A.has('#templates', '公布全文'); await A.shot('t3-shop'); await A.shot('t3-shop', 375, 812);
   { const t = await kept('亚洲小件'); ok(t.shipping.length === 2 && t.shipping[1].freight === '' && t.elsewhere === 'ask' && t.duty === 'paid' && t.privateRuling === false && !t.bought, '存下的就是填的'); }
 
   step('上架：自动填好，留空的运费当场填，不算改了模板');
