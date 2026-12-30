@@ -907,13 +907,7 @@ span.mini{pointer-events:none}
   .acctpage:not(.home)>.acctmain>h2{font-size:25px;margin:2px 0 18px}
   .setlist{display:block}
   .setlist button.row{width:100%;margin:0;line-height:inherit;letter-spacing:inherit;border-width:1px 0 0;background:none;font:inherit;font-size:14px;color:inherit;text-align:start;cursor:pointer}
-  .mine3{display:grid;grid-template-columns:repeat(3,1fr);padding:4px 0}
-  .mine3 .row{flex-direction:column-reverse;justify-content:center;gap:2px;border:0;padding:10px 8px}
-  .mine3 .row .k{font-size:12px;color:var(--ink3)}
-  .mine3 .row .v{font-size:20px;font-weight:700;color:var(--ink)}
-  .mine3 .row .v .ic,.mine3 .row:nth-child(n+5){display:none}
-  .mine3 a[href="my-wants.html"]{grid-column:1/-1;flex-direction:row;justify-content:space-between;align-items:center;margin:0 0 4px;padding:12px 16px;border-bottom:1px solid var(--line)}
-  .mine3 a[href="my-wants.html"] .k{font-size:15px;color:var(--ink)}.mine3 a[href="my-wants.html"] .v{font-size:14px;font-weight:400;color:var(--ink3)}.mine3 a[href="my-wants.html"] .v .ic{display:inline-flex}
+  .wideonly{display:none}
 }
 /* 手机一屏放下全部入口：底部页签已写着「我的」，目录页的大标题只留给读屏 */
 @media (max-width:760px){
@@ -1184,9 +1178,14 @@ img.av{object-fit:cover;background:var(--bg2)}
 
 /* 我的：账号卡 */
 .whocard{display:flex;align-items:center;gap:12px;padding:14px 16px;border:1px solid var(--line);border-radius:var(--r)}
+.mecard{border:1px solid var(--line);border-radius:var(--r)}.mecard .whocard{border:0;padding-bottom:8px}
+.trio{display:grid;grid-template-columns:repeat(3,1fr);padding:0 6px 8px;text-align:center}
+.trio a{display:flex;flex-direction:column;gap:2px;padding:8px;border-radius:var(--r-s)}.trio a:hover{background:var(--bg2)}
+.trio b{font-size:20px}.trio small{font-size:12px;color:var(--ink3)}
+.oshort.one .oh{margin:0}.oshort.one{padding-block:15px}
 .whocard .meta{display:flex;flex-direction:column;flex:1;min-width:0}
 .whocard .meta b{font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.whocard .meta span{font-size:12px}
+.whocard .meta span{font-size:12px}.whocard .meta .mono{align-self:flex-start;max-width:100%}
 .wacts{display:flex;gap:4px;flex:none}
 
 /* ---------- 消息 ---------- */
@@ -2194,7 +2193,6 @@ html:not([lang^=zh]) .dfrow{grid-template-columns:120px minmax(0,1fr)}
   .cbox .crow:not(.longk)>.v:not(.mono):not(.lines){white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;line-height:1.45;padding-block:8px}
   .oshop{max-width:64%}
 }
-@media (max-width:760px){.mine3 .row{justify-content:flex-end}}
 .card .terms{text-wrap:pretty}
 /* 验证码的六个方格：真正的输入框透明地盖在上面 */
 .otpform{display:flex;flex-direction:column;align-items:center;gap:18px;padding-block:6px 4px;text-align:center}
@@ -2490,7 +2488,7 @@ body[data-page=wantnew] main.col{--col:640px}
 .wgal .gallery .main,.wgal .thumbs{width:100%}
 .wgal>.main{position:relative;aspect-ratio:3/4;border-radius:18px;overflow:hidden}
 .wmain h1{font-size:23px;line-height:1.4;margin:2px 0 0;overflow-wrap:anywhere}
-.wacts{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
+.wkit{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
 .wact{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border:1px solid var(--line);border-radius:var(--r-pill);background:var(--card);font-size:13.5px;color:var(--ink2)}
 .wact:hover{border-color:var(--accent-line);color:var(--ink)}
 #w-fav.on{color:var(--heart)}#w-fav.on svg path{fill:currentColor}

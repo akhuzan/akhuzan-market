@@ -142,7 +142,7 @@ MORE = {
     },
     'ar': {
         'covenant': 'https://akhuzan.xyz/ar/covenant.html', 'guild': 'https://akhuzan.xyz/ar/', 'guildHost': 'akhuzan.xyz/ar', 'sellA': 'البيع عبر وكيل ذكاء اصطناعي',
-        'sItems': 'المنتجات', 'sWants': 'مطلوب', 't_want': 'طلب', 't_mywants': 'طلباتي', 't_wantnew': 'انشر طلبًا', 't_sitems': 'منتجاتي', 'sShop': 'حسابي', 'doAgent': 'كن وكيلًا', 'sell': 'اعرض منتجًا',
+        'sItems': 'المنتجات', 'sWants': 'مطلوب', 't_want': 'طلب', 't_mywants': 'ما أبحث عنه', 't_wantnew': 'انشر طلبًا', 't_sitems': 'منتجاتي', 'sShop': 'حسابي', 'doAgent': 'كن وكيلًا', 'sell': 'اعرض منتجًا',
         't_sorders': 'طلبات المتجر', 't_smsgs': 'أسئلة المشترين', 't_sshop': 'حسابي', 't_sell': 'اعرض منتجًا', 't_sparcels': 'الطرود', 't_seller': 'قسم البائع', 't_rulings': 'القرارات', 't_data': 'بيانات مفتوحة', 't_promote': 'ساعد في الترويج', 't_legal': 'الشروط والخصوصية',
         'how': 'النوع', 'howPhys': 'منتج ملموس', 'howDig': 'منتج رقمي', 'howPhysS': 'يُشحن إلى المشتري', 'howDigS': 'يُسلّم في رسائل Eravon', 'limit': 'حد الطلبات (اختياري)', 'limitP': 'بلا حد',
         'sellH': 'اعرض منتجًا', 'steps': ('املأ البيانات', 'انشر في Eravon', 'المراجعة', 'معروض'),

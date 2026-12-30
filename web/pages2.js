@@ -688,15 +688,16 @@
     const here = k => store.get(k, []).filter(x => k === 'follow' ? CAT._sellers.has(x) : A.itemOf(typeof x === 'string' ? x : x.id)).length;
     function overview() {
       return el('div', { class: 'stack' },
-        acct ? el('div', { class: 'whocard' }, avatarOf(A.buyerProfile(acct), 'lg'), el('div', { class: 'meta' }, el('b', { class: acct.buyerNickname ? '' : 'mono' }, acct.buyerNickname || short(acct.address)), acct.buyerNickname ? el('span', { class: 'mono faint' }, short(acct.address)) : el('span', { class: 'faint' }, S.signedIn)),
+        /* 次序：我是谁与收藏三样，订单，求购，接入 AI，设置 */
+        el('div', { class: 'mecard' }, acct ? el('div', { class: 'whocard' }, avatarOf(A.buyerProfile(acct), 'lg'), el('div', { class: 'meta' }, el('b', { class: acct.buyerNickname ? '' : 'mono' }, acct.buyerNickname || short(acct.address)), acct.buyerNickname ? el('span', { class: 'mono faint' }, short(acct.address)) : el('span', { class: 'faint' }, S.signedIn)),
             el('div', { class: 'wacts' }, el('button', { type: 'button', class: 'btn sm', onclick: () => go('account') }, S.mSettings)))
           : el('div', { class: 'whocard' }, el('span', { class: 'av lg ghost', html: ICON.me }), el('div', { class: 'meta' }, el('b', {}, S.notIn)), loginBtn()),
+          el('div', { class: 'trio' }, [['fav', S.favT], ['seen', S.seenT], ['follow', S.followT]].map(([k, t]) => el('a', { href: '#' + k, 'data-sec': k, onclick: e => { e.preventDefault(); go(k); } }, el('b', {}, String(here(k))), el('small', {}, t))))),
         el('a', { class: 'oshort', href: 'orders.html' }, el('div', { class: 'oh' }, el('b', {}, S.ordersT), icon('right', 14)),
           el('div', { class: 'og' }, ['pending', 'opened', 'delivered', 'disputed'].map(k => el('span', {}, el('b', {}, counts[k] || 0), el('small', {}, S.st[k]))))),
+        el('a', { class: 'oshort one', href: 'my-wants.html', id: 'me-wants' }, el('div', { class: 'oh' }, el('b', {}, A.wants.T.mineT), icon('right', 14))),
         A.ai.entry(acct),
-        el('div', { class: 'box mine3' },
-          linkRow(A.wants.T.mineT, 'my-wants.html'), secRow('fav', S.favT, String(here('fav'))), secRow('seen', S.seenT, String(here('seen'))), secRow('follow', S.followT, String(here('follow'))),
-          linkRow(S.msgs, 'messages.html'), linkRow(S.sup.t, 'support.html')),
+        el('div', { class: 'box wideonly' }, linkRow(S.msgs, 'messages.html'), linkRow(S.sup.t, 'support.html')),
         el('div', { class: 'box setlist' }, SETS.map(([k, t]) => secRow(k, t)), linkRow(S.sup.t, 'support.html'), acct ? el('button', { type: 'button', class: 'row out', onclick: async () => { await A.logout(); acct = null; draw(); } }, el('span', { class: 'k' }, S.logout)) : null));
     }
     function saved(which) {

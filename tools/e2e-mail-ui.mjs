@@ -44,7 +44,7 @@ try {
   await A.click('#nt-test'); const t = await letter('测试通知', 1); ok(t.subject === '通知已开启' && t.text.includes('/me.html#notify'), '测试通知走邮箱');
 
   step('联系客服：页脚与「我的」都进得来；站内一问一答，回复有信通知');
-  ok(await A.ev(`!!document.querySelector('.foot a[href="support.html"]')`), '页脚有入口'); await A.go('/me.html', `!!document.querySelector('.mine3')`); ok(await A.ev(`!!document.querySelector('.mine3 a[href="support.html"]')`), '「我的」有入口');
+  ok(await A.ev(`!!document.querySelector('.foot a[href="support.html"]')`), '页脚有入口'); await A.go('/me.html', `!!document.querySelector('.trio')`); ok(await A.ev(`!!document.querySelector('.stack a[href="support.html"]')`), '「我的」有入口');
   await A.go('/support.html', `!!document.querySelector('#sup-chat')`); await A.has('#support', '客服不讨论争议中的案情'); await A.has('#sup-mail', 'support@akhuzanmarket.xyz'); await A.shot('ml5-support'); await A.shot('ml5-support', 375, 812);
   step('小窗：先选问谁，不自动回答；AI 边想边写，答不成的问题留着，能转给客服');
   await A.go('/', `!!document.querySelector('.hpkey')`); await A.shot('hp1-key'); await A.click('.hpkey'); await A.has('.hppanel.on', '问 AI'); await A.has('.hppanel', '问客服'); ok(asked.length === 0, '没选之前什么也不问'); await A.shot('hp2-pick'); await A.click('.hpkey'); await A.until('收起', `document.querySelector('.hppanel').hidden`);
