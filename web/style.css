@@ -1773,6 +1773,10 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 .gterms{margin:0;padding:12px 14px;border-radius:var(--r-s);background:var(--bg2);font:13.5px/1.7 var(--font);color:var(--ink2);white-space:pre-wrap;overflow-wrap:anywhere}
 .gtbox .lab{margin-bottom:7px}
 .gtbox .gterms+.hint{margin-top:8px}
+.termsec{margin:30px 0 4px;padding-top:24px;border-top:1px solid var(--line2)}
+.termsec>h2{margin:0 0 16px;font-size:18px}
+.tplacts{display:flex;gap:14px}
+@media (max-width:560px){#sellform .grid2{row-gap:0}#fw-times{grid-template-columns:1fr 1fr}}
 .tpls{border-top:1px solid var(--line2);border-bottom:1px solid var(--line2)}
 .tpl{padding:14px 2px;font-size:13.5px;line-height:1.7;color:var(--ink2)}
 .tpl+.tpl{border-top:1px dashed var(--line2)}

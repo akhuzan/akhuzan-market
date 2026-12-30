@@ -28,19 +28,23 @@
   <div id="f-digslot"></div>
   <div class="field" id="f-varslot"></div>
   <div class="field"><div class="lab"><span>Redes</span></div><div class="nets" id="f-nets"></div><p class="hint">Comisiones calculadas con el precio actual de la red; las cobra la red, no este sitio. El vendedor paga por publicar, abrir y marcar la entrega; el comprador, por pagar y confirmar.</p><div class="err" data-for="nets"></div></div>
-  <div class="grid3">
+  <div class="grid2">
     <div class="field"><label for="f-price">Precio</label><div class="unit"><input class="inp" id="f-price" type="number" min="0" step="any" placeholder="268"><em>USDC</em></div><div class="err" data-for="price"></div></div>
+    <div class="field" id="fw-from"><label for="f-from">Sale de (opcional)</label><div id="f-fromslot"></div></div>
+  </div>
+  <div class="field" id="f-freightslot"></div>
+  <div class="field"><label class="switch"><input type="checkbox" id="f-phased" role="switch"><span class="knob" aria-hidden="true"></span>Entregar por fases</label>
+    <div id="phasebox" hidden><div id="phases"></div><button type="button" class="linkbtn" id="addphase">＋ Añadir fase</button><div class="err" data-for="phases"></div></div></div>
+  <section class="termsec" id="fw-terms"><h2>Condiciones</h2>
+  <div class="grid2" id="fw-times">
     <div class="field"><label for="f-dd">Entrega</label><div class="unit"><input class="inp" id="f-dd" type="number" min="1" step="1" value="7"><em id="f-ddu">días</em></div><div class="err" data-for="dd"></div></div>
     <div class="field"><label for="f-cd">Confirmación</label><div class="unit"><input class="inp" id="f-cd" type="number" min="1" step="1" value="30"><em>días</em></div><div class="err" data-for="cd"></div></div>
   </div>
-  <div class="field" id="fw-from"><label for="f-from">Sale de (opcional)</label><div id="f-fromslot"></div></div>
-  <div class="field" id="f-freightslot"></div>
   <div class="field"><label for="f-open">Plazo de apertura (opcional)</label><div class="unit"><input class="inp" id="f-open" type="number" min="1" max="72" step="1" placeholder="24"><em>horas</em></div><p class="hint">Se fija por artículo; vacío son 24 horas, máximo 72. Si el pedido no se abre a tiempo, el comprador recupera todo; antes de la apertura puede cancelar cuando quiera. Deja activado “open on payment” en Eravon; en este sitio el comprador no abre los pedidos.</p><div class="err" data-for="open"></div></div>
-  <div class="field"><label class="switch"><input type="checkbox" id="f-phased" role="switch"><span class="knob" aria-hidden="true"></span>Entregar por fases</label>
-    <div id="phasebox" hidden><div id="phases"></div><button type="button" class="linkbtn" id="addphase">＋ Añadir fase</button><div class="err" data-for="phases"></div></div></div>
   <div class="field"><div class="lab"><span>Niveles de reembolso</span></div><div id="tiers"></div><button type="button" class="linkbtn" id="addtier">＋ Añadir nivel</button><div class="err" data-for="tiers"></div></div>
   <div class="field" id="f-termslot"></div>
   <div class="field" id="fw-del"><label for="f-del">Notas adicionales (opcional)</label><textarea class="ta sm" id="f-del" placeholder="Lo que no cubren los términos públicos, como el embalaje o la aceptación"></textarea></div>
+  </section>
   <div class="grid2">
     <div class="field"><label for="f-ref">Intermediario</label><select class="sel" id="f-ref"><option value="">Ninguno</option></select></div>
     <div class="field"><label for="f-limit">Límite de pedidos (opcional)</label><input class="inp" id="f-limit" type="number" min="0" step="1" placeholder="Sin límite"><div class="err" data-for="limit"></div></div>

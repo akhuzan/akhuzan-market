@@ -32,7 +32,7 @@ L = {
         'covenant': 'https://akhuzan.xyz/covenant.html', 'guild': 'https://akhuzan.xyz/',
         't_item': '商品', 't_shop': '店铺', 't_paid': '付款结果', 't_proven': '验证 Eravon 地址', 't_signin': '登录', 't_support': '联系客服', 't_connect': '接入 AI', 't_photos': '选择照片', 't_mailoff': '关闭邮箱通知', 't_sell': '上架商品', 't_start': '上手', 't_cat': '分类', 't_list': '商品', 't_orders': '我的订单', 't_parcels': '我的包裹', 't_sparcels': '包裹', 't_me': '我的账户', 't_msgs': '消息', 't_seller': '卖家区', 't_rulings': '判决记录', 't_data': '公开数据', 't_fees': '费用', 't_promote': '帮助推广', 'how': '商品类型', 'howPhys': '实物', 'howDig': '数字商品', 'howPhysS': '寄送给买家', 'howDigS': '在 Eravon 消息中交付', 't_legal': '条款与隐私', 'limit': '限单（选填）', 'limitP': '不限',
         'sellH': '上架商品', 'steps': ('填写商品', '在 Eravon 中发布', '审核', '上架'),
-        'img': '图片', 'name': '商品名称', 'nameP': '降噪耳机 国行全新', 'cat': '分类', 'from': '发货地（选填）', 'openL': '开案期限（选填）', 'hourU': '小时', 'openHint': '不填为 24 小时，至多 72 小时。逾期未开案，买家可全额取回；开案前买家可随时撤单。请在 Eravon 中保持「见款自动开案」开启；本站商品不允许买家自行开案。', 'descL': '商品说明', 'descP': '成色、规格与包装', 'delL': '补充说明（选填）', 'delP': '公开条款以外的事，例如包装方式与验收标准',
+        'img': '图片', 'name': '商品名称', 'nameP': '降噪耳机 国行全新', 'cat': '分类', 'from': '发货地（选填）', 'termsH': '条款', 'openL': '开案期限（选填）', 'hourU': '小时', 'openHint': '不填为 24 小时，至多 72 小时。逾期未开案，买家可全额取回；开案前买家可随时撤单。请在 Eravon 中保持「见款自动开案」开启；本站商品不允许买家自行开案。', 'descL': '商品说明', 'descP': '成色、规格与包装', 'delL': '补充说明（选填）', 'delP': '公开条款以外的事，例如包装方式与验收标准',
         'nets': '发布网络', 'netsHint': '手续费按当前链上价格估算，由所在链收取。发布、开案与提交交付由卖家支付，付款与确认收货由买家支付。', 'price': '价格', 'dd': '交付期限', 'cd': '确认期限', 'day': '天', 'phased': '分期交付', 'addPhase': '添加一期', 'tiers': '退款档位', 'addTier': '添加一档', 'ref': '中间人', 'refNone': '不登记',
         'addImg': '添加图片', 'dl': '下载商品包', 'preview': '预览',
         'tabB': '购买', 'tabS': '出售', 'tabA': 'AI 代理', 'tabQ': '常见问题',
@@ -121,7 +121,7 @@ L = {
         'covenant': 'https://akhuzan.xyz/en/covenant.html', 'guild': 'https://akhuzan.xyz/en/',
         't_item': 'Item', 't_shop': 'Shop', 't_paid': 'Payment result', 't_proven': 'Verify an Eravon address', 't_signin': 'Sign in', 't_support': 'Contact support', 't_connect': 'Connect your AI', 't_photos': 'Choose photos', 't_mailoff': 'Turn off email notifications', 't_sell': 'Sell an item', 't_start': 'Guide', 't_cat': 'Categories', 't_list': 'Items', 't_orders': 'My orders', 't_parcels': 'My parcels', 't_sparcels': 'Parcels', 't_me': 'My account', 't_msgs': 'Messages', 't_seller': 'Seller side', 't_rulings': 'Rulings', 't_data': 'Open data', 't_fees': 'Fees', 't_promote': 'Help promote', 'how': 'Type', 'howPhys': 'Physical goods', 'howDig': 'Digital goods', 'howPhysS': 'Shipped to the buyer', 'howDigS': 'Sent in Eravon messages', 't_legal': 'Terms and privacy', 'limit': 'Order limit (optional)', 'limitP': 'No limit',
         'sellH': 'Sell an item', 'steps': ('Fill in', 'Publish in Eravon', 'Review', 'Listed'),
-        'img': 'Images', 'name': 'Item name', 'nameP': 'Noise-cancelling headphones, new', 'cat': 'Category', 'from': 'Ships from (optional)', 'openL': 'Opening window (optional)', 'hourU': 'hours', 'openHint': 'Set per item; left empty it is 24 hours, at most 72. If the case has not opened by then, the buyer can take the money back in full; before it opens, the buyer can cancel at any time. Keep “open on payment” on in Eravon; items here do not let the buyer open the case.', 'descL': 'Description', 'descP': 'Condition, specs and packaging', 'delL': 'Additional notes (optional)', 'delP': 'What the public terms do not cover, such as packing and acceptance',
+        'img': 'Images', 'name': 'Item name', 'nameP': 'Noise-cancelling headphones, new', 'cat': 'Category', 'from': 'Ships from (optional)', 'termsH': 'Terms', 'openL': 'Opening window (optional)', 'hourU': 'hours', 'openHint': 'Set per item; left empty it is 24 hours, at most 72. If the case has not opened by then, the buyer can take the money back in full; before it opens, the buyer can cancel at any time. Keep “open on payment” on in Eravon; items here do not let the buyer open the case.', 'descL': 'Description', 'descP': 'Condition, specs and packaging', 'delL': 'Additional notes (optional)', 'delP': 'What the public terms do not cover, such as packing and acceptance',
         'nets': 'Networks', 'netsHint': 'Fees are estimated at the chain’s price right now and go to the chain, not to this site. The seller pays to publish, open a case and submit delivery; the buyer pays to pay and to confirm receipt.', 'price': 'Price', 'dd': 'Delivery', 'cd': 'Confirmation', 'day': 'days', 'phased': 'Deliver in phases', 'addPhase': 'Add phase', 'tiers': 'Refund tiers', 'addTier': 'Add tier', 'ref': 'Referrer', 'refNone': 'None',
         'addImg': 'Add image', 'dl': 'Download package', 'preview': 'Preview',
         'tabB': 'Buy', 'tabS': 'Sell', 'tabA': 'AI agent', 'tabQ': 'FAQ',
@@ -333,19 +333,23 @@ def build(lang):
   <div id="f-digslot"></div>
   <div class="field" id="f-varslot"></div>
   <div class="field"><div class="lab"><span>{t["nets"]}</span></div><div class="nets" id="f-nets"></div><p class="hint">{t["netsHint"]}</p><div class="err" data-for="nets"></div></div>
-  <div class="grid3">
+  <div class="grid2">
     <div class="field"><label for="f-price">{t["price"]}</label><div class="unit"><input class="inp" id="f-price" type="number" min="0" step="any" placeholder="268"><em>USDC</em></div><div class="err" data-for="price"></div></div>
+    <div class="field" id="fw-from"><label for="f-from">{t["from"]}</label><div id="f-fromslot"></div></div>
+  </div>
+  <div class="field" id="f-freightslot"></div>
+  <div class="field"><label class="switch"><input type="checkbox" id="f-phased" role="switch"><span class="knob" aria-hidden="true"></span>{t["phased"]}</label>
+    <div id="phasebox" hidden><div id="phases"></div><button type="button" class="linkbtn" id="addphase">＋ {t["addPhase"]}</button><div class="err" data-for="phases"></div></div></div>
+  <section class="termsec" id="fw-terms"><h2>{t["termsH"]}</h2>
+  <div class="grid2" id="fw-times">
     <div class="field"><label for="f-dd">{t["dd"]}</label><div class="unit"><input class="inp" id="f-dd" type="number" min="1" step="1" value="7"><em id="f-ddu">{t["day"]}</em></div><div class="err" data-for="dd"></div></div>
     <div class="field"><label for="f-cd">{t["cd"]}</label><div class="unit"><input class="inp" id="f-cd" type="number" min="1" step="1" value="30"><em>{t["day"]}</em></div><div class="err" data-for="cd"></div></div>
   </div>
-  <div class="field" id="fw-from"><label for="f-from">{t["from"]}</label><div id="f-fromslot"></div></div>
-  <div class="field" id="f-freightslot"></div>
   <div class="field"><label for="f-open">{t["openL"]}</label><div class="unit"><input class="inp" id="f-open" type="number" min="1" max="72" step="1" placeholder="24"><em>{t["hourU"]}</em></div><p class="hint">{t["openHint"]}</p><div class="err" data-for="open"></div></div>
-  <div class="field"><label class="switch"><input type="checkbox" id="f-phased" role="switch"><span class="knob" aria-hidden="true"></span>{t["phased"]}</label>
-    <div id="phasebox" hidden><div id="phases"></div><button type="button" class="linkbtn" id="addphase">＋ {t["addPhase"]}</button><div class="err" data-for="phases"></div></div></div>
   <div class="field"><div class="lab"><span>{t["tiers"]}</span></div><div id="tiers"></div><button type="button" class="linkbtn" id="addtier">＋ {t["addTier"]}</button><div class="err" data-for="tiers"></div></div>
   <div class="field" id="f-termslot"></div>
   <div class="field" id="fw-del"><label for="f-del">{t["delL"]}</label><textarea class="ta sm" id="f-del" placeholder="{t["delP"]}"></textarea></div>
+  </section>
   <div class="grid2">
     <div class="field"><label for="f-ref">{t["ref"]}</label><select class="sel" id="f-ref"><option value="">{t["refNone"]}</option></select></div>
     <div class="field"><label for="f-limit">{t["limit"]}</label><input class="inp" id="f-limit" type="number" min="0" step="1" placeholder="{t["limitP"]}"><div class="err" data-for="limit"></div></div>

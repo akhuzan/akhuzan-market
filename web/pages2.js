@@ -2273,7 +2273,7 @@
     const howF = $('#fw-how'); howF.after(buyKindF);
     /* 演练站：期限可以按分钟计，隔天才到的事几分钟就看得到。正式站没有这一枚 */
     const fast = el('input', { type: 'checkbox', role: 'switch', id: 'f-fast' });
-    if (A.CONF.rehearsal) { $('#f-dd').closest('.grid3').before(el('div', { class: 'field' }, el('label', { class: 'switch' }, fast, el('span', { class: 'knob', 'aria-hidden': 'true' }), GT.fast))); fast.addEventListener('change', () => { syncFrom(); upd(); }); }
+    if (A.CONF.rehearsal) { $('#fw-times').before(el('div', { class: 'field' }, el('label', { class: 'switch' }, fast, el('span', { class: 'knob', 'aria-hidden': 'true' }), GT.fast))); fast.addEventListener('change', () => { syncFrom(); upd(); }); }
     /* 数字商品的交付内容、规格、寄往与运费、店铺条款 */
     const digital = GD.digitalFields(), variants = GD.variantEditor(imgs, () => { syncVar(); upd(); }), freight = GD.freightEditor(() => { retime(); upd(); }, () => fromPick.value || A.pl.region.get());
     /* 交付说明的开头：照这一页填的与公开声明的写。报价时去「做代购」改声明，自己的商品就地改店铺条款 */
@@ -2292,7 +2292,7 @@
     if (!was && !quoting && A.pl.region.get()) { fromPick.value = A.pl.region.get(); freight.moved(); }
     fromPick.el.addEventListener('change', () => { freight.moved(); retime(); upd(); });
     let ownDays = !!was, ownConf = !!was;
-    const farHint = el('p', { class: 'hint farhint', id: 'f-far', hidden: true }); $('#f-dd').closest('.grid3').after(farHint);
+    const farHint = el('p', { class: 'hint farhint', id: 'f-far', hidden: true }); $('#fw-times').after(farHint);
     /* 选中的条款模板（templates 的一套；「网站默认值」是空的一套；修改旧商品没换选时是 null）：没自己改过的期限照它填。货款单的交付期限跟着仓储天数走，不用它 */
     let house = null, tplId = was ? '' : 'site';
     const awayNow = () => { if (quoting) return !!abroad; const w = GD.windowFor(fromPick.value || A.pl.region.get() || 'CN', freight.value.tiers.flatMap(t => t.serves)); return w.confirm === GD.CONFIRM.abroad; };
@@ -2647,12 +2647,12 @@
       if (mode === 'edit') $('#sellform').prepend(el('div', { class: 'bindrow' }, el('div', {}, el('small', {}, GD.updates() ? S.oldLink2 : S.gsl.oldLink))));
     }
     /* 条款模板：选一套，这几项就照它换过来；它没写的，新商品按网站默认，旧商品照原来的 */
-    const F = GT.df, tplSel = el('select', { class: 'sel', id: 'f-tpl' }), tplEdit = el('button', { type: 'button', class: 'linkbtn', id: 'edittpl', onclick: () => { const t = GD.templates().find(x => x.id === tplId); if (t) GD.templateSheet(t, n => { fillSel(); useSet(n.id); }); } }, GT.tEdit);
-    const tplF = el('div', { class: 'field', id: 'fw-tpl', hidden: true }, el('div', { class: 'lab' }, el('label', { for: 'f-tpl' }, F.t), tplEdit), tplSel);
-    $('#f-dd').closest('.grid3').before(tplF); if (A.CONF.rehearsal) fast.closest('.field').before(tplF);
+    const F = GT.df, tplSel = el('select', { class: 'sel', id: 'f-tpl' }), tplEdit = el('button', { type: 'button', class: 'linkbtn', id: 'edittpl', onclick: () => { const t = GD.templates().find(x => x.id === tplId); if (t) GD.templateSheet(t, n => { fillSel(); useSet(n.id); }); } }, GT.tEdit), tplAdd = el('button', { type: 'button', class: 'linkbtn', id: 'addtpl', onclick: () => A.needLogin(() => GD.templateSheet(null, n => { fillSel(); useSet(n.id); })) }, F.addK);
+    const tplF = el('div', { class: 'field', id: 'fw-tpl', hidden: true }, el('div', { class: 'lab' }, el('label', { for: 'f-tpl' }, F.t), el('span', { class: 'tplacts' }, tplEdit, tplAdd)), tplSel);
+    $('#fw-terms h2').after(tplF);
     const fillSel = () => {
       const l = GD.templates().slice().sort((a, b) => b.default - a.default); tplSel.replaceChildren(...[was ? el('option', { value: '' }, F.orig) : null, ...l.map(t => el('option', { value: t.id }, t.name + (t.default ? S.sep + F.isDef : ''))), el('option', { value: 'site' }, F.site)].filter(Boolean));
-      if (tplId && tplId !== 'site' && !l.some(t => t.id === tplId)) tplId = was ? '' : 'site'; tplSel.value = tplId; tplF.hidden = !l.length; tplEdit.hidden = !tplId || tplId === 'site';
+      if (tplId && tplId !== 'site' && !l.some(t => t.id === tplId)) tplId = was ? '' : 'site'; tplSel.value = tplId; tplF.hidden = !!CAT.sample; tplAdd.hidden = l.length >= 20; tplEdit.hidden = !tplId || tplId === 'site';
     };
     const siteTimes = () => { if (how.value === 'digital') return [24, 7]; if (abroad) return [{ all: 45, goods: +storeIn.value + 60, freight: 45 }[stageSel.value], GD.CONFIRM.abroad]; if (bought()) return [7, GD.CONFIRM.home]; const w = GD.windowFor(fromPick.value || regionWas || 'CN', freight.value.tiers.flatMap(t => t.serves)); return [w.days, w.confirm]; };
     const regionWas = A.pl.region.get() || '', netsNow = () => $$('#f-nets input:checked').map(i => +i.value), setNets = l => $$('#f-nets input').forEach(i => { i.checked = l.includes(+i.value); });
