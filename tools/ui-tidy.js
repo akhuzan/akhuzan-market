@@ -2,7 +2,7 @@
 (() => {
   const out = [], vis = e => { const r = e.getBoundingClientRect(), c = getComputedStyle(e); return r.width > 1 && r.height > 1 && c.visibility !== 'hidden' && c.opacity !== '0' && e.checkVisibility() && !e.closest('[hidden],.sk,.skl,.sheet .x'); };
   const name = e => (e.id ? '#' + e.id : e.tagName.toLowerCase() + (typeof e.className === 'string' && e.className ? '.' + e.className.trim().split(/\s+/).join('.') : '')) + ' 「' + (e.value || e.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 24) + '」';
-  const root = document.querySelector('.sheet') || document.body, all = [...root.querySelectorAll('*')].filter(vis);
+  const root = [...document.querySelectorAll('.sheet')].at(-1) || document.body, all = [...root.querySelectorAll('*')].filter(vis);
   /* 0 系统自己的选项框：全站一律换成 base.js 里那份单子 */
   for (const e of all) if (e.matches('select,input[list]')) out.push('系统选项框 ' + name(e));
   /* 1 文字比框高或比框宽，又不是有意省略、可滚动的 */

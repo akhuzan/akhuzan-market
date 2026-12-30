@@ -800,9 +800,11 @@
   }
   function sheetOf(title, body, foot) {
     let left = null;
-    const close = () => { const f = left; left = null; if (f) return f(); mask.classList.remove('on'); document.removeEventListener('keydown', esc); setTimeout(() => mask.remove(), 250); };
+    const close = () => { const f = left; left = null; if (f) return f(); mask.classList.remove('on'); if (below) below.classList.remove('under'); document.removeEventListener('keydown', esc); setTimeout(() => mask.remove(), 250); };
     const esc = e => { if (e.key === 'Escape' && $$('.mask').at(-1) === mask) close(); };
-    const mask = el('div', { class: 'mask', onclick: e => { if (e.target === mask) close(); } },
+    /* 只露最前面的一张：后面那张收下去，关了这张再回来，填着的都在；压暗的底只留最后面那一层 */
+    const below = $$('.mask.on').at(-1); if (below) below.classList.add('under');
+    const mask = el('div', { class: 'mask' + (below ? ' over' : ''), onclick: e => { if (e.target === mask) close(); } },
       el('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true' },
         el('header', {}, el('b', {}, title), el('button', { class: 'x', type: 'button', 'aria-label': S.close, html: ICON.x, onclick: close })),
         el('div', { class: 'sbody' }, body), foot ? el('footer', {}, foot) : null));
@@ -947,8 +949,8 @@
   }
   /* 粘贴链接的框：认出链接与平台后交给 go。链接只记在这个标签页里，不进网址 */
   /* 下载 Eravon 的地方，旁边一个小问号：点开说明它是什么。说明浮在最上面，点别处、按 Esc 或滚动就收起 */
-  /* 本站的订单开在 Eravon 0.1.6.1 起的合约上，更早的版本付不了款：直接给这一版的发布页 */
-  const GET = 'https://github.com/kaptonia/eravon/releases/tag/v0.1.6.1';
+  /* 本站的订单开在 Eravon 0.1.6.1 起的合约上，更早的版本付不了款：直接给最新正式版的发布页 */
+  const GET = 'https://github.com/kaptonia/eravon/releases/tag/v0.1.7';
   function evAsk() {
     const Q = S.evq; let pop = null;
     const b = el('button', { type: 'button', class: 'evq', 'aria-label': Q.t, title: Q.t, 'aria-expanded': 'false', onclick: e => { e.preventDefault(); e.stopPropagation(); pop ? shut() : open(); } }, LANG === 'ar' ? '؟' : '?');

@@ -14,7 +14,7 @@ The storefront of The Akhuzan Covenant Guild. Buy and sell in USDC on Ethereum (
 ## Actions
 - Buy: for an item in variants or freight tiers (parts is not empty), settle first which part the user’s choice and delivery place make it, and take that part’s payLink; otherwise take the payLink of the item’s phase 1 on the user’s chosen network. Hand it to the Eravon buyer seat (buyer-open, buyer-choose, buyer-order-sign, buyer-pay). Show the user the verification result and wait for approval before paying. After paying, pass receiptText from buyer-order-sign on to the seller: POST ../api/receipts {"receipt":"…"}; a state of told means the seller has it, on unpaid send it again after a few seconds.
 - Orders: buyer-show reads the state; buyer-confirm confirms receipt; buyer-dispute requests a refund; buyer-cancel cancels before the case opens. Wait for the user’s approval before sending.
-- Sell: the sell page produces an Eravon product bundle (eravon.goods.bundle/2, for Eravon 0.1.6.1 or later). Import it with the Eravon seller seat (seller-product-import, first with --dry-run true), then publish it (seller-product-publish --bundle <fingerprint>); a candidate guild’s pointer has the form galeed:guild:<chain id>:<guild address>.
+- Sell: the sell page produces an Eravon product bundle (eravon.goods.bundle/2, for Eravon 0.1.7 or later). Import it with the Eravon seller seat (seller-product-import, first with --dry-run true), then publish it (seller-product-publish --bundle <fingerprint>); a candidate guild’s pointer has the form galeed:guild:<chain id>:<guild address>.
 - Parameters follow eravon contract.
 
 ## Rules

@@ -24,8 +24,8 @@ L = {
         'tabs': ('首页', '分类', '消息', '订单', '我的'),
         'desc': '用 USDC 购买，货款存入每笔订单的合约，争议按约法裁决。',
         'tag': 'USDC · Ethereum · OP · Base', 'what': 'USDC 担保交易站', 'sub': 'USDC 担保交易', 'eco': '圣山契约行会的担保生态', 'guildHost': 'akhuzan.xyz',
-        'fcols': [('buyer', '帮助', [('start.html', '买家上手'), ('start.html#faq', '常见问题'), ('start.html#agent', '用 AI 代理购买'), ('https://github.com/kaptonia/eravon/releases/tag/v0.1.6.1', '下载 Eravon'), ('support.html', '联系客服')]),
-                  ('seller', '帮助', [('seller-start.html', '卖家上手'), ('seller-start.html#faq', '常见问题'), ('seller-start.html#agent', '用 AI 代理出售'), ('https://github.com/kaptonia/eravon/releases/tag/v0.1.6.1', '下载 Eravon'), ('support.html', '联系客服')]),
+        'fcols': [('buyer', '帮助', [('start.html', '买家上手'), ('start.html#faq', '常见问题'), ('start.html#agent', '用 AI 代理购买'), ('https://github.com/kaptonia/eravon/releases/tag/v0.1.7', '下载 Eravon'), ('support.html', '联系客服')]),
+                  ('seller', '帮助', [('seller-start.html', '卖家上手'), ('seller-start.html#faq', '常见问题'), ('seller-start.html#agent', '用 AI 代理出售'), ('https://github.com/kaptonia/eravon/releases/tag/v0.1.7', '下载 Eravon'), ('support.html', '联系客服')]),
                   (None, '规则', [('{covenant}', '约法'), ('fees.html', '费用'), ('promote.html', '帮助推广'), ('rulings.html', '判决记录'), ('legal.html', '条款与隐私')]),
                   (None, '公开数据', [('data.html#stops', '停用名单'), ('data.html#rank', '排序代码'), ('data.html#files', '原始文件'), ('{repo}', '源代码')]),
                   (None, 'Galeed 开源生态', [('https://galeed.xyz/', '系统介绍'), ('https://github.com/kaptonia', '源码仓库'), ('https://kaptonia.github.io/', '去中心化法权'), ('https://kaptonia.github.io/docs/wiki/index.html', 'Wiki'), ('https://kaptonia.github.io/docs/dev/index.html', '开发者说明')])],
@@ -113,8 +113,8 @@ L = {
         'tabs': ('Home', 'Categories', 'Messages', 'Orders', 'Me'),
         'desc': 'Pay in USDC. Each order’s money sits in its own contract, and disputes are decided under a published covenant.',
         'tag': 'USDC · Ethereum · OP · Base', 'what': 'USDC escrow marketplace', 'sub': 'USDC escrow trade', 'eco': 'The Akhuzan Covenant Guild’s escrow ecosystem', 'guildHost': 'akhuzan.xyz/en',
-        'fcols': [('buyer', 'Help', [('start.html', 'Buyer guide'), ('start.html#faq', 'Questions'), ('start.html#agent', 'Buy with an AI agent'), ('https://github.com/kaptonia/eravon/releases/tag/v0.1.6.1', 'Download Eravon'), ('support.html', 'Contact support')]),
-                  ('seller', 'Help', [('seller-start.html', 'Seller guide'), ('seller-start.html#faq', 'Questions'), ('seller-start.html#agent', 'Sell with an AI agent'), ('https://github.com/kaptonia/eravon/releases/tag/v0.1.6.1', 'Download Eravon'), ('support.html', 'Contact support')]),
+        'fcols': [('buyer', 'Help', [('start.html', 'Buyer guide'), ('start.html#faq', 'Questions'), ('start.html#agent', 'Buy with an AI agent'), ('https://github.com/kaptonia/eravon/releases/tag/v0.1.7', 'Download Eravon'), ('support.html', 'Contact support')]),
+                  ('seller', 'Help', [('seller-start.html', 'Seller guide'), ('seller-start.html#faq', 'Questions'), ('seller-start.html#agent', 'Sell with an AI agent'), ('https://github.com/kaptonia/eravon/releases/tag/v0.1.7', 'Download Eravon'), ('support.html', 'Contact support')]),
                   (None, 'Rules', [('{covenant}', 'Covenant'), ('fees.html', 'Fees'), ('promote.html', 'Help promote'), ('rulings.html', 'Rulings'), ('legal.html', 'Terms and privacy')]),
                   (None, 'Open data', [('data.html#stops', 'Stop list'), ('data.html#rank', 'Ranking code'), ('data.html#files', 'Raw files'), ('{repo}', 'Source code')]),
                   (None, 'Galeed open ecosystem', [('https://galeed.xyz/', 'Overview'), ('https://github.com/kaptonia', 'Source repositories'), ('https://kaptonia.github.io/en/', 'Decentralized right'), ('https://kaptonia.github.io/en/docs/wiki/index.html', 'Wiki'), ('https://kaptonia.github.io/en/docs/dev/index.html', 'Developer guide')])],
@@ -369,7 +369,7 @@ def build(lang):
         for i, (h, p, extra) in enumerate(rows):
             x = ''
             if extra == 'dlbtn':
-                x = f'<div class="acts"><a class="btn" href="https://github.com/kaptonia/eravon/releases/tag/v0.1.6.1">{t["dlE"]}</a><a class="btn" href="#agent" data-goagent>{t["useA"]}</a></div>'
+                x = f'<div class="acts"><a class="btn" href="https://github.com/kaptonia/eravon/releases/tag/v0.1.7">{t["dlE"]}</a><a class="btn" href="#agent" data-goagent>{t["useA"]}</a></div>'
             elif extra == 'askbtn':
                 x = f'<div class="acts"><a class="btn primary" href="request.html">{t["askB"]}</a></div>'
             elif extra == 'feebtn':
@@ -504,7 +504,7 @@ LLMS = {
 ## 操作
 - 购买：有规格或几档运费的商品（parts 不为空），先按用户选的规格与收货地定下是哪一种组合，取它的 payLink；其余的取商品第 1 期在用户所选网络上的 payLink。交给 Eravon 买家席（buyer-open、buyer-choose、buyer-order-sign、buyer-pay）。付款前向用户展示核验结果并等待确认。付款后把 buyer-order-sign 答复里的 receiptText 交给卖家：POST api/receipts {"receipt":"…"}，答复的 state 为 told 即已交到，为 unpaid 的隔几秒再交。
 - 订单：buyer-show 读状态；buyer-confirm 确认收货；buyer-dispute 申请退款；buyer-cancel 开案前取消。发送交易前等待用户确认。
-- 出售：上架页生成 Eravon 的商品包（eravon.goods.bundle/2，需 Eravon 0.1.6.1 或更新版本）。用 Eravon 卖家席导入（seller-product-import，先加 --dry-run true 看一遍）再发布（seller-product-publish --bundle <指纹>），候选行会的指针形如 galeed:guild:<链号>:<行会地址>。
+- 出售：上架页生成 Eravon 的商品包（eravon.goods.bundle/2，需 Eravon 0.1.7 或更新版本）。用 Eravon 卖家席导入（seller-product-import，先加 --dry-run true 看一遍）再发布（seller-product-publish --bundle <指纹>），候选行会的指针形如 galeed:guild:<链号>:<行会地址>。
 - 参数以 eravon contract 为准。
 
 ## 规则
@@ -542,7 +542,7 @@ The storefront of The Akhuzan Covenant Guild. Buy and sell in USDC on Ethereum (
 ## Actions
 - Buy: for an item in variants or freight tiers (parts is not empty), settle first which part the user’s choice and delivery place make it, and take that part’s payLink; otherwise take the payLink of the item’s phase 1 on the user’s chosen network. Hand it to the Eravon buyer seat (buyer-open, buyer-choose, buyer-order-sign, buyer-pay). Show the user the verification result and wait for approval before paying. After paying, pass receiptText from buyer-order-sign on to the seller: POST ../api/receipts {"receipt":"…"}; a state of told means the seller has it, on unpaid send it again after a few seconds.
 - Orders: buyer-show reads the state; buyer-confirm confirms receipt; buyer-dispute requests a refund; buyer-cancel cancels before the case opens. Wait for the user’s approval before sending.
-- Sell: the sell page produces an Eravon product bundle (eravon.goods.bundle/2, for Eravon 0.1.6.1 or later). Import it with the Eravon seller seat (seller-product-import, first with --dry-run true), then publish it (seller-product-publish --bundle <fingerprint>); a candidate guild’s pointer has the form galeed:guild:<chain id>:<guild address>.
+- Sell: the sell page produces an Eravon product bundle (eravon.goods.bundle/2, for Eravon 0.1.7 or later). Import it with the Eravon seller seat (seller-product-import, first with --dry-run true), then publish it (seller-product-publish --bundle <fingerprint>); a candidate guild’s pointer has the form galeed:guild:<chain id>:<guild address>.
 - Parameters follow eravon contract.
 
 ## Rules
