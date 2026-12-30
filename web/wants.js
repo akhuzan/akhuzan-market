@@ -47,7 +47,9 @@
   const errBox = () => el('div', { class: 'err', role: 'alert' });
   const said = (box, m) => { box.textContent = m || ''; box.classList.toggle('on', !!m); return !!m; };
   const picOf = (w, size = 480) => w.images[0] ? el('img', { src: A.img(w.images[0], size), alt: '', loading: 'lazy', decoding: 'async', width: w.images[0].w, height: w.images[0].h }) : null;
-  const place = w => w.digital ? T.digital : A.gd.placeWord(w.country);
+  /* 与发布时选的说法一致：中国写「中国境内」 */
+  const spot = c => c === 'CN' ? A.pl.T.home : A.gd.placeWord(c);
+  const place = w => w.digital ? T.digital : spot(w.country);
   const leftOf = w => { const n = Math.ceil((Date.parse(w.until) - Date.now()) / DAY); return n > 1 ? T.left(n) : T.today; };
   const thing = w => w.images[0] ? picOf(w) : el('div', { class: 'wtext' }, el('span', { dir: 'auto' }, w.title));
   const facts = w => [place(w), T.qty(w.qty), w.within ? T.within(w.within) : T.condShort[w.condition]].filter(Boolean).join(S.sep);
@@ -107,10 +109,10 @@
     let timer; q.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => { st.q = q.value.trim(); draw(); }, 200); });
     const head = el('div', { class: 'lhead wtop' }, el('h1', {}, T.t), cnt), find = el('div', { class: 'wsearch' }, icon('search', 18), q);
     /* 一行：搜索、推荐与最新、筛选；手机上搜索独占一行。其余条件都收在筛选里 */
-    const places = [...new Set(all.filter(w => w.country).map(w => w.country))].sort((a, b) => A.gd.placeWord(a).localeCompare(A.gd.placeWord(b)));
+    const places = [...new Set(all.filter(w => w.country).map(w => w.country))].sort((a, b) => spot(a).localeCompare(spot(b)));
     const pick = (id, k, any, l) => el('select', { class: 'sel sm', id, 'aria-label': any, onchange: e => { st[k] = e.target.value; draw(); } }, el('option', { value: '' }, any), l.map(([x, t]) => el('option', { value: x, selected: x === st[k] }, t)));
     const panel = el('div', { class: 'wfilter', id: 'w-filter', hidden: true }, el('input', { class: 'inp sm', id: 'w-min', type: 'number', min: 0, inputmode: 'decimal', placeholder: T.least, 'aria-label': T.least, value: st.min, onchange: e => { st.min = e.target.value; draw(); } }),
-      pick('w-to', 'to', T.anyPlace, places.map(x => [x, A.gd.placeWord(x)])), pick('w-kind', 'kind', T.anyKind, [['goods', T.goods], ['digital', T.digital]]),
+      pick('w-to', 'to', T.anyPlace, places.map(x => [x, spot(x)])), pick('w-kind', 'kind', T.anyKind, [['goods', T.goods], ['digital', T.digital]]),
       reach ? el('label', { class: 'switch sm' }, el('input', { type: 'checkbox', role: 'switch', id: 'w-reach', checked: st.reach, onchange: e => { st.reach = e.target.checked; store.set('wantReach', st.reach); draw(); } }), el('span', { class: 'knob', 'aria-hidden': 'true' }), T.reach) : null);
     const fbtn = el('button', { type: 'button', class: 'fbtn', id: 'w-fbtn', 'aria-expanded': 'false', 'aria-controls': 'w-filter', onclick: () => { panel.hidden = !panel.hidden; fbtn.setAttribute('aria-expanded', !panel.hidden); fbtn.classList.toggle('on', !panel.hidden); } }, icon('filter'), el('span', {}, S.filter)), bar = el('div', { class: 'wone' }, find, fbtn);
     function draw() {
@@ -334,7 +336,7 @@
   const entry = (cls = '') => el('a', { class: 'wentry ' + cls, href: 'want-new.html' }, el('span', { class: 'ti2' }, icon('want', 19)), el('span', { class: 'm' }, el('b', {}, T.post), el('small', {}, T.postP)), icon('right', 16));
   const noHit = q => el('div', { class: 'wnohit' }, el('p', {}, T.noHit), el('a', { class: 'btn primary', id: 'want-it', href: 'want-new.html?q=' + encodeURIComponent(q) }, T.wantIt(q)));
 
-  A.wants = { T, card, bidCard, bidFoot, headLine, entry, noHit, bidSheet, catSel, stateOf };
+  A.wants = { spot, T, card, bidCard, bidFoot, headLine, entry, noHit, bidSheet, catSel, stateOf };
   A.pages = Object.assign(A.pages || {}, { seller: pageBoard, want: pageWant, mywants: pageMine, wantnew: pageNew });
   const told = store.get('wantsaid', ''); if (told && PAGE === 'mywants') { store.set('wantsaid', ''); toast(told); }
 })();

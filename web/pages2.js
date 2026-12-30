@@ -1064,7 +1064,7 @@
           handOver(sh, P.t, th, x, +net.value, poll);
         } catch (e) { go.disabled = false; say(e.code === 'E_RATE' ? S.rate : S.netErr); }
       } }, W_.next);
-      const sh = sheetOf(P.t, el('div', { class: 'form gtform' }, el('b', { class: 'shsub', dir: 'auto' }, r.wantTitle), el('div', { class: 'box' }, line(W_.c.total, `${num(r.price)} USDC`), line(W_.c.arrive, W_.arrive(r.days)), dig ? null : line(W_.f.place, GD.placeWord(r.country))),
+      const sh = sheetOf(P.t, el('div', { class: 'form gtform' }, el('b', { class: 'shsub', dir: 'auto' }, r.wantTitle), el('div', { class: 'box' }, line(W_.c.total, `${num(r.price)} USDC`), line(W_.c.arrive, W_.arrive(r.days)), dig ? null : line(W_.f.place, A.wants.spot(r.country))),
         el('div', { class: 'f' }, el('label', { for: 'bp-cat' }, P.cat), cat), el('div', { class: 'grid2' }, dig ? null : el('div', { class: 'f' }, el('label', { for: 'bp-from' }, P.from), from.el), el('div', { class: 'f' }, el('label', { for: 'bp-net' }, P.net), net)), el('div', { class: 'f' }, el('label', { for: 'bp-desc' }, P.desc), desc), el('p', { class: 'hint' }, P.hint), err), go);
     }
     /* 单独报价：选规格、件数、总价与收货地，发到会话里，再生成一份只给这位买家的商品包 */
