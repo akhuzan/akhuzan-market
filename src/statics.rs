@@ -80,7 +80,11 @@ pub async fn serve(State(app): State<Arc<App>>, req: Request) -> Response {
     // script: the site's own, or that of the item, shop or agent the address names.
     if mount == "/" && mime.starts_with("text/html") {
         if let Ok(html) = std::str::from_utf8(&bytes) {
-            let card = crate::preview::card(&app.cfg.public_dir(), &rel, req.uri().query().unwrap_or("")).await;
+            let query = req.uri().query().unwrap_or("");
+            let card = match crate::preview::card(&app.cfg.public_dir(), &rel, query).await {
+                None => crate::preview::want_card(&app, &rel, query).await,
+                some => some,
+            };
             // Chat apps keep a picture by its address, so the address carries the content tag.
             let own = crate::preview::site_image(&rel);
             let own = match file_tag(&app.cfg.web_dir.join(own)) {

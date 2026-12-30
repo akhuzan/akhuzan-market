@@ -445,6 +445,7 @@ async fn delete_me(State(app): State<Arc<App>>, auth: Auth) -> ApiResult<Json<Va
             crate::keys::forget(&tx, &address)?;
             crate::templates::forget(&tx, &address)?;
             crate::records::forget(&tx, &address)?;
+            crate::wants::forget(&tx, &address)?;
             crate::referrers::forget(&tx, &address)?;
             tx.commit()?;
             for a in [avatar, buyer_avatar].into_iter().flatten() {

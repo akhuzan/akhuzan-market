@@ -42,6 +42,8 @@ pub struct Records {
     pub fav: Vec<String>,
     /// Followed shop addresses, newest first.
     pub follow: Vec<String>,
+    /// Wants a shop keeps an eye on (spec §5.15), newest first.
+    pub wants: Vec<String>,
     /// The time zone times are shown in; empty for each device's own.
     pub tz: String,
     /// The country or region the account's user is in, which agents and goods are first shown
@@ -61,7 +63,7 @@ pub struct Records {
 
 impl Records {
     fn json(&self, account: &str) -> Value {
-        json!({ "account": account, "hist": self.hist, "seen": self.seen, "fav": self.fav, "follow": self.follow, "tz": self.tz, "place": self.place, "local": self.local, "private": self.private, "rules": self.rules, "referredBy": self.referred_by })
+        json!({ "account": account, "hist": self.hist, "seen": self.seen, "fav": self.fav, "follow": self.follow, "wants": self.wants, "tz": self.tz, "place": self.place, "local": self.local, "private": self.private, "rules": self.rules, "referredBy": self.referred_by })
     }
 
     /// Add one record of an item looked at (`w` 1) or saved (`w` 3).
@@ -95,6 +97,7 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/me/saved", get(saved))
         .route("/me/rules", put(set_rules).delete(clear_rules))
         .route("/me/fav/{id}", put(add_fav).delete(remove_fav))
+        .route("/me/want/{id}", put(add_want).delete(remove_want))
         .route("/me/follow/{address}", put(add_follow).delete(remove_follow))
 }
 
@@ -308,6 +311,29 @@ async fn add_fav(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): Path
     })
     .await?;
     Ok(Json(json!({ "fav": r.fav })))
+}
+
+async fn add_want(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): Path<String>) -> ApiResult<Json<Value>> {
+    if id.len() > 40 || !id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') {
+        return Err(ApiError::not_found("no such request"));
+    }
+    let r = update(&app, &auth.address, move |r| {
+        r.wants.retain(|x| *x != id);
+        r.wants.insert(0, id);
+        r.wants.truncate(FAV_MAX);
+        Ok(())
+    })
+    .await?;
+    Ok(Json(json!({ "wants": r.wants })))
+}
+
+async fn remove_want(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): Path<String>) -> ApiResult<Json<Value>> {
+    let r = update(&app, &auth.address, move |r| {
+        r.wants.retain(|x| *x != id);
+        Ok(())
+    })
+    .await?;
+    Ok(Json(json!({ "wants": r.wants })))
 }
 
 async fn remove_fav(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): Path<String>) -> ApiResult<Json<Value>> {

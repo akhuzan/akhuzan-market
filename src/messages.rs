@@ -51,6 +51,11 @@ pub const DAILY_REQUESTS: i64 = 30;
 /// Offers one shop may make in 24 hours.
 const DAILY_OFFERS: i64 = 200;
 
+/// A request or a shop's price as it is stored in a message.
+pub(crate) fn request_line(body: &Value) -> String {
+    format!("{REQUEST_MARK}{body}")
+}
+
 /// The request a stored message text carries, if it is one.
 fn request_of(text: &str) -> Option<Value> {
     serde_json::from_str(text.strip_prefix(REQUEST_MARK)?).ok()
@@ -114,6 +119,22 @@ impl Conversation {
     /// The buying agent it is with, when it is about buying requests.
     pub(crate) fn agent(&self) -> Option<&str> {
         self.item.strip_prefix(AGENT_ITEM)
+    }
+    /// Whether it is about a want of the buyer's (spec §5.15).
+    pub(crate) fn want(&self) -> bool {
+        self.item.starts_with(crate::wants::WANT_ITEM)
+    }
+    /// Whether `me` may know who the other side is: a buyer whose want a shop answers shows once
+    /// they wrote back or picked its price.
+    pub(crate) fn shown(&self, c: &Connection, me: &str) -> rusqlite::Result<bool> {
+        Ok(!self.want() || self.buyer == me || crate::wants::known(c, self.id, &self.item, &self.buyer)?)
+    }
+    /// The other side as `me` sees it.
+    fn peer_seen(&self, c: &Connection, me: &str) -> ApiResult<Value> {
+        if self.shown(c, me)? {
+            return peer_json(c, self.peer(me), self.role(me) == "seller");
+        }
+        Ok(json!({"address": null, "nickname": "", "avatar": null}))
     }
     /// Whether it is with the market's help desk.
     pub(crate) fn support(&self) -> bool {
@@ -547,7 +568,7 @@ async fn offer(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): Path<S
 /// The catalog item a conversation is about, for the shop in it.
 pub(crate) fn shop_item(c: &Connection, id: i64, me: &str) -> ApiResult<String> {
     let conv = load_for(c, id, me)?;
-    if conv.role(me) != "seller" || conv.agent().is_some() || conv.support() {
+    if conv.role(me) != "seller" || conv.agent().is_some() || conv.support() || conv.want() {
         return Err(ApiError::forbidden("only the shop makes an offer in a conversation about its item"));
     }
     Ok(conv.item)
@@ -781,7 +802,8 @@ async fn list(State(app): State<Arc<App>>, Actor(auth): Actor) -> ApiResult<Json
                     "state": quoted.and_then(|q| q.1.clone()),
                     "itemTitle": title,
                     "itemImage": image.map(|s| App::img_url(&format!("{s}-480.webp"))),
-                    "peer": peer_json(c, conv.peer(&me), conv.role(&me) == "seller")?,
+                    "want": crate::wants::head(c, &conv.item)?,
+                    "peer": conv.peer_seen(c, &me)?,
                     "role": conv.role(&me),
                     "lastAt": iso(last_at),
                     "lastText": last_text,
@@ -853,7 +875,8 @@ async fn read(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): Path<St
                 "item": conv.item,
                 "agent": conv.agent(),
                 "support": conv.support(),
-                "peer": peer_json(c, conv.peer(&m), conv.role(&m) == "seller")?,
+                "want": crate::wants::head(c, &conv.item)?,
+                "peer": conv.peer_seen(c, &m)?,
                 "role": conv.role(&m),
                 "messages": messages,
             });
@@ -936,7 +959,7 @@ async fn decline(State(app): State<Arc<App>>, Actor(auth): Actor, Path(number): 
 
 /// Seal a text into the conversation and tell the other side. `declines` is the request it
 /// turns down.
-async fn say(app: Arc<App>, auth: crate::auth::Auth, id: i64, text: String, declines: Option<String>) -> ApiResult<Json<Value>> {
+pub(crate) async fn say(app: Arc<App>, auth: crate::auth::Auth, id: i64, text: String, declines: Option<String>) -> ApiResult<Json<Value>> {
     let sender = auth.address_bytes()?;
     let me = auth.address;
     let a = app.clone();
@@ -953,6 +976,9 @@ async fn say(app: Arc<App>, auth: crate::auth::Auth, id: i64, text: String, decl
             )?;
             if recent >= MESSAGES_PER_WINDOW {
                 return Err(ApiError::rate(format!("at most {MESSAGES_PER_WINDOW} messages in ten minutes")));
+            }
+            if !to_is_seller && conv.want() {
+                crate::wants::may_say(c, id, &conv.item, &conv.buyer, &me)?;
             }
             let sealed = a.cipher.seal(id, &sender, now, &text)?;
             let tx = c.transaction()?;

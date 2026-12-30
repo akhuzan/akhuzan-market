@@ -928,6 +928,47 @@ CREATE TABLE term_templates (
   PRIMARY KEY (account, id)
 ) WITHOUT ROWID;
 "#,
+    r#"
+-- What buyers ask for in public (spec §5.15), the decision on what each says (by the key of its
+-- words, links and pictures), and the price each shop has standing on it: `number` is that of the
+-- card in their conversation, `images` the pictures on it.
+CREATE TABLE wants (
+  id         TEXT    PRIMARY KEY,
+  account    TEXT    NOT NULL,
+  key        TEXT    NOT NULL,
+  body       TEXT    NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL,
+  closed     TEXT    NOT NULL DEFAULT '',
+  picked     TEXT    NOT NULL DEFAULT ''
+) WITHOUT ROWID;
+CREATE INDEX wants_account ON wants (account, created_at);
+CREATE INDEX wants_open ON wants (closed, expires_at);
+CREATE INDEX wants_key ON wants (key);
+CREATE TABLE want_reviews (
+  key    TEXT    PRIMARY KEY,
+  status TEXT    NOT NULL,
+  codes  TEXT    NOT NULL DEFAULT '',
+  note   TEXT    NOT NULL DEFAULT '',
+  at     INTEGER NOT NULL
+) WITHOUT ROWID;
+CREATE TABLE want_bids (
+  want         TEXT    NOT NULL,
+  shop         TEXT    NOT NULL,
+  number       TEXT    NOT NULL UNIQUE,
+  conversation INTEGER NOT NULL,
+  item         TEXT    NOT NULL DEFAULT '',
+  images       TEXT    NOT NULL DEFAULT '',
+  created_at   INTEGER NOT NULL,
+  updated_at   INTEGER NOT NULL,
+  until        INTEGER NOT NULL,
+  times        INTEGER NOT NULL,
+  withdrawn_at INTEGER,
+  PRIMARY KEY (want, shop)
+) WITHOUT ROWID;
+CREATE INDEX want_bids_shop ON want_bids (shop, updated_at);
+"#,
 ];
 
 pub fn now() -> i64 {

@@ -1192,17 +1192,24 @@ async fn quotes(State(app): State<Arc<App>>, who: Visitor, headers: HeaderMap, R
         return Ok(tagged(&headers, "quotes", Vec::new()));
     }
     let me = who.0.map(|a| a.address);
-    // Each request's agent: only that account's postings answer it.
-    let agents: HashMap<String, String> = app
+    // Each request's agent: only that account's postings answer it. Of a price put to a want, also
+    // what the buyer picked it at.
+    let (a, m) = (app.clone(), me.clone());
+    let (agents, picked): (HashMap<String, String>, HashMap<String, Value>) = app
         .store
         .read(move |c| {
-            let mut out = HashMap::new();
+            let (mut out, mut picked) = (HashMap::new(), HashMap::new());
             for n in numbers {
-                if let Some(a) = crate::messages::request_agent(c, &n)? {
-                    out.insert(n, a);
+                if let Some((buyer, shop)) = crate::messages::request_sides(c, &n)? {
+                    let side = m.as_ref().is_some_and(|m| *m == buyer || *m == shop);
+                    if side && crate::wants::is_bid(c, &n)? {
+                        let said = crate::messages::request_by(&a, c, &n)?.unwrap_or_default();
+                        picked.insert(n.clone(), json!({"price": said["price"], "expired": false}));
+                    }
+                    out.insert(n, shop);
                 }
             }
-            Ok::<_, ApiError>(out)
+            Ok::<_, ApiError>((out, picked))
         })
         .await?;
     if agents.is_empty() {
@@ -1311,7 +1318,7 @@ async fn quotes(State(app): State<Arc<App>>, who: Visitor, headers: HeaderMap, R
         // A freight quote beside what the goods orders' own rates make it (spec §5.13).
         j["agreed"] = match (v.ship["parcel"].as_str().and_then(|p| inside.get(p)), v.ship["weight"].as_u64()) {
             (Some(orders), Some(g)) => crate::parcels::agreed(state, orders, g as u32, &iso(v.time)[..10]),
-            _ => Value::Null,
+            _ => v.quote.as_ref().and_then(|n| picked.get(n)).cloned().unwrap_or_default(),
         };
         j["parcelOrders"] = json!(v.ship["parcel"].as_str().and_then(|p| inside.get(p)).map(Vec::len));
         j["order"] = json!(taken.map(|o| o.instance.clone()));

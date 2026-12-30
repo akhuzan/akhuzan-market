@@ -55,6 +55,10 @@ struct MakeReq {
     /// A shop's price for one buyer.
     #[serde(default)]
     offer: Option<Offer>,
+    /// The number of a shop's price that a buyer picked on a want (spec §5.15): what is sold, where
+    /// it goes, the price and the time are the card's; `goods` adds the rest.
+    #[serde(default)]
+    bid: Option<String>,
     /// Only say what is not right, and how it would read.
     #[serde(default)]
     check: bool,
@@ -153,6 +157,14 @@ async fn make(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): Js
     if let Some(o) = &req.offer {
         return offer(&app, &me, o, &said, zh, req.check).await;
     }
+    if let Some(n) = &req.bid {
+        if req.quote.is_some() || req.item.is_some() {
+            return Err(ApiError::form("bid stands alone: no quote, no item"));
+        }
+        if let Err(told) = from_bid(&app, &me, n, &mut given).await? {
+            return Ok(told);
+        }
+    }
     let asked = match &req.quote {
         Some(q) => Some(request_of(&app, &me, q, &said).await?),
         None => None,
@@ -203,8 +215,8 @@ async fn make(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): Js
         if d.bought && ships && source.is_none() {
             from_house.push("the terms template is for goods from another platform: give source with its url, unless this item is the shop's own".into());
         }
-        let known = referrers.contains(&d.referrer);
-        if !d.referrer.is_empty() && !quoted && !known && came_by.is_empty() {
+        let known = referrers.contains(&d.referrer) && req.bid.is_none();
+        if !d.referrer.is_empty() && req.bid.is_none() && !quoted && !known && came_by.is_empty() {
             from_house.push(format!(
                 "referrer {} of the template is no longer on the market's list and was left out",
                 d.referrer
@@ -231,7 +243,7 @@ async fn make(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): Js
         }
     }
     // An account a referrer's link brought in names that referrer, whoever writes the listing.
-    if asked.is_none() && referrers.contains(&came_by) {
+    if asked.is_none() && req.bid.is_none() && referrers.contains(&came_by) {
         given.insert("referrer".into(), json!(came_by));
     }
     let mut had = None;
@@ -304,6 +316,7 @@ async fn make(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): Js
             zh,
             minutes: app.cfg.rehearsal.is_some(),
             asked: asked.as_ref().zip(req.quote.as_ref()),
+            bid: req.bid.as_deref(),
             series: &series,
             today: &iso(db::now())[..10],
             house: house.as_ref(),
@@ -322,11 +335,11 @@ async fn make(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): Js
     }
     let kept = was.as_ref().filter(|_| changing).map(|(v, g)| kept(v, g, &goods, &made));
     let mut out = json!({
-        "item": code, "review": match (&req.quote, kept) { (Some(_), _) => "none", (_, Some(true)) => "kept", _ => "needed" },
+        "item": code, "review": match kept { _ if req.quote.is_some() || req.bid.is_some() => "none", Some(true) => "kept", _ => "needed" },
         "drafts": made.drafts, "chains": made.chains, "watch": made.watch, "hidden": made.hidden, "filled": made.filled, "template": template,
     });
     if !req.check {
-        finish(&app, &me, &made, req.quote.is_none(), zh, &mut out).await?;
+        finish(&app, &me, &made, req.quote.is_none() && req.bid.is_none(), zh, &mut out).await?;
     }
     Ok(Json(out))
 }
@@ -583,6 +596,55 @@ async fn own_item(app: &Arc<App>, me: &str, id: &str) -> ApiResult<(Value, HashM
     let v = crate::shop::content(snap, id).ok_or_else(none)?;
     let left = lefts(&v, &stock);
     Ok((v, left))
+}
+
+/// One of the account's items that buyers find in the catalog now.
+pub(crate) async fn item_on_sale(app: &Arc<App>, me: &str, id: &str) -> ApiResult<Value> {
+    let (v, _) = own_item(app, me, id).await?;
+    let up = crate::ranking::index(app).item(v["id"].as_str().unwrap_or_default()).is_some();
+    if !up || !v["quote"].is_null() {
+        return Err(ApiError::form("this item is not on sale here now"));
+    }
+    Ok(v)
+}
+
+/// What the card of a picked price says, put into the goods: the shop fills in only the rest.
+async fn from_bid(app: &Arc<App>, me: &str, number: &str, given: &mut Map<String, Value>) -> ApiResult<Result<(), Json<Value>>> {
+    let own = ["name", "category", "price", "shipping", "elsewhere", "deliver_within", "stock", "options", "variants", "phases", "referrer"];
+    if let Some(k) = own.iter().find(|k| given.contains_key(**k)) {
+        return Ok(Err(problem(k, "the price the buyer picked says this already: leave it out")));
+    }
+    let (a, who, n) = (app.clone(), me.to_string(), number.to_string());
+    let t = app.store.read(move |c| crate::wants::taken(&a, c, &n, &who)).await?;
+    let (w, said) = (&t.want.body, &t.said);
+    let mut name = if w.qty > 1 { format!("{} × {}", w.title, w.qty) } else { w.title.clone() };
+    if name.chars().count() > goods::NAME_MAX {
+        name = w.title.clone();
+    }
+    let mut put = |k: &str, v: Value| given.insert(k.into(), v);
+    put("name", json!(name));
+    put("category", json!(w.category));
+    put("price", said["goods"].clone());
+    put("deliver_within", json!(format!("{}d", said["days"].as_u64().unwrap_or(1).max(1))));
+    if w.digital {
+        put("shipping", json!([]));
+    } else {
+        put("shipping", json!([{"to": [w.country], "freight": said["freight"]}]));
+    }
+    let note = said["note"].as_str().unwrap_or_default();
+    if !given.contains_key("description") {
+        given.insert("description".into(), json!(note));
+    }
+    if !given.contains_key("pictures") {
+        given.insert("pictures".into(), said["pictures"].clone());
+    }
+    if w.digital && !given.contains_key("digital") {
+        given.insert("digital".into(), json!({"contents": if note.is_empty() { w.title.as_str() } else { note }}));
+    }
+    if !w.digital && given.contains_key("digital") {
+        return Ok(Err(problem("digital", "the buyer asked for goods that are sent")));
+    }
+    Ok(Ok(()))
 }
 
 /// Pieces left by variant (`2.1`; the whole item is the empty name), counted as buyers see it.

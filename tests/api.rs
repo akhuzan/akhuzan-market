@@ -2147,7 +2147,7 @@ async fn records_and_ranking() {
     assert_eq!(st, 200, "{v}");
     assert_eq!(
         v,
-        json!({"account": u.address, "hist": [], "seen": [], "fav": [], "follow": [], "tz": "", "place": "", "local": false, "private": false, "rules": null, "referredBy": ""})
+        json!({"account": u.address, "hist": [], "seen": [], "fav": [], "follow": [], "wants": [], "tz": "", "place": "", "local": false, "private": false, "rules": null, "referredBy": ""})
     );
     assert_eq!(srv.get("/api/me/records", None).await.0, 401);
     let (st, v) = srv.post("/api/me/records/event", t, json!({"id": id(first), "w": 1})).await;

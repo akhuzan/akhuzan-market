@@ -1,4 +1,4 @@
-//! Reports to the operator about an item, a shop, a consultation message or a review.
+//! Reports to the operator about an item, a shop, a consultation message, a review or a want.
 
 use axum::extract::State;
 use axum::routing::post;
@@ -15,7 +15,7 @@ use crate::db;
 use crate::error::{ApiError, ApiResult, JsonBody};
 use crate::eth;
 
-pub const KINDS: [&str; 4] = ["item", "shop", "message", "review"];
+pub const KINDS: [&str; 5] = ["item", "shop", "message", "review", "want"];
 pub const REASONS: [&str; 4] = ["prohibited", "mismatch", "scam", "other"];
 pub const NOTE_MAX: usize = 500;
 /// Longest target for kinds whose target is free-form (item ids, review references).
@@ -38,7 +38,7 @@ struct ReportReq {
 
 async fn report(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody<ReportReq>) -> ApiResult<Json<Value>> {
     if !KINDS.contains(&req.kind.as_str()) {
-        return Err(ApiError::form("kind must be item, shop, message or review"));
+        return Err(ApiError::form("kind must be item, shop, message, review or want"));
     }
     if !REASONS.contains(&req.reason.as_str()) {
         return Err(ApiError::form("reason must be prohibited, mismatch, scam or other"));

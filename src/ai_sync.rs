@@ -50,6 +50,7 @@ const NOT_FOR_AI: &[(&str, &str)] = &[
     ("/me/promoter", "the person signs up on the page"),
     ("/places", "the page and the Telegram bot offer it where no agent sends to"),
     ("/me/places", "the page and the Telegram bot offer it where no agent sends to"),
+    ("/me/want", "the page keeps what a seller marked; search_wants finds it again"),
     ("/reports", "a person reports"),
     ("/support", "a person writes to the help desk, or asks the support AI"),
 ];
@@ -131,7 +132,7 @@ fn interfaces() -> BTreeSet<String> {
 
 #[test]
 fn every_interface_is_in_an_ai_s_hands_or_says_why_not() {
-    let tools = [include_str!("mcp.rs"), include_str!("selling.rs"), include_str!("buying.rs")].concat();
+    let tools = [include_str!("mcp.rs"), include_str!("selling.rs"), include_str!("buying.rs"), include_str!("board.rs")].concat();
     let under = |p: &str, head: &str| p == head || p.strip_prefix(head).is_some_and(|r| r.starts_with('/'));
     let all = interfaces();
     let left: Vec<_> = all

@@ -161,6 +161,10 @@ impl Site {
 
     /// One call of the site's interface as the account the token acts for. What the site
     /// refuses comes back as the tool's failure, with the site's own words.
+    /// Whether a token stands behind it.
+    pub(crate) fn signed(&self) -> bool {
+        self.token.is_some()
+    }
     pub(crate) async fn act(&self, method: reqwest::Method, path: &str, body: Option<Value>) -> Result<Value, Fault> {
         if self.token.is_none() {
             return Err(Fault::Tool(NO_TOKEN.into()));
@@ -2032,9 +2036,9 @@ async fn call_tool(site: &Site, name: &str, args: &Map<String, Value>) -> Result
             }
             Ok(v)
         }
-        other => match crate::selling::call(site, other, args).await? {
-            Some(v) => Ok(v),
-            None => account_tool(site, other, args).await,
+        other => match (crate::selling::call(site, other, args).await?, crate::board::call(site, other, args).await?) {
+            (Some(v), _) | (None, Some(v)) => Ok(v),
+            _ => account_tool(site, other, args).await,
         },
     }
 }
@@ -2171,6 +2175,9 @@ const READS: [&str; 29] = [
     "my_orders",
     "listing_status",
 ];
+fn reads(n: &str) -> bool {
+    READS.contains(&n) || crate::board::READS.contains(&n) || n == "export_conversation"
+}
 /// Tools whose effect another person has seen, or that cannot be taken back here.
 const FINAL: [&str; 7] = [
     "send_message",
@@ -2191,6 +2198,7 @@ pub(crate) fn own_and_selling() -> Vec<Value> {
     };
     l.push(crate::buying::tool());
     l.extend(crate::selling::tools());
+    l.extend(crate::board::tools());
     l
 }
 
@@ -2203,16 +2211,16 @@ fn tools(site: &Site) -> Vec<Value> {
         // the item's page does it in the reader's own browser.
         !(site.desk.is_some() && n == "verify_item")
             && !(site.desk == Some(false) && DESK.contains(&n))
-            && !(site.reads && !READS.contains(&n) && n != "export_conversation")
+            && !(site.reads && !reads(n))
     });
     for t in &mut l {
         let n = t["name"].as_str().unwrap_or_default().to_string();
-        let reads = READS.contains(&n.as_str()) || n == "export_conversation";
+        let reads = reads(&n);
         let mut title = n.replace('_', " ");
         title[..1].make_ascii_uppercase();
         t["title"] = json!(title);
         t["annotations"] = json!({
-            "title": title, "readOnlyHint": reads, "destructiveHint": !reads && FINAL.contains(&n.as_str()), "idempotentHint": reads,
+            "title": title, "readOnlyHint": reads, "destructiveHint": !reads && (FINAL.contains(&n.as_str()) || crate::board::FINAL.contains(&n.as_str())), "idempotentHint": reads,
             "openWorldHint": n == "add_pictures" || n == "verify_item",
         });
         if site.desk.is_some() {

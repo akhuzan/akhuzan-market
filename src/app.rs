@@ -184,6 +184,7 @@ pub fn router(app: Arc<App>) -> Router {
         .merge(crate::tokens::routes())
         .merge(crate::connect::api_routes())
         .merge(crate::stock::routes())
+        .merge(crate::wants::routes())
         .merge(crate::fees::routes())
         .merge(crate::records::routes())
         .merge(crate::referrers::routes())

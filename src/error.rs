@@ -66,6 +66,15 @@ impl ApiError {
         )
     }
 
+    /// A shop has said its one thing: the buyer answers next.
+    pub fn wait(m: impl Into<String>) -> ApiError {
+        ApiError::new(StatusCode::FORBIDDEN, "E_WAIT", m)
+    }
+    /// As many as there is room for.
+    pub fn full(m: impl Into<String>) -> ApiError {
+        ApiError::new(StatusCode::CONFLICT, "E_FULL", m)
+    }
+
     pub fn taken() -> ApiError {
         ApiError::new(StatusCode::CONFLICT, "E_TAKEN", "that user name is taken")
     }

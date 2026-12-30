@@ -47,7 +47,7 @@ pub fn passes_itself(app: &App) -> bool {
     app.cfg.rehearsal.is_some() && app.cfg.data_dir.join(SWITCH).exists()
 }
 
-/// Pass every item and agent that waits, when the switch is on; how many.
+/// Pass every item, agent and want that waits, when the switch is on; how many.
 pub fn pass_waiting(app: &App, c: &rusqlite::Connection) -> anyhow::Result<usize> {
     if !passes_itself(app) {
         return Ok(0);
@@ -62,7 +62,7 @@ pub fn pass_waiting(app: &App, c: &rusqlite::Connection) -> anyhow::Result<usize
          WHERE NOT EXISTS (SELECT 1 FROM agent_reviews r WHERE r.key = a.key)",
         [now],
     )?;
-    Ok(items + agents)
+    Ok(items + agents + crate::wants::pass_all(c, now)?)
 }
 
 #[derive(Deserialize)]

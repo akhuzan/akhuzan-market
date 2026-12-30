@@ -13,7 +13,61 @@ pub fn reminder(kind: &str, lang: &str) -> Option<&'static str> {
     WORDS.iter().find(|(n, _)| *n == kind).map(|(_, t)| t[k])
 }
 
-const WORDS: [(&str, [&str; 4]); 66] = [
+const WORDS: [(&str, [&str; 4]); 72] = [
+    (
+        "bid",
+        [
+            "Una tienda cotizó tu solicitud",
+            "قدّم متجر سعرًا لطلبك",
+            "Une boutique a chiffré votre demande",
+            "Ada toko yang menawar permintaan Anda",
+        ],
+    ),
+    (
+        "bid-ready",
+        [
+            "El precio que elegiste ya se puede pagar",
+            "السعر الذي اخترته جاهز للدفع",
+            "Le prix choisi peut être payé",
+            "Harga yang Anda pilih siap dibayar",
+        ],
+    ),
+    (
+        "picked",
+        [
+            "Un comprador eligió tu precio · publícalo en Eravon",
+            "اختار مشترٍ سعرك · انشره في Eravon",
+            "Un acheteur a choisi votre prix · publiez-le dans Eravon",
+            "Pembeli memilih harga Anda · terbitkan di Eravon",
+        ],
+    ),
+    (
+        "want-pass",
+        [
+            "Tu solicitud ya es pública",
+            "أصبح طلبك علنيًا",
+            "Votre demande est publique",
+            "Permintaan Anda sudah tampil",
+        ],
+    ),
+    (
+        "want-reject",
+        [
+            "Tu solicitud no pasó la revisión",
+            "لم يجتز طلبك المراجعة",
+            "Votre demande n’a pas été acceptée",
+            "Permintaan Anda tidak lolos tinjauan",
+        ],
+    ),
+    (
+        "want-quiet",
+        [
+            "Tu solicitud aún no tiene precios · prueba con un agente",
+            "لا أسعار لطلبك بعد · جرّب وكيل شراء",
+            "Aucun prix pour votre demande · essayez un agent",
+            "Belum ada penawaran · coba kirim ke agen",
+        ],
+    ),
     (
         "message",
         [

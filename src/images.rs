@@ -213,7 +213,8 @@ pub async fn prune_unreferenced(app: &Arc<App>) -> anyhow::Result<usize> {
     let cutoff = db::now() - UNREFERENCED_DAYS * 86_400;
     app.store
         .write(move |c| {
-            let kept = crate::derive::review_images(c)?;
+            let mut kept = crate::derive::review_images(c)?;
+            kept.extend(crate::wants::pictures(c)?);
             let old: Vec<String> = c
                 .prepare("SELECT sha FROM images WHERE created_at < ?")?
                 .query_map([cutoff], |r| r.get(0))?

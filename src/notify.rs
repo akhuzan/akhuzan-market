@@ -51,7 +51,7 @@ pub const KINDS: [&str; 5] = ["messages", "trade", "orders", "due", "watch"];
 fn switch_of(kind: &str) -> Option<&'static str> {
     Some(match kind {
         "message" => "messages",
-        "request" | "quote" | "declined" | "parcel" => "trade",
+        "request" | "quote" | "declined" | "parcel" | "bid" | "picked" | "bid-ready" | "want-quiet" => "trade",
         "buy-due" | "expiring" => "due",
         "shop-new" | "price-drop" | "restock" | "place" => "watch",
         k if k.starts_with("step-") || k.starts_with("buy-") || k.starts_with("return-") || k == "order" || k.starts_with("order-") => "orders",
@@ -136,7 +136,7 @@ pub fn message(c: &Connection, conversation: i64, to: &str, to_is_seller: bool, 
 
 /// When the account got the oldest of the channels it has now; None without any. What
 /// happened before that is its history, not news for it.
-fn since(c: &Connection, account: &str) -> rusqlite::Result<Option<i64>> {
+pub(crate) fn since(c: &Connection, account: &str) -> rusqlite::Result<Option<i64>> {
     c.query_row(
         "SELECT MIN(t) FROM (SELECT created_at AS t FROM push_subs WHERE account = ?1 UNION ALL SELECT created_at FROM telegram_links WHERE account = ?1
            UNION ALL SELECT created_at FROM app_devices WHERE account = ?1 UNION ALL SELECT created_at FROM emails WHERE account = ?1)",
@@ -179,7 +179,7 @@ pub fn from_snapshot(app: &App, c: &Connection, snap: &Snapshot, now: i64) -> Re
                         c,
                         &format!("q:{}:{}", v.chain, v.terms_hash),
                         &buyer,
-                        "quote",
+                        if crate::wants::is_bid(c, number)? { "bid-ready" } else { "quote" },
                         &format!("messages.html#c={id}"),
                         now,
                     )? as usize;
@@ -190,7 +190,7 @@ pub fn from_snapshot(app: &App, c: &Connection, snap: &Snapshot, now: i64) -> Re
                 let decided = matches!(v.result.as_str(), "pass" | "reject") && v.at.is_some_and(|t| news(account, t).unwrap_or(false));
                 if decided && crate::accounts::bound(c, account, &v.seller)? {
                     let key = format!("r:{}:{}:{}:{}:{account}", v.seller, v.chain, v.terms_hash, v.result);
-                    n += queue(c, &key, account, if v.result == "pass" { "listed" } else { "rejected" }, "seller.html", now)? as usize;
+                    n += queue(c, &key, account, if v.result == "pass" { "listed" } else { "rejected" }, "seller-items.html", now)? as usize;
                 }
             }
         }
@@ -274,6 +274,7 @@ pub fn from_snapshot(app: &App, c: &Connection, snap: &Snapshot, now: i64) -> Re
         }
     }
     n += of_places(c, now)?;
+    n += crate::wants::news(c, now)?;
     n += crate::returns::pass(app, c, snap, now)?;
     let decided: Vec<(String, String, String, i64)> = c
         .prepare("SELECT a.account, r.key, r.status, r.at FROM agents a JOIN agent_reviews r ON r.key = a.key WHERE r.status IN ('pass', 'reject')")?
@@ -413,7 +414,7 @@ fn of_items(app: &App, c: &Connection, snap: &Snapshot, now: i64) -> Result<usiz
         };
         let seller = snap.records.iter().find(|r| r.id == id).map(|r| r.l.seller.as_str()).unwrap_or_default();
         if crate::accounts::bound(c, a, seller)? {
-            n += queue(c, &format!("x:{id}:{end}:{mark}"), a, "expiring", "seller.html", now)? as usize;
+            n += queue(c, &format!("x:{id}:{end}:{mark}"), a, "expiring", "seller-items.html", now)? as usize;
         }
     }
     Ok(n)
@@ -443,6 +444,18 @@ pub fn words(kind: &str, lang: &str) -> (&'static str, &'static str) {
         ("quote", true) => "An agent has quoted your request",
         ("declined", false) => "代购未接这次请求",
         ("declined", true) => "The agent turned your request down",
+        ("bid", false) => "你的求购有新报价",
+        ("bid", true) => "A shop priced your request",
+        ("bid-ready", false) => "你选的报价已发布，可以付款",
+        ("bid-ready", true) => "The price you picked is ready to pay",
+        ("picked", false) => "买家选了你的报价 · 请在 Eravon 中发布",
+        ("picked", true) => "A buyer picked your price · publish it in Eravon",
+        ("want-pass", false) => "求购已公开",
+        ("want-pass", true) => "Your request is public",
+        ("want-reject", false) => "求购未通过审核",
+        ("want-reject", true) => "Your request did not pass review",
+        ("want-quiet", false) => "求购还没有报价 · 可以改发给代购",
+        ("want-quiet", true) => "No price on your request yet · try a buying agent",
         ("parcel", false) => "买家申请合箱寄出",
         ("parcel", true) => "A buyer asks you to pack and send",
         ("step-ordered", false) => "代购已下单",

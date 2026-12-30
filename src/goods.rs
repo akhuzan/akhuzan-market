@@ -220,6 +220,8 @@ pub struct Known<'a> {
     /// Windows may be given in minutes (rehearsal sites).
     pub minutes: bool,
     pub asked: Option<(&'a Asked, &'a Quote)>,
+    /// The number of a price a buyer picked on a want: one order, for that buyer.
+    pub bid: Option<&'a str>,
     pub series: &'a str,
     pub today: &'a str,
     /// The set of the shop's terms it is filled in with; and, for an item being changed, the times
@@ -590,7 +592,7 @@ pub fn compose(g: &Goods, k: &Known) -> Result<Made, Vec<Problem>> {
     if !consts::category_ok(category, sub) {
         e.add("category", "not a category of this market: category/subcategory, as market_info lists them");
     }
-    if g.pictures.is_empty() && q.is_none() {
+    if g.pictures.is_empty() && q.is_none() && k.bid.is_none() {
         e.add("pictures", "at least one picture");
     }
     if g.pictures.len() > PICTURES_MAX || g.pictures.iter().collect::<BTreeSet<_>>().len() != g.pictures.len() {
@@ -687,7 +689,7 @@ pub fn compose(g: &Goods, k: &Known) -> Result<Made, Vec<Problem>> {
         if !phased && !freight_only {
             money(&mut e, "price", &price);
         }
-        let stock = if q.is_some() { Some(1) } else { g.stock };
+        let stock = if q.is_some() || k.bid.is_some() { Some(1) } else { g.stock };
         if stock == Some(0) {
             e.add(
                 "stock",
@@ -1049,6 +1051,7 @@ pub fn compose(g: &Goods, k: &Known) -> Result<Made, Vec<Problem>> {
             None if g.private_ruling != Some(false) => l.push("ruling ask".into()),
             None => {}
         }
+        l.extend(k.bid.map(|n| format!("quote {n}")));
         if links.len() > 1 {
             l.push(format!("covers {}", covers.iter().map(usize::to_string).collect::<Vec<_>>().join(" ")));
         }
@@ -1138,7 +1141,7 @@ pub fn compose(g: &Goods, k: &Known) -> Result<Made, Vec<Problem>> {
                 d.insert("name".into(), json!(title));
                 d.insert(
                     "key".into(),
-                    json!(if q.is_some() {
+                    json!(if q.is_some() || k.bid.is_some() {
                         k.item.to_string()
                     } else {
                         format!("{}.{}", k.item, id_of(r, i))
@@ -1208,6 +1211,7 @@ pub fn compose(g: &Goods, k: &Known) -> Result<Made, Vec<Problem>> {
     } else {
         description
     };
+    let number = q.map(|(a, _)| a.number.clone()).or(k.bid.map(str::to_string));
     let watch = json!({
         "name": name, "description": shown, "deliveryNotes": if phased { Value::Null } else { drafts[0]["deliveryNote"].clone() },
         "images": g.pictures, "price": if phased { json!(price) } else { parts[0]["price"].clone() }, "deliverySeconds": deliver, "confirmSeconds": confirm,
@@ -1227,7 +1231,7 @@ pub fn compose(g: &Goods, k: &Known) -> Result<Made, Vec<Problem>> {
             }
             s
         } else { Value::Null },
-        "proofs": proofs, "quote": q.map(|(a, _)| a.number.clone()), "ship": ship,
+        "proofs": proofs, "quote": number, "ship": ship,
     });
     Ok(Made {
         drafts,
@@ -1236,7 +1240,7 @@ pub fn compose(g: &Goods, k: &Known) -> Result<Made, Vec<Problem>> {
         watch,
         filled,
         hidden: hide,
-        quote: q.map(|(a, _)| a.number.clone()),
+        quote: number,
     })
 }
 

@@ -303,6 +303,37 @@ pub async fn card(public_dir: &Path, rel: &str, query: &str) -> Option<Card> {
     }
 }
 
+/// The card of a want's page (spec §5.15), of one that is up.
+pub async fn want_card(app: &std::sync::Arc<crate::app::App>, rel: &str, query: &str) -> Option<Card> {
+    let (lang, page) = split(rel);
+    if page != "want.html" {
+        return None;
+    }
+    let id = param(query, "id")?;
+    let a = app.clone();
+    let l = app.store.read(move |c| crate::wants::live(&a, c, crate::db::now())).await.ok()?;
+    let w = l.into_iter().find(|w| w["id"] == id.as_str())?;
+    let lead = match lang {
+        "zh" => "求购",
+        "es" => "Se busca",
+        "ar" => "مطلوب",
+        "fr" => "Recherché",
+        "id" => "Dicari",
+        _ => "Wanted",
+    };
+    let title = clip(w["title"].as_str()?, TITLE_MAX);
+    Some(Card {
+        title: match w["budget"].as_str() {
+            Some(b) => format!("{lead} · {title} · {b} USDC"),
+            None => format!("{lead} · {title}"),
+        },
+        desc: w["note"].as_str().map(|d| clip(d, DESC_MAX)).filter(|d| !d.is_empty()),
+        image: w["images"][0]["sha256"].as_str().map(|s| crate::app::App::img_url(&format!("{s}-960.webp"))),
+        large: true,
+        path: format!("/{rel}?id={id}"),
+    })
+}
+
 fn esc(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for c in s.chars() {
