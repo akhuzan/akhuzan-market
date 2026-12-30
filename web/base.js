@@ -950,7 +950,7 @@
   }
   /* 粘贴链接的框：认出链接与平台后交给 go。链接只记在这个标签页里，不进网址 */
   /* 下载 Eravon 的地方，旁边一个小问号：点开说明它是什么。说明浮在最上面，点别处、按 Esc 或滚动就收起 */
-  /* 本站的订单开在 Eravon 0.1.6.1 起的合约上，更早的版本付不了款：直接给最新正式版的发布页 */
+  /* 本站支持的最低版本是 Eravon 0.1.7 正式版：直接给最新正式版的发布页 */
   const GET = 'https://github.com/kaptonia/eravon/releases/tag/v0.1.7';
   function evAsk() {
     const Q = S.evq; let pop = null;

@@ -5,7 +5,7 @@ use crate::crypto::hex_encode;
 use crate::eth::keccak256;
 
 /// Eravon's contracts, at the same address on every chain. The market follows one generation of
-/// them, the one Eravon opens new orders on (from 0.1.6.1): changing `BOARD` or `LOGIC` makes
+/// them, the one Eravon opens new orders on (the market supports 0.1.7 and later): changing `BOARD` or `LOGIC` makes
 /// every database drop what it read under the earlier one and read the chains afresh (`db`).
 pub const BOARD: &str = "0x62d4040839c4d4b9480f0fb60028b257acef6420";
 pub const LOGIC: &str = "0xaabe2b547b555d08c26ad09cec4d9436bd5c2f80";

@@ -74,7 +74,7 @@ main.wrap{min-height:60vh}
 :is(:lang(en),:lang(es),:lang(fr),:lang(id),:lang(ar)){--cjk:0}
 :is(:lang(en),:lang(es),:lang(fr),:lang(id),:lang(ar)) .brand b{font-family:var(--font);font-size:18px;margin-inline-end:0}
 :is(:lang(en),:lang(es),:lang(fr),:lang(id),:lang(ar)) .brand small{margin-inline-end:0}
-.search{flex:1;max-width:400px;position:relative;display:flex;align-items:center}
+.search{flex:1;max-width:450px;position:relative;display:flex;align-items:center}
 .search>svg{position:absolute;inset-inline-start:15px;width:18px;height:18px;color:var(--ink3);pointer-events:none}
 .search input{width:100%;height:44px;border-radius:var(--r-pill);border:1px solid var(--line2);background:color-mix(in srgb,var(--bg2) 80%,transparent);padding-block:0 0;padding-inline:42px 92px;font:inherit;font-size:14.5px;color:var(--ink);outline:none;transition:border-color .15s,background .15s,box-shadow .15s;-webkit-appearance:none}
 .search input::-webkit-search-cancel-button{display:none}

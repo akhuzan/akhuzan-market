@@ -83,7 +83,7 @@ try {
   const ticked = () => A.ev(`[...document.querySelectorAll('#f-proofs input:checked')].map(i => i.value).join()`), mineP = (await A.api('GET', '/me')).body.agent.proofs.join(); ok((await ticked()) === mineP, '凭证照代购声明的：' + mineP);
   const wasSrc = await A.ev(`document.getElementById('f-src').value`); for (const u of ['https://item.taobao.com/item.htm?id=1', wasSrc]) { await A.set({ '#f-src': u }); ok((await ticked()) === mineP, '换了平台，凭证不变'); }
   ok((await A.ev(`document.getElementById('f-stage').value + '|' + document.getElementById('f-store').value + '|' + document.getElementById('f-dd').value`)) === 'goods|30|90', '默认货款单，免费仓储 30 天，交付期限 90 天');
-  ok((await A.text('#fw-rate')).includes('运价') && (await A.ev(`document.getElementById('f-ratesel').selectedOptions[0].textContent`)).includes('体积重 ÷ 6000'), '运价取自运费表');
+  await A.until('运价', `document.getElementById('fw-rate').innerText.includes('运价') && document.getElementById('f-ratesel').selectedOptions[0].textContent.includes('体积重 ÷ 6000')`); ok(true, '运价取自运费表');
   await A.set({ '#f-srcprice': '1000' }); await A.has('#f-feehint', '1,000 + 80 = 1,080 元'); await A.has('#pubterms', '享 30 天免费仓储'); ok(!(await A.ev(`document.getElementById('f-del').value`)), '公开条款写好放款与仓储，补充说明留给代购自己写');
   await A.set({ '#f-store': '45' }); await A.has('#pubterms', '享 45 天免费仓储'); ok((await A.ev(`document.getElementById('f-dd').value`)) === '105', '天数改了，条款与交付期限跟着改'); await A.set({ '#f-store': '30' });
   /* 日期：自己的月历。点开、翻到下个月、选 15 日；手机上从底下升起；键盘选一天 */
