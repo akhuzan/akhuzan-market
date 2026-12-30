@@ -110,37 +110,5 @@
     return el('div', { class: 'pvdetail' }, sums(o.goodsSha), x ? el('div', { class: 'acts' }, el('button', { type: 'button', class: 'btn sm', 'data-read': '', onclick: () => read(x) }, T.view), saveKey(x, 'btn sm')) : el('p', { class: 'hint' }, session.token ? T.noText : T.login));
   }
 
-  /* ---------- 判官后台（judge.html）：只有配置里写的判官账号打得开。列出全部争议订单：双方正在和解的、要裁决的，隐私订单附原件 ---------- */
-  const JW = {
-    zh: { t: '判官后台', in: '请登录判官账号', none: '未找到该页面', open: '待裁决', talk: '和解中', past: '已结案', empty: '没有待裁决的订单', emptyTalk: '没有和解中的订单', emptyPast: '没有已结案的订单', talks: { settling: (p, d) => `双方已同意退还 ${p}%，卖家须在 ${d} 前发出和解。`, overdue: p => `双方已同意退还 ${p}%，但逾期没有和解，需要裁决。`, offered: p => `卖家提出退还 ${p}%，买家没有同意。`, asked: p => `买家申请退还 ${p}%，卖家没有同意。`, none: '双方没有商定退款比例。' }, order: '订单地址', caseId: '案件编号', at: '申请退款', seller: '卖家', buyer: '买家', chain: '链上摘要', mine: '原件摘要', same: '原件与链上一致', diff: '原件与链上不一致', gone: '本站没有这张订单的原件，请由买卖双方提交', pub: '商品信息公开', rule: '判决书', must: '只公布哈希摘要', may: '买家可以要求只公布哈希摘要，目前没有要求', did: '买家要求只公布哈希摘要' },
-    en: { t: 'Judge’s desk', in: 'Please sign in with the judge account', none: 'Page not found', open: 'To rule', talk: 'Settling', past: 'Closed', empty: 'No orders to rule', emptyTalk: 'No orders being settled', emptyPast: 'No closed orders', talks: { settling: (p, d) => `Both sides agree to refund ${p}%. The seller sends the settlement by ${d}.`, overdue: p => `Both sides agreed to refund ${p}%, but no settlement came in time: a ruling is needed.`, offered: p => `The seller offers to refund ${p}%; the buyer has not agreed.`, asked: p => `The buyer asks for ${p}% back; the seller has not agreed.`, none: 'The two sides have agreed on no share.' }, order: 'Order address', caseId: 'Case ID', at: 'Refund requested', seller: 'Seller', buyer: 'Buyer', chain: 'Digest on chain', mine: 'Digest of the original', same: 'The original matches the chain', diff: 'The original does not match the chain', gone: 'This site does not hold the original for this order; ask the two sides for it', pub: 'Goods are public', rule: 'Ruling', must: 'publish as a hash only', may: 'The buyer may ask for a hash only and has not asked', did: 'The buyer asked for a hash only' },
-  };
-  async function judge() {
-    const box = A.$('#judge'), J = JW[A.LANG === 'zh' ? 'zh' : 'en'], none = t => el('div', { class: 'empty-s' }, t);
-    try { await A.loadCatalog(); } catch (e) { return box.replaceChildren(A.emptyState(S.loadErr)); }
-    if (!await A.me()) return box.replaceChildren(A.emptyState(J.in, null, el('button', { type: 'button', class: 'btn primary', id: 'jd-login', onclick: () => A.openLogin(() => location.reload()) }, S.login)));
-    let l = null, only = 'open', was = ''; const list = el('div', { class: 'jdlist' }), filt = el('div', {});
-    const get = async () => { const r = (await A.api('GET', '/judge')).orders; for (const o of r) o.sum = o.original == null ? null : await sumOf(o.original); return r; };
-    try { l = await get(); } catch (e) { return box.replaceChildren(A.emptyState(e.code === 'E_NOT_FOUND' ? J.none : S.netErr, null, el('a', { class: 'btn', href: 'index.html' }, S.home))); }
-    const card = o => {
-      const x = o.original == null ? null : { text: o.original, sha256: o.sum }, same = !!x && o.sum === o.goodsSha;
-      return el('article', { class: 'rul jd', 'data-order': o.order }, el('header', {}, el('span', { class: 'when' }, fmtTime(o.disputedAt)), el('b', { class: 'what' }, o.title || T.order), el('span', { class: 'faint' }, `${A.num(o.price)} USDC${S.sep}${A.netName(o.chain)}`)),
-        el('div', { class: 'cbox' }, [[J.order, o.order, A.scan('address', o.order, o.chain)], [J.caseId, o.caseId], [J.seller, o.seller], [J.buyer, o.buyer], ...(o.hidden ? [[J.chain, o.goodsSha], x ? [J.mine, o.sum] : null] : [])].filter(Boolean).map(([k, v, link]) => A.crow(k, v, { copy: v, link }))),
-        o.status === 'disputed' ? el('p', { class: 'jdtalk' + (o.talks && o.talks.state === 'settling' ? ' ok' : '') }, o.talks ? J.talks[o.talks.state](o.talks.bps / 100, o.talks.by ? fmtTime(o.talks.by) : '') : J.talks.none) : el('p', { class: 'jdtalk' }, A.statusLine(o)),
-        el('p', {}, el('b', {}, J.rule), S.sep, o.digest === 'digest' ? J.must : o.digestAsked ? J.did : J.may),
-        o.hidden ? el('p', { class: 'jdsame ' + (same ? 'ok' : 'bad') }, icon(same ? 'check' : 'x', 14), x ? (same ? J.same : J.diff) : J.gone) : el('p', { class: 'faint' }, J.pub),
-        x ? el('div', { class: 'acts' }, el('button', { type: 'button', class: 'btn sm primary', 'data-read': '', onclick: () => read(x) }, T.view), saveKey(x, 'btn sm')) : null);
-    };
-    const draw = () => {
-      const by = { open: [], talk: [], past: [] }; for (const o of l) by[o.status !== 'disputed' ? 'past' : o.talks && o.talks.state === 'settling' ? 'talk' : 'open'].push(o);
-      const now = by[only], n = k => J[k] + (by[k].length ? ' ' + by[k].length : '');
-      filt.replaceChildren(A.segOf([['open', n('open')], ['talk', n('talk')], ['past', J.past]], only, k => { only = k; draw(); }));
-      list.replaceChildren(...(now.length ? now.map(card) : [none({ open: J.empty, talk: J.emptyTalk, past: J.emptyPast }[only])]));
-    };
-    box.replaceChildren(el('div', { class: 'pagehead' }, el('h1', {}, J.t)), filt, list); was = JSON.stringify(l); draw();
-    setInterval(async () => { if (document.hidden) return; try { const n = await get(), s = JSON.stringify(n); if (s !== was) { was = s; l = n; draw(); } } catch (e) { } }, 5000);
-  }
-
-  A.pv = { wants, T, sha, originals, fill, options, said, byDefault, check, quoteBox, sums, paySheet, detail, askBox, digestTick, save, read };
-  if (A.PAGE === 'judge') judge();
+  A.pv = { wants, T, sha, originals, fill, options, said, byDefault, check, quoteBox, sums, paySheet, detail, askBox, digestTick, save, read, sumOf, saveKey };
 })();

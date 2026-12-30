@@ -682,7 +682,9 @@ AI 用 §5.3.2 的模型、规则与当天的总次数，每个聊天一天至�
 
 求购（5.15）与上架记录同在一张待审清单里，`review list`、`show`、`pass`、`reject`、`export`、`import` 对两样通用，求购的行带 `"kind":"want"`，不写是谁发的；结论不公开，只告诉本人。
 
-审核由运营方在服务器上用命令行做（`akhuzan-market review …`），可以先导出待审清单交给 AI 初筛，再导入结论。命令行把卖家写的文字里看不见的字符一律写成 `\u{…}`；导出的每一行带一句 `notice`，写明哪些字段出自卖家、只是数据。结论公开在 `data/reviews.json`。
+审核在判官后台做（`judge.html` 的「审核」，配置里 `[judge]` 的账号登录后打得开，「我的」里有入口）：商品、求购与代购声明排在一张清单里，等得最久的在前，内容全文、图片、来源与发布者以往的审核结果都列出，求购仍不写是谁发的；已撤下或过期的不列。通过或驳回，驳回要选原因（十类品类一个下拉框，另有几项），可以附说明；处理过的可以改判。`GET /api/judge/reviews` 给 `{pending, decided}`，`decided` 至多 60 条；`POST /api/judge/reviews` `{kind: item|want|agent, key, result: pass|reject, codes?, note?}` 下结论。`key` 认的是读到的那一份原文，内容改过就换了 `key`，对旧的下结论答 `404`。只认登录着的判官账号本人，别人与代理令牌都答 `404`。有新的待审内容时提醒判官账号（`review`，总会发；没开通知渠道的收不到）。
+
+服务器上的命令行（`akhuzan-market review …`、`akhuzan-market agent …`）做的是同一件事，两边的结论通用；可以先导出待审清单交给 AI 初筛，再导入结论。命令行把卖家写的文字里看不见的字符一律写成 `\u{…}`；导出的每一行带一句 `notice`，写明哪些字段出自卖家、只是数据。结论公开在 `data/reviews.json`。
 
 ## 七、评价
 
@@ -859,6 +861,7 @@ JSON 进出。出错：HTTP 状态码加 `{"error":{"code":"E_…","message":"�
 | `POST /api/me/originals` `{goods}`、`GET /api/me/originals` | 是 | 隐私报价的原件：代购交上，两方取回（5.5.1）；代理令牌可用 |
 | `PUT /api/digest/<链号>/<订单>`、`DELETE` 同址 | 是 | 买家要求判决书只公布哈希摘要，或撤回；代理令牌可用 |
 | `GET /api/judge` | 只有判官账号 | 争议中与争议后结案的订单，附和解进展；隐私订单附原件 |
+| `GET /api/judge/reviews`、`POST /api/judge/reviews` | 只有判官账号 | 待审核与近来处理过的商品、求购、代购声明；下结论（第六节） |
 | `PUT /api/me/notify` `{off}` | 是 | 关掉哪几样提醒（5.6） |
 | `POST /api/conversations/<id>/offer` `{values, qty, price, place, note}` | 是 | 店铺在咨询里单独报价（5.5）；交回 `{ref}` |
 | `PUT /api/me/stock` `{item, option?, left}` | 是 | 设一件商品的剩余件数（5.8）；不是这件商品卖家钥互认的账号 `E_FORBIDDEN` |

@@ -30,7 +30,7 @@ try {
   if (PART !== '1') await A.api('PUT', '/me/sellers/' + SELLER);
   const key = (await A.api('PUT', '/me/agent', { platforms: ['jd', 'taobao'], rule: '标价的 8%', proofs: ['waybill'] })).body.agent.key; env.cli('agent', 'pass', key);
   await A.until('进名单', `fetch('/data/agents.json', { cache: 'no-store' }).then(r => r.json()).then(j => j.agents.length === 1)`);
-  const judging = async () => { await J_.go('/'); await J_.ev(`(async () => { const j = (p, b) => fetch('/api' + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }).then(r => r.json()), ch = await j('/auth/challenge', { address: '${who.address}' }), r = await j('/auth/login', { address: '${who.address}', nonce: ch.nonce, signature: await AMKeys.signPersonal('${who.priv}', ch.message) }); localStorage.setItem('am.session', JSON.stringify(r.token)); })()`); await J_.go('/judge.html', `!!document.querySelector('.jdlist')`); };
+  const judging = async () => { await J_.go('/'); await J_.ev(`(async () => { const j = (p, b) => fetch('/api' + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }).then(r => r.json()), ch = await j('/auth/challenge', { address: '${who.address}' }), r = await j('/auth/login', { address: '${who.address}', nonce: ch.nonce, signature: await AMKeys.signPersonal('${who.priv}', ch.message) }); localStorage.setItem('am.session', JSON.stringify(r.token)); })()`); await J_.go('/judge.html#disputes', `!!document.querySelector('.jdlist')`); };
   const both = async (t, name) => { await t.shot(name); await t.shot(name, 375, 760); };
 
   let conv = null;

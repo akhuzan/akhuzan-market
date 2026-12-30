@@ -43,6 +43,7 @@ pub mod mail;
 pub mod market;
 pub mod mcp;
 pub mod messages;
+pub mod moderate;
 pub mod notify;
 pub mod num;
 pub mod originals;

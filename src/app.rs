@@ -179,6 +179,7 @@ pub fn router(app: Arc<App>) -> Router {
         .merge(crate::inbox::routes())
         .merge(crate::asked::routes())
         .merge(crate::originals::routes())
+        .merge(crate::moderate::routes())
         .merge(crate::places::routes())
         .merge(crate::phone::routes())
         .merge(crate::tokens::routes())

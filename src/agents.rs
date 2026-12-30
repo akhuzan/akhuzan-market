@@ -178,6 +178,21 @@ fn row(r: &rusqlite::Row) -> rusqlite::Result<Declaration> {
     })
 }
 
+/// Every declaration, oldest first.
+pub fn every(c: &Connection) -> rusqlite::Result<Vec<Declaration>> {
+    c.prepare("SELECT account, platforms, rule, proofs, key, updated_at, ship, home, cap FROM agents ORDER BY updated_at, account")?
+        .query_map([], row)?
+        .collect()
+}
+
+pub fn decide(c: &Connection, key: &str, account: &str, status: &str, codes: &str, note: &str, now: i64) -> rusqlite::Result<()> {
+    c.execute(
+        "INSERT OR REPLACE INTO agent_reviews (key, account, status, codes, note, at) VALUES (?,?,?,?,?,?)",
+        params![key, account, status, codes, note, now],
+    )
+    .map(|_| ())
+}
+
 /// Every destination abroad that some agent in the directory serves now: passed review, not
 /// stopped, taking requests.
 pub fn places(c: &Connection) -> Result<BTreeSet<String>> {
@@ -479,8 +494,7 @@ pub fn run_agent(cfg: &Config, args: &[String]) -> Result<()> {
                 }
             }
             let c = open(cfg)?;
-            let mut st = c.prepare("SELECT account, platforms, rule, proofs, key, updated_at, ship, home, cap FROM agents ORDER BY updated_at, account")?;
-            let all: Vec<Declaration> = st.query_map([], row)?.collect::<rusqlite::Result<_>>()?;
+            let all = every(&c)?;
             let out = std::io::stdout();
             let mut out = out.lock();
             for d in all {
@@ -546,10 +560,7 @@ pub fn run_agent(cfg: &Config, args: &[String]) -> Result<()> {
             let c = open(cfg)?;
             let account: Option<String> = c.query_row("SELECT account FROM agents WHERE key = ?", [key], |r| r.get(0)).optional()?;
             let account = account.with_context(|| format!("no declaration with key {key}"))?;
-            c.execute(
-                "INSERT OR REPLACE INTO agent_reviews (key, account, status, codes, note, at) VALUES (?,?,?,?,?,?)",
-                params![key, account, cmd, codes.join(","), note, db::now()],
-            )?;
+            decide(&c, key, &account, cmd, &codes.join(","), &note, db::now())?;
             println!("{cmd} {key}");
             Ok(())
         }

@@ -294,6 +294,9 @@ pub fn from_snapshot(app: &App, c: &Connection, snap: &Snapshot, now: i64) -> Re
         let kind = if status == "pass" { "agent-pass" } else { "agent-reject" };
         n += queue(c, &format!("a:{key}:{status}"), &account, kind, "seller-agent.html", now)? as usize;
     }
+    if let Some(judge) = app.cfg.judge.as_deref() {
+        n += crate::moderate::news(c, snap, judge, now)?;
+    }
     Ok(n)
 }
 
@@ -443,6 +446,8 @@ pub fn words(kind: &str, lang: &str) -> (&'static str, &'static str) {
         ("place", true) => "An agent now sends to your country",
         ("message", false) => "有新消息",
         ("message", true) => "You have a new message",
+        ("review", false) => "有新的内容等待审核",
+        ("review", true) => "Something new is waiting for review",
         ("mail-in", false) => "客服邮箱有新邮件",
         ("mail-in", true) => "New mail to support",
         ("request", false) => "收到代购请求",
@@ -1035,7 +1040,7 @@ mod tests {
             switch(&c, "0xa", k, true).unwrap();
             assert!(queue(&c, &format!("{kind}2"), "0xa", kind, "orders.html", 100).unwrap(), "{kind}");
         }
-        for kind in ["listed", "agent-pass", "test", "mail-in"] {
+        for kind in ["listed", "agent-pass", "test", "mail-in", "review"] {
             assert_eq!(switch_of(kind), None);
         }
         assert_eq!(off(&c, "0xa").unwrap(), Vec::<String>::new());

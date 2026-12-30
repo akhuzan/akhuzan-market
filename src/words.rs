@@ -13,7 +13,16 @@ pub fn reminder(kind: &str, lang: &str) -> Option<&'static str> {
     WORDS.iter().find(|(n, _)| *n == kind).map(|(_, t)| t[k])
 }
 
-const WORDS: [(&str, [&str; 4]); 72] = [
+const WORDS: [(&str, [&str; 4]); 73] = [
+    (
+        "review",
+        [
+            "Hay contenido nuevo por revisar",
+            "محتوى جديد بانتظار المراجعة",
+            "Du contenu attend votre examen",
+            "Ada konten baru yang menunggu tinjauan",
+        ],
+    ),
     (
         "bid",
         [

@@ -217,7 +217,12 @@ fn field(name: &str, v: Option<String>, max: usize) -> ApiResult<Option<String>>
 }
 
 async fn me(State(app): State<Arc<App>>, Actor(auth): Actor) -> ApiResult<Json<Value>> {
-    Ok(Json(account_of(&app, &auth).await?.private_json()))
+    let mut v = account_of(&app, &auth).await?.private_json();
+    // The judge's own menu leads to the judge's page; nobody else is told there is one.
+    if app.cfg.judge.as_deref() == Some(auth.address.as_str()) {
+        v["judge"] = json!(true);
+    }
+    Ok(Json(v))
 }
 
 #[derive(Deserialize)]

@@ -54,17 +54,17 @@ fn open(cfg: &Config) -> Result<Db> {
 }
 
 /// One review key's versions, newest first.
-fn versions<'a>(snap: &'a Snapshot, key: &str) -> Vec<&'a Rec> {
+pub(crate) fn versions<'a>(snap: &'a Snapshot, key: &str) -> Vec<&'a Rec> {
     let mut v: Vec<&Rec> = snap.records.iter().filter(|r| r.key == key).collect();
     v.sort_by_key(|r| std::cmp::Reverse((r.l.time, r.l.chain)));
     v
 }
 
-fn images_of(inp: &Inputs, r: &Rec) -> Vec<Value> {
+fn images_of(present: &dyn Fn(&str) -> bool, r: &Rec) -> Vec<Value> {
     r.l.refs
         .images
         .iter()
-        .map(|i| json!({"sha256": i.sha256, "name": i.name, "present": inp.images.contains_key(&i.sha256)}))
+        .map(|i| json!({"sha256": i.sha256, "name": i.name, "present": present(&i.sha256)}))
         .collect()
 }
 
@@ -79,9 +79,14 @@ fn entry(d: &Db, key: &str) -> Option<Value> {
     if let Some(w) = want_of(d, key) {
         return Some(crate::wants::entry(&w));
     }
-    let vs = versions(&d.snap, key);
+    listing_entry(&d.snap, d.inp.reviews.get(key), &|s| d.inp.images.contains_key(s), key)
+}
+
+/// The same for a listing's key, out of a snapshot: the command line and the judge's page
+/// (`moderate`) show one and the same thing.
+pub(crate) fn listing_entry(snap: &Snapshot, row: Option<&derive::ReviewRow>, present: &dyn Fn(&str) -> bool, key: &str) -> Option<Value> {
+    let vs = versions(snap, key);
     let r = *vs.first()?;
-    let row = d.inp.reviews.get(key);
     let tiers: Vec<Value> =
         r.l.tiers
             .iter()
@@ -113,7 +118,7 @@ fn entry(d: &Db, key: &str) -> Option<Value> {
         "price": num::price(&r.l.amount, consts::DECIMALS), "amount": r.l.amount,
         "deliveryWindow": r.l.delivery_window, "confirmWindow": r.l.confirm_window, "openWindow": r.l.open_window,
         "buyerMayOpen": r.l.buyer_may_open, "tiers": tiers,
-        "images": images_of(&d.inp, r), "page": r.l.refs.page, "chains": chains, "postings": postings,
+        "images": images_of(present, r), "page": r.l.refs.page, "chains": chains, "postings": postings,
         "testAdmission": r.admitted,
     }))
 }

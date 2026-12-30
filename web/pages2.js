@@ -697,6 +697,8 @@
           el('div', { class: 'og' }, ['pending', 'opened', 'delivered', 'disputed'].map(k => el('span', {}, el('b', {}, counts[k] || 0), el('small', {}, S.st[k]))))),
         el('a', { class: 'oshort one', href: 'my-wants.html', id: 'me-wants' }, el('div', { class: 'oh' }, el('b', {}, A.wants.T.mineT), icon('right', 14))),
         A.ai.entry(acct),
+        /* 只有判官账号有这一行 */
+        acct && acct.judge ? el('a', { class: 'oshort one', href: 'judge.html', id: 'me-judge' }, el('div', { class: 'oh' }, el('b', {}, LANG === 'zh' ? '判官后台' : 'Judge’s desk'), icon('right', 14))) : null,
         el('div', { class: 'box wideonly' }, linkRow(S.msgs, 'messages.html'), linkRow(S.sup.t, 'support.html')),
         el('div', { class: 'box setlist' }, SETS.map(([k, t]) => secRow(k, t)), linkRow(S.sup.t, 'support.html'), acct ? el('button', { type: 'button', class: 'row out', onclick: async () => { await A.logout(); acct = null; draw(); } }, el('span', { class: 'k' }, S.logout)) : null));
     }
@@ -1456,7 +1458,7 @@
       if (!rcs.length) return null;
       const now = Date.now(), keys = [...new Set(rcs.map(r => r.seller))], many = all().length > 1 || keys.length > 1;
       /* 「在 Eravon 中开案」：回执原样放进链接，不做百分号编码；一条至多 4 单，免得系统截断过长的链接。几单合成一段的只合同一个地址的 */
-      const link = r => 'eravon://receipt?r=' + r, can = A.CONF.eravonOpen && !isIOS, cut = (l, n) => { const out = []; for (let i = 0; i < l.length; i += n) out.push(l.slice(i, i + n)); return out; };
+      const link = r => 'eravon://receipt?r=' + r, can = A.CONF.eravonOpen && !A.isMobile, cut = (l, n) => { const out = []; for (let i = 0; i < l.length; i += n) out.push(l.slice(i, i + n)); return out; };
       const allKeys = l => l.length < 2 ? null : [cut(l, 10).map(p => el('button', { type: 'button', class: 'btn sm' + (can ? '' : ' primary'), 'data-all': '', onclick: e => copyText(joinReceipts(p.map(r => r.receipt)), e.currentTarget) }, RC.all(p.length))),
         can ? cut(l, 4).map(p => el('a', { class: 'btn sm primary', 'data-openall': '', href: link(joinReceipts(p.map(r => r.receipt))) }, RC.openAll(p.length))) : null];
       const rows = l => el('div', { class: 'box sorders' }, l.map(r => el('div', { class: 'lrow', 'data-rc': r.order },
