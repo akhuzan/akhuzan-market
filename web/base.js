@@ -800,10 +800,10 @@
   }
   function sheetOf(title, body, foot) {
     let left = null;
-    const close = () => { const f = left; left = null; if (f) return f(); mask.classList.remove('on'); if (below) below.classList.remove('under'); document.removeEventListener('keydown', esc); setTimeout(() => mask.remove(), 250); };
+    const close = () => { const f = left; left = null; if (f) return f(); mask.classList.remove('on'); mask.classList.add('bye'); if (below) below.classList.remove('under'); document.removeEventListener('keydown', esc); setTimeout(() => mask.remove(), 250); };
     const esc = e => { if (e.key === 'Escape' && $$('.mask').at(-1) === mask) close(); };
     /* 只露最前面的一张：后面那张收下去，关了这张再回来，填着的都在；压暗的底只留最后面那一层 */
-    const below = $$('.mask.on').at(-1); if (below) below.classList.add('under');
+    const below = $$('.mask:not(.bye)').at(-1); if (below) below.classList.add('under');
     const mask = el('div', { class: 'mask' + (below ? ' over' : ''), onclick: e => { if (e.target === mask) close(); } },
       el('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true' },
         el('header', {}, el('b', {}, title), el('button', { class: 'x', type: 'button', 'aria-label': S.close, html: ICON.x, onclick: close })),

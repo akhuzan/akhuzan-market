@@ -425,19 +425,55 @@ pub(crate) fn head(c: &Connection, item: &str) -> rusqlite::Result<Value> {
     }))
 }
 
-/// Whether the shop may know who the buyer is: once the buyer wrote back or picked its price.
-pub(crate) fn known(c: &Connection, conversation: i64, item: &str, buyer: &str) -> rusqlite::Result<bool> {
+/// What was listed on chain for a price or a request, by its number and the account that listed it:
+/// the network, the terms, and whether a case was opened on them.
+pub(crate) type Listed = HashMap<(String, String), Vec<(u64, String, bool)>>;
+
+pub(crate) fn listed(app: &App) -> Listed {
+    let (live, snap) = (app.market.live(), app.market.snapshot());
+    let mut out = Listed::new();
+    if let Some(s) = live.as_ref().map(|l| &l.snap).or(snap.as_deref()) {
+        for v in &s.postings {
+            if let (Some(n), Some(a)) = (&v.quote, &v.account) {
+                let ordered = s.orders.iter().any(|o| o.chain == v.chain && o.terms_hash == v.terms_hash);
+                out.entry((n.clone(), a.clone())).or_default().push((v.chain, v.terms_hash.clone(), ordered));
+            }
+        }
+    }
+    out
+}
+
+/// Whether the shop may know who the buyer is: once the buyer ordered from it here, that is, paid a
+/// price it named in this conversation. An answer to a question or a choice gives nothing away.
+pub(crate) fn known(c: &Connection, conversation: i64, shop: &str, listed: &Listed) -> rusqlite::Result<bool> {
+    let numbers: Vec<String> = c
+        .prepare_cached("SELECT r.number FROM requests r JOIN messages m ON m.id = r.message WHERE m.conversation = ?")?
+        .query_map([conversation], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    for n in numbers {
+        for (chain, terms, ordered) in listed.get(&(n, shop.to_string())).into_iter().flatten() {
+            if *ordered
+                || c.query_row(
+                    "SELECT EXISTS (SELECT 1 FROM receipts WHERE chain = ? AND terms_hash = ?)",
+                    params![*chain as i64, terms],
+                    |r| r.get(0),
+                )?
+            {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
+}
+
+/// Before the buyer wrote back, a shop says one thing beside its price.
+pub(crate) fn may_say(c: &Connection, conversation: i64, buyer: &str, shop: &str) -> ApiResult<()> {
     let wrote: bool = c.query_row(
         "SELECT EXISTS (SELECT 1 FROM messages WHERE conversation = ? AND sender = ?)",
         params![conversation, buyer],
         |r| r.get(0),
     )?;
-    Ok(wrote || head(c, item)?["picked"] == true)
-}
-
-/// Before the buyer wrote back, a shop says one thing beside its price.
-pub(crate) fn may_say(c: &Connection, conversation: i64, item: &str, buyer: &str, shop: &str) -> ApiResult<()> {
-    if known(c, conversation, item, buyer)? {
+    if wrote {
         return Ok(());
     }
     let said: i64 = c.query_row(
@@ -946,7 +982,7 @@ async fn ask(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): Path<Str
                 return Err(ApiError::rate(format!("at most {DAILY_BIDS} requests answered a day")));
             }
             let conv = open(c, &w, &me, now)?;
-            may_say(c, conv, &item_of(&w.id, &me), &w.account, &me)?;
+            may_say(c, conv, &w.account, &me)?;
             Ok::<_, ApiError>(conv)
         })
         .await?;

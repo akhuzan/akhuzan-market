@@ -2568,6 +2568,7 @@ a.wrow:hover{border-color:var(--line2);box-shadow:var(--shadow-s)}
 .wbid .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .wbid .two div{padding:10px 12px;border-radius:var(--r-s);background:var(--bg2)}.wbid .two span{display:block;font-size:12px;color:var(--ink3)}.wbid .two b{font-size:19px;font-weight:600}.wbid .two small{margin-inline-start:4px;font-size:11px;color:var(--ink3)}
 .wbid .wshots{margin:0}
+.wbid :has(>#bid-publish){flex-wrap:wrap}.wbid :has(>#bid-publish)>.ok{white-space:nowrap}.wbid #bid-publish{flex:1 0 auto}
 .citem>.one{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.citem>.tag{flex:none}
 /* ---------- 字卡 ---------- */
 .cone{display:grid;gap:10px}.cone>.hint{margin:0}.cone .sechead{margin:8px 0 0}.cone h3{margin:0;font-size:14.5px}

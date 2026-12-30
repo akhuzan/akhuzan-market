@@ -946,7 +946,7 @@
     const listEl = el('div', { class: 'clist' }), paneEl = el('div', { class: 'cpane' });
     const wrap = el('div', { class: 'msgs' }, listEl, paneEl);
     /* 对方没有在本站填资料时，退到目录附带的店铺资料(样张)；再没有就用地址 */
-    const peerProf = (p, sup) => { if (sup && mineAs === 'buyer') return { address: p.address, nickname: S.sup.desk, avatar: null }; const q = mineAs === 'buyer' ? A.PROF[p.address] || {} : {}; if (!p.address) return { address: '0x0', nickname: A.wants.T.c.buyer, avatar: null }; return { address: p.address, nickname: p.nickname || L(q, 'nickname') || short(p.address), avatar: p.avatar ? ROOT + p.avatar.replace(/^\//, '') : null }; };
+    const peerProf = (p, sup) => { if (sup && mineAs === 'buyer') return { address: p.address, nickname: S.sup.desk, avatar: null }; const q = mineAs === 'buyer' ? A.PROF[p.address] || {} : {}; if (!p.address) return { address: '0x0', nickname: p.tail ? `${A.wants.T.c.buyer} …${p.tail}` : A.wants.T.c.buyer, avatar: null }; return { address: p.address, nickname: p.nickname || L(q, 'nickname') || short(p.address), avatar: p.avatar ? ROOT + p.avatar.replace(/^\//, '') : null }; };
     const idOfHash = () => { const m = /c=(\d+)/.exec(location.hash); return m ? +m[1] : null; };
     function drawList() {
       const aiRow = aiOn ? el('a', { class: 'crow2' + (cur === 'ai' ? ' on' : ''), href: '#ai', id: 'row-ai' }, el('span', { class: 'hpic' }, icon('bot', 22)), el('div', { class: 'meta' }, el('b', {}, S.hp.ai), el('span', { dir: 'auto' }, A.help.last() || S.hp.aiS)), el('div', { class: 'side' })) : null;

@@ -204,14 +204,15 @@ pub async fn export(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): P
     let id = messages::parse_id(&id)?;
     let given = parse_given(q)?;
     let me = auth.address;
+    let listed = crate::wants::listed(&app);
     let a = app.clone();
     let (conv, mut timeline, named, numbers) = app
         .store
         .read(move |c| {
             let conv = messages::load_for(c, id, &me)?;
-            // The record names both accounts: there is none before the buyer has shown theirs.
-            if !conv.shown(c, &me)? {
-                return Err(ApiError::wait("the buyer has not answered yet: there is no conversation to sign"));
+            // The record names both accounts: a shop gets none before the buyer ordered from it.
+            if !conv.shown(c, &me, &listed)? {
+                return Err(ApiError::wait("the buyer has not ordered yet: there is no conversation to sign"));
             }
             let mut st = c.prepare("SELECT id, sender, created_at, nonce, body FROM messages WHERE conversation = ? ORDER BY id")?;
             let rows = st.query_map(params![id], |r| {

@@ -8770,7 +8770,12 @@ async fn a_want_from_asking_to_paying() {
     assert_eq!(srv.get_as(&format!("/api/conversations/{conv}/transcript"), &shop_t).await.0, 403);
     assert_eq!(post(&say, &buyer_t, json!({"text": "不用"})).await.0, 200);
     assert_eq!(post(&say, &shop_t, json!({"text": "好"})).await.0, 200);
-    assert_eq!(srv.get_as("/api/conversations", &shop_t).await.1[0]["peer"]["address"], buyer.as_str());
+    // Answering gives nothing away: no address in the list, in the talk or on a message.
+    assert_eq!(srv.get_as("/api/conversations", &shop_t).await.1[0]["peer"]["address"], Value::Null);
+    let talk = srv.get_as(&format!("/api/conversations/{conv}"), &shop_t).await.1;
+    assert!(!talk.to_string().contains(&buyer) && talk.to_string().contains("不用"), "{talk}");
+    assert!(talk["messages"].as_array().unwrap().iter().any(|m| m["from"] == shop.as_str()), "{talk}");
+    assert_eq!(srv.get_as(&format!("/api/conversations/{conv}/transcript"), &shop_t).await.0, 403);
 
     // Changed: the new number stands, the old one is no price any more.
     let mut again = bid.clone();
@@ -8799,6 +8804,9 @@ async fn a_want_from_asking_to_paying() {
     assert_eq!(made(&number, json!({})).await.0, 400);
     assert_eq!(post(&pick, &shop_t, json!({"ref": number})).await.0, 404, "the buyer picks");
     assert_eq!(post(&pick, &buyer_t, json!({"ref": number})).await.0, 200);
+    // Picked is not ordered: still the last four alone.
+    let p = srv.get_as("/api/conversations", &shop_t).await.1[0]["peer"].clone();
+    assert_eq!((&p["address"], p["tail"].as_str()), (&Value::Null, Some(&buyer[38..])), "{p}");
     assert!(notes(shop.clone()).contains(&"picked".to_string()));
     assert_eq!(srv.get("/api/wants").await.1["wants"], json!([]));
     for (t, state) in [(&shop_t, "picked"), (&second_t, "over")] {
@@ -8841,7 +8849,7 @@ async fn a_want_from_asking_to_paying() {
     ] {
         assert!(text.contains(line), "{line}: {text}");
     }
-    post_listing(&a, &as_published(&keys[0], d, 1, ALPHA), 101);
+    let on_chain = post_listing(&a, &as_published(&keys[0], d, 1, ALPHA), 101);
     set_latest(&a, 104);
     let asked = || async { srv.get_as(&format!("/api/quotes?ref={number}"), &buyer_t).await.1["quotes"][0].clone() };
     wait("the price on chain", || async { asked().await["price"] == "450" }).await;
@@ -8854,6 +8862,15 @@ async fn a_want_from_asking_to_paying() {
     assert!(notes(buyer.clone()).contains(&"bid-ready".to_string()), "{:?}", notes(buyer.clone()));
     assert_eq!(srv.get("/data/catalog.json").await.1["items"], json!([]), "in no list");
     assert_eq!(srv.get_as("/api/requests", &shop_t).await.1, json!([]));
+
+    // Ordered: now the shop knows who it deals with, and may sign a record of the talk.
+    let head = || async { srv.get_as("/api/conversations", &shop_t).await.1[0]["peer"]["address"].clone() };
+    assert_eq!(head().await, Value::Null);
+    open_order(&a, &order_at("e7"), &keys[0], &on_chain.terms_hash, 450_000_000, 105, true);
+    set_latest(&a, 110);
+    wait("the buyer's address after the order", || async { head().await == buyer.as_str() }).await;
+    assert!(srv.get_as(&format!("/api/conversations/{conv}"), &shop_t).await.1.to_string().contains(&buyer));
+    assert_eq!(srv.get_as(&format!("/api/conversations/{conv}/transcript"), &shop_t).await.0, 200);
 
     // Up again, five at a time, and all of it gone with the account.
     let act = |d: &str| post(&format!("/api/wants/{id}/state"), &buyer_t, json!({"do": d}));

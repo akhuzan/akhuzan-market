@@ -125,16 +125,16 @@ impl Conversation {
         self.item.starts_with(crate::wants::WANT_ITEM)
     }
     /// Whether `me` may know who the other side is: a buyer whose want a shop answers shows once
-    /// they wrote back or picked its price.
-    pub(crate) fn shown(&self, c: &Connection, me: &str) -> rusqlite::Result<bool> {
-        Ok(!self.want() || self.buyer == me || crate::wants::known(c, self.id, &self.item, &self.buyer)?)
+    /// they ordered from it.
+    pub(crate) fn shown(&self, c: &Connection, me: &str, listed: &crate::wants::Listed) -> rusqlite::Result<bool> {
+        Ok(!self.want() || self.buyer == me || crate::wants::known(c, self.id, &self.seller, listed)?)
     }
-    /// The other side as `me` sees it.
-    fn peer_seen(&self, c: &Connection, me: &str) -> ApiResult<Value> {
-        if self.shown(c, me)? {
+    /// The other side as `me` sees it; before an order, the last four of a buyer's address.
+    fn peer_seen(&self, c: &Connection, me: &str, listed: &crate::wants::Listed) -> ApiResult<Value> {
+        if self.shown(c, me, listed)? {
             return peer_json(c, self.peer(me), self.role(me) == "seller");
         }
-        Ok(json!({"address": null, "nickname": "", "avatar": null}))
+        Ok(json!({"address": null, "tail": &self.buyer[self.buyer.len() - 4..], "nickname": "", "avatar": null}))
     }
     /// Whether it is with the market's help desk.
     pub(crate) fn support(&self) -> bool {
@@ -721,6 +721,7 @@ async fn list(State(app): State<Arc<App>>, Actor(auth): Actor) -> ApiResult<Json
             }
         }
     }
+    let listed = crate::wants::listed(&app);
     let a = app.clone();
     let out = app
         .store
@@ -803,7 +804,7 @@ async fn list(State(app): State<Arc<App>>, Actor(auth): Actor) -> ApiResult<Json
                     "itemTitle": title,
                     "itemImage": image.map(|s| App::img_url(&format!("{s}-480.webp"))),
                     "want": crate::wants::head(c, &conv.item)?,
-                    "peer": conv.peer_seen(c, &me)?,
+                    "peer": conv.peer_seen(c, &me, &listed)?,
                     "role": conv.role(&me),
                     "lastAt": iso(last_at),
                     "lastText": last_text,
@@ -838,11 +839,13 @@ async fn read(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): Path<St
     let me = auth.address;
     let a = app.clone();
     let m = me.clone();
+    let listed = crate::wants::listed(&app);
     // Read on a reader; the writer is taken only when there is something to mark read.
     let (out, through, unread) = app
         .store
         .read(move |c| {
             let conv = load_for(c, id, &m)?;
+            let shown = conv.shown(c, &m, &listed)?;
             let mut st =
                 c.prepare("SELECT id, sender, created_at, nonce, body, read_at FROM messages WHERE conversation = ? AND id > ? ORDER BY id LIMIT ?")?;
             let rows = st.query_map(params![id, after, READ_MAX], |r| {
@@ -862,6 +865,8 @@ async fn read(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): Path<St
                 let (mid, sender, at, nonce, body, read_at) = row?;
                 let text = a.cipher.open(id, &sender_bytes(&sender)?, at, &nonce, &body)?;
                 unread |= sender != m && read_at.is_none();
+                // A buyer the shop may not know yet: no address on their messages either.
+                let sender = (shown || sender == m).then_some(sender);
                 messages.push(match (request_of(&text), decline_of(&text)) {
                     (Some(r), _) => json!({"id": mid, "from": sender, "text": "", "request": r, "at": iso(at)}),
                     (None, Some(d)) => json!({"id": mid, "from": sender, "text": "", "declined": d, "at": iso(at)}),
@@ -876,7 +881,7 @@ async fn read(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): Path<St
                 "agent": conv.agent(),
                 "support": conv.support(),
                 "want": crate::wants::head(c, &conv.item)?,
-                "peer": conv.peer_seen(c, &m)?,
+                "peer": conv.peer_seen(c, &m, &listed)?,
                 "role": conv.role(&m),
                 "messages": messages,
             });
@@ -978,7 +983,7 @@ pub(crate) async fn say(app: Arc<App>, auth: crate::auth::Auth, id: i64, text: S
                 return Err(ApiError::rate(format!("at most {MESSAGES_PER_WINDOW} messages in ten minutes")));
             }
             if !to_is_seller && conv.want() {
-                crate::wants::may_say(c, id, &conv.item, &conv.buyer, &me)?;
+                crate::wants::may_say(c, id, &conv.buyer, &me)?;
             }
             let sealed = a.cipher.seal(id, &sender, now, &text)?;
             let tx = c.transaction()?;
