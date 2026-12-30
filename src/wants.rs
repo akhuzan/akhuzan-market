@@ -889,6 +889,12 @@ async fn bid(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): Path<Str
         body["freight"] = json!(freight);
         body["days"] = json!(req.days);
     } else {
+        // Goods on sale are sold at their own price: one of the two, never one dropped in silence.
+        if !req.price.trim().is_empty() || !req.freight.trim().is_empty() || req.days != 0 {
+            return Err(ApiError::form(
+                "an item is offered at its own price: send item alone, or price, freight and days without item",
+            ));
+        }
         let v = crate::package::item_on_sale(&app, &me, &item).await?;
         let (p, f) = match w.body.country.as_str() {
             "" => price_at(&v, "CN").or_else(|| units(v["price"].as_str().unwrap_or_default()).map(|p| (p, 0))),

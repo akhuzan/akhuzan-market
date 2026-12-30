@@ -55,7 +55,7 @@ pub fn tools() -> Vec<Value> {
         }),
         json!({
             "name": "price_want",
-            "description": "Needs --token-file. Name this shop's price for a want, or change it (at most ten times), or take it back. Only the buyer reads it; nothing goes on chain until the buyer picks it. Either price, freight and days, or item: one of the shop's own on sale that answers it. The seller says the price; do not guess it.",
+            "description": "Needs --token-file. Name this shop's price for a want, or change it (at most ten times), or take it back. Only the buyer reads it; nothing goes on chain until the buyer picks it. Either price, freight and days, or item alone: one of the shop's own on sale that answers it, at the price it has there times the pieces asked for; for another price leave item out. The seller says the price; do not guess it.",
             "inputSchema": {"type": "object", "additionalProperties": false, "required": ["id"], "properties": {
                 "id": {"type": "string", "description": "The want."}, "price": {"type": "string", "description": "USDC for all pieces, without freight."}, "freight": {"type": "string", "description": "USDC; left out: 0."},
                 "days": {"type": "integer", "description": "Days until it arrives."}, "valid": {"type": "integer", "description": "Days the price stands, 1 to 30; left out: as before, 7 the first time."},

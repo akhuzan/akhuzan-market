@@ -8972,6 +8972,8 @@ async fn a_want_answered_with_goods_on_sale() {
         .unwrap();
     assert!(srv.cli(&["review", "pass", key["key"].as_str().unwrap()]).0);
     let path = format!("/api/wants/{}/bid", want["id"].as_str().unwrap());
+    let (st, v) = send(M::PUT, path.clone(), &shop_t, json!({"item": id, "price": "1", "days": 5})).await;
+    assert!(st == 400 && v.to_string().contains("item alone"), "{v}");
     let (st, v) = send(M::PUT, path, &shop_t, json!({"item": id})).await;
     assert_eq!(st, 200, "{v}");
     let o = srv.get_as("/api/me/wants", &buyer_t).await.1["wants"][0]["offers"][0].clone();
