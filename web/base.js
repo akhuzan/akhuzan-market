@@ -988,7 +988,7 @@
           el('button', { type: 'button', class: 'iconbtn', 'aria-label': S.close, title: S.close, html: ICON.x, onclick: () => { store.set('appbarOff', 1); bar.remove(); } }));
         document.body.prepend(bar); drawn.push(bar);
       }
-      const at = $('.foot a[href$="/download"]'); if (at) { const a = key('', A_.foot); (at.closest('.evdl') || at).after(a); drawn.push(a); }
+      const at = $('.foot a[href*="/eravon/releases/"]'); if (at) { const a = key('', A_.foot); (at.closest('.evdl') || at).after(a); drawn.push(a); }
     };
     const had = store.get('appLatest', null); draw(had);
     let r; try { const x = await fetch('/app/latest.json', { cache: 'no-cache' }); r = x.ok ? await x.json() : x.status === 404 ? null : undefined; } catch (e) { return; }
