@@ -48,7 +48,7 @@ try {
   await open('入门古琴'); await Q.has('.rvpane', '260 USDC'); await Q.has('.rvpane', 'item.taobao.com'); ok(!(await Q.ev(`document.querySelector('.rvpane').innerText.includes('海边的人')`)), '不写是谁发的'); await both(Q, 'r4-want');
   await Q.click('#rv-no'); await Q.click('#rj-go'); await Q.has('.sheet .err.on', '尚未选择原因'); ok(await Q.ev(`[...document.querySelectorAll('#rj-rule option')].slice(1).map(o => o.value).join() === 'R1,R2,R3,R4,R5,R6,R7,R8,R9,R10'`), 'R1 至 R10 各一项'); await Q.shot('r5-reject'); await Q.shot('r5-reject', 375, 812); await wide(Q);
   await Q.set({ '#rj-rule': 'R9', '#rj-note': '参考链接里的是仿品，请换一条。' }); await Q.click('#rj-go'); await Q.until('少了一条', `document.querySelectorAll('.rvrow').length === 2`); await Q.has('.rvtop', '审核 2');
-  await B.go('/my-wants.html', `!!document.querySelector('.wrow')`); await B.click('.wrow'); await B.has('#mywants', '约法 R9'); await B.has('#mywants', '参考链接里的是仿品，请换一条。'); ok(true, '买家看得到原因与说明');
+  await B.go('/my-wants.html', `!!document.querySelector('.wrow')`); await B.click('.wrow'); await B.has('#mywants', '约法 R9 · 赃物与仿冒品'); await B.has('#mywants', '参考链接里的是仿品，请换一条。'); ok(true, '买家看得到原因与说明');
 
   step('看的时候内容改了：旧的那一份通过不了');
   await open('木棉代购'); await Q.until('声明', `!!document.querySelector('.rvpane .agsheet')`); await Q.ev(`document.hasFocus = () => true; window.__hold = setInterval(() => { }, 1e6)`); const key = await Q.ev(`document.querySelector('.rvrow.on').dataset.key`);
@@ -67,6 +67,11 @@ try {
   step('争议一栏还在；英文与排版');
   await Q.go('/judge.html#disputes', `!!document.querySelector('.jdlist')`); await Q.has('#judge', '没有待裁决的订单'); await Q.press('.rvtop .seg button', '审核'); await Q.until('回到审核', `!!document.querySelector('.rvgrid')`);
   await Q.go('/en/judge.html', `!!document.querySelector('.rvgrid')`); await Q.press('.rvbar .seg button', 'Passed'); await Q.until('一条', `document.querySelectorAll('.rvrow').length === 1`); await both(Q, 'r8-en');
+  step('代购自己的一侧：修改与撤回都在状态旁边');
+  await A.go('/seller-agent.html', `!!document.querySelector('#ag-edit')`); await A.has('.bindrow', '已在代购名单'); await A.has('#ag-note', '改动后需重新审核'); await both(A, 'r9-mine');
+  await A.click('#ag-edit'); await A.until('到了声明那一段', `document.querySelector('#ag-decl').getBoundingClientRect().top < 200 && document.activeElement.id === 'ag-home'`);
+  await A.set({ '#ag-rule': '大件另议' }); await A.press('#ag-decl .acts .btn', '提交声明').catch(() => A.click('#ag-decl .acts .btn.primary')); await A.has('.bindrow', '待审核'); await Q.go('/judge.html', `document.querySelectorAll('.rvrow').length === 1`); await Q.has('.rvpane', '改动后重新提交'); await Q.has('.rvwho', '以往通过 1 条'); ok(true, '改过的重新排进待审核，写明以往的结果');
+  await A.click('#ag-withdraw'); ok((await A.text('#ag-withdraw')) === '再点一次撤回', '撤回要点两下'); await A.click('#ag-withdraw'); await A.until('撤回了', `!document.querySelector('#ag-withdraw')`); await Q.until('清单里也没了', `!document.querySelector('.rvrow')`, 12); ok(true, '撤回后不用再审');
   for (const t of [A, B, Q]) ok(!t.errs.length, '页面没有报错 ' + (t.errs[0] || '')); ok(!rough.length, '排版 ' + rough.slice(0, 3).join('；'));
   console.log('判官后台全检通过'); code = 0;
 } catch (e) { console.error(e.message); } finally { kill(); env.stop(); process.exit(code); }

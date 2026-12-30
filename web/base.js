@@ -280,7 +280,7 @@
         quote: '报价', quoting: '正在为一条代购请求报价', platPrice: p => `${p}标价`, quotePrice: '报价', noQuote: '等待代购报价', quoteOff: '已失效 · 不能付款', quoteStopped: '该代购已停用 · 不能付款', quoteBad: '格式无效 · 不能付款',
         endQuote: '不予报价', tiers: [[0, '照约定交付，凭证核对无误'], [50, '货已到，约定的凭证不全'], [100, '未交付、商品与描述不符、凭证校验未通过，或货物因购货资金来路不法被追缴']], reqsT: '收到的请求', noReqs: '暂无请求', view: '查看', quoteReady: '已上链 · 买家可在会话里付款', backConv: '返回会话', network: '网络',
         sT: '做代购', sLede: '', declT: '代购声明', declHint: '声明通过审核后显示在代购名单中。',
-        platsL: '接单平台', ruleL: '加价说明', rulePh: '大件与高价值商品另议', capL: '每单金额上限（人民币元，选填）', capPh: '留空为不限', capHint: '按单笔订单的平台标价合计，不含加价与运费。', eCap: '每单金额上限无效。请填 1 至 9,999,999 的整数，或留空。', proofsL: '交付凭证', save: '提交声明', saved: '已提交', withdraw: '撤回声明', withdrawn: '已撤回',
+        platsL: '接单平台', ruleL: '加价说明', rulePh: '大件与高价值商品另议', capL: '每单金额上限（人民币元，选填）', capPh: '留空为不限', capHint: '按单笔订单的平台标价合计，不含加价与运费。', eCap: '每单金额上限无效。请填 1 至 9,999,999 的整数，或留空。', proofsL: '交付凭证', save: '提交声明', saved: '已提交', withdraw: '撤回声明', withdrawn: '已撤回', editDecl: '修改声明', withdrawSure: '再点一次撤回', editNote: '改动后需重新审核，审核通过前不在代购名单里。只改加价比例的，无需重新审核。',
         st: { pending: '待审核 · 通过后出现在代购名单', pass: '已通过 · 已在代购名单', reject: '已驳回' }, stopped: '已停用 · 本站不再展示', ePlat: '尚未选择平台。请至少选择 1 个。', eRule: '尚未填写加价说明。请用一句话写明怎么加价。',
         steps: [['提交声明', '选择国内代购、跨境代购或两者兼做，写明接哪些平台、怎么加价、交付哪些凭证，等待审核。'], ['绑定卖家地址并备好押金', '报价用 Eravon 卖家地址发布，每笔订单开案时划出押金。'], ['收到请求后报价', '买家的链接显示在本页，逐条报价。'], ['在 Eravon 中发布', '报价上链后，买家在会话中付款。'], ['代买并更新进度', '开案后下单，在「订单 › 更新进度」中逐步更新，买家随即收到通知。运单号等凭证与验货照片经案内消息交给买家。']] },
       src: { k: '来源', own: '自有', price: '平台标价', yuan: v => `${v} 元`, proofsK: '交付凭证', check: '核对凭证', via: '凭证由卖家在 Eravon 案内消息中提供',
@@ -295,7 +295,7 @@
         every: '每秒读取链上记录', item: '商品号', dismiss: '移除', sample: '样张模式 · 不读取链上记录', waitPost: '等待在 Eravon 中发布', check: '核对', review: '审核', list: '上架', posted: '已上链', postedSettling: '已上链 · 确认中',
         good: n => `核对无误 · ${n} 项`, bad: n => `${n} 项与商品包不符`, listed: '已上架', view: '查看商品', listSoon: '已通过 · 确认后上架', listing: '已通过 · 正在写入目录' },
       rc: { 'M-BLOCK': '市场标记块缺失或无效', 'M-CATEGORY': '分类无效', 'M-GUILD': '候选判官中未包含圣山契约行会', 'M-IMAGE': '无可用图片', 'M-TEXT': '文字里有控制字符或改变书写方向的字符', 'M-TOKEN': '结算币不是该链的 USDC', 'M-OPEN': '开案期限超过 3 天', 'M-MISMATCH': '图文与实际不符或信息不足', 'M-OTHER': '其他' },
-      rcR: c => `约法 ${c} 所列品类`,
+      rcN: ['资金过手、换汇、礼品卡与点卡', '他人数据与身份、证件', '冒充他人完成，如代写、刷评', '入侵与恶意软件', '博彩与成人内容', '毒品、武器、人身交易', '收益承诺、借贷、代币发行', '受全面制裁的人或地区', '赃物与仿冒品', '盗版与破解授权'], rcR: (c, t) => `约法 ${c} · ${t}`,
       /* 上架 */
       badImg: '无法读取该图片。请换一张图片。', remove: '移除', rmTier: '删除', optional: '（选填）', inDays: '（天）', tierWhen: '适用情形', tierPct: '退款比例', cover: '封面', uploading: '正在上传图片', uploadErr: '图片上传失败。请重试。',
       phaseWhat: '本期名称', phaseAmt: '金额', phaseDays: '交付期限', phaseNote: '本期补充说明', dayU: '天',
@@ -531,7 +531,7 @@
         quote: 'Quote', quoting: 'Quoting a buying request', platPrice: p => `${p} price`, quotePrice: 'Quote', noQuote: 'Waiting for a quote', quoteOff: 'No longer on offer · cannot be paid', quoteStopped: 'This agent has been stopped · cannot be paid', quoteBad: 'Invalid format · cannot be paid',
         endQuote: 'Decline to quote', tiers: [[0, 'Delivered as agreed, proofs check out'], [50, 'Goods arrived, promised proofs incomplete'], [100, 'Not delivered, not the item, proofs do not check out, or goods seized because of where the money that bought them came from']], reqsT: 'Requests', noReqs: 'No requests yet', view: 'Open', quoteReady: 'On chain · the buyer can pay from the conversation', backConv: 'Back to the conversation', network: 'Network',
         sT: 'Buying agent', sLede: '', declT: 'Your declaration', declHint: 'The declaration appears in the agent list once reviewed.',
-        platsL: 'Platforms you take', ruleL: 'Markup', rulePh: 'Large or high-value items by arrangement', capL: 'Most per order (yuan, optional)', capPh: 'Leave empty for no cap', capHint: 'Counted on one order’s listed prices on the platform, without markup or freight.', eCap: 'Invalid cap. Please enter a whole number from 1 to 9,999,999, or leave it empty.', proofsL: 'Proofs you hand over', save: 'Submit', saved: 'Submitted', withdraw: 'Withdraw', withdrawn: 'Withdrawn',
+        platsL: 'Platforms you take', ruleL: 'Markup', rulePh: 'Large or high-value items by arrangement', capL: 'Most per order (yuan, optional)', capPh: 'Leave empty for no cap', capHint: 'Counted on one order’s listed prices on the platform, without markup or freight.', eCap: 'Invalid cap. Please enter a whole number from 1 to 9,999,999, or leave it empty.', proofsL: 'Proofs you hand over', save: 'Submit', saved: 'Submitted', withdraw: 'Withdraw', withdrawn: 'Withdrawn', editDecl: 'Edit', withdrawSure: 'Press again to withdraw', editNote: 'Changes are reviewed again, and you are off the agents list until they pass. Changing only the markup rate needs no review.',
         st: { pending: 'In review · listed once it passes', pass: 'Passed · in the agent list', reject: 'Rejected' }, stopped: 'Stopped · no longer shown on this market', ePlat: 'No platform chosen. Please choose at least 1.', eRule: 'No markup given. Please say in one line how you mark up.',
         steps: [['Submit your declaration', 'Choose domestic buying, cross-border buying or both, say which platforms you take, how you mark up and which proofs you hand over, then wait for review.'], ['Link a seller address and fund the deposit', 'Quotes are published with your Eravon seller address, and each order takes a deposit when its case opens.'], ['Quote the requests you get', 'Buyers’ links show on this page; quote them one by one.'], ['Publish in Eravon', 'Once the quote is read from the chain, the buyer pays from the conversation.'], ['Buy and report progress', 'After the case opens, place the order and report each step under Orders › Update progress; the buyer is reminded at once. Tracking numbers, other proofs and inspection photos go through case messages.']] },
       src: { k: 'Source', own: 'Seller’s own', price: 'Platform price', yuan: v => `¥${v}`, proofsK: 'Proofs handed over', check: 'Check the proofs', via: 'The seller provides proofs in Eravon case messages',
@@ -546,7 +546,7 @@
         every: 'Reading the chain every second', item: 'Item', dismiss: 'Remove', sample: 'Sample mode · the chain is not read', waitPost: 'Waiting for you to publish in Eravon', check: 'Check', review: 'Review', list: 'Listing', posted: 'On chain', postedSettling: 'On chain · confirming',
         good: n => `All ${n} checks match`, bad: n => `${n} ${n === 1 ? 'field differs' : 'fields differ'} from the package`, listed: 'Listed', view: 'View item', listSoon: 'Passed · listed once confirmed', listing: 'Passed · being written to the catalog' },
       rc: { 'M-BLOCK': 'Market block missing or invalid', 'M-CATEGORY': 'Invalid category', 'M-GUILD': 'The Akhuzan Covenant Guild is not a candidate judge', 'M-IMAGE': 'No usable image', 'M-TEXT': 'Control or direction-changing characters in the text', 'M-TOKEN': 'Settlement token is not this chain’s USDC', 'M-OPEN': 'Opening window longer than 3 days', 'M-MISMATCH': 'Not as pictured, or too little information', 'M-OTHER': 'Other' },
-      rcR: c => `Covenant item ${c}`,
+      rcN: ['moving money for others, exchange, gift cards', 'other people’s data, identity and papers', 'posing as others: ghostwriting, fake reviews', 'intrusion and malware', 'gambling and adult content', 'drugs, weapons, trade in people', 'promised returns, lending, token offerings', 'people or regions under full sanctions', 'stolen goods and counterfeits', 'pirated works and cracked licences'], rcR: (c, t) => `Covenant ${c} · ${t}`,
       badImg: 'Unable to read this image. Please choose another.', remove: 'Remove', rmTier: 'Delete', optional: ' (optional)', inDays: ' (days)', tierWhen: 'Applies when', tierPct: 'Refund share', cover: 'Cover', uploading: 'Uploading images', uploadErr: 'Image upload failed. Please try again.',
       phaseWhat: 'Phase name', phaseAmt: 'Amount', phaseDays: 'Delivery', phaseNote: 'Additional notes for this phase', dayU: 'days',
       defTiers: [[0, 'Delivered as described'], [30, 'Minor flaw, still usable'], [100, 'Not delivered or not as described']],
@@ -1706,6 +1706,8 @@
     const sh = sheetOf(S.loginT, body);
     show('in');
   }
+  /* 审核的原因码写成字：约法的十类带上品类名 */
+  const codeText = c => /^R\d+$/.test(c) ? S.rcR(c, S.rcN[c.slice(1) - 1] || '') : S.rc[c] || c;
   /* 归本账号的地址：登录用的钱包或 Eravon 身份，加上绑定过的。本站页面造的钥（用户名账号）不算 */
   const ownAddrs = a => a ? (a.made ? [] : [a.address]).concat(a.proven || []) : [];
   /* 绑定一个地址：在 Eravon 里选一个身份，或用浏览器钱包签名。then(地址) */
@@ -2153,7 +2155,7 @@
   new MutationObserver(l => { for (const m of l) { m.addedNodes.forEach(dressAll); m.removedNodes.forEach(n => { if (n._btn && !n.isConnected && n._btn.isConnected) n._btn.remove(); }); } }).observe(document.documentElement, { childList: true, subtree: true });
   document.addEventListener('click', e => { const l = e.target.closest && e.target.closest('label'), c = l && l.control; if (c && c._btn && !c._btn.contains(e.target)) { e.preventDefault(); c._btn.focus(); } });
 
-  window.AM = { lineageRow, $, $$, qs, B, PAGE, ROOT, LANG, EN, DL, GUILD_SITE, LOC, SORT, words, S, ICON, catIcon, el, icon, short, num, toast, store, isAddr, fmtTime, fmtDate, tzOf, sysTz, tzOffset, tzList, dur, isAndroid, isIOS, isMobile, copyText, avatarOf, crow, emptyState, segOf, sheetOf,
+  window.AM = { codeText, lineageRow, $, $$, qs, B, PAGE, ROOT, LANG, EN, DL, GUILD_SITE, LOC, SORT, words, S, ICON, catIcon, el, icon, short, num, toast, store, isAddr, fmtTime, fmtDate, tzOf, sysTz, tzOffset, tzList, dur, isAndroid, isIOS, isMobile, copyText, avatarOf, crow, emptyState, segOf, sheetOf,
     loadCatalog, get CAT() { return CAT; }, get PROF() { return PROF; }, get STATE() { return STATE; }, get CONF() { return CONF; }, get PHOTOS() { return PHOTOS; },
     locked, previewUrl: () => CONF.previewUrl || '', transcriptSigner: () => CONF.transcriptSigner || '', L, itemOf, sellerOf, shopOf, catOf, catName, subOf, subName, chainOf, netName, netShort, prefChain, scan, netSeg, img, imgSha, staged, fundAvail, depositNeed, depositOk, depositAny, BRAND,
     evAsk, GET, platOf, platName, platformOfUrl, findLink, hostOf, asrBadge, loadAgents, rankedAgents, ccName, countries, placeName, places, shipText, scopeOf, capText, needsAddr, avatarRow, avatarBlob, chainCards, liveSub, liveOf, feeText, scopeTag, agentCard, agentView, agentHref, agentUrl, copyAgentLink, agentName, agentProfile, agentRecord, openAgent, pasteBox, pastedReq, get AGENTS() { return AGENTS; },

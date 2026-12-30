@@ -14,7 +14,7 @@
     price: '价格', cat: '分类', from: '发货地', to: '寄往', freight: '运费', free: '包邮', nets: '网络', src: '来源', srcPrice: v => `原价 ${v} 元`, proofs: '凭证', times: '期限', timesV: (d, c, o) => `交付 ${d} · 确认 ${c} · 开案 ${o}`, tiers: '退款档位', tier: p => `退还 ${p}%`, desc: '商品描述', full: '条款全文', noDesc: '没有填写描述', budget: '预算', ask: '请卖家报价', noPic: '图片还没有传到本站', stages: n => `分 ${n} 期`,
     ok: '通过', no: '驳回', toOk: '改为通过', toNo: '改为驳回', okT: { item: '已通过，商品将在几秒内公开', want: '已通过，求购已公开', agent: '已通过，将在几秒内进入代购名单' }, noT: '已驳回', gone: '内容已改动或已撤下。清单已更新，请重新查看。', changed: '发布者改动了内容，现在显示的是最新的一份',
     noTitle: t => `驳回「${t}」`, why: '原因', rules: '约法不担保的品类', rulePick: '选择品类', other: '其他原因', note: '说明', opt: '选填', notePh: '写明哪里需要改', noHint: '发布者会看到原因和说明，改好后可以重新提交。', eWhy: '尚未选择原因。请至少选择 1 项。', reason: '驳回原因', law: '查看约法',
-    rs: ['资金过手、换汇、礼品卡与点卡', '他人数据与身份、证件', '冒充他人完成，如代写、刷评', '入侵与恶意软件', '博彩与成人内容', '毒品、武器、人身交易', '收益承诺、借贷、代币发行', '受全面制裁的人或地区', '赃物与仿冒品', '盗版与破解授权'], ms: { 'M-MISMATCH': '图文与实际不符，或信息不足', 'M-IMAGE': '没有可用的图片', 'M-CATEGORY': '分类不对', 'M-OTHER': '其他，请写在说明里' },
+    ms: { 'M-MISMATCH': '图文与实际不符，或信息不足', 'M-IMAGE': '没有可用的图片', 'M-CATEGORY': '分类不对', 'M-OTHER': '其他，请写在说明里' },
     bell: '有新的待审核内容时提醒你', bellGo: '开启通知',
   } : {
     t: 'Review', dis: 'Disputes', wait: 'Waiting', pass: 'Passed', reject: 'Turned down', all: 'All', k: { item: 'Item', want: 'Request', agent: 'Agent declaration' }, none: 'Nothing is waiting for review', nonePass: 'Nothing passed yet', noneReject: 'Nothing turned down', back: 'Back to the list',
@@ -23,11 +23,11 @@
     price: 'Price', cat: 'Category', from: 'Ships from', to: 'Ships to', freight: 'Freight', free: 'included', nets: 'Networks', src: 'Source', srcPrice: v => `${v} CNY there`, proofs: 'Proofs', times: 'Windows', timesV: (d, c, o) => `delivery ${d} · confirmation ${c} · opening ${o}`, tiers: 'Refund tiers', tier: p => `${p}% back`, desc: 'Description', full: 'Full terms', noDesc: 'No description', budget: 'Budget', ask: 'Shops name a price', noPic: 'The picture has not reached this site', stages: n => `${n} phases`,
     ok: 'Pass', no: 'Turn down', toOk: 'Pass after all', toNo: 'Turn down after all', okT: { item: 'Passed; the item is public in a few seconds', want: 'Passed; the request is public', agent: 'Passed; in the agents list in a few seconds' }, noT: 'Turned down', gone: 'It was changed or taken down. The list is up to date now; please look again.', changed: 'It was just changed; this is the newest version',
     noTitle: t => `Turn down “${t}”`, why: 'Reason', rules: 'Kinds the covenant does not cover', rulePick: 'Choose a kind', other: 'Other reasons', note: 'Explanation', opt: 'Optional', notePh: 'Say what needs to change', noHint: 'The person who posted it sees the reason and the explanation, and can change it and send it again.', eWhy: 'No reason chosen. Please choose at least 1.', reason: 'Turned down for', law: 'Read the covenant',
-    rs: ['Moving money for others, exchange, gift cards', 'Other people’s data, identity and papers', 'Posing as others: ghostwriting, fake reviews', 'Intrusion and malware', 'Gambling and adult content', 'Drugs, weapons, trade in people', 'Promised returns, lending, token offerings', 'People or regions under full sanctions', 'Stolen goods and counterfeits', 'Pirated works and cracked licences'], ms: { 'M-MISMATCH': 'Not as pictured, or too little information', 'M-IMAGE': 'No usable picture', 'M-CATEGORY': 'Wrong category', 'M-OTHER': 'Other: say so in the explanation' },
+    ms: { 'M-MISMATCH': 'Not as pictured, or too little information', 'M-IMAGE': 'No usable picture', 'M-CATEGORY': 'Wrong category', 'M-OTHER': 'Other: say so in the explanation' },
     bell: 'Get a reminder when something is waiting', bellGo: 'Turn on',
   };
   const ago = iso => { const m = (Date.now() - Date.parse(iso)) / 60e3; return m < 1 ? R.now : m < 60 ? R.ago(Math.floor(m), 'm') : m < 1440 ? R.ago(Math.floor(m / 60), 'h') : R.ago(Math.floor(m / 1440), 'd'); };
-  const none = t => el('div', { class: 'empty-s' }, t), codeText = c => { const n = /^R(\d+)$/.exec(c); return n ? `${c} · ${R.rs[n[1] - 1]}` : R.ms[c] || S.rc[c] || c; };
+  const none = t => el('div', { class: 'empty-s' }, t), codeText = c => { return /^R\d+$/.test(c) ? `${c} · ${S.rcN[c.slice(1) - 1]}` : R.ms[c] || S.rc[c] || c; };
   const box = $('#judge'), get = () => A.api('GET', '/judge/reviews');
 
   /* ---------- 审核 ---------- */
@@ -89,7 +89,7 @@
     }
     function turnDown(x) {
       const err = el('div', { class: 'err', role: 'alert' }, R.eWhy), note = el('textarea', { class: 'ta sm', id: 'rj-note', maxlength: 500, placeholder: R.notePh, 'aria-label': R.note }), tick = (c, t) => el('label', { class: 'radio' }, el('input', { type: 'checkbox', name: 'rj', value: c, onchange: () => err.classList.remove('on') }), el('span', {}, t));
-      const rule = el('select', { class: 'sel', id: 'rj-rule', 'aria-label': R.rules, onchange: () => err.classList.remove('on') }, el('option', { value: '' }, R.rulePick), R.rs.map((t, i) => el('option', { value: 'R' + (i + 1) }, `R${i + 1} · ${t}`)));
+      const rule = el('select', { class: 'sel', id: 'rj-rule', 'aria-label': R.rules, onchange: () => err.classList.remove('on') }, el('option', { value: '' }, R.rulePick), S.rcN.map((t, i) => el('option', { value: 'R' + (i + 1) }, `R${i + 1} · ${t}`)));
       const go = el('button', { type: 'button', class: 'btn primary', id: 'rj-go', onclick: () => {
         const codes = [rule.value, ...A.$$('input[name=rj]:checked', sh.mask).map(i => i.value)].filter(Boolean); if (!codes.length) return err.classList.add('on');
         send(x, { result: 'reject', codes, note: note.value.trim() }, go, sh);

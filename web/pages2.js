@@ -1275,7 +1275,7 @@
     let posts = null;
     const key = p => p.chain + ':' + p.termsHash;
     const line = (state, text, ...extra) => el('li', { class: 'pwl ' + state }, el('i', { 'aria-hidden': 'true' }), el('span', {}, text), ...extra);
-    const reason = r => (r.codes || []).map(c => /^R\d+$/.test(c) ? S.rcR(c) : S.rc[c] || c).join('；') + (r.note ? (r.codes && r.codes.length ? S.sep : '') + r.note : '');
+    const reason = r => (r.codes || []).map(A.codeText).join('；') + (r.note ? (r.codes && r.codes.length ? S.sep : '') + r.note : '');
     /* 审核通过且沉到已确定的块之后，目录还要几秒才写出这件商品：读到它的数据文件才算上架 */
     async function seeListed(p) {
       try { const r = await fetch(ROOT + 'data/items/' + p.item + '.json', { method: 'HEAD', cache: 'no-store' }); if (r.ok) listed.add(key(p)); } catch (e) { }
@@ -1441,7 +1441,7 @@
     /* 从报价来的，带着还没绑定的那个地址：直接填好，只差点「绑定」 */
     const asked = (qs.get('k') || '').toLowerCase(), due = isAddr(asked) && !all().includes(asked) ? asked : '';
     let adding = !!due;
-    const reason = r => (r.codes || []).map(c => /^R\d+$/.test(c) ? S.rcR(c) : S.rc[c] || c).join('；') + (r.note ? (r.codes && r.codes.length ? ' · ' : '') + r.note : '');
+    const reason = r => (r.codes || []).map(A.codeText).join('；') + (r.note ? (r.codes && r.codes.length ? ' · ' : '') + r.note : '');
     async function load() {
       listings = orders = null; err = false; draw();
       if (!keysNow().length) return;
@@ -1628,17 +1628,22 @@
         try { took(await A.api('PUT', '/me/agent', { platforms: ps, rule: r, fee, proofs: $$('input:checked', proofs).map(i => i.value), home: homeOn.checked, ship, cap })); toast(G.saved); draw(); }
         catch (e) { save.disabled = false; fail_(e.code === 'E_RATE' ? S.rate : S.netErr); }
       } }, G.save);
-      const reason = r => (r.codes || []).map(c => /^R\d+$/.test(c) ? S.rcR(c) : S.rc[c] || c).join('；') + (r.note ? (r.codes && r.codes.length ? S.sep : '') + r.note : '');
+      const reason = r => (r.codes || []).map(A.codeText).join('；') + (r.note ? (r.codes && r.codes.length ? S.sep : '') + r.note : '');
       const state = !d ? null : d.stopped ? el('div', { class: 'bindrow' }, el('div', {}, el('span', { class: 'tag warm' }, G.stopped)))
         : el('div', { class: 'bindrow' }, el('div', {}, el('span', { class: 'tag ' + ({ pass: 'ok', reject: 'warm' }[d.review.result] || '') }, G.st[d.review.result] || d.review.result), el('small', { id: 'ag-scope-now' }, G.sc[A.scopeOf(d)] + (d.ship ? S.sep + G.destK + ' ' + A.shipText(d) : '') + (d.cap ? S.sep + G.capK + ' ' + A.capText(d) : '')),
             d.review.result === 'pass' ? el('small', { class: 'agshare', id: 'ag-mypage' }, el('a', { class: 'linkbtn', href: A.agentHref({ account: acct.address }) }, G.myPage), A.copyAgentLink({ account: acct.address })) : null, d.review.result === 'reject' && reason(d.review) ? el('small', {}, reason(d.review)) : null),
-          el('button', { type: 'button', class: 'linkbtn', onclick: async () => { try { took(await A.api('DELETE', '/me/agent')); toast(G.withdrawn); draw(); } catch (e) { toast(S.netErr); } } }, G.withdraw));
+          el('span', { class: 'bindacts' }, el('button', { type: 'button', class: 'linkbtn', id: 'ag-edit', onclick: () => { $('#ag-decl').scrollIntoView({ behavior: 'smooth', block: 'start' }); homeOn.focus({ preventScroll: true }); } }, G.editDecl),
+            /* 撤回点两下：和修改挨着，免得误点 */
+            el('button', { type: 'button', class: 'linkbtn', id: 'ag-withdraw', onclick: async e => {
+              const b = e.currentTarget; if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = G.withdrawSure; setTimeout(() => { delete b.dataset.sure; b.textContent = G.withdraw; }, 4000); return; }
+              try { took(await A.api('DELETE', '/me/agent')); toast(G.withdrawn); draw(); } catch (x) { toast(S.netErr); }
+            } }, G.withdraw)));
       box.replaceChildren(
         el('div', { class: 'pagehead flat' }, el('h1', {}, G.sT), d ? A.bu.pauseSwitch(acct, a => { took(a); draw(); }) : null),
         el('div', { class: 'agpage' },
           el('div', {},
             ntSlot, state, reqs,
-            el('section', { class: 'sec' }, el('h2', {}, G.declT),
+            el('section', { class: 'sec', id: 'ag-decl' }, el('h2', {}, G.declT),
               el('div', { class: 'form inline' },
                 el('label', {}, G.scopeL), el('div', { class: 'netcks', id: 'ag-scopes' }, el('label', { class: 'netck' }, homeOn, G.sc.home), el('label', { class: 'netck' }, abroadOn, G.sc.abroad)),
                 el('label', {}, G.platsL), plats,
@@ -1647,7 +1652,7 @@
                 el('label', { for: 'ag-cap' }, G.capL), el('div', {}, capIn, el('p', { class: 'hint' }, G.capHint)),
                 el('label', {}, G.proofsL), proofs,
                 abroadMore,
-                el('p', { class: 'hint' }, G.declHint), err, el('div', { class: 'acts' }, save))),
+                el('p', { class: 'hint', id: 'ag-note' }, d && d.review.result === 'pass' ? G.editNote : G.declHint), err, el('div', { class: 'acts' }, save))),
             /* 退货条例与条款模板全店共用，只在「我的 › 条款」一处改 */
             acct.agent ? (said => el('a', { class: 'aicard', id: 'ag-terms', href: 'seller-shop.html#terms' }, el('span', { class: 'meta' }, el('b', {}, S.termsT), el('small', {}, A.rt.T.rules + S.sep + A.gd.T.df.t)), said ? el('span', { class: said[1] ? 'due' : 'faint' }, said[0]) : null, icon('right', 14)))(termsSaid(acct)) : null,
             A.bu.termsForm(acct, a => { took(a); draw(); })),
