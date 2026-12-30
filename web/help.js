@@ -51,7 +51,7 @@
   const leave = () => { if (stop) { stop(); stop = null; } };
 
   function mount() {
-    key = el('button', { type: 'button', class: 'hpkey', 'aria-label': H.t, title: H.t, 'aria-expanded': 'false', onclick: () => toggle() }, icon('help', 24), el('i', { class: 'unread', hidden: true }));
+    key = el('button', { type: 'button', class: 'hpkey', 'aria-label': H.t, title: H.t, 'aria-expanded': 'false', onclick: () => toggle() }, icon('help', 24), /* 只为客服的回复亮，不随别的未读 */ el('i', { class: 'unread', 'data-own': '', hidden: true }));
     panel = el('section', { class: 'hppanel', role: 'dialog', 'aria-label': H.t, hidden: true });
     panel.addEventListener('keydown', e => { if (e.key === 'Escape') toggle(false); });
     document.body.append(panel, key); document.body.classList.add('has-help');
