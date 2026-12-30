@@ -21,7 +21,6 @@ pub fn tools() -> Vec<Value> {
             "description": "What buyers ask for in public (求购): goods or work they want, to which country, at what budget, with how many shops have named a price. Nothing says who asks. With id, one of them in full; with a token it also has this shop's own price on it (bid) and the conversation about it.",
             "inputSchema": {"type": "object", "additionalProperties": false, "properties": {
                 "id": {"type": "string"}, "query": {"type": "string", "description": "Text to find in the title and the words."},
-                "category": {"type": "string", "description": "Main category id, from market_info."},
                 "country": {"type": "string", "description": "CN or two upper-case letters: only what goes there. What is delivered as files or text always shows."},
                 "min_budget": {"type": "integer", "description": "USDC; those who ask the shops for a price always show."},
                 "limit": {"type": "integer", "minimum": 1, "maximum": SHOWN}
@@ -37,7 +36,7 @@ pub fn tools() -> Vec<Value> {
             "description": "Needs --token-file. Ask for something in public, so that shops name their price; or change one (id with all its fields), or take one down, mark it found or put it up again (id with do). It is reviewed by the rules of listings, then stays up 30 days, five at a time. Everything in it is public: no name, address, phone or city goes into it, only the country. Say what matters to a shop: model, size, colour, condition, what will not do.",
             "inputSchema": {"type": "object", "additionalProperties": false, "properties": {
                 "id": {"type": "string"}, "do": {"type": "string", "enum": ["withdraw", "found", "reopen"], "description": "With id alone."},
-                "title": {"type": "string", "description": "What is wanted, up to 60 characters."}, "category": {"type": "string", "description": "category/subcategory, from market_info."},
+                "title": {"type": "string", "description": "What is wanted, up to 60 characters."},
                 "country": {"type": "string", "description": "CN, or the country it goes to; left out for digital."}, "digital": {"type": "boolean", "description": "Delivered as files or text."},
                 "budget": {"type": "string", "description": "USDC for all of it with freight. Left out: the shops say."}, "qty": {"type": "integer", "minimum": 1, "maximum": 999},
                 "within": {"type": "integer", "description": "Days after paying it should have come."}, "condition": {"type": "string", "enum": crate::wants::CONDITIONS},
@@ -76,9 +75,9 @@ pub fn tools() -> Vec<Value> {
         }),
         json!({
             "name": "publish_price",
-            "description": format!("Make the listing for a price the buyer picked (my_prices, state picked). The name, category, place, price, freight and time are those of the price; say the rest: words, pictures, place of dispatch, terms. {}", selling::PACKAGE_SAYS),
-            "inputSchema": selling::schema(&["ref"], selling::with(selling::goods_properties(), json!({"ref": {"type": "string", "description": "The price's ref."}}),
-                &["code", "name", "category", "price", "shipping", "elsewhere", "deliver_within", "stock", "options", "variants", "phases", "referrer"]))
+            "description": format!("Make the listing for a price the buyer picked (my_prices, state picked). The name, place, price, freight and time are those of the price; say the rest: category, words, pictures, place of dispatch, terms. {}", selling::PACKAGE_SAYS),
+            "inputSchema": selling::schema(&["ref", "category"], selling::with(selling::goods_properties(), json!({"ref": {"type": "string", "description": "The price's ref."}}),
+                &["code", "name", "price", "shipping", "elsewhere", "deliver_within", "stock", "options", "variants", "phases", "referrer"]))
         }),
     ]
 }
@@ -116,7 +115,7 @@ fn shown(site: &Site, mut w: Value) -> Value {
 }
 
 async fn search(site: &Site, args: &Args) -> Result<Value, Fault> {
-    check_keys(args, &["id", "query", "category", "country", "min_budget", "limit"])?;
+    check_keys(args, &["id", "query", "country", "min_budget", "limit"])?;
     if args.contains_key("id") {
         let mut v = get(site, &format!("/api/wants/{}", id(args)?)).await?;
         v["want"] = shown(site, v["want"].take());
@@ -124,14 +123,14 @@ async fn search(site: &Site, args: &Args) -> Result<Value, Fault> {
     }
     let all = site.json("/api/wants").await?;
     let q = str_arg(args, "query")?.map(|s| s.trim().to_lowercase()).filter(|s| !s.is_empty());
-    let (category, country, least) = (str_arg(args, "category")?, str_arg(args, "country")?, int_arg(args, "min_budget")?);
+    let (country, least) = (str_arg(args, "country")?, int_arg(args, "min_budget")?);
     let limit = int_arg(args, "limit")?.unwrap_or(20).clamp(1, SHOWN as u64) as usize;
     let fits = |w: &&Value| {
         let s = |k: &str| w[k].as_str().unwrap_or_default();
-        q.as_ref()
-            .is_none_or(|q| q.split_whitespace().all(|t| s("title").to_lowercase().contains(t) || s("note").to_lowercase().contains(t)))
-            && category.is_none_or(|c| s("category") == c)
-            && country.is_none_or(|c| w["digital"] == true || s("country") == c)
+        q.as_ref().is_none_or(|q| {
+            q.split_whitespace()
+                .all(|t| s("title").to_lowercase().contains(t) || s("note").to_lowercase().contains(t))
+        }) && country.is_none_or(|c| w["digital"] == true || s("country") == c)
             && least.is_none_or(|n| w["budget"].is_null() || s("budget").parse::<f64>().is_ok_and(|b| b >= n as f64))
     };
     let hits: Vec<&Value> = all["wants"].as_array().into_iter().flatten().filter(fits).collect();
@@ -141,7 +140,12 @@ async fn search(site: &Site, args: &Args) -> Result<Value, Fault> {
 /// Prices a buyer picked that no listing carries yet.
 pub(crate) async fn to_publish(site: &Site) -> Result<usize, Fault> {
     let v = site.act(Method::GET, "/api/me/bids", None).await?;
-    Ok(v["bids"].as_array().into_iter().flatten().filter(|b| b["state"] == "picked" && b["posted"] == false).count())
+    Ok(v["bids"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|b| b["state"] == "picked" && b["posted"] == false)
+        .count())
 }
 
 pub(crate) async fn call(site: &Site, name: &str, args: &Args) -> Result<Option<Value>, Fault> {
@@ -213,7 +217,8 @@ pub(crate) async fn call(site: &Site, name: &str, args: &Args) -> Result<Option<
         "ask_buyer" => {
             check_keys(args, &["id", "text"])?;
             let text = str_arg(args, "text")?.ok_or_else(|| Fault::Params("text is required".into()))?;
-            site.act(Method::POST, &format!("/api/wants/{}/ask", id(args)?), Some(json!({"text": text}))).await?
+            site.act(Method::POST, &format!("/api/wants/{}/ask", id(args)?), Some(json!({"text": text})))
+                .await?
         }
         "my_prices" => {
             check_keys(args, &[])?;
@@ -234,7 +239,12 @@ pub(crate) async fn call(site: &Site, name: &str, args: &Args) -> Result<Option<
             let (mut goods, lang, check) = selling::parted(args, &[]);
             let r = goods.remove("ref").ok_or_else(|| Fault::Params("ref is required".into()))?;
             let set = goods.remove("template").unwrap_or(Value::Null);
-            selling::made(site, json!({"goods": goods, "bid": r, "lang": lang, "check": check, "template": set}), "offered").await?
+            selling::made(
+                site,
+                json!({"goods": goods, "bid": r, "lang": lang, "check": check, "template": set}),
+                "offered",
+            )
+            .await?
         }
         _ => return Ok(None),
     };

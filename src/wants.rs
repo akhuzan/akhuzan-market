@@ -66,8 +66,6 @@ pub fn routes() -> Router<Arc<App>> {
 #[serde(deny_unknown_fields)]
 pub struct Body {
     pub title: String,
-    /// `home/kitchen`.
-    pub category: String,
     /// CN or a country; empty for what is delivered as files or text.
     #[serde(default)]
     pub country: String,
@@ -131,10 +129,6 @@ impl Body {
         if self.title.is_empty() || self.title.chars().count() > TITLE_MAX {
             return Err(ApiError::form(format!("title is 1 to {TITLE_MAX} characters")));
         }
-        let (main, sub) = self.category.split_once('/').unwrap_or(("", ""));
-        if !consts::category_ok(main, sub) {
-            return Err(ApiError::form("category is category/subcategory, as market_info lists them"));
-        }
         if self.digital {
             self.country = String::new();
         } else if self.country != "CN" && !consts::country_ok(&self.country) {
@@ -154,7 +148,11 @@ impl Body {
         if self.proofs.iter().any(|p| !consts::PROOFS.contains(&p.as_str())) {
             return Err(ApiError::form(format!("proofs are {}", consts::PROOFS.join(", "))));
         }
-        self.proofs = consts::PROOFS.iter().filter(|p| self.proofs.iter().any(|x| x == *p)).map(|p| p.to_string()).collect();
+        self.proofs = consts::PROOFS
+            .iter()
+            .filter(|p| self.proofs.iter().any(|x| x == *p))
+            .map(|p| p.to_string())
+            .collect();
         let mut links = Vec::new();
         for l in &self.links {
             let l = l.trim().to_string();
@@ -181,7 +179,7 @@ impl Body {
     /// What a review decision is about: the words, the links and the pictures. Another budget,
     /// number, country or time keeps it.
     fn key(&self) -> String {
-        let v = json!(["akhuzan.want/1", self.title, self.category, self.note, self.links, self.pictures]);
+        let v = json!(["akhuzan.want/1", self.title, self.note, self.links, self.pictures]);
         hex_encode(&sha256(v.to_string().as_bytes()))
     }
 }
@@ -249,9 +247,8 @@ impl Want {
     /// As anyone reads it: nothing here says whose it is.
     fn json(&self, now: i64, bids: i64, dealt: bool, sizes: &HashMap<String, (i64, i64)>) -> Value {
         let b = &self.body;
-        let (main, sub) = b.category.split_once('/').unwrap_or(("", ""));
         json!({
-            "id": self.id, "title": b.title, "category": main, "sub": sub, "country": b.country, "digital": b.digital,
+            "id": self.id, "title": b.title, "country": b.country, "digital": b.digital,
             "budget": (!b.budget.is_empty()).then_some(&b.budget), "qty": b.qty, "within": b.within, "condition": b.condition, "similar": b.similar,
             "proofs": b.proofs, "note": b.note, "lang": b.lang,
             "links": b.links.iter().map(|l| json!({"url": l, "platform": consts::platform_of(l).map(|p| p.id)})).collect::<Vec<_>>(),
@@ -320,6 +317,16 @@ fn samples(app: &App) -> Vec<Value> {
         .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
         .and_then(|v| v["wants"].as_array().cloned())
         .unwrap_or_default()
+        .into_iter()
+        .enumerate()
+        .map(|(i, mut v)| {
+            // Always lately asked: one a day, back from now.
+            let at = db::now() - (i as i64 + 1) * 86_400;
+            v["at"] = json!(iso(at));
+            v["until"] = json!(iso(at + LIFE));
+            v
+        })
+        .collect()
 }
 
 /// Every want that is up, the newest first.
@@ -366,7 +373,12 @@ async fn one(State(app): State<Arc<App>>, who: Visitor, Path(id): Path<String>) 
             }
             let snap = a.market.snapshot();
             let sz = sizes(c, w.body.pictures.iter())?;
-            let v = w.json(now, counts(c)?.get(&w.id).copied().unwrap_or(0), dealt(c, &buyers_done(snap.as_deref()), &w.account)?, &sz);
+            let v = w.json(
+                now,
+                counts(c)?.get(&w.id).copied().unwrap_or(0),
+                dealt(c, &buyers_done(snap.as_deref()), &w.account)?,
+                &sz,
+            );
             let (mut said, mut conv) = (Value::Null, Value::Null);
             if let Some(me) = me.filter(|_| !own) {
                 conv = json!(conversation(c, &w, &me)?);
@@ -397,17 +409,19 @@ pub(crate) fn head(c: &Connection, item: &str) -> rusqlite::Result<Value> {
         return Ok(Value::Null);
     };
     let Some(w) = load(c, id)? else {
-        return Ok(json!({"id": id, "title": "", "image": null, "state": "withdrawn", "picked": false}));
+        return Ok(json!({"id": id, "title": "", "image": null, "state": "withdrawn", "picked": false, "bid": null}));
     };
-    let picked: bool = c.query_row(
-        "SELECT EXISTS (SELECT 1 FROM want_bids WHERE want = ? AND shop = ? AND number = ?)",
-        params![id, shop, w.picked],
-        |r| r.get(0),
-    )?;
+    let bid: Option<String> = c
+        .query_row(
+            "SELECT number FROM want_bids WHERE want = ? AND shop = ? AND withdrawn_at IS NULL",
+            params![id, shop],
+            |r| r.get(0),
+        )
+        .optional()?;
     Ok(json!({
         "id": id, "title": w.body.title, "image": w.body.pictures.first().map(|s| App::img_url(&format!("{s}-480.webp"))),
-        "country": w.body.country, "budget": (!w.body.budget.is_empty()).then_some(&w.body.budget), "qty": w.body.qty,
-        "state": w.state(db::now()), "picked": picked && w.closed == "found",
+        "country": w.body.country, "budget": (!w.body.budget.is_empty()).then_some(&w.body.budget), "qty": w.body.qty, "lang": w.body.lang,
+        "state": w.state(db::now()), "picked": w.closed == "found" && bid.as_ref() == Some(&w.picked), "bid": bid,
     }))
 }
 
@@ -701,8 +715,11 @@ fn standing(app: &App, c: &Connection, w: &Want, shop: &str) -> ApiResult<Option
 /// The cheapest way to one piece of an item sent to `country`: `(price with freight, freight)`.
 fn price_at(it: &Value, country: &str) -> Option<(u128, u128)> {
     let fits = |l: &Value| {
-        l.as_array()
-            .is_none_or(|l| l.iter().filter_map(Value::as_str).any(|p| p == country || p == "*" || p.split('-').next() == Some(country)))
+        l.as_array().is_none_or(|l| {
+            l.iter()
+                .filter_map(Value::as_str)
+                .any(|p| p == country || p == "*" || p.split('-').next() == Some(country))
+        })
     };
     let one = |v: &Value| {
         let p = units(v["price"].as_str()?)?;
@@ -755,7 +772,9 @@ fn open(c: &Connection, w: &Want, me: &str, now: i64) -> rusqlite::Result<i64> {
          ON CONFLICT(item, buyer) DO UPDATE SET last_at = excluded.last_at",
         params![item, w.account, me, now],
     )?;
-    c.query_row("SELECT id FROM conversations WHERE item = ? AND buyer = ?", params![item, w.account], |r| r.get(0))
+    c.query_row("SELECT id FROM conversations WHERE item = ? AND buyer = ?", params![item, w.account], |r| {
+        r.get(0)
+    })
 }
 
 /// Put a price to a want, or a new one over the last: a card in the shop's conversation with the
@@ -803,7 +822,13 @@ async fn bid(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): Path<Str
         .ok_or_else(|| ApiError::form("this item is not sent to that country"))?;
         body["item"] = v["id"].clone();
         body["itemTitle"] = v["title"].clone();
-        body["pictures"] = json!(v["images"].as_array().into_iter().flatten().take(1).map(|i| i["sha256"].clone()).collect::<Vec<_>>());
+        body["pictures"] = json!(v["images"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .take(1)
+            .map(|i| i["sha256"].clone())
+            .collect::<Vec<_>>());
         body["price"] = json!(usdc(p));
         body["goods"] = json!(usdc(p.saturating_sub(f)));
         body["freight"] = json!(usdc(f));
@@ -1012,7 +1037,7 @@ pub fn all(c: &Connection) -> rusqlite::Result<Vec<Want>> {
 pub fn entry(w: &Want) -> Value {
     json!({
         "key": w.key, "kind": "want", "status": w.review, "codes": w.codes.split(',').filter(|x| !x.is_empty()).collect::<Vec<_>>(), "note": w.review_note,
-        "item": format!("want:{}", w.id), "title": w.body.title, "description": w.body.note, "category": w.body.category, "country": w.body.country,
+        "item": format!("want:{}", w.id), "title": w.body.title, "description": w.body.note, "country": w.body.country,
         "digital": w.body.digital, "budget": w.body.budget, "qty": w.body.qty, "condition": w.body.condition, "similar": w.body.similar, "links": w.body.links,
         "images": w.body.pictures.iter().map(|s| json!({"sha256": s, "name": format!("{s}.jpg"), "present": true})).collect::<Vec<_>>(),
         "postedAt": iso(w.created_at),
@@ -1067,7 +1092,10 @@ pub fn pictures(c: &Connection) -> anyhow::Result<HashSet<String>> {
     for r in c.prepare("SELECT body FROM wants")?.query_map([], |r| r.get::<_, String>(0))? {
         out.extend(serde_json::from_str::<Body>(&r?)?.pictures);
     }
-    for r in c.prepare("SELECT images FROM want_bids WHERE images <> ''")?.query_map([], |r| r.get::<_, String>(0))? {
+    for r in c
+        .prepare("SELECT images FROM want_bids WHERE images <> ''")?
+        .query_map([], |r| r.get::<_, String>(0))?
+    {
         out.extend(r?.split(' ').map(str::to_string));
     }
     Ok(out)
@@ -1075,7 +1103,10 @@ pub fn pictures(c: &Connection) -> anyhow::Result<HashSet<String>> {
 
 /// An account's wants and prices go with it.
 pub fn forget(c: &Connection, account: &str) -> rusqlite::Result<()> {
-    c.execute("DELETE FROM want_bids WHERE shop = ?1 OR want IN (SELECT id FROM wants WHERE account = ?1)", [account])?;
+    c.execute(
+        "DELETE FROM want_bids WHERE shop = ?1 OR want IN (SELECT id FROM wants WHERE account = ?1)",
+        [account],
+    )?;
     c.execute("DELETE FROM wants WHERE account = ?", [account])?;
     c.execute("DELETE FROM want_reviews WHERE key NOT IN (SELECT key FROM wants)", [])?;
     Ok(())
@@ -1091,25 +1122,37 @@ mod tests {
 
     #[test]
     fn a_want_is_read_in_one_form() {
-        let b = said(json!({"title": " 机械键盘\n87 键 ", "category": "electronics/computers", "country": "SG", "budget": "45.00", "links": ["https://item.jd.com/1.html", "https://item.jd.com/1.html"]})).unwrap();
+        let b = said(
+            json!({"title": " 机械键盘\n87 键 ", "country": "SG", "budget": "45.00", "links": ["https://item.jd.com/1.html", "https://item.jd.com/1.html"]}),
+        )
+        .unwrap();
         assert_eq!((b.title.as_str(), b.budget.as_str(), b.links.len(), b.qty), ("机械键盘 87 键", "45", 1, 1));
         let k = b.key();
-        assert_eq!(Body { budget: "50".into(), country: "JP".into(), qty: 3, ..b.clone() }.key(), k, "the review stands");
+        assert_eq!(
+            Body {
+                budget: "50".into(),
+                country: "JP".into(),
+                qty: 3,
+                ..b.clone()
+            }
+            .key(),
+            k,
+            "the review stands"
+        );
         assert_ne!(Body { note: "x".into(), ..b.clone() }.key(), k);
         for bad in [
-            json!({"title": "", "category": "electronics/computers", "country": "SG"}),
-            json!({"title": "a", "category": "x/y", "country": "SG"}),
-            json!({"title": "a", "category": "electronics/computers", "country": "CN-ZJ"}),
-            json!({"title": "a", "category": "electronics/computers"}),
-            json!({"title": "a", "category": "electronics/computers", "country": "SG", "budget": "0"}),
-            json!({"title": "a", "category": "electronics/computers", "country": "SG", "qty": 0}),
-            json!({"title": "a", "category": "electronics/computers", "country": "SG", "condition": "old"}),
-            json!({"title": "a", "category": "electronics/computers", "country": "SG", "links": ["ftp://x"]}),
-            json!({"title": "a", "category": "electronics/computers", "country": "SG", "pictures": ["zz"]}),
+            json!({"title": "", "country": "SG"}),
+            json!({"title": "a", "country": "CN-ZJ"}),
+            json!({"title": "a"}),
+            json!({"title": "a", "country": "SG", "budget": "0"}),
+            json!({"title": "a", "country": "SG", "qty": 0}),
+            json!({"title": "a", "country": "SG", "condition": "old"}),
+            json!({"title": "a", "country": "SG", "links": ["ftp://x"]}),
+            json!({"title": "a", "country": "SG", "pictures": ["zz"]}),
         ] {
             assert!(said(bad.clone()).is_err(), "{bad}");
         }
-        assert_eq!(said(json!({"title": "a", "category": "services/design", "digital": true, "country": "SG"})).unwrap().country, "");
+        assert_eq!(said(json!({"title": "a", "digital": true, "country": "SG"})).unwrap().country, "");
     }
 
     #[test]

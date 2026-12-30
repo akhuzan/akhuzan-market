@@ -264,10 +264,28 @@ fn show(cfg: &Config, args: &[String]) -> Result<()> {
     if e["kind"] == "want" {
         println!("want       {}", s("item"));
         println!("title      {}", visible(&s("title")));
-        println!("category   {}", s("category"));
-        println!("goes to    {}", if e["digital"] == true { "(delivered as files or text)".into() } else { s("country") });
-        println!("budget     {}", if s("budget").is_empty() { "(asks the shops)".into() } else { format!("{} USDC", s("budget")) });
-        println!("wants      {} × {}, {}", e["qty"], s("condition"), if e["similar"] == true { "or alike" } else { "this one" });
+        println!(
+            "goes to    {}",
+            if e["digital"] == true {
+                "(delivered as files or text)".into()
+            } else {
+                s("country")
+            }
+        );
+        println!(
+            "budget     {}",
+            if s("budget").is_empty() {
+                "(asks the shops)".into()
+            } else {
+                format!("{} USDC", s("budget"))
+            }
+        );
+        println!(
+            "wants      {} × {}, {}",
+            e["qty"],
+            s("condition"),
+            if e["similar"] == true { "or alike" } else { "this one" }
+        );
         for l in e["links"].as_array().into_iter().flatten().filter_map(Value::as_str) {
             println!("link       {l}");
         }
@@ -370,7 +388,10 @@ fn export(cfg: &Config) -> Result<()> {
     let wants: Vec<String> = {
         let mut seen = std::collections::HashSet::new();
         let l = crate::wants::all(&d.c)?;
-        l.into_iter().filter(|w| w.review == "pending" && seen.insert(w.key.clone())).map(|w| w.key).collect()
+        l.into_iter()
+            .filter(|w| w.review == "pending" && seen.insert(w.key.clone()))
+            .map(|w| w.key)
+            .collect()
     };
     keys.extend(wants.iter().map(String::as_str));
     let out = std::io::stdout();

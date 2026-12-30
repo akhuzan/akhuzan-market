@@ -132,7 +132,13 @@ fn interfaces() -> BTreeSet<String> {
 
 #[test]
 fn every_interface_is_in_an_ai_s_hands_or_says_why_not() {
-    let tools = [include_str!("mcp.rs"), include_str!("selling.rs"), include_str!("buying.rs"), include_str!("board.rs")].concat();
+    let tools = [
+        include_str!("mcp.rs"),
+        include_str!("selling.rs"),
+        include_str!("buying.rs"),
+        include_str!("board.rs"),
+    ]
+    .concat();
     let under = |p: &str, head: &str| p == head || p.strip_prefix(head).is_some_and(|r| r.starts_with('/'));
     let all = interfaces();
     let left: Vec<_> = all

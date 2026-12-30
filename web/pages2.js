@@ -695,7 +695,7 @@
           el('div', { class: 'og' }, ['pending', 'opened', 'delivered', 'disputed'].map(k => el('span', {}, el('b', {}, counts[k] || 0), el('small', {}, S.st[k]))))),
         A.ai.entry(acct),
         el('div', { class: 'box mine3' },
-          secRow('fav', S.favT, String(here('fav'))), secRow('seen', S.seenT, String(here('seen'))), secRow('follow', S.followT, String(here('follow'))),
+          linkRow(A.wants.T.mineT, 'my-wants.html'), secRow('fav', S.favT, String(here('fav'))), secRow('seen', S.seenT, String(here('seen'))), secRow('follow', S.followT, String(here('follow'))),
           linkRow(S.msgs, 'messages.html'), linkRow(S.sup.t, 'support.html')),
         el('div', { class: 'box setlist' }, SETS.map(([k, t]) => secRow(k, t)), linkRow(S.sup.t, 'support.html'), acct ? el('button', { type: 'button', class: 'row out', onclick: async () => { await A.logout(); acct = null; draw(); } }, el('span', { class: 'k' }, S.logout)) : null));
     }
@@ -916,7 +916,7 @@
           el('nav', { class: 'acctnav', 'aria-label': S.acctMenu },
             el('h3', {}, S.acctMenu),
             item('overview', S.secOverview), el('a', { href: 'orders.html' }, el('span', {}, S.mOrders), icon('right', 13)),
-            item('fav', S.favT, n('fav')), item('seen', S.seenT, n('seen')), item('follow', S.followT, n('follow')), el('a', { href: 'connect-ai.html' }, el('span', {}, A.ai.T.t), icon('right', 13)),
+            el('a', { href: 'my-wants.html' }, el('span', {}, A.wants.T.mineT), icon('right', 13)), item('fav', S.favT, n('fav')), item('seen', S.seenT, n('seen')), item('follow', S.followT, n('follow')), el('a', { href: 'connect-ai.html' }, el('span', {}, A.ai.T.t), icon('right', 13)),
             el('h3', {}, S.mSettings),
             SETS.map(([k, t]) => item(k, t))),
           el('div', { class: 'acctmain' }, el('h2', {}, titles[sec]), body)));
@@ -946,13 +946,13 @@
     const listEl = el('div', { class: 'clist' }), paneEl = el('div', { class: 'cpane' });
     const wrap = el('div', { class: 'msgs' }, listEl, paneEl);
     /* 对方没有在本站填资料时，退到目录附带的店铺资料(样张)；再没有就用地址 */
-    const peerProf = (p, sup) => { if (sup && mineAs === 'buyer') return { address: p.address, nickname: S.sup.desk, avatar: null }; const q = mineAs === 'buyer' ? A.PROF[p.address] || {} : {}; return { address: p.address, nickname: p.nickname || L(q, 'nickname') || short(p.address), avatar: p.avatar ? ROOT + p.avatar.replace(/^\//, '') : null }; };
+    const peerProf = (p, sup) => { if (sup && mineAs === 'buyer') return { address: p.address, nickname: S.sup.desk, avatar: null }; const q = mineAs === 'buyer' ? A.PROF[p.address] || {} : {}; if (!p.address) return { address: '0x0', nickname: A.wants.T.c.buyer, avatar: null }; return { address: p.address, nickname: p.nickname || L(q, 'nickname') || short(p.address), avatar: p.avatar ? ROOT + p.avatar.replace(/^\//, '') : null }; };
     const idOfHash = () => { const m = /c=(\d+)/.exec(location.hash); return m ? +m[1] : null; };
     function drawList() {
       const aiRow = aiOn ? el('a', { class: 'crow2' + (cur === 'ai' ? ' on' : ''), href: '#ai', id: 'row-ai' }, el('span', { class: 'hpic' }, icon('bot', 22)), el('div', { class: 'meta' }, el('b', {}, S.hp.ai), el('span', { dir: 'auto' }, A.help.last() || S.hp.aiS)), el('div', { class: 'side' })) : null;
       if (!acct) return listEl.replaceChildren(aiRow, el('div', { class: 'empty-s' }, el('p', {}, S.needLogin), el('button', { type: 'button', class: 'btn sm', onclick: () => A.openLogin(() => location.reload()) }, S.login)));
       listEl.replaceChildren(...[aiRow].filter(Boolean), ...(convs.length ? convs.map(c => { const p = peerProf(c.peer, c.support); return el('a', { class: 'crow2' + (c.id === cur ? ' on' : ''), href: '#c=' + c.id },
-        avatarOf(p, 'lg'), el('div', { class: 'meta' }, el('b', {}, p.nickname), el('span', { dir: 'auto' }, c.quoted ? (c.state ? statusLine(c.state) : U.quoted) : c.lastText ? A.tr.plain(c.lastText) : c.itemTitle || (c.support ? S.sup.ask : c.declined ? U.declinedTag : c.agent ? G.reqT : ''))),
+        avatarOf(p, 'lg'), el('div', { class: 'meta' }, el('b', {}, p.nickname), el('span', { dir: 'auto' }, c.quoted ? (c.state ? statusLine(c.state) : U.quoted) : c.lastText ? A.tr.plain(c.lastText) : c.want ? `${A.wants.T.c.head}${S.sep}${c.want.title}` : c.itemTitle || (c.support ? S.sup.ask : c.declined ? U.declinedTag : c.agent ? G.reqT : ''))),
         el('div', { class: 'side' }, el('small', {}, c.lastAt ? fmtTime(c.lastAt).slice(5) : ''), c.unread ? el('i', { class: 'unread', 'data-own': '' }, c.unread > 99 ? '99+' : c.unread) : null)); })
         : [el('div', { class: 'empty-s' }, mineAs === 'seller' ? S.noConvSeller : S.noConvBuyer)]));
     }
@@ -970,9 +970,9 @@
     const refsOf = () => thread.messages.filter(m => m.request && m.request.ref);
     /* 一次请求的称呼：头一件的规格，没写规格的用平台名 */
     const titleOf = ref => { const m = refsOf().find(x => x.request.ref === ref); if (!m) return ''; const l = A.bu.reqLinks(m.request); return A.bu.itemTitle(l[0]) + (l.length > 1 ? U.andMore(l.length) : ''); };
-    const bubble = m => el('div', { class: 'msg' + (m.from === acct.address ? ' mine' : ''), 'data-at': Date.parse(m.at) }, m.request ? (m.request.kind === 'offer' ? offerCard : reqCard)(m.request) : m.declined ? declineCard(m.declined) : A.tr.body(m.text, m.from === acct.address, tr), m.from !== acct.address && m.request ? tr.below([...A.bu.reqLinks(m.request).map(l => l.spec), m.request.spec, m.request.note].filter(Boolean).join('\n')) : m.from !== acct.address && m.declined ? tr.below(m.declined.note) : null, el('small', {}, fmtTime(m.at).slice(5)));
+    const bubble = m => el('div', { class: 'msg' + (m.from === acct.address ? ' mine' : ''), 'data-at': Date.parse(m.at) }, m.request ? (m.request.want ? A.wants.bidCard : m.request.kind === 'offer' ? offerCard : reqCard)(m.request) : m.declined ? declineCard(m.declined) : A.tr.body(m.text, m.from === acct.address, tr), m.from !== acct.address && m.request ? tr.below([...A.bu.reqLinks(m.request).map(l => l.spec), m.request.spec, m.request.note].filter(Boolean).join('\n')) : m.from !== acct.address && m.declined ? tr.below(m.declined.note) : null, el('small', {}, fmtTime(m.at).slice(5)));
     /* 对方用哪种语言：买家请求里写的、对方写过的最后一段话；代购与店铺默认中文 */
-    const hintLang = () => { const r = [...((thread && thread.messages) || [])].reverse().find(m => m.request && m.request.lang); return mineAs === 'seller' ? (r && r.request.lang) || 'en' : 'zh'; };
+    const hintLang = () => { const r = [...((thread && thread.messages) || [])].reverse().find(m => m.request && m.request.lang); return mineAs === 'seller' ? (r && r.request.lang) || (thread && thread.want && thread.want.lang) || 'en' : 'zh'; };
     const peerLang = async () => { const said = [...thread.messages].reverse().filter(m => m.from !== acct.address && m.text && A.tr.parse(m.text).text.length > 7)[0]; return said ? A.tr.langOf(A.tr.parse(said.text).text, hintLang()) : hintLang(); };
     /* 报价也是会话里的一条，按上链时间排进去；请求卡的脚上写着这次请求到了哪一步，代购这边是「不接」「报价」两枚键 */
     let quotes = [];
@@ -987,6 +987,8 @@
       const off = new Set(thread.messages.filter(m => m.declined).map(m => m.declined.ref));
       for (const m of refsOf()) {
         const r = m.request, card = $(`.reqcard[data-ref="${r.ref}"]`, log), foot = card && $('.rfoot', card); if (!foot) continue;
+        /* 求购的报价：先只在会话里，买家选中后由那一家发布；链上的那一条排在它下面 */
+        if (r.want) { foot.replaceChildren(...A.wants.bidFoot(r, thread, quotes.some(q => q.quote === r.ref), { publish: x => openBid(thread, x) }).filter(Boolean)); continue; }
         if (r.kind === 'offer') { const live = quotes.some(q => q.quote === r.ref);
           foot.replaceChildren(...[el('span', { class: live ? 'ok' : '' }, live ? S.of.live : mineAs === 'buyer' ? S.of.waitB : S.of.waitS), mineAs === 'seller' && !live ? el('button', { type: 'button', class: 'btn sm', 'data-remake': r.ref, onclick: () => openOffer(thread, r) }, S.of.again) : null].filter(Boolean)); continue; }
         const n = quotes.filter(q => q.quote === r.ref && q.ship?.stage !== 'freight').length, state = n ? U.quotedN(n) : off.has(r.ref) ? U.declinedTag : mineAs === 'buyer' ? G.noQuote : U.toQuote;
@@ -1022,7 +1024,7 @@
         sh && sh.freight ? Q(G.freightK, `${num(sh.freight)} ${EN ? 'CNY' : '元'}`) : null,
         fr && q.parcelOrders ? Q(U.packK, U.count(q.parcelOrders)) : null,
         sh && sh.weight ? Q(G.weightK, G.kg(sh.weight)) : null,
-        ag ? Q(U.agreedK, ag.expired ? U.agreedOff : [`${num(ag.price)} USDC${S.sep}`, el('em', { class: over > 0 ? 'bad' : 'good' }, over > 0 ? U.agreedOver(num(A.bu.usdc(over))) : U.agreedOk)]) : null,
+        ag ? Q(sh ? U.agreedK : A.wants.T.c.agreed, ag.expired ? U.agreedOff : [`${num(ag.price)} USDC${S.sep}`, el('em', { class: over > 0 ? 'bad' : 'good' }, over > 0 ? U.agreedOver(num(A.bu.usdc(over))) : U.agreedOk)]) : null,
         sh && sh.stage === 'goods' ? [Q(U.release, U.releaseV), Q(U.rateK, A.bu.rateLine(sh.rate)), Q(U.untilK, sh.rate.until), Q(U.storeK, U.storeV(sh.storage))] : null,
         sh && sh.stage !== 'goods' ? Q(G.dutyK, sh.dutyPaid ? G.dutyPaid : G.dutyBuyer) : null,
         el('div', { class: 'q' }, el('span', {}, S.deliver), el('span', {}, dur(q.deliveryWindow))),
@@ -1036,6 +1038,35 @@
         pay ? el('div', { class: 'acts' }, pay) : null, pay && !q.digital ? el('p', { class: 'digpay' }, icon('pin', 15), el('span', {}, S.addrNote)) : null, pay ? A.bu.ethNote() : null, pay ? el('p', { class: 'hint' }, el('button', { type: 'button', class: 'linkbtn', 'data-claim': '', onclick: async () => { let l = []; try { l = await A.gd.ladderOf(q); } catch (e) { } sheetOf(S.fd.k, A.gd.claimFacts(q.amount, l)); } }, S.fd.k)) : null);
     }
     let quoteWatch = null, depTimer = null;
+    /* 只给一位买家的商品包：下载，或一点即发给卖家自己的 AI（手机上只能这样发布）。交出去以后盯着链上 */
+    function handOver(sh, title, th, r, chain, done) {
+      const packs = GD_().packsOf(r.packages), rec = zip => ({ item: r.item, account: acct.address, at: Date.now(), zip, conv: th.id, product: r.watch });
+      const watch = async (zip, byAi) => { store.set('lastzip', zip); const x = rec(zip); pubAdd(x); sh.swap(title, el('div', { class: 'form' }, byAi ? null : el('p', { class: 'hint' }, S.of.next), pubWatch(x))); await done(); };
+      const p = { zip: r.packages.map(x => x.name).join(' '), links: r.packages.map(x => x.url), guild: EN ? A.CAT.guild.nameEn : A.CAT.guild.name, chains: [{ id: chain, name: netName(chain) }], old: false };
+      sh.swap(title, el('div', { class: 'form', id: 'handover' }, el('p', { class: 'hint' }, p.zip), el('div', { class: 'handkeys' },
+        el('button', { type: 'button', class: 'btn' + (A.isMobile ? '' : ' primary'), id: 'ho-zip', onclick: async e => { e.currentTarget.disabled = true; try { const [pack] = await packs, a = el('a', { href: URL.createObjectURL(pack.blob), download: pack.name }); document.body.append(a); a.click(); a.remove(); await watch(pack.name); } catch (x) { toast(S.netErr); } } }, S.of.make),
+        Object.assign(A.aiKey(async () => { if (await A.sendAI('publish', p)) await watch(p.zip, true); }, A.isMobile ? 'lead' : ''), { id: 'ho-ai' }))));
+    }
+    const GD_ = () => A.gd;
+    /* 买家选中的求购报价：价格、运费、时间与寄往哪里都照那张卡，只补发货地、网络与描述，生成只给这位买家的商品包 */
+    async function openBid(th, r) {
+      const W_ = A.wants.T, P = W_.p, GD = A.gd, tpl = GD.templates().find(x => x.default) || {}, dig = !!r.digital, from = A.placePicker('bp-from'); from.value = tpl.shipFrom || '';
+      const nets = A.CAT.chains.map(c => c.id), net = el('select', { class: 'sel', id: 'bp-net' }, nets.map(id => el('option', { value: id }, netName(id)))); net.value = [((tpl.chains || [])[0]), 8453, nets[0]].find(x => nets.includes(x));
+      const cat = A.wants.catSel('bp-cat');
+      const desc = el('textarea', { class: 'ta sm', id: 'bp-desc', maxlength: 2000 }); desc.value = r.note || '';
+      const err = errBox(), say = m => { err.textContent = m; err.classList.add('on'); }, line = (k, v) => el('div', { class: 'row' }, el('span', { class: 'k' }, k), el('span', { class: 'v' }, v));
+      const go = el('button', { type: 'button', class: 'btn primary', id: 'bp-go', onclick: async () => {
+        if (!cat.value) return say(P.eCat); go.disabled = true; err.classList.remove('on');
+        try {
+          const goods = { category: cat.value, description: desc.value.trim(), chains: [+net.value] }; if (!dig && from.value) goods.ship_from = from.value;
+          const x = await A.api('POST', '/me/package', { lang: A.DL, bid: r.ref, goods });
+          if (x.problems) { go.disabled = false; return say(x.problems.map(p => p.say).join(' ')); }
+          handOver(sh, P.t, th, x, +net.value, poll);
+        } catch (e) { go.disabled = false; say(e.code === 'E_RATE' ? S.rate : S.netErr); }
+      } }, W_.next);
+      const sh = sheetOf(P.t, el('div', { class: 'form gtform' }, el('b', { class: 'shsub', dir: 'auto' }, r.wantTitle), el('div', { class: 'box' }, line(W_.c.total, `${num(r.price)} USDC`), line(W_.c.arrive, W_.arrive(r.days)), dig ? null : line(W_.f.place, GD.placeWord(r.country))),
+        el('div', { class: 'f' }, el('label', { for: 'bp-cat' }, P.cat), cat), el('div', { class: 'grid2' }, dig ? null : el('div', { class: 'f' }, el('label', { for: 'bp-from' }, P.from), from.el), el('div', { class: 'f' }, el('label', { for: 'bp-net' }, P.net), net)), el('div', { class: 'f' }, el('label', { for: 'bp-desc' }, P.desc), desc), el('p', { class: 'hint' }, P.hint), err), go);
+    }
     /* 单独报价：选规格、件数、总价与收货地，发到会话里，再生成一份只给这位买家的商品包 */
     async function openOffer(th, was) {
       const O = S.of, GD = A.gd; let w; try { w = await A.api('GET', '/me/items/' + encodeURIComponent(th.item)); } catch (e) { return toast(e.code === 'E_NOT_FOUND' ? S.gsl.gone : S.netErr); }
@@ -1064,12 +1095,9 @@
         try {
           const r = await A.api('POST', '/me/package', { lang: A.DL, offer: { conversation: th.id, values, qty: +q, price, place: dig ? '' : place, deliver_within: dd + unit, note: note.value.trim(), chain: +net.value, again: was ? was.ref : null } });
           if (r.problems) { go.disabled = false; return say(r.problems.map(p => p.say).join(' ')); }
-          const [pack] = await GD.packsOf(r.packages);
-          const a = el('a', { href: URL.createObjectURL(pack.blob), download: pack.name }); document.body.append(a); a.click(); a.remove(); store.set('lastzip', pack.name);
-          const rec = { item: r.item, account: acct.address, at: Date.now(), zip: pack.name, conv: th.id, product: r.watch };
-          pubAdd(rec); sh.swap(O.t, el('div', { class: 'form' }, el('p', { class: 'hint' }, O.next), pubWatch(rec))); await poll();
+          await poll(); handOver(sh, O.t, th, r, +net.value, poll);
         } catch (e) { go.disabled = false; say(e.code === 'E_RATE' ? S.rate : S.netErr); }
-      } }, O.make);
+      } }, A.wants.T.next);
       const sh = sheetOf(O.t, el('div', { class: 'form gtform' }, el('b', { class: 'shsub' }, w.title),
         sels.length ? el('div', { class: 'grid2' }, sels.map((s, i) => fd(w.options[i].name, s))) : null,
         el('div', { class: 'grid2' }, fd(O.qty, qty), dig ? null : el('div', { class: 'f' }, el('label', { for: 'of-place' }, O.to), pick), fd(O.total, total, 'USDC'), fd(O.days, days, GD.unitWord(unit)), nets.length > 1 ? fd(O.net, net) : null),
@@ -1081,6 +1109,7 @@
       if (cur == null || cur === 'ai' || document.hidden) return;
       try {
         const d = await A.api('GET', `/conversations/${cur}?after=${lastId}`);
+        if (JSON.stringify(d.want) !== JSON.stringify(thread.want)) { thread.want = d.want; thread.peer = d.peer; const h = $('.citem', paneEl); if (h && d.want) h.replaceWith(A.wants.headLine(d.want)); paintDeal($('.log', paneEl)); }
         if (d.messages.length) { const log = $('.log', paneEl); const stick = log.scrollHeight - log.scrollTop - log.clientHeight < 80; for (const m of d.messages) { thread.messages.push(m); log.append(bubble(m)); lastId = Math.max(lastId, m.id); } if (thread.agent || refsOf().length) paintDeal(log); if (stick) log.scrollTop = log.scrollHeight; loadList(); }
       } catch (e) { }
     }
@@ -1099,7 +1128,7 @@
         const text = ta.value.trim(); if (!text) return;
         sendBtn.disabled = true;
         try { await A.api('POST', `/conversations/${id}/messages`, { text: attach ? await attach.finish(text) : text }); ta.value = ''; ta.style.height = ''; if (attach) attach.clear(); await poll(); log.scrollTop = log.scrollHeight; }
-        catch (e) { toast(e.long ? A.tr.T.long : e.code === 'E_RATE' ? S.rate : e.code === 'E_FORM' ? S.msgTooLong : e.code ? S.netErr : A.tr.T.fail); }
+        catch (e) { toast(e.long ? A.tr.T.long : e.code === 'E_WAIT' ? A.wants.T.wait : e.code === 'E_RATE' ? S.rate : e.code === 'E_FORM' ? S.msgTooLong : e.code ? S.netErr : A.tr.T.fail); }
         sendBtn.disabled = false; ta.focus();
       };
       const sendBtn = el('button', { type: 'button', class: 'btn primary', onclick: send }, S.send);
@@ -1141,13 +1170,13 @@
       };
       paneEl.replaceChildren(...[
         el('header', { class: 'chead' }, el('a', { class: 'back iconbtn', href: '#', 'aria-label': S.msgs, html: ICON.left }), avatarOf(p), el('b', {}, p.nickname),
-          thread.support ? null : el('button', { type: 'button', class: 'iconbtn', id: 'exportconv', 'aria-label': S.tr.exportT, title: S.tr.exportT, html: ICON.save, onclick: exportConv }),
-          thread.support ? null : el('button', { type: 'button', class: 'iconbtn', 'aria-label': S.report, title: S.report, html: ICON.flag, onclick: () => { const m = lastPeer(); if (m) A.openReport('message', `${id}:${m.id}`); else A.openReport('shop', thread.peer.address); } })),
-        it || (cv && cv.itemTitle) ? el(it ? 'a' : 'div', { class: 'citem', href: it ? 'item.html?id=' + it.id : null }, (it && it.images[0]) ? el('img', { src: A.img(it.images[0], 480), alt: '' }) : (cv && cv.itemImage ? el('img', { src: ROOT + cv.itemImage.replace(/^\//, ''), alt: '' }) : null),
+          thread.support || !thread.peer.address ? null : el('button', { type: 'button', class: 'iconbtn', id: 'exportconv', 'aria-label': S.tr.exportT, title: S.tr.exportT, html: ICON.save, onclick: exportConv }),
+          thread.support ? null : el('button', { type: 'button', class: 'iconbtn', 'aria-label': S.report, title: S.report, html: ICON.flag, onclick: () => { const m = lastPeer(); if (m) A.openReport('message', `${id}:${m.id}`); else if (thread.want) A.openReport('want', thread.want.id); else A.openReport('shop', thread.peer.address); } })),
+        thread.want ? A.wants.headLine(thread.want) : it || (cv && cv.itemTitle) ? el(it ? 'a' : 'div', { class: 'citem', href: it ? 'item.html?id=' + it.id : null }, (it && it.images[0]) ? el('img', { src: A.img(it.images[0], 480), alt: '' }) : (cv && cv.itemImage ? el('img', { src: ROOT + cv.itemImage.replace(/^\//, ''), alt: '' }) : null),
           el('span', {}, it ? L(it, 'title') : cv.itemTitle), it ? (p_ => el('span', { class: 'price' }, el('b', {}, num(p_.from)), el('small', {}, p_.to !== p_.from ? S.priceFrom : 'USDC')))(A.priceSpan(it)) : null) : null,
         log,
         el('p', { class: 'hint cnote' }, thread.support ? S.sup.note : S.msgNote), attach ? attach.el : null,
-        el('div', { class: 'composer' }, ta, mineAs === 'seller' && !thread.agent && !thread.support ? el('button', { type: 'button', class: 'btn', id: 'offer', onclick: () => openOffer(thread) }, S.of.btn) : null, sendBtn)].filter(Boolean));
+        el('div', { class: 'composer' }, ta, mineAs === 'seller' && !thread.agent && !thread.support && !thread.want ? el('button', { type: 'button', class: 'btn', id: 'offer', onclick: () => openOffer(thread) }, S.of.btn) : null, sendBtn)].filter(Boolean));
       log.scrollTop = log.scrollHeight;
       /* 正看着最新一条时，译文多出几行、或下面的预览撑开，都跟着留在最底下 */
       let atEnd = true; log.addEventListener('scroll', () => { atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 40; }, { passive: true });
@@ -1271,7 +1300,7 @@
       const allOn = stages === 1 || Array.from({ length: stages }, (_, k) => (posts || []).some(x => x.chain === c && (x.detail.series ? x.detail.series.stage : 1) === k + 1 && x.review.result === 'pass' && x.onSale)).every(Boolean);
       const list = invalid || res === 'reject' ? line('wait', W.list)
         : !p.onSale ? line('bad', S.offSale)
-        : res === 'quote' && p.unlinked ? line('bad', A.pv.T.unlinked, el('a', { class: 'linkbtn', href: 'seller.html?k=' + p.seller }, A.pv.T.link))
+        : res === 'quote' && p.unlinked ? line('bad', A.pv.T.unlinked, el('a', { class: 'linkbtn', href: 'seller-items.html?k=' + p.seller }, A.pv.T.link))
         : res === 'quote' && p.hidden && bad.length ? null
         : res === 'quote' ? line('ok', S.ag.quoteReady, rec.conv ? el('a', { class: 'linkbtn', href: 'seller-messages.html#c=' + rec.conv }, S.ag.backConv) : null)
         : isOn && listed.has(key(p)) ? line('ok', W.listed, el('a', { class: 'linkbtn', href: 'item.html?id=' + p.item }, W.view))
@@ -1389,7 +1418,7 @@
       had.length ? el('button', { type: 'button', class: 'linkbtn', id: 'st-clear', onclick: () => send(had.map(r => [r, null])) }, K.clear) : null), go);
   }
   async function pageSeller() {
-    const box = $('#seller'), view = PAGE === 'sorders' ? 'orders' : 'items', title = view === 'orders' ? S.sOrdersT : S.zItems;
+    const box = $('#seller'), view = PAGE === 'sorders' ? 'orders' : 'items', title = view === 'orders' ? S.sOrdersT : S.gsl.mine;
     try { await A.loadCatalog(); } catch (e) { return fail(box); }
     const acct = await A.me();
     if (!acct) return sellerLogin(box, title);
@@ -1462,7 +1491,7 @@
         const state = res === 'invalid' || res === 'reject' ? { cls: 'warm', t: S.rv[res], why: reason(newest.review) } : it && it.soldOut ? { cls: 'warm', t: K.out, why: K.taken } : !live.length ? { cls: '', t: Date.parse(newest.expiry) < now ? G.expired : S.offSale } : res === 'pending' ? { cls: '', t: S.rv.pending } : out ? { cls: 'warm', t: K.out } : { cls: 'ok', t: S.onSale };
         return { id, it, ls, newest, end, state, soon: end && end - now < 7 * DAY, dead: !live.length && Date.parse(newest.expiry) < now, chains: [...new Set((live.length ? live : [newest]).map(l => l.chain))] };
       }).sort((a, b) => b.newest.postedAt.localeCompare(a.newest.postedAt));
-      return el('section', { class: 'sec', id: 'stock' }, el('h2', {}, G.mine), rows.length ? el('div', { class: 'goodsl' }, rows.map(r => {
+      return el('section', { class: 'sec first', id: 'stock' }, rows.length ? el('div', { class: 'goodsl' }, rows.map(r => {
         const left = r.it ? A.stockLeft(r.it) : null, img = r.it && r.it.images[0] ? r.it.images[0].sha256 : r.newest.image, own = /^[0-9a-f]{16}-/.test(r.id) && r.newest.review.result !== 'invalid';
         return el('article', { class: 'goodsr', 'data-goods': r.id },
           el('span', { class: 'gimg' }, img ? el('img', { src: imgSha(img, 480), alt: '', loading: 'lazy' }) : icon('box', 22)),
@@ -1480,6 +1509,7 @@
       }
       const now = orders ? Date.parse(orders.now) : Date.now();
       box.replaceChildren(
+        view === 'items' ? el('a', { class: 'acctup wback', href: 'seller-shop.html' }, icon('left', 16), S.acctMenu) : '',
         el('div', { class: 'pagehead flat' }, el('h1', {}, title), view === 'items' ? el('a', { class: 'btn primary sm', href: 'sell.html' }, icon('plus', 15), S.sellItem) : null), view === 'orders' ? A.bu.tabs('orders') : null,
         el('div', {},
           el('div', { class: 'addrbar' },
@@ -1699,6 +1729,7 @@
             el('div', { class: 'acts' }, el('button', { type: 'button', class: 'btn sm', onclick: async () => { await A.logout(); location.reload(); } }, S.logout)))],
       };
       /* 每一项右边写现在的状况；还没做的用醒目的字 */
+      const onSale = A.CAT.items.filter(i => keys.includes(i.seller)).length;
       const said = { shop: null, terms: termsSaid(acct), account: keys.length ? null : [S.unbound, true] };
       const row = k => el('a', { class: 'row', href: '#' + k, 'data-sec': k, onclick: e => { e.preventDefault(); go(k); } }, el('span', { class: 'k' }, SECS[k]), el('span', { class: 'v ' + (said[k] && said[k][1] ? 'due' : 'faint') }, said[k] ? said[k][0] : '', icon('right', 14)));
       const home = narrow.matches && !sec, now = sec || 'shop', sp = A.shopProfile(acct);
@@ -1706,12 +1737,12 @@
         el('div', { class: 'pagehead' + (home ? '' : ' in') }, el('h1', {}, S.acctMenu)),
         el('div', { class: 'acctpage' + (home ? ' home' : '') },
           el('a', { class: 'acctup', href: 'seller-shop.html', onclick: e => { e.preventDefault(); goUp(); } }, icon('left', 16), S.acctMenu),
-          el('nav', { class: 'acctnav', 'aria-label': S.acctMenu }, Object.keys(SECS).map(k => el('a', { href: '#' + k, 'data-sec': k, class: now === k ? 'on' : '', 'aria-current': now === k ? 'page' : null, onclick: e => { e.preventDefault(); go(k); } }, el('span', {}, SECS[k]), said[k] ? el('small', { class: said[k][1] ? 'due' : '' }, said[k][0]) : null)),
+          el('nav', { class: 'acctnav', 'aria-label': S.acctMenu }, el('a', { href: 'seller-items.html' }, el('span', {}, S.gsl.mine), onSale ? el('small', {}, S.onSaleN(onSale)) : icon('right', 13)), [['mine', A.wants.T.myBids], ['saved', A.wants.T.saved]].map(([k, t]) => el('a', { href: 'seller.html?v=' + k }, el('span', {}, t), icon('right', 13))), Object.keys(SECS).map(k => el('a', { href: '#' + k, 'data-sec': k, class: now === k ? 'on' : '', 'aria-current': now === k ? 'page' : null, onclick: e => { e.preventDefault(); go(k); } }, el('span', {}, SECS[k]), said[k] ? el('small', { class: said[k][1] ? 'due' : '' }, said[k][0]) : null)),
             el('a', { href: 'connect-ai.html' }, el('span', {}, A.ai.T.t))),
           el('div', { class: 'acctmain' }, wrongDoor(acct),
             home ? el('div', { class: 'stack' },
               el('a', { class: 'whocard', href: '#shop', onclick: e => { e.preventDefault(); go('shop'); } }, avatarOf(sp, 'lg'), el('div', { class: 'meta' }, el('b', {}, sp.nickname), el('span', { class: 'faint' }, acct.city || short(acct.address)))),
-              el('div', { class: 'box setlist' }, Object.keys(SECS).map(row)), A.ai.entry(acct))
+              el('div', { class: 'box setlist' }, el('a', { class: 'row', href: 'seller-items.html', id: 'my-items' }, el('span', { class: 'k' }, S.gsl.mine), el('span', { class: 'v faint' }, onSale ? S.onSaleN(onSale) : '', icon('right', 14))), [['mine', A.wants.T.myBids], ['saved', A.wants.T.saved]].map(([k, t]) => el('a', { class: 'row', href: 'seller.html?v=' + k, 'data-list': k }, el('span', { class: 'k' }, t), el('span', { class: 'v faint' }, icon('right', 14)))), Object.keys(SECS).map(row)), A.ai.entry(acct))
               : [el('h2', {}, SECS[now]), parts[now]()])));
     }
     draw(); readKeys();
@@ -2159,6 +2190,7 @@
     const u8 = new Uint8Array(await blob.arrayBuffer());
     return { u8, sha: await sha256(u8), url: URL.createObjectURL(blob), w, h };
   }
+  A.shrink = shrink;
   const newItemId = () => { const a = new Uint8Array(10); crypto.getRandomValues(a); return [...a].map(b => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join(''); };
   /* 发货地的选择器：一个可搜的列表，「不设置」之下是国内省份与全部国家或地区。值是地点码，空串是不设置 */
   A.placePicker = placePicker;
@@ -2177,7 +2209,7 @@
     const CAT = A.CAT, GD = A.gd, GT = GD.T;
     /* 修改与续期沿用原商品号，「复制一件」另取一个号；三样都带出原内容。原内容向服务器要：不在售、没通过审核的也有 */
     const mode = ['edit', 'renew', 'copy'].find(k => qs.get(k)) || null; let was = null;
-    if (mode) { if (!A.session.account) return sellerLogin($('.sell').parentElement, S.gsl.title[mode]); try { was = await A.api('GET', '/me/items/' + encodeURIComponent(qs.get(mode))); } catch (e) { return $('.sell').replaceWith(emptyState(e.code === 'E_NOT_FOUND' ? S.gsl.gone : S.netErr, null, el('a', { class: 'btn', href: 'seller.html' }, S.zItems))); } }
+    if (mode) { if (!A.session.account) return sellerLogin($('.sell').parentElement, S.gsl.title[mode]); try { was = await A.api('GET', '/me/items/' + encodeURIComponent(qs.get(mode))); } catch (e) { return $('.sell').replaceWith(emptyState(e.code === 'E_NOT_FOUND' ? S.gsl.gone : S.netErr, null, el('a', { class: 'btn', href: 'seller-items.html' }, S.zItems))); } }
     let itemId = was && mode !== 'copy' ? was.item : newItemId(), packed = false;
     const how = { get value() { return $('input[name=how]:checked', f).value; }, set value(v) { $$('input[name=how]', f).forEach(i => { i.checked = i.value === v; }); } };
     const imgs = [], sel = $('#f-ref');
@@ -2780,6 +2812,6 @@
 
   A.notifyBar = notifyBar; A.notified = notified; A.tokensBox = tokensBox; A.bindForm = bindForm;
   A.statusLine = statusLine;
-  A.pages = Object.assign(A.pages || {}, { orders: pageOrders, me: pageMe, messages: pageMessages, seller: pageSeller, sorders: pageSeller, sshop: pageSellerShop, sagent: pageSellerAgent, rulings: pageRulings, data: pageData, fees: pageFees, promote: pagePromote, paid: pagePaid, proven: pageProven, support: pageSupport, mailoff: pageMailOff, signin: pageSignin, sell: pageSell, start: pageStart, legal: () => { A.loadCatalog().catch(() => { }); } });
+  A.pages = Object.assign(A.pages || {}, { orders: pageOrders, me: pageMe, messages: pageMessages, sitems: pageSeller, sorders: pageSeller, sshop: pageSellerShop, sagent: pageSellerAgent, rulings: pageRulings, data: pageData, fees: pageFees, promote: pagePromote, paid: pagePaid, proven: pageProven, support: pageSupport, mailoff: pageMailOff, signin: pageSignin, sell: pageSell, start: pageStart, legal: () => { A.loadCatalog().catch(() => { }); } });
   (A.pages[PAGE] || (() => { }))();
 })();

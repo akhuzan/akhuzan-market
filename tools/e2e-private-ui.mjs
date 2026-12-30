@@ -61,7 +61,7 @@ try {
   ok(!/耳机|jd\.com|周末|152|1000/.test(p.deliveryNote + J(p.ladder)), '会上链的文字里没有商品');
   ok(p.description.includes('【约定条款】') && p.description.includes('周末不发货') && p.description.indexOf('【约定条款】') < p.description.indexOf('```akhuzan.market/1'), '条款与补充说明在商品说明里');
   const q = env.chain.publish(p); ok(q.goodsSha === sha(whole), '原样导入，哈希就是网页算的这一个'); await A.has('.pubwatch', '核对无误', 20);
-  await A.has('.pubwatch', '卖家地址未绑定到你的账号'); ok(!(await A.text('.pubwatch')).includes('买家可在会话里付款'), '地址没绑定时，不说买家可以付款'); await A.shot('p4-unlinked'); await A.click('.pubwatch a[href*="seller.html?k="]'); await A.until('地址已填好', `(document.querySelector('.bindform input') || {}).value === ${J(SELLER)}`); await A.shot('p4-bind');
+  await A.has('.pubwatch', '卖家地址未绑定到你的账号'); ok(!(await A.text('.pubwatch')).includes('买家可在会话里付款'), '地址没绑定时，不说买家可以付款'); await A.shot('p4-unlinked'); await A.click('.pubwatch a[href*="seller-items.html?k="]'); await A.until('地址已填好', `(document.querySelector('.bindform input') || {}).value === ${J(SELLER)}`); await A.shot('p4-bind');
   await A.click('.bindform .btn.primary'); await A.until('绑好了', `!document.querySelector('.bindform')`); await A.go('/seller-messages.html#c=' + conv); await both(A, 'p4-watch');
 
   step('买家：浏览器重算哈希，一致才给付款键；下载的原件同一个哈希');

@@ -7,7 +7,7 @@ const log = console.log; console.log = () => { };
 const env = await start({ port: 20000 + process.pid % 20000, bin: arg('--bin', join(REPO, 'target/debug/akhuzan-market')) }), who = await demo(env), dir = join(tmpdir(), 'akhuzan-left'); mkdirSync(dir, { recursive: true });
 const { tab, kill } = browser(env.site, dir);
 const PAGES = { buyer: ['', 'agents.html', 'request.html', 'category.html', 'list.html', 'orders.html', 'parcels.html', 'messages.html', 'me.html', 'me.html#account', 'me.html#notify', 'me.html#security', 'me.html#rules', 'me.html#privacy', 'me.html#fav', 'start.html', 'promote.html', 'fees.html', 'data.html', 'rulings.html', 'legal.html'],
-  agent: ['seller.html', 'seller-orders.html', 'seller-parcels.html', 'seller-messages.html', 'seller-shop.html', 'seller-agent.html', 'sell.html', 'seller-start.html'] };
+  agent: ['seller.html', 'seller-items.html', 'seller-orders.html', 'seller-parcels.html', 'seller-messages.html', 'seller-shop.html', 'seller-agent.html', 'sell.html', 'seller-start.html'] };
 const READ = `(() => { const out = new Set(), add = s => { s = (s || '').replace(/\\s+/g, ' ').trim(); if (/[A-Za-z]{3,}/.test(s)) out.add(s); };
   const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); for (let n; n = w.nextNode();) if (!n.parentElement.closest('script,style,pre,code,.langsw')) add(n.data);
   for (const e of document.querySelectorAll('[placeholder],[title],[aria-label]')) for (const a of ['placeholder', 'title', 'aria-label']) add(e.getAttribute(a)); return [...out]; })()`;

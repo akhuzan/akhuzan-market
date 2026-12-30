@@ -190,7 +190,14 @@ pub fn from_snapshot(app: &App, c: &Connection, snap: &Snapshot, now: i64) -> Re
                 let decided = matches!(v.result.as_str(), "pass" | "reject") && v.at.is_some_and(|t| news(account, t).unwrap_or(false));
                 if decided && crate::accounts::bound(c, account, &v.seller)? {
                     let key = format!("r:{}:{}:{}:{}:{account}", v.seller, v.chain, v.terms_hash, v.result);
-                    n += queue(c, &key, account, if v.result == "pass" { "listed" } else { "rejected" }, "seller-items.html", now)? as usize;
+                    n += queue(
+                        c,
+                        &key,
+                        account,
+                        if v.result == "pass" { "listed" } else { "rejected" },
+                        "seller-items.html",
+                        now,
+                    )? as usize;
                 }
             }
         }

@@ -56,7 +56,7 @@ struct MakeReq {
     #[serde(default)]
     offer: Option<Offer>,
     /// The number of a shop's price that a buyer picked on a want (spec §5.15): what is sold, where
-    /// it goes, the price and the time are the card's; `goods` adds the rest.
+    /// it goes, the price and the time are the card's; `goods` adds the category and the rest.
     #[serde(default)]
     bid: Option<String>,
     /// Only say what is not right, and how it would read.
@@ -610,7 +610,18 @@ pub(crate) async fn item_on_sale(app: &Arc<App>, me: &str, id: &str) -> ApiResul
 
 /// What the card of a picked price says, put into the goods: the shop fills in only the rest.
 async fn from_bid(app: &Arc<App>, me: &str, number: &str, given: &mut Map<String, Value>) -> ApiResult<Result<(), Json<Value>>> {
-    let own = ["name", "category", "price", "shipping", "elsewhere", "deliver_within", "stock", "options", "variants", "phases", "referrer"];
+    let own = [
+        "name",
+        "price",
+        "shipping",
+        "elsewhere",
+        "deliver_within",
+        "stock",
+        "options",
+        "variants",
+        "phases",
+        "referrer",
+    ];
     if let Some(k) = own.iter().find(|k| given.contains_key(**k)) {
         return Ok(Err(problem(k, "the price the buyer picked says this already: leave it out")));
     }
@@ -623,7 +634,6 @@ async fn from_bid(app: &Arc<App>, me: &str, number: &str, given: &mut Map<String
     }
     let mut put = |k: &str, v: Value| given.insert(k.into(), v);
     put("name", json!(name));
-    put("category", json!(w.category));
     put("price", said["goods"].clone());
     put("deliver_within", json!(format!("{}d", said["days"].as_u64().unwrap_or(1).max(1))));
     if w.digital {

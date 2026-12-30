@@ -20,7 +20,7 @@ IC = {
 L = {
     'zh': {
         'html': 'zh-CN', 'langL': '语言', 'brand': '圣山市场', 'sample': '样张 · 商品、卖家、订单与链上记录均为示例', 'search': '搜索商品或店铺', 'searchL': '搜索', 'searchB': '搜索',
-        'zBuyer': '买家', 'zSeller': '卖家', 'zone': '买家与卖家', 'sItems': '商品', 'sShop': '我的', 't_sorders': '店铺订单', 't_smsgs': '买家咨询', 't_sshop': '我的账户', 'acct': '我的账户', 'agents': '代购', 'goods': '商品', 'goodsH': '本站商品', 'allAgents': '全部代购 ›', 'doAgent': '做代购', 'reqT': '代购请求', 'cats': '分类', 'start': '上手', 'msgs': '消息', 'orders': '订单', 'me': '我的', 'sell': '上架商品', 'other': 'EN', 'otherL': 'English',
+        'zBuyer': '买家', 'zSeller': '卖家', 'zone': '买家与卖家', 'sItems': '商品', 'sWants': '求购', 't_want': '求购详情', 't_mywants': '我的求购', 't_wantnew': '发布求购', 't_sitems': '我的商品', 'sShop': '我的', 't_sorders': '店铺订单', 't_smsgs': '买家咨询', 't_sshop': '我的账户', 'acct': '我的账户', 'agents': '代购', 'goods': '商品', 'goodsH': '本站商品', 'allAgents': '全部代购 ›', 'doAgent': '做代购', 'reqT': '代购请求', 'cats': '分类', 'start': '上手', 'msgs': '消息', 'orders': '订单', 'me': '我的', 'sell': '上架商品', 'other': 'EN', 'otherL': 'English',
         'tabs': ('首页', '分类', '消息', '订单', '我的'),
         'desc': '用 USDC 购买，货款存入每笔订单的合约，争议按约法裁决。',
         'tag': 'USDC · Ethereum · OP · Base', 'what': 'USDC 担保交易站', 'sub': 'USDC 担保交易', 'eco': '圣山契约行会的担保生态', 'guildHost': 'akhuzan.xyz',
@@ -109,7 +109,7 @@ L = {
     },
     'en': {
         'html': 'en', 'langL': 'Language', 'brand': 'Akhuzan Market', 'sample': 'Sample · items, sellers, orders and chain records are examples', 'search': 'Search', 'searchL': 'Search', 'searchB': 'Search',
-        'zBuyer': 'Buy', 'zSeller': 'Sell', 'zone': 'Buying and selling', 'sItems': 'Items', 'sShop': 'Me', 't_sorders': 'Shop orders', 't_smsgs': 'Buyer enquiries', 't_sshop': 'My account', 'acct': 'My account', 'agents': 'Agents', 'goods': 'Items', 'goodsH': 'On this market', 'allAgents': 'All agents ›', 'doAgent': 'Become an agent', 'reqT': 'Buying request', 'cats': 'Categories', 'start': 'Guide', 'msgs': 'Messages', 'orders': 'Orders', 'me': 'Me', 'sell': 'Sell an item', 'other': '中文', 'otherL': '中文',
+        'zBuyer': 'Buy', 'zSeller': 'Sell', 'zone': 'Buying and selling', 'sItems': 'Items', 'sWants': 'Wanted', 't_want': 'Request', 't_mywants': 'My requests', 't_wantnew': 'Post a request', 't_sitems': 'My items', 'sShop': 'Me', 't_sorders': 'Shop orders', 't_smsgs': 'Buyer enquiries', 't_sshop': 'My account', 'acct': 'My account', 'agents': 'Agents', 'goods': 'Items', 'goodsH': 'On this market', 'allAgents': 'All agents ›', 'doAgent': 'Become an agent', 'reqT': 'Buying request', 'cats': 'Categories', 'start': 'Guide', 'msgs': 'Messages', 'orders': 'Orders', 'me': 'Me', 'sell': 'Sell an item', 'other': '中文', 'otherL': '中文',
         'tabs': ('Home', 'Categories', 'Messages', 'Orders', 'Me'),
         'desc': 'Pay in USDC. Each order’s money sits in its own contract, and disputes are decided under a published covenant.',
         'tag': 'USDC · Ethereum · OP · Base', 'what': 'USDC escrow marketplace', 'sub': 'USDC escrow trade', 'eco': 'The Akhuzan Covenant Guild’s escrow ecosystem', 'guildHost': 'akhuzan.xyz/en',
@@ -202,7 +202,7 @@ L = {
 # 本站的语言，与各自的叫法。后几种在页面上的文字在 sample/lang_pages.py 与 lang_more.py，脚本里的文字在 web/lang/
 LANGS = [('zh', '中文'), ('en', 'English'), ('es', 'Español'), ('ar', 'العربية'), ('fr', 'Français'), ('id', 'Bahasa Indonesia')]
 # 这几页与卖家区另载 <语言>-more.js；别的页用不着它
-MORE_WORDS = {'connectai', 'rulings', 'data', 'fees', 'promote', 'legal'}
+MORE_WORDS = {'mywants', 'wantnew', 'connectai', 'rulings', 'data', 'fees', 'promote', 'legal'}
 
 
 def build(lang):
@@ -229,7 +229,7 @@ def build(lang):
         if zone == 'seller':
             return f'''<header class="top work"><div class="wrap">
 <a class="brand" href="seller.html"><b>{t["brand"]}</b><small>{t["sub"]}</small></a>
-<nav class="nav left">{a("seller.html", t["sItems"], "seller")}{a("seller-agent.html", t["agents"], "agent")}{a("seller-orders.html", t["orders"], "orders", "orders")}{msgs("seller-messages.html")}{a("seller-shop.html", t["sShop"], "shop")}{a("seller-start.html", t["start"], "start")}</nav>
+<nav class="nav left">{a("seller.html", t["sWants"], "seller")}{a("seller-agent.html", t["agents"], "agent")}{a("seller-orders.html", t["orders"], "orders", "orders")}{msgs("seller-messages.html")}{a("seller-shop.html", t["sShop"], "shop")}{a("seller-start.html", t["start"], "start")}</nav>
 <nav class="nav">{lang_sw}{sw}<a class="btn primary" href="seller-agent.html">{t["doAgent"]}</a><a class="btn primary" href="sell.html">{t["sell"]}</a></nav>
 </div></header>'''
         return f'''<header class="top"><div class="wrap">
@@ -250,7 +250,7 @@ def build(lang):
 <nav class="tabbar" aria-label="{t["brand"]}"></nav>'''
 
     # 版心：没有侧栏的页整栏居中（col 读与填的，col list 一条条列的），表单带小侧栏的整组居中（col pair），其余占满
-    COL = {'agent': ' col', 'connectai': ' col', 'photos': ' col', 'start': ' col', 'legal': ' col', 'support': ' col', 'rulings': ' col list', 'fees': ' col list', 'seller': ' col list', 'sorders': ' col list',
+    COL = {'agent': ' col', 'connectai': ' col', 'photos': ' col', 'start': ' col', 'legal': ' col', 'support': ' col', 'rulings': ' col list', 'fees': ' col list', 'sitems': ' col list', 'mywants': ' col list', 'wantnew': ' col', 'sorders': ' col list',
            'sagent': ' col pair', 'sell': ' col pair', 'promote': ' col pair'}
 
     def ALT(fn):
@@ -273,7 +273,7 @@ def build(lang):
 {body}
 </main>
 {foot_of(zone)}
-<script src="{root}prompts.js"></script><script src="{root}keys.js"></script><script src="{root}verify.js"></script><script src="{root}vendor/qrcode.js"></script><script src="{root}qr.js"></script>{'' if full else f'<script src="{root}lang/{lang}.js"></script>' + (f'<script src="{root}lang/{lang}-more.js"></script>' if zone == 'seller' or pid in MORE_WORDS else '')}<script src="{root}base.js"></script><script src="{root}places.js"></script><script src="{root}translate.js"></script><script src="{root}worldmap.js"></script><script src="{root}private.js"></script><script src="{root}pages.js"></script><script src="{root}buying.js"></script><script src="{root}goods.js"></script><script src="{root}connect.js"></script><script src="{root}returns.js"></script><script src="{root}pages2.js"></script><script src="{root}help.js"></script>
+<script src="{root}prompts.js"></script><script src="{root}keys.js"></script><script src="{root}verify.js"></script><script src="{root}vendor/qrcode.js"></script><script src="{root}qr.js"></script>{'' if full else f'<script src="{root}lang/{lang}.js"></script>' + (f'<script src="{root}lang/{lang}-more.js"></script>' if zone == 'seller' or pid in MORE_WORDS else '')}<script src="{root}base.js"></script><script src="{root}places.js"></script><script src="{root}translate.js"></script><script src="{root}worldmap.js"></script><script src="{root}private.js"></script><script src="{root}pages.js"></script><script src="{root}buying.js"></script><script src="{root}goods.js"></script><script src="{root}wants.js"></script>{f'<script src="{root}emoji.js"></script><script src="{root}cards.js"></script>' if pid == "wantnew" else ""}<script src="{root}connect.js"></script><script src="{root}returns.js"></script><script src="{root}pages2.js"></script><script src="{root}help.js"></script>
 </body></html>
 '''
         open(os.path.join(out_dir, fn), 'w', encoding='utf-8').write(html)
@@ -306,7 +306,11 @@ def build(lang):
     page('parcels.html', 'parcels', t['t_parcels'] + ' · ' + B, 'orders', '<div id="parcels"></div>')
     page('me.html', 'me', t['t_me'] + ' · ' + B, 'me', '<div id="me"></div>')
     page('messages.html', 'messages', t['t_msgs'] + ' · ' + B, 'messages', '<div id="messages"></div>')
-    page('seller.html', 'seller', t['t_seller'] + ' · ' + B, 'seller', '<div id="seller"></div>', 'seller')
+    page('seller.html', 'seller', t['sWants'] + ' · ' + B, 'seller', '<div id="wants"></div>', 'seller')
+    page('want.html', 'want', t['t_want'] + ' · ' + B, 'seller', '<div id="want"></div>', 'seller')
+    page('seller-items.html', 'sitems', t['t_sitems'] + ' · ' + B, 'shop', '<div id="seller"></div>', 'seller')
+    page('my-wants.html', 'mywants', t['t_mywants'] + ' · ' + B, 'me', '<div id="mywants"></div>')
+    page('want-new.html', 'wantnew', t['t_wantnew'] + ' · ' + B, 'me', '<div id="wantnew"></div>')
     page('seller-orders.html', 'sorders', t['t_sorders'] + ' · ' + B, 'orders', '<div id="seller"></div>', 'seller')
     page('seller-parcels.html', 'parcels', t['t_sparcels'] + ' · ' + B, 'orders', '<div id="parcels"></div>', 'seller')
     page('seller-messages.html', 'messages', t['t_smsgs'] + ' · ' + B, 'messages', '<div id="messages"></div>', 'seller')

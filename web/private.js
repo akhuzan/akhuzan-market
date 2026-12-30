@@ -58,7 +58,7 @@
   /* 报价卡里的一段。asked 是请求里勾选的，role 是正看着的一方 */
   function quoteBox(q, asked, role) {
     const out = [], warn = t => el('p', { class: 'hint warn', role: 'alert' }, t);
-    if (q.unlinked) out.push(warn(T.unlinked), el('div', { class: 'acts' }, el('a', { class: 'btn sm', href: 'seller.html?k=' + q.seller }, T.link)));
+    if (q.unlinked) out.push(warn(T.unlinked), el('div', { class: 'acts' }, el('a', { class: 'btn sm', href: 'seller-items.html?k=' + q.seller }, T.link)));
     if (asked && asked.goods && !q.hidden) out.push(warn(T.open));
     else if (asked && asked.ruling && q.ruling !== 'digest') out.push(warn(T.noDigest));
     if (!q.hidden) { if (q.ruling === 'digest') out.push(el('div', { class: 'q' }, el('span', {}, T.rulingK), el('span', {}, T.digest))); return out; }

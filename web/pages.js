@@ -13,7 +13,7 @@
     host.replaceChildren(
       el('div', { class: 'dgmain' }, el('div', { class: 'dgtop' }, el('div', {}, el('h1', {}, G.hero), el('p', {}, G.heroSub),
         A.pasteBox(go || (() => { location.href = 'request.html'; }), true),
-        el('a', { class: 'linkbtn nolink', href: 'request.html#describe' }, icon('pic', 16), G.noLink)), where),
+        el('a', { class: 'linkbtn nolink', href: 'request.html#describe' }, icon('pic', 16), G.noLink)), A.wants.entry(), where),
         el('div', { class: 'plats' }, el('span', { class: 'lb' }, G.takes), ps.slice(0, 9).map(p => el('span', {}, A.platName(p.id))), el('span', { class: 'lb' }, G.any)),
         el('ol', { class: 'how3' }, G.how.map(([h, t], i, l) => el('li', {}, el('i', {}, String(i + 1)), el('span', {}, el('b', {}, h), t, i === l.length - 1 ? el('a', { class: 'more', href: 'rulings.html' }, S.rulAll, icon('right', 13)) : null))))));
   }
@@ -45,7 +45,7 @@
         el('div', { class: 'pagehead' }, el('h1', {}, G.listT)),
         el('div', { class: 'agtop' }, el('div', { class: 'agask' },
           el('section', {}, el('div', { class: 'askhead' }, el('h2', {}, A.pl.T.where), where), nobody ? null : A.pl.placeFacts(to, c => { setTo(c); map.look(c); })),
-          nobody ? A.pl.wantBox(to) : el('section', {}, el('h2', {}, A.pl.T.what), A.pasteBox((link, p) => { plat = p; keepUrl(); draw(); }), el('a', { class: 'linkbtn nolink', href: 'request.html#describe' }, icon('pic', 16), G.noLink))),
+          nobody ? A.pl.wantBox(to) : el('section', {}, el('h2', {}, A.pl.T.what), A.pasteBox((link, p) => { plat = p; keepUrl(); draw(); }), el('a', { class: 'linkbtn nolink', href: 'request.html#describe' }, icon('pic', 16), G.noLink)), A.wants.entry()),
           map.el),
         req && req.link && req.platform === plat ? el('p', { class: 'found' }, el('span', { class: 'plattag' }, G.found(A.platName(plat))), el('span', { class: 'mono faint' }, A.hostOf(req.link))) : null,
         nobody ? null : el('div', { class: 'chips' }, chips.map(([k, t]) => el('button', { type: 'button', class: 'chip' + (k === plat ? ' on' : ''), onclick: () => { plat = k; keepUrl(); draw(); } }, t))),
@@ -216,7 +216,7 @@
       const old = bar.querySelector('.seg'); if (old) old.replaceWith(seg); else bar.prepend(seg, fbtn);
       feedInto(host, items);
       if (!n) host.append(st.q && !matched.length
-        ? emptyState(S.noResult(st.q), S.tryCats, ...CAT.categories.map(k => el('a', { class: 'chip', href: 'list.html?c=' + k.id }, k.label)))
+        ? emptyState(S.noResult(st.q), null, A.wants.noHit(st.q), ...CAT.categories.map(k => el('a', { class: 'chip', href: 'list.html?c=' + k.id }, k.label)))
         : emptyState(S.noMatch, null, active ? el('button', { type: 'button', class: 'btn', onclick: () => { st.min = st.max = st.net = st.src = ''; st.ph = false; draw(); } }, S.resetF) : null));
     }
     Lh.replaceChildren(crumb, head, subs, bar, fpanel, host);
@@ -617,5 +617,5 @@
   }
 
   A.pages = Object.assign(A.pages || {}, { feed: pageFeed, agents: pageAgents, agent: pageAgent, category: pageCategory, list: pageList, item: pageItem, shop: pageShop });
-  A.shareBtn = shareBtn;
+  A.shareBtn = shareBtn; A.gallery = gallery;
 })();

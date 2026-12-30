@@ -97,7 +97,7 @@ try {
   await B.go('/item.html?id=' + id, `!!document.querySelector('#choose')`); await pick('米白'); await pick('41'); await B.has('#leftrow', '4'); await pick('黑色'); await B.has('#leftrow', '5'); ok(true, '米白 41 剩 4 件，黑色 41 仍是 5 件');
 
   step('改价：带出原内容，不用重新审核；改说明要');
-  await A.go('/seller.html', `!!document.querySelector('.goodsr')`); await A.shot('s4-goods'); await A.shot('s4-goods', 375, 760);
+  await A.go('/seller-items.html', `!!document.querySelector('.goodsr')`); await A.shot('s4-goods'); await A.shot('s4-goods', 375, 760);
   await A.go('/sell.html?edit=' + id, `document.querySelectorAll('#drop .thumb').length === 2`); ok((await A.text('.pagehead h1')) === '修改商品', '修改');
   ok(await A.ev(`document.querySelector('[data-combo="米白 / 41"] [data-k=price]').value + '|' + document.querySelector('[data-combo="米白 / 41"] [data-k=stock]').value + '|' + document.querySelector('#f-del').value + '|' + document.querySelector('#f-post1').value + '|' + document.querySelector('[data-combo="米白 / 42"] input[role=switch]').checked`) === '28.5|4|顺丰发货，交付时提供运单号。|6|false', '价格、余量、说明、运费都带出来');
   await A.has('#f-again', '无需重新审核'); await A.set({ '[data-combo="米白 / 41"] [data-k=price]': '25' }); await A.has('#f-again', '无需重新审核');
@@ -121,7 +121,7 @@ try {
   ok(pop.top >= 0 && pop.bottom <= pop.screen && pop.h > 200 && pop.seen, '清单浮在弹窗之上，没有被裁 ' + J(pop)); await A.shot('u2-places'); await A.shot('u2-places', 375, 760);
   await A.ev(`document.querySelector('.pickpop:not([hidden]) .pickrow[data-v="CN-ZJ"]').click()`);
   ok(await A.ev(`document.querySelector('#of-total').value`) === '50', '先按单价算出 50'); await A.set({ '#of-total': '46', '#of-note': '两双同寄' }); await A.shot('q1-offer'); await A.shot('q1-offer', 375, 760);
-  const [od] = keep(await A.packs(1, '#of-go'), 'offer'); ok(od.name === '帆布鞋 · 米白 / 41 × 2' && od.price === '46' && od.maxOrders === 1 && /serves CN-ZJ\nlimit 1\nruling ask\nquote [0-9a-f]{20}\n/.test(od.description), '包里一份草稿，写着报价编号');
+  const [od] = keep(await (async () => { await A.click('#of-go'); await A.until('交法', `!!document.querySelector('#ho-zip')`); return A.packs(1, '#ho-zip'); })(), 'offer'); ok(od.name === '帆布鞋 · 米白 / 41 × 2' && od.price === '46' && od.maxOrders === 1 && /serves CN-ZJ\nlimit 1\nruling ask\nquote [0-9a-f]{20}\n/.test(od.description), '包里一份草稿，写着报价编号');
   await A.has('.sheet', '请在 Eravon 中导入并发布'); const odp = chain.publish(od); await A.has('.sheet .pubwatch', '买家可在会话里付款', 25); ok(!(await A.text('.sheet .pubwatch')).includes('审核'), '单独报价的进度里没有审核'); await A.shot('q2-offer-done');
   await B.go('/messages.html#c=' + conv, `!!document.querySelector('.reqcard.offer')`); await B.has('.quote', '帆布鞋 · 米白 / 41 × 2', 20); await B.has('.quote', '付款'); await B.shot('q3-buyer'); await B.shot('q3-buyer', 375, 760);
   ok(await B.ev(`fetch('/data/catalog.json').then(r => r.json()).then(c => !c.items.some(i => i.title.includes('× 2')))`), '不进目录');
@@ -142,7 +142,7 @@ try {
   await B.go('/request.html#link=' + encodeURIComponent('https://item.jd.com/100012043978.html') + '&to=DE', `!!document.querySelector('.reqitem')`); ok(await B.ev(`document.querySelector('.reqitem .ih a').href === 'https://item.jd.com/100012043978.html' && document.querySelector('#rq-dest').textContent.includes('德国') && !location.hash`), '链接与收货地都填好了'); await B.shot('n3-request'); await B.shot('n3-request', 375, 760); await B.ev(`localStorage.removeItem('am.place')`);
 
   step('按规格改库存');
-  await A.go('/seller.html', `!!document.querySelector('.goodsr')`); await A.click('[data-stock]'); ok(await A.ev(`document.querySelectorAll('.stkrows label').length`) === 3, '三种规格各一格'); await A.shot('s6-stock');
+  await A.go('/seller-items.html', `!!document.querySelector('.goodsr')`); await A.click('[data-stock]'); ok(await A.ev(`document.querySelectorAll('.stkrows label').length`) === 3, '三种规格各一格'); await A.shot('s6-stock');
   await A.set({ '#st-left-1\\.1': '0' }); await A.click('#st-ok'); await A.click('#st-save'); await A.until('存好', `!document.querySelector('.sheet')`); await A.until('stock.json', `fetch('/data/stock.json', { cache: 'no-store' }).then(r => r.json()).then(s => s.stock[${J(id + '#1.1')}] && s.stock[${J(id + '#1.1')}].left === 0)`);
   await B.go('/item.html?id=' + id, `!!document.querySelector('#choose')`); await pick('41'); ok(await B.ev(`[...document.querySelectorAll('.gsel')].find(b => b.textContent === '黑色').disabled`), '黑色 41 无货，选不了');
 
@@ -162,7 +162,7 @@ try {
   const id2 = await A.until('第二件', `fetch('/api/seller/${SELLER}/listings').then(r => r.json()).then(l => (l.find(x => x.title === '帆布包') || {}).item)`); await pass(id2); await catalog('第二件进目录', `it.some(i => i.id === ${J(id2)})`);
 
   step('快到期的：提示续期，带出原内容，不用重新审核');
-  await A.go('/seller.html', `!!document.querySelector('[data-goods=${J(id2)}]')`); await A.has(`[data-goods=${J(id2)}]`, '天后到期'); await A.has(`[data-goods=${J(id2)}]`, '续期');
+  await A.go('/seller-items.html', `!!document.querySelector('[data-goods=${J(id2)}]')`); await A.has(`[data-goods=${J(id2)}]`, '天后到期'); await A.has(`[data-goods=${J(id2)}]`, '续期');
   await A.go('/sell.html?renew=' + id2, `document.querySelectorAll('#drop .thumb').length === 2`); await A.has('#f-again', '无需重新审核'); const l4 = await A.packs(); chain.publish(l4[0].doc.drafts[0]); await catalog('续上', `Date.parse(it.find(i => i.id === ${J(id2)}).phases[0].listings[0].expiry) > Date.now() + 60 * 864e5`); ok(!pending().length, '续期没有新的待审');
 
   step('数字商品：写明收到什么，按小时交付，没有收货地');
@@ -174,7 +174,7 @@ try {
   await B.go('/item.html?id=' + id3, `!!document.querySelector('.payslot a')`); ok((await B.ev(`document.querySelector('.payslot a').href`)).endsWith('&ship=0'), '数字商品的付款链接写明不用寄送'); ok(!(await B.text('.info')).includes('寄往') && (await B.text('.info')).includes('6 小时'), '商品页写 6 小时交付，不问收货地'); await B.shot('b3-digital');
 
   await B.ev(`localStorage.setItem('am.paying', JSON.stringify({ item: ${J(id3)}, count: 1, price: '9' }))`); const t = await B.ev(`AM.payToken()`); await B.go(`/paid.html?id=${id3}&t=${t}&eravon_status=paid&eravon_chain=8453&eravon_order=0x${'e1'.repeat(20)}`, `!!document.querySelector('#digstep')`); await B.has('#digstep', '在 Eravon 消息中收取'); await B.shot('b4-paid');
-  await A.go('/seller.html', `!!document.querySelector('[data-auto]')`); await A.ev(`(() => { window.__copied = []; navigator.clipboard.writeText = async t => { window.__copied.push(t); }; })()`); await A.click('[data-auto]'); ok((await A.until('复制的', `window.__copied[0]`)).includes('seller-message-send-file'), '自动交付：发给 AI 助手'); await A.shot('s8-auto');
+  await A.go('/seller-items.html', `!!document.querySelector('[data-auto]')`); await A.ev(`(() => { window.__copied = []; navigator.clipboard.writeText = async t => { window.__copied.push(t); }; })()`); await A.click('[data-auto]'); ok((await A.until('复制的', `window.__copied[0]`)).includes('seller-message-send-file'), '自动交付：发给 AI 助手'); await A.shot('s8-auto');
 
   step('付款回执：回跳即交给卖家，卖家在待开案里复制');
   const rc = (o, by) => 'eravon-receipt:' + Buffer.from(J({ buyerKey: BUYER, buyerPayout: BUYER, candidate: 0, openBy: Math.floor(Date.now() / 1000) + by, prev: '0x' + '0'.repeat(40), sig: '0x' + '33'.repeat(65), termsHash: o.termsHash, v: 'eravon.receipt/1' })).toString('base64url');

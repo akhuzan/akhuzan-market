@@ -1247,7 +1247,7 @@ async fn series_and_orders() {
     std::fs::write(&file, format!("{}{{\"key\":\"0x00\",\"result\":\"pass\"}}\n", lines)).unwrap();
     let (ok, _, err) = srv.cli(&["review", "import", file.to_str().unwrap()]);
     assert!(
-        !ok && err.contains("no listing has the review key 0x00"),
+        !ok && err.contains("no listing and no want has the review key 0x00"),
         "an unknown key fails the whole import: {err}"
     );
     let (ok, out, _) = srv.cli(&["review", "list", "--status", "pass"]);
@@ -2091,6 +2091,14 @@ async fn sample_mode() {
             "my_items",
             "my_orders",
             "export_conversation",
+            "search_wants",
+            "my_wants",
+            "post_want",
+            "pick_price",
+            "price_want",
+            "ask_buyer",
+            "my_prices",
+            "publish_price",
         ]
     );
     assert_eq!(by_id(3)["result"], json!({}));
@@ -8658,8 +8666,11 @@ async fn a_want_from_asking_to_paying() {
         let c = rusqlite::Connection::open(srv.data().join("akhuzan-market.db")).unwrap();
         c.busy_timeout(Duration::from_secs(5)).unwrap();
         for (i, who) in [&buyer, &shop].iter().enumerate() {
-            c.execute("INSERT INTO telegram_links (account, chat, lang, created_at) VALUES (?, ?, 'zh', 1)", rusqlite::params![who, 980 + i as i64])
-                .unwrap();
+            c.execute(
+                "INSERT INTO telegram_links (account, chat, lang, created_at) VALUES (?, ?, 'zh', 1)",
+                rusqlite::params![who, 980 + i as i64],
+            )
+            .unwrap();
         }
     }
     let notes = |who: String| {
@@ -8673,9 +8684,9 @@ async fn a_want_from_asking_to_paying() {
     let shot = srv.upload(&shop_t, 72).await["sha256"].as_str().unwrap().to_string();
 
     // Written, waiting, passed in the same queue as listings.
-    let want = json!({"title": "富士微单 X-T10", "category": "electronics/camera", "country": "JP", "budget": "480", "qty": 2, "within": 15, "condition": "used",
+    let want = json!({"title": "富士微单 X-T10", "country": "JP", "budget": "480", "qty": 2, "within": 15, "condition": "used",
         "proofs": ["serial"], "links": ["https://www.goofish.com/item?id=1"], "note": "快门三万次以内。", "pictures": [pic]});
-    assert_eq!(post("/api/wants", &buyer_t, json!({"title": "x", "category": "electronics/camera", "country": "CN-ZJ"})).await.0, 400);
+    assert_eq!(post("/api/wants", &buyer_t, json!({"title": "x", "country": "CN-ZJ"})).await.0, 400);
     let (st, v) = post("/api/wants", &buyer_t, want.clone()).await;
     assert_eq!(st, 200, "{v}");
     let id = v["id"].as_str().unwrap().to_string();
@@ -8696,11 +8707,21 @@ async fn a_want_from_asking_to_paying() {
     let (_, l) = srv.get("/api/wants").await;
     let w = &l["wants"][0];
     assert_eq!(
-        (w["title"].as_str(), w["country"].as_str(), w["budget"].as_str(), w["bids"].as_i64(), w["dealt"].as_bool()),
+        (
+            w["title"].as_str(),
+            w["country"].as_str(),
+            w["budget"].as_str(),
+            w["bids"].as_i64(),
+            w["dealt"].as_bool()
+        ),
         (Some("富士微单 X-T10"), Some("JP"), Some("480"), Some(0), Some(false)),
         "{l}"
     );
-    assert_eq!((w["links"][0]["platform"].as_str(), w["images"][0]["sha256"].as_str()), (Some("xianyu"), Some(pic.as_str())), "{l}");
+    assert_eq!(
+        (w["links"][0]["platform"].as_str(), w["images"][0]["sha256"].as_str()),
+        (Some("xianyu"), Some(pic.as_str())),
+        "{l}"
+    );
     assert!(!l.to_string().contains(&buyer), "{l}");
     // Another number or budget keeps the decision; other words wait again.
     let mut other = want.clone();
@@ -8736,7 +8757,11 @@ async fn a_want_from_asking_to_paying() {
     assert!(seen["bid"]["price"] == "438" && !seen.to_string().contains("455"), "{seen}");
     // The shop does not learn who asks, says one thing, and may not sign a record of it yet.
     let c = srv.get_as("/api/conversations", &shop_t).await.1[0].clone();
-    assert_eq!((&c["peer"]["address"], c["want"]["title"].as_str()), (&Value::Null, Some("富士微单 X-T10")), "{c}");
+    assert_eq!(
+        (&c["peer"]["address"], c["want"]["title"].as_str()),
+        (&Value::Null, Some("富士微单 X-T10")),
+        "{c}"
+    );
     assert!(!srv.get_as(&format!("/api/conversations/{conv}"), &shop_t).await.1.to_string().contains(&buyer));
     let say = format!("/api/conversations/{conv}/messages");
     assert_eq!(post(&say, &shop_t, json!({"text": "还要别的镜头吗？"})).await.0, 200);
@@ -8755,7 +8780,14 @@ async fn a_want_from_asking_to_paying() {
     let offers = m["offers"].as_array().unwrap();
     let ours = offers.iter().find(|o| o["ref"] == number.as_str()).unwrap();
     assert_eq!(
-        (offers.len(), ours["price"].as_str(), ours["goods"].as_str(), ours["freight"].as_str(), ours["days"].as_u64(), ours["changed"].as_bool()),
+        (
+            offers.len(),
+            ours["price"].as_str(),
+            ours["goods"].as_str(),
+            ours["freight"].as_str(),
+            ours["days"].as_u64(),
+            ours["changed"].as_bool()
+        ),
         (2, Some("450"), Some("425"), Some("25"), Some(9), Some(true)),
         "{m}"
     );
@@ -8776,17 +8808,37 @@ async fn a_want_from_asking_to_paying() {
     assert_eq!(post("/api/me/package", &second_t, json!({"bid": rival, "goods": {}})).await.0, 400);
 
     // The listing is the card's: its price, place and time, one order, this buyer's number.
+    let v = made(&number, json!({"ship_from": "CN-ZJ"})).await.1;
+    assert_eq!(v["problems"][0]["field"], "category", "{v}");
     let v = made(&number, json!({"price": "999"})).await.1;
     assert_eq!(v["problems"][0]["field"], "price", "{v}");
-    let v = made(&number, json!({"ship_from": "CN-ZJ", "note": "随机附两块电池"})).await.1;
+    let v = made(
+        &number,
+        json!({"category": "electronics/camera", "ship_from": "CN-ZJ", "note": "随机附两块电池"}),
+    )
+    .await
+    .1;
     let d = &v["drafts"][0];
     assert_eq!(
-        (v["review"].as_str(), d["name"].as_str(), d["price"].as_str(), d["t1"].as_str(), d["maxOrders"].as_u64()),
+        (
+            v["review"].as_str(),
+            d["name"].as_str(),
+            d["price"].as_str(),
+            d["t1"].as_str(),
+            d["maxOrders"].as_u64()
+        ),
         (Some("none"), Some("富士微单 X-T10 × 2"), Some("450"), Some("9"), Some(1)),
         "{v}"
     );
     let text = d["description"].as_str().unwrap();
-    for line in ["category electronics/camera", "ship-from CN-ZJ", "serves JP", "postage 25", &format!("quote {number}"), &shot] {
+    for line in [
+        "category electronics/camera",
+        "ship-from CN-ZJ",
+        "serves JP",
+        "postage 25",
+        &format!("quote {number}"),
+        &shot,
+    ] {
         assert!(text.contains(line), "{line}: {text}");
     }
     post_listing(&a, &as_published(&keys[0], d, 1, ALPHA), 101);
@@ -8795,7 +8847,10 @@ async fn a_want_from_asking_to_paying() {
     wait("the price on chain", || async { asked().await["price"] == "450" }).await;
     let q = asked().await;
     assert!(q["payLink"].is_string() && q["agreed"]["price"] == "450", "{q}");
-    assert!(srv.get(&format!("/api/quotes?ref={number}")).await.1["quotes"][0]["agreed"].is_null(), "for the two of them");
+    assert!(
+        srv.get(&format!("/api/quotes?ref={number}")).await.1["quotes"][0]["agreed"].is_null(),
+        "for the two of them"
+    );
     assert!(notes(buyer.clone()).contains(&"bid-ready".to_string()), "{:?}", notes(buyer.clone()));
     assert_eq!(srv.get("/data/catalog.json").await.1["items"], json!([]), "in no list");
     assert_eq!(srv.get_as("/api/requests", &shop_t).await.1, json!([]));
@@ -8806,11 +8861,11 @@ async fn a_want_from_asking_to_paying() {
     assert_eq!(act("withdraw").await.1["state"], "withdrawn");
     assert_eq!(act("reopen").await.1["state"], "live");
     for i in 0..4 {
-        let w = json!({"title": format!("书 {i}"), "category": "books/book", "country": "CN"});
+        let w = json!({"title": format!("书 {i}"), "country": "CN"});
         let (st, v) = post("/api/wants", &buyer_t, w).await;
         assert_eq!(st, 200, "{v}");
     }
-    assert_eq!(post("/api/wants", &buyer_t, json!({"title": "第六条", "category": "books/book", "country": "CN"})).await.0, 429);
+    assert_eq!(post("/api/wants", &buyer_t, json!({"title": "第六条", "country": "CN"})).await.0, 429);
     // A question before a price: one, too.
     let ask = format!("/api/wants/{id}/ask");
     assert_eq!(post(&ask, &second_t, json!({"text": "要原装盒吗？"})).await.0, 200);
@@ -8841,9 +8896,17 @@ async fn a_want_by_ai() {
         ai.push(x);
     }
     let (buyer, shop) = (&ai[0], &ai[1]);
-    srv.http.put(format!("{}/api/me/sellers/{seller}", srv.base)).bearer_auth(&shop_t).send().await.unwrap();
+    srv.http
+        .put(format!("{}/api/me/sellers/{seller}", srv.base))
+        .bearer_auth(&shop_t)
+        .send()
+        .await
+        .unwrap();
     let v = buyer
-        .call("post_want", json!({"title": "新生儿纱布浴巾", "category": "home/tableware", "country": "MY", "budget": 40, "qty": 2, "lang": "zh"}))
+        .call(
+            "post_want",
+            json!({"title": "新生儿纱布浴巾", "country": "MY", "budget": 40, "qty": 2, "lang": "zh"}),
+        )
         .await;
     let id = v["id"].as_str().unwrap().to_string();
     let v = buyer.call("my_wants", json!({})).await;
@@ -8854,12 +8917,15 @@ async fn a_want_by_ai() {
     let v = shop.call("search_wants", json!({"country": "MY", "query": "浴巾"})).await;
     assert_eq!((v["total"].as_u64(), v["wants"][0]["id"].as_str()), (Some(1), Some(id.as_str())), "{v}");
     assert_eq!(shop.call("search_wants", json!({"country": "US"})).await["total"], 0);
-    let v = shop
-        .call("set_return_terms", json!({"give": 3, "send": 7, "check": 3}))
-        .await;
+    let v = shop.call("set_return_terms", json!({"give": 3, "send": 7, "check": 3})).await;
     assert!(!v.to_string().contains("problems"), "{v}");
     shop.call("ask_buyer", json!({"id": id, "text": "要多大的？"})).await;
-    let v = shop.call("price_want", json!({"id": id, "price": 26, "freight": "9.5", "days": 12, "note": "110 厘米见方"})).await;
+    let v = shop
+        .call(
+            "price_want",
+            json!({"id": id, "price": 26, "freight": "9.5", "days": 12, "note": "110 厘米见方"}),
+        )
+        .await;
     assert!(v["ref"].is_string() && v["next"].is_string(), "{v}");
     let v = shop.call("search_wants", json!({"id": id})).await;
     assert_eq!((v["bid"]["price"].as_str(), v["mine"].as_bool()), (Some("35.5"), Some(false)), "{v}");
@@ -8869,12 +8935,29 @@ async fn a_want_by_ai() {
     assert!(v["next"].as_str().unwrap().contains("get_quotes"), "{v}");
     assert!(shop.call("my_shop", json!({})).await["todo"].to_string().contains("publish_price"));
     assert_eq!(shop.call("my_prices", json!({})).await["prices"][0]["state"], "picked");
-    let v = shop.call("publish_price", json!({"ref": r, "ship_from": "CN-ZJ"})).await;
-    assert_eq!((v["listings"][0]["name"].as_str(), v["listings"][0]["price"].as_str()), (Some("新生儿纱布浴巾 × 2"), Some("35.5")), "{v}");
-    let zip = srv.http.get(v["packages"][0]["url"].as_str().unwrap()).send().await.unwrap().bytes().await.unwrap();
+    let v = shop
+        .call("publish_price", json!({"ref": r, "category": "home/tableware", "ship_from": "CN-ZJ"}))
+        .await;
+    assert_eq!(
+        (v["listings"][0]["name"].as_str(), v["listings"][0]["price"].as_str()),
+        (Some("新生儿纱布浴巾 × 2"), Some("35.5")),
+        "{v}"
+    );
+    let zip = srv
+        .http
+        .get(v["packages"][0]["url"].as_str().unwrap())
+        .send()
+        .await
+        .unwrap()
+        .bytes()
+        .await
+        .unwrap();
     post_listing(&a, &as_published(&seller, &unzip(&zip).0["drafts"][0], 3, ALPHA), 101);
     set_latest(&a, 104);
-    wait("the price", || async { buyer.call("get_quotes", json!({"ref": r})).await["quotes"][0]["price"] == "35.5" }).await;
+    wait("the price", || async {
+        buyer.call("get_quotes", json!({"ref": r})).await["quotes"][0]["price"] == "35.5"
+    })
+    .await;
     assert!(!shop.call("my_shop", json!({})).await["todo"].to_string().contains("publish_price"));
     assert_eq!(buyer.call("post_want", json!({"id": id, "do": "reopen"})).await["state"], "live");
     for (x, t, n) in [(shop, "selling_guide", "wants"), (buyer, "buying_guide", "start")] {

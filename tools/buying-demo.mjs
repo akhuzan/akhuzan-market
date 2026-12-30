@@ -43,5 +43,9 @@ export async function demo({ site, chain, cli, seller: SELLER }) {
   const r3 = await send('CN', [{ url: 'https://item.jd.com/100066912345.html', spec: '512GB', qty: 1, cat: 'electronics/phones', yuan: 5299, usd: 787 }]), o3 = chain.open(quote(r3, r3.items[0], { price: 787, days: 7, title: '手机 512GB' })); await orders(7);
   await step(o3, 'ordered'); await step(o3, 'shipped', { number: 'JD0128834455190', link: 'https://www.jdl.com/orderSearch/?waybillCodes=JD0128834455190' });
   await send('JP', [{ url: 'https://item.taobao.com/item.htm?id=905117', spec: '樱花款，大号', qty: 2 }, { url: 'https://item.jd.com/100080214477.html', spec: '白色', qty: 1 }]);
+  /* 求购：一条有人报了价，一条刚公开，一条在审核 */
+  const want = async (w, up = true) => { const r = await B('POST', '/wants', w); if (up) for (const l of cli('review', 'export').trim().split('\n').filter(Boolean)) { const x = JSON.parse(l); if (x.kind === 'want' && x.title === w.title) cli('review', 'pass', x.key); } return r.id; };
+  const w1 = await want({ title: '手冲咖啡壶 细口 600 ml', country: 'JP', budget: '45', qty: 2, within: 15, note: '不锈钢的，不要塑料壶盖。', links: ['https://item.taobao.com/item.htm?id=773301'], proofs: ['waybill'] });
+  await A('PUT', `/wants/${w1}/bid`, { price: '28', freight: '12', days: 12, note: '304 不锈钢，壶盖也是金属的。' }); await want({ title: '老式打字机 能打字的', country: 'FR', condition: 'used' }); await want({ title: '一条等审核的求购', country: 'CN', budget: '30' }, false);
   return { buyer, agent };
 }

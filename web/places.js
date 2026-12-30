@@ -140,11 +140,11 @@
     return { el: host, get value() { return to.slice().sort(); }, toggle(c) { to = to.includes(c) ? to.filter(x => x !== c) : to.concat(c); fire(); }, set(l) { to = l.slice(); paint(); }, drop(l) { if (to.some(c => l.includes(c))) { to = to.filter(c => !l.includes(c)); paint(); } } };
   }
   /* 一枚写着已选国家的大按钮，点开就是上面那张 */
-  function placeBtn({ id, value, onpick, home, any }) {
+  function placeBtn({ id, value, onpick, home, any, plain }) { /* plain：与代购无关的地方，不写有几位代购 */
     const b = el('button', { type: 'button', class: 'pbtn', id, 'aria-haspopup': 'dialog' }), x = el('button', { type: 'button', class: 'px', 'aria-label': T.clear, title: T.clear, html: ICON.x }), box = el('span', { class: 'pbox' }, b, x);
     const paint = () => { const v = value(); b.replaceChildren(v ? flag(v) : el('span', { class: 'flag globe', html: ICON.globe }), el('span', { class: 'pn' }, v ? nameOf(v) : any || T.pick), icon('down', 14)); b.dataset.v = v || ''; x.hidden = !v; };
     const pick = c => { onpick(c); paint(); };
-    b.onclick = () => openPicker({ value, home, onpick: pick, onclear: () => pick('') }); x.onclick = () => { pick(''); b.focus(); };
+    b.onclick = () => openPicker({ value, home, onpick: pick, onclear: () => pick(''), notes: plain ? () => null : undefined }); x.onclick = () => { pick(''); b.focus(); };
     paint(); box.paint = paint; box.open = () => b.click(); return box;
   }
 

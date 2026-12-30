@@ -124,7 +124,7 @@ try {
 
   step('卖家区「商品」页也有这块面板');
   await ev(`fetch('/api/me/sellers/${posted.seller}', { method: 'PUT', headers: { authorization: 'Bearer ' + JSON.parse(localStorage.getItem('am.session')) } }).then(r => r.status)`);
-  await go('/seller.html');
+  await go('/seller-items.html');
   await until('卖家区的面板', s => s.includes('已上架'));
   ok((await ev(`document.querySelector('#seller').innerText`)).includes('发布中'), '「发布中」一组在卖家区');
   ok((await ev(`document.querySelector('#seller').innerText`)).includes('已绑定 · 店铺已生效'), '绑定这个卖家地址后：「已绑定 · 店铺已生效」');
@@ -157,7 +157,7 @@ try {
   await ev(`document.querySelectorAll('#qty button')[1].click()`); await sleep(300);
   const two = await ev(`document.getElementById('payfee').textContent`);
   ok(Math.abs(Number(two.slice(1)) - 2 * Number(one.slice(1))) < 0.000002, '买 2 件，付款手续费是两笔：' + two);
-  await go('/seller.html');
+  await go('/seller-items.html');
   await until('卖家区的面板', s => s.includes('已上架'));
 
   step('再发一版改了价的：面板报与商品包不符');

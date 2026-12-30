@@ -639,6 +639,24 @@ def main():
     os.makedirs(os.path.join(OUT, 'sample'), exist_ok=True)
     open(os.path.join(OUT, 'sample', 'orders.json'), 'w', encoding='utf-8').write(json.dumps({'now': NOW, 'buyer': buyer, 'orders': orders}, ensure_ascii=False, indent=2, sort_keys=True) + '\n')
     open(os.path.join(OUT, 'sample', 'texts.json'), 'w', encoding='utf-8').write(json.dumps(texts, ensure_ascii=False, sort_keys=True) + '\n')
+    # 求购：图用样张商品的照片，或发布页画的字卡（photos/w*.jpg）
+    def want(n, title, country, budget, day, bids, note='', pic=None, **more):
+        w = {'id': f'sample-{n}', 'title': title, 'country': country, 'digital': False, 'budget': budget, 'qty': 1, 'within': None, 'condition': 'any', 'similar': False,
+             'proofs': [], 'note': note, 'lang': 'zh', 'links': [], 'images': item_imgs(pic) if pic else [], 'at': ts(day, 9), 'until': '2027-06-30T09:00:00Z', 'state': 'live', 'bids': bids, 'dealt': bids > 1}
+        w.update(more); return w
+    wants = [
+        want('camera', '富士微单 X-T10 带 18-55 镜头', 'JP', '480', 16, 3, '机身成色 8 成新以上，快门 3 万次以内。镜头不要有霉，取景器不要有坏点。原装电池和充电器要齐，包装盒没有也可以。', 'i03', condition='used', within=15, proofs=['serial'],
+             links=[{'url': 'https://www.goofish.com/item?id=835502117', 'platform': 'xianyu'}]),
+        want('keyboard', '87 键机械键盘 茶轴', 'SG', '45', 16, 1, '有线无线都可以，要能换键帽。二手的请附实拍图。', 'w1', condition='used'),
+        want('newborn', '新生儿用品 一次买齐', 'MY', '120', 15, 5, '棉柔巾 12 包、纱布浴巾 2 条、恒温水壶 1 个，合在一个包裹里寄。', 'w2', within=10, condition='new'),
+        want('tintoy', '90 年代铁皮玩具 品相不限', 'FR', None, 15, 2, '小汽车、机器人、火车都要，发条能不能走都可以。', 'w3', condition='used', similar=True, qty=5),
+        want('tea', '武夷岩茶 老枞水仙 半斤', 'HK', '90', 14, 2, '要今年的新茶，不要拼配。', 'w4', condition='new'),
+        want('cat', '照照片给猫画一张油画肖像', 'CA', '200', 14, 1, '40 厘米见方，照片会发给你。', 'w5', within=45),
+        want('novels', '旧版武侠小说 繁体竖排', 'US', None, 13, 3, '成套优先，缺一两册也可以报。', 'w6', condition='used', similar=True),
+        want('guqin', '入门古琴 伏羲式', 'JP', '260', 12, 0, '带琴包，琴弦已上好。', 'w7'),
+        want('site', '小店网站 五页 中英两种语言', '', '400', 12, 2, '文字与图片我来出，要能在手机上看。', None, digital=True, within=30),
+    ]
+    open(os.path.join(OUT, 'sample', 'wants.json'), 'w', encoding='utf-8').write(json.dumps({'wants': wants}, ensure_ascii=False, indent=2, sort_keys=True) + '\n')
     # 各链的实时读数：样张里用读好的一份（sample/live.json），服务器交回时把时间改成当下
     shutil.copyfile(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'live.json'), os.path.join(OUT, 'sample', 'live.json'))
     print(len(items), 'items,', sum(len(x['images']) for x in items), 'images,', len(orders), 'orders;', 'sample buyer', buyer)

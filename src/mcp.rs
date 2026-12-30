@@ -2209,9 +2209,7 @@ fn tools(site: &Site) -> Vec<Value> {
         let n = t["name"].as_str().unwrap_or_default();
         // Asked of the site itself, a check against the chain would prove nothing about the site:
         // the item's page does it in the reader's own browser.
-        !(site.desk.is_some() && n == "verify_item")
-            && !(site.desk == Some(false) && DESK.contains(&n))
-            && !(site.reads && !reads(n))
+        !(site.desk.is_some() && n == "verify_item") && !(site.desk == Some(false) && DESK.contains(&n)) && !(site.reads && !reads(n))
     });
     for t in &mut l {
         let n = t["name"].as_str().unwrap_or_default().to_string();

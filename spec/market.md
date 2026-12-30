@@ -282,12 +282,12 @@ back:<回跳地址原文字节的 SHA-256，小写十六进制>
 页面分两组，一个账号两边通用，顶栏的「买家｜卖家」在两组之间切换：
 
 - 买家区：首页、分类、搜索、商品、店铺页、订单（按 Eravon 买家地址）、消息（这个账号问店铺的）、我的、上手、判决记录。逛与看订单不必登录。
-- 卖家区：商品（绑定 Eravon 卖家地址，看各地址的上架记录、审核状态与店铺是否生效）、订单（店铺的订单）、消息（买家问这家店铺的）、店铺（店铺资料、绑定的卖家地址、押金读数）、上手、上架商品。要登录，与买家区共用同一个账号。
+- 卖家区：求购（浏览买家公开的求购并报价，5.15；不登录也能看）、订单（店铺的订单）、消息（买家问这家店铺的）、我的（我的商品、店铺资料、条款、绑定的卖家地址与押金读数）、上手、上架商品。除求购以外要登录，与买家区共用同一个账号。
 - 两区各讲各的：上手页两份（买家上手讲购买，卖家上手讲出售），各自的 AI 代理步骤与常见问题只讲这一侧；发给 AI 助手的安装步骤，买家区写买家席的，卖家区写卖家席的；订单上「发给 AI 助手」买家区用买家席的动词（确认收货、申请退款、取消），卖家区用卖家席的（提交交付、退款、和解要约）；页脚买家区列购物一栏，卖家区列出售一栏。
 
 会话带着 `role`（这个账号在其中是 `buyer` 还是 `seller`），两个区各只列自己那一边；未读数也按边分开。
 
-卖家区的「我的」（`seller-shop.html`）与买家的 `me.html` 同一套排法：宽屏左边栏目、右边内容，窄屏先是一屏菜单。三页各有地址：`#shop` 店铺（头像、店名、所在地、简介）、`#terms` 条款（退货条例、条款模板）、`#account` 账户（Eravon 卖家地址、押金、账号、退出）；菜单右边写现在的状况（未设置、未绑定、几套模板）。退货条例与条款模板只在「条款」一处改，「代购」页留一行入口。
+卖家区的「我的」（`seller-shop.html`）与买家的 `me.html` 同一套排法：宽屏左边栏目、右边内容，窄屏先是一屏菜单。头几项是「我的商品」（`seller-items.html`：各地址的上架记录、审核状态、发布中的商品包）、「我的报价」与「收藏的求购」（5.15），其下三页各有地址：`#shop` 店铺（头像、店名、所在地、简介）、`#terms` 条款（退货条例、条款模板）、`#account` 账户（Eravon 卖家地址、押金、账号、退出）；菜单右边写现在的状况（未设置、未绑定、几套模板）。退货条例与条款模板只在「条款」一处改，「代购」页留一行入口。
 
 ### 5.3 咨询消息
 
@@ -480,7 +480,9 @@ AI 用 §5.3.2 的模型、规则与当天的总次数，每个聊天一天至�
 
 **卖家的工具。** `selling_guide`（从头到尾怎么卖，哪一步在本站、哪一步在 Eravon）、`my_shop`（店铺现状与待办）、`set_shop_profile`、`set_return_terms`、`terms_template`、`add_pictures`、`make_listing`、`change_listing`、`offer_price`、`quote_request`、`listing_status`、`my_items`、`my_orders`、`export_conversation`。被停用的店，`my_shop`、`my_items` 与 `listing_status` 写明已停用，并带公开名单里的缘由与所引的单。发布、开案、交付、退款、和解在 Eravon，由 Eravon 自己的工具（`eravon mcp`）办。
 
-**商品包。** `POST /api/me/package` 照一份描述写出 Eravon 要导入的草稿与商品包，上架页与 AI 用的是同一份规则（`goods.rs`）：`{goods, lang?, item?, copy?, quote?, offer?, check?, code?}`。`goods` 是商品的描述；带 `item`（目录里的商品 id）时只写要改的几项，其余照链上现在的，一项不写即续期；`copy` 从它另起一件。`quote` 是代购对请求的报价，`offer` 是店铺给一位买家的价。答 `{problems:[{field, say}]}`，或 `{item, review, drafts, chains, watch, packages:[{name, fingerprint, url, listings, until}]}`；`review` 为 `kept` 的不必重新审核。`check` 只看不做。隐私报价先存好原件再给包。包的链接 `GET /api/packages/<钥>/<文件名>` 一天有效，不用登录，内容加密存放。
+**求购的工具（5.15）。** `search_wants`（浏览，或以 `id` 看一条；不用令牌）、`post_want`（写、改、撤下、标为已找到、重新公开）、`my_wants`、`pick_price`、`price_want`（报价、改价、撤回，或发一件在售商品）、`ask_buyer`、`my_prices`、`publish_price`（被选中后生成商品包）。`my_shop` 的待办里写明有几份被选中而还没上链。
+
+**商品包。** `POST /api/me/package` 照一份描述写出 Eravon 要导入的草稿与商品包，上架页与 AI 用的是同一份规则（`goods.rs`）：`{goods, lang?, item?, copy?, quote?, offer?, bid?, check?, code?}`。`goods` 是商品的描述；带 `item`（目录里的商品 id）时只写要改的几项，其余照链上现在的，一项不写即续期；`copy` 从它另起一件。`quote` 是代购对请求的报价，`offer` 是店铺给一位买家的价。答 `{problems:[{field, say}]}`，或 `{item, review, drafts, chains, watch, packages:[{name, fingerprint, url, listings, until}]}`；`review` 为 `kept` 的不必重新审核。`check` 只看不做。隐私报价先存好原件再给包。包的链接 `GET /api/packages/<钥>/<文件名>` 一天有效，不用登录，内容加密存放。
 
 **图片。** `POST /api/me/pictures` 收 JPEG、PNG、WebP 原件（至多 24 MB、6400 万像素），转正、缩到 1600 像素以内、存成 JPEG，相机写在里面的信息不留；`POST /api/me/pictures/fetch` `{urls}` 从公开的 https 网址取，只连公网地址，不跟随跳转；`POST /api/me/picture-link` 给一个一小时有效的链接，`photos.html?k=<钥>` 是给人选照片的一页，`POST /api/pictures/<钥>` 供程序上传，`GET` 同一地址列出已收到的。
 
@@ -631,6 +633,30 @@ AI 用 §5.3.2 的模型、规则与当天的总次数，每个聊天一天至�
 
 两边各自在 `GET /api/buying` 的订单里读到 `promise:{give, send, check, days, platform}`（这张单的条款承诺了什么）与 `return`（最近一次，没有为 `null`）：`{id, part, phase, due, over, reason, note, platform, why, number, link, askedAt, declinedAt, givenAt, sentAt, gotAt, offer, settlement, endedAt, canDecline}`，`phase` 是 `asked`、`given`、`late`、`sent`、`got`、`declined`、`objected`、`bid`（卖家提了比例，等买家）、`settle`（双方同意，等卖家发出和解）、`ended`。`note`、`why`、`number`、`link` 加密存放，别人读不到；`offer` 是 `{bps, at, own, agreedAt}` 或 `null`，`own` 为真是买家自己提的；`settlement` 是 `{at, until}`：卖家（或接续它的新地址）已照同意的比例把和解贴上公告板、还没过期，此后不再有期限，也不算逾期，没有为 `null`；订单上另有一项 `settlement:{bps, at, until}`，是卖家已发出、等买家接受的和解，不论有没有在本站申请过退款；买家之后又提了新的申请，旧的和解即不算，没有为 `null`；`/api/orders` 与公开数据里没有退货。
 
+### 5.15 求购
+
+买家公开写下想买的，任何卖家都可以报价。求购与商品形制平等：有自己的页面与图片，可搜索、收藏、分享、举报，照同一份约法、同一张待审清单审核（§六）。它只在本站，不上链。
+
+**内容。** `POST /api/wants` `{title, country, digital, budget, qty, within, condition, similar, proofs, links, note, pictures, lang}`，交回 `{id}`；`PUT /api/wants/<id>` 整份改写。`title` 至多 60 字；`country` 是 `CN` 或两位国家码，**不收省份与更细的地点**，文件或文字交付的（`digital`）不填；`budget` 是全部件数连运费的 USDC，空着即「请卖家报价」；`within` 是付款后几天内收到；`condition` 为 `any`、`new`、`used`；`similar` 为真时类似的也行；`links` 至多 10 条；`pictures` 是已上传图片的 SHA-256，至多 9 张。一个账号同时至多公开 5 条，一天至多写 15 条。
+
+**审核键** = SHA-256(标题、要求、链接、图片)：只改预算、件数、国家、时间、新旧的，结论照用；改了这几项以外的，重新待审。
+
+**状态**：`pending`、`rejected`、`live`、`found`（选中了一家，或买家标为已找到）、`withdrawn`、`expired`（满 30 天）。`POST /api/wants/<id>/state` `{do: "withdraw" | "found" | "reopen"}`；重新公开再算 30 天。
+
+**谁看得到什么。** `GET /api/wants`（带 `ETag`）列出全部公开的，`GET /api/wants/<id>` 是一条。里面有几家报价（`bids`）与买家在本站有没有成交过（`dealt`：证明过归自己的地址有做成的订单），**没有买家的账号、昵称与地址**。没通过审核的只有本人读得到。`GET /api/me/wants` 是本人的，带驳回原因与每一家的报价、成交数、争议数。
+
+**报价。** `PUT /api/wants/<id>/bid` `{price, freight, days, valid, note, pictures}`，或 `{item}` 发自己一件在售的商品（价格按寄往的国家取）。报价的账号要绑有卖家地址；要寄送的还须设好退货条例。每家一份，再报即替换，至多 10 次；一条求购至多 20 家（满了答 `E_FULL`）。报价写成会话里的一张卡（请求的 `kind: "offer"`，带 `want`），会话的 `item` 是 `want:<求购>:<店铺账号>`。它不上链，别家只看得到家数。`DELETE` 撤回。
+
+**问一句。** `POST /api/wants/<id>/ask` `{text}`。买家在这个会话里回话之前，卖家只能发一条，再发答 `E_WAIT`；报价卡不算在内。买家回了话、或选中了这一家之前，会话的 `peer.address` 为 `null`，也不能导出签名记录。
+
+**选中与发布。** `POST /api/wants/<id>/pick` `{ref}`：求购转为 `found`，那一家得到通知。此后 `POST /api/me/package` `{bid: <ref>, goods}` 才肯生成商品包：名称、寄往、价格、运费、交付时间与件数照那张卡，`goods` 里写了这几项即拒绝；分类（求购不分类，上架要）、描述、图片、发货地、网络与其他条款由卖家补。上架记录带 `quote <ref>` 与 `limit 1`，不进目录、不排审核，买家在会话里照报价付款（5.5）；`GET /api/quotes` 对双方多给 `agreed`，写明选中时的价格，链上的价高出时标出来。选中而没有下文的，买家重新公开即放开。
+
+**通知**：`bid`（有新报价）、`picked`（被选中）、`bid-ready`（选中的报价已上链）、`want-quiet`（公开三天没有报价，至多一次）属 `trade`；`want-pass`、`want-reject` 总会发。
+
+**页面。** `seller.html` 是求购页，`want.html?id=` 是一条求购，`my-wants.html`（`#w=<id>` 是一条的报价）与 `want-new.html`（`?q=` 填好标题，`?u=` 填好链接，`?edit=` 修改）在买家区。求购页一行两样：「推荐 / 最新」与「筛选」（最低预算、国家和地区、实物或数字、只看我能寄到的）；`?v=mine`、`?v=saved` 是「我的报价」与「收藏的求购」，从卖家的「我的」进。「推荐」的次序在浏览器里算：报价少的、新的在前。「只看我能寄到的」按默认条款模板与在售商品的寄送范围筛。
+
+**字卡。** 发布页可以把几个字做成一张 3:4 的图：十二种样式由同一段画法在浏览器里画（`web/cards.js`），预览与成品只差尺寸；字与图都放在中间的方形里，列表裁成方形时不缺。图案从所写的字里认（`web/emoji.js`，六种语言的词表），全在本机完成。成品是一张普通的 JPEG，照图片上传、过审核。
+
 ## 六、审核
 
 每一版有效上架记录（按 `chain + termsHash`）有一个审核状态：`pending`（待审）、`pass`（通过）、`reject`（驳回）、`invalid`（格式无效，机器判）、`quote`（报价）。报价（标记块带 `quote`）不进公开目录，所以不排进待审清单，机器的各项核对照做；它该不该受理，由判官在接案时定。运营方仍可对一条报价下结论，下了就照结论显示。内容相同的版本共用一个结论：审核键 = SHA-256(商品号 + 换行 + 条款内容摘要)。条款内容摘要是整份条款去掉 `chainId`、`token`、`nonce`、`expiry`、`amount` 五项、去掉各候选行会与判官的 `quoteHash`（报价每条链各有一份，行会也会更新它）、把行会指针里的链号换成 `*`、把交付说明里 `寄送` 与 `进口关税` 两行去掉（须与标记块写成的一字不差，否则照留）、并把商品说明化成下面的样子之后，按键名排序、无空白的 JSON 的 SHA-256：标记块里去掉 `part`、`parts`、`pic`、`serves`、`postage`、`elsewhere`、`limit`、`source-price` 各行；写了 `part` 的，第一行换成 `title`。审核管的是卖什么、怎么说，不管卖多少钱：同一件商品的各种组合只审一次，换一条链、换个期限、改价格、运费或库存重发，沿用已有的结论。卖家能写的其余任何一处（说明、规格、交付说明、各档的比例与备注、三个期限、能否由买家开案、收款与押金地址、分期、候选判官）有改动，就是新的一版，重新待审。
@@ -649,6 +675,8 @@ AI 用 §5.3.2 的模型、规则与当天的总次数，每个聊天一天至�
 | `M-OPEN` | 第 1 期（不分期的即这一件）的开案期限（`openWindow`）超过 3 天：买家付款后等开案不该比这更久。第 2 期起不限：它要等上一期结束才开案，期限由 Eravon 按上一期的开案、交付、确认与裁决各段推算，商品页与付下一期的键旁写明最久等多久 |
 | `M-MISMATCH` | 图文与实际不符或信息不足 |
 | `M-OTHER` | 其他，见备注 |
+
+求购（5.15）与上架记录同在一张待审清单里，`review list`、`show`、`pass`、`reject`、`export`、`import` 对两样通用，求购的行带 `"kind":"want"`，不写是谁发的；结论不公开，只告诉本人。
 
 审核由运营方在服务器上用命令行做（`akhuzan-market review …`），可以先导出待审清单交给 AI 初筛，再导入结论。命令行把卖家写的文字里看不见的字符一律写成 `\u{…}`；导出的每一行带一句 `notice`，写明哪些字段出自卖家、只是数据。结论公开在 `data/reviews.json`。
 
@@ -788,7 +816,7 @@ AI 代理可以用 `akhuzan-market mcp --site <站点>` 的 `verify_item` 做同
 
 ## 十一、服务器接口
 
-JSON 进出。出错：HTTP 状态码加 `{"error":{"code":"E_…","message":"…"}}`。码：`E_FORM`（400）、`E_AUTH`（401）、`E_FORBIDDEN`（403）、`E_NOT_FOUND`（404）、`E_TOO_LARGE`（413）、`E_RATE`（429）、`E_SERVER`（500）。
+JSON 进出。出错：HTTP 状态码加 `{"error":{"code":"E_…","message":"…"}}`。码：`E_FORM`（400）、`E_AUTH`（401）、`E_FORBIDDEN`（403）、`E_NOT_FOUND`（404）、`E_TOO_LARGE`（413）、`E_RATE`（429）、`E_WAIT`（403，等对方回话）、`E_FULL`（409，名额已满）、`E_SERVER`（500）。
 
 | 方法与路径 | 登录 | 说明 |
 |---|---|---|
@@ -851,12 +879,15 @@ JSON 进出。出错：HTTP 状态码加 `{"error":{"code":"E_…","message":"�
 | `POST /api/conversations/<id>/messages` `{text}` | 是 | `{id, at}` |
 | `GET /api/conversations/<id>/transcript[?order=<订单地址>,…]` | 是 | 整段会话的记录，带本站签名（§5.3「导出为证据」）；只给会话双方 |
 | `GET /api/unread` | 是 | `{count, buyer, seller}`：未读总数，以及这个账号作为买家、作为店铺各有几条 |
-| `POST /api/reports` `{kind, target, reason, note?}` | 是 | `kind`：`item`、`shop`、`message`、`review`；`reason`：`prohibited`、`mismatch`、`scam`、`other`。`{ok:true}` |
+| `POST /api/reports` `{kind, target, reason, note?}` | 是 | `kind`：`item`、`shop`、`message`、`review`、`want`；`reason`：`prohibited`、`mismatch`、`scam`、`other`。`{ok:true}` |
 | `GET /api/orders?buyer=<地址,…>`、`?seller=<地址,…>` 或 `?order=<订单地址,…>` | | `{now, orders:[…]}`，见下。按订单地址查，用于付款回跳后只知道订单地址的页面：查到后把订单里的买家地址记进本机，此后按买家地址查。答复带 `ETag`（只由订单决定，不含 `now`）；请求带 `If-None-Match` 且相同时答 `304` |
 | `POST /api/receipts` `{receipt}` | | 把付款回执转给卖家（§5.8） |
 | `GET /api/receipts?order=<订单地址,…>` | | `{now, told:[…]}`：哪几单的回执已在卖家那里（§5.8） |
 | `GET /api/me/receipts` | 是 | 本店已付款、待开案的各单与回执（§5.8） |
 | `GET /api/seller/<卖家钥>/listings` | | 该卖家钥名下各版的审核状态 `[{item, chain, termsHash, title, postedAt, onSale, account, settling, quote, source, proofs, assurance, review:{result, codes, note, at}}]`，读到链头；`settling` 为真表示这一版的发布或撤下还在沉块线以上；`account` 是那一版的标记块里写的账号 |
+| `GET /api/wants`、`GET /api/wants/<id>` | 可带 | 公开的求购（5.15）|
+| `POST /api/wants`、`PUT /api/wants/<id>`、`POST /api/wants/<id>/state`、`POST /api/wants/<id>/pick`、`GET /api/me/wants` | 是 | 买家写、改、撤下与重新公开求购，选中一家 |
+| `PUT`、`DELETE /api/wants/<id>/bid`、`POST /api/wants/<id>/ask`、`GET /api/me/bids`、`PUT`、`DELETE /api/me/want/<id>` | 是 | 卖家报价、撤回、问一句，看自己的报价，收藏 |
 | `POST /api/requests` `{agents, links, country, spec, city, note}` | 是 | 向一位或几位代购发代购请求，交回 `[{id, ref, agent}]`（5.5） |
 | `GET /api/quotes?ref=<请求编号>` | | 答复这次请求的各条报价 `{now, quotes:[…]}`，读到链头（5.5） |
 | `GET /api/texts?chain=<链>&terms=<条款哈希>` | | 一条上架记录的三份原文 `{goods, delivery, terms}`；没有这一条的答 404 |
@@ -947,7 +978,7 @@ JSON 进出。出错：HTTP 状态码加 `{"error":{"code":"E_…","message":"�
 
 ## 十三、样张模式
 
-配置里 `sample = true` 时，服务器不读链：公开数据文件取自数据目录里现成的 `public/`（由 `sample/gen.py` 生成），启动时据 `catalog.json` 补出 `items/<id>.json` 与 `search.json`，并把商品、店铺账号装进库（咨询消息照常可用）；`/api/orders` 答 `sample/orders.json` 里买家地址相符的订单；`/api/seller/<卖家钥>/listings` 据目录作答；`/api/chains/live` 答 `sample/live.json` 里读好的一份，`at` 改成问的那一刻；`/api/config` 的 `sample` 为真。账号、消息、图片、举报与正式模式相同。样张版的每个回应都带 `X-Robots-Tag: noindex, nofollow`，里面虚构的商品与卖家不进搜索引擎。
+配置里 `sample = true` 时，服务器不读链：公开数据文件取自数据目录里现成的 `public/`（由 `sample/gen.py` 生成），启动时据 `catalog.json` 补出 `items/<id>.json` 与 `search.json`，并把商品、店铺账号装进库（咨询消息照常可用）；`/api/wants` 列出 `sample/wants.json`；`/api/orders` 答 `sample/orders.json` 里买家地址相符的订单；`/api/seller/<卖家钥>/listings` 据目录作答；`/api/chains/live` 答 `sample/live.json` 里读好的一份，`at` 改成问的那一刻；`/api/config` 的 `sample` 为真。账号、消息、图片、举报与正式模式相同。样张版的每个回应都带 `X-Robots-Tag: noindex, nofollow`，里面虚构的商品与卖家不进搜索引擎。
 
 **语言。** 每一页都有六种：中文在根目录，英文 `en/`、西班牙文 `es/`、阿拉伯文 `ar/`（从右往左排）、法文 `fr/`、印度尼西亚文 `id/`。页面上的字由 `sample/pages.py`、`sample/lang_pages.py` 与 `sample/lang_more.py` 生成，脚本里的字在 `web/lang/<语言>.js`，卖家区与费用、公开数据、判决、推广几页另加 `<语言>-more.js`；没写到的一条用英文，`node tools/lang-check.mjs` 核对各份的条目齐不齐。写进链上条款的店铺条款与发给 AI 助手的文字只有中英两种，其余语言用英文。目录数据只有中英两种，这几种语言读英文的那一份。换语言用页头的地球键，换完留在同一页。
 
