@@ -19,7 +19,7 @@ const asked = []; const model = httpServer((q, r) => { let b = ''; q.on('data', 
   else say(n ? '是下面哪一张？' : '请给出订单地址、案件编号或买家地址。');
   ev({ type: 'message_stop' }); r.end();
 }); }).listen(0, '127.0.0.1'); await new Promise(r => model.on('listening', r));
-const env = await start({ port: 20000 + process.pid % 20000, bin: arg('--bin'), extra: `[support]\naccount = "0x${'5d'.repeat(20)}"\n[ai]\nkey = "sk-test"\napi = "http://127.0.0.1:${model.address().port}"\n` });
+const env = await start({ port: 20000 + process.pid % 20000 * 2, bin: arg('--bin'), extra: `[support]\naccount = "0x${'5d'.repeat(20)}"\n[ai]\nkey = "sk-test"\napi = "http://127.0.0.1:${model.address().port}"\n` });
 const { tab, rough, kill } = browser(env.site, arg('--shots')); let code = 1;
 try {
   const A = await tab(), sell = (id, title, price) => env.chain.publish({ name: title, description: ['白瓷。\n', '```akhuzan.market/1', 'item ' + id, 'category home/tableware', 'account ' + SELLER, '```'].join('\n'), goodsRefs: '```eravon.goods-refs/1\n```', price, deliveryDays: 7, confirmDays: 7, openWindowSeconds: 86400, deliveryNotes: '寄出并给运单号', tiers: [[0, '照约定交付'], [100, '未交付']].map(([pct, when]) => ({ pct, when })) });

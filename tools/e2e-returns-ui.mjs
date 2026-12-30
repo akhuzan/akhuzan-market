@@ -16,7 +16,7 @@ import { browser, step, ok } from './ui-tab.mjs';
 createRequire(import.meta.url)('../web/keys.js'); const K = globalThis.AMKeys; K._use(secp);
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const SHOTS = arg('--shots'), J = JSON.stringify, sleep = ms => new Promise(r => setTimeout(r, ms));
-const who = await K.generate(), env = await start({ port: 20000 + process.pid % 20000, bin: arg('--bin', join(REPO, 'target/debug/akhuzan-market')), extra: `[judge]\naccount = "${who.address}"\n` }), SITE = env.site;
+const who = await K.generate(), env = await start({ port: 20000 + process.pid % 20000 * 2, bin: arg('--bin', join(REPO, 'target/debug/akhuzan-market')), extra: `[judge]\naccount = "${who.address}"\n` }), SITE = env.site;
 const { tab, kill, rough } = browser(SITE, SHOTS), DAY = 86400;
 const sql = q => execFileSync('sqlite3', ['-cmd', '.timeout 5000', join(env.dir, 'data/akhuzan-market.db'), q], { encoding: 'utf8' }).trim();
 let code = 1;

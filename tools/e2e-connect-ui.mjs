@@ -12,7 +12,7 @@ import { start, REPO, SELLER } from './buying-env.mjs';
 import { browser, step, ok } from './ui-tab.mjs';
 
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; }, J = JSON.stringify;
-const env = await start({ port: 20000 + process.pid % 20000, bin: arg('--bin', join(REPO, 'target/debug/akhuzan-market')) }), SITE = env.site;
+const env = await start({ port: 20000 + process.pid % 20000 * 2, bin: arg('--bin', join(REPO, 'target/debug/akhuzan-market')) }), SITE = env.site;
 const { tab, rough, kill } = browser(SITE, arg('--shots'));
 
 /* 一个电脑上的 AI 程序：登记自己、把浏览器送去同意书、在本机端口上等回来的代码 */

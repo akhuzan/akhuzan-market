@@ -9,7 +9,7 @@ import { browser, step, ok } from './ui-tab.mjs';
 
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const J = JSON.stringify, sleep = ms => new Promise(r => setTimeout(r, ms));
-const env = await start({ port: 20000 + process.pid % 20000, bin: arg('--bin', join(REPO, 'target/debug/akhuzan-market')) }), SITE = env.site, { chain } = env;
+const env = await start({ port: 20000 + process.pid % 20000 * 2, bin: arg('--bin', join(REPO, 'target/debug/akhuzan-market')) }), SITE = env.site, { chain } = env;
 const { tab, kill, rough } = browser(SITE, arg('--shots'));
 const UA = { ios: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1', droid: 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36' };
 /* 一台设备：kind 是 ios、droid 或电脑。files：这台手机的浏览器肯分享文件 */

@@ -9,7 +9,7 @@ import { browser, step, ok } from './ui-tab.mjs';
 
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const J = JSON.stringify;
-const env = await start({ port: 20000 + process.pid % 20000, bin: arg('--bin', join(REPO, 'target/debug/akhuzan-market')) }), SITE = env.site;
+const env = await start({ port: 20000 + process.pid % 20000 * 2, bin: arg('--bin', join(REPO, 'target/debug/akhuzan-market')) }), SITE = env.site;
 const { tab, kill, rough } = browser(SITE, arg('--shots'));
 const pass = title => { const l = env.cli('review', 'export').trim().split('\n').filter(Boolean).map(x => JSON.parse(x)), w = l.find(x => x.title === title); ok(w && w.kind === 'want' && w.status === 'pending', '在同一份审核清单里：' + title); env.cli('review', 'pass', w.key); };
 /* 放一张照片：页面里现画的 */
@@ -47,6 +47,9 @@ try {
   await A.go('/seller.html', `document.querySelectorAll('.card.want').length === 3`); ok(await A.ev(`document.querySelector('.top .nav.left a').textContent.trim() === '求购'`), '顶栏第一格是求购'); await A.has('#wants', '请卖家报价'); await A.has('.card.want[data-want="' + id + '"]', '日本'); ok(!(await A.text('#wants')).includes('寄往') && !(await A.text('#wants')).includes('海边的人'), '只写地方，不写是谁');
   await A.shot('b1-board'); await A.shot('b1-board', 375, 1200); await A.shot('b1-board', 375, 812); await wide(A);
   ok(await A.ev(`[...document.querySelectorAll('.wone button')].map(b => b.textContent.trim()).join() === '推荐,最新,筛选' && document.querySelector('#w-filter').hidden && !document.querySelector('#wants .chips')`), '只有一行：推荐、最新、筛选'); await A.click('#w-fbtn'); await A.shot('b2-filter', 375, 812); await A.shot('b2-filter'); await wide(A); await A.set({ '#w-q': '花瓶' }); await A.until('按字搜到', `document.querySelectorAll('.card.want').length === 1`); await A.set({ '#w-q': '' }); await A.set({ '#w-to': 'JP' }); await A.until('按地方筛', `document.querySelectorAll('.card.want').length === 2 || document.querySelectorAll('.card.want').length === 1`); await A.set({ '#w-to': '' }); await A.set({ '#w-kind': 'digital' }); await A.until('只看数字', `document.querySelectorAll('.card.want').length === 1`); await A.set({ '#w-kind': '' });
+  { const n = () => A.ev(`document.querySelectorAll('.card.want').length`), was = await n(); if (await A.ev(`document.querySelector('#w-filter').hidden`)) await A.click('#w-fbtn');
+    ok(await A.ev(`[...document.querySelectorAll('select')].every(x => !x.checkVisibility())`), '没有系统选项框'); await A.click('[data-for=w-kind]'); await A.click('.opt1[data-v=digital]'); ok(await n() < was, '自己的单子：选了就生效'); await A.click('[data-for=w-kind]'); await A.click('.opt1[data-v=""]');
+    await A.pick('#w-to', 'JP'); ok(await A.ev(`document.querySelectorAll('.card.want').length > 0 && location.search.includes('to=JP')`), '国家走国家选择器'); await A.click('#w-to + .px'); ok(await n() === was, '取消后都回来'); await A.click('#w-fbtn'); }
   await A.click(`.card.want[data-want="${id}"] .fav`); await A.until('收藏了', `document.querySelector('.card.want[data-want="${id}"] .fav').classList.contains('on')`); await A.go('/seller-shop.html', `!!document.querySelector('.acctnav')`); await A.has('.acctnav', '收藏的求购'); await A.go('/seller.html?v=saved', `document.querySelectorAll('.card.want').length === 1`); await A.has('#wants', '收藏的求购');
 
   step('报价之前：先有卖家地址，再有退货条例');

@@ -12,7 +12,7 @@ import { start, REPO, SELLER } from './buying-env.mjs';
 import { browser, step, ok } from './ui-tab.mjs';
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const SHOTS = arg('--shots'), J = JSON.stringify, sleep = ms => new Promise(r => setTimeout(r, ms));
-const env = await start({ port: 20000 + process.pid % 20000, bin: arg('--bin', join(REPO, 'target/debug/akhuzan-market')) }), { tab, kill } = browser(env.site, SHOTS);
+const env = await start({ port: 20000 + process.pid % 20000 * 2, bin: arg('--bin', join(REPO, 'target/debug/akhuzan-market')) }), { tab, kill } = browser(env.site, SHOTS);
 let code = 1;
 /* 模拟链上没有人民币的价源：给页面读到的实时读数里补上一条 */
 const RATE = `(() => { const f = window.fetch; window.fetch = async (u, o) => { const r = await f(u, o); if (!String(u).includes('api/chains/live')) return r; const j = await r.json(); j.chains.push({ chain: 1, cnyUsd: '0.15000000' }); return new Response(JSON.stringify(j), { status: 200, headers: { 'content-type': 'application/json' } }); }; })()`;

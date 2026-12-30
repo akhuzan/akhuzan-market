@@ -109,10 +109,9 @@
     let timer; q.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => { st.q = q.value.trim(); draw(); }, 200); });
     const head = el('div', { class: 'lhead wtop' }, el('h1', {}, T.t), cnt), find = el('div', { class: 'wsearch' }, icon('search', 18), q);
     /* 一行：搜索、推荐与最新、筛选；手机上搜索独占一行。其余条件都收在筛选里 */
-    const places = [...new Set(all.filter(w => w.country).map(w => w.country))].sort((a, b) => spot(a).localeCompare(spot(b)));
     const pick = (id, k, any, l) => el('select', { class: 'sel sm', id, 'aria-label': any, onchange: e => { st[k] = e.target.value; draw(); } }, el('option', { value: '' }, any), l.map(([x, t]) => el('option', { value: x, selected: x === st[k] }, t)));
     const panel = el('div', { class: 'wfilter', id: 'w-filter', hidden: true }, el('input', { class: 'inp sm', id: 'w-min', type: 'number', min: 0, inputmode: 'decimal', placeholder: T.least, 'aria-label': T.least, value: st.min, onchange: e => { st.min = e.target.value; draw(); } }),
-      pick('w-to', 'to', T.anyPlace, places.map(x => [x, spot(x)])), pick('w-kind', 'kind', T.anyKind, [['goods', T.goods], ['digital', T.digital]]),
+      A.pl.placeBtn({ id: 'w-to', value: () => st.to, home: true, any: T.anyPlace, plain: true, onpick: c => { st.to = c; draw(); } }), pick('w-kind', 'kind', T.anyKind, [['goods', T.goods], ['digital', T.digital]]),
       reach ? el('label', { class: 'switch sm' }, el('input', { type: 'checkbox', role: 'switch', id: 'w-reach', checked: st.reach, onchange: e => { st.reach = e.target.checked; store.set('wantReach', st.reach); draw(); } }), el('span', { class: 'knob', 'aria-hidden': 'true' }), T.reach) : null);
     const fbtn = el('button', { type: 'button', class: 'fbtn', id: 'w-fbtn', 'aria-expanded': 'false', 'aria-controls': 'w-filter', onclick: () => { panel.hidden = !panel.hidden; fbtn.setAttribute('aria-expanded', !panel.hidden); fbtn.classList.toggle('on', !panel.hidden); } }, icon('filter'), el('span', {}, S.filter)), bar = el('div', { class: 'wone' }, find, fbtn);
     function draw() {
@@ -333,7 +332,7 @@
   }
   /* 分类由发布的那一家选：买家写求购时不用管 */
   const catSel = id => el('select', { class: 'sel', id }, el('option', { value: '' }, T.p.catPick), A.CAT.categories.map(c => el('optgroup', { label: c.label }, c.subs.filter(s => s.id !== 'shipping').map(s => el('option', { value: c.id + '/' + s.id }, s.label)))));
-  const entry = (cls = '') => el('a', { class: 'wentry ' + cls, href: 'want-new.html' }, el('span', { class: 'ti2' }, icon('want', 19)), el('span', { class: 'm' }, el('b', {}, T.post), el('small', {}, T.postP)), icon('right', 16));
+  const entry = () => el('a', { class: 'linkbtn nolink wentry', href: 'want-new.html' }, icon('want', 16), T.post);
   const noHit = q => el('div', { class: 'wnohit' }, el('p', {}, T.noHit), el('a', { class: 'btn primary', id: 'want-it', href: 'want-new.html?q=' + encodeURIComponent(q) }, T.wantIt(q)));
 
   A.wants = { spot, T, card, bidCard, bidFoot, headLine, entry, noHit, bidSheet, catSel, stateOf };

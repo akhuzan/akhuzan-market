@@ -4,7 +4,7 @@
 import { start, REPO } from './buying-env.mjs'; import { demo } from './buying-demo.mjs'; import { browser } from './ui-tab.mjs'; import { join } from 'node:path'; import { tmpdir } from 'node:os'; import { mkdirSync } from 'node:fs';
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const log = console.log; console.log = () => { };
-const env = await start({ port: 20000 + process.pid % 20000, bin: arg('--bin', join(REPO, 'target/debug/akhuzan-market')) }), who = await demo(env), dir = join(tmpdir(), 'akhuzan-left'); mkdirSync(dir, { recursive: true });
+const env = await start({ port: 20000 + process.pid % 20000 * 2, bin: arg('--bin', join(REPO, 'target/debug/akhuzan-market')) }), who = await demo(env), dir = join(tmpdir(), 'akhuzan-left'); mkdirSync(dir, { recursive: true });
 const { tab, kill } = browser(env.site, dir);
 const PAGES = { buyer: ['', 'agents.html', 'request.html', 'category.html', 'list.html', 'orders.html', 'parcels.html', 'messages.html', 'me.html', 'me.html#account', 'me.html#notify', 'me.html#security', 'me.html#rules', 'me.html#privacy', 'me.html#fav', 'start.html', 'promote.html', 'fees.html', 'data.html', 'rulings.html', 'legal.html'],
   agent: ['seller.html', 'seller-items.html', 'seller-orders.html', 'seller-parcels.html', 'seller-messages.html', 'seller-shop.html', 'seller-agent.html', 'sell.html', 'seller-start.html'] };

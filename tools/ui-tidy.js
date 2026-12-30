@@ -3,6 +3,8 @@
   const out = [], vis = e => { const r = e.getBoundingClientRect(), c = getComputedStyle(e); return r.width > 1 && r.height > 1 && c.visibility !== 'hidden' && c.opacity !== '0' && e.checkVisibility() && !e.closest('[hidden],.sk,.skl,.sheet .x'); };
   const name = e => (e.id ? '#' + e.id : e.tagName.toLowerCase() + (typeof e.className === 'string' && e.className ? '.' + e.className.trim().split(/\s+/).join('.') : '')) + ' 「' + (e.value || e.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 24) + '」';
   const root = document.querySelector('.sheet') || document.body, all = [...root.querySelectorAll('*')].filter(vis);
+  /* 0 系统自己的选项框：全站一律换成 base.js 里那份单子 */
+  for (const e of all) if (e.matches('select,input[list]')) out.push('系统选项框 ' + name(e));
   /* 1 文字比框高或比框宽，又不是有意省略、可滚动的 */
   for (const e of all) {
     const c = getComputedStyle(e);
@@ -26,7 +28,7 @@
     if (a.width > 4 && (Math.min(l, r) < 4 || Math.abs(l - r) > 7) && b.width - a.width < 60) out.push(`贴边 ${name(e)} 左 ${l.toFixed(0)} 右 ${r.toFixed(0)}`);
   }
   /* 3 带文字的叶子元素彼此压住（同一层的） */
-  const leaf = all.filter(e => (e.matches('input,select,textarea,button,a,img') || (e.children.length === 0 && e.textContent.trim())) && !e.closest('.top,.tabbar,.buybar,.oside,.aside,.toast,.pickpop,.gallery,.thumb,.gpic,.card,.agcard') && !e.matches('input[type=checkbox],input[type=radio],input[type=file],em,option') && getComputedStyle(e).position !== 'absolute');
+  const leaf = all.filter(e => (e.matches('input,select,textarea,button,a,img') || (e.children.length === 0 && e.textContent.trim())) && !e.closest('.top,.tabbar,.buybar,.oside,.aside,.toast,.pickpop,.gallery,.thumb,.optpop,.gpic,.card,.agcard') && !e.matches('input[type=checkbox],input[type=radio],input[type=file],em,option') && getComputedStyle(e).position !== 'absolute');
   /* 被滚动容器裁掉的部分看不见，不算压住 */
   const seen = e => { let r = e.getBoundingClientRect(), b = { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) { if (/auto|scroll|hidden|clip/.test(getComputedStyle(p).overflowY)) { const q = p.getBoundingClientRect(); b = { left: Math.max(b.left, q.left), right: Math.min(b.right, q.right), top: Math.max(b.top, q.top), bottom: Math.min(b.bottom, q.bottom) }; } } return b; };
   /* 一方所在的整块面板不透明地盖在另一方上面：另一方看不见，也不算 */

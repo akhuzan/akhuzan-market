@@ -15,7 +15,7 @@ import { browser, step, ok } from './ui-tab.mjs';
 
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const J = JSON.stringify, sleep = ms => new Promise(r => setTimeout(r, ms)), ZIPS = arg('--zips');
-const env = await start({ port: 20000 + process.pid % 20000, bin: arg('--bin', join(REPO, 'target/debug/akhuzan-market')) }), SITE = env.site, { chain } = env;
+const env = await start({ port: 20000 + process.pid % 20000 * 2, bin: arg('--bin', join(REPO, 'target/debug/akhuzan-market')) }), SITE = env.site, { chain } = env;
 const { tab, kill } = browser(SITE, arg('--shots'));
 const keep = (l, name) => { if (ZIPS) { mkdirSync(ZIPS, { recursive: true }); l.forEach((p, i) => writeFileSync(join(ZIPS, `${name}-${i + 1}.zip`), p.zip)); } return l.flatMap(p => p.doc.drafts); };
 let code = 1;

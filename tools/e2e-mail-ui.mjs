@@ -24,7 +24,7 @@ const asked = []; const model = httpServer((q, r) => { let b = ''; q.on('data', 
   ev({ type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 5 } }); ev({ type: 'message_stop' }); r.end();
 }); }).listen(0, '127.0.0.1'); await new Promise(r => model.on('listening', r));
 const desk = await K.generate(), IN = 'in-'.repeat(12);
-const env = await start({ port: 20000 + process.pid % 20000, bin: arg('--bin'), extra: `[mail]\nsmtp = "smtp://127.0.0.1:${smtp.address().port}"\nuser = "u"\npassword = "p"\nfrom = "noreply@akhuzanmarket.xyz"\n[support]\naccount = "${desk.address}"\nemail = "support@akhuzanmarket.xyz"\ninbound = "${IN}"\n[ai]\nkey = "sk-test"\napi = "http://127.0.0.1:${model.address().port}"\n` });
+const env = await start({ port: 20000 + process.pid % 20000 * 2, bin: arg('--bin'), extra: `[mail]\nsmtp = "smtp://127.0.0.1:${smtp.address().port}"\nuser = "u"\npassword = "p"\nfrom = "noreply@akhuzanmarket.xyz"\n[support]\naccount = "${desk.address}"\nemail = "support@akhuzanmarket.xyz"\ninbound = "${IN}"\n[ai]\nkey = "sk-test"\napi = "http://127.0.0.1:${model.address().port}"\n` });
 const { tab, rough, kill } = browser(env.site, arg('--shots')), letter = async (what, n) => { for (let i = 0; i < 150; i++) { if (letters.length > n) return letters.at(-1); await new Promise(r => setTimeout(r, 100)); } throw new Error('没有收到信：' + what); };
 let code = 1;
 try {

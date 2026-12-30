@@ -58,7 +58,7 @@
     zh: {
       sample: '样张 · 商品、卖家、订单与链上记录均为示例',
       preview: '预览版，尚未开放交易', enterPreview: '进入预览', promoNote: '开站期活动：介绍卖家入驻，6 个月内分得市场仲裁收入的 30%', locked: '尚未开放交易',
-      favOn: '已收藏', favOff: '已取消收藏', fav: '收藏', close: '关闭', copied: '已复制', copy: '复制', share: '复制链接', linkCopied: '已复制链接', top: '回到顶部', cancel: '取消', inApp: '在应用中继续', ok: '确定', save: '保存', edit: '编辑', send: '发送', retry: '重试',
+      findT: '搜索', findNone: '没有匹配的选项', favOn: '已收藏', favOff: '已取消收藏', fav: '收藏', close: '关闭', copied: '已复制', copy: '复制', share: '复制链接', linkCopied: '已复制链接', top: '回到顶部', cancel: '取消', inApp: '在应用中继续', ok: '确定', save: '保存', edit: '编辑', send: '发送', retry: '重试',
       netErr: '无法连接服务器。请稍后重试。', loadErr: '无法读取目录。请刷新页面。',
       toai: { k: '发给 AI 助手', copied: '已复制，粘贴给 AI 助手', filed: '商品包已下载，步骤已复制，请一起发给 AI 助手', ready: '商品包已备好', sign: '由装有 Eravon 的 AI 助手签名，把它给你的链接在本浏览器中打开。', wait: '等待验证', bind: '由装有 Eravon 的 AI 助手签名' }, refund: '退款地址', refundPh: '0x…（选填）', addrErr: '地址格式无效。请填写 0x 开头的 40 位十六进制地址。',
       phases: n => `分 ${n} 期`, priceFrom: 'USDC 起', left: n => n === 1 ? '仅剩 1 件' : `余 ${n} 件`, soldOut: '无货',
@@ -316,7 +316,7 @@
     en: {
       sample: 'Sample · items, sellers, orders and chain records are examples',
       preview: 'Preview. Trading is not open yet.', enterPreview: 'Open the preview', promoNote: 'Launch offer: bring in a seller and get 30% of the market’s arbitration income for 6 months', locked: 'Trading not open yet',
-      favOn: 'Saved', favOff: 'Removed', fav: 'Save', close: 'Close', copied: 'Copied', copy: 'Copy', share: 'Copy link', linkCopied: 'Link copied', top: 'Back to top', cancel: 'Cancel', inApp: 'Continue in the app', ok: 'OK', save: 'Save', edit: 'Edit', send: 'Send', retry: 'Retry',
+      findT: 'Search', findNone: 'No option matches', favOn: 'Saved', favOff: 'Removed', fav: 'Save', close: 'Close', copied: 'Copied', copy: 'Copy', share: 'Copy link', linkCopied: 'Link copied', top: 'Back to top', cancel: 'Cancel', inApp: 'Continue in the app', ok: 'OK', save: 'Save', edit: 'Edit', send: 'Send', retry: 'Retry',
       netErr: 'Unable to reach the server. Please try again later.', loadErr: 'Unable to read the catalog. Please refresh the page.',
       toai: { k: 'Send to AI assistant', copied: 'Copied. Paste it to your AI assistant', filed: 'Package downloaded and steps copied. Send both to your AI assistant', ready: 'The package is ready', sign: 'An AI assistant with Eravon signs it. Open the link it gives you in this browser.', wait: 'Waiting for the proof', bind: 'Signed by an AI assistant that has Eravon' }, refund: 'Refund address', refundPh: '0x… (optional)', addrErr: 'Invalid address. Please enter 0x followed by 40 hex characters.',
       phases: n => `${n} phases`, priceFrom: 'USDC and up', left: n => n === 1 ? 'Only 1 left' : `${n} left`, soldOut: 'Out of stock',
@@ -2052,6 +2052,61 @@
 
   /* 圣山契约行会的网站，本站的六种语言它都有 */
   const GUILD_SITE = 'https://akhuzan.xyz/' + (LANG === 'zh' ? '' : LANG + '/');
+  /* ---------- 下拉选择：全站自己的一份，系统的选项框不出现 ----------
+     <select> 照常写、照常读写 value、照常发 change；放进页面的那一刻由这里换成一枚按键，
+     点开是自己的单子：电脑上贴着按键，手机上从底下升起。选项多的带搜索。 */
+  const optionsOf = sel => [...sel.options].filter(o => !o.hidden && !o.disabled);
+  function dressSelect(sel) {
+    if (sel._btn) { if (sel._btn.previousSibling !== sel) sel.after(sel._btn); return; }
+    const lab = () => sel.getAttribute('aria-label') || (sel.id && ($(`label[for="${sel.id}"]`) || {}).textContent) || (sel.closest('label') && ($('span', sel.closest('label')) || {}).textContent) || '';
+    const txt = el('span', { class: 'st', dir: 'auto' }), b = el('button', { type: 'button', 'aria-haspopup': 'listbox', 'aria-expanded': 'false', onclick: e => { e.preventDefault(); e.stopPropagation(); openOptions(sel, b, lab()); } }, txt);
+    const paint = () => { const o = sel.selectedOptions[0], w = o ? o.textContent : ''; if (txt.textContent !== w) txt.textContent = w; b.className = sel.className.replace(/\s*\bselx\b/, '') + ' selb' + (o && !o.value ? ' unset' : ''); b.disabled = sel.disabled; b.hidden = sel.hidden; const l = lab().trim(); b.setAttribute('aria-label', l ? `${l} ${w}` : w); if (sel.id) b.dataset.for = sel.id; };
+    b.addEventListener('keydown', e => { if (['ArrowDown', 'ArrowUp'].includes(e.key)) { e.preventDefault(); b.click(); } });
+    for (const k of ['value', 'selectedIndex']) { const d = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, k); Object.defineProperty(sel, k, { configurable: true, get() { return d.get.call(this); }, set(v) { d.set.call(this, v); paint(); } }); }
+    sel.focus = o => b.focus(o); sel.scrollIntoView = o => b.scrollIntoView(o);
+    sel._btn = b; sel._paint = paint; sel.classList.add('selx'); sel.tabIndex = -1; sel.after(b); paint();
+    sel.addEventListener('change', paint); new MutationObserver(paint).observe(sel, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class', 'disabled', 'hidden', 'aria-label', 'selected'] });
+  }
+  let optShut = null;
+  function openOptions(sel, b, title) {
+    if (optShut) { const same = optShut.of === b; optShut(); if (same) return; }
+    const all = optionsOf(sel), many = all.length > 12, phone = matchMedia('(max-width:720px)').matches;
+    const list = el('div', { class: 'optlist', role: 'listbox', 'aria-label': title, tabindex: -1 }), q = many ? el('input', { type: 'search', placeholder: S.findT, 'aria-label': S.findT, autocomplete: 'off', spellcheck: 'false' }) : null;
+    let rows = [], at = -1, sh = null;
+    const go = i => { if (!rows.length) return; at = (i + rows.length) % rows.length; rows.forEach((r, j) => r.classList.toggle('at', j === at)); rows[at].scrollIntoView({ block: 'nearest' }); };
+    const take = o => { const was = sel.value; shut(); if (o.value !== was || !sel.selectedOptions.length) { sel.value = o.value; for (const t of ['input', 'change']) sel.dispatchEvent(new Event(t, { bubbles: true })); } b.focus({ preventScroll: true }); };
+    const draw = () => {
+      const k = q ? q.value.trim().toLowerCase() : ''; let grp = null; const out = []; rows = [];
+      for (const o of all) {
+        const g = o.parentNode.tagName === 'OPTGROUP' ? o.parentNode.label : ''; if (k && !(o.textContent + ' ' + g).toLowerCase().includes(k)) continue;
+        if (g && g !== grp) out.push(el('div', { class: 'optg', role: 'presentation' }, g)); grp = g;
+        const on = o.value === sel.value, r = el('button', { type: 'button', role: 'option', tabindex: -1, class: 'opt1' + (on ? ' on' : ''), 'aria-selected': on, 'data-v': o.value, onclick: () => take(o) }, el('span', { dir: 'auto' }, o.textContent), on ? icon('check', 16) : null); rows.push(r); out.push(r);
+      }
+      list.replaceChildren(...(out.length ? out : [el('div', { class: 'empty-s' }, S.findNone)]));
+    };
+    const keys = e => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); shut(); b.focus({ preventScroll: true }); }
+      else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); go(at + (e.key === 'ArrowDown' ? 1 : -1)); }
+      else if (e.key === 'Enter') { e.preventDefault(); if (rows[at]) rows[at].click(); }
+      else if (e.key === 'Tab') shut();
+    };
+    const away = e => { if (!pop.contains(e.target) && !b.contains(e.target)) shut(); }, moved = e => { if (!pop.contains(e.target)) shut(); };
+    const pop = el('div', { class: 'optpop' }, q ? el('div', { class: 'optq' }, icon('search', 17), q) : null, list);
+    function shut() { if (!optShut) return; optShut = null; b.setAttribute('aria-expanded', 'false'); document.removeEventListener('keydown', keys, true); document.removeEventListener('pointerdown', away, true); removeEventListener('scroll', moved, true); removeEventListener('resize', shut); if (sh) sh.close(); else pop.remove(); }
+    optShut = shut; optShut.of = b; draw(); if (q) q.addEventListener('input', () => { draw(); at = -1; if (q.value) go(0); }); b.setAttribute('aria-expanded', 'true'); document.addEventListener('keydown', keys, true);
+    if (phone) { sh = sheetOf(title.trim(), pop); sh.mask.classList.add('optsheet'); sh.mask.addEventListener('click', e => { if (e.target === sh.mask || e.target.closest('header .x')) shut(); }); }
+    else {
+      document.body.append(pop); const r = b.getBoundingClientRect(), below = innerHeight - r.bottom - 14, above = r.top - 14, h = pop.scrollHeight, up = below < Math.min(h, 300) && above > below, w = Math.max(r.width, Math.min(pop.offsetWidth, innerWidth - 24));
+      pop.style.minWidth = r.width + 'px'; pop.style.maxHeight = Math.min(380, up ? above : below) + 'px'; pop.style.left = Math.max(12, Math.min(document.dir === 'rtl' ? r.right - w : r.left, innerWidth - w - 12)) + 'px'; pop.style[up ? 'bottom' : 'top'] = (up ? innerHeight - r.top + 6 : r.bottom + 6) + 'px';
+      document.addEventListener('pointerdown', away, true); addEventListener('scroll', moved, true); addEventListener('resize', shut);
+    }
+    const i = rows.findIndex(r => r.classList.contains('on')); if (i >= 0) go(i); if (q && !phone) q.focus({ preventScroll: true });
+  }
+  const dressAll = n => { if (n.nodeType !== 1) return; if (n.tagName === 'SELECT') dressSelect(n); else if (n.firstElementChild) n.querySelectorAll('select').forEach(dressSelect); };
+  dressAll(document.documentElement);
+  new MutationObserver(l => { for (const m of l) { m.addedNodes.forEach(dressAll); m.removedNodes.forEach(n => { if (n._btn && !n.isConnected && n._btn.isConnected) n._btn.remove(); }); } }).observe(document.documentElement, { childList: true, subtree: true });
+  document.addEventListener('click', e => { const l = e.target.closest && e.target.closest('label'), c = l && l.control; if (c && c._btn && !c._btn.contains(e.target)) { e.preventDefault(); c._btn.focus(); } });
+
   window.AM = { lineageRow, $, $$, qs, B, PAGE, ROOT, LANG, EN, DL, GUILD_SITE, LOC, SORT, words, S, ICON, catIcon, el, icon, short, num, toast, store, isAddr, fmtTime, fmtDate, tzOf, sysTz, tzOffset, tzList, dur, isAndroid, isIOS, isMobile, copyText, avatarOf, crow, emptyState, segOf, sheetOf,
     loadCatalog, get CAT() { return CAT; }, get PROF() { return PROF; }, get STATE() { return STATE; }, get CONF() { return CONF; }, get PHOTOS() { return PHOTOS; },
     locked, previewUrl: () => CONF.previewUrl || '', transcriptSigner: () => CONF.transcriptSigner || '', L, itemOf, sellerOf, shopOf, catOf, catName, subOf, subName, chainOf, netName, netShort, prefChain, scan, netSeg, img, imgSha, staged, fundAvail, depositNeed, depositOk, depositAny, BRAND,

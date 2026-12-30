@@ -17,7 +17,7 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url)), BIN = arg('--bin', j
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', J = JSON.stringify;
 const sleep = ms => new Promise(r => setTimeout(r, ms)), step = m => console.log('·', m);
 const ok = (c, m) => { if (!c) { console.error('FAILED:', m); throw new Error(m); } console.log('  ✓', m); };
-const dir = mkdtempSync(join(tmpdir(), 'akhuzan-pw-')), port = 20000 + process.pid % 20000, SITE = `http://localhost:${port}`;
+const dir = mkdtempSync(join(tmpdir(), 'akhuzan-pw-')), port = 20000 + process.pid % 20000 * 2, SITE = `http://localhost:${port}`;
 writeFileSync(join(dir, 'config.toml'), `listen = "127.0.0.1:${port}"\ndata_dir = ${J(join(dir, 'data'))}\nweb_dir = ${J(join(ROOT, 'web'))}\nsite_origin = "${SITE}"\nsecret = "${'ab'.repeat(32)}"\nclient_ip_header = "X-Visitor"\nbuyer_proofs = true\neravon_login = true\n`);
 // 页面要有一份目录才打得开；不读链的服务器没有，给它一份空的
 const pub = join(dir, 'data', 'public'); mkdirSync(pub, { recursive: true });
