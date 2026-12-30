@@ -1243,6 +1243,7 @@ html.ready main.wrap:has(.msgs.open)>*{animation:none}
 .bindrow .tag{white-space:normal;height:auto;overflow-wrap:anywhere}
 .bindrow .linkbtn{flex:none;white-space:nowrap}
 .bindacts{flex:none;display:flex;align-items:center;gap:18px}
+#ag-decl .agacts{justify-content:flex-end}.agacts>#ag-withdraw{margin-inline-end:auto}
 #ag-decl{scroll-margin-top:calc(var(--hh) + 12px)}
 @media (max-width:760px){.bindrow:has(.bindacts){flex-direction:column;align-items:flex-start;gap:10px}}
 .bindform{display:flex;flex-direction:column;gap:10px}

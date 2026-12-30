@@ -1631,13 +1631,14 @@
       const reason = r => (r.codes || []).map(A.codeText).join('；') + (r.note ? (r.codes && r.codes.length ? S.sep : '') + r.note : '');
       const state = !d ? null : d.stopped ? el('div', { class: 'bindrow' }, el('div', {}, el('span', { class: 'tag warm' }, G.stopped)))
         : el('div', { class: 'bindrow' }, el('div', {}, el('span', { class: 'tag ' + ({ pass: 'ok', reject: 'warm' }[d.review.result] || '') }, G.st[d.review.result] || d.review.result), el('small', { id: 'ag-scope-now' }, G.sc[A.scopeOf(d)] + (d.ship ? S.sep + G.destK + ' ' + A.shipText(d) : '') + (d.cap ? S.sep + G.capK + ' ' + A.capText(d) : '')),
-            d.review.result === 'pass' ? el('small', { class: 'agshare', id: 'ag-mypage' }, el('a', { class: 'linkbtn', href: A.agentHref({ account: acct.address }) }, G.myPage), A.copyAgentLink({ account: acct.address })) : null, d.review.result === 'reject' && reason(d.review) ? el('small', {}, reason(d.review)) : null),
-          el('span', { class: 'bindacts' }, el('button', { type: 'button', class: 'linkbtn', id: 'ag-edit', onclick: () => { $('#ag-decl').scrollIntoView({ behavior: 'smooth', block: 'start' }); homeOn.focus({ preventScroll: true }); } }, G.editDecl),
-            /* 撤回点两下：和修改挨着，免得误点 */
-            el('button', { type: 'button', class: 'linkbtn', id: 'ag-withdraw', onclick: async e => {
-              const b = e.currentTarget; if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = G.withdrawSure; setTimeout(() => { delete b.dataset.sure; b.textContent = G.withdraw; }, 4000); return; }
-              try { took(await A.api('DELETE', '/me/agent')); toast(G.withdrawn); draw(); } catch (x) { toast(S.netErr); }
-            } }, G.withdraw)));
+            d.review.result === 'reject' && reason(d.review) ? el('small', {}, reason(d.review)) : null),
+          el('span', { class: 'bindacts' }, d.review.result === 'pass' ? el('a', { class: 'linkbtn', id: 'ag-mypage', href: A.agentHref({ account: acct.address }) }, G.myPage) : null,
+            el('button', { type: 'button', class: 'linkbtn', id: 'ag-edit', onclick: () => { $('#ag-decl').scrollIntoView({ behavior: 'smooth', block: 'start' }); homeOn.focus({ preventScroll: true }); } }, G.editDecl)));
+      /* 撤回少用，又会下架：放在表单左下角，点两下 */
+      const drop = !d ? null : el('button', { type: 'button', class: 'btn ghost', id: 'ag-withdraw', onclick: async e => {
+        const b = e.currentTarget; if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = G.withdrawSure; setTimeout(() => { delete b.dataset.sure; b.textContent = G.withdraw; }, 4000); return; }
+        try { took(await A.api('DELETE', '/me/agent')); toast(G.withdrawn); draw(); } catch (x) { toast(S.netErr); }
+      } }, G.withdraw);
       box.replaceChildren(
         el('div', { class: 'pagehead flat' }, el('h1', {}, G.sT), d ? A.bu.pauseSwitch(acct, a => { took(a); draw(); }) : null),
         el('div', { class: 'agpage' },
@@ -1652,7 +1653,7 @@
                 el('label', { for: 'ag-cap' }, G.capL), el('div', {}, capIn, el('p', { class: 'hint' }, G.capHint)),
                 el('label', {}, G.proofsL), proofs,
                 abroadMore,
-                el('p', { class: 'hint', id: 'ag-note' }, d && d.review.result === 'pass' ? G.editNote : G.declHint), err, el('div', { class: 'acts' }, save))),
+                el('p', { class: 'hint', id: 'ag-note' }, d && d.review.result === 'pass' ? G.editNote : G.declHint), err, el('div', { class: 'acts agacts' }, drop, save))),
             /* 退货条例与条款模板全店共用，只在「我的 › 条款」一处改 */
             acct.agent ? (said => el('a', { class: 'aicard', id: 'ag-terms', href: 'seller-shop.html#terms' }, el('span', { class: 'meta' }, el('b', {}, S.termsT), el('small', {}, A.rt.T.rules + S.sep + A.gd.T.df.t)), said ? el('span', { class: said[1] ? 'due' : 'faint' }, said[0]) : null, icon('right', 14)))(termsSaid(acct)) : null,
             A.bu.termsForm(acct, a => { took(a); draw(); })),
