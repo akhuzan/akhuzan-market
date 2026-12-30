@@ -1105,11 +1105,13 @@
       ['input', 'change'].forEach(k => sh.mask.addEventListener(k, () => err.classList.remove('on')));
     }
     async function loadList() { if (!acct) return drawList(); try { convs = (await A.api('GET', '/conversations')).filter(c => c.role === mineAs); drawList(); A.paintUnread(); } catch (e) { if (!convs.length) listEl.replaceChildren(emptyState(S.netErr)); } }
+    /* 求购的买家下单以后，卖家在这里看得到完整地址，点一下复制 */
+    const whoIs = p => el('b', {}, p.nickname, mineAs === 'seller' && thread.want && thread.peer.address ? el('button', { type: 'button', class: 'caddr mono', title: thread.peer.address, onclick: async () => { if (await copyText(thread.peer.address)) toast(S.copied); } }, short(thread.peer.address)) : null);
     async function poll() {
       if (cur == null || cur === 'ai' || document.hidden) return;
       try {
         const d = await A.api('GET', `/conversations/${cur}?after=${lastId}`);
-        if (JSON.stringify(d.want) !== JSON.stringify(thread.want)) { thread.want = d.want; thread.peer = d.peer; const h = $('.citem', paneEl); if (h && d.want) h.replaceWith(A.wants.headLine(d.want)); paintDeal($('.log', paneEl)); }
+        if (JSON.stringify(d.want) !== JSON.stringify(thread.want)) { thread.want = d.want; if (JSON.stringify(d.peer) !== JSON.stringify(thread.peer)) { thread.peer = d.peer; const p = peerProf(d.peer, thread.support), b = $('.chead b', paneEl), v = $('.chead .av', paneEl); if (b) b.replaceWith(whoIs(p)); if (v) v.replaceWith(avatarOf(p)); } const h = $('.citem', paneEl); if (h && d.want) h.replaceWith(A.wants.headLine(d.want)); paintDeal($('.log', paneEl)); }
         if (d.messages.length) { const log = $('.log', paneEl); const stick = log.scrollHeight - log.scrollTop - log.clientHeight < 80; for (const m of d.messages) { thread.messages.push(m); log.append(bubble(m)); lastId = Math.max(lastId, m.id); } if (thread.agent || refsOf().length) paintDeal(log); if (stick) log.scrollTop = log.scrollHeight; loadList(); }
       } catch (e) { }
     }
@@ -1169,7 +1171,7 @@
         const sh = sheetOf(T.exportT, el('div', { class: 'form' }, el('p', { class: 'hint' }, T.exportNote), rows.length ? el('div', { class: 'radios' }, el('b', { class: 'xlbl' }, T.marks), rows) : null), go);
       };
       paneEl.replaceChildren(...[
-        el('header', { class: 'chead' }, el('a', { class: 'back iconbtn', href: '#', 'aria-label': S.msgs, html: ICON.left }), avatarOf(p), el('b', {}, p.nickname),
+        el('header', { class: 'chead' }, el('a', { class: 'back iconbtn', href: '#', 'aria-label': S.msgs, html: ICON.left }), avatarOf(p), whoIs(p),
           thread.support || !thread.peer.address ? null : el('button', { type: 'button', class: 'iconbtn', id: 'exportconv', 'aria-label': S.tr.exportT, title: S.tr.exportT, html: ICON.save, onclick: exportConv }),
           thread.support ? null : el('button', { type: 'button', class: 'iconbtn', 'aria-label': S.report, title: S.report, html: ICON.flag, onclick: () => { const m = lastPeer(); if (m) A.openReport('message', `${id}:${m.id}`); else if (thread.want) A.openReport('want', thread.want.id); else A.openReport('shop', thread.peer.address); } })),
         thread.want ? A.wants.headLine(thread.want) : it || (cv && cv.itemTitle) ? el(it ? 'a' : 'div', { class: 'citem', href: it ? 'item.html?id=' + it.id : null }, (it && it.images[0]) ? el('img', { src: A.img(it.images[0], 480), alt: '' }) : (cv && cv.itemImage ? el('img', { src: ROOT + cv.itemImage.replace(/^\//, ''), alt: '' }) : null),

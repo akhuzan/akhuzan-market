@@ -412,12 +412,12 @@ fn conversation(c: &Connection, w: &Want, shop: &str) -> rusqlite::Result<Option
 }
 
 /// What the head of a want's conversation shows, by its `item`.
-pub(crate) fn head(c: &Connection, item: &str) -> rusqlite::Result<Value> {
+pub(crate) fn head(c: &Connection, item: &str, listed: &Listed) -> ApiResult<Value> {
     let Some((id, shop)) = item.strip_prefix(WANT_ITEM).and_then(|r| r.split_once(':')) else {
         return Ok(Value::Null);
     };
     let Some(w) = load(c, id)? else {
-        return Ok(json!({"id": id, "title": "", "image": null, "state": "withdrawn", "picked": false, "bid": null}));
+        return Ok(json!({"id": id, "title": "", "image": null, "state": "withdrawn", "picked": false, "bid": null, "order": null}));
     };
     let bid: Option<String> = c
         .query_row(
@@ -426,10 +426,14 @@ pub(crate) fn head(c: &Connection, item: &str) -> rusqlite::Result<Value> {
             |r| r.get(0),
         )
         .optional()?;
+    let order = match &bid {
+        Some(n) => order_of(c, listed, n, shop)?,
+        None => None,
+    };
     Ok(json!({
         "id": id, "title": w.body.title, "image": w.body.pictures.first().map(|s| App::img_url(&format!("{s}-480.webp"))),
         "country": w.body.country, "budget": (!w.body.budget.is_empty()).then_some(&w.body.budget), "qty": w.body.qty, "lang": w.body.lang,
-        "state": w.state(db::now()), "picked": w.closed == "found" && bid.as_ref() == Some(&w.picked), "bid": bid,
+        "state": w.state(db::now()), "picked": w.closed == "found" && bid.as_ref() == Some(&w.picked), "bid": bid, "order": order,
     }))
 }
 

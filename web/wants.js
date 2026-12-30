@@ -328,7 +328,7 @@
   /* 会话顶上的一行：是哪一条求购 */
   function headLine(w) {
     const go = ZONE === 'buyer' ? 'my-wants.html#w=' + w.id : 'want.html?id=' + w.id;
-    return el(w.title ? 'a' : 'div', { class: 'citem', href: w.title ? go : null }, w.image ? el('img', { src: A.ROOT + w.image.replace(/^\//, ''), alt: '' }) : el('span', { class: 'wph none' }, icon('want', 18)), el('span', { class: 'one', dir: 'auto' }, w.title || T.gone), el('span', { class: 'tag ' + (w.picked ? 'ok' : '') }, w.picked ? (ZONE === 'buyer' ? T.picked.split(S.sep)[0] : T.bst.picked) : T.st[w.state]));
+    return el(w.title ? 'a' : 'div', { class: 'citem', href: w.title ? go : null }, w.image ? el('img', { src: A.ROOT + w.image.replace(/^\//, ''), alt: '' }) : el('span', { class: 'wph none' }, icon('want', 18)), el('span', { class: 'one', dir: 'auto' }, w.title || T.gone), el('span', { class: 'tag ' + (w.picked || w.order ? 'ok' : '') }, w.order ? T.bst[w.order === 'done' ? 'done' : 'ordered'] : w.picked ? (ZONE === 'buyer' ? T.picked.split(S.sep)[0] : T.bst.picked) : T.st[w.state]));
   }
   /* 分类由发布的那一家选：买家写求购时不用管 */
   const catSel = id => el('select', { class: 'sel', id }, el('option', { value: '' }, T.p.catPick), A.CAT.categories.map(c => el('optgroup', { label: c.label }, c.subs.filter(s => s.id !== 'shipping').map(s => el('option', { value: c.id + '/' + s.id }, s.label)))));

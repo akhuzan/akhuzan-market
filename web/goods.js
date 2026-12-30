@@ -74,7 +74,7 @@
     /* 在弹窗里，清单浮在弹窗之上，不受它的边框裁切；下面不够高就向上展开 */
     function place() {
       const box = btn.closest('.sheet'); pop.style.cssText = ''; list.style.maxHeight = ''; if (!box) return;
-      const r = btn.getBoundingClientRect(), w = Math.min(Math.max(r.width, 300), innerWidth - 24), under = innerHeight - r.bottom - 18, over = r.top - 18, up = under < 300 && over > under;
+      const r = btn.getBoundingClientRect(), w = Math.min(Math.max(r.width, 300), innerWidth - 24), hd = $('header', box), under = innerHeight - r.bottom - 18, over = r.top - (hd ? hd.getBoundingClientRect().bottom : 0) - 12, up = under < 300 && over > under;
       list.style.maxHeight = Math.min(320, Math.max(120, (up ? over : under) - 64)) + 'px';
       Object.assign(pop.style, { position: 'fixed', width: w + 'px', right: 'auto', left: '0', top: '0' });
       /* fixed 从哪个框算起随祖先的样式而变：先放在原点量一次，再移过去 */
@@ -89,7 +89,7 @@
       if (e.key === 'Escape' && k >= 0) { e.stopPropagation(); close(); return btn.focus(); }
       if (to == null || !l.length) return; e.preventDefault(); if (to < 0) return q.focus(); const n = l[Math.min(to, l.length - 1)]; n.focus({ preventScroll: true }); n.scrollIntoView({ block: 'nearest' });
     });
-    q.addEventListener('input', e => { e.stopPropagation(); draw(); });
+    q.addEventListener('input', e => { e.stopPropagation(); draw(); place(); });
     q.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); close(); btn.focus(); } if (e.key === 'Enter') { e.preventDefault(); const first = $('.pickrow', list); if (first && q.value.trim()) first.click(); } });
     const out = e => { if (!wrap.isConnected) return document.removeEventListener('click', out); if (!e.composedPath().includes(wrap)) close(); };
     document.addEventListener('click', out);
