@@ -2626,3 +2626,4 @@ a.wrow:hover{border-color:var(--line2);box-shadow:var(--shadow-s)}
 .optg{padding:12px 12px 4px;font-size:12.5px;font-weight:600;color:var(--ink3)}
 .optsheet .optpop{position:static;max-width:none;padding:0;border:0;border-radius:0;box-shadow:none;background:none}
 .optsheet .opt1{min-height:48px;font-size:15.5px}
+.citem>.wph.none{flex:none}

@@ -36,7 +36,7 @@ pub fn tools() -> Vec<Value> {
             "description": "Needs --token-file. Ask for something in public, so that shops name their price; or change one (id with all its fields), or take one down, mark it found or put it up again (id with do). It is reviewed by the rules of listings, then stays up 30 days, five at a time. Everything in it is public: no name, address, phone or city goes into it, only the country. Say what matters to a shop: model, size, colour, condition, what will not do.",
             "inputSchema": {"type": "object", "additionalProperties": false, "properties": {
                 "id": {"type": "string"}, "do": {"type": "string", "enum": ["withdraw", "found", "reopen"], "description": "With id alone."},
-                "title": {"type": "string", "description": "What is wanted, up to 60 characters."},
+                "title": {"type": "string", "description": "The thing itself, up to 60 characters, without words such as Wanted: the shop's listing and the order take this name."},
                 "country": {"type": "string", "description": "CN, or the country it goes to; left out for digital."}, "digital": {"type": "boolean", "description": "Delivered as files or text."},
                 "budget": {"type": "string", "description": "USDC for all of it with freight. Left out: the shops say."}, "qty": {"type": "integer", "minimum": 1, "maximum": 999},
                 "within": {"type": "integer", "description": "Days after paying it should have come."}, "condition": {"type": "string", "enum": crate::wants::CONDITIONS},
@@ -58,7 +58,7 @@ pub fn tools() -> Vec<Value> {
             "description": "Needs --token-file. Name this shop's price for a want, or change it (at most ten times), or take it back. Only the buyer reads it; nothing goes on chain until the buyer picks it. Either price, freight and days, or item: one of the shop's own on sale that answers it. The seller says the price; do not guess it.",
             "inputSchema": {"type": "object", "additionalProperties": false, "required": ["id"], "properties": {
                 "id": {"type": "string", "description": "The want."}, "price": {"type": "string", "description": "USDC for all pieces, without freight."}, "freight": {"type": "string", "description": "USDC; left out: 0."},
-                "days": {"type": "integer", "description": "Days until it arrives."}, "valid": {"type": "integer", "description": "Days the price stands, 1 to 30; left out: 7."},
+                "days": {"type": "integer", "description": "Days until it arrives."}, "valid": {"type": "integer", "description": "Days the price stands, 1 to 30; left out: as before, 7 the first time."},
                 "note": {"type": "string", "description": "Up to 300 characters: condition, what comes with it."}, "pictures": {"type": "array", "items": {"type": "string"}, "description": "sha256 from add_pictures."},
                 "item": {"type": "string", "description": "An item of this shop, from my_items."}, "withdraw": {"type": "boolean"}
             }}
@@ -70,7 +70,7 @@ pub fn tools() -> Vec<Value> {
         }),
         json!({
             "name": "my_prices",
-            "description": "Needs --token-file. The wants this shop named a price for and how each stands: waiting, picked (publish it now: publish_price), over (the buyer took another or stopped), expired, withdrawn.",
+            "description": "Needs --token-file. The wants this shop named a price for and how each stands: waiting, picked (publish it now: publish_price), ordered (paid, the case runs), done, over (the buyer took another or stopped), expired, withdrawn. unread counts what the buyer wrote there since: read it before asking or changing anything.",
             "inputSchema": {"type": "object", "additionalProperties": false, "properties": {}}
         }),
         json!({
@@ -212,6 +212,9 @@ pub(crate) async fn call(site: &Site, name: &str, args: &Args) -> Result<Option<
             body.insert("pictures".into(), json!(strs_arg(args, "pictures")?));
             let mut v = site.act(Method::PUT, &path, Some(Value::Object(body))).await?;
             v["next"] = json!("The buyer reads it in a private conversation and is reminded. my_prices says when it is picked; only then publish_price.");
+            if v["unread"].as_i64().unwrap_or(0) > 0 {
+                v["next"] = json!("The buyer wrote in this conversation and it has not been read: read it now with read_conversation, and change the price if it asks for that. Do not ask what it answers.");
+            }
             v
         }
         "ask_buyer" => {

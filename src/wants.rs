@@ -371,6 +371,14 @@ async fn one(State(app): State<Arc<App>>, who: Visitor, Path(id): Path<String>) 
             if !own && (w.review != "pass" || crate::agents::stopped(c, &w.account)?) {
                 return Err(no_want());
             }
+            // Taken down, found or expired: for its buyer and the shops that dealt with it.
+            let dealt_with = match &me {
+                Some(me) => conversation(c, &w, me)?.is_some(),
+                None => false,
+            };
+            if !own && !dealt_with && w.state(now) != "live" {
+                return Err(no_want());
+            }
             let snap = a.market.snapshot();
             let sz = sizes(c, w.body.pictures.iter())?;
             let v = w.json(
@@ -426,8 +434,8 @@ pub(crate) fn head(c: &Connection, item: &str) -> rusqlite::Result<Value> {
 }
 
 /// What was listed on chain for a price or a request, by its number and the account that listed it:
-/// the network, the terms, and whether a case was opened on them.
-pub(crate) type Listed = HashMap<(String, String), Vec<(u64, String, bool)>>;
+/// the network, the terms, and how the case opened on them stands: `open`, `done` or `refunded`.
+pub(crate) type Listed = HashMap<(String, String), Vec<(u64, String, Option<&'static str>)>>;
 
 pub(crate) fn listed(app: &App) -> Listed {
     let (live, snap) = (app.market.live(), app.market.snapshot());
@@ -435,8 +443,15 @@ pub(crate) fn listed(app: &App) -> Listed {
     if let Some(s) = live.as_ref().map(|l| &l.snap).or(snap.as_deref()) {
         for v in &s.postings {
             if let (Some(n), Some(a)) = (&v.quote, &v.account) {
-                let ordered = s.orders.iter().any(|o| o.chain == v.chain && o.terms_hash == v.terms_hash);
-                out.entry((n.clone(), a.clone())).or_default().push((v.chain, v.terms_hash.clone(), ordered));
+                let mine = s.orders.iter().filter(|o| o.chain == v.chain && o.terms_hash == v.terms_hash);
+                let state = |o: &crate::derive::Order| match o.outcome {
+                    Some("refunded") => "refunded",
+                    _ if o.status == "closed" => "done",
+                    _ => "open",
+                };
+                // One refunded leaves the price open again; any other says how it stands.
+                let how = mine.map(state).min_by_key(|s| *s == "refunded");
+                out.entry((n.clone(), a.clone())).or_default().push((v.chain, v.terms_hash.clone(), how));
             }
         }
     }
@@ -451,8 +466,8 @@ pub(crate) fn known(c: &Connection, conversation: i64, shop: &str, listed: &List
         .query_map([conversation], |r| r.get(0))?
         .collect::<rusqlite::Result<_>>()?;
     for n in numbers {
-        for (chain, terms, ordered) in listed.get(&(n, shop.to_string())).into_iter().flatten() {
-            if *ordered
+        for (chain, terms, how) in listed.get(&(n, shop.to_string())).into_iter().flatten() {
+            if how.is_some()
                 || c.query_row(
                     "SELECT EXISTS (SELECT 1 FROM receipts WHERE chain = ? AND terms_hash = ?)",
                     params![*chain as i64, terms],
@@ -464,6 +479,28 @@ pub(crate) fn known(c: &Connection, conversation: i64, shop: &str, listed: &List
         }
     }
     Ok(false)
+}
+
+/// How the order under a price stands, once it is paid: `open` or `done`; none before that, and
+/// after a refund, when the price may be paid again.
+fn order_of(c: &Connection, listed: &Listed, number: &str, shop: &str) -> ApiResult<Option<&'static str>> {
+    let Some(l) = listed.get(&(number.to_string(), shop.to_string())) else {
+        return Ok(None);
+    };
+    if let Some(how) = l.iter().filter_map(|x| x.2).find(|how| *how != "refunded") {
+        return Ok(Some(how));
+    }
+    let asked: Vec<(u64, String)> = l.iter().filter(|x| x.2.is_none()).map(|x| (x.0, x.1.clone())).collect();
+    Ok((!crate::receipts::paid_terms(c, &asked)?.is_empty()).then_some("open"))
+}
+
+/// What the other side said in a conversation that `me` has not read.
+fn unread(c: &Connection, conversation: i64, me: &str) -> rusqlite::Result<i64> {
+    c.query_row(
+        "SELECT COUNT(*) FROM messages WHERE conversation = ? AND sender != ? AND read_at IS NULL",
+        params![conversation, me],
+        |r| r.get(0),
+    )
 }
 
 /// Before the buyer wrote back, a shop says one thing beside its price.
@@ -596,7 +633,7 @@ async fn state(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): Path<S
 async fn mine(State(app): State<Arc<App>>, Actor(auth): Actor) -> ApiResult<Json<Value>> {
     let me = auth.address;
     let a = app.clone();
-    let posted = on_chain(&app);
+    let listed = listed(&app);
     let out = app
         .store
         .read(move |c| {
@@ -619,7 +656,9 @@ async fn mine(State(app): State<Arc<App>>, Actor(auth): Actor) -> ApiResult<Json
                     let Some(mut b) = standing(&a, c, &w, &s)? else { continue };
                     b["shop"] = crate::messages::peer_json(c, &s, false)?;
                     let (completed, disputes, sellers) = record(c, snap.as_deref(), &s)?;
-                    b["posted"] = json!(posted.contains(&(b["ref"].as_str().unwrap_or_default().to_string(), s.clone())));
+                    let number = b["ref"].as_str().unwrap_or_default().to_string();
+                    b["order"] = json!(order_of(c, &listed, &number, &s)?);
+                    b["posted"] = json!(listed.contains_key(&(number, s.clone())));
                     b["completed"] = json!(completed);
                     b["disputes"] = json!(disputes);
                     b["sellers"] = json!(sellers);
@@ -659,6 +698,7 @@ struct PickReq {
 /// The buyer takes one shop's price: that shop puts it on chain, and the want comes down.
 async fn pick(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): Path<String>, JsonBody(req): JsonBody<PickReq>) -> ApiResult<Json<Value>> {
     let me = auth.address;
+    let listed = listed(&app);
     let conv = app
         .store
         .write(move |c| {
@@ -679,6 +719,9 @@ async fn pick(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): Path<St
             }
             if until <= now {
                 return Err(ApiError::form("this price has run out: ask the shop for a new one"));
+            }
+            if order_of(c, &listed, &req.number, &shop)?.is_some() {
+                return Err(ApiError::form("this price was ordered already: ask the shop for a new one"));
             }
             let tx = c.transaction()?;
             tx.execute(
@@ -713,9 +756,9 @@ struct BidReq {
     /// Days until it arrives.
     #[serde(default)]
     days: u32,
-    /// Days the price stands.
-    #[serde(default = "week")]
-    valid: u32,
+    /// Days the price stands; left out: as long as before, a week the first time.
+    #[serde(default)]
+    valid: Option<u32>,
     #[serde(default)]
     note: String,
     #[serde(default)]
@@ -723,10 +766,6 @@ struct BidReq {
     /// One of the shop's items on sale, instead of a price of its own.
     #[serde(default)]
     item: String,
-}
-
-fn week() -> u32 {
-    7
 }
 
 /// The price a shop has standing on a want, as the two of them read it.
@@ -824,7 +863,7 @@ async fn bid(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): Path<Str
     if note.chars().count() > BID_NOTE_MAX {
         return Err(ApiError::form(format!("note is at most {BID_NOTE_MAX} characters")));
     }
-    if !(1..=30).contains(&req.valid) {
+    if req.valid.is_some_and(|v| !(1..=30).contains(&v)) {
         return Err(ApiError::form("valid is 1 to 30 days"));
     }
     pictures_ok(&req.pictures)?;
@@ -856,6 +895,8 @@ async fn bid(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): Path<Str
             to => price_at(&v, to),
         }
         .ok_or_else(|| ApiError::form("this item is not sent to that country"))?;
+        // As many as are asked for: each is an order of its own, with its own freight.
+        let (p, f) = (p * u128::from(w.body.qty), f * u128::from(w.body.qty));
         body["item"] = v["id"].clone();
         body["itemTitle"] = v["title"].clone();
         body["pictures"] = json!(v["images"]
@@ -897,7 +938,11 @@ async fn bid(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): Path<Str
             if today >= DAILY_BIDS {
                 return Err(ApiError::rate(format!("at most {DAILY_BIDS} prices a day")));
             }
-            let until = (now + i64::from(req.valid) * 86_400).min(w.expires_at.max(now + 86_400));
+            let stood: Option<i64> = c
+                .query_row("SELECT (until - updated_at + 43200) / 86400 FROM want_bids WHERE want = ? AND shop = ?", params![w.id, me], |r| r.get(0))
+                .optional()?;
+            let valid = req.valid.map(i64::from).unwrap_or_else(|| stood.unwrap_or(7).clamp(1, 30));
+            let until = (now + valid * 86_400).min(w.expires_at.max(now + 86_400));
             body["ref"] = json!(number);
             body["until"] = json!(iso(until));
             let tx = c.transaction()?;
@@ -926,7 +971,7 @@ async fn bid(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): Path<Str
                 now,
             )?;
             tx.commit()?;
-            Ok::<_, ApiError>(json!({"ref": number, "conversation": conv, "until": iso(until)}))
+            Ok::<_, ApiError>(json!({"ref": number, "conversation": conv, "until": iso(until), "unread": unread(c, conv, &me)?}))
         })
         .await?;
     Ok(Json(out))
@@ -991,18 +1036,11 @@ async fn ask(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): Path<Str
     Ok(Json(v))
 }
 
-/// The numbers that listings on chain carry, each with the account that posted it.
-fn on_chain(app: &App) -> HashSet<(String, String)> {
-    let (live, snap) = (app.market.live(), app.market.snapshot());
-    let views = live.as_ref().map(|l| &l.snap).or(snap.as_deref()).map(|s| s.postings.as_slice()).unwrap_or(&[]);
-    views.iter().filter_map(|v| Some((v.quote.clone()?, v.account.clone()?))).collect()
-}
-
 /// The wants this shop put a price to, the newest first, and how each stands for it.
 async fn bids(State(app): State<Arc<App>>, Actor(auth): Actor) -> ApiResult<Json<Value>> {
     let me = auth.address;
     let a = app.clone();
-    let posted = on_chain(&app);
+    let listed = listed(&app);
     let out = app
         .store
         .read(move |c| {
@@ -1017,14 +1055,25 @@ async fn bids(State(app): State<Arc<App>>, Actor(auth): Actor) -> ApiResult<Json
                 let Some(w) = load(c, &id)? else { continue };
                 let sz = sizes(c, w.body.pictures.iter())?;
                 let said = standing(&a, c, &w, &me)?;
+                let number = said.as_ref().and_then(|b| b["ref"].as_str()).map(str::to_string);
+                let order = match &number {
+                    Some(n) => order_of(c, &listed, n, &me)?,
+                    None => None,
+                };
+                let unread = match conversation(c, &w, &me)? {
+                    Some(conv) => unread(c, conv, &me)?,
+                    None => 0,
+                };
                 let state = match (w.state(now), &said) {
+                    _ if order == Some("done") => "done",
+                    _ if order.is_some() => "ordered",
                     _ if gone => "withdrawn",
                     ("found", Some(b)) if b["picked"] == true => "picked",
                     ("live", Some(b)) if b["expired"] == true => "expired",
                     ("live", _) => "waiting",
                     _ => "over",
                 };
-                out.push(json!({"want": w.json(now, count.get(&id).copied().unwrap_or(0), false, &sz), "posted": said.as_ref().and_then(|b| b["ref"].as_str()).is_some_and(|n| posted.contains(&(n.to_string(), me.clone()))), "bid": said, "state": state}));
+                out.push(json!({"want": w.json(now, count.get(&id).copied().unwrap_or(0), false, &sz), "posted": number.as_ref().is_some_and(|n| listed.contains_key(&(n.clone(), me.clone()))), "bid": said, "state": state, "unread": unread}));
             }
             Ok::<_, ApiError>(out)
         })

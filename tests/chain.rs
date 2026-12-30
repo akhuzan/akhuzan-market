@@ -8780,7 +8780,24 @@ async fn a_want_from_asking_to_paying() {
     // Changed: the new number stands, the old one is no price any more.
     let mut again = bid.clone();
     again["price"] = json!("425");
-    let number = put(&path, &shop_t, again).await.1["ref"].as_str().unwrap().to_string();
+    // Three days, then a change that says nothing of it: three days still. The unread answer shows.
+    let mut short = again.clone();
+    short["valid"] = json!(3);
+    let v = put(&path, &shop_t, short).await.1;
+    assert_eq!(v["unread"], 0, "{v}");
+    assert_eq!(post(&say, &buyer_t, json!({"text": "要银色"})).await.0, 200);
+    let v = put(&path, &shop_t, again).await.1;
+    assert_eq!(v["unread"], 1, "{v}");
+    let number = v["ref"].as_str().unwrap().to_string();
+    let left = srv.get_as("/api/me/bids", &shop_t).await.1["bids"][0].clone();
+    assert_eq!(left["unread"], 1, "{left}");
+    // Days since the year 0 of March, so that months do not matter.
+    let day = |k: &str| {
+        let t: Vec<i64> = left["bid"][k].as_str().unwrap()[..10].split('-').map(|x| x.parse().unwrap()).collect();
+        let (y, m) = (t[0] - i64::from(t[1] < 3), (t[1] + 9) % 12);
+        365 * y + y / 4 - y / 100 + y / 400 + (153 * m + 2) / 5 + t[2]
+    };
+    assert_eq!(day("until") - day("at"), 3, "{left}");
     let m = srv.get_as("/api/me/wants", &buyer_t).await.1["wants"][0].clone();
     let offers = m["offers"].as_array().unwrap();
     let ours = offers.iter().find(|o| o["ref"] == number.as_str()).unwrap();
@@ -8809,6 +8826,11 @@ async fn a_want_from_asking_to_paying() {
     assert_eq!((&p["address"], p["tail"].as_str()), (&Value::Null, Some(&buyer[38..])), "{p}");
     assert!(notes(shop.clone()).contains(&"picked".to_string()));
     assert_eq!(srv.get("/api/wants").await.1["wants"], json!([]));
+    // Down: for its buyer and the shops that dealt with it, no longer for whoever has the address.
+    let page = format!("/api/wants/{id}");
+    assert_eq!(srv.get(&page).await.0, 404);
+    assert_eq!(srv.get_as(&page, &shop_t).await.0, 200);
+    assert_eq!(srv.get_as(&page, &buyer_t).await.0, 200);
     for (t, state) in [(&shop_t, "picked"), (&second_t, "over")] {
         assert_eq!(srv.get_as("/api/me/bids", t).await.1["bids"][0]["state"], state);
     }
@@ -8871,6 +8893,15 @@ async fn a_want_from_asking_to_paying() {
     wait("the buyer's address after the order", || async { head().await == buyer.as_str() }).await;
     assert!(srv.get_as(&format!("/api/conversations/{conv}"), &shop_t).await.1.to_string().contains(&buyer));
     assert_eq!(srv.get_as(&format!("/api/conversations/{conv}/transcript"), &shop_t).await.0, 200);
+    // And the price says so to both, and is not taken twice.
+    let mine = srv.get_as("/api/me/wants", &buyer_t).await.1["wants"][0].clone();
+    let ours = mine["offers"].as_array().unwrap().iter().find(|o| o["ref"] == number.as_str()).unwrap().clone();
+    assert_eq!(ours["order"], "open", "{ours}");
+    assert_eq!(srv.get_as("/api/me/bids", &shop_t).await.1["bids"][0]["state"], "ordered");
+    assert_eq!(post(&format!("/api/wants/{id}/state"), &buyer_t, json!({"do": "reopen"})).await.0, 200);
+    let (st, v) = post(&pick, &buyer_t, json!({"ref": number})).await;
+    assert!(st == 400 && v.to_string().contains("ordered already"), "{v}");
+    assert_eq!(post(&format!("/api/wants/{id}/state"), &buyer_t, json!({"do": "withdraw"})).await.0, 200);
 
     // Up again, five at a time, and all of it gone with the account.
     let act = |d: &str| post(&format!("/api/wants/{id}/state"), &buyer_t, json!({"do": d}));
@@ -8895,6 +8926,60 @@ async fn a_want_from_asking_to_paying() {
     assert_eq!(srv.get("/api/wants").await.1["wants"], json!([]));
     assert_eq!(srv.get_as("/api/me/bids", &shop_t).await.1["bids"], json!([]));
     let _ = second;
+}
+
+/// Goods on sale that answer a want: the price is for as many as are asked for, with their freight.
+#[tokio::test]
+async fn a_want_answered_with_goods_on_sale() {
+    let (a, a_url) = start_mock(ALPHA, true).await;
+    let (_b, b_url) = start_mock(BETA, true).await;
+    let srv = start(&a_url, &b_url).await;
+    let (shop, shop_t) = srv.sign_in(171).await;
+    let (_, buyer_t) = srv.sign_in(172).await;
+    let seller = format!("0x{}", "8e".repeat(20));
+    let send = |m: reqwest::Method, path: String, token: &str, body: Value| {
+        let r = srv.http.request(m, format!("{}{path}", srv.base)).bearer_auth(token).json(&body);
+        async move {
+            let r = r.send().await.unwrap();
+            (r.status().as_u16(), r.json::<Value>().await.unwrap_or(Value::Null))
+        }
+    };
+    use reqwest::Method as M;
+    assert_eq!(send(M::PUT, format!("/api/me/sellers/{seller}"), &shop_t, json!({})).await.0, 200);
+    let terms = json!({"terms": {"give": 3, "send": 7, "check": 3, "days": 0, "freight": "buyer", "fault": "seller"}});
+    assert_eq!(send(M::PUT, "/api/me/terms".into(), &shop_t, terms).await.0, 200);
+    let pic = srv.upload(&shop_t, 71).await["sha256"].as_str().unwrap().to_string();
+    let block = format!("item cup00009\ncategory home/tableware\nship-from CN-GD\naccount {shop}\nserves CN\npostage 2.5");
+    let cup = Spec {
+        amount: 12_500_000,
+        ..spec(ALPHA, &seller, &goods("茶杯", "白瓷。", &block, &[(&pic, "图.jpg")]))
+    };
+    post_listing(&a, &cup, 101);
+    set_latest(&a, 103);
+    srv.indexed(103, 100).await;
+    let id = id_of(&seller, "cup00009");
+    assert!(srv.cli(&["review", "pass", &srv.pending_key(&id).await]).0);
+    wait("the cup", || async { srv.item(&id).is_some() }).await;
+
+    let want = send(M::POST, "/api/wants".into(), &buyer_t, json!({"title": "白瓷杯", "country": "CN", "qty": 3}))
+        .await
+        .1;
+    let out = srv.cli(&["review", "export"]).1;
+    let key = out
+        .lines()
+        .filter_map(|l| serde_json::from_str::<Value>(l).ok())
+        .find(|v| v["kind"] == "want")
+        .unwrap();
+    assert!(srv.cli(&["review", "pass", key["key"].as_str().unwrap()]).0);
+    let path = format!("/api/wants/{}/bid", want["id"].as_str().unwrap());
+    let (st, v) = send(M::PUT, path, &shop_t, json!({"item": id})).await;
+    assert_eq!(st, 200, "{v}");
+    let o = srv.get_as("/api/me/wants", &buyer_t).await.1["wants"][0]["offers"][0].clone();
+    assert_eq!(
+        (o["price"].as_str(), o["goods"].as_str(), o["freight"].as_str(), o["qty"].as_u64()),
+        (Some("37.5"), Some("30"), Some("7.5"), Some(3)),
+        "{o}"
+    );
 }
 
 /// The same by two AI apps, the buyer's and the shop's (spec §5.7).
