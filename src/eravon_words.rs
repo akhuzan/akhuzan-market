@@ -7,7 +7,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 /// What each named command does, as Eravon's reference has it.
 const READ: &[(&str, &str)] = &[
-    ("buyer-address-prove", "signs that an address belongs to a website account; sends no transaction"),
+    (
+        "buyer-address-prove",
+        "signs that an address belongs to a website account; sends no transaction",
+    ),
     ("buyer-cancel", "takes back a paid order whose case is not open"),
     ("buyer-chain-add", "adds a network to this home"),
     ("buyer-commit", "commits a manifest of evidence files and delivers them to the judge"),
@@ -35,7 +38,10 @@ const READ: &[(&str, &str)] = &[
     ("buyer-vault-init", "makes the vault and its first identity; the words go to a file"),
     ("buyer-vault-list", "lists the identities of the vault, locked or not"),
     ("buyer-wallet-balance", "reads the wallet's balances"),
-    ("seller-address-prove", "signs that an address belongs to a website account; sends no transaction"),
+    (
+        "seller-address-prove",
+        "signs that an address belongs to a website account; sends no transaction",
+    ),
     (
         "seller-advance",
         "moves an opened case past a deadline; collects once the time to confirm is over",
