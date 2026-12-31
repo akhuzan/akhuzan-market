@@ -138,6 +138,8 @@ pub struct Freight {
     pub postage: String,
     pub ask: bool,
     pub duty: Option<String>,
+    /// What the seller says of the import taxes in the price: how they were reckoned and when.
+    pub duty_note: Option<String>,
 }
 
 impl Freight {
@@ -156,6 +158,8 @@ pub struct Ship {
     /// Chargeable weight in grams.
     pub weight: Option<u32>,
     pub duty_paid: bool,
+    /// What the agent says of the import taxes it pays.
+    pub duty_note: Option<String>,
     /// What a goods quote promises the freight order will cost, and until when.
     pub rate: Option<Rate>,
     /// Days the goods are kept for free from the day they reach the agent's warehouse.
@@ -281,8 +285,10 @@ impl MarketBlock {
 
     pub fn ship_json(&self) -> serde_json::Value {
         match &self.ship {
-            Some(s) => serde_json::json!({"to": s.to, "stage": s.stage, "freight": s.freight, "weight": s.weight, "dutyPaid": s.duty_paid,
-                                             "rate": s.rate, "storage": s.storage, "parcel": s.parcel}),
+            Some(s) => {
+                serde_json::json!({"to": s.to, "stage": s.stage, "freight": s.freight, "weight": s.weight, "dutyPaid": s.duty_paid, "dutyNote": s.duty_note,
+                                             "rate": s.rate, "storage": s.storage, "parcel": s.parcel})
+            }
             None => serde_json::Value::Null,
         }
     }
@@ -832,12 +838,13 @@ pub fn item_ok(s: &str) -> bool {
 }
 
 /// Every line the market block may hold, as this version of the program knows them.
-const BLOCK_KEYS: [&str; 31] = [
+const BLOCK_KEYS: [&str; 32] = [
     "account",
     "category",
     "covers",
     "delivery",
     "duty",
+    "duty-note",
     "elsewhere",
     "freight",
     "item",
@@ -1060,6 +1067,7 @@ pub fn market_block(goods: &str) -> Result<MarketBlock, BlockFault> {
                 freight,
                 weight,
                 duty_paid,
+                duty_note: duty_note(&get)?,
                 rate,
                 storage,
                 parcel,
@@ -1144,6 +1152,22 @@ pub fn market_block(goods: &str) -> Result<MarketBlock, BlockFault> {
 const NAME_SEP: &str = " · ";
 
 impl MarketBlock {
+    /// Whether its price goes to a place outside the country it is sent from: then it has import
+    /// taxes to speak of.
+    pub fn goes_abroad(&self) -> bool {
+        let land = |c: &str| c.split('-').next().unwrap_or_default().to_string();
+        let home = self.ship_from.as_deref().map(land);
+        self.freight
+            .as_ref()
+            .is_some_and(|f| f.serves.iter().any(|c| c == "*" || home.as_ref() != Some(&land(c))))
+    }
+    /// Who pays the import taxes of a price a shop sends abroad, and its note on them.
+    pub fn taxes_json(&self) -> serde_json::Value {
+        match self.freight.as_ref().filter(|f| f.duty.is_some() && self.goes_abroad()) {
+            Some(f) => serde_json::json!({"duty": f.duty, "note": f.duty_note}),
+            None => serde_json::Value::Null,
+        }
+    }
     /// The item's own title, given the posting's first line.
     pub fn item_title<'a>(&'a self, first: &'a str) -> &'a str {
         self.part.as_ref().map(|p| p.title.as_str()).or(self.name.as_deref()).unwrap_or(first)
@@ -1164,7 +1188,7 @@ fn first_line(goods: &str) -> &str {
 /// The lines that say where a price sends to (spec §二).
 fn freight_of<'a>(get: &impl Fn(&str) -> Option<&'a str>) -> Result<Option<Freight>, BlockFault> {
     let Some(serves) = get("serves") else {
-        let duty = get("duty").is_some() && get("ship-to").is_none();
+        let duty = (get("duty").is_some() || get("duty-note").is_some()) && get("ship-to").is_none();
         return if get("postage").is_some() || get("elsewhere").is_some() || duty {
             Err(BlockFault::Invalid)
         } else {
@@ -1190,7 +1214,24 @@ fn freight_of<'a>(get: &impl Fn(&str) -> Option<&'a str>) -> Result<Option<Freig
         postage: postage.to_string(),
         ask,
         duty: get("duty").map(str::to_string),
+        duty_note: duty_note(get)?,
     }))
+}
+
+/// Characters of a seller's note on import taxes.
+pub const DUTY_NOTE_MAX: usize = 200;
+
+pub fn duty_note_ok(v: &str) -> bool {
+    !v.is_empty() && v == v.trim() && v.chars().count() <= DUTY_NOTE_MAX && !v.chars().any(|c| c.is_control() || unsafe_char(c))
+}
+
+/// `duty-note`: only beside `duty paid`. A posting older than the line has none.
+fn duty_note<'a>(get: &impl Fn(&str) -> Option<&'a str>) -> Result<Option<String>, BlockFault> {
+    match get("duty-note") {
+        None => Ok(None),
+        Some(v) if get("duty") == Some("paid") && duty_note_ok(v) => Ok(Some(v.to_string())),
+        Some(_) => Err(BlockFault::Invalid),
+    }
 }
 
 /// Characters of an option's name and of one of its values; how many values one has.
@@ -1346,15 +1387,24 @@ pub(crate) mod tests {
                 serves: vec!["CN".into(), "HK".into()],
                 postage: "0".into(),
                 ask: true,
-                duty: None
+                duty: None,
+                duty_note: None
             })
         );
         let two = goods(
             "帆布鞋 · 黑色 / 41 · 含运费 6 USDC",
-            &format!("{shape}\npart 1.1-2\nserves JP *\npostage 6\nduty paid"),
+            &format!("{shape}\npart 1.1-2\nserves JP *\npostage 6\nduty paid\nduty-note 按成交价申报，含消费税"),
         );
         let f = market_block(&two).unwrap().freight.unwrap();
-        assert_eq!((f.postage.as_str(), f.duty.as_deref()), ("6", Some("paid")));
+        assert_eq!(
+            (f.postage.as_str(), f.duty.as_deref(), f.duty_note.as_deref()),
+            ("6", Some("paid"), Some("按成交价申报，含消费税"))
+        );
+        // A posting older than the note has none, and still reads.
+        let old = market_block(&goods("帆布鞋", "serves CN JP\nduty paid")).unwrap().freight.unwrap();
+        assert_eq!((old.duty.as_deref(), old.duty_note), (Some("paid"), None));
+        let long = format!("serves CN JP\nduty paid\nduty-note {}", "税".repeat(201));
+        assert_eq!(market_block(&goods("帆布鞋", &long)), Err(BlockFault::Invalid));
         assert!(market_block(&goods(
             "帆布鞋 · 黑色 / 41 · incl. freight 6 USDC",
             &format!("{shape}\npart 1.1-2\nserves JP *\npostage 6")
@@ -1379,6 +1429,10 @@ pub(crate) mod tests {
             ("帆布鞋", "serves CN\nelsewhere yes".to_string()),
             ("帆布鞋", "serves CN VE\nduty yes".to_string()),
             ("帆布鞋", "duty buyer".to_string()),
+            ("帆布鞋", "duty-note 含税".to_string()),
+            ("帆布鞋", "serves CN JP\nduty buyer\nduty-note 含税".to_string()),
+            ("帆布鞋", "serves CN JP\nduty paid\nduty-note 含税 ".to_string()),
+            ("帆布鞋", "serves CN JP\nduty paid\nduty-note 含\u{202E}税".to_string()),
             ("帆布鞋", "serves CN IR".to_string()),
         ] {
             assert_eq!(market_block(&goods(first, &body)), Err(BlockFault::Invalid), "{first} {body}");
@@ -1387,7 +1441,9 @@ pub(crate) mod tests {
             let t = json!({"goods_md": g, "amount": amount, "chainId": 1, "deliveryWindow": 5});
             content_digest(t.as_object().unwrap(), 1)
         };
-        assert_eq!(digest(&one, "268"), digest(&two, "300"), "another combination at another price");
+        let other = two.replace("\nduty paid\nduty-note 按成交价申报，含消费税", "\nduty buyer");
+        assert_eq!(digest(&one, "268"), digest(&other, "300"), "another combination at another price");
+        assert_ne!(digest(&two, "1"), digest(&two.replace("含消费税", "免税"), "1"), "other words on taxes");
         assert_ne!(digest(&one, "1"), digest(&one.replace("41|42", "41|42|43"), "1"), "a new variant");
         assert_ne!(digest(&one, "1"), digest(&one.replace("偏大", "偏小"), "1"), "other words");
     }
@@ -1581,7 +1637,7 @@ pub(crate) mod tests {
         );
         assert_eq!(
             b.ship_json(),
-            json!({"to": "US", "stage": "goods", "freight": null, "weight": null, "dutyPaid": false,
+            json!({"to": "US", "stage": "goods", "freight": null, "weight": null, "dutyPaid": false, "dutyNote": null,
                    "rate": {"channel": "express", "first": 500, "firstPrice": "17", "step": 500, "stepPrice": "6.5", "volume": 6000, "until": "2027-03-31"},
                    "storage": 30, "parcel": null})
         );
@@ -1591,14 +1647,14 @@ pub(crate) mod tests {
             b.source_json()["more"],
             json!([{"platform": "weidian", "url": "https://weidian.com/item.html?itemID=2"}])
         );
-        let b = one("ship-to DE\nstage freight\nweight 2400\nduty paid\nparcel 0123456789abcdef0123\nproof waybill").unwrap();
+        let b = one("ship-to DE\nstage freight\nweight 2400\nduty paid\nduty-note 含 VAT\nparcel 0123456789abcdef0123\nproof waybill").unwrap();
         assert_eq!(
             (b.source.is_none(), b.proofs.clone(), b.assurance()),
             (true, vec!["waybill".to_string()], "own")
         );
         assert_eq!(
             b.ship_json(),
-            json!({"to": "DE", "stage": "freight", "freight": null, "weight": 2400, "dutyPaid": true, "rate": null, "storage": null, "parcel": "0123456789abcdef0123"})
+            json!({"to": "DE", "stage": "freight", "freight": null, "weight": 2400, "dutyPaid": true, "dutyNote": "含 VAT", "rate": null, "storage": null, "parcel": "0123456789abcdef0123"})
         );
         let b = one("source xianyu https://www.goofish.com/item?id=1\nship-to GB\nfreight 180.25").unwrap();
         assert_eq!(b.ship.as_ref().map(|s| (s.stage.as_str(), s.freight.as_deref())), Some(("all", Some("180.25"))));

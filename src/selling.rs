@@ -31,7 +31,8 @@ pub(crate) fn goods_properties() -> Map<String, Value> {
             "to": {"type": "array", "items": {"type": "string"}}, "freight": {"type": "string", "description": "USDC; \"0\" is free."}
         }}},
         "elsewhere": {"type": "string", "enum": ["no", "ask"], "description": "Places in no tier: not sent there (no), or buyers ask first (ask)."},
-        "duty": {"type": "string", "enum": ["buyer", "paid"], "description": "Import duties, when it is sent abroad: paid by the buyer, or included in the price."},
+        "duty": {"type": "string", "enum": ["buyer", "paid"], "description": "The destination's import taxes (customs duty, import VAT and clearance fees), when it is sent abroad: paid by the buyer, or included in the price and paid by the seller. With paid, duty_note is needed."},
+        "duty_note": {"type": "string", "description": "When the seller pays the import taxes: one line of up to 200 characters on where it goes, what they were reckoned on, what they include and when they were looked up. You may look the rules up with the destination's customs; show the seller the words and use them only once they agree. The market states no rate itself."},
         "price": {"type": "string", "description": "USDC for one piece without freight. Leave out with options or phases."},
         "stock": {"type": "integer", "minimum": -1, "description": "Pieces for sale; left out, or -1 when an item had a number: not counted. Freight tiers of one item share them."},
         "options": {"type": "array", "maxItems": 2, "description": "Up to two, e.g. Color and Size.", "items": {"type": "object", "additionalProperties": false, "required": ["name", "values"], "properties": {
@@ -200,7 +201,7 @@ pub fn tools() -> Vec<Value> {
                 "freight_yuan": {"type": "string", "description": "Stage all: the freight inside the price."},
                 "weight": {"type": "integer", "description": "Grams: stage all, what the freight was reckoned on; with parcel, what the packed parcel weighs."},
                 "box_cm": {"type": "array", "items": {"type": "number"}, "description": "With parcel: length, width, height."},
-                "duty_paid": {"type": "boolean", "description": "The agent pays the destination's import duty."},
+                "duty_paid": {"type": "boolean", "description": "The agent pays the destination's import taxes: customs duty, import VAT and clearance fees. Then duty_note is needed."},
                 "rate": {"type": "object", "description": "Stage goods: {channel: post|express|line, first, firstPrice, step, stepPrice, volume}, grams and USDC. Left out: the agent's own table.", "properties": {
                     "channel": {"type": "string"}, "first": {"type": "integer"}, "firstPrice": {"type": "string"}, "step": {"type": "integer"}, "stepPrice": {"type": "string"}, "volume": {"type": "integer"}
                 }},

@@ -364,7 +364,7 @@
         el('div', {}, el('dt', {}, S.openK), el('dd', { class: 'two' }, S.openV(dur(ph0.openWindow)), ph0.buyerMayOpen ? el('span', { class: 'faint' }, S.sep + S.buyerOpen) : null)),
         el('div', { id: 'leftrow' }, el('dt', {}, S.stk.t), el('dd', {})),
         A.gd.freightRows(it).list.length ? el('div', {}, el('dt', {}, A.gd.T.ships), el('dd', { class: 'two' }, A.gd.freightRows(it).list.map(([p, f], i) => el('span', { class: 'gfr' }, `${p}${S.sep}${f}`)))) : null,
-        it.duty ? el('div', {}, el('dt', {}, A.gd.T.dutyT), el('dd', {}, A.gd.T.duty[it.duty])) : null,
+        it.duty ? el('div', { class: it.dutyNote ? 'full' : '' }, el('dt', {}, A.gd.T.dutyT), el('dd', { class: it.dutyNote ? 'two' : '' }, A.gd.T.duty[it.duty], A.gd.dutySaid(it.dutyNote, false))) : null,
         el('div', {}, el('dt', {}, S.howK), el('dd', {}, how)),
         backs.length ? el('div', {}, el('dt', {}, A.rt.T.t), el('dd', { id: 'backfact' }, backLink())) : null,
         A.needsAddr(it) ? el('div', {}, el('dt', {}, S.addrK), el('dd', {}, S.addrV)) : null,

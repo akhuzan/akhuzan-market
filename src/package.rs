@@ -754,6 +754,8 @@ fn from_content(v: &Value, left: &HashMap<String, u64>, copy: bool) -> Goods {
         shipping,
         elsewhere: if v["elsewhere"] == "ask" { "ask".into() } else { String::new() },
         duty: s(&v["duty"]),
+        // A copy is a new item: its taxes are looked up anew.
+        duty_note: if copy { String::new() } else { s(&v["dutyNote"]) },
         price: if phases.is_empty() && options.is_empty() {
             bare(&whole["price"], &whole["freight"])
         } else {
@@ -1013,6 +1015,14 @@ async fn offer(app: &Arc<App>, me: &str, o: &Offer, said: &pledge::Declared, zh:
         l.push(format!("serves {place}"));
     }
     l.extend(duty.map(|d| format!("duty {d}")));
+    // The item's own note on taxes speaks of the places the item goes to.
+    let goes = |f: &Value| {
+        let at = |c: &str| c == place || c == land(place) || c == "*";
+        f["serves"].as_array().into_iter().flatten().filter_map(Value::as_str).any(at)
+    };
+    let known = goes(&w["freight"]) || w["parts"].as_array().into_iter().flatten().any(|p| goes(&p["freight"]));
+    let duty_note = w["dutyNote"].as_str().filter(|_| duty == Some("paid") && known);
+    l.extend(duty_note.map(|n| format!("duty-note {n}")));
     l.push("limit 1".into());
     if w["ruling"] == "ask" {
         l.push("ruling ask".into());
@@ -1082,7 +1092,7 @@ async fn offer(app: &Arc<App>, me: &str, o: &Offer, said: &pledge::Declared, zh:
         "name": title, "description": w["description"], "deliveryNotes": delivery, "images": files.iter().map(|(_, x)| x.clone()).collect::<Vec<_>>(), "price": price,
         "deliverySeconds": within, "confirmSeconds": w["confirmWindow"], "tiers": tiers.iter().map(|(p, n)| json!({"pct": p, "when": n})).collect::<Vec<_>>(), "phases": null,
         "parts": [{"id": "0-1", "title": title, "price": price, "serves": if digital { Value::Null } else { json!([place]) }, "postage": if digital { Value::Null } else { json!("0") }, "limit": 1}],
-        "options": null, "duty": duty, "category": w["category"], "sub": w["sub"], "openWindowSeconds": w["openWindow"], "buyerMayOpen": false, "shipFrom": s(&w["shipFrom"]),
+        "options": null, "duty": duty, "dutyNote": duty_note, "category": w["category"], "sub": w["sub"], "openWindowSeconds": w["openWindow"], "buyerMayOpen": false, "shipFrom": s(&w["shipFrom"]),
         "deliveryKind": w["how"], "referrer": "", "limit": null, "chains": [chain], "source": w["source"], "proofs": proofs, "quote": number, "ship": null,
     });
     let made = Made {

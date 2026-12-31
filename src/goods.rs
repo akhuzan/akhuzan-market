@@ -67,6 +67,8 @@ pub struct Goods {
     pub elsewhere: String,
     /// Who pays import duties: `buyer` or `paid` (in the price).
     pub duty: String,
+    /// When the seller pays them: how the import taxes were reckoned and when, in their own words.
+    pub duty_note: String,
     #[serde(deserialize_with = "amount")]
     pub price: String,
     /// Pieces left; null: not counted.
@@ -653,6 +655,19 @@ pub fn compose(g: &Goods, k: &Known) -> Result<Made, Vec<Problem>> {
         }
     };
 
+    // Whoever pays the import taxes looks them up and says so; the site writes no rate for them.
+    let taxed = duty == Some("paid") || q.is_some_and(|(_, d)| d.duty_paid && d.stage != "goods");
+    let duty_note = g.duty_note.trim();
+    if taxed && !crate::listing::duty_note_ok(duty_note) {
+        e.add(
+            "duty_note",
+            format!(
+                "the import taxes are in the price: say in one line of up to {} characters where it goes, what they were reckoned on, what they include and when they were looked up",
+                crate::listing::DUTY_NOTE_MAX
+            ),
+        );
+    }
+
     // What is sold at which price.
     let money = |e: &mut Faults, field: &str, v: &str| {
         if units(v).is_none_or(|u| u == 0) {
@@ -832,7 +847,8 @@ pub fn compose(g: &Goods, k: &Known) -> Result<Made, Vec<Problem>> {
         }
         ship = json!({
             "to": to, "stage": stage, "freight": if stage == "all" { json!(d.freight) } else { Value::Null }, "weight": weight,
-            "dutyPaid": stage != "goods" && d.duty_paid, "rate": rate, "storage": storage,
+            "dutyPaid": stage != "goods" && d.duty_paid,
+            "dutyNote": (stage != "goods" && d.duty_paid).then_some(duty_note), "rate": rate, "storage": storage,
             "parcel": a.parcel.as_ref().map(|p| p.number.clone()),
         });
     }
@@ -917,7 +933,7 @@ pub fn compose(g: &Goods, k: &Known) -> Result<Made, Vec<Problem>> {
         filled.push(format!("open_within {}", span_text(open)));
     }
     if duty.is_some() && g.duty.is_empty() {
-        filled.push("duty buyer: import duties are paid by the buyer".into());
+        filled.push("duty buyer: customs duty, import VAT and clearance fees are paid by the buyer".into());
     }
     if q.is_none() && g.private_ruling.is_none() {
         filled.push("private_ruling true: the buyer may ask, before a ruling, that only its hash be published".into());
@@ -1032,6 +1048,9 @@ pub fn compose(g: &Goods, k: &Known) -> Result<Made, Vec<Problem>> {
                 l.push("elsewhere ask".into());
             }
             l.extend(duty.map(|d| format!("duty {d}")));
+            if duty == Some("paid") {
+                l.push(format!("duty-note {duty_note}"));
+            }
         }
         l.extend(r.stock.map(|n| format!("limit {}", n + opened(r))));
         if bought {
@@ -1062,6 +1081,7 @@ pub fn compose(g: &Goods, k: &Known) -> Result<Made, Vec<Problem>> {
             l.extend(ship["weight"].as_u64().map(|v| format!("weight {v}")));
             if ship["dutyPaid"] == true {
                 l.push("duty paid".into());
+                l.push(format!("duty-note {duty_note}"));
             }
             if let Ok(r) = serde_json::from_value::<Rate>(ship["rate"].clone()) {
                 l.push(format!("rate {} {} {} {} {}", r.channel, r.first, r.first_price, r.step, r.step_price));
@@ -1219,7 +1239,7 @@ pub fn compose(g: &Goods, k: &Known) -> Result<Made, Vec<Problem>> {
         "phases": phased.then(|| g.phases.iter().zip(&drafts).map(|(p, d)| json!({
             "name": d["name"], "price": p.price, "seconds": span(&p.deliver_within), "notes": d["deliveryNote"],
         })).collect::<Vec<_>>()),
-        "duty": duty, "freight": if phased { tiers[0].map(|t| json!({"serves": t.to, "postage": t.freight})) } else { None },
+        "duty": duty, "dutyNote": (duty == Some("paid")).then_some(duty_note), "freight": if phased { tiers[0].map(|t| json!({"serves": t.to, "postage": t.freight})) } else { None },
         "parts": (!phased).then_some(parts), "all": (many && !phased).then_some(all), "options": (!g.options.is_empty()).then(|| json!(g.options)),
         "category": category, "sub": sub, "openWindowSeconds": open, "buyerMayOpen": false, "shipFrom": from,
         "deliveryKind": if digital.is_some() { "digital" } else { "physical" }, "referrer": referrer.clone().unwrap_or_default(),

@@ -42,6 +42,7 @@ try {
   await A.click('#ag-taking'); await A.has('#sagent .pagehead', '暂停接单');
   const pubs = f => A.until('名单更新', `fetch('/data/agents.json', { cache: 'no-store' }).then(r => r.json()).then(j => { const a = j.agents[0]; return !!a && (${f}); })`);
   await pubs('a.paused && a.rates.length === 1'); await B.go('/agents.html', `!!document.querySelector('.ag')`); await B.has('#agentspage', '暂停接单');
+  ok(await B.ev(`(() => { const c = document.querySelector('.ag'), f = c.querySelector('.agf'); return f === c.lastElementChild && f.querySelector('.agoff').getBoundingClientRect().height < 30 && Math.abs(c.getBoundingClientRect().bottom - f.getBoundingClientRect().bottom) < 18; })()`), '暂停接单写在底部那一行里，不另占一行'); await B.shot('b0-paused');
   await A.click('#ag-taking'); await A.has('#sagent .pagehead', '接单中'); await pubs('!a.paused');
 
   step('买家：一次两件，各写规格、数量、单价，附截图；页面先估价');
@@ -138,10 +139,12 @@ try {
   await A.until('运费单', `!!document.querySelector('#f-pw') && document.querySelector('#f-price').value === '21'`); ok((await A.ev(`document.getElementById('f-pw').value + '|' + document.getElementById('f-cat').value`)) === '1.42|services/shipping', '实际重量是两件之和，分类是国际寄送');
   await A.set({ '#f-pw': '1.6', '#f-box0': '40', '#f-box1': '30', '#f-box2': '10' }); await A.has('#f-charge', '计费重量 2 kg · 按约定运价 25.5 USDC'); await A.shot('a9-freight'); await A.shot('a9-freight', 375, 760);
   await A.set({ '#f-price': '40' }); await A.ev(`document.getElementById('dl').click()`); await A.has('#sellform .err.on', '价格高于约定运价'); await A.set({ '#f-price': '25.5' });
-  const pf = await A.pack(); ok(/stage freight\nweight 2000\nparcel [0-9a-f]{20}\n/.test(pf.description), '标记块写着计费重量与包裹编号');
+  await A.click('#f-duty'); await A.click('#dl'); await A.has('[data-for=qdutynote]', '请填写税费说明'); await A.set({ '#f-qdutynote': '寄往日本，按成交价申报，含关税与消费税，2026-12-31 查自日本海关' }); await A.shot('a8b-taxed'); await A.shot('a8b-taxed', 375, 812);
+  const pf = await A.pack(); ok(pf.description.includes('\nduty paid\nduty-note 寄往日本，按成交价申报') && pf.deliveryNote.includes('由代购查询并支付。实际税费高于预估的，由代购承担。\n代购的税费说明：寄往日本'), '含税的写明谁查谁付，说明原样写进条款');
+  ok(/stage freight\nweight 2000\nduty paid\nduty-note [^\n]+\nparcel [0-9a-f]{20}\n/.test(pf.description), '标记块写着计费重量与包裹编号');
   const dear = env.chain.publish({ ...pf, price: 60 }); await sleep(2600); const f = env.chain.publish(pf); await A.has('.pubwatch', '买家可在会话里付款', 20);
   await B.go('/parcels.html', `!!document.querySelector('#p-parcels .btn.primary')`); await B.has('#p-parcels', '待付运费'); await B.click('#p-parcels .btn.primary'); await B.has('.log', '国际运费 · 寄往日本', 20);
-  await B.until('约定运价对照', `(() => { const t = [...document.querySelectorAll('.quote')].map(q => q.innerText.replace(/\\s+/g, ' ')); return t.some(x => x.includes('25.5 USDC · 与约定一致') && x.includes('2 单')) && t.some(x => x.includes('高出 34.5 USDC')); })()`, 20); ok(true, '照约定的写「与约定一致」，高出的标出差额'); await B.shot('b7-freight');
+  await B.until('约定运价对照', `(() => { const t = [...document.querySelectorAll('.quote')].map(q => q.innerText.replace(/\\s+/g, ' ')); return t.some(x => x.includes('25.5 USDC · 与约定一致') && x.includes('2 单')) && t.some(x => x.includes('高出 34.5 USDC')); })()`, 20); ok(true, '照约定的写「与约定一致」，高出的标出差额'); ok(await B.ev(`[...document.querySelectorAll('.quote')].some(q => /进口税费\\s*含税，代购代付\\s*寄往日本，按成交价申报，含关税与消费税，2026.12.31 查自日本海关\\s*由代购填写/.test(q.innerText))`), '报价卡写着税费说明，注明由代购填写'); await B.shot('b7-freight');
 
   step('寄出：一次更新，箱里两张单一起走；查物流、清关、签收');
   const fo = env.chain.open(f); await A.go('/seller-parcels.html', `!!document.querySelector('[data-upd="${fo}"]')`);

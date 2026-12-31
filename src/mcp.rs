@@ -348,7 +348,8 @@ fn own_tools() -> Value {
                 "volume": {"type": "integer", "description": "The volumetric divisor (cm³ per kg, e.g. 6000), when the larger of actual and volumetric weight is charged."},
                 "storage": {"type": "integer", "minimum": 7, "maximum": 365, "description": "Stage goods needs it: days of free storage from the day the goods reach the warehouse."},
                 "parcel": {"type": "string", "description": "Stage freight needs it: the parcel's number (list_buying, pack_parcel)."},
-                "duty_paid": {"type": "boolean", "description": "True when the agent pays the destination's duties."},
+                "duty_paid": {"type": "boolean", "description": "True when the agent pays the destination's import taxes: customs duty, import VAT and clearance fees. Then duty_note is needed."},
+                "duty_note": {"type": "string", "description": "With duty_paid: one line of up to 200 characters by the agent on where it goes, what the taxes were reckoned on, what they include and when they were looked up. Show the agent the words and use them only once they agree."},
                 "ruling": {"type": "string", "enum": ["digest", "ask"], "description": "How a judgment is published. digest: its hash only, agreed when the case opens; give it when the request has private.ruling and not private.goods. ask: its hash only if the buyer asks for it before the ruling."},
                 "private": {"type": "boolean", "description": "True for a quote whose request has private.goods. The answer then says what goes into the description and that the delivery note is the privacy clause alone; register the finished goods text with keep_original before publishing. Needs an agent token."},
                 "lang": {"type": "string", "enum": ["en", "zh"], "description": "The language of the public terms (default en)."}
@@ -1061,6 +1062,7 @@ fn make_listing_block(args: &Map<String, Value>) -> Result<Value, Fault> {
             "freight",
             "weight",
             "duty_paid",
+            "duty_note",
             "rate",
             "rate_until",
             "volume",
@@ -1132,6 +1134,8 @@ fn make_listing_block(args: &Map<String, Value>) -> Result<Value, Fault> {
     }
     if bool_arg(args, "duty_paid")? == Some(true) {
         lines.push("duty paid".into());
+        let note = str_arg(args, "duty_note")?.ok_or_else(|| Fault::Params("duty_paid needs duty_note: what the agent says of the taxes it pays".into()))?;
+        lines.push(format!("duty-note {}", one("duty_note", note)?));
     }
     let block = format!("```akhuzan.market/1\n{}\n```", lines.join("\n"));
     match listing::market_block(&format!("title\n\n{block}")) {

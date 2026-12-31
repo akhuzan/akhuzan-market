@@ -177,9 +177,11 @@ pub fn own_words_of(note: &str) -> String {
 /// A delivery note without its windows and the two lines written from the freight: what a review
 /// looks at (spec §六).
 pub fn without_freight(note: &str) -> String {
-    let lines = past_windows(note)
-        .split('\n')
-        .filter(|l| !["寄送：", "进口关税：", "Shipping: ", "Import duties: "].iter().any(|k| l.starts_with(k)));
+    let lines = past_windows(note).split('\n').filter(|l| {
+        !["寄送：", "进口税费：", "进口关税：", "Shipping: ", "Import taxes: ", "Import duties: "]
+            .iter()
+            .any(|k| l.starts_with(k))
+    });
     lines.collect::<Vec<_>>().join("\n").trim().to_string()
 }
 
@@ -211,12 +213,13 @@ fn lines(b: &MarketBlock, said: &Declared, zh: bool) -> Vec<(&'static str, Strin
     let mut out: Vec<(&'static str, String)> = Vec::new();
     if let Some(f) = &b.freight {
         out.push((t("寄送", "Shipping"), sending(b.ship_from.as_deref(), f, zh)));
-        // A price that stays in the country it is sent from has no duties to speak of.
-        let land = |c: &str| c.split('-').next().unwrap_or_default().to_string();
-        let home = b.ship_from.as_deref().map(land);
-        let abroad = f.serves.iter().any(|c| c == "*" || home.as_ref() != Some(&land(c)));
-        if let Some(d) = f.duty.as_ref().filter(|_| abroad) {
-            out.push((t("进口关税", "Import duties"), duty(d == "paid", zh).into()));
+        // A price that stays in the country it is sent from has no import taxes to speak of.
+        if let Some(d) = f.duty.as_ref().filter(|_| b.goes_abroad()) {
+            let abroad = t("寄往境外的，", "outside the country of dispatch, ");
+            out.push((t("进口税费", "Import taxes"), format!("{abroad}{}", taxes(d == "paid", false, zh))));
+            if let Some(n) = f.duty_note.as_ref().map(|n| own_words(n, zh)).filter(|n| !n.is_empty()) {
+                out.push((t("卖家的税费说明", "Seller's note on taxes"), ended(n, zh)));
+            }
         }
     }
     // A quote that says where it sends within `serves` is a shop's own offer to one buyer; any
@@ -280,14 +283,31 @@ fn sending(from: Option<&str>, f: &Freight, zh: bool) -> String {
     s
 }
 
-fn duty(paid: bool, zh: bool) -> &'static str {
+/// Who pays the destination's import taxes, and so who looks them up. The site states neither a
+/// rate nor an exemption: those are the paying side's to find out.
+fn taxes(paid: bool, agent: bool, zh: bool) -> String {
+    let who = match (agent, zh) {
+        (true, true) => "代购",
+        (false, true) => "卖家",
+        (true, false) => "agent",
+        (false, false) => "seller",
+    };
     match (paid, zh) {
-        (true, true) => "寄往境外的，已含在价格内，由卖家承担。",
-        (false, true) => "寄往境外的，由买家承担。",
-        (true, false) => "outside the country of dispatch, included in the price and paid by the seller.",
-        (false, false) => "outside the country of dispatch, paid by the buyer.",
+        (true, true) => format!("目的国的关税、进口增值税与清关手续费已含在价格内，由{who}查询并支付。实际税费高于预估的，由{who}承担。"),
+        (false, true) => "目的国的关税、进口增值税与清关手续费由买家承担。税率与免税额度由买家自行向当地海关查询。".into(),
+        (true, false) => format!("the destination's customs duty, import VAT and clearance fees are included in the price. The {who} looks them up and pays them, and bears whatever they come to above the estimate."),
+        (false, false) => "the destination's customs duty, import VAT and clearance fees are paid by the buyer, who checks the rates and exemptions with the local customs.".into(),
     }
 }
+
+/// How the line on import duties read before it named every tax. A posting already on chain
+/// carries it, and is reviewed under the same key as before.
+const EARLIER_DUTIES: [&str; 4] = [
+    "进口关税：寄往境外的，已含在价格内，由卖家承担。",
+    "进口关税：寄往境外的，由买家承担。",
+    "Import duties: outside the country of dispatch, included in the price and paid by the seller.",
+    "Import duties: outside the country of dispatch, paid by the buyer.",
+];
 
 fn agent_lines(b: &MarketBlock, d: &agents::Declaration, terms: &desk::Terms, zh: bool, out: &mut Vec<(&'static str, String)>) {
     let t = |z: &'static str, e: &'static str| if zh { z } else { e };
@@ -367,7 +387,10 @@ fn agent_lines(b: &MarketBlock, d: &agents::Declaration, terms: &desk::Terms, zh
         ));
     }
     if s.stage != "goods" {
-        out.push((t("进口关税", "Import duties"), duty(s.duty_paid, zh).into()));
+        out.push((t("进口税费", "Import taxes"), taxes(s.duty_paid, true, zh)));
+        if let Some(n) = s.duty_note.as_ref().map(|n| own_words(n, zh)).filter(|n| !n.is_empty()) {
+            out.push((t("代购的税费说明", "Agent's note on taxes"), ended(n, zh)));
+        }
     }
     if let Some(f) = d.ship.as_ref().map(|x| own_words(&x.forwarder, zh)).filter(|f| !f.is_empty()) {
         out.push((t("合作转运", "Forwarder"), ended(f, zh)));
@@ -641,6 +664,7 @@ pub fn plain_delivery(text: &str, b: &MarketBlock) -> String {
         let colon = if zh { "：" } else { ": " };
         made.extend(lines(&alone, &Declared::default(), zh).into_iter().map(|(k, v)| format!("{k}{colon}{v}")));
     }
+    made.extend(EARLIER_DUTIES.map(str::to_string));
     text.split('\n').filter(|l| !made.iter().any(|m| m == l)).collect::<Vec<_>>().join("\n")
 }
 
@@ -693,13 +717,13 @@ mod tests {
         let b = block("category apparel/shoes\nship-from CN-GD\nserves JP KR\npostage 6\nelsewhere ask\nduty buyer");
         assert_eq!(
             text(&b, &said(), true),
-            "【公开条款】\n寄送：从广东寄往日本、韩国，运费 6 USDC 已含在价格内。其他地区先询价。\n进口关税：寄往境外的，由买家承担。\n退货：买家在确认期限内提出，卖家在 3 天内于案内消息中提供退货地址；买家收到地址后 7 天内寄出，卖家收到退货后 3 天内核对并退款。只退一部分的，卖家在 3 天内答复，双方同意后 3 天内发出和解。退回途中丢失或损坏的，由买家承担。进入争议后，退货的期限以圣山契约行会的约法为准。\n商品与描述不符：买家寄回后全额退款，寄回运费由卖家承担。\n无理由退货：签收后 7 天内，寄回运费由买家承担。\n免寄回：价格低于 20 USDC 的商品。\n其他条款：保修一年。凭订单号联系。"
+            "【公开条款】\n寄送：从广东寄往日本、韩国，运费 6 USDC 已含在价格内。其他地区先询价。\n进口税费：寄往境外的，目的国的关税、进口增值税与清关手续费由买家承担。税率与免税额度由买家自行向当地海关查询。\n退货：买家在确认期限内提出，卖家在 3 天内于案内消息中提供退货地址；买家收到地址后 7 天内寄出，卖家收到退货后 3 天内核对并退款。只退一部分的，卖家在 3 天内答复，双方同意后 3 天内发出和解。退回途中丢失或损坏的，由买家承担。进入争议后，退货的期限以圣山契约行会的约法为准。\n商品与描述不符：买家寄回后全额退款，寄回运费由卖家承担。\n无理由退货：签收后 7 天内，寄回运费由买家承担。\n免寄回：价格低于 20 USDC 的商品。\n其他条款：保修一年。凭订单号联系。"
         );
         assert!(text(&b, &said(), false).starts_with(
-            "[Public terms]\nShipping: from Guangdong to Japan, South Korea, freight of 6 USDC included in the price. Ask first for other places.\nImport duties: "
+            "[Public terms]\nShipping: from Guangdong to Japan, South Korea, freight of 6 USDC included in the price. Ask first for other places.\nImport taxes: outside the country of dispatch, the destination's customs duty"
         ));
         let near = text(&block("category apparel/shoes\nship-from CN-GD\nserves CN CN-XJ\nduty buyer"), &said(), true);
-        assert!(near.contains("寄往中国境内、新疆，包邮。") && !near.contains("进口关税"), "{near}");
+        assert!(near.contains("寄往中国境内、新疆，包邮。") && !near.contains("进口税费"), "{near}");
         // Nothing declared: goods still say how they go back, and not that a promise is missing.
         assert_eq!(
             text(&block("category apparel/shoes"), &Declared::default(), true),
@@ -731,11 +755,17 @@ mod tests {
         ] {
             assert!(t.lines().any(|l| l == line), "{line}\n{t}");
         }
-        assert!(t.contains("享 30 天免费仓储") && !t.contains("木制品") && !t.contains("进口关税"));
-        let all = text(&block(&format!("{q}\nship-to AU\nstage all\nfreight 90\nduty paid")), &said(), true);
+        assert!(t.contains("享 30 天免费仓储") && !t.contains("木制品") && !t.contains("进口税费"));
+        let all = text(
+            &block(&format!(
+                "{q}\nship-to AU\nstage all\nfreight 90\nduty paid\nduty-note 【补充说明】寄往澳大利亚，按成交价申报，含 GST"
+            )),
+            &said(),
+            true,
+        );
         assert!(
             all.contains("寄送：寄往澳大利亚，国际运费 90 元已含在价格内。")
-                && all.contains("已含在价格内，由卖家承担。")
+                && all.contains("\n进口税费：目的国的关税、进口增值税与清关手续费已含在价格内，由代购查询并支付。实际税费高于预估的，由代购承担。\n代购的税费说明：寄往澳大利亚，按成交价申报，含 GST。\n")
                 && all.contains("禁寄物品：木制品；单独的锂电池；喷雾。"),
             "{all}"
         );
@@ -809,9 +839,23 @@ mod tests {
         let b = block("category apparel/shoes\nserves JP\npostage 6\nduty buyer");
         let t = text(&b, &said(), true);
         let plain = plain_delivery(&t, &b);
-        assert!(!plain.contains("寄送：") && !plain.contains("进口关税：") && plain.contains("无理由退货："));
+        assert!(!plain.contains("寄送：") && !plain.contains("进口税费：") && plain.contains("无理由退货："));
         let forged = t.replace("寄往日本", "寄往日本，附赠香烟");
         assert!(plain_delivery(&forged, &b).contains("附赠香烟"));
+        // A posting made when the line named duties alone keeps the review it passed.
+        let i = t.find("进口税费：").unwrap();
+        let line = t[i..].lines().next().unwrap();
+        for old in ["进口关税：寄往境外的，由买家承担。", "进口关税：寄往境外的，已含在价格内，由卖家承担。"] {
+            assert_eq!(plain_delivery(&t.replace(line, old), &b), plain);
+        }
+        // What the seller says of the taxes is theirs, and is reviewed.
+        let paid = block("category apparel/shoes\nserves JP\npostage 6\nduty paid\nduty-note 按成交价申报，含消费税");
+        let said_so = text(&paid, &said(), true);
+        assert!(
+            said_so.contains("由卖家查询并支付。实际税费高于预估的，由卖家承担。\n卖家的税费说明：按成交价申报，含消费税。\n"),
+            "{said_so}"
+        );
+        assert!(without_freight(&said_so).contains("卖家的税费说明：") && !without_freight(&said_so).contains("进口税费："));
         // Every place has a name in both languages.
         for c in ["VE", "CN", "CN-XJ", "XK", "TW"] {
             assert!(place(c, true) != c && place(c, false) != c, "{c}");

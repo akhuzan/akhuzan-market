@@ -10,7 +10,7 @@
     eOpt: 'Name each variant and give it at least one option.', eRow: 'Give each combination for sale a price above 0.', eNoRow: 'Put at least one combination on sale.', eStock: 'Stock is a whole number from 1. Switch off what you no longer sell.', eLimit: 'A whole number from 1. Leave it empty for no limit.', eOut: 'Out of stock. Enter the number of pieces after restocking.', eMany: n => `${n} combinations with freight tiers; at most 64.`, eName: 'Names and options cannot contain | or =.',
     frT: 'Shipping', to: 'Ships to', postage: 'Freight', postagePh: '0 for free', addTier: 'Add a freight tier', other: 'Other places', otherNo: 'Not shipped', otherAsk: 'Ask first', mainland: 'Mainland China', every: 'Everywhere else', addPlace: 'Add places', find: 'Search', noPlace: 'No results', placeN: (l, n) => `${l} and ${n} more`,
     eServe: 'Choose at least one place for each tier.', eTwice: p => `${p} is in two tiers.`, ePost: 'Enter the freight of each tier with at most two decimals; 0 for free.',
-    duty: { buyer: 'Paid by the buyer', paid: 'Included in the price' }, dutyT: 'Import duties', dutyShort: 'duties paid by you', dutyIn: 'duties included', far: (p, km, d, c) => `${p} is about ${km} km away. Suggested: ${d} days to deliver, ${c} to confirm.`, farAny: (d, c) => `For places anywhere, suggested: ${d} days to deliver, ${c} to confirm.`, farUse: 'Use these', free: 'Free shipping', incl: v => `Includes ${v} USDC freight`, ships: 'Ships to', pickPlace: 'Choose where to ship', pickOpt: 'Choose a variant', notThere: 'Not shipped there', askFirst: 'Ask for a price first', askThere: 'Ask about shipping there', from: 'from', choose: 'Choose variant',
+    duty: { buyer: 'Paid by the buyer', paid: 'Included in the price' }, dutyT: 'Import taxes', dutyShort: 'import taxes paid by you', dutyIn: 'import taxes included', dutyWhat: 'The destination’s customs duty, import VAT and clearance fees.', dn: { t: 'Tax note', ph: 'For example: to Japan, declared at the sale price, duty and consumption tax included, looked up with Japan Customs on 2026-12-31', hint: 'Look this up and write it yourself. The destination’s customs rules prevail. This site gives no tax rates and does not check them.', e: 'Please write the tax note.', later: 'The tax note is written each time you list.', agent: 'Written by the agent', seller: 'Written by the seller' }, far: (p, km, d, c) => `${p} is about ${km} km away. Suggested: ${d} days to deliver, ${c} to confirm.`, farAny: (d, c) => `For places anywhere, suggested: ${d} days to deliver, ${c} to confirm.`, farUse: 'Use these', free: 'Free shipping', incl: v => `Includes ${v} USDC freight`, ships: 'Ships to', pickPlace: 'Choose where to ship', pickOpt: 'Choose a variant', notThere: 'Not shipped there', askFirst: 'Ask for a price first', askThere: 'Ask about shipping there', from: 'from', choose: 'Choose variant',
     df: { gTime: 'Times', gShip: 'Dispatch and freight', gBack: 'Refunds and notes', gMore: 'Other', ownShip: 'Set my own places and freight', later: 'Set when listing', quoteS: 'Not used in buying quotes.', proofsK: 'Proofs', proofsS: 'Used for goods from another platform and for quotes.', ref: 'Referrer', noRef: 'None', ruleK: 'Rulings', ruleNo: 'Published in full', t: 'Terms templates', hint: 'New listings and quotes start with the default one. You can choose another, or change any part of a listing. Published items and existing orders stay as they are.', none: 'No templates yet. New listings use the site’s defaults.', addK: 'Add a template', name: 'Name', namePh: 'Small parcels', isDef: 'Default', mkDef: 'Make default', del_: 'Delete', del2: 'Click again to delete', gone: 'Deleted', site: 'Site defaults', orig: 'As the item has them', saveAs: 'Save as a new template', keepHint: 'Keeps what stays the same on this page, such as times, freight, refund tiers and notes, for later listings.', eName: 'Enter a name of up to 24 characters.', eSame: 'Another template has this name.', dd: 'Delivery', cd: 'Confirmation', open: 'Opening the case', tiers: 'Refund tiers', note: 'Delivery notes', from: 'Ships from', nets: 'Networks', home: 'In your country', abroad: 'Abroad', dig: 'Digital goods', blank: 'Anything left empty uses the site’s default. Leave room for a return in the time to confirm; if the buyer never confirms, you are paid when it ends.', own: 'Use my own refund tiers', quoteT: 'Not used in buying quotes, which have tiers of their own.', eTime: 'Times are whole numbers: 1 to 365 days to deliver or confirm, 1 to 2160 hours to deliver digital goods, 1 to 72 hours to open.', addT: '＋ Add a tier', upd: n => `Update “${n}”` },
     tEdit: 'Edit', tSet: 'Set the return policy', tFirst: 'Set your return policy before you list or quote goods. It is part of the terms both sides sign.', tGive: 'Give a return address', tSend: 'Buyer sends it back', tCheck: 'Check and refund', tTimes: 'For returns without a dispute. A partial refund is answered within the first time, and settled within the third. Keep the three together shorter than the time to confirm.', tHint: 'Shown on your page and added to the terms of every item you publish. A change applies to items published afterwards.', noAsk: 'Promise returns without a reason', plat: 'Let buyers send goods straight back to the platform’s shop', backL: 'Refund for a return without a reason', back: { plat: 'What the platform gives back', full: 'The whole price' }, wordsPhA: 'What happens when the platform no longer takes returns, or goods cannot be sent back from abroad', cdHint: 'If the buyer never confirms, you are paid when this time ends, and your deposit stays locked until then.', tInto: 'Added to this item’s terms',
     days: 'Days from delivery', daysU: 'days', wFreight: 'Return freight, no reason', wFault: 'Return freight, not as described', who: { buyer: 'Buyer pays', seller: 'Seller pays' }, keep: 'No need to send back below', keepPh: 'Optional', words: 'Other terms', wordsPh: 'Warranty, invoices, what cannot be returned', tClear: 'Remove shop terms',
@@ -24,7 +24,7 @@
     eOpt: '请填写规格名，并至少添加一个选项。', eRow: '请为出售的每个组合填写大于 0 的价格。', eNoRow: '请至少出售一个组合。', eStock: '库存须为不小于 1 的整数。不再出售的规格请关闭「出售」。', eLimit: '件数须为不小于 1 的整数。不限请留空。', eOut: '已无货。请填写补货后的件数。', eMany: n => `规格与运费共 ${n} 个组合，最多 64 个。`, eName: '规格名与选项不能含有 | 或 =。',
     frT: '寄送', to: '寄往', postage: '运费', postagePh: '0 为包邮', addTier: '添加一档运费', other: '其他地区', otherNo: '不寄', otherAsk: '先询价', mainland: '中国境内', every: '其余所有地区', addPlace: '添加地区', find: '搜索', noPlace: '没有结果', placeN: (l, n) => `${l}等 ${n} 处`,
     eServe: '请为每一档选择寄往的地区。', eTwice: p => `${p}出现在两档里。`, ePost: '请填写每一档的运费，最多两位小数；包邮填 0。',
-    duty: { buyer: '买家自付', paid: '已含在价格内' }, dutyT: '进口关税', dutyShort: '关税自付', dutyIn: '已含关税', far: (p, km, d, c) => `距${p}约 ${km} 公里，建议交付 ${d} 天、确认 ${c} 天。`, farAny: (d, c) => `寄往其余所有地区，建议交付 ${d} 天、确认 ${c} 天。`, farUse: '采用建议', free: '包邮', incl: v => `含运费 ${v} USDC`, ships: '寄往', pickPlace: '选择收货地', pickOpt: '选择规格', notThere: '暂不寄往该地', askFirst: '需先询价', askThere: '询问能否寄送', from: '起', choose: '选择规格',
+    duty: { buyer: '买家自付', paid: '已含在价格内' }, dutyT: '进口税费', dutyShort: '进口税费自付', dutyIn: '已含进口税费', dutyWhat: '包括目的国的关税、进口增值税与清关手续费。', dn: { t: '税费说明', ph: '例如：寄往日本，按成交价申报，含关税与消费税，2026-12-31 查自日本海关', hint: '由你查询并填写，以目的国海关的规定为准。本站不提供税率，也不核对。', e: '请填写税费说明。', later: '税费说明在每次上架时填写。', agent: '由代购填写', seller: '由卖家填写' }, far: (p, km, d, c) => `距${p}约 ${km} 公里，建议交付 ${d} 天、确认 ${c} 天。`, farAny: (d, c) => `寄往其余所有地区，建议交付 ${d} 天、确认 ${c} 天。`, farUse: '采用建议', free: '包邮', incl: v => `含运费 ${v} USDC`, ships: '寄往', pickPlace: '选择收货地', pickOpt: '选择规格', notThere: '暂不寄往该地', askFirst: '需先询价', askThere: '询问能否寄送', from: '起', choose: '选择规格',
     df: { gTime: '期限', gShip: '发货地与运费', gBack: '退款与说明', gMore: '其他', ownShip: '自定寄送地区与运费', later: '上架时填', quoteS: '不用于代购报价。', proofsK: '承诺的凭证', proofsS: '用于代购的商品与报价。', ref: '中间人', noRef: '不登记', ruleK: '判决书', ruleNo: '公布全文', t: '条款模板', hint: '上架新商品与报价时自动填入默认的一套，可以换选其他模板，也可以逐件修改。已发布的商品与已有的订单不变。', none: '还没有模板。上架时按网站默认值填写。', addK: '添加模板', name: '名称', namePh: '国内小件', isDef: '默认', mkDef: '设为默认', del_: '删除', del2: '再点一次删除', gone: '已删除', site: '网站默认值', orig: '照原商品', saveAs: '另存为新模板', keepHint: '保存这一页的期限、运费、退款档位、补充说明等固定项，以后上架时套用。', eName: '请填写名称，最多 24 个字。', eSame: '已有同名的模板。', dd: '交付期限', cd: '确认期限', open: '开案期限', tiers: '退款档位', note: '补充说明', from: '发货地', nets: '发布网络', home: '国内', abroad: '国外', dig: '数字商品', blank: '留空的项目按网站默认值填写。确认期限须容得下退货；买家一直未确认的，到期才能收款。', own: '自定退款档位', quoteT: '不用于代购报价，报价的档位按报价方式填写。', eTime: '期限须为整数：交付与确认 1 至 365 天，数字商品交付 1 至 2160 小时，开案 1 至 72 小时。', addT: '＋ 添加一档', upd: n => `更新模板「${n}」` },
     tEdit: '修改', tSet: '设置退货条例', tFirst: '上架或报价实物前，请先设置退货条例。它是双方签署的条款全文的一部分。', tGive: '卖家提供退货地址', tSend: '买家寄回', tCheck: '卖家核对并退款', tTimes: '适用于没有争议的退货。部分退款的答复按第一项，发出和解按第三项。三项相加请短于确认期限。', tHint: '显示在你的页面，并写入此后发布的每件商品的条款。修改只对之后发布的商品生效。', noAsk: '承诺无理由退货', plat: '允许买家直接退货给原平台', backL: '无理由退货的退款', back: { plat: '原平台实际退回的金额', full: '全部货款' }, wordsPhA: '原平台已过退货期、海外寄不回时怎样处理', cdHint: '买家一直未确认的，到期才能收款，押金同时锁定。', tInto: '写入本商品的条款',
     days: '签收后', daysU: '天', wFreight: '无理由退货的寄回运费', wFault: '商品与描述不符的寄回运费', who: { buyer: '买家承担', seller: '卖家承担' }, keep: '低于此价格不用寄回', keepPh: '选填', words: '其他条款', wordsPh: '保修、发票、不能退的情况', tClear: '删除店铺条款',
@@ -96,13 +96,21 @@
     return Object.assign(wrap, { shut: close });
   }
 
+  /* ---------- 税费说明：谁付税谁去查，由卖家或代购自己写；本站只写明由谁负责，不写税率 ---------- */
+  function dutyNote(id, key, onchange) {
+    const inp = el('textarea', { class: 'ta sm', id, maxlength: 200, rows: 2, placeholder: T.dn.ph, oninput: () => onchange && onchange() });
+    return { el: el('div', { class: 'field dutynote', id: id + '-w' }, el('label', { for: id }, T.dn.t), inp, el('p', { class: 'hint' }, T.dn.hint), el('div', { class: 'err', 'data-for': key })),
+      get value() { return inp.value.replace(/\s+/g, ' ').trim(); }, set value(v) { inp.value = v || ''; }, set hidden(v) { this.el.hidden = v; } };
+  }
+  /* 写给买家看的：说明原文，注明是谁写的 */
+  const dutySaid = (note, agent) => note ? el('span', { class: 'dutysaid' }, el('span', { dir: 'auto' }, note.replace(/(\d)-(?=\d)/g, '$1\u2011')), el('small', {}, agent ? T.dn.agent : T.dn.seller)) : null;
   /* ---------- 上架：寄往哪里、运费多少 ---------- */
   /* 几档，每档一组地区一个运费。地区按大洲或逐个国家选；中国卖家还能按省选 */
   /* p 是编号的前缀：上架页用 f，条款模板的窗用 d；later 为真时，运费可以留空，上架时再填 */
   function freightEditor(onchange, start, p = 'f', later) {
     const first = () => [{ serves: start && start() ? [landOf(start())] : LANG === 'zh' ? ['CN'] : [], postage: '0' }];
     let tiers = first(), ask = false, duty = 'buyer', own = false, fields = [];
-    const host = el('div', { class: 'gfreight', id: p + 'w-freight' });
+    const host = el('div', { class: 'gfreight', id: p + 'w-freight' }), said = later ? null : dutyNote(p + '-dutynote', 'dutynote', onchange);
     const set = () => { own = true; draw(); onchange(); };
     const read = () => { fields.forEach((f, i) => { if (tiers[i]) tiers[i].serves = f.value; }); };
     const abroad = () => { const from = landOf(start && start()) || 'CN'; return tiers.some(t => t.serves.some(c => c === EVERY || landOf(c) !== from)); };
@@ -126,19 +134,20 @@
         /* 两项各占一行，名称与选项各对齐成一列 */
         el('div', { class: 'gelse' },
           el('label', { class: 'gother' }, el('span', {}, T.other), other),
-          el('label', { class: 'gother gduty', id: p + 'w-duty2' }, el('span', {}, T.dutyT), el('select', { class: 'sel', id: p + '-duty2', onchange: e => { duty = e.target.value; onchange(); } }, ['buyer', 'paid'].map(k => el('option', { value: k, selected: k === duty }, T.duty[k]))))),
+          el('label', { class: 'gother gduty', id: p + 'w-duty2' }, el('span', {}, T.dutyT), el('select', { class: 'sel', id: p + '-duty2', onchange: e => { duty = e.target.value; paintDuty(); onchange(); } }, ['buyer', 'paid'].map(k => el('option', { value: k, selected: k === duty }, T.duty[k]))))),
+        el('p', { class: 'hint gdutywhat' }, T.dutyWhat, later ? el('span', { class: 'gdutylater' }, (EN ? ' ' : '') + T.dn.later) : null), said ? said.el : '',
         el('div', { class: 'err', 'data-for': 'freight2' }));
       paintDuty();
     }
     /* 只寄本国时不涉及关税 */
-    function paintDuty() { $('.gduty', host).hidden = !abroad(); }
+    function paintDuty() { const far = abroad(), paid = far && duty === 'paid'; $('.gduty', host).hidden = $('.gdutywhat', host).hidden = !far; if (said) said.hidden = !paid; else $('.gdutylater', host).hidden = !paid; }
     draw();
-    return { el: host, get value() { read(); return { tiers: tiers.map(t => ({ serves: t.serves.slice(), postage: t.postage })), ask, duty: abroad() ? duty : null }; },
-      set value(v) { own = true; tiers = v.tiers.length ? v.tiers.map(t => ({ serves: t.serves.slice(), postage: t.postage })) : first(); ask = !!v.ask; duty = v.duty || 'buyer'; draw(); },
+    return { el: host, get value() { read(); return { tiers: tiers.map(t => ({ serves: t.serves.slice(), postage: t.postage })), ask, duty: abroad() ? duty : null, dutyNote: said && abroad() && duty === 'paid' ? said.value : null }; },
+      set value(v) { own = true; tiers = v.tiers.length ? v.tiers.map(t => ({ serves: t.serves.slice(), postage: t.postage })) : first(); ask = !!v.ask; duty = v.duty || 'buyer'; if (said) said.value = v.dutyNote; draw(); },
       /* 发货地换了：卖家自己还没动过寄送的，跟着改成新的所在国 */
       moved() { if (!own) tiers = first(); else read(); draw(); },
       /* 回到没填过的样子；是不是还是那个样子 */
-      reset() { own = false; tiers = first(); ask = false; duty = 'buyer'; draw(); },
+      reset() { own = false; tiers = first(); ask = false; duty = 'buyer'; if (said) said.value = ''; draw(); },
       get plain() { read(); return JSON.stringify(tiers.map(t => [t.serves, t.postage])) === JSON.stringify(first().map(t => [t.serves, t.postage])); },
       check(open) { const v = this.value, seen = new Set(); for (const t of v.tiers) { if (!t.serves.length) return T.eServe; if (!MONEY.test(t.postage) && !(open && !t.postage)) return T.ePost; for (const c of t.serves) { if (seen.has(c)) return T.eTwice(placeWord(c)); seen.add(c); } } return null; } };
   }
@@ -292,7 +301,7 @@
   /* 一条上架记录的退款档位，取自它的条款原文 */
   const ladderOf = l => textsOf(l).then(t => JSON.parse(t.terms.split('\n').slice(1, -2).join('\n')).ladder || []);
   /* 商品的寄送与关税两行照标记块写，改运费时跟着变，不算改了内容（与服务器的审核同一规矩） */
-  const plainNote = text => noLead(text).split('\n').filter(l => !/^(寄送：|进口关税：|Shipping: |Import duties: )/.test(l)).join('\n').trim();
+  const plainNote = text => noLead(text).split('\n').filter(l => !/^(寄送：|进口税费：|进口关税：|Shipping: |Import taxes: |Import duties: )/.test(l)).join('\n').trim();
   const bodyOf = t => (t || '').split('\n').slice(1).join('\n');
   function termsSheet(cur, done) {
     /* 没选的承诺不写进条款，也不提没有这一项 */
@@ -516,5 +525,5 @@
   /* 一份草稿的第一行：名称、规格、含运费 */
   const partTitle = (title, values, postage) => title + (values.length ? ' · ' + values.join(' / ') : '') + (postage !== '0' ? (EN ? ` · incl. freight ${postage} USDC` : ` · 含运费 ${postage} USDC`) : '');
 
-  A.gd = { NOD, tierRow, readTiers, badTiers, templates, setTemplates, templateSheet, templatesBox, bare, shipIn, shipOut, T, CONFIRM, reach, spanAt, nearBy, nearNote, landOf, centersP, windowFor, publicTerms, timed, noteOf, plainNote, pubBox, splitNote, BACK, backRows, backView, backWord, textsOf, openRaw, claimFacts, ladderOf, UNIT, unitOf, unitWord, MONEY, units, usdc, plus, EVERY, placeWord, placesWord, fit, placeList, freightEditor, variantEditor, digitalFields, lawLang, termsSheet, termsBox, ownNote, partsOf, optOf, chooser, freightRows, needsPlace, packsOf, updates, partTitle };
+  A.gd = { dutyNote, dutySaid, NOD, tierRow, readTiers, badTiers, templates, setTemplates, templateSheet, templatesBox, bare, shipIn, shipOut, T, CONFIRM, reach, spanAt, nearBy, nearNote, landOf, centersP, windowFor, publicTerms, timed, noteOf, plainNote, pubBox, splitNote, BACK, backRows, backView, backWord, textsOf, openRaw, claimFacts, ladderOf, UNIT, unitOf, unitWord, MONEY, units, usdc, plus, EVERY, placeWord, placesWord, fit, placeList, freightEditor, variantEditor, digitalFields, lawLang, termsSheet, termsBox, ownNote, partsOf, optOf, chooser, freightRows, needsPlace, packsOf, updates, partTitle };
 })();

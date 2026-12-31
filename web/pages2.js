@@ -1033,7 +1033,8 @@
         sh && sh.weight ? Q(G.weightK, G.kg(sh.weight)) : null,
         ag ? Q(sh ? U.agreedK : A.wants.T.c.agreed, ag.expired ? U.agreedOff : [`${num(ag.price)} USDC${S.sep}`, el('em', { class: over > 0 ? 'bad' : 'good' }, over > 0 ? U.agreedOver(num(A.bu.usdc(over))) : U.agreedOk)]) : null,
         sh && sh.stage === 'goods' ? [Q(U.release, U.releaseV), Q(U.rateK, A.bu.rateLine(sh.rate)), Q(U.untilK, sh.rate.until), Q(U.storeK, U.storeV(sh.storage))] : null,
-        sh && sh.stage !== 'goods' ? Q(G.dutyK, sh.dutyPaid ? G.dutyPaid : G.dutyBuyer) : null,
+        sh && sh.stage !== 'goods' ? Q(G.dutyK, sh.dutyPaid ? [G.dutyPaid, A.gd.dutySaid(sh.dutyNote, true)] : G.dutyBuyer) : null,
+        q.taxes ? Q(A.gd.T.dutyT, [A.gd.T.duty[q.taxes.duty], A.gd.dutySaid(q.taxes.note, false)]) : null,
         el('div', { class: 'q' }, el('span', {}, S.deliver), el('span', {}, dur(q.deliveryWindow))),
         el('div', { class: 'q' }, el('span', {}, S.confirm), el('span', {}, dur(q.confirmWindow))),
         el('div', { class: 'q' }, el('span', {}, G.network), el('span', {}, netName(q.chain))),
@@ -1061,18 +1062,20 @@
       const nets = A.CAT.chains.map(c => c.id), net = el('select', { class: 'sel', id: 'bp-net' }, nets.map(id => el('option', { value: id }, netName(id)))); net.value = [((tpl.chains || [])[0]), 8453, nets[0]].find(x => nets.includes(x));
       const cat = A.wants.catSel('bp-cat');
       const desc = el('textarea', { class: 'ta sm', id: 'bp-desc', maxlength: 2000 }); desc.value = r.note || '';
+      /* 默认的那套条款写着含税、又是寄往境外的，税费说明就在这里填 */
+      const tax = GD.dutyNote('bp-dutynote', 'dutynote'), taxed = () => !dig && tpl.duty === 'paid' && GD.landOf(r.country) !== (GD.landOf(from.value) || 'CN'), paintTax = () => { tax.hidden = !taxed(); }; tax.el.className = 'f dutynote'; paintTax(); from.el.addEventListener('change', paintTax); from.el.addEventListener('click', () => setTimeout(paintTax));
       const err = errBox(), say = m => { err.textContent = m; err.classList.add('on'); }, line = (k, v) => el('div', { class: 'row' }, el('span', { class: 'k' }, k), el('span', { class: 'v' }, v));
       const go = el('button', { type: 'button', class: 'btn primary', id: 'bp-go', onclick: async () => {
-        if (!cat.value) return say(P.eCat); go.disabled = true; err.classList.remove('on');
+        if (!cat.value) return say(P.eCat); paintTax(); if (taxed() && !tax.value) return say(GD.T.dn.e); go.disabled = true; err.classList.remove('on');
         try {
-          const goods = { category: cat.value, description: desc.value.trim(), chains: [+net.value] }; if (!dig && from.value) goods.ship_from = from.value;
+          const goods = { category: cat.value, description: desc.value.trim(), chains: [+net.value] }; if (!dig && from.value) goods.ship_from = from.value; if (taxed()) goods.duty_note = tax.value;
           const x = await A.api('POST', '/me/package', { lang: A.DL, bid: r.ref, goods });
           if (x.problems) { go.disabled = false; return say(x.problems.map(p => p.say).join(' ')); }
           handOver(sh, P.t, th, x, +net.value, poll);
         } catch (e) { go.disabled = false; say(e.code === 'E_RATE' ? S.rate : S.netErr); }
       } }, W_.next);
       const sh = sheetOf(P.t, el('div', { class: 'form gtform' }, el('b', { class: 'shsub', dir: 'auto' }, r.wantTitle), el('div', { class: 'box' }, line(W_.c.total, `${num(r.price)} USDC`), line(W_.c.arrive, W_.arrive(r.days)), dig ? null : line(W_.f.place, A.wants.spot(r.country))),
-        el('div', { class: 'f' }, el('label', { for: 'bp-cat' }, P.cat), cat), el('div', { class: 'grid2' }, dig ? null : el('div', { class: 'f' }, el('label', { for: 'bp-from' }, P.from), from.el), el('div', { class: 'f' }, el('label', { for: 'bp-net' }, P.net), net)), el('div', { class: 'f' }, el('label', { for: 'bp-desc' }, P.desc), desc), el('p', { class: 'hint' }, P.hint), err), go);
+        el('div', { class: 'f' }, el('label', { for: 'bp-cat' }, P.cat), cat), el('div', { class: 'grid2' }, dig ? null : el('div', { class: 'f' }, el('label', { for: 'bp-from' }, P.from), from.el), el('div', { class: 'f' }, el('label', { for: 'bp-net' }, P.net), net)), tax.el, el('div', { class: 'f' }, el('label', { for: 'bp-desc' }, P.desc), desc), el('p', { class: 'hint' }, P.hint), err), go);
     }
     /* 单独报价：选规格、件数、总价与收货地，发到会话里，再生成一份只给这位买家的商品包 */
     async function openOffer(th, was) {
@@ -1252,6 +1255,7 @@
     const fw = ph ? P.freight || null : part && part.serves ? { serves: part.serves, postage: part.postage } : null, fs = f => f ? `${A.gd.placesWord(f.serves)}${S.sep}${f.postage} USDC` : '';
     if (fw || b.freight) add(A.gd.T.frT, (fw ? fw.serves.join(' ') + '|' + fw.postage : '') === (b.freight ? b.freight.serves.join(' ') + '|' + b.freight.postage : ''), fs(fw), fs(b.freight));
     if (P.duty || b.duty) add(A.gd.T.dutyT, (P.duty || null) === (b.duty || null), A.gd.T.duty[P.duty], A.gd.T.duty[b.duty]);
+    if (P.dutyNote || b.dutyNote) add(A.gd.T.dn.t, (P.dutyNote || null) === (b.dutyNote || null), P.dutyNote, b.dutyNote);
     const ps = P.source || null, bs = b.source || null;
     if (ps || bs || (P.proofs || []).length || (b.proofs || []).length) {
       if (ps || bs) add(S.src.link, !!ps && !!bs && ps.url === bs.url && ps.platform === bs.platform, ps && ps.url, bs && bs.url);
@@ -1264,9 +1268,9 @@
     if (P.quote || b.quote) add(P.source ? S.ag.reqT : S.of.ref, (P.quote || null) === (b.quote || null), P.quote, b.quote);
     const pS = P.ship || null, bS = b.ship || null;
     if (pS || bS) {
-      const G2 = S.ag, f = x => x ? [A.ccName(x.to), G2.stageShort[x.stage], x.freight ? `${G2.freightK} ${x.freight}` : null, x.weight ? G2.kg(x.weight) : null, x.dutyPaid ? G2.dutyPaid : null, x.rate ? A.bu.rateLine(x.rate) + S.sep + x.rate.until : null, x.storage ? A.bu.T.storeV(x.storage) : null].filter(Boolean).join(S.sep) : '';
+      const G2 = S.ag, f = x => x ? [A.ccName(x.to), G2.stageShort[x.stage], x.freight ? `${G2.freightK} ${x.freight}` : null, x.weight ? G2.kg(x.weight) : null, x.dutyPaid ? G2.dutyPaid : null, x.dutyNote || null, x.rate ? A.bu.rateLine(x.rate) + S.sep + x.rate.until : null, x.storage ? A.bu.T.storeV(x.storage) : null].filter(Boolean).join(S.sep) : '';
       const r_ = r => r ? [r.channel, r.first, r.firstPrice, r.step, r.stepPrice, r.volume || '', r.until].join(' ') : '';
-      const key = x => x ? [x.to, x.stage, x.freight || '', x.weight || '', !!x.dutyPaid, r_(x.rate), x.storage || '', x.parcel || ''].join('|') : '';
+      const key = x => x ? [x.to, x.stage, x.freight || '', x.weight || '', !!x.dutyPaid, x.dutyNote || '', r_(x.rate), x.storage || '', x.parcel || ''].join('|') : '';
       add(G2.destK, key(pS) === key(bS), f(pS), f(bS));
     }
     if (P.phases) add(W.stages, !!d.series && d.series.stages === P.phases.length, P.phases.length, d.series ? d.series.stages : 1);
@@ -2305,7 +2309,8 @@
     const dutyCk = el('input', { type: 'checkbox', id: 'f-duty' });
     const freightF = el('div', { class: 'field' }, el('label', { for: 'f-freight' }, AG.freightL), freightIn, el('div', { class: 'err', 'data-for': 'freight' }));
     const weightF = el('div', { class: 'field' }, el('label', { for: 'f-weight' }, AG.weightL), weightIn, el('div', { class: 'err', 'data-for': 'weight' }));
-    const dutyF = el('label', { class: 'netck' }, dutyCk, AG.dutyL);
+    const dutySay = GD.dutyNote('f-qdutynote', 'qdutynote', () => upd()), dutyF = el('div', { class: 'dutybox' }, el('label', { class: 'netck' }, dutyCk, AG.dutyL), dutySay.el);
+    const paintDuty = () => { dutySay.hidden = !dutyCk.checked; }; dutyCk.addEventListener('change', paintDuty); paintDuty();
     const one = (id, label, input) => el('div', { class: 'field' }, el('label', { for: input.id }, label), input, el('div', { class: 'err', 'data-for': id }));
     /* 货款单：写明将来开运费单的运价、有效期与免费仓储天数。运费表里有这个目的地的就从表里带出，也可以手动填 */
     const mineAg = (A.session.account && A.session.account.agent) || {}, myRows = abroad ? BU.ratesFor(mineAg.terms, abroad) : [];
@@ -2518,7 +2523,7 @@
         tiers: GD.readTiers(tiersHost),
         phases, referrer: sel.value, chains: $$('#f-nets input:checked').map(i => +i.value),
         buy: kindSel.value === 'buy', srcLink: A.findLink(srcIn.value), srcPlat: (A.platformOfUrl(A.findLink(srcIn.value) || '') || {}).id || null, srcPrice: srcPrice.value.trim(), proofs: $$('input:checked', proofBox).map(i => i.value),
-        moreLinks: kindSel.value === 'buy' ? moreLinks : [], abroad, stage: abroad ? stageSel.value : null, freight: freightIn.value.trim(), weightKg: weightIn.value.trim(), duty: dutyCk.checked, rate: abroad ? readRate() : null, until: untilIn.value, store: +storeIn.value, grams: parcel ? charged() : null,
+        moreLinks: kindSel.value === 'buy' ? moreLinks : [], abroad, stage: abroad ? stageSel.value : null, freight: freightIn.value.trim(), weightKg: weightIn.value.trim(), duty: dutyCk.checked, dutyNote: abroad && stageSel.value !== 'goods' && dutyCk.checked ? dutySay.value : null, rate: abroad ? readRate() : null, until: untilIn.value, store: +storeIn.value, grams: parcel ? charged() : null,
       };
     }
     function check(d) {
@@ -2533,6 +2538,7 @@
       if (d.abroad) {
         if (d.stage === 'freight' && !d.proofs.length) errs.proofs = G.eProof;
         if (d.stage === 'all' && !/^(0|[1-9]\d{0,8})(\.\d{1,2})?$/.test(d.freight)) errs.freight = S.ag.eFreight;
+        if (d.stage !== 'goods' && d.duty && !d.dutyNote) errs.qdutynote = GD.T.dn.e;
         if (d.stage === 'goods') {
           if (!d.rate) errs.rate = U.eRate;
           if (!(Number.isInteger(d.store) && d.store >= 7 && d.store <= 365)) errs.store = U.eStore;
@@ -2548,7 +2554,7 @@
       if (quoting && !parcel && !chosen.size) { errs.cover = U.ePick; delete errs.src; }
       if (d.how === 'digital' && !digital.what.value.trim()) errs.what = GT.eWhat;
       const nT = d.ship2 ? d.ship2.tiers.length : 1;
-      if (d.ship2) { const m = freight.check() || (d.phases && nT > 1 ? S.gsl.ePhShip : null); if (m) errs.freight2 = m; }
+      if (d.ship2) { const m = freight.check() || (d.phases && nT > 1 ? S.gsl.ePhShip : null); if (m) errs.freight2 = m; if (d.ship2.duty === 'paid' && !d.ship2.dutyNote) errs.dutynote = GD.T.dn.e; }
       if (d.variants) { const m = variants.check(nT); if (m) errs.variants = m; }
       if (!imgs.length && !quoting) errs.img = S.eImg;
       if (!d.chains.length) errs.nets = S.eNet;
@@ -2591,7 +2597,7 @@
       const proofs = d.buy || d.stage === 'freight' ? PROOFS.filter(k => d.proofs.includes(k)) : [];
       /* 寄往海外的报价：与服务器读出的 ship 同形，等待面板拿来对照 */
       const goodsOnly = d.stage === 'goods';
-      const ship = d.abroad ? { to: d.abroad, stage: d.stage, freight: d.stage === 'all' ? d.freight : null, weight: d.stage === 'freight' ? d.grams : goodsOnly || !d.weightKg ? null : Math.round(+d.weightKg * 1000), dutyPaid: !goodsOnly && d.duty,
+      const ship = d.abroad ? { to: d.abroad, stage: d.stage, freight: d.stage === 'all' ? d.freight : null, weight: d.stage === 'freight' ? d.grams : goodsOnly || !d.weightKg ? null : Math.round(+d.weightKg * 1000), dutyPaid: !goodsOnly && d.duty, dutyNote: d.dutyNote || null,
         rate: goodsOnly ? Object.assign({}, d.rate, { until: d.until }) : null, storage: goodsOnly ? d.store : null, parcel: parcel ? parcel.number : null } : null;
       const opts = d.variants ? d.variants.options : [], tiers2 = d.ship2 ? d.ship2.tiers : [null], many = opts.length > 0 || tiers2.length > 1;
       const rows = d.variants ? d.variants.rows.filter(r => r.on) : [{ values: [], picks: [], price: String(d.price), stock: d.limit > 0 ? String(d.limit) : '', pic: null }];
@@ -2600,11 +2606,11 @@
       const blockOf = (r, t, i) => ['```akhuzan.market/1', 'item ' + itemId, 'category ' + d.category + '/' + d.sub, d.shipFrom ? 'ship-from ' + d.shipFrom : null, d.how === 'digital' ? 'delivery digital' : null, 'account ' + acct.address,
         ref ? 'referrer ' + ref.address : null,
         ...(d.phases ? ['title ' + d.name] : many ? ['title ' + d.name, ...opts.map(o => `option ${o.name}=${o.values.join('|')}`), 'part ' + idOf(r, i), 'parts ' + all.join(' '), r.pic ? 'pic ' + (r.pic + 1) : null] : []),
-        ...(t ? ['serves ' + t.serves.join(' '), t.postage !== '0' ? 'postage ' + t.postage : null, d.ship2.ask ? 'elsewhere ask' : null, d.ship2.duty ? 'duty ' + d.ship2.duty : null] : []),
+        ...(t ? ['serves ' + t.serves.join(' '), t.postage !== '0' ? 'postage ' + t.postage : null, d.ship2.ask ? 'elsewhere ask' : null, d.ship2.duty ? 'duty ' + d.ship2.duty : null, d.ship2.dutyNote ? 'duty-note ' + d.ship2.dutyNote : null] : []),
         r.stock !== '' ? 'limit ' + r.stock : null,
         ...(src ? ['source ' + src.platform + ' ' + src.url, ...more.map(m => 'source ' + m.platform + ' ' + m.url), src.price ? 'source-price ' + src.price : null] : []),
         proofs.length ? 'proof ' + proofs.join(' ') : null, quoting ? 'quote ' + quoting.ref : null, quoting ? (wish.ruling && !hide ? 'ruling digest' : null) : askRuling.checked ? 'ruling ask' : null, quoting && !parcel && asked.length > 1 ? 'covers ' + [...chosen].sort((x, y) => x - y).map(i => i + 1).join(' ') : null,
-        ...(ship ? ['ship-to ' + ship.to, 'stage ' + ship.stage, ship.freight ? 'freight ' + ship.freight : null, ship.weight ? 'weight ' + ship.weight : null, ship.dutyPaid ? 'duty paid' : null,
+        ...(ship ? ['ship-to ' + ship.to, 'stage ' + ship.stage, ship.freight ? 'freight ' + ship.freight : null, ship.weight ? 'weight ' + ship.weight : null, ship.dutyPaid ? 'duty paid' : null, ship.dutyNote ? 'duty-note ' + ship.dutyNote : null,
           ...(ship.rate ? [`rate ${ship.rate.channel} ${ship.rate.first} ${ship.rate.firstPrice} ${ship.rate.step} ${ship.rate.stepPrice}`, 'rate-until ' + ship.rate.until, ship.rate.volume ? 'volume ' + ship.rate.volume : null, 'storage ' + ship.storage] : []), ship.parcel ? 'parcel ' + ship.parcel : null] : []),
         '```'].filter(Boolean).join('\n');
       return d.phases ? [d.name + ' · ' + d.phases[0].name + '\n\n' + blockOf(rows[0], d.ship2 ? d.ship2.tiers[0] : null, 0)]
@@ -2616,7 +2622,7 @@
     function describe(d) {
       const dig = d.how === 'digital', by = cameBy(), ref = CAT.referrers.find(r => r.address === (CAT.referrers.some(x => x.address === by) ? by : d.referrer));
       const goods = { name: d.name, description: d.description, category: d.category + '/' + d.sub, pictures: imgs.map(im => im.sha), digital: dig ? digital.value : null, note: dig ? '' : d.delivery, ship_from: d.shipFrom,
-        shipping: d.ship2 ? d.ship2.tiers.map(t => ({ to: t.serves, freight: t.postage })) : [], elsewhere: d.ship2 && d.ship2.ask ? 'ask' : 'no', duty: d.ship2 && d.ship2.duty || '',
+        shipping: d.ship2 ? d.ship2.tiers.map(t => ({ to: t.serves, freight: t.postage })) : [], elsewhere: d.ship2 && d.ship2.ask ? 'ask' : 'no', duty: d.ship2 && d.ship2.duty || '', duty_note: (d.ship2 ? d.ship2.dutyNote : d.dutyNote) || '',
         price: d.phases || d.variants ? '' : String(d.price), stock: !d.variants && !quoting && d.limit > 0 ? d.limit : null,
         options: d.variants ? d.variants.options : [], variants: d.variants ? d.variants.rows.filter(r => r.on).map(r => ({ values: r.values, price: String(r.price), stock: r.stock === '' ? null : +r.stock, picture: r.pic == null ? null : r.pic + 1 })) : [],
         phases: d.phases ? d.phases.map(p => ({ name: p.name, price: String(p.price), deliver_within: spanOf(p.days * d.unitC), note: p.notes })) : [],
@@ -2721,15 +2727,15 @@
       };
       if (w.phases.length) {
         $('#f-phased').checked = true; $('#f-phased').onchange({ target: $('#f-phased') }); phHost.replaceChildren(); w.phases.forEach(() => addPhase());
-        $$('.phaserow', phHost).forEach((r, i) => { const p = w.phases[i], v = $$('input', r); v[0].value = p.title; v[1].value = p.price; v[2].value = big(p.deliveryWindow); v[3].value = GD.ownNote(p.delivery); }); $('#f-limit').value = left([w]); if (w.freight) freight.value = { tiers: [w.freight], ask: w.elsewhere === 'ask', duty: w.duty };
+        $$('.phaserow', phHost).forEach((r, i) => { const p = w.phases[i], v = $$('input', r); v[0].value = p.title; v[1].value = p.price; v[2].value = big(p.deliveryWindow); v[3].value = GD.ownNote(p.delivery); }); $('#f-limit').value = left([w]); if (w.freight) freight.value = { tiers: [w.freight], ask: w.elsewhere === 'ask', duty: w.duty, dutyNote: mode === 'copy' ? '' : w.dutyNote };
       } else if (w.parts.length) {
         const base = p => p.freight ? GD.usdc(GD.units(p.price) - GD.units(p.freight.postage)) : p.price, tiers = new Map(); w.parts.forEach(p => { if (p.freight) tiers.set(p.tier, p.freight); });
-        if (tiers.size) freight.value = { tiers: [...tiers.entries()].sort((a, b) => a[0] - b[0]).map(e => e[1]), ask: w.elsewhere === 'ask', duty: w.duty };
+        if (tiers.size) freight.value = { tiers: [...tiers.entries()].sort((a, b) => a[0] - b[0]).map(e => e[1]), ask: w.elsewhere === 'ask', duty: w.duty, dutyNote: mode === 'copy' ? '' : w.dutyNote };
         if (w.options.length) {
           const by = new Map(w.parts.map(p => [p.option, p])), combos = w.options.reduce((l, o) => l.flatMap(a => o.values.map((v, i) => [...a, i + 1])), [[]]);
           variants.value = { options: w.options, rows: combos.map(pk => { const p = by.get(pk.join('.')), stock = p ? left(w.parts.filter(x => x.option === p.option), p.option) : ''; return { values: pk.map((n, i) => w.options[i].values[n - 1]), price: p ? base(p) : '', stock, out: mode !== 'copy' && stock === '0', pic: p && p.pic ? p.pic - 1 : null, on: !!p && !(mode === 'copy' && stock === '0') }; /* 复制时，卖完的那一种先关着，件数写 0：要卖得自己填 */ }) };
         } else { $('#f-price').value = base(w.parts[0]); $('#f-limit').value = left(w.parts); }
-      } else { $('#f-price').value = w.freight ? GD.usdc(GD.units(w.price) - GD.units(w.freight.postage)) : w.price; $('#f-limit').value = left([w]); if (w.freight) freight.value = { tiers: [w.freight], ask: w.elsewhere === 'ask', duty: w.duty }; }
+      } else { $('#f-price').value = w.freight ? GD.usdc(GD.units(w.price) - GD.units(w.freight.postage)) : w.price; $('#f-limit').value = left([w]); if (w.freight) freight.value = { tiers: [w.freight], ask: w.elsewhere === 'ask', duty: w.duty, dutyNote: mode === 'copy' ? '' : w.dutyNote }; }
       /* 图片本站都存着：取回原字节，哈希不变 */
       for (const im of w.images) { try { const r = await fetch(imgSha(im.sha256)); if (!r.ok) continue; const u8 = new Uint8Array(await r.arrayBuffer()); if (await sha256(u8) !== im.sha256) continue; imgs.push({ u8, sha: im.sha256, url: URL.createObjectURL(new Blob([u8], { type: 'image/jpeg' })), up: true }); } catch (e) { } }
       syncVar(); drawThumbs();

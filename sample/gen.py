@@ -398,6 +398,9 @@ PLACES = {l.split('\t')[0]: l.rstrip('\n').split('\t')[1:] for l in open(os.path
 PROOF = {'waybill': ('运单号', 'waybill number'), 'invoice': ('发票', 'invoice'), 'serial': ('序列号', 'serial number'), 'record': ('留证记录', 'evidence record')}
 
 
+NOTE_ZH = '按成交价申报，含目的国关税、进口增值税与清关手续费，2026-12-30 查自各目的国海关'
+
+
 def public_terms(frm, way, proofs, digital, food):
     """样张的公开条款，中英各一份；形状与 src/pledge.rs 写的相同。"""
     zh, en = [], []
@@ -408,8 +411,10 @@ def public_terms(frm, way, proofs, digital, food):
         zh.append('寄送：' + (f'从{PLACES[frm][0]}' if frm else '') + f'寄往{z}，包邮。' + ('其他地区先询价。' if way[1] == 'ask' else ''))
         en.append('Shipping: ' + (f'from {PLACES[frm][1]} ' if frm else '') + f'to {e}, free of charge.' + (' Ask first for other places.' if way[1] == 'ask' else ''))
         if way[2]:
-            zh.append('进口关税：寄往境外的，' + ('已含在价格内，由卖家承担。' if way[2] == 'paid' else '由买家承担。'))
-            en.append('Import duties: outside the country of dispatch, ' + ('included in the price and paid by the seller.' if way[2] == 'paid' else 'paid by the buyer.'))
+            zh.append('进口税费：寄往境外的，目的国的关税、进口增值税与清关手续费' + ('已含在价格内，由卖家查询并支付。实际税费高于预估的，由卖家承担。' if way[2] == 'paid' else '由买家承担。税率与免税额度由买家自行向当地海关查询。'))
+            en.append('Import taxes: outside the country of dispatch, the destination\'s customs duty, import VAT and clearance fees are ' + ('included in the price. The seller looks them up and pays them, and bears whatever they come to above the estimate.' if way[2] == 'paid' else 'paid by the buyer, who checks the rates and exemptions with the local customs.'))
+        if way[2] == 'paid':
+            zh.append(f'卖家的税费说明：{NOTE_ZH}。'); en.append(f'Seller\'s note on taxes: {NOTE_ZH}.')
     if proofs:
         zh.append('交付凭证：' + '、'.join(PROOF[k][0] for k in proofs) + '。'); en.append('Proof handed over: ' + ', '.join(PROOF[k][1] for k in proofs) + '.')
     if not digital:
@@ -463,7 +468,7 @@ def main():
         def goods_text(k, name):
             """商品说明的全文：名称、正文、标记块，末尾是每张图片的 SHA-256。"""
             lines = [f'item sample-{iid}', f'category {cat}', None if nofrom else f'ship-from {prov}', 'delivery digital' if digital else None, f'account {acct[sid]}', f'title {zh[0]}' if len(stages) > 1 else None,
-                     f'serves {" ".join(way[0])}' if way else None, 'elsewhere ask' if way and way[1] == 'ask' else None, f'duty {way[2]}' if way and way[2] else None, f'limit {lim[0]}' if lim else None,
+                     f'serves {" ".join(way[0])}' if way else None, 'elsewhere ask' if way and way[1] == 'ask' else None, f'duty {way[2]}' if way and way[2] else None, f'duty-note {NOTE_ZH}' if way and way[2] == 'paid' else None, f'limit {lim[0]}' if lim else None,
                      f'source {src[0]} {src[1]}' if src else None, f'source-price {src[2]}' if src else None, f'proof {" ".join(src[3])}' if src else None]
             block = '```akhuzan.market/1\n' + '\n'.join(x for x in lines if x) + '\n```'
             refs = '```eravon.goods-refs/1\n' + '\n'.join(f'image {im["sha256"]} img-{n_ + 1}.jpg' for n_, im in enumerate(imgs)) + '\n```'
@@ -499,7 +504,7 @@ def main():
         built = [phase(k, st) for k, st in enumerate(stages)]
         photos[gid] = sources.get(iid, [])
         items.append({
-            'freight': {'serves': way[0], 'postage': '0'} if way else None, 'elsewhere': way[1] if way else None, 'duty': way[2] if way else None,
+            'freight': {'serves': way[0], 'postage': '0'} if way else None, 'elsewhere': way[1] if way else None, 'duty': way[2] if way else None, 'dutyNote': NOTE_ZH if way and way[2] == 'paid' else None,
             'id': gid, 'seller': key[sid], 'item': f'sample-{iid}', 'category': c, 'sub': sub,
             'title': zh[0], 'description': desc_zh, 'delivery': 'digital' if digital else 'physical', 'shipFrom': None if nofrom else prov,
             'source': ({'platform': SOURCES[iid][0], 'url': SOURCES[iid][1], 'price': SOURCES[iid][2]} if iid in SOURCES else None),

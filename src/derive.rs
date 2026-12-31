@@ -340,6 +340,8 @@ pub struct PostingView {
     pub assurance: &'static str,
     /// Where a quote sends the goods abroad (spec §二), or null.
     pub ship: Value,
+    /// Who pays the import taxes of a shop's price sent abroad, and its note on them, or null.
+    pub taxes: Value,
     /// Its seller key, or the account it sells for, is on the stop list.
     pub stopped: bool,
     /// The last moment it takes orders.
@@ -379,6 +381,7 @@ fn withhold(v: &mut Value) {
         ("proofs", json!([])),
         ("assurance", json!("own")),
         ("ship", Value::Null),
+        ("taxes", Value::Null),
         ("account", Value::Null),
         ("digital", json!(false)),
         ("part", Value::Null),
@@ -407,7 +410,7 @@ impl PostingView {
             "hidden": self.hidden, "goodsSha": self.goods_sha, "ruling": self.ruling,
             "item": self.item, "chain": self.chain, "termsHash": self.terms_hash, "title": self.title,
             "postedAt": iso(self.time), "onSale": self.on_sale, "account": self.account,
-            "quote": self.quote, "source": self.source, "proofs": self.proofs, "assurance": self.assurance, "ship": self.ship, "stopped": self.stopped,
+            "quote": self.quote, "source": self.source, "proofs": self.proofs, "assurance": self.assurance, "ship": self.ship, "taxes": self.taxes, "stopped": self.stopped,
             "expiry": iso(self.expiry), "price": num::price(&self.amount, consts::DECIMALS), "part": self.part, "digital": self.digital, "itemTitle": self.item_title, "image": self.image,
             "review": {"result": self.result, "codes": self.codes, "note": self.note, "at": self.at.map(iso)},
         })
@@ -955,6 +958,7 @@ pub fn derive(cfg: &Config, inp: &Inputs) -> Snapshot {
                     proofs: l.market.as_ref().ok().map(|b| b.proofs.clone()).unwrap_or_default(),
                     assurance: l.market.as_ref().ok().map(|b| b.assurance()).unwrap_or("own"),
                     ship: l.market.as_ref().ok().map(|b| b.ship_json()).unwrap_or(Value::Null),
+                    taxes: l.market.as_ref().ok().map(|b| b.taxes_json()).unwrap_or(Value::Null),
                     expiry: l.expiry as i64,
                     amount: l.amount.clone(),
                     fund: l.fund.clone(),
@@ -1291,6 +1295,7 @@ pub fn derive(cfg: &Config, inp: &Inputs) -> Snapshot {
             "freight": r.block.as_ref().and_then(|b| b.freight.as_ref()).filter(|_| shape.is_none()).map(|f| f.json()),
             "elsewhere": r.block.as_ref().and_then(|b| b.freight.as_ref()).map(|f| if f.ask { "ask" } else { "no" }),
             "duty": r.block.as_ref().and_then(|b| b.freight.as_ref()).and_then(|f| f.duty.as_deref()),
+            "dutyNote": r.block.as_ref().and_then(|b| b.freight.as_ref()).and_then(|f| f.duty_note.as_deref()),
             "images": images, "page": r.l.refs.page, "docs": {"goods": {"onBoard": true, "sha256": r.l.goods_sha}},
             "limit": limit, "postedAt": iso(r.l.time), "phases": phases, "chains": chains,
             "review": {"result": "pass", "at": iso(review)}, "reviews": reviews,
@@ -1405,6 +1410,7 @@ pub fn derive(cfg: &Config, inp: &Inputs) -> Snapshot {
             proofs: r.block.as_ref().map(|b| b.proofs.clone()).unwrap_or_default(),
             assurance: r.block.as_ref().map(|b| b.assurance()).unwrap_or("own"),
             ship: r.block.as_ref().map(|b| b.ship_json()).unwrap_or(Value::Null),
+            taxes: r.block.as_ref().map(|b| b.taxes_json()).unwrap_or(Value::Null),
             stopped: inp.stops.contains(&r.l.seller) || r.block.as_ref().and_then(|b| b.account.as_ref()).is_some_and(|a| inp.stops.contains(a)),
             expiry: r.l.expiry as i64,
             amount: r.l.amount.clone(),

@@ -264,7 +264,7 @@
         byUser: u => `用户名 · ${u}`, byWallet: '钱包签名', change: '修改密码', cur: '当前密码', changed: '已修改密码', showWords: '查看助记词', show: '查看', wordsNote: '请勿将助记词交给任何人，也请勿向该地址转入资产。' },
       ag: { nav: '代购',
         destK: '寄往', home: '中国境内', sc: { home: '国内代购', abroad: '跨境代购', both: '国内 · 跨境' }, scopeL: '代购范围', anyScope: '全部范围', eScope: '尚未选择代购范围。请至少选择 1 项。', buyKindL: '代购类型', noneScope: '暂无该类代购', destL: '收货地', moreDest: n => ` 等 ${n} 地`,
-        destHint: '关税由买家承担，报价注明含税的除外。', addrAsk: '此处只写城市。收货人、电话与详细地址，请在判官接单后通过 Eravon 的案内消息发给代购。消息端到端加密，判官只看到你发送了地址信息，看不到内容。',
+        destHint: '进口税费由买家承担，报价注明含税的除外。', addrAsk: '此处只写城市。收货人、电话与详细地址，请在判官接单后通过 Eravon 的案内消息发给代购。消息端到端加密，判官只看到你发送了地址信息，看不到内容。',
         linksL: '链接', addLink: '添加商品', addBtn: '添加', linkMax: '链接已达 10 条。请分次发送。', removeLink: '移除', linkDup: '该链接已在列表中',
         noneForDest: (p, c) => `暂无接${p}并寄往${c}的代购`,
         ch: { post: '邮政小包与 EMS', express: '国际快递', line: '专线与集运' }, channelsK: '渠道', forwarderK: '合作转运', mergeK: '合箱', storageK: '免费仓储', storageN: n => `${n} 天`, yes: '可以', no: '不可以',
@@ -272,10 +272,10 @@
         eDest: '尚未选择寄往地。请至少选择 1 个国家或地区。', eChan: '尚未选择渠道。请至少选择 1 种。', eStorage: '免费仓储天数无效。请填写 0 至 365。',
         abroadHint: '禁寄品由你按目的国规定把关，无法寄达的按退款档位退款。',
         stageL: '报价方式', stage: { all: '一口价（货款连运费）', goods: '货款单（签收后放款，运费合箱后另付）', freight: '运费单（合箱称重后）' }, stageShort: { all: '一口价', goods: '货款单', freight: '运费单' },
-        abroadT: c => `寄往${c}`, freightL: '国际运费（元）', weightL: '计费重量（千克，选填）', dutyL: '含税：由我代付目的国关税',
+        abroadT: c => `寄往${c}`, freightL: '国际运费（元）', weightL: '计费重量（千克，选填）', dutyL: '含税：我代付目的国的关税、进口增值税与清关手续费',
         eFreight: '运费无效。请填写以元计、至多两位小数的金额。', eWeight: '重量无效。请填写以千克计、至多三位小数的数值。', moreLinksK: '同单的其他链接',
         freightTitle: c => `国际运费 · 寄往${c}`, abroadSellHint: '货款在海外签收后放款。商品入库、合箱称重后，按下列运价另开运费单。',
-        freightK: '国际运费', weightK: '计费重量', dutyK: '关税', dutyBuyer: '买家自付', dutyPaid: '含税，代购代付', kg: g => `${(g / 1000).toLocaleString(undefined, { maximumFractionDigits: 3 })} kg`,
+        freightK: '国际运费', weightK: '计费重量', dutyK: '进口税费', dutyBuyer: '买家自付', dutyPaid: '含税，代购代付', kg: g => `${(g / 1000).toLocaleString(undefined, { maximumFractionDigits: 3 })} kg`,
         tiersAbroad: {
           all: [[0, '照约定送达，凭证核对无误'], [50, '送达时部分破损，或约定的凭证不全'], [100, '未送达、丢件、商品与描述不符、被海关扣留或退运、属目的国禁寄，或货物因购货资金来路不法被追缴']],
           goods: [[0, '照约定送达，凭证核对无误；或代购已按约定运价开出运费单，买家逾免费仓储期仍未付款'], [50, '送达时部分破损，或约定的凭证不全'], [100, '未送达、丢件、商品与描述不符、被海关扣留或退运、属目的国禁寄，或货物因购货资金来路不法被追缴']],
@@ -520,7 +520,7 @@
         byUser: u => `User name · ${u}`, byWallet: 'A wallet signature', change: 'Change password', cur: 'Current password', changed: 'Password changed', showWords: 'Show recovery words', show: 'Show', wordsNote: 'Never give these words to anyone, and never send assets to this address.' },
       ag: { nav: 'Agents',
         destK: 'Ships to', home: 'Within China', sc: { home: 'Domestic', abroad: 'Cross-border', both: 'Domestic · Cross-border' }, scopeL: 'Scope', anyScope: 'Any scope', eScope: 'No scope chosen. Please choose at least 1.', buyKindL: 'Kind of buying', noneScope: 'No agents of this kind', destL: 'Deliver to', moreDest: n => ` and ${n} more`,
-        destHint: 'The buyer pays import duty unless the quote says duty is included.', addrAsk: 'Write only the city here. After the judge accepts the case, send the recipient’s name, phone and full address to the agent in Eravon’s case messages. They are end-to-end encrypted, and the judge sees only that you sent address information, not the address itself.',
+        destHint: 'The buyer pays the import taxes unless the quote says they are included.', addrAsk: 'Write only the city here. After the judge accepts the case, send the recipient’s name, phone and full address to the agent in Eravon’s case messages. They are end-to-end encrypted, and the judge sees only that you sent address information, not the address itself.',
         linksL: 'Links', addLink: 'Add another item', addBtn: 'Add', linkMax: 'This request has 10 links. Please send the rest separately.', removeLink: 'Remove', linkDup: 'This link is already listed',
         noneForDest: (p, c) => `No agents yet for ${p} who ship to ${c}`,
         ch: { post: 'Postal parcels and EMS', express: 'International express', line: 'Dedicated lines and consolidators' }, channelsK: 'Channels', forwarderK: 'Forwarder', mergeK: 'Packs orders together', storageK: 'Free storage', storageN: n => `${n} days`, yes: 'Yes', no: 'No',
@@ -528,10 +528,10 @@
         eDest: 'No destination chosen. Please choose at least 1 country or region.', eChan: 'No channel chosen. Please choose at least 1.', eStorage: 'Free storage days are invalid. Please enter 0 to 365.',
         abroadHint: 'You screen out what the destination forbids; anything that cannot be delivered is refunded by the refund tiers.',
         stageL: 'Quote covers', stage: { all: 'One price (goods and freight)', goods: 'Goods (released on delivery, freight paid after packing)', freight: 'Freight (after packing and weighing)' }, stageShort: { all: 'One price', goods: 'Goods', freight: 'Freight' },
-        abroadT: c => `Ship to ${c}`, freightL: 'International freight (CNY)', weightL: 'Chargeable weight (kg, optional)', dutyL: 'Duties included: I pay the destination’s duties',
+        abroadT: c => `Ship to ${c}`, freightL: 'International freight (CNY)', weightL: 'Chargeable weight (kg, optional)', dutyL: 'Taxes included: I pay the destination’s customs duty, import VAT and clearance fees',
         eFreight: 'The freight is invalid. Please enter yuan with at most two decimals.', eWeight: 'The weight is invalid. Please enter kilograms with at most three decimals.', moreLinksK: 'Other links in this order',
         freightTitle: c => `International freight · to ${c}`, abroadSellHint: 'The price is released after delivery abroad. Once the goods are packed and weighed, the freight is quoted at the rate below.',
-        freightK: 'Freight', weightK: 'Chargeable weight', dutyK: 'Duties', dutyBuyer: 'Paid by the buyer', dutyPaid: 'Included, paid by the agent', kg: g => `${(g / 1000).toLocaleString('en', { maximumFractionDigits: 3 })} kg`,
+        freightK: 'Freight', weightK: 'Chargeable weight', dutyK: 'Import taxes', dutyBuyer: 'Paid by the buyer', dutyPaid: 'Included, paid by the agent', kg: g => `${(g / 1000).toLocaleString('en', { maximumFractionDigits: 3 })} kg`,
         tiersAbroad: {
           all: [[0, 'Delivered as agreed, proofs check out'], [50, 'Partly damaged on arrival, or the agreed proofs incomplete'], [100, 'Not delivered, lost, not as described, held or returned by customs, barred at the destination, or seized because of how the goods were paid for']],
           goods: [[0, 'Delivered as agreed, proofs check out; or the freight order was opened at the agreed rate and the buyer left it unpaid past the free storage'], [50, 'Partly damaged on arrival, or the agreed proofs incomplete'], [100, 'Not delivered, lost, not as described, held or returned by customs, barred at the destination, or seized because of how the goods were paid for']],
@@ -936,7 +936,7 @@
       o.ban ? el('div', { class: 'agr' }, el('span', {}, T.bansK), o.ban) : null,
       est && est.rows.length ? el('div', { class: 'agest' }, est.rows.map(([k, v, more]) => el('div', { class: 'agr' }, el('span', {}, k, more ? el('small', {}, more) : null), el('b', {}, v))), est.total ? el('div', { class: 'agr agtotal' }, el('span', {}, est.total[0]), el('b', {}, est.total[1])) : null) : null,
       est && est.over ? el('span', { class: 'tag warm' }, T.over) : null,
-      el('div', { class: 'agf' }, el('span', {}, agentRecord(ag).concat(ag.reply ? T.replyShort[ag.reply] : []).join(S.sep)), scopeTag(ag)), ag.paused ? el('span', { class: 'tag warm' }, T.paused) : null, verdictTag(agentShort(ag)));
+      el('div', { class: 'agf' }, ag.paused ? el('span', { class: 'agoff' }, T.paused) : el('span', {}, agentRecord(ag).concat(ag.reply ? T.replyShort[ag.reply] : []).join(S.sep)), scopeTag(ag)), verdictTag(agentShort(ag)));
   }
   /* 一位代购的全部声明 */
   /* 代购页的地址：发出去就是这位代购的声明，点进来可以直接发链接给他 */

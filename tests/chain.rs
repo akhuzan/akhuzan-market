@@ -4484,7 +4484,7 @@ async fn requests_abroad() {
         (f["source"].clone(), f["ship"].clone(), f["proofs"].clone()),
         (
             Value::Null,
-            json!({"to": "US", "stage": "freight", "freight": null, "weight": 2400, "dutyPaid": false, "rate": null, "storage": null, "parcel": "00112233445566778899"}),
+            json!({"to": "US", "stage": "freight", "freight": null, "weight": 2400, "dutyPaid": false, "dutyNote": null, "rate": null, "storage": null, "parcel": "00112233445566778899"}),
             json!(["waybill"])
         ),
         "{f}"
@@ -8845,8 +8845,17 @@ async fn terms_templates_fill_listings() {
         g.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
         g
     };
+    // The set says the taxes are in the price; what they come to is said anew for each listing.
     let v = ai.call("make_listing", asia(json!({}))).await;
+    assert_eq!(v["problems"][0]["field"], "duty_note", "{v}");
+    assert_eq!(v["problems"].as_array().unwrap().len(), 1, "{v}");
+    let taxed = json!({"duty_note": "寄往日本与韩国，按成交价申报，含关税与消费税"});
+    let v = ai.call("make_listing", asia(taxed)).await;
     let all = v["listings"].to_string();
+    assert!(
+        all.contains("由卖家查询并支付") && all.contains("卖家的税费说明：寄往日本与韩国，按成交价申报"),
+        "{v}"
+    );
     assert!(
         v["listings"].as_array().unwrap().len() == 2 && all.contains("日本") && all.contains("已含在价格内") && !all.contains("哈希摘要"),
         "two tiers from the set, duties paid, no private ruling: {v}"

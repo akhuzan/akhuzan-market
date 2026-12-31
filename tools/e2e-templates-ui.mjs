@@ -35,15 +35,17 @@ try {
   await A.ev(`document.querySelectorAll('.tplg').forEach(g => { g.open = true; })`); await A.set({ '#d-name': '亚洲小件', '#d-dda': '20' }); await A.click('#d-ownship');
   await A.click('#d-addserve'); await A.click('[data-tier="1"] .dests .gchip > button:last-child'); await A.click('#d-save'); await A.has('.sheet .err.on', '请为每一档选择寄往的地区');
   await country('#d-serve1-add', 'JP', 'KR'); await A.set({ '#d-post1': 'x' }); await A.click('#d-save'); await A.has('.sheet .err.on', '运费'); await A.set({ '#d-post1': '', '#d-elsewhere': 'ask', '#d-duty2': 'paid', '#d-form': 'PDF', '#d-lic': '可商用，不得转售' });
+  await A.has('.sheet', '税费说明在每次上架时填写。'); ok(!(await A.ev(`document.querySelector('.sheet .dutynote')`)), '模板里不存税费说明');
   await A.click('#d-ruling'); await A.shot('t2-full', 1280, 2000); await A.shot('t2-full', 375, 2600); await A.click('#d-save'); await gone();
-  await A.has('#templates', '中国境内 · 包邮'); await A.has('#templates', '日本、韩国 · 上架时填'); await A.has('#templates', '其他地区 · 先询价'); await A.has('#templates', '进口关税 · 已含在价格内'); await A.has('#templates', 'PDF · 可商用，不得转售'); await A.has('#templates', '公布全文'); await A.shot('t3-shop'); await A.shot('t3-shop', 375, 812);
+  await A.has('#templates', '中国境内 · 包邮'); await A.has('#templates', '日本、韩国 · 上架时填'); await A.has('#templates', '其他地区 · 先询价'); await A.has('#templates', '进口税费 · 已含在价格内'); await A.has('#templates', 'PDF · 可商用，不得转售'); await A.has('#templates', '公布全文'); await A.shot('t3-shop'); await A.shot('t3-shop', 375, 812);
   { const t = await kept('亚洲小件'); ok(t.shipping.length === 2 && t.shipping[1].freight === '' && t.elsewhere === 'ask' && t.duty === 'paid' && t.privateRuling === false && !t.bought, '存下的就是填的'); }
 
   step('上架：自动填好，留空的运费当场填，不算改了模板');
   await A.go('/sell.html', `document.querySelectorAll('#fw-freight [data-tier]').length === 2`); ok((await places(1)).includes('日本') && (await V('#f-post0')) === '0' && (await V('#f-post1')) === '' && (await V('#f-elsewhere')) === 'ask' && (await V('#f-duty2')) === 'paid' && !(await on('#f-ruling')), '寄送、运费、关税与判决书都照模板'); ok((await V('#f-dd')) === '20', '有寄往国外的，期限用国外那一项');
   ok(await A.ev(`document.querySelector('#fw-keep').hidden`), '没改过，不出现存模板的键'); await A.shot('t4-sell'); await A.shot('t4-sell', 375, 812);
   await A.addImages(['#345678']); await A.set({ '#f-name': '帆布鞋', '#f-cat': 'apparel/shoes', '#f-desc': '鞋面为帆布。', '#f-price': '20' }); await A.click('#dl'); await A.has('[data-for=freight2]', '运费'); await A.set({ '#f-post1': '6' }); ok(await A.ev(`document.querySelector('#fw-keep').hidden`), '填上这一件的运费，不当作改了模板');
-  const l = (await A.packs())[0].doc.drafts; ok(l.length === 2 && l[1].price === '26' && l[1].deliveryNote.includes('日本') && l[1].deliveryNote.includes('进口关税') && !l[0].deliveryNote.includes('哈希摘要') && /elsewhere ask/.test(l[0].description) && !/ruling ask/.test(l[0].description), '商品包照模板生成');
+  await A.click('#dl'); await A.has('[data-for=dutynote]', '请填写税费说明'); await A.set({ '#f-dutynote': '寄往日本与韩国，按成交价申报，含关税与消费税，2026-12-31 查自两国海关' }); ok(await A.ev(`document.querySelector('#fw-keep').hidden`), '税费说明每次现填，不当作改了模板');
+  const l = (await A.packs())[0].doc.drafts; ok(l.length === 2 && l[1].price === '26' && l[1].deliveryNote.includes('日本') && l[1].deliveryNote.includes('卖家的税费说明：') && !l[0].deliveryNote.includes('哈希摘要') && /elsewhere ask/.test(l[0].description) && !/ruling ask/.test(l[0].description), '商品包照模板生成');
   await A.click('input[name=how][value=digital]'); ok((await V('#f-form')) === 'PDF' && (await V('#f-lic')) === '可商用，不得转售', '改成数字商品，格式与授权也填好了'); await A.set({ '#f-form': 'ABR' }); await pickT('网站默认值'); ok((await V('#f-form')) === 'ABR' && (await V('#f-lic')) === '', '自己写的留着，模板带来的收走'); await A.click('input[name=how][value=physical]');
 
   step('换选与存回');
