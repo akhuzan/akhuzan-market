@@ -470,6 +470,9 @@ pub struct Order {
     pub next_stage: Option<(u64, String, u64)>,
     pub delivery_window: u64,
     pub confirm_window: u64,
+    /// Goods that are sent: the buyer has an address to give once a judge has the case. A private
+    /// quote is a buying agent's, whose goods are.
+    pub sent: bool,
     /// Opened under a quote: the item has no page in the catalog.
     pub quote: bool,
     /// The listing's source and the proofs it promises (spec §二).
@@ -758,6 +761,7 @@ fn build_order(o: &OpenedRow, r: &Rec, logs: &[InstLog], names: &HashMap<String,
         next_stage: None,
         delivery_window: r.l.delivery_window,
         confirm_window: r.l.confirm_window,
+        sent: r.l.hidden || r.block.as_ref().is_some_and(|b| b.physical()),
         quote: r.l.hidden || r.block.as_ref().is_some_and(|b| b.quote.is_some()),
         source: r.block.as_ref().map(|b| b.source_json()).unwrap_or(Value::Null),
         proofs: r.block.as_ref().map(|b| b.proofs.clone()).unwrap_or_default(),

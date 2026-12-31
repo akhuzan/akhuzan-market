@@ -241,7 +241,7 @@ pub fn from_snapshot(app: &App, c: &Connection, snap: &Snapshot, now: i64) -> Re
         }
     }
     // The buyer's side, for the accounts the buyer key is known to belong to or that named it (spec §5.6): the case opened, the
-    // seller delivered, the confirmation window is about to run out, the order closed. Only
+    // judge accepted, the seller delivered, the confirmation window is about to run out, the order closed. Only
     // what happened after the key was named.
     for o in &snap.orders {
         let named = crate::accounts::told_of(c, &o.buyer, now)?;
@@ -250,6 +250,19 @@ pub fn from_snapshot(app: &App, c: &Connection, snap: &Snapshot, now: i64) -> Re
         }
         let at = |k: &str| o.events.iter().find(|e| e.k == k).map(|e| e.time);
         let delivered = at("delivered");
+        // When the judge accepted: the seat gives the delivery window from that moment.
+        let judge_at: Option<i64> = if o.status == "opened" && o.sent {
+            c.query_row(
+                "SELECT deliver_by FROM order_views WHERE chain = ? AND address = ?",
+                params![o.chain as i64, o.instance],
+                |r| r.get::<_, Option<i64>>(0),
+            )
+            .optional()?
+            .flatten()
+            .map(|by| by - o.delivery_window as i64)
+        } else {
+            None
+        };
         let closing = at("closed").zip(o.outcome);
         let due = delivered
             .map(|t| t + o.confirm_window as i64)
@@ -260,6 +273,13 @@ pub fn from_snapshot(app: &App, c: &Connection, snap: &Snapshot, now: i64) -> Re
             if let Some(t) = at("opened") {
                 if fresh(t)? {
                     n += queue(c, &key("opened"), a, "buy-opened", "orders.html", now)? as usize;
+                }
+            }
+            // From here on Eravon sends the seller the address; before, it cannot. A second judge,
+            // after the first left the seat, is no news: the address may have gone already.
+            if let Some(t) = judge_at {
+                if fresh(t)? {
+                    n += queue(c, &key("seated"), a, "buy-seated", "orders.html", now)? as usize;
                 }
             }
             if let Some(t) = delivered {
@@ -515,6 +535,8 @@ pub fn words(kind: &str, lang: &str) -> (&'static str, &'static str) {
         ("order-resigned", true) => "The judge resigned · the order is closed",
         ("buy-opened", false) => "订单已开案 · 等待卖家交付",
         ("buy-opened", true) => "Your order's case is open · waiting for delivery",
+        ("buy-seated", false) => "判官已接单 · 可以把收货地址发给卖家了",
+        ("buy-seated", true) => "The judge has taken your case · you can send the seller your address now",
         ("buy-delivered", false) => "卖家已交付 · 请核对后确认收货或申请退款",
         ("buy-delivered", true) => "The seller has delivered · check it, then confirm receipt or ask for a refund",
         ("buy-due", false) => "确认期限剩余不足 1 天",

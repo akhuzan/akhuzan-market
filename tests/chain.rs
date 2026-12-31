@@ -1496,7 +1496,9 @@ async fn series_and_orders() {
         c.busy_timeout(Duration::from_secs(10)).unwrap();
         let mut st = c.prepare("SELECT kind FROM notes WHERE account = ? ORDER BY kind").unwrap();
         let kinds: Vec<String> = st.query_map([&buyer_acct], |r| r.get(0)).unwrap().collect::<rusqlite::Result<_>>().unwrap();
-        (kinds.iter().filter(|k| *k == "buy-opened").count() == 9).then_some(kinds)
+        let n = |k: &str| kinds.iter().filter(|x| *x == k).count();
+        // Of the orders still waiting for their goods, the judge has accepted one.
+        (n("buy-opened") == 9 && n("buy-seated") == 1).then_some(kinds)
     })
     .await;
     let bcount = |k: &str| buyer_told.iter().filter(|x| *x == k).count();
@@ -1508,7 +1510,7 @@ async fn series_and_orders() {
     for outcome in ["refunded", "released", "settled", "ruled", "resigned", "lapsed"] {
         assert_eq!(bcount(&format!("buy-{outcome}")), 1, "{outcome}: {buyer_told:?}");
     }
-    assert_eq!(buyer_told.len(), 9 + delivered_n + 6, "{buyer_told:?}");
+    assert_eq!(buyer_told.len(), 9 + 1 + delivered_n + 6, "{buyer_told:?}");
     // Named only now: nothing of what came before. Unnamed, the key is gone from the account.
     let c = rusqlite::Connection::open(srv.data().join("akhuzan-market.db")).unwrap();
     let late: i64 = c.query_row("SELECT COUNT(*) FROM notes WHERE account = ?", [&late_acct], |r| r.get(0)).unwrap();
@@ -8660,7 +8662,18 @@ async fn an_ai_keeps_a_buyer_informed() {
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() as i64;
     let block = ((now - T0) / 12) as u64 + 5;
     let order = order_at("e1");
-    open_order(&a, &order, &seller, &l.terms_hash, 25_000_000, block, true);
+    let case = open_order(&a, &order, &seller, &l.terms_hash, 25_000_000, block, true);
+    // A judge is drawn, and has not said yes yet.
+    let seat = |accepted: i64| {
+        let answer = |w: Vec<u128>| format!("0x{}", w.iter().map(|x| word(*x)).collect::<String>());
+        let (mut status, mut s) = (vec![0u128; 16], vec![0u128; 17]);
+        (status[0], status[1], s[0], s[7]) = (1, 1, 32, accepted as u128);
+        let mut st = a.lock().unwrap();
+        st.calls.insert((order.clone(), consts::selector("status()")), answer(status));
+        let ask = format!("{}{}{}", consts::selector("seatOf(bytes32,uint64)"), case.trim_start_matches("0x"), word(0));
+        st.calls.insert((order.clone(), ask), answer(s));
+    };
+    seat(0);
     bought_by(&a, &buyer);
     set_latest(&a, block + 3);
     poll("the reminder", || async {
@@ -8672,6 +8685,32 @@ async fn an_ai_keeps_a_buyer_informed() {
         (n == 1).then_some(())
     })
     .await;
+
+    // Once the judge has the case the buyer can send the address, and is told so, once. Not while
+    // the judge is only asked.
+    let told = || {
+        let c = db();
+        c.busy_timeout(Duration::from_secs(10)).unwrap();
+        c.query_row("SELECT COUNT(*) FROM notes WHERE account = ? AND kind = 'buy-seated'", [&buyer], |r| {
+            r.get::<_, i64>(0)
+        })
+        .unwrap()
+    };
+    let again = || {
+        let c = db();
+        c.busy_timeout(Duration::from_secs(10)).unwrap();
+        c.execute("UPDATE order_views SET read_at = 0", []).unwrap()
+    };
+    poll("the seat read", || async { (again() > 0).then_some(()) }).await;
+    tokio::time::sleep(Duration::from_secs(4)).await;
+    assert_eq!(told(), 0, "asked, not accepted");
+    seat(time_of(block + 1));
+    again();
+    poll("the buyer told", || async { (told() == 1).then_some(()) }).await;
+    again();
+    tokio::time::sleep(Duration::from_secs(4)).await;
+    assert_eq!(told(), 1);
+    assert_eq!(notify_words("buy-seated", "zh"), ("圣山市场", "判官已接单 · 可以把收货地址发给卖家了"));
 }
 
 /// Sets of listing terms, kept like addresses: the default one, or the one named, fills what a

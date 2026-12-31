@@ -13,7 +13,7 @@ pub fn reminder(kind: &str, lang: &str) -> Option<&'static str> {
     WORDS.iter().find(|(n, _)| *n == kind).map(|(_, t)| t[k])
 }
 
-const WORDS: [(&str, [&str; 4]); 78] = [
+const WORDS: [(&str, [&str; 4]); 79] = [
     (
         "report",
         [
@@ -453,6 +453,15 @@ const WORDS: [(&str, [&str; 4]); 78] = [
             "فتح البائع طلبك · بانتظار التسليم",
             "Le vendeur a ouvert votre commande · livraison en attente",
             "Penjual membuka pesanan Anda · menunggu kiriman",
+        ],
+    ),
+    (
+        "buy-seated",
+        [
+            "El juez aceptó tu caso · ya puedes enviar tu dirección al vendedor",
+            "قبل القاضي قضيتك · يمكنك الآن إرسال عنوانك إلى البائع",
+            "Le juge a accepté votre dossier · vous pouvez envoyer votre adresse au vendeur",
+            "Hakim telah menerima kasus Anda · kini Anda bisa mengirim alamat ke penjual",
         ],
     ),
     (
