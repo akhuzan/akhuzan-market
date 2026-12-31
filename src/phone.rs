@@ -229,13 +229,20 @@ pub fn run_cli(cfg: &crate::config::Config, args: &[String]) -> anyhow::Result<(
         Ok(std::fs::rename(&part, dir.join(to))?)
     };
     put(&own, &bytes)?;
+    // Packages are cached for good by their address, which therefore carries the digest: another
+    // build under the same version name is another address, never the old bytes.
+    let sum = hex_encode(&sha256(&bytes));
     let v = json!({
-        "code": code, "name": name, "url": format!("{}/app/{own}", cfg.site_origin),
-        "sha256": hex_encode(&sha256(&bytes)), "size": bytes.len(),
+        "code": code, "name": name, "url": format!("{}/app/{own}?v={}", cfg.site_origin, &sum[..12]),
+        "sha256": sum, "size": bytes.len(),
     });
     put("latest.json", v.to_string().as_bytes())?;
     // The one before stays, for a download under way; older ones go.
-    let before = now["url"].as_str().and_then(|u| u.rsplit('/').next()).unwrap_or_default().to_string();
+    let before = now["url"]
+        .as_str()
+        .and_then(|u| u.split('?').next()?.rsplit('/').next())
+        .unwrap_or_default()
+        .to_string();
     for e in std::fs::read_dir(&dir)?.flatten() {
         let n = e.file_name().to_string_lossy().into_owned();
         if n.ends_with(".apk") && package_name(&n) && n != own && n != before {

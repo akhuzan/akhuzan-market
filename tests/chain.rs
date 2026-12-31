@@ -7138,7 +7138,7 @@ async fn the_android_app_is_offered() {
     assert_eq!(srv.get("/app/latest.json").await.0, 404);
     assert!(publish(&signed(1), "1", "0.1.0"));
     let (st, v) = srv.get("/app/latest.json").await;
-    let url = format!("{}/app/akhuzan-market-0.1.0.apk", srv.base);
+    let url = format!("{}/app/akhuzan-market-0.1.0.apk?v={}", srv.base, &sha_hex(&signed(1))[2..14]);
     assert_eq!((st, v["code"].as_u64(), v["url"].as_str()), (200, Some(1), Some(url.as_str())), "{v}");
     let res = srv.http.get(&url).send().await.unwrap();
     assert_eq!(res.headers()["content-type"], "application/vnd.android.package-archive");
@@ -7167,6 +7167,14 @@ async fn the_android_app_is_offered() {
     ] {
         assert_eq!(srv.http.get(format!("{}/app/{name}", srv.base)).send().await.unwrap().status(), st, "{name}");
     }
+    // Another build under the same version name has an address of its own.
+    let was = srv.get("/app/latest.json").await.1["url"].clone();
+    assert!(publish(&signed(4), "4", "0.1.2"));
+    let v = srv.get("/app/latest.json").await.1;
+    assert_eq!((v["code"].as_u64(), v["name"].as_str()), (Some(4), Some("0.1.2")));
+    assert_ne!(v["url"], was);
+    let got = srv.http.get(v["url"].as_str().unwrap()).send().await.unwrap().bytes().await.unwrap();
+    assert_eq!(sha_hex(&got)[2..], *v["sha256"].as_str().unwrap());
 }
 
 /// Goods going back (spec §5.14): each side in its turn, what the terms promise, what is let
