@@ -127,12 +127,11 @@ akhuzan-market review import verdicts.jsonl     # 导入结论 {key, result, cod
 配置里的 `[[referrers]]` 列出每位中间人与行会已经发上链的分成声明。商品写了名单里的中间人并通过审核后，服务器为卖家钥排出客户注记。行会的人在自己的电脑上跑：
 
 ```sh
-ssh -N -L 8751:127.0.0.1:8751 <服务器>           # 管理口只听回环，经隧道用
-tools/referral-signer --token-file ~/.akhuzan-admin-token --data <行会的 Galeed 目录> --dry-run   # 先看要发什么
-tools/referral-signer --token-file ~/.akhuzan-admin-token --data <行会的 Galeed 目录> --once
+tools/referral-signer --ssh <主机> --data <行会的 Galeed 目录> --as <行会地址> --dry-run   # 先看要发什么
+tools/referral-signer --ssh <主机> --data <行会的 Galeed 目录> --as <行会地址> --once
 ```
 
-脚本逐条调本机的 `galeed referral-client-add`，把交易哈希回写服务器。它不读、不传任何钥。
+脚本每轮先为推广人发分成声明（只发 30%、180 天、公共分账合约这一种），再逐条登记客户，把交易哈希回写服务器；加 `--interval 600` 每十分钟跑一轮。它经 ssh 在服务器上跑 `akhuzan-market-admin`，不读、不传任何钥。
 
 ### 评价与举报
 

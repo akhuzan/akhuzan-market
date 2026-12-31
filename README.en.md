@@ -125,12 +125,11 @@ The codes are the covenant's R1 to R10 plus a few format faults; see section 6 o
 `[[referrers]]` in the config lists each referrer and the share declarations the guild has already put on chain. When an item that names a listed referrer passes review, the server queues client notes for the seller key. Someone at the guild runs, on their own computer:
 
 ```sh
-ssh -N -L 8751:127.0.0.1:8751 <server>          # the admin listener is loopback only
-tools/referral-signer --token-file ~/.akhuzan-admin-token --data <guild Galeed home> --dry-run   # look first
-tools/referral-signer --token-file ~/.akhuzan-admin-token --data <guild Galeed home> --once
+tools/referral-signer --ssh <host> --data <guild Galeed home> --as <guild address> --dry-run   # look first
+tools/referral-signer --ssh <host> --data <guild Galeed home> --as <guild address> --once
 ```
 
-The script calls the local `galeed referral-client-add` for each note and posts the transaction hash back. It reads no key and sends no key anywhere.
+Each round first publishes the guild's share declaration for a promoter who needs one (one kind only: 30%, 180 days per client, the public split), then adds the clients one by one and posts the transaction hashes back; `--interval 600` runs a round every ten minutes. It runs `akhuzan-market-admin` on the server over ssh, reads no key and sends no key anywhere.
 
 ### Buyer reviews and reports
 

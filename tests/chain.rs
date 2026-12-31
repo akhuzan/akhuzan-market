@@ -6489,6 +6489,22 @@ async fn shares_read_from_the_chain() {
         "{v}"
     );
     wait("the judge told of the share", || async { told() == 1 }).await;
+
+    // The guild's program asks what is due, and says why it could not do it.
+    assert_eq!(shares().await["program"], Value::Null);
+    let asked = srv.admin_get("/admin/shares").await;
+    assert_eq!(
+        asked,
+        json!({"guild": consts::GUILD_ADDRESS, "terms": {"bps": 3000, "days": 180}, "declare": [{"promoter": promoter, "chains": [ALPHA]}]})
+    );
+    let (st, _) = srv.admin_post("/admin/shares", json!({"promoter": promoter, "error": "no gas"})).await;
+    assert_eq!(st, 200);
+    let v = shares().await;
+    assert_eq!((&v["declare"][0]["error"], &v["program"]["running"]), (&json!("no gas"), &json!(true)), "{v}");
+    wait("the judge told of the failure", || async { told() == 2 }).await;
+    assert_eq!(srv.admin_post("/admin/shares", json!({"promoter": "x", "error": null})).await.0, 400);
+    assert_eq!(srv.admin_post("/admin/shares", json!({"promoter": promoter, "error": null})).await.0, 200);
+    assert_eq!(shares().await["declare"][0]["error"], Value::Null);
     let (_, mine) = srv.get_json("/api/me/promoter", &ptoken).await;
     assert_eq!(
         (mine["promoter"]["sellers"].as_i64(), mine["promoter"]["declarations"].as_array().map(Vec::len)),
@@ -6514,7 +6530,17 @@ async fn shares_read_from_the_chain() {
     .await;
     assert_eq!(v["declare"], json!([]));
     assert_eq!((&v["add"][0]["client"], &v["add"][0]["declaration"]), (&json!(seller), &json!(declared)), "{v}");
-    wait("the judge told of the client", || async { told() == 2 }).await;
+    // While the program runs, what it is about to do is not worth a reminder.
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    assert_eq!(told(), 2);
+    // Once it has not asked for a while, it is.
+    {
+        let c = rusqlite::Connection::open(srv.data().join("akhuzan-market.db")).unwrap();
+        c.busy_timeout(Duration::from_secs(10)).unwrap();
+        c.execute("UPDATE share_program SET seen_at = seen_at - 3600", []).unwrap();
+    }
+    assert_eq!(shares().await["program"]["running"], json!(false));
+    wait("the judge told of the client", || async { told() == 3 }).await;
     let (_, mine) = srv.get_json("/api/me/promoter", &ptoken).await;
     assert_eq!(
         mine["promoter"]["declarations"].as_array().map(Vec::len),

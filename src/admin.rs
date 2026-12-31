@@ -3,7 +3,9 @@
 //! `Authorization: Bearer <admin_token>`; nothing here is mounted on the public listener.
 //!
 //! `GET /admin/health`, `GET /admin/referrals?status=queued|done|failed|all`,
-//! `POST /admin/referrals/<id>` with `{tx}`, `{error}`, `{retry: true}` or `{covered: true}`, `POST /admin/backup`,
+//! `POST /admin/referrals/<id>` with `{tx}`, `{error}`, `{retry: true}` or `{covered: true}`,
+//! `GET /admin/shares` (the promoters' shares to declare), `POST /admin/shares` with
+//! `{promoter, error}` (null once it is declared), `POST /admin/backup`,
 //! `GET /admin/reports?status=open|all`, `POST /admin/reports/<id>` with `{status: "closed"}`.
 
 use axum::extract::{Path, RawQuery, Request, State};
@@ -33,6 +35,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/admin/health", get(health))
         .route("/admin/referrals", get(referral_list))
         .route("/admin/referrals/{id}", post(referral_settle))
+        .route("/admin/shares", get(shares_due).post(shares_failed))
         .route("/admin/backup", post(backup_now))
         .route("/admin/reports", get(report_list))
         .route("/admin/reports/{id}", post(report_close))
@@ -44,6 +47,29 @@ pub fn router(app: Arc<App>) -> Router {
 
 async fn not_found() -> ApiError {
     ApiError::not_found("no such endpoint")
+}
+
+/// `akhuzan-market call GET|POST <path>`: one request to the running service's operator
+/// interface, its body read from standard input, its answer printed. What works on the server
+/// already through ssh needs neither a tunnel nor a copy of the token.
+pub async fn run_call(cfg: &crate::config::Config, args: &[String]) -> anyhow::Result<bool> {
+    let (method, path) = match args {
+        [m, p] if (m == "GET" || m == "POST") && p.starts_with("/admin/") => (m.as_str(), p.as_str()),
+        _ => anyhow::bail!("use: call GET|POST /admin/<path>"),
+    };
+    anyhow::ensure!(!cfg.admin_token.is_empty(), "admin_token is not set: the operator interface is off");
+    let url = format!("http://{}{path}", cfg.admin_listen);
+    let http = reqwest::Client::builder().no_proxy().timeout(std::time::Duration::from_secs(60)).build()?;
+    let mut req = if method == "GET" { http.get(&url) } else { http.post(&url) };
+    req = req.bearer_auth(&cfg.admin_token);
+    if method == "POST" {
+        let body = std::io::read_to_string(std::io::stdin())?;
+        req = req.header(header::CONTENT_TYPE.as_str(), "application/json").body(body);
+    }
+    let res = req.send().await?;
+    let ok = res.status().is_success();
+    println!("{}", res.text().await?);
+    Ok(ok)
 }
 
 /// The bearer token, compared in constant time; then the answer is never cached.
@@ -153,6 +179,36 @@ async fn referral_settle(State(app): State<Arc<App>>, Path(id): Path<String>, Js
         .read(move |c| Ok::<_, ApiError>(referrals::list(c, None)?.into_iter().find(|r| r["id"] == id)))
         .await?;
     row.map(Json).ok_or_else(|| ApiError::not_found("no such note"))
+}
+
+async fn shares_due(State(app): State<Arc<App>>) -> ApiResult<Json<Value>> {
+    let (snap, guild) = (app.market.snapshot(), app.cfg.guild.address.clone());
+    app.market.look.notify_one();
+    let v = app
+        .store
+        .write(move |c| Ok::<_, ApiError>(crate::shares::due(c, snap.as_deref(), &guild, db::now())?))
+        .await?;
+    Ok(Json(v))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SharesReq {
+    promoter: String,
+    error: Option<String>,
+}
+
+async fn shares_failed(State(app): State<Arc<App>>, JsonBody(req): JsonBody<SharesReq>) -> ApiResult<Json<Value>> {
+    let who = crate::eth::parse_address(&req.promoter).ok_or_else(|| ApiError::form("promoter must be an address"))?;
+    let error = req.error.map(|e| clean(&e));
+    if error.as_ref().is_some_and(|e| e.is_empty() || e.chars().count() > ERROR_MAX) {
+        return Err(ApiError::form(format!("error must be 1 to {ERROR_MAX} characters")));
+    }
+    app.store
+        .write(move |c| Ok::<_, ApiError>(crate::shares::failed(c, &who, error.as_deref(), db::now())?))
+        .await?;
+    app.market.changed();
+    Ok(Json(json!({"ok": true})))
 }
 
 async fn backup_now(State(app): State<Arc<App>>) -> ApiResult<Json<Value>> {

@@ -228,6 +228,46 @@ async fn round(app: &Arc<App>) -> Result<usize> {
     Ok(n)
 }
 
+/// The guild's program counts as running this long after it last asked what is due, and has as
+/// long to do a thing before the judge is reminded of it.
+const PROGRAM_ALIVE: i64 = 40 * 60;
+
+fn program_seen(c: &Connection) -> rusqlite::Result<Option<i64>> {
+    c.query_row("SELECT seen_at FROM share_program", [], |r| r.get(0)).optional()
+}
+
+fn failure(c: &Connection, promoter: &str) -> rusqlite::Result<Option<String>> {
+    c.query_row("SELECT error FROM share_failures WHERE promoter = ?", [promoter], |r| r.get(0))
+        .optional()
+}
+
+/// What the guild's program is to declare (`GET /admin/shares`), and on whose behalf. Asking is
+/// how the program shows that it runs.
+pub fn due(c: &Connection, snap: Option<&Snapshot>, guild: &str, now: i64) -> Result<Value> {
+    c.execute(
+        "INSERT INTO share_program (one, seen_at) VALUES (1, ?1) ON CONFLICT (one) DO UPDATE SET seen_at = ?1",
+        [now],
+    )?;
+    let lacking = match snap {
+        Some(s) => crate::referrals::undeclared(c, s, now)?,
+        None => Vec::new(),
+    };
+    let declare: Vec<Value> = lacking.iter().map(|l| json!({"promoter": l.promoter, "chains": l.chains})).collect();
+    Ok(json!({"guild": guild, "terms": {"bps": consts::PROMO_BPS, "days": consts::PROMO_DAYS}, "declare": declare}))
+}
+
+/// The program could not make a promoter's declaration, or has made it after all.
+pub fn failed(c: &Connection, promoter: &str, error: Option<&str>, now: i64) -> rusqlite::Result<()> {
+    match error {
+        Some(e) => c.execute(
+            "INSERT INTO share_failures (promoter, error, at) VALUES (?1, ?2, ?3) ON CONFLICT (promoter) DO UPDATE SET error = ?2, at = ?3",
+            params![promoter, e, now],
+        )?,
+        None => c.execute("DELETE FROM share_failures WHERE promoter = ?", [promoter])?,
+    };
+    Ok(())
+}
+
 /// What the judge's page lists: the shares to declare, the clients to add under them, and the
 /// clients added.
 fn view(c: &Connection, snap: Option<&Snapshot>, now: i64) -> Result<Value> {
@@ -235,10 +275,11 @@ fn view(c: &Connection, snap: Option<&Snapshot>, now: i64) -> Result<Value> {
         Some(s) => crate::referrals::undeclared(c, s, now)?,
         None => Vec::new(),
     };
-    let declare: Vec<Value> = lacking
-        .iter()
-        .map(|l| json!({"promoter": l.promoter, "chains": l.chains, "sellers": l.sellers, "since": iso(l.since)}))
-        .collect();
+    let mut declare = Vec::new();
+    for l in &lacking {
+        declare.push(json!({"promoter": l.promoter, "chains": l.chains, "sellers": l.sellers, "since": iso(l.since), "error": failure(c, &l.promoter)?}));
+    }
+    let seen = program_seen(c)?;
     let mut st = c.prepare(
         "SELECT n.client, n.referrer, n.bps, n.chain, n.declaration, n.status, n.tx, n.error, n.created_at, n.done_at, n.promo FROM referral_notes n ORDER BY n.id",
     )?;
@@ -288,7 +329,10 @@ fn view(c: &Connection, snap: Option<&Snapshot>, now: i64) -> Result<Value> {
     add.sort_by(|a: &Value, b| a["at"].as_str().cmp(&b["at"].as_str()));
     done.sort_by(|a: &Value, b| b["doneAt"].as_str().cmp(&a["doneAt"].as_str()));
     done.truncate(DONE_MAX);
-    Ok(json!({"terms": {"bps": consts::PROMO_BPS, "days": consts::PROMO_DAYS}, "declare": declare, "add": add, "done": done}))
+    Ok(
+        json!({"terms": {"bps": consts::PROMO_BPS, "days": consts::PROMO_DAYS}, "declare": declare, "add": add, "done": done,
+             "program": seen.map(|t| json!({"seenAt": iso(t), "running": now - t < PROGRAM_ALIVE}))}),
+    )
 }
 
 async fn list(State(app): State<Arc<App>>, auth: Auth) -> ApiResult<Json<Value>> {
@@ -298,22 +342,49 @@ async fn list(State(app): State<Arc<App>>, auth: Auth) -> ApiResult<Json<Value>>
     Ok(Json(app.store.read(move |c| Ok::<_, ApiError>(view(c, snap.as_deref(), db::now())?)).await?))
 }
 
-/// Tell the judge, once each, of a share to declare and of a client to add.
+/// Tell the judge, once each, of a share to declare and of a client to add. While the guild's
+/// program runs, what it is about to do is not worth a reminder: the judge hears of what it
+/// failed at, of what it has left lying, and of the clients it has put on chain.
 pub fn news(c: &Connection, snap: &Snapshot, judge: &str, now: i64) -> Result<usize> {
-    let mut keys: Vec<String> = crate::referrals::undeclared(c, snap, now)?
-        .iter()
-        .map(|l| format!("sd:{}:{:?}", l.promoter, l.chains))
-        .collect();
-    keys.extend(
-        c.prepare("SELECT DISTINCT client, referrer, bps FROM referral_notes WHERE status = 'queued' AND created_at > ?")?
-            .query_map([now - 30 * 86_400], |r| {
-                Ok(format!("sc:{}:{}:{}", r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)?))
-            })?
-            .collect::<rusqlite::Result<Vec<_>>>()?,
-    );
+    let running = program_seen(c)?.is_some_and(|t| now - t < PROGRAM_ALIVE);
+    let its = |since: i64, failed: bool| running && !failed && now - since < PROGRAM_ALIVE;
+    let mut keys: Vec<(String, &str)> = Vec::new();
+    for l in crate::referrals::undeclared(c, snap, now)? {
+        let error = failure(c, &l.promoter)?;
+        if !its(l.since, error.is_some()) {
+            keys.push((
+                format!("sd:{}:{:?}{}", l.promoter, l.chains, if error.is_some() { ":failed" } else { "" }),
+                "share",
+            ));
+        }
+    }
+    let mut st = c.prepare(
+        "SELECT client, referrer, bps, MIN(created_at), MAX(status = 'failed'), MIN(status = 'done'), MAX(done_at)
+         FROM referral_notes WHERE created_at > ?1 OR done_at > ?1 GROUP BY client, referrer, bps",
+    )?;
+    let rows = st
+        .query_map([now - 30 * 86_400], |r| {
+            Ok((
+                format!("{}:{}:{}", r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)?),
+                r.get::<_, i64>(3)?,
+                r.get::<_, bool>(4)?,
+                r.get::<_, bool>(5)?,
+                r.get::<_, Option<i64>>(6)?,
+            ))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    for (key, at, failed, done, done_at) in rows {
+        if done {
+            if running && done_at.is_some_and(|t| now - t < 86_400) {
+                keys.push((format!("sx:{key}"), "share-done"));
+            }
+        } else if !its(at, failed) {
+            keys.push((format!("sc:{key}{}", if failed { ":failed" } else { "" }), "share"));
+        }
+    }
     let mut n = 0;
-    for k in keys {
-        n += crate::notify::queue(c, &k, judge, "share", "judge.html#shares", now)? as usize;
+    for (k, kind) in keys {
+        n += crate::notify::queue(c, &k, judge, kind, "judge.html#shares", now)? as usize;
     }
     Ok(n)
 }

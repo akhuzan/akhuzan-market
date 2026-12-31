@@ -986,6 +986,16 @@ ALTER TABLE accounts ADD COLUMN opening TEXT NOT NULL DEFAULT '';
 ALTER TABLE vaults ADD COLUMN words_at INTEGER;
 UPDATE vaults SET words_at = created_at;
 "#,
+    // 45: the guild's program (tools/referral-signer), which puts promoters' shares on chain:
+    // when it last asked what is due, and the declarations it could not make.
+    r#"
+CREATE TABLE share_program (one INTEGER PRIMARY KEY CHECK (one = 1), seen_at INTEGER NOT NULL);
+CREATE TABLE share_failures (
+  promoter TEXT    PRIMARY KEY,
+  error    TEXT    NOT NULL,
+  at       INTEGER NOT NULL
+) WITHOUT ROWID;
+"#,
 ];
 
 pub fn now() -> i64 {

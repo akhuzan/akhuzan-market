@@ -457,6 +457,8 @@ pub fn words(kind: &str, lang: &str) -> (&'static str, &'static str) {
         ("report-kept", true) => "Your report was read · nothing against the rules was found",
         ("share", false) => "有推广分成等待上链",
         ("share", true) => "A promoter's share is waiting to go on chain",
+        ("share-done", false) => "推广分成已登记上链",
+        ("share-done", true) => "A promoter's share is registered on chain",
         ("mail-in", false) => "客服邮箱有新邮件",
         ("mail-in", true) => "New mail to support",
         ("request", false) => "收到代购请求",
@@ -1059,6 +1061,7 @@ mod tests {
             "report-done",
             "report-kept",
             "share",
+            "share-done",
         ] {
             assert_eq!(switch_of(kind), None);
         }

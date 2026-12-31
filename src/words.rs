@@ -13,7 +13,7 @@ pub fn reminder(kind: &str, lang: &str) -> Option<&'static str> {
     WORDS.iter().find(|(n, _)| *n == kind).map(|(_, t)| t[k])
 }
 
-const WORDS: [(&str, [&str; 4]); 77] = [
+const WORDS: [(&str, [&str; 4]); 78] = [
     (
         "report",
         [
@@ -48,6 +48,15 @@ const WORDS: [(&str, [&str; 4]); 77] = [
             "حصة ترويج بانتظار نشرها على السلسلة",
             "Une part de promotion attend d’être publiée sur la chaîne",
             "Ada bagi hasil promosi yang menunggu dicatat di rantai",
+        ],
+    ),
+    (
+        "share-done",
+        [
+            "Una comisión de promoción quedó registrada en la cadena",
+            "سُجّلت حصة ترويج على السلسلة",
+            "Une part de promotion est enregistrée sur la chaîne",
+            "Bagi hasil promosi sudah tercatat di rantai",
         ],
     ),
     (

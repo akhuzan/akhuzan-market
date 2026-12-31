@@ -74,8 +74,8 @@ async fn real_main() -> Result<bool> {
                 return Ok(true);
             }
             "run" | "check" | "version" => cmd = a,
-            "review" | "buyer-review" | "agent" | "stop" | "referrer" | "backup" | "verify" | "evidence" | "mcp" | "app" | "notify" | "mail" | "chains"
-            | "rank" => {
+            "review" | "buyer-review" | "agent" | "stop" | "referrer" | "backup" | "verify" | "evidence" | "mcp" | "app" | "call" | "notify" | "mail"
+            | "chains" | "rank" => {
                 cmd = a;
                 rest = args.by_ref().collect();
             }
@@ -112,6 +112,7 @@ async fn real_main() -> Result<bool> {
         "backup" => backup::run(&cfg, &rest).map(|_| true),
         "evidence" => akhuzan_market::transcript::run(&cfg, &rest),
         "chains" => akhuzan_market::fees::run_cli(&cfg, &rest).await,
+        "call" => akhuzan_market::admin::run_call(&cfg, &rest).await,
         "verify" => {
             let (catalog, images) = verify::parse_args(&rest)?;
             verify::run(&cfg, &catalog, images).await
