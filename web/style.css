@@ -2026,7 +2026,8 @@ html:not([lang^=zh]) .dfrow{grid-template-columns:120px minmax(0,1fr)}
 .trpre{padding:8px 12px;border-radius:12px;background:var(--bg2);max-height:120px;overflow:auto}
 .trpre p{margin:2px 0 0;white-space:pre-wrap}
 .trorig{margin:0;padding:12px 14px;border-radius:14px;background:var(--bg2);white-space:pre-wrap;overflow-wrap:anywhere}
-.pmany{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:32px;font-size:13.5px;color:var(--ink2)}
+.pmany .btn{max-width:100%;height:auto;min-height:34px;padding-block:6px;white-space:normal}
+.pmany{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;min-height:32px;font-size:13.5px;color:var(--ink2)}
 .gchip .gname{border:0;background:none;color:inherit;font:inherit;padding:0}
 .pregs .chip small{margin-inline-start:2px}
 .gchip .gname{width:auto;height:auto;display:inline;color:inherit}
