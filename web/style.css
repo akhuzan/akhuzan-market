@@ -2346,10 +2346,14 @@ body[data-page=join]{padding-bottom:0}body[data-page=join] main{padding-block:34
 .oppts{list-style:none;margin:28px 0 0;padding:0;display:grid;gap:16px}.oppts b{display:block;font-size:14.5px;font-weight:600}.oppts span{font-size:13.5px;color:var(--ink2);line-height:1.65}
 .opcardin{border:1px solid var(--line);border-radius:22px;background:var(--card);padding:26px}.opform h2{margin:0;font-size:19px;font-weight:600}
 .opform>.btn{height:48px;font-size:15.5px;width:100%}.opways{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px}.opways .btn{height:44px}
-.opstep{max-width:520px;margin:0 auto;display:grid;gap:18px}.opstep h1{font-size:26px;font-weight:650;line-height:1.35;margin:0}.opstep .form>.btn{height:48px;font-size:15.5px;width:100%}.opskip{align-self:center}
+.opstep{max-width:520px;margin:0 auto;display:grid;gap:18px}.opstep h1{font-size:26px;font-weight:650;line-height:1.35;margin:0}.opstep .form>.btn{height:48px;font-size:15.5px;width:100%}.form>.opskip{align-self:center}
+/* 间距只有三档：栏名到框 8，栏与栏 20，到主键 28 */
+.opform,.opstep .form{gap:20px}.opin .opform label,.opstep .form label{display:flex;flex-direction:column;gap:8px;margin:0}
+.opin .opform>.btn.primary,.opstep .form>.btn.primary{margin-top:8px}.opin .opform .err,.opstep .form>.err{margin:-12px 0 0}.opin .opform :is(.or,.swap){margin:0}
+.opstep .form>.opq{margin:0}.opstep .form>.opkind{margin-top:-12px}.opstep .form .opface{gap:14px}.opend{display:flex;justify-content:center;margin-top:10px}.opend .btn{height:48px;font-size:15.5px;width:100%}
 .opbar{display:flex;gap:6px}.opbar i{flex:1;height:4px;border-radius:4px;background:var(--bg3)}.opbar i.on{background:var(--accent-line)}
 .opface{display:flex!important;flex-direction:row!important;align-items:center;gap:14px;cursor:pointer}.opava{width:60px;height:60px;border-radius:50%;border:1.5px dashed var(--line2);display:grid;place-items:center;color:var(--ink3)}
-.opq{font-size:13.5px;color:var(--ink2);margin-top:4px}.opkind{display:grid;gap:10px}
+.opq{font-size:13px;font-weight:600}.opkind{display:grid;gap:10px}
 .opkind button{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:14px 16px;border:1px solid var(--line2);border-radius:16px;background:var(--bg);text-align:start;font:inherit;color:inherit;cursor:pointer}.opkind button.on{border-color:var(--accent-line);background:var(--accent-soft)}
 .opkind b{display:block;font-size:15px;font-weight:600}.opkind small{font-size:12.5px;color:var(--ink3);line-height:1.5}.opkind i{flex:none;width:20px;height:20px;border-radius:50%;border:1.5px solid var(--line2)}.opkind .on i{border:6px solid var(--accent-line)}
 .oplist{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:18px;overflow:hidden;background:var(--card)}
