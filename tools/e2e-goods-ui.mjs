@@ -182,7 +182,7 @@ try {
   await A.go('/seller-items.html', `!!document.querySelector('[data-auto]')`); await A.ev(`(() => { window.__copied = []; navigator.clipboard.writeText = async t => { window.__copied.push(t); }; })()`); await A.click('[data-auto]'); ok((await A.until('复制的', `window.__copied[0]`)).includes('seller-message-send-file'), '自动交付：发给 AI 助手'); await A.shot('s8-auto');
 
   step('付款回执：回跳即交给卖家，卖家在待开案里复制');
-  const rc = (o, by) => 'eravon-receipt:' + Buffer.from(J({ buyerKey: BUYER, buyerPayout: BUYER, candidate: 0, openBy: Math.floor(Date.now() / 1000) + by, prev: '0x' + '0'.repeat(40), sig: '0x' + '33'.repeat(65), termsHash: o.termsHash, v: 'eravon.receipt/1' })).toString('base64url');
+  const rc = (o, by) => 'eravon-receipt:' + Buffer.from(J({ buyerKey: BUYER, buyerPayout: BUYER, candidate: 0, openBy: Math.floor(Date.now() / 1000) + by, prev: '0x' + '0'.repeat(40), sig: '', termsHash: o.termsHash, v: 'eravon.receipt/1' })).toString('base64url');
   const r1 = rc(d5p, 3600), r2 = rc(d5p, 7200), r3 = rc(d5p, 10800), at = await B.ev(`fetch('/api/receipts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: ${J(J({ receipt: r1 }))} }).then(r => r.json()).then(d => d.orders[0].order)`);
   await B.ev(`localStorage.setItem('am.pending', '[]'); localStorage.setItem('am.paying', JSON.stringify({ item: ${J(id3)}, count: 1, price: '9' }))`); await B.go(`/paid.html?id=${id3}&t=${t}&eravon_status=paid&eravon_chain=8453&eravon_order=${at}&eravon_receipt=${r1}`, `!!document.querySelector('.rcline.ok')`);
   await B.has('.rcline', '已通知卖家开案'); ok(!(await B.ev(`location.href`)).includes('eravon_receipt'), '回执不留在地址栏里'); await B.shot('b5-told'); await B.shot('b5-told', 375, 760);

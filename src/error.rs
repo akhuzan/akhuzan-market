@@ -70,6 +70,14 @@ impl ApiError {
     pub fn wait(m: impl Into<String>) -> ApiError {
         ApiError::new(StatusCode::FORBIDDEN, "E_WAIT", m)
     }
+    /// The two halves of one sign-in came from two networks (`wallet`).
+    pub fn elsewhere() -> ApiError {
+        ApiError::new(
+            StatusCode::FORBIDDEN,
+            "E_ELSEWHERE",
+            "this was started on another network; finish it on the same one",
+        )
+    }
     /// As many as there is room for.
     pub fn full(m: impl Into<String>) -> ApiError {
         ApiError::new(StatusCode::CONFLICT, "E_FULL", m)

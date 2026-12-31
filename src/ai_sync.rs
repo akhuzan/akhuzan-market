@@ -32,6 +32,8 @@ const NOT_FOR_AI: &[(&str, &str)] = &[
     ("/proofs", "what is bound can sign in: the person's alone"),
     ("/me/sellers", "what is bound can sign in: the person's alone"),
     ("/me/keys", "a replaced key is taken over by the person"),
+    ("/receipts/challenge", "the buyer's key asks for its receipts, in Eravon"),
+    ("/receipts/fetch", "the buyer's key asks for its receipts, in Eravon"),
     ("/me/former", "my_orders has the orders of a key left behind among the others"),
     ("/me/push", "of one browser"),
     ("/me/app", "of one phone"),

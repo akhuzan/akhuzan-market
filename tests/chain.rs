@@ -505,6 +505,9 @@ fn read_proof_link(link: &str) -> BTreeMap<String, String> {
     parts
 }
 
+/// Where Eravon runs as a page for this market's buyers.
+const ERAVON_WEB: &str = "https://eravon.market.example";
+
 fn config_text(dir: &Path, site: &str, a: &str, b: &str) -> String {
     let judge = address_of(&SigningKey::from_slice(&[JUDGE_KEY; 32]).unwrap());
     let chain = |key: &str, id: u64, usdc: &str, url: &str| {
@@ -516,7 +519,7 @@ fn config_text(dir: &Path, site: &str, a: &str, b: &str) -> String {
         )
     };
     format!(
-        "data_dir = {:?}\nweb_dir = {:?}\nsite_origin = \"{site}\"\nsecret = \"{SECRET}\"\nadmin_token = \"{ADMIN_TOKEN}\"\nbuyer_proofs = true\n[judge]\naccount = \"{judge}\"\n{}{}\
+        "data_dir = {:?}\nweb_dir = {:?}\nsite_origin = \"{site}\"\nsecret = \"{SECRET}\"\nadmin_token = \"{ADMIN_TOKEN}\"\nbuyer_proofs = true\nclient_ip_header = \"x-visitor\"\neravon_web = \"{ERAVON_WEB}\"\n[judge]\naccount = \"{judge}\"\n{}{}\
          [[referrers]]\naddress = \"{REFERRER}\"\nname = \"阿中\"\n\
          [[referrers.declarations]]\nchain = {ALPHA}\nid = \"{}\"\nbps = 5000\nclient_days = 90\nfrom = \"2026-11-01T00:00:00Z\"\nuntil = \"2099-12-31T00:00:00Z\"\n\
          [[referrers.declarations]]\nchain = {ALPHA}\nid = \"{}\"\nbps = 1000\nclient_days = 3650\nfrom = \"2026-11-01T00:00:00Z\"\nuntil = \"2099-12-31T00:00:00Z\"\n\
@@ -5566,7 +5569,7 @@ async fn own_orders_offers_and_reminders() {
         c.busy_timeout(Duration::from_secs(5)).unwrap();
         let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() as i64;
         c.execute(
-            "INSERT INTO receipts (chain, address, terms_hash, seller, account, open_by, at, sealed_at, nonce, body) VALUES (?, ?, ?, ?, ?, ?, ?, ?, x'', x'')",
+            "INSERT INTO receipts (chain, address, terms_hash, seller, account, open_by, at, sealed_at, nonce, body, paid_at) VALUES (?, ?, ?, ?, ?, ?, ?7, ?7, x'', x'', ?7)",
             rusqlite::params![
                 ALPHA as i64,
                 format!("0x{}", "e9".repeat(20)),
@@ -5574,7 +5577,6 @@ async fn own_orders_offers_and_reminders() {
                 seller,
                 shop,
                 now + 86_400,
-                now,
                 now
             ],
         )
@@ -5584,9 +5586,9 @@ async fn own_orders_offers_and_reminders() {
     assert!(after["paid"] == true && after["payLink"].is_null() && after["order"].is_null(), "{after}");
 }
 
-/// A paid order's receipt reaches the shop (spec §5.8): kept only when the chain has the money
-/// at the address the server works out itself, shown to the shop's account alone, gone from its
-/// list once the case opens.
+/// An order's receipt reaches the shop (spec §5.8): it takes the buyer's signature, may come before
+/// the money, is the shop's when the price is at the address the server works out itself, is given
+/// back to the buyer's key and nobody else, and is gone once the case opens.
 #[tokio::test]
 async fn receipts_reach_the_shop() {
     use base64::Engine;
@@ -5609,10 +5611,25 @@ async fn receipts_reach_the_shop() {
     }
 
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
-    let receipt = |open_by: u64, terms: &str| {
-        let doc = json!({"buyerKey": BUYER, "buyerPayout": BUYER, "candidate": 0, "openBy": open_by, "prev": format!("0x{}", "00".repeat(20)),
-                         "sig": format!("0x{}", "33".repeat(65)), "termsHash": terms, "v": "eravon.receipt/1"});
-        format!("eravon-receipt:{}", base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(doc.to_string()))
+    // The address is the server's own working out, and what the buyer signs.
+    let t: Value = {
+        let (md, _) = build(&spec(ALPHA, &seller, &goods("花瓶", "白瓷。", &block, &[(&pic, "图.jpg")])));
+        serde_json::from_str(md.lines().nth(1).unwrap()).unwrap()
+    };
+    let buyer = SigningKey::from_slice(&[0x5b; 32]).unwrap();
+    let me = address_of(&buyer);
+    let receipt = |open_by: u64, terms: &str, sig: Option<&str>| {
+        let text = |sig: &str| {
+            let doc = json!({"buyerKey": me, "buyerPayout": BUYER, "candidate": 0, "openBy": open_by, "prev": format!("0x{}", "00".repeat(20)),
+                             "sig": sig, "termsHash": terms, "v": "eravon.receipt/1"});
+            format!("eravon-receipt:{}", base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(doc.to_string()))
+        };
+        if let Some(s) = sig {
+            return text(s);
+        }
+        let case = akhuzan_market::receipts::case_id(t.as_object().unwrap(), &akhuzan_market::receipts::read(&text("")).unwrap()[0]).unwrap();
+        let (s, rid) = buyer.sign_prehash_recoverable(&akhuzan_market::receipts::order_digest(ALPHA, &case).unwrap());
+        text(&format!("0x{}{:02x}", hex(&s.to_bytes()), 27 + rid.to_byte()))
     };
     let hand = |text: String| {
         let (http, url) = (srv.http.clone(), format!("{}/api/receipts", srv.base));
@@ -5621,20 +5638,24 @@ async fn receipts_reach_the_shop() {
             (r.status().as_u16(), r.json::<Value>().await.unwrap_or(Value::Null))
         }
     };
-    let good = receipt(now + 86_400, &posted.terms_hash);
+    let good = receipt(now + 86_400, &posted.terms_hash, None);
     assert_eq!(hand("eravon-receipt:xx".into()).await.0, 400);
     assert_eq!(
-        hand(receipt(now + 86_400, &format!("0x{}", "ab".repeat(32)))).await.0,
+        hand(receipt(now + 86_400, &format!("0x{}", "ab".repeat(32)), None)).await.0,
         404,
         "terms of no shop here"
     );
     assert_eq!(hand(good.clone()).await.0, 500, "a chain that does not answer is not an unpaid order");
 
-    // The address is the server's own working out; put money there, first too little.
-    let t: Value = {
-        let (md, _) = build(&spec(ALPHA, &seller, &goods("花瓶", "白瓷。", &block, &[(&pic, "图.jpg")])));
-        serde_json::from_str(md.lines().nth(1).unwrap()).unwrap()
-    };
+    let forged = receipt(now + 86_400, &posted.terms_hash, Some(&format!("0x{}", "33".repeat(65))));
+    assert_eq!(
+        hand(forged).await,
+        (
+            400,
+            json!({"error": {"code": "E_FORM", "message": "the receipt is not signed by the buyer it names"}})
+        )
+    );
+
     let order = akhuzan_market::receipts::address(t.as_object().unwrap(), &akhuzan_market::receipts::read(&good).unwrap()[0]).unwrap();
     known_case(
         &order,
@@ -5647,16 +5668,77 @@ async fn receipts_reach_the_shop() {
             .insert((USDC_A.to_string(), format!("0x70a08231{}", pad(order))), format!("0x{}", word(v)));
     };
     let fund = |v: u128| fund_at(&order, v);
+    // Too little there, or nothing: kept, and nothing the shop hears of.
     fund(24_999_999);
-    let (st, v) = hand(good.clone()).await;
-    assert_eq!((st, v["orders"][0]["state"].as_str()), (200, Some("unpaid")), "{v}");
-    assert_eq!(v["orders"][0]["got"], "24.999999", "what is there, for the page to say how much is missing");
-    assert_eq!(srv.get_as("/api/me/receipts", &shop_token).await.1["receipts"], json!([]));
-    fund(25_000_000);
-
-    let linked = srv.http.put(format!("{}/api/me/sellers/{seller}", srv.base)).bearer_auth(&shop_token);
     assert_eq!(hand(good.clone()).await.0, 404, "the account has not said the seller key is its own");
+    let linked = srv.http.put(format!("{}/api/me/sellers/{seller}", srv.base)).bearer_auth(&shop_token);
     assert_eq!(linked.send().await.unwrap().status(), 200);
+    for _ in 0..2 {
+        let (st, v) = hand(good.clone()).await;
+        let o = &v["orders"][0];
+        assert_eq!((st, o["state"].as_str(), o["kept"].as_bool()), (200, Some("unpaid"), Some(true)), "{v}");
+        assert_eq!(o["got"], "24.999999", "what is there, for the page to say how much is missing");
+    }
+    let notes = || {
+        let c = rusqlite::Connection::open(srv.data().join("akhuzan-market.db")).unwrap();
+        c.query_row("SELECT COUNT(*) FROM notes WHERE kind = 'order-paid' AND account = ?", [&shop], |r| {
+            r.get::<_, i64>(0)
+        })
+        .unwrap()
+    };
+    let told = || async { srv.get(&format!("/api/receipts?order={order}")).await.1["told"].clone() };
+    assert_eq!(srv.get_as("/api/me/receipts", &shop_token).await.1["receipts"], json!([]));
+    assert_eq!((told().await, notes()), (json!([]), 0));
+    // One whose buyer consents by a call on chain says so only by paying.
+    let by_call = receipt(now + 86_401, &posted.terms_hash, Some(""));
+    let at = akhuzan_market::receipts::address(t.as_object().unwrap(), &akhuzan_market::receipts::read(&by_call).unwrap()[0]).unwrap();
+    fund_at(&at, 0);
+    let v = hand(by_call).await.1;
+    assert_eq!(
+        (v["orders"][0]["state"].as_str(), v["orders"][0]["kept"].as_bool()),
+        (Some("unpaid"), Some(false)),
+        "{v}"
+    );
+
+    // A buyer left with the key alone asks for its receipts.
+    let post = |path: &str, body: Value| {
+        let (http, url) = (srv.http.clone(), format!("{}/api/receipts/{path}", srv.base));
+        async move {
+            let r = http.post(url).json(&body).send().await.unwrap();
+            (r.status().as_u16(), r.json::<Value>().await.unwrap())
+        }
+    };
+    let ask = |k: SigningKey| async move {
+        let who = address_of(&k);
+        let q = post("challenge", json!({"address": who})).await.1;
+        let text = format!(
+            "eravon.receipts/1\nsite:127.0.0.1\naddress:{who}\nnonce:{}\nexpires:{}",
+            q["nonce"].as_str().unwrap(),
+            q["expires"]
+        );
+        json!({"address": who, "nonce": q["nonce"], "expires": q["expires"], "sig": personal_sign(&k, &text)})
+    };
+    let q = ask(buyer.clone()).await;
+    let want = |state: &str| json!({"receipts": [{"chain": ALPHA, "order": order, "receipt": good, "state": state}]});
+    assert_eq!(post("fetch", q.clone()).await, (200, want("unpaid")));
+    let stranger = ask(SigningKey::from_slice(&[0x5c; 32]).unwrap()).await;
+    assert_eq!(post("fetch", stranger.clone()).await, (200, json!({"receipts": []})));
+    let mut bad = stranger;
+    bad["address"] = q["address"].clone();
+    assert_eq!(post("fetch", bad).await.0, 400, "somebody else's signature");
+    let mut late = q.clone();
+    late["expires"] = json!(q["expires"].as_i64().unwrap() + 1);
+    assert_eq!(post("fetch", late).await.0, 400);
+    let mut next = q.clone();
+    next["after"] = json!(format!("{ALPHA}:{order}"));
+    assert_eq!(post("fetch", next).await.1["receipts"], json!([]), "the page after the last");
+
+    // The money comes and nobody hands anything in again: the shop hears all the same.
+    fund(25_000_000);
+    wait("the shop hears of the money", || async { notes() == 1 }).await;
+    assert_eq!(told().await, json!([order]));
+    assert_eq!(post("fetch", q).await, (200, want("told")));
+
     for _ in 0..2 {
         let (st, v) = hand(good.clone()).await;
         assert_eq!(
@@ -5672,7 +5754,7 @@ async fn receipts_reach_the_shop() {
         assert!(v["orders"][0].get("receipt").is_none());
     }
     // Past the time to open: money to take back, or, with nothing paid, none.
-    let old = receipt(now - 10, &posted.terms_hash);
+    let old = receipt(now - 10, &posted.terms_hash, None);
     let at = akhuzan_market::receipts::address(t.as_object().unwrap(), &akhuzan_market::receipts::read(&old).unwrap()[0]).unwrap();
     for (paid, state) in [(25_000_000, "late"), (0, "lapsed")] {
         fund_at(&at, paid);
@@ -5696,10 +5778,7 @@ async fn receipts_reach_the_shop() {
     assert_eq!(srv.get("/api/me/receipts").await.0, 401);
     {
         let c = rusqlite::Connection::open(srv.data().join("akhuzan-market.db")).unwrap();
-        let told: i64 = c
-            .query_row("SELECT COUNT(*) FROM notes WHERE kind = 'order-paid' AND account = ?", [&shop], |r| r.get(0))
-            .unwrap();
-        assert_eq!(told, 1, "told once");
+        assert_eq!(notes(), 1, "told once");
         let body: Vec<u8> = c.query_row("SELECT body FROM receipts", [], |r| r.get(0)).unwrap();
         assert!(!body.windows(15).any(|w| w == b"eravon-receipt:"), "sealed");
     }
@@ -5738,6 +5817,129 @@ async fn receipts_reach_the_shop() {
     })
     .await;
     assert_eq!(hand(good).await.1["orders"][0]["state"], "opened");
+}
+
+/// Eravon's page for this market's buyers hands in and fetches receipts from its own address, reads
+/// refusals too, and gets nothing else of the interface; no other site gets that much.
+#[tokio::test]
+async fn receipts_from_eravons_page() {
+    let (_a, a_url) = start_mock(ALPHA, true).await;
+    let (_b, b_url) = start_mock(BETA, true).await;
+    let srv = start(&a_url, &b_url).await;
+    let call = |m: reqwest::Method, path: &str, origin: &str| {
+        let r = srv
+            .http
+            .request(m, format!("{}{path}", srv.base))
+            .header("origin", origin)
+            .header("content-type", "application/json")
+            .body("{}");
+        async move {
+            let r = r.send().await.unwrap();
+            let h = |k: &str| r.headers().get(k).map(|v| v.to_str().unwrap().to_string());
+            (r.status().as_u16(), h("access-control-allow-origin"), h("access-control-allow-headers"))
+        }
+    };
+    let (web, yes) = (Some(ERAVON_WEB.to_string()), Some("content-type".to_string()));
+    use reqwest::Method;
+    for path in ["/api/receipts", "/api/receipts/challenge", "/api/receipts/fetch"] {
+        assert_eq!(call(Method::OPTIONS, path, ERAVON_WEB).await, (204, web.clone(), yes.clone()), "{path}");
+        assert_eq!(call(Method::POST, path, ERAVON_WEB).await, (400, web.clone(), yes.clone()), "{path}");
+        assert_eq!(call(Method::POST, path, "https://market.example.evil").await, (400, None, None), "{path}");
+    }
+    assert_eq!(call(Method::OPTIONS, "/api/me/receipts", ERAVON_WEB).await.1, None);
+    assert_eq!(call(Method::POST, "/api/auth/challenge", ERAVON_WEB).await.1, None);
+    let mut last = (0, None, None);
+    for _ in 0..40 {
+        last = call(Method::POST, "/api/receipts", ERAVON_WEB).await;
+    }
+    assert_eq!(last, (429, web, yes), "too many, and the page can read that");
+}
+
+/// Signing in on a phone (spec §5.1): the page opens an errand, the wallet app's browser signs, the
+/// page with the secret is signed in. A link sent to somebody on another network signs nobody in.
+#[tokio::test]
+async fn a_wallet_app_signs_for_the_browser() {
+    let (_a, a_url) = start_mock(ALPHA, true).await;
+    let (_b, b_url) = start_mock(BETA, true).await;
+    let srv = start(&a_url, &b_url).await;
+    let post = |path: String, ip: &str, token: Option<&str>, body: Value| {
+        let mut r = srv.http.post(format!("{}/api{path}", srv.base)).header("x-visitor", ip).json(&body);
+        if let Some(t) = token {
+            r = r.bearer_auth(t);
+        }
+        async move {
+            let r = r.send().await.unwrap();
+            (r.status().as_u16(), r.json::<Value>().await.unwrap())
+        }
+    };
+    let (home, away) = ("203.0.113.5", "198.51.100.9");
+    let key = SigningKey::from_slice(&[0x61; 32]).unwrap();
+    let who = address_of(&key);
+
+    let e = post("/auth/wallet".into(), home, None, json!({"lang": "en"})).await.1;
+    let (id, secret) = (e["id"].as_str().unwrap().to_string(), e["secret"].clone());
+    assert_eq!(e["url"], format!("{}/w/{id}", srv.base));
+    let page = reqwest::Client::builder().redirect(reqwest::redirect::Policy::none()).build().unwrap();
+    let r = page.get(e["url"].as_str().unwrap()).send().await.unwrap();
+    assert_eq!(r.headers()["location"], format!("/wallet.html?h={id}&l=en").as_str());
+    let to = |what: &str| format!("/auth/wallet/{id}/{what}");
+    let take = json!({"secret": secret});
+    assert_eq!(post(to("take"), home, None, take.clone()).await, (200, json!({"state": "waiting"})));
+
+    let asked = post(to("ask"), away, None, json!({"address": who})).await;
+    assert_eq!(
+        (asked.0, asked.1["error"]["code"].as_str()),
+        (403, Some("E_ELSEWHERE")),
+        "sent to somebody else"
+    );
+    let ask = || async {
+        post(to("ask"), home, None, json!({"address": who})).await.1["message"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    };
+    let sig = personal_sign(&key, &ask().await);
+    assert_eq!(post(to("sign"), away, None, json!({"signature": sig})).await.1["error"]["code"], "E_ELSEWHERE");
+    let other = personal_sign(&SigningKey::from_slice(&[0x62; 32]).unwrap(), &ask().await);
+    assert_eq!(
+        post(to("sign"), home, None, json!({"signature": other})).await.1["error"]["code"],
+        "E_FORBIDDEN"
+    );
+    assert_eq!(
+        post(to("sign"), home, None, json!({"signature": sig})).await.0,
+        404,
+        "a text is good for one attempt"
+    );
+    let sig = personal_sign(&key, &ask().await);
+    assert_eq!(post(to("sign"), home, None, json!({"signature": sig})).await.0, 200);
+
+    assert_eq!(
+        post(to("take"), home, None, json!({"secret": "00"})).await.0,
+        404,
+        "the page that opened it, no other"
+    );
+    let (st, v) = post(to("take"), away, None, take.clone()).await;
+    assert_eq!((st, v["account"]["address"].as_str()), (200, Some(who.as_str())), "{v}");
+    let token = v["token"].as_str().unwrap().to_string();
+    assert_eq!(srv.get_as("/api/me", &token).await.0, 200);
+    assert_eq!(post(to("take"), home, None, take).await.0, 404, "once");
+
+    // Linking another address to the account signed in.
+    let second = SigningKey::from_slice(&[0x63; 32]).unwrap();
+    assert_eq!(post("/proofs/phone".into(), home, None, json!({})).await.0, 401);
+    let e = post("/proofs/phone".into(), home, Some(&token), json!({})).await.1;
+    let to = |what: &str| format!("/auth/wallet/{}/{what}", e["id"].as_str().unwrap());
+    let q = post(to("ask"), home, None, json!({"address": address_of(&second)})).await.1;
+    let text = q["message"].as_str().unwrap();
+    assert!(text.contains("asks you to confirm that this address is yours"), "{text}");
+    assert_eq!(post(to("sign"), home, None, json!({"signature": personal_sign(&second, text)})).await.0, 200);
+    let v = post(to("take"), home, Some(&token), json!({"secret": e["secret"]})).await.1;
+    assert_eq!(
+        (v["address"].as_str(), v["account"].as_str()),
+        (Some(address_of(&second).as_str()), Some(who.as_str())),
+        "{v}"
+    );
+    assert_eq!(srv.get_as("/api/me", &token).await.1["proven"], json!([address_of(&second)]));
 }
 
 /// A node behind the log index (spec §4.1): an order's code is read at the block being settled,

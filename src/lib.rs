@@ -80,6 +80,7 @@ pub mod templates;
 pub mod tokens;
 pub mod transcript;
 pub mod verify;
+pub mod wallet;
 pub mod wants;
 pub mod webpush;
 pub mod words;

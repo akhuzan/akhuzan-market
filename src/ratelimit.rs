@@ -19,7 +19,7 @@ pub enum Class {
     SignIn,
     /// POST /api/images and PUT /api/me/avatar: both decode and re-encode a picture.
     Image,
-    /// POST /api/receipts: each reads the chain.
+    /// POST /api/receipts…: handing one in reads the chain.
     Receipt,
     /// POST /api/support/ask: each is an answer the site pays for.
     Ask,
@@ -65,6 +65,8 @@ impl Class {
         } else if path == "/api/auth/challenge"
             || path == "/api/auth/login"
             || path == "/api/auth/eravon"
+            || path == "/api/auth/wallet"
+            || path == "/api/proofs/phone"
             || path.starts_with("/api/auth/eravon/")
             || path.starts_with("/api/auth/vault/")
         {
@@ -76,7 +78,7 @@ impl Class {
             || path == "/api/me/avatar"
         {
             Class::Image
-        } else if path == "/api/receipts" {
+        } else if path.starts_with("/api/receipts") {
             Class::Receipt
         } else if path == "/mcp" || path == "/oauth/token" {
             Class::Agent

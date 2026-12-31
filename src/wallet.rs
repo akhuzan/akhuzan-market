@@ -1,0 +1,242 @@
+//! A wallet app on the visitor's own phone (spec §5.1). A phone's browser has no wallet in it and
+//! a wallet's browser is another browser, so signing in or linking an address goes through both:
+//! the page the visitor is on opens an errand here and keeps its secret, the wallet app opens
+//! `/w/<id>`, the address signs there, and the page with the secret is signed in.
+//!
+//! An errand opened by one person and signed by another would sign the first in as the second.
+//! The signature is therefore taken from the network the errand was opened on and no other: a
+//! link sent to somebody signs nobody in. A visitor whose two browsers do go out by different
+//! roads (a proxy in one of them) signs in where the wallet is (`auth::login`).
+//!
+//! Errands live in memory for ten minutes; the visitor's address goes with them.
+
+use axum::extract::{Path, State};
+use axum::http::{header, HeaderValue, StatusCode};
+use axum::response::{IntoResponse, Response};
+use axum::routing::{get, post};
+use axum::{Extension, Json, Router};
+use serde::Deserialize;
+use serde_json::{json, Value};
+use std::collections::HashMap;
+use std::net::IpAddr;
+use std::sync::{Arc, Mutex};
+
+use crate::app::App;
+use crate::auth::Auth;
+use crate::crypto::{ct_eq, hex_encode, random};
+use crate::db::{self, iso};
+use crate::error::{ApiError, ApiResult, JsonBody};
+use crate::eth;
+use crate::ratelimit::ClientIp;
+
+const TTL: i64 = 600;
+const MAX: usize = 10_000;
+
+struct Errand {
+    secret: String,
+    ip: IpAddr,
+    expires: i64,
+    lang: &'static str,
+    /// The account an address is to be linked to; None: signing in.
+    account: Option<String>,
+    /// The address that was given a text to sign, and the text.
+    asked: Option<(String, String)>,
+    signed: Option<String>,
+}
+
+#[derive(Default)]
+pub struct Errands(Mutex<HashMap<String, Errand>>);
+
+impl Errands {
+    fn with<T>(&self, id: &str, f: impl FnOnce(&mut Errand) -> ApiResult<T>) -> ApiResult<T> {
+        let mut m = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        let e = m.get_mut(id).filter(|e| e.expires > db::now()).ok_or_else(gone)?;
+        f(e)
+    }
+
+    fn add(&self, id: String, e: Errand) -> ApiResult<()> {
+        let mut m = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        if m.len() >= MAX {
+            let now = db::now();
+            m.retain(|_, e| e.expires > now);
+            if m.len() >= MAX {
+                return Err(ApiError::rate("too many sign-ins are open; try again shortly"));
+            }
+        }
+        m.insert(id, e);
+        Ok(())
+    }
+
+    pub fn sweep(&self) {
+        let now = db::now();
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).retain(|_, e| e.expires > now);
+    }
+}
+
+fn gone() -> ApiError {
+    ApiError::not_found("this sign-in is unknown or has expired; start again")
+}
+
+pub fn routes() -> Router<Arc<App>> {
+    Router::new()
+        .route("/auth/wallet", post(open))
+        .route("/proofs/phone", post(open_link))
+        .route("/auth/wallet/{id}/ask", post(ask))
+        .route("/auth/wallet/{id}/sign", post(sign))
+        .route("/auth/wallet/{id}/take", post(take))
+}
+
+/// The address a wallet app is given: short and without a query, since each wallet carries the
+/// page's address inside a link of its own.
+pub fn page() -> axum::routing::MethodRouter<Arc<App>> {
+    get(|State(app): State<Arc<App>>, Path(id): Path<String>| async move {
+        let (lang, link) = app.errands.with(&id, |e| Ok((e.lang, e.account.is_some()))).unwrap_or(("zh", false));
+        let id: String = id.chars().filter(|c| c.is_ascii_hexdigit()).take(32).collect();
+        let to = format!("/wallet.html?h={id}&l={lang}{}", if link { "&b=1" } else { "" });
+        let mut r: Response = StatusCode::FOUND.into_response();
+        if let Ok(v) = HeaderValue::from_str(&to) {
+            r.headers_mut().insert(header::LOCATION, v);
+        }
+        r.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+        r
+    })
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct OpenReq {
+    #[serde(default)]
+    lang: String,
+}
+
+/// `POST /api/auth/wallet`: an errand for signing in.
+async fn open(State(app): State<Arc<App>>, Extension(ClientIp(ip)): Extension<ClientIp>, JsonBody(req): JsonBody<OpenReq>) -> ApiResult<Json<Value>> {
+    begin(&app, ip, &req.lang, None)
+}
+
+/// `POST /api/proofs/phone`: one for linking an address to the account signed in.
+async fn open_link(
+    State(app): State<Arc<App>>,
+    auth: Auth,
+    Extension(ClientIp(ip)): Extension<ClientIp>,
+    JsonBody(req): JsonBody<OpenReq>,
+) -> ApiResult<Json<Value>> {
+    begin(&app, ip, &req.lang, Some(auth.address))
+}
+
+fn begin(app: &App, ip: IpAddr, lang: &str, account: Option<String>) -> ApiResult<Json<Value>> {
+    let lang = crate::consts::lang_of(lang).ok_or_else(|| ApiError::form(crate::notify::LANG_FORM))?;
+    let (id, secret, expires) = (hex_encode(&random::<16>()?), hex_encode(&random::<32>()?), db::now() + TTL);
+    let errand = Errand {
+        secret: secret.clone(),
+        ip,
+        expires,
+        lang,
+        account,
+        asked: None,
+        signed: None,
+    };
+    app.errands.add(id.clone(), errand)?;
+    let url = format!("{}/w/{id}", app.cfg.site_origin);
+    Ok(Json(json!({"id": id, "secret": secret, "url": url, "expiresAt": iso(expires)})))
+}
+
+fn same_network(e: &Errand, ip: IpAddr) -> ApiResult<()> {
+    if e.ip == ip {
+        Ok(())
+    } else {
+        Err(ApiError::elsewhere())
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AskReq {
+    address: String,
+}
+
+/// `POST /api/auth/wallet/<id>/ask`: the text for this address to sign.
+async fn ask(
+    State(app): State<Arc<App>>,
+    Path(id): Path<String>,
+    Extension(ClientIp(ip)): Extension<ClientIp>,
+    JsonBody(req): JsonBody<AskReq>,
+) -> ApiResult<Json<Value>> {
+    let address = eth::parse_address(&req.address).ok_or_else(|| ApiError::form("address must be 0x and 40 hexadecimal digits"))?;
+    let (account, expires) = app.errands.with(&id, |e| same_network(e, ip).map(|_| (e.account.clone(), e.expires)))?;
+    let (domain, origin, nonce) = (app.cfg.domain(), &app.cfg.site_origin, hex_encode(&random::<16>()?));
+    let text = match account {
+        None => crate::auth::sign_in_message(domain, origin, &address, &nonce, db::now()),
+        Some(account) => {
+            let text = crate::proofs::wallet_text(domain, origin, &account, &address, &nonce, expires);
+            let a = address.clone();
+            app.store.read(move |c| crate::proofs::admits(c, &account, &a)).await?;
+            text
+        }
+    };
+    app.errands.with(&id, |e| {
+        if e.signed.is_some() {
+            return Err(gone());
+        }
+        e.asked = Some((address, text.clone()));
+        Ok(())
+    })?;
+    Ok(Json(json!({"message": text})))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SignReq {
+    signature: String,
+}
+
+/// `POST /api/auth/wallet/<id>/sign`: the signature, from the wallet's browser. Refusals are never
+/// `E_AUTH`: the page would take that for a session ending.
+async fn sign(
+    State(app): State<Arc<App>>,
+    Path(id): Path<String>,
+    Extension(ClientIp(ip)): Extension<ClientIp>,
+    JsonBody(req): JsonBody<SignReq>,
+) -> ApiResult<Json<Value>> {
+    let sig = eth::parse_signature(req.signature.trim()).map_err(|_| ApiError::form("signature must be 65 bytes of hex with v 0, 1, 27 or 28 and low s"))?;
+    app.errands.with(&id, |e| {
+        same_network(e, ip)?;
+        // A text is good for one attempt.
+        let (address, text) = e.asked.take().ok_or_else(gone)?;
+        if eth::recover_personal(&text, &sig).ok().as_deref() != Some(address.as_str()) {
+            return Err(ApiError::forbidden("the signature is not from this address"));
+        }
+        e.signed = Some(address);
+        Ok(Json(json!({"done": true})))
+    })
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TakeReq {
+    secret: String,
+    /// As in `auth::LoginReq`.
+    invite: Option<String>,
+}
+
+/// `POST /api/auth/wallet/<id>/take`: what came of it, for the page that holds the secret. `waiting`
+/// until the address has signed; then once a session, or the address that was linked.
+async fn take(State(app): State<Arc<App>>, Path(id): Path<String>, JsonBody(req): JsonBody<TakeReq>) -> ApiResult<Json<Value>> {
+    let done = app.errands.with(&id, |e| {
+        if !ct_eq(e.secret.as_bytes(), req.secret.as_bytes()) {
+            return Err(gone());
+        }
+        Ok(e.signed.take().map(|a| {
+            e.expires = 0;
+            (a, e.account.take())
+        }))
+    })?;
+    match done {
+        None => Ok(Json(json!({"state": "waiting"}))),
+        Some((address, None)) => crate::auth::enter(&app, address, req.invite).await,
+        Some((address, Some(account))) => {
+            crate::proofs::link_to(&app, &account, &address).await?;
+            Ok(Json(json!({"account": account, "address": address})))
+        }
+    }
+}

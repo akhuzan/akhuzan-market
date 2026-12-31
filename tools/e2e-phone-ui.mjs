@@ -1,0 +1,61 @@
+#!/usr/bin/env node
+// 验收：在手机浏览器里用钱包 app 登录与绑定地址。两个互不相通的浏览器：一个是手机的，一个是钱包 app 自带的（里面有假钱包）。
+//
+//   node tools/e2e-phone-ui.mjs --site http://localhost:8750 [--shots <存截图的目录>]
+import { browser, step, ok } from './ui-tab.mjs';
+
+const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
+const SITE = arg('--site', 'http://localhost:8750'), J = JSON.stringify, { tab, kill, rough } = browser(SITE, arg('--shots'));
+const UA = { ios: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1', droid: 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36' };
+let code = 1;
+try {
+  const P = await tab(), W = await tab();
+  await P.cdp('Emulation.setUserAgentOverride', { userAgent: UA.ios }); await W.cdp('Emulation.setUserAgentOverride', { userAgent: UA.ios });
+  await P.cdp('Page.addScriptToEvaluateOnNewDocument', { source: `window.__went = []; window.__copied = []; document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a.opt, .acts a'); if (a) { e.preventDefault(); __went.push(a.href); } }, true); if (navigator.clipboard) navigator.clipboard.writeText = async t => { __copied.push(t); };` });
+  /* 钱包 app 的浏览器：打开给它的网址，点一次，答应连接与签名 */
+  const wallet = async (url, { ip, no } = {}) => {
+    await W.cdp('Network.enable'); await W.cdp('Network.setExtraHTTPHeaders', { headers: ip ? { 'x-visitor': ip } : {} });
+    await W.cdp('Page.navigate', { url: 'about:blank' }); await W.cdp('Page.navigate', { url });
+    await W.until('签名页', `location.pathname === '/wallet.html' && !!document.querySelector('#go') && !!document.querySelector('#go').textContent`);
+    ok(!(await W.ev('location.href')).includes('h='), '编号不留在地址栏里');
+    await W.cdp('Runtime.evaluate', { awaitPromise: true, expression: `import('/keys.js').catch(() => {}).then(() => 0)` });
+    await W.ev(`(async () => { if (!window.AMKeys) await new Promise(r => { const s = document.createElement('script'); s.src = '/keys.js'; s.onload = r; document.head.append(s); }); window.k = window.k || await AMKeys.generate(); window.asked = []; window.ethereum = { request: async ({ method, params }) => { if (method === 'eth_requestAccounts') return [k.address]; asked.push(new TextDecoder().decode(AMKeys.unhex(params[0]))); if (${!!no} && asked.length === 1) throw { code: 4001 }; return AMKeys.signPersonal(k.priv, asked.at(-1)); } }; })()`);
+    return W.ev('k.address');
+  };
+  const open = () => P.ev('AM.openLogin()'), went = () => P.ev('__went.at(-1)');
+
+  step('手机浏览器：登录框里能选钱包 app');
+  await P.go('/'); await open(); await P.click('#lg-wallet'); await P.has('.sheet', '选择钱包');
+  const names = await P.ev(`[...document.querySelectorAll('.wapps b')].map(b => b.textContent)`); ok(J(names) === J(['MetaMask', 'OKX Wallet', 'Trust Wallet', 'Bitget Wallet', 'Base', 'TokenPocket', 'imToken', '其他钱包']), names.join('、'));
+  await P.shot('p1-pick', 375, 760);
+  const links = await P.ev(`[...document.querySelectorAll('.wapps a')].map(a => a.href)`), page = await P.ev(`JSON.parse(localStorage.getItem('am.phone'))`), url = `${SITE}/w/${page.id}`;
+  const deep = decodeURIComponent(new URL(links[1]).searchParams.get('deeplink').split('dappUrl=')[1]);
+  ok(links[0] === 'https://link.metamask.io/dapp/' + url.replace(/^https?:\/\//, '') && deep === url && [2, 3, 4, 6].every(i => decodeURIComponent(links[i]).endsWith('=' + url)) && JSON.parse(decodeURIComponent(links[5].split('params=')[1])).url === url, '每一家的链接都指到这一次的签名页');
+  await P.ev(`document.querySelector('.wapps a').click()`); await P.has('.sheet', '等待签名'); ok(await went() === links[0], '点了就去那个钱包'); await P.shot('p2-wait', 375, 760);
+
+  step('在钱包里取消一次，再签；原页自动登录');
+  const a = await wallet(url, { no: true }); await W.shot('p3-wallet', 375, 760); await W.click('#go'); await W.has('main', '可以再点一次'); await W.click('#go'); await W.has('main', '回到刚才的浏览器');
+  ok((await W.ev('asked[1]')).startsWith(new URL(SITE).host + ' wants you to sign in'), '签的是登录文字'); await W.shot('p4-signed', 375, 760);
+  await P.until('登录成功', `!!JSON.parse(localStorage.getItem('am.session') || 'null')`); const who = await P.api('GET', '/me'); ok(who.body.address === a, '账号就是钱包地址'); ok(!(await P.ev(`localStorage.getItem('am.phone')`)), '用过的编号不留');
+
+  step('绑定另一个地址');
+  await P.go('/'); await P.ev(`window.__bound = ''; AM.openBind(a => { window.__bound = a; })`); await P.click('#bind-wallet'); await P.click('#ph-copy'); await P.has('.sheet', '再次复制链接'); await P.shot('p5-bind', 375, 760);
+  const b = await wallet(await P.ev('__copied.at(-1)')); await W.has('main', '把这个地址绑定到你的账号'); await W.click('#go'); await W.has('main', '签好了'); await P.until('绑定好', `window.__bound === ${J(b)}`); ok((await P.api('GET', '/me')).body.proven.includes(b), '绑进了账号');
+
+  step('等的时候原页被系统收掉：回来接着登录');
+  await P.ev('AM.logout()'); await P.go('/'); await open(); await P.click('#lg-wallet'); await P.click('.wapps a'); const u3 = `${SITE}/w/${await P.ev(`JSON.parse(localStorage.getItem('am.phone')).id`)}`;
+  await P.cdp('Page.navigate', { url: 'about:blank' }); const c = await wallet(u3); await W.click('#go'); await W.has('main', '签好了'); await P.go('/'); await P.until('接着登录', `!!JSON.parse(localStorage.getItem('am.session') || 'null')`); ok((await P.until('账号', `fetch('/api/me', { headers: { authorization: 'Bearer ' + JSON.parse(localStorage.getItem('am.session')) } }).then(r => r.json()).then(v => v.address)`)) === c, '回来就登录好了');
+
+  if (process.argv.includes('--networks')) {
+    step('两边不在同一个网络：原页登不进，改在钱包里登');
+    await P.ev('AM.logout()'); await P.go('/'); await open(); await P.click('#lg-wallet'); await P.click('.wapps a'); const u4 = `${SITE}/w/${await P.ev(`JSON.parse(localStorage.getItem('am.phone')).id`)}`;
+    const d = await wallet(u4, { ip: '198.51.100.9' }); await W.click('#go'); await W.has('main', '已在这个钱包里登录'); ok(await W.ev('asked.length') === 1, '只签一次'); await W.shot('p6-here', 375, 760); await new Promise(r => setTimeout(r, 3000));
+    ok(!(await P.ev(`JSON.parse(localStorage.getItem('am.session') || 'null')`)), '原页没有登录'); await W.click('#enter'); await W.until('钱包里登录着', `!!window.AM && fetch('/api/me', { headers: { authorization: 'Bearer ' + JSON.parse(localStorage.getItem('am.session')) } }).then(r => r.json()).then(v => v.address === ${J(d)})`);
+  }
+
+  step('别的语言与安卓');
+  for (const l of ['en', 'es', 'ar', 'fr', 'id']) { const T = await tab(); await T.cdp('Emulation.setUserAgentOverride', { userAgent: UA.droid }); await T.go(`/${l}/`); await T.ev('AM.openLogin()'); await T.click('#lg-wallet'); await T.until('选钱包', `!!document.querySelector('#ph-copy')`); await T.shot('p7-' + l, 344, 760); await T.click('#ph-copy'); await T.until('等', `!!document.querySelector('#ph-wait')`); await T.shot('p8-' + l, 344, 760); ok(!T.errs.length, l + '：没有脚本错误 ' + T.errs); }
+  ok(!P.errs.length && !W.errs.length, '没有脚本错误 ' + P.errs + W.errs); ok(!rough.length, '截图没有毛边 ' + rough.join('；'));
+  code = 0;
+} catch (e) { console.error(e.message); } finally { kill(); }
+process.exit(code);

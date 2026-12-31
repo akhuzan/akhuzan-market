@@ -156,7 +156,7 @@ pub fn holds(c: &Connection, account: &str, address: &str) -> rusqlite::Result<b
 }
 
 /// Whether the account may take the address: it is no account of its own, and there is room.
-fn admits(c: &Connection, account: &str, address: &str) -> ApiResult<()> {
+pub fn admits(c: &Connection, account: &str, address: &str) -> ApiResult<()> {
     crate::keys::in_use(c, address)?;
     if address != account && is_account(c, address)? || password_of(c, address)?.is_some() {
         return Err(ApiError::is_account());
@@ -259,7 +259,13 @@ async fn wallet(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody
 /// address, so the person picks one in Eravon; the browser proves with its secret that it asked.
 async fn eravon(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody<crate::auth::EravonLoginReq>) -> ApiResult<Json<Value>> {
     let address = crate::auth::eravon_signer(&app, &req).await?;
-    let (account, a) = (auth.address.clone(), address.clone());
+    link_to(&app, &auth.address, &address).await?;
+    Ok(Json(json!({"account": auth.address, "address": address})))
+}
+
+/// Take an address that has just signed into the account.
+pub async fn link_to(app: &App, account: &str, address: &str) -> ApiResult<()> {
+    let (account, a) = (account.to_string(), address.to_string());
     app.store
         .write(move |c| {
             let tx = c.transaction()?;
@@ -271,7 +277,7 @@ async fn eravon(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody
         })
         .await?;
     tracing::info!("an address was proven");
-    Ok(Json(json!({"account": auth.address, "address": address})))
+    Ok(())
 }
 
 #[derive(Deserialize)]

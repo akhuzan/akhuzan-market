@@ -220,7 +220,7 @@ Issued At: <ISO 时间>
 前端给三条路，任选其一：
 
 - **Eravon 身份**：点「用 Eravon 登录」，在 Eravon 中选一个身份并确认（见本节末尾）。
-- **浏览器钱包**（`window.ethereum`）：用钱包里的地址签这段话。
+- **外部钱包**：浏览器里注入了钱包的（`window.ethereum`），用钱包里的地址签这段话；手机浏览器里没有注入的，跳到钱包 app 里签（见下「手机上的钱包 app」）。
 - **本站账号**：浏览器生成 12 个助记词（BIP-39 英文词表，128 位熵），按 BIP-32 的路径 `m/44'/60'/0'/0/0` 推出钥，所以同一组词导进别的钱包是同一个地址。用户抄下助记词，设用户名（3 至 24 位 `a-z0-9_-`，字母或数字开头，不分大小写）与密码（至少 8 位）。浏览器由用户名与密码推出两把钥：PBKDF2-HMAC-SHA256（盐 `akhuzan.market.vault/1` 换行加用户名，60 万轮，64 字节），前 32 字节是「问钥」，后 32 字节是「封钥」。助记词的熵用封钥以 AES-256-GCM 加密（随机 12 字节 nonce，用户名作附加数据），密文 32 字节。
 
 | 接口 | 做什么 |
@@ -230,6 +230,19 @@ Issued At: <ISO 时间>
 | `POST /api/auth/vault/reset` `{address, nonce, signature, auth, boxNonce, sealed}` | 换密码：持钥者（凭助记词，或凭当前密码解开）换上新的问钥与密文，交回 `username`；该账号别处的会话随之结束。地址没有用户名答 `404` |
 
 换设备登录：输用户名与密码 → 推出问钥取回密文 → 用封钥解开得到熵 → 推出钥 → 照上面签名登录。钥只在这一次登录的浏览器内存里，不落在本机存储。密码与助记词的明文不经过服务器；服务器上的密文离了密码解不开，问钥只存哈希。忘了密码：输助记词推出钥，签名登录后设新密码。这把钥只管本站账号，不管钱。这几个接口与登录接口同一档限速。
+
+**手机上的钱包 app。** 手机浏览器里没有注入的钱包，钱包 app 自带的浏览器又是另一个浏览器，所以登录跨两边：原页向服务器开一次「差事」，拿着秘密等；钱包 app 打开这一次的签名页，在那里签；原页凭秘密领走登录。
+
+| 接口 | 做什么 |
+|---|---|
+| `POST /api/auth/wallet` `{lang?}` | 原页：`{id, secret, url, expiresAt}`。`url` 是 `<本站>/w/<id>`，转到 `wallet.html?h=<id>&l=<语言>` |
+| `POST /api/auth/wallet/<id>/ask` `{address}` | 签名页：`{message}`，要签的话。登录是上面那一段，绑定是第七节外部钱包的那一段 |
+| `POST /api/auth/wallet/<id>/sign` `{signature}` | 签名页交签名：`{done:true}`。一段话只试一次，不对的 `E_FORBIDDEN`，重新 `ask` |
+| `POST /api/auth/wallet/<id>/take` `{secret, invite?}` | 原页领结果：还没签答 `{state:"waiting"}`；签了的，登录同 `/api/auth/login`，绑定交回 `{account, address}`。只领一次 |
+
+绑定地址走同一条路，差事由登录着的账号开：`POST /api/proofs/phone` `{lang?}`。登录框与绑定框列出各家钱包打开网址的链接（MetaMask、OKX Wallet、Trust Wallet、Bitget Wallet、Base、TokenPocket、imToken），另有「其他钱包」复制链接。原页每 2.5 秒领一次，切回来立即再领；等的时候被系统收掉的，重新打开本站时接着领。
+
+**签名只收自开差事的那个网络。** 否则有人把自己开的差事发给别人签，就用别人的地址登进来。`ask` 与 `sign` 的来访 IP（IPv6 按 /64）与开差事的不同，答 `403 E_ELSEWHERE`；签名页随即改走 `/api/auth/challenge` 与 `/api/auth/login`，就在钱包的浏览器里登录，绑定则请人关掉一边的代理重来。差事只在内存里，10 分钟即忘，来访 IP 随它一起忘。
 
 **给用 Eravon 或钱包登录的账号设用户名和密码。** 账号的根本仍是 Eravon 或钱包的地址，用户名和密码是另一条进来的路，供没有 Eravon 的设备（例如 iPhone）登录。浏览器另造一把只为它用的钥，照上面的办法用密码封好，记在当前账号名下；这把钥签名登录即进那个账号。它不是持有人的地址：不列在「绑定的地址」里，不能收款、评价，也不能另立账号。
 
@@ -539,11 +552,24 @@ AI 用 §5.3.2 的模型、规则与当天的总次数，每个聊天一天至�
 
 **回执。** 买家付的款进的是订单将来的地址，开案之前链上没有这一单的日志；卖家的 Eravon 要先收下买家 Eravon 写的回执（`eravon-receipt:…`，一次付几单的合并回执 `eravon-receipts:…`），才认得出订单、见得到款、开得了案。本站转交它：
 
-- **交进来。** `POST /api/receipts` `{receipt}`，不用登录。桌面付款回跳时，`paid.html` 从 `eravon_receipt` 取回执，随即从地址栏拿掉并交出，在哪台浏览器打开的回跳页都交；没交成的留在本机，订单页接着交；没有回跳的，订单页与付款结果页可以「贴入回执」。AI 代理付款后交 `buyer-order-sign` 答复里的 `receiptText`，或用 MCP 的 `hand_in_receipt`。
-- **怎么核。** 服务器按回执里的条款哈希找到本站的上架记录，用那份条款与回执自己算出订单地址（`eravon.terms/1` 第 4 节：EIP-712 结构哈希作盐，公共部署器 CREATE2），再读链：地址上没有合约、USDC 余额不低于价格，才收下。交回 `{orders:[{chain, order, state, seller, title, item, price}]}`，`state` 是 `told`（已转给卖家）、`unpaid`（链上还没见到足额的款，隔几秒再交；另带 `got`，到了多少）、`opened`（已开案，不再需要）、`refunded`（没开过案，货款已退回）、`late`（过了开案期限，款还在，可以取回）、`lapsed`（过了开案期限，链上没有付款）。条款不是本站的，或店铺账号没有与卖家钥互认的，答 `E_NOT_FOUND`；读不到链答 `E_SERVER`，稍后再交。
+- **交进来。** `POST /api/receipts` `{receipt}`，不用登录，付款前后都可以交。桌面付款回跳时，`paid.html` 从 `eravon_receipt` 取回执，随即从地址栏拿掉并交出，在哪台浏览器打开的回跳页都交；没交成的留在本机，订单页接着交；没有回跳的，订单页与付款结果页可以「贴入回执」。AI 代理付款后交 `buyer-order-sign` 答复里的 `receiptText`，或用 MCP 的 `hand_in_receipt`。
+- **怎么核。** 服务器按回执里的条款哈希找到本站的上架记录，用那份条款与回执自己算出订单地址（`eravon.terms/1` 第 4 节：EIP-712 结构哈希作盐，公共部署器 CREATE2），核买家对这张订单的签名（不对的 `E_FORM`），再读链看地址上有没有合约、USDC 余额够不够价格。交回 `{orders:[{chain, order, state, kept, seller, title, item, price}]}`，`kept` 为真即回执已在本站；`state` 是 `told`（已转给卖家）、`unpaid`（链上还没见到足额的款；另带 `got`，到了多少）、`opened`（已开案，不再需要）、`refunded`（没开过案，货款已退回）、`late`（过了开案期限，款还在，可以取回）、`lapsed`（过了开案期限，链上没有付款）。条款不是本站的，或店铺账号没有与卖家钥互认的，答 `E_NOT_FOUND`；读不到链答 `E_SERVER`，稍后再交。
+- **没到账的。** 签名对的 `unpaid` 也收下，`kept` 为真；服务器自己看着那个地址，款足了才算交到：此前不列给卖家，不发「已付款」通知，商品与报价也不算已付。收下一个钟头内每次隔不到 6 分钟看一次，之后每 10 分钟一次。签名一格空着的（买家是合约，以链上调用同意）到账才收。没到账的，一个来访 IP 一天至多新留 200 份，全站至多 5000 份，超出的只答不留（`kept` 为假），付款后再交。
 - **交到没有。** `GET /api/receipts?order=<订单地址,…>`（至多 20 个，不用登录）交回 `{now, told:[<订单地址>…]}`：其中哪几单的回执已在卖家那里。买家页面据此写「已通知卖家开案」，不论回执是从本机、代理还是另一台设备交的。只答有，不答是谁的单、买的什么。
 - **给谁看。** `GET /api/me/receipts`（代理可用）只给收款店铺的账号：`{now, receipts:[{chain, order, seller, title, price, item, paidAt, openBy, receipt}]}`。卖家在「订单」页的「待开案」复制回执（几单可以合成一段），在 Eravon 点「粘贴回执」；配置里打开了 `eravon_open` 的，每单另有「在 Eravon 中开案」一键：`eravon://receipt?r=<回执文本>`，回执原样放入、不做百分号编码，Eravon 出确认卡，卖家点了才开；几单一起开的，一条链接至多 4 单；代理对每一条运行 `seller-receipt-paste --receipt`，再运行 `seller-watch --scan --send true`。
-- **存多久。** 回执里有买家钥与退款地址，开案之前链上看不到，所以加密存放。开案、货款被取回或过了开案期限即删；余额在收下五分钟之内读到不足的不算，那可能是节点落后。
+- **买家取回自己的。** 只剩一把买家钥的（浏览器数据没了，凭助记词恢复），凭签名取回。`POST /api/receipts/challenge` `{address}` 交回 `{nonce, expires}`，有没有回执都一样答。用这把钥对下面五行做 EIP-191 `personal_sign`（行间 `\n`，末尾没有换行；`site` 是接口所在的主机名，不带端口）：
+
+```
+eravon.receipts/1
+site:<主机名>
+address:<地址，小写>
+nonce:<nonce>
+expires:<expires>
+```
+
+  `POST /api/receipts/fetch` `{address, nonce, expires, sig, after?}` 交回 `{receipts:[{chain, order, receipt, state}]}`，`state` 是 `told` 或 `unpaid`，照服务器最近一次读到的。一次至多 200 份，还有的带 `more: true` 与 `after`，把 `after` 原样带上再问。同一个签名在 10 分钟内可以翻页；不对或过期答 `E_FORM`。
+- **Eravon 的网页。** 配置了 `eravon_web`（例如 `https://eravon.<站点域名>`）时，只有这一个来源可以跨站调用 `POST /api/receipts`、`/api/receipts/challenge` 与 `/api/receipts/fetch`，不带登录；拒绝的答复也带跨站的头，页面读得到原因。
+- **存多久。** 回执里有买家钥与退款地址，开案之前链上看不到，所以加密存放；买家钥在表里只留带服务器密钥的哈希，供本人取回。开案、货款被取回或过了开案期限即删；余额在见到款五分钟之内读到不足的不算，那可能是节点落后，过后仍不足的退回「没到账」。
 
 **申请退款预付多少。** 诉讼费按行会对本站的报价算（`state.json` 的 `deposit`：`feeFixed` 加成交价乘 `feeBps`，夹在 `feeMin` 与 `feeMax` 之间）。卖家开案时押一份，买家申请退款时押同样的一份，由谁承担看判定那一档的 `feeBearer`。商品页「申请退款」与报价卡同名的链接写明：双方各预付多少、裁决退款的由卖家补还、卖家逾期未交付的全额取回无需预付、钱包中需预留多少。退款各档里有一档不是由卖家承担的，改写成「按判定的退款档位约定」。
 
@@ -711,11 +737,11 @@ expires:<x>
 back:<回跳地址原文字节的 SHA-256，小写十六进制>
 ```
 
-`proven.html` 把一次性码与签名交给 `POST /api/proofs`。服务器按一次性码取回自己记下的账号、地址、截止时刻与发出去的那条回跳地址，重拼七行，恢复出的签名地址须等于 `a`；回跳带来的其余各项不作依据。**交回签名的浏览器须登录着发起这条链接的账号，否则不收**：链接里的账号是造链接的人写的，别人可以用自己的账号造一条，骗买家点确认；签名回到买家的浏览器，那里登录的不是那个账号，证明就作废。回跳地址带 `u=<账号>`，只供页面提示该登录哪个账号，服务器不读它。在手机上确认的，手机浏览器也要登录同一个账号；用浏览器钱包登录的账号在那里登不上，可以把回跳后的整条地址复制到已登录的浏览器里打开。链接 30 分钟内有效，只记一次账；已经用过的在清除之前再交一次，答复相同。一个地址只属于最后证明它的那个账号，一个账号至多 20 个；归属不公开，删账号时一并删除。`DELETE /api/proofs/<地址>` 移除一个，本账号别处的登录随之结束。证明过的地址等于一种登录方式，所以这几个接口只认本人登录的会话，代理令牌不能用。`buyer_proofs = false`（缺省）时前两个接口都答 `E_FORBIDDEN`，网页写明待 Eravon 更新。
+`proven.html` 把一次性码与签名交给 `POST /api/proofs`。服务器按一次性码取回自己记下的账号、地址、截止时刻与发出去的那条回跳地址，重拼七行，恢复出的签名地址须等于 `a`；回跳带来的其余各项不作依据。**交回签名的浏览器须登录着发起这条链接的账号，否则不收**：链接里的账号是造链接的人写的，别人可以用自己的账号造一条，骗买家点确认；签名回到买家的浏览器，那里登录的不是那个账号，证明就作废。回跳地址带 `u=<账号>`，只供页面提示该登录哪个账号，服务器不读它。在手机上确认的，手机浏览器也要登录同一个账号；没登录的，也可以把回跳后的整条地址复制到已登录的浏览器里打开。链接 30 分钟内有效，只记一次账；已经用过的在清除之前再交一次，答复相同。一个地址只属于最后证明它的那个账号，一个账号至多 20 个；归属不公开，删账号时一并删除。`DELETE /api/proofs/<地址>` 移除一个，本账号别处的登录随之结束。证明过的地址等于一种登录方式，所以这几个接口只认本人登录的会话，代理令牌不能用。`buyer_proofs = false`（缺省）时前两个接口都答 `E_FORBIDDEN`，网页写明待 Eravon 更新。
 
 **绑定的另外两条路。** 「帮助推广」的小面板与「我的 › 安全」用同一个弹层绑定地址，都不用手填。绑定与上面的证明是一回事：记在同一处，都能登录本账号，规矩也相同（已是本站账号的地址 `409 E_TAKEN`，代理令牌不能绑）。
 
-- **外部钱包**：`POST /api/proofs/wallet` 给出一段话，写明本站、该地址与要绑到的账号、一次性码与截止时刻，开头与登录的那段不同，两者不能互相冒用。浏览器钱包用 `personal_sign` 签名，交回 `POST /api/proofs`。样张模式也可用。
+- **外部钱包**：`POST /api/proofs/wallet` 给出一段话，写明本站、该地址与要绑到的账号、一次性码与截止时刻，开头与登录的那段不同，两者不能互相冒用。浏览器钱包用 `personal_sign` 签名，交回 `POST /api/proofs`；手机浏览器里跳到钱包 app 签，走 `POST /api/proofs/phone`（§5.1）。样张模式也可用。
 - **Eravon**：链接不写地址，由人在 Eravon 里选买家或卖家身份。用的是登录链接（§5.1）：发起的浏览器记下密钥与当时登录的账号，`signin.html` 收到签名后交给 `POST /api/proofs/eravon`，绑进那个账号，登录不变。密钥只在发起的浏览器里，把链接发给别人绑不走别人的地址。`eravon_login` 打开时可用。
 
 ## 八、分类
@@ -825,7 +851,7 @@ AI 代理可以用 `akhuzan-market mcp --site <站点>` 的 `verify_item` 做同
 
 ## 十一、服务器接口
 
-JSON 进出。出错：HTTP 状态码加 `{"error":{"code":"E_…","message":"…"}}`。码：`E_FORM`（400）、`E_AUTH`（401）、`E_FORBIDDEN`（403）、`E_NOT_FOUND`（404）、`E_TOO_LARGE`（413）、`E_RATE`（429）、`E_WAIT`（403，等对方回话）、`E_FULL`（409，名额已满）、`E_SERVER`（500）。
+JSON 进出。出错：HTTP 状态码加 `{"error":{"code":"E_…","message":"…"}}`。码：`E_FORM`（400）、`E_AUTH`（401）、`E_FORBIDDEN`（403）、`E_NOT_FOUND`（404）、`E_TOO_LARGE`（413）、`E_RATE`（429）、`E_WAIT`（403，等对方回话）、`E_FULL`（409，名额已满）、`E_ELSEWHERE`（403，两边不在同一个网络，§5.1）、`E_SERVER`（500）。
 
 | 方法与路径 | 登录 | 说明 |
 |---|---|---|
@@ -845,6 +871,7 @@ JSON 进出。出错：HTTP 状态码加 `{"error":{"code":"E_…","message":"�
 | `POST /api/auth/challenge` `{address}` | | `{message, nonce, expiresAt}` |
 | `POST /api/auth/login` `{address, nonce, signature}` | | `{token, expiresAt, account}` |
 | `POST /api/auth/eravon/link`、`POST /api/auth/eravon` | | 用 Eravon 登录（§5.1） |
+| `POST /api/auth/wallet`、`/api/auth/wallet/<id>/ask`、`/sign`、`/take` | | 手机上到钱包 app 里签名登录（§5.1） |
 | `POST /api/auth/vault/create`、`/vault/open`、`/vault/reset` | | 本站账号：新建、取回密文、换密码（5.1）|
 | `POST /api/auth/logout` | 是 | `{ok:true}` |
 | `GET /api/me` | 是 | 账号 `{address, username, nickname, bio, city, avatar, createdAt, sellers, buyerNickname}`；`username` 是本站账号的用户名，钱包登录的账号为 `null`；`avatar` 是网址或 `null`，`sellers` 是绑定的卖家地址（卖家钥），`buyerNickname` 是买家昵称 |
@@ -894,6 +921,7 @@ JSON 进出。出错：HTTP 状态码加 `{"error":{"code":"E_…","message":"�
 | `POST /api/reports` `{kind, target, reason, note?}` | 是 | `kind`：`item`、`shop`、`message`、`review`、`want`；`reason`：`prohibited`、`mismatch`、`scam`、`other`。`{ok:true}` |
 | `GET /api/orders?buyer=<地址,…>`、`?seller=<地址,…>` 或 `?order=<订单地址,…>` | | `{now, orders:[…]}`，见下。按订单地址查，用于付款回跳后只知道订单地址的页面：查到后把订单里的买家地址记进本机，此后按买家地址查。答复带 `ETag`（只由订单决定，不含 `now`）；请求带 `If-None-Match` 且相同时答 `304` |
 | `POST /api/receipts` `{receipt}` | | 把付款回执转给卖家（§5.8） |
+| `POST /api/receipts/challenge` `{address}`、`POST /api/receipts/fetch` | | 买家凭签名取回自己的回执（§5.8） |
 | `GET /api/receipts?order=<订单地址,…>` | | `{now, told:[…]}`：哪几单的回执已在卖家那里（§5.8） |
 | `GET /api/me/receipts` | 是 | 本店已付款、待开案的各单与回执（§5.8） |
 | `GET /api/seller/<卖家钥>/listings` | | 该卖家钥名下各版的审核状态 `[{item, chain, termsHash, title, postedAt, onSale, account, settling, quote, source, proofs, assurance, review:{result, codes, note, at}}]`，读到链头；`settling` 为真表示这一版的发布或撤下还在沉块线以上；`account` 是那一版的标记块里写的账号 |
@@ -908,6 +936,7 @@ JSON 进出。出错：HTTP 状态码加 `{"error":{"code":"E_…","message":"�
 | `GET /api/reviews/right?chain=<链号>&order=<订单地址>` | 是 | `{can, buyer}`：这个账号此刻能不能评价这一单；`buyer` 是不能时要证明的买家钥地址 |
 | `POST /api/proofs/link` `{address, lang?}` | 是 | 要一条地址证明链接 `{link, address, expiresAt}`（第七节）；`lang` 是回到哪种语言的页 |
 | `POST /api/proofs/wallet` `{address}` | 是 | 要一段给浏览器钱包签的话 `{message, nonce, address, expiresAt}`（第七节）；签名同样交给 `POST /api/proofs` |
+| `POST /api/proofs/phone` `{lang?}` | 是 | 手机上到钱包 app 里签名绑定地址，之后同 `/api/auth/wallet/<id>/…`（§5.1） |
 | `POST /api/proofs/eravon` `{nonce, secret, address, signature}` | 是 | 把在 Eravon 里选的身份绑定到登录着的账号 `{account, address}`：各项同 `POST /api/auth/eravon`，链接也由 `POST /api/auth/eravon/link` 要来 |
 | `POST /api/proofs` `{nonce, signature}` | 是 | 交回签名 `{account, address}`；链接不认得或已过期 `E_NOT_FOUND`，签名不对、或不是发起链接的账号 `E_FORBIDDEN` |
 | `DELETE /api/proofs/<地址>` | 是 | 移除一个证明过的地址，本账号别处的登录随之结束；交回账号 |
@@ -943,7 +972,7 @@ JSON 进出。出错：HTTP 状态码加 `{"error":{"code":"E_…","message":"�
 
 ### 限速
 
-公开监听口按访问者的 IP 限速（只在内存里计数，不落盘、不进日志）：登录接口每分钟 20 次，图片上传每分钟 60 次，交回执每分钟 30 次，其余写入每分钟 120 次，读取每分钟 1200 次；超过即 429 `E_RATE`，带 `Retry-After`。访问者的 IP 取 TCP 对端；对端是回环地址且配置了 `client_ip_header`（经 Cloudflare 隧道时为 `CF-Connecting-IP`）时取该请求头。
+公开监听口按访问者的 IP 限速（只在内存里计数，不落盘、不进日志）：登录接口每分钟 20 次，图片上传每分钟 60 次，交回执与取回执每分钟 30 次，其余写入每分钟 120 次，读取每分钟 1200 次；超过即 429 `E_RATE`，带 `Retry-After`。访问者的 IP 取 TCP 对端；对端是回环地址且配置了 `client_ip_header`（经 Cloudflare 隧道时为 `CF-Connecting-IP`）时取该请求头。
 
 静态内容：`/` 下是前端（`web/`），`/data/` 是第十节的文件，`/img/` 是图片（长期缓存）。
 

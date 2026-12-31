@@ -82,7 +82,12 @@ pub fn parse_signature(signature: &str) -> Result<ParsedSignature, SigError> {
 
 /// The lowercase address that signed `message` with personal_sign.
 pub fn recover_personal(message: &str, sig: &ParsedSignature) -> Result<String, SigError> {
-    let key = VerifyingKey::recover_from_prehash(&personal_digest(message), &sig.sig, sig.rid).map_err(|_| SigError::Unrecoverable)?;
+    recover_digest(&personal_digest(message), sig)
+}
+
+/// The lowercase address that signed this digest.
+pub fn recover_digest(digest: &[u8; 32], sig: &ParsedSignature) -> Result<String, SigError> {
+    let key = VerifyingKey::recover_from_prehash(digest, &sig.sig, sig.rid).map_err(|_| SigError::Unrecoverable)?;
     Ok(key_address(&key))
 }
 

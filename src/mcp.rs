@@ -499,7 +499,7 @@ fn own_tools() -> Value {
         },
         {
             "name": "hand_in_receipt",
-            "description": "For a buyer who has just paid through Eravon: pass the receipt on to the shop, which needs it to open the case. No account needed. Per order the answer says told (the shop has it), unpaid (the money is not on chain yet: try again shortly), opened (nothing more to do) or late.",
+            "description": "For a buyer who orders through Eravon: pass the receipt on to the shop, which needs it to open the case. No account needed. Per order the answer says told (the shop has it), unpaid (the money is not on chain yet; with kept: true the site has the receipt and tells the shop once it is, otherwise try again shortly), opened (nothing more to do) or late.",
             "inputSchema": {"type": "object", "additionalProperties": false, "required": ["receipt"], "properties": {
                 "receipt": {"type": "string", "description": "The receipt text, starting eravon-receipt: (or eravon-receipts: for several): an order's `receipt` or `receipts` in the answer of buyer-link-pay, or `receiptText` of buyer-order-sign."},
                 "remind": {"type": "boolean", "description": "Left out or true: the connected account is reminded of these orders. false: it is not."}

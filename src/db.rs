@@ -996,6 +996,16 @@ CREATE TABLE share_failures (
   at       INTEGER NOT NULL
 ) WITHOUT ROWID;
 "#,
+    r#"
+-- A receipt may be handed in before its money (spec 5.8): `paid_at` is when the price was found
+-- there, NULL until then; `looked_at` when it was last looked for. `buyer` is a keyed hash of the
+-- buyer's key, for the buyer to be given its own receipts back.
+ALTER TABLE receipts ADD COLUMN paid_at INTEGER;
+ALTER TABLE receipts ADD COLUMN looked_at INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE receipts ADD COLUMN buyer BLOB NOT NULL DEFAULT x'';
+UPDATE receipts SET paid_at = at;
+CREATE INDEX receipts_buyer ON receipts (buyer, chain, address);
+"#,
 ];
 
 pub fn now() -> i64 {

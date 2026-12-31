@@ -53,7 +53,7 @@ try {
   await D.go('/item.html?id=' + id, `!!document.querySelector('.payslot a')`); ok(await D.ev(`!!document.querySelector('.payslot a.paylink') && [...document.querySelectorAll('.pk.ai')].length > 0`), '安卓手机：主键仍是 Eravon，旁边是「发给 AI 助手」'); await D.shot('x3-droid', 375, 760);
 
   step('AI 付完款给的链接，在手机上点开就看到这一单');
-  const rc = 'eravon-receipt:' + Buffer.from(J({ buyerKey: BUYER, buyerPayout: BUYER, candidate: 0, openBy: Math.floor(Date.now() / 1000) + 3600, prev: '0x' + '0'.repeat(40), sig: '0x' + '33'.repeat(65), termsHash: put.termsHash, v: 'eravon.receipt/1' })).toString('base64url');
+  const rc = 'eravon-receipt:' + Buffer.from(J({ buyerKey: BUYER, buyerPayout: BUYER, candidate: 0, openBy: Math.floor(Date.now() / 1000) + 3600, prev: '0x' + '0'.repeat(40), sig: '', termsHash: put.termsHash, v: 'eravon.receipt/1' })).toString('base64url');
   await I.go('/orders.html#receipt=' + rc, `!!document.querySelector('.ocard')`); await I.has('.ocard', '白瓷杯'); await I.has('main', '已通知卖家开案'); ok(!(await I.ev('location.href')).includes('receipt'), '回执不留在地址栏里'); await I.shot('x4-order', 375, 760);
   await A.go('/seller-orders.html', `document.querySelectorAll('[data-rc]').length === 1`); await A.click('#rc-pk'); ok((await A.sent()).text.includes('seller-watch --scan --send true'), '卖家的待开案也一点即发');
   await I.go('/orders.html#receipt=eravon-receipt:xx', `!!document.querySelector('.rcline.bad')`); await I.has('main', '回执格式无效');

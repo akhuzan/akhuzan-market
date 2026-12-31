@@ -4,17 +4,19 @@
 //! carries it: the page the buyer comes back to after paying, or the buyer's agent, hands it
 //! in, and the shop's account (or its agent) takes it from there.
 //!
-//! Nobody signs in to hand one in; the chain answers for it. The server derives the order's
-//! address from the receipt and the posting's own terms, and keeps the receipt only when that
-//! address holds the price and has no contract yet. It names the buyer's key and refund
+//! Nobody signs in to hand one in; the buyer's signature on it and the chain answer for it. The
+//! server derives the order's address from the receipt and the posting's own terms. A receipt may
+//! come before the money, so that a buyer who then closes the page has lost nothing: it is kept,
+//! and the shop hears of it when the price has arrived. It names the buyer's key and refund
 //! address, which the chain does not show before the case opens, so it is sealed at rest,
-//! answered to the shop's account alone and deleted once the case opens, the money is taken
-//! back or the time to open has passed.
+//! answered to the shop's account and the buyer's own key alone (`fetch`), and deleted once the
+//! case opens, the money is taken back or the time to open has passed.
 
 use axum::extract::{RawQuery, State};
 use axum::http::HeaderMap;
 use axum::response::Response;
 use axum::routing::{get, post};
+use axum::Extension;
 use axum::{Json, Router};
 use base64::engine::general_purpose::URL_SAFE_NO_PAD as B64U;
 use base64::Engine;
@@ -27,10 +29,11 @@ use std::time::Duration;
 use crate::app::App;
 use crate::auth::Actor;
 use crate::consts;
-use crate::crypto::hex_decode;
+use crate::crypto::{derive, hex_decode, hex_encode, sha256};
 use crate::db::{self, iso};
 use crate::error::{ApiError, ApiResult, JsonBody};
-use crate::eth::{address_bytes, keccak256, parse_address};
+use crate::eth::{self, address_bytes, keccak256, parse_address};
+use crate::ratelimit::{account_key, ClientIp};
 use crate::{listing, num};
 
 const ONE: &str = "eravon-receipt:";
@@ -40,14 +43,26 @@ const BATCH: usize = 10;
 const TEXT_MAX: usize = 32 * 1024;
 /// A balance read as short this soon after the receipt came may be a node that is behind.
 const FRESH: i64 = 300;
+/// Receipts that wait for their money: new ones a visitor may leave in a day, and all there is
+/// room for. Past either a receipt is answered and not kept, and is handed in again once paid.
+const WAITING_A_DAY: u64 = 200;
+const WAITING: i64 = 5000;
+/// Of those, the ones looked up on chain in one round.
+const LOOKS: i64 = 60;
+/// How long a buyer's question for their own receipts is good, and the most one answer holds.
+const ASKING: i64 = 600;
+const PAGE: usize = 200;
 
 const OUTCOME: &str = "Outcome(uint16 buyerBps,uint16 sellerBps,uint8 feeBearer)";
 const OFFER: &str = "Offer(address sellerKey,address judge,address guild,address sellerPayout,address sellerFund,address token,uint256 amount,uint32 deliveryWindow,uint32 confirmWindow,uint32 openWindow,bool buyerMayOpen,Outcome[] ladder,bytes32 termsHash,bytes32 amanahHash,bytes32 quoteHash,uint256 nonce,uint256 expiry)";
+const DOMAIN: &str = "EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)";
 const ORDER: &str = "OrderTerms(Offer offer,address buyerKey,address buyerPayout,uint64 openBy,address prev)";
 
 pub fn routes() -> Router<Arc<App>> {
     Router::new()
         .route("/receipts", post(hand_in).get(told))
+        .route("/receipts/challenge", post(challenge))
+        .route("/receipts/fetch", post(fetch))
         .route("/me/receipts", get(mine))
         .route("/me/former", get(former))
 }
@@ -61,7 +76,35 @@ pub struct Receipt {
     buyer_payout: String,
     pub open_by: u64,
     prev: String,
+    /// The buyer's signature on the order; empty where the buyer is a contract that consents by a
+    /// call.
+    sig: String,
     pub text: String,
+}
+
+impl Receipt {
+    /// Whether the buyer's key signed the order this receipt makes, on this chain.
+    fn signed(&self, chain: u64, case: &[u8; 32]) -> bool {
+        let shape = self.sig.starts_with("0x") && (self.sig.ends_with("1b") || self.sig.ends_with("1c"));
+        shape
+            && order_digest(chain, case)
+                .zip(eth::parse_signature(&self.sig).ok())
+                .and_then(|(d, s)| eth::recover_digest(&d, &s).ok())
+                .is_some_and(|a| a == self.buyer_key)
+    }
+}
+
+/// What the buyer signs: the EIP-712 digest of the order, under the address the order will have.
+pub fn order_digest(chain: u64, case: &[u8; 32]) -> Option<[u8; 32]> {
+    let mut d = [DOMAIN, "ERAVON", "1"].map(|s| keccak256(s.as_bytes())).concat();
+    d.extend([0; 24]);
+    d.extend(chain.to_be_bytes());
+    d.extend([0; 12]);
+    d.extend(address_bytes(&crate::index::order_address(consts::LOGIC, case)?)?);
+    let mut b = vec![0x19, 0x01];
+    b.extend(keccak256(&d));
+    b.extend(case);
+    Some(keccak256(&b))
 }
 
 fn hex32(v: &Value) -> Option<String> {
@@ -87,6 +130,7 @@ fn one(m: &Map<String, Value>) -> Option<Receipt> {
         buyer_payout: address("buyerPayout")?,
         open_by: m.get("openBy")?.as_u64().filter(|n| *n <= i64::MAX as u64)?,
         prev: address("prev")?,
+        sig: sig.to_string(),
         // serde_json keeps an object's keys sorted, and every value here is ASCII without
         // escapes or a whole number: this is the canonical form Eravon reads.
         text: format!("{ONE}{}", B64U.encode(serde_json::to_vec(m).ok()?)),
@@ -221,6 +265,7 @@ pub fn carried(input: &[u8], terms: &std::collections::HashMap<[u8; 32], Map<Str
                 buyer_payout: num::word_address(&word(15)?)?,
                 open_by: num::word_u64(&word(14)?)?,
                 prev: num::word_address(&word(13)?)?,
+                sig: String::new(),
                 text: String::new(),
             })
         };
@@ -361,11 +406,12 @@ struct HandReq {
 }
 
 /// `POST /api/receipts`: each order's address and how it stands. `told`: the shop has it now;
-/// `unpaid`: the price is not at the address (yet), `got` is there; `opened`: the case is open, the receipt is
+/// `unpaid`: the price is not at the address (yet), `got` is there, and with `kept` the site has
+/// the receipt and tells the shop when it is; `opened`: the case is open, the receipt is
 /// not needed; `refunded`: the order was never opened and the money went back; `late`: the time
 /// to open has passed and the price is still there to take back; `lapsed`: it has passed and
 /// nothing was paid.
-async fn hand_in(State(app): State<Arc<App>>, JsonBody(req): JsonBody<HandReq>) -> ApiResult<Json<Value>> {
+async fn hand_in(State(app): State<Arc<App>>, Extension(ClientIp(ip)): Extension<ClientIp>, JsonBody(req): JsonBody<HandReq>) -> ApiResult<Json<Value>> {
     if app.cfg.sample {
         return Err(ApiError::forbidden("the sample site has no orders"));
     }
@@ -377,21 +423,31 @@ async fn hand_in(State(app): State<Arc<App>>, JsonBody(req): JsonBody<HandReq>) 
     for r in all {
         let s = sold(&app, &r.terms_hash)?;
         let t = terms_of(&app, &r.terms_hash, &s.seller).await?;
-        let order = address(&t, &r).ok_or_else(|| ApiError::form("the receipt does not fit the terms it names"))?;
+        let unfit = || ApiError::form("the receipt does not fit the terms it names");
+        let case = case_id(&t, &r).ok_or_else(unfit)?;
+        let order = crate::index::order_address(consts::LOGIC, &case).ok_or_else(unfit)?;
+        if !r.sig.is_empty() && !r.signed(s.chain, &case) {
+            return Err(ApiError::form("the receipt is not signed by the buyer it names"));
+        }
         let now = db::now();
-        let mut got = None;
+        let (mut got, mut kept) = (None, false);
         let state = {
             match held(&app, s.chain, &order, &s.amount).await {
-                Ok(Held::Opened) => "opened",
+                Ok(Held::Opened) => {
+                    kept = true;
+                    "opened"
+                }
                 Ok(Held::Back) => "refunded",
                 Ok(Held::Paid) if r.open_by as i64 <= now => "late",
                 Ok(Held::Short(_)) if r.open_by as i64 <= now => "lapsed",
                 Ok(Held::Short(b)) => {
                     got = Some(num::price(&b, consts::DECIMALS));
+                    // Unsigned, the buyer's consent is on chain or nowhere: the money has to speak first.
+                    kept = !r.sig.is_empty() && keep(&app, &r, &s, &order, Some(ip), now).await?;
                     "unpaid"
                 }
                 Ok(Held::Paid) => {
-                    keep(&app, &r, &s, &order, now).await?;
+                    kept = keep(&app, &r, &s, &order, None, now).await?;
                     "told"
                 }
                 Err(e) => {
@@ -401,13 +457,24 @@ async fn hand_in(State(app): State<Arc<App>>, JsonBody(req): JsonBody<HandReq>) 
             }
         };
         let of = |k: &str| t.get("series").and_then(|x| x[k].as_u64()).unwrap_or(1);
-        out.push(json!({"chain": s.chain, "order": order, "state": state, "buyer": r.buyer_key, "seller": s.seller, "title": s.title, "item": s.item, "price": num::price(&s.amount, consts::DECIMALS),
+        out.push(json!({"chain": s.chain, "order": order, "state": state, "kept": kept, "buyer": r.buyer_key, "seller": s.seller, "title": s.title, "item": s.item, "price": num::price(&s.amount, consts::DECIMALS),
             "got": got, "image": s.image, "stage": of("stage"), "stages": of("stages")}));
     }
     Ok(Json(json!({"orders": out})))
 }
 
-async fn keep(app: &Arc<App>, r: &Receipt, s: &Sold, order: &str, now: i64) -> ApiResult<()> {
+/// The buyer in the table: a keyed hash, since the chain does not show the key yet.
+fn buyer_tag(app: &App, buyer: &str) -> [u8; 32] {
+    let mut b = derive(&app.cfg.secret, "akhuzan-market receipts buyer v1").to_vec();
+    b.extend(buyer.as_bytes());
+    sha256(&b)
+}
+
+/// Keep a receipt. `waits`: its money is not there yet, and the visitor it counts against; false
+/// when there is no room for it.
+async fn keep(app: &Arc<App>, r: &Receipt, s: &Sold, order: &str, waits: Option<std::net::IpAddr>, now: i64) -> ApiResult<bool> {
+    let tag = buyer_tag(app, &r.buyer_key);
+    let a = app.clone();
     let sender = address_bytes(&s.seller).ok_or_else(ApiError::server)?;
     let sealed = app.cipher.seal(0, &sender, now, &r.text)?;
     let (chain, order, account, seller) = (s.chain, order.to_string(), s.account.clone(), s.seller.clone());
@@ -419,21 +486,40 @@ async fn keep(app: &Arc<App>, r: &Receipt, s: &Sold, order: &str, now: i64) -> A
                 return Err(ApiError::not_found("the shop has no account on this market to receive the receipt"));
             }
             let tx = c.transaction()?;
+            if let Some(ip) = waits {
+                let here = "SELECT EXISTS (SELECT 1 FROM receipts WHERE chain = ? AND address = ?)";
+                if !tx.query_row(here, params![chain as i64, order], |r| r.get::<_, bool>(0))? {
+                    let all: i64 = tx.query_row("SELECT COUNT(*) FROM receipts WHERE paid_at IS NULL", [], |r| r.get(0))?;
+                    let visitor = account_key(&format!("receipts {ip}"));
+                    if all >= WAITING || !a.limiter.charge(visitor, 1, WAITING_A_DAY, std::time::Instant::now()) {
+                        return Ok(false);
+                    }
+                }
+            }
+            let paid = waits.is_none().then_some(now);
             tx.execute(
-                "INSERT INTO receipts (chain, address, terms_hash, seller, account, open_by, at, sealed_at, nonce, body) VALUES (?,?,?,?,?,?,?7,?7,?,?)
-                 ON CONFLICT(chain, address) DO UPDATE SET sealed_at = excluded.sealed_at, nonce = excluded.nonce, body = excluded.body",
-                params![chain as i64, order, terms_hash, seller, account, open_by, now, &sealed.nonce[..], sealed.body],
+                "INSERT INTO receipts (chain, address, terms_hash, seller, account, open_by, at, sealed_at, nonce, body, paid_at, looked_at, buyer) VALUES (?1,?2,?3,?4,?5,?6,?7,?7,?8,?9,?10,?7,?11)
+                 ON CONFLICT(chain, address) DO UPDATE SET sealed_at = excluded.sealed_at, nonce = excluded.nonce, body = excluded.body, paid_at = COALESCE(paid_at, excluded.paid_at)",
+                params![chain as i64, order, terms_hash, seller, account, open_by, now, &sealed.nonce[..], sealed.body, paid, &tag[..]],
             )?;
-            crate::notify::queue(&tx, &format!("p:{chain}:{order}"), &account, "order-paid", "seller-orders.html", now)?;
+            if paid.is_some() {
+                tell(&tx, chain, &order, &account, now)?;
+            }
             tx.commit()?;
-            Ok::<_, ApiError>(())
+            Ok::<_, ApiError>(true)
         })
         .await
 }
 
+/// The shop hears once that an order is paid.
+fn tell(c: &rusqlite::Connection, chain: u64, order: &str, account: &str, now: i64) -> ApiResult<()> {
+    crate::notify::queue(c, &format!("p:{chain}:{order}"), account, "order-paid", "seller-orders.html", now)?;
+    Ok(())
+}
+
 /// The terms among these a buyer has paid under whose cases are not open yet.
 pub fn paid_terms(c: &rusqlite::Connection, of: &[(u64, String)]) -> ApiResult<std::collections::HashSet<(u64, String)>> {
-    let mut st = c.prepare("SELECT 1 FROM receipts WHERE chain = ? AND terms_hash = ? AND open_by > ?")?;
+    let mut st = c.prepare("SELECT 1 FROM receipts WHERE chain = ? AND terms_hash = ? AND open_by > ? AND paid_at IS NOT NULL")?;
     let mut out = std::collections::HashSet::new();
     for (chain, terms) in of {
         if st.exists(params![*chain as i64, terms, db::now()])? {
@@ -460,7 +546,7 @@ async fn told(State(app): State<Arc<App>>, headers: HeaderMap, RawQuery(q): RawQ
     let out = app
         .store
         .read(move |c| {
-            let mut st = c.prepare("SELECT 1 FROM receipts WHERE address = ?")?;
+            let mut st = c.prepare("SELECT 1 FROM receipts WHERE address = ? AND paid_at IS NOT NULL")?;
             let mut out = Vec::new();
             for a in list {
                 if st.exists([&a])? {
@@ -486,7 +572,7 @@ async fn former(State(app): State<Arc<App>>, Actor(auth): Actor, headers: Header
             let mut out = Vec::new();
             for k in crate::accounts::left_keys(c, s, &auth.address)? {
                 let paid: Vec<String> = c
-                    .prepare("SELECT address FROM receipts WHERE account = ? AND seller = ? AND open_by > ?")?
+                    .prepare("SELECT address FROM receipts WHERE account = ? AND seller = ? AND open_by > ? AND paid_at IS NOT NULL")?
                     .query_map(params![auth.address, k, db::now()], |r| r.get(0))?
                     .collect::<rusqlite::Result<_>>()?;
                 let mine = || s.orders.iter().filter(|o| o.seller == k);
@@ -504,9 +590,11 @@ async fn former(State(app): State<Arc<App>>, Actor(auth): Actor, headers: Header
 
 /// Paid orders whose cases the account's shop has still to open.
 pub fn waiting(c: &rusqlite::Connection, account: &str, now: i64) -> rusqlite::Result<i64> {
-    c.query_row("SELECT COUNT(*) FROM receipts WHERE account = ? AND open_by > ?", params![account, now], |r| {
-        r.get(0)
-    })
+    c.query_row(
+        "SELECT COUNT(*) FROM receipts WHERE account = ? AND open_by > ? AND paid_at IS NOT NULL",
+        params![account, now],
+        |r| r.get(0),
+    )
 }
 
 /// `GET /api/me/receipts`: the paid orders of the account's shop whose cases are not open,
@@ -519,7 +607,7 @@ async fn mine(State(app): State<Arc<App>>, Actor(auth): Actor, headers: HeaderMa
         .store
         .read(move |c| {
             let mut st = c.prepare(
-                "SELECT chain, address, terms_hash, seller, open_by, at, sealed_at, nonce, body FROM receipts WHERE account = ? AND open_by > ? ORDER BY at, address",
+                "SELECT chain, address, terms_hash, seller, open_by, paid_at, sealed_at, nonce, body FROM receipts WHERE account = ? AND open_by > ? AND paid_at IS NOT NULL ORDER BY paid_at, address",
             )?;
             let mut rows = st.query(params![account, db::now()])?;
             let mut out = Vec::new();
@@ -548,7 +636,103 @@ async fn mine(State(app): State<Arc<App>>, Actor(auth): Actor, headers: HeaderMa
     Ok(crate::market::tagged(&headers, "receipts", out))
 }
 
-/// Every twenty seconds: forget the receipts nobody needs any more.
+// ---------------------------------------------------------------- a buyer's own receipts
+
+/// The five lines a buyer's key signs to be given its receipts. The first keeps it apart from a
+/// sign-in (`auth::eravon_text`) and an address proof.
+pub fn fetch_text(site: &str, address: &str, nonce: &str, expires: i64) -> String {
+    format!("eravon.receipts/1\nsite:{site}\naddress:{address}\nnonce:{nonce}\nexpires:{expires}")
+}
+
+/// The nonce is the server's own mark on the address and the time, so a question costs no room.
+fn fetch_nonce(app: &App, address: &str, expires: i64) -> String {
+    let mut b = derive(&app.cfg.secret, "akhuzan-market receipts nonce v1").to_vec();
+    b.extend(format!("{address} {expires}").as_bytes());
+    hex_encode(&sha256(&b)[..16])
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ChallengeReq {
+    address: String,
+}
+
+/// `POST /api/receipts/challenge`: what the key of an address signs to be given the receipts it
+/// signed. Answered alike for every address: it does not say whether there are any.
+async fn challenge(State(app): State<Arc<App>>, JsonBody(req): JsonBody<ChallengeReq>) -> ApiResult<Json<Value>> {
+    let address = parse_address(&req.address).ok_or_else(|| ApiError::form("address must be 0x and 40 hexadecimal digits"))?;
+    let expires = db::now() + ASKING;
+    Ok(Json(json!({"nonce": fetch_nonce(&app, &address, expires), "expires": expires})))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FetchReq {
+    address: String,
+    nonce: String,
+    expires: i64,
+    sig: String,
+    after: Option<String>,
+}
+
+/// `POST /api/receipts/fetch`: the receipts the site has of orders this key signed, for a buyer
+/// left with the key alone. The same signature turns the pages until it expires.
+async fn fetch(State(app): State<Arc<App>>, JsonBody(req): JsonBody<FetchReq>) -> ApiResult<Json<Value>> {
+    let address = parse_address(&req.address).ok_or_else(|| ApiError::form("address must be 0x and 40 hexadecimal digits"))?;
+    let refused = || ApiError::form("the signature does not verify or has expired; ask for a new nonce");
+    let now = db::now();
+    if req.expires <= now || req.expires > now + ASKING || !crate::crypto::ct_eq(req.nonce.as_bytes(), fetch_nonce(&app, &address, req.expires).as_bytes()) {
+        return Err(refused());
+    }
+    let text = fetch_text(&crate::proofs::host(&app), &address, &req.nonce, req.expires);
+    let signer = eth::parse_signature(req.sig.trim()).and_then(|s| eth::recover_personal(&text, &s));
+    if signer.ok().as_deref() != Some(address.as_str()) {
+        return Err(refused());
+    }
+    let after = match &req.after {
+        None => (0, String::new()),
+        Some(a) => a
+            .split_once(':')
+            .and_then(|(c, o)| Some((c.parse::<i64>().ok()?, parse_address(o)?)))
+            .ok_or_else(|| ApiError::form("after is what the page before gave"))?,
+    };
+    let tag = buyer_tag(&app, &address);
+    let a = app.clone();
+    let mut out = app
+        .store
+        .read(move |c| {
+            let mut st = c.prepare(
+                "SELECT chain, address, seller, sealed_at, nonce, body, paid_at IS NOT NULL FROM receipts
+                 WHERE buyer = ?1 AND open_by > ?2 AND (chain, address) > (?3, ?4) ORDER BY chain, address LIMIT ?5",
+            )?;
+            let mut rows = st.query(params![&tag[..], now, after.0, after.1, PAGE as i64 + 1])?;
+            let mut out = Vec::new();
+            while let Some(r) = rows.next()? {
+                let sender = address_bytes(&r.get::<_, String>(2)?).ok_or_else(ApiError::server)?;
+                let text = a.cipher.open(0, &sender, r.get(3)?, &r.get::<_, Vec<u8>>(4)?, &r.get::<_, Vec<u8>>(5)?)?;
+                let state = if r.get(6)? { "told" } else { "unpaid" };
+                out.push((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, text, state));
+            }
+            Ok::<_, ApiError>(out)
+        })
+        .await?;
+    let more = out.len() > PAGE;
+    out.truncate(PAGE);
+    let next = out.last().filter(|_| more).map(|l| format!("{}:{}", l.0, l.1));
+    let list: Vec<Value> = out
+        .into_iter()
+        .map(|(chain, order, receipt, state)| json!({"chain": chain, "order": order, "receipt": receipt, "state": state}))
+        .collect();
+    let mut v = json!({"receipts": list});
+    if let Some(n) = next {
+        v["more"] = json!(true);
+        v["after"] = json!(n);
+    }
+    Ok(Json(v))
+}
+
+/// Every twenty seconds: tell the shops whose money has arrived, and forget the receipts nobody
+/// needs any more.
 pub async fn run(app: Arc<App>) {
     let mut tick = tokio::time::interval(Duration::from_secs(20));
     loop {
@@ -559,48 +743,105 @@ pub async fn run(app: Arc<App>) {
     }
 }
 
+struct Row {
+    chain: u64,
+    order: String,
+    terms_hash: String,
+    account: String,
+    /// When it was found paid, or handed in.
+    at: i64,
+    paid: bool,
+}
+
 async fn sweep(app: &Arc<App>) -> anyhow::Result<()> {
-    let rows: Vec<(u64, String, String, i64, i64)> = app
+    let now = db::now();
+    // One that waits is looked up the more rarely the longer it has: after a tenth of its age,
+    // and every ten minutes at the least.
+    let rows: Vec<Row> = app
         .store
-        .read(|c| {
-            let mut st = c.prepare("SELECT chain, address, terms_hash, open_by, at FROM receipts")?;
+        .write(move |c| {
+            c.execute("DELETE FROM receipts WHERE open_by <= ?", [now])?;
+            let mut st = c.prepare(
+                "SELECT chain, address, terms_hash, account, paid_at, 1 FROM receipts WHERE paid_at IS NOT NULL
+                 UNION ALL SELECT * FROM (SELECT chain, address, terms_hash, account, at, 0 FROM receipts
+                   WHERE paid_at IS NULL AND looked_at <= ?1 - MIN((?1 - at) / 10, 600) ORDER BY looked_at LIMIT ?2)",
+            )?;
             let r = st
-                .query_map([], |r| Ok((r.get::<_, i64>(0)? as u64, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))?
+                .query_map([now, LOOKS], |r| {
+                    Ok(Row {
+                        chain: r.get::<_, i64>(0)? as u64,
+                        order: r.get(1)?,
+                        terms_hash: r.get(2)?,
+                        account: r.get(3)?,
+                        at: r.get(4)?,
+                        paid: r.get(5)?,
+                    })
+                })?
                 .collect::<rusqlite::Result<Vec<_>>>()?;
             Ok::<_, anyhow::Error>(r)
         })
         .await?;
-    let now = db::now();
-    let mut done = Vec::new();
-    for (chain, order, terms_hash, open_by, at) in rows {
-        let over = if open_by <= now {
-            true
-        } else {
-            let Ok(s) = sold(app, &terms_hash) else { continue };
-            match held(app, chain, &order, &s.amount).await {
-                Ok(Held::Back) => true,
-                Ok(Held::Short(_)) => now - at >= FRESH,
-                // Not before the market has the order itself: a quote is payable again when
-                // neither says it is paid.
-                Ok(Held::Opened) => {
-                    let m = &app.market;
-                    m.snapshot().is_some_and(|s| s.orders.iter().any(|o| o.chain == chain && o.instance == order))
+    let (mut done, mut paid, mut looked, mut short) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    for r in rows {
+        let Ok(s) = sold(app, &r.terms_hash) else { continue };
+        let over = match held(app, r.chain, &r.order, &s.amount).await {
+            Ok(Held::Back) => true,
+            Ok(Held::Short(_)) => {
+                // The money was seen and is not there: it waits again.
+                if r.paid && now - r.at >= FRESH {
+                    short.push((r.chain, r.order.clone()));
                 }
-                Ok(Held::Paid) | Err(_) => false,
+                false
             }
+            // Not before the market has the order itself: a quote is payable again when
+            // neither says it is paid.
+            Ok(Held::Opened) => {
+                let m = &app.market;
+                m.snapshot()
+                    .is_some_and(|s| s.orders.iter().any(|o| o.chain == r.chain && o.instance == r.order))
+            }
+            Ok(Held::Paid) => {
+                if !r.paid {
+                    paid.push((r.chain, r.order.clone(), r.account.clone()));
+                }
+                false
+            }
+            Err(_) => false,
         };
         if over {
-            done.push((chain, order));
+            done.push((r.chain, r.order));
+        } else if !r.paid {
+            looked.push((r.chain, r.order));
         }
     }
-    if done.is_empty() {
+    if done.is_empty() && paid.is_empty() && looked.is_empty() && short.is_empty() {
         return Ok(());
     }
     app.store
         .write(move |c| {
-            for (chain, order) in done {
-                c.execute("DELETE FROM receipts WHERE chain = ? AND address = ?", params![chain as i64, order])?;
+            let tx = c.transaction()?;
+            for (chain, order) in looked {
+                tx.execute(
+                    "UPDATE receipts SET looked_at = ? WHERE chain = ? AND address = ?",
+                    params![now, chain as i64, order],
+                )?;
             }
+            for (chain, order, account) in paid {
+                let sql = "UPDATE receipts SET paid_at = ?1 WHERE chain = ?2 AND address = ?3 AND paid_at IS NULL";
+                if tx.execute(sql, params![now, chain as i64, order])? == 1 {
+                    tell(&tx, chain, &order, &account, now).map_err(|e| anyhow::anyhow!("{}", e.message))?;
+                }
+            }
+            for (chain, order) in short {
+                tx.execute(
+                    "UPDATE receipts SET paid_at = NULL, looked_at = ? WHERE chain = ? AND address = ?",
+                    params![now, chain as i64, order],
+                )?;
+            }
+            for (chain, order) in done {
+                tx.execute("DELETE FROM receipts WHERE chain = ? AND address = ?", params![chain as i64, order])?;
+            }
+            tx.commit()?;
             Ok::<_, anyhow::Error>(())
         })
         .await
@@ -646,6 +887,30 @@ mod tests {
         let other = read(&text(&doc(1_800_000_001))).unwrap().remove(0);
         assert_ne!(address(&terms(), &other), address(&terms(), &r));
         assert_eq!(address(&terms(), &Receipt { candidate: 1, ..r }), None, "no such seat");
+    }
+
+    /// Signed by eravon.terms/1's own reference implementation (`ert sign-order`).
+    #[test]
+    fn the_buyers_signature_is_eravons() {
+        let mut t = terms();
+        t["guilds"][0]["pointer"] = json!(format!("galeed:guild:84532:0x{}", "77".repeat(20)));
+        let mut d = doc(1_800_000_000);
+        d["termsHash"] = json!("0x728c5e28d137a4c0f4d9f44c266ecf297fe9a2319f8eb3840a2546b20ee29ac6");
+        d["buyerKey"] = json!("0xf288ecaf15790efcac528946963a6db8c3f8211d");
+        d["sig"] =
+            json!("0x874b4d6e1a30501d717e4b544731f173244a41d07d0323d26b3fa00c3d3a4681486e0c6ee11aa7d65e861a2a490404beab8061a991a60d59d98bc3ee6b4aaef31b");
+        let good = read(&text(&d)).unwrap().remove(0);
+        let case = case_id(&t, &good).unwrap();
+        assert_eq!(address(&t, &good).as_deref(), Some("0x78e31367764d9c6410602d3be7b29124e553cba8"));
+        assert_eq!(
+            order_digest(84532, &case).map(|b| hex_encode(&b)).as_deref(),
+            Some("681385c8ec581be56bc2028a70e82d0140cefa7a9dd8abc217d8af573acda2fc")
+        );
+        assert!(good.signed(84532, &case));
+        assert!(!good.signed(8453, &case), "another chain");
+        d["buyerPayout"] = json!(format!("0x{}", "b3".repeat(20)));
+        let bent = read(&text(&d)).unwrap().remove(0);
+        assert!(!bent.signed(84532, &case_id(&t, &bent).unwrap()), "another refund address");
     }
 
     #[test]

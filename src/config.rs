@@ -41,6 +41,8 @@ struct Raw {
     #[serde(default)]
     eravon_update: bool,
     #[serde(default)]
+    eravon_web: String,
+    #[serde(default)]
     preview_url: String,
     #[serde(default)]
     app_certs: Vec<String>,
@@ -605,6 +607,9 @@ pub struct Config {
     /// Write product packages in the form `eravon.goods.bundle/2`, whose drafts are numbered so
     /// that importing one again updates the item: on once the Eravon most sellers have reads it.
     pub eravon_update: bool,
+    /// Where Eravon runs as a page for this site's buyers, `https://eravon.<site>`: the one other
+    /// origin that may hand in and fetch receipts (spec §5.8). Empty: none.
+    pub eravon_web: String,
     /// Where the sample edition of the site runs; the preview notice links to it. Empty: no link.
     pub preview_url: String,
     /// SHA-256 fingerprints of the certificates the Android app is signed with (`AA:BB:…`).
@@ -658,6 +663,7 @@ impl std::fmt::Debug for Config {
             .field("eravon_login", &self.eravon_login)
             .field("eravon_open", &self.eravon_open)
             .field("eravon_update", &self.eravon_update)
+            .field("eravon_web", &self.eravon_web)
             .field("preview_url", &self.preview_url)
             .field("app_certs", &self.app_certs)
             .field("guild", &self.guild)
@@ -852,6 +858,10 @@ impl Config {
             eravon_open: raw.eravon_open,
             eravon_update: raw.eravon_update,
             preview_url,
+            eravon_web: match resolve(&raw.eravon_web)?.trim() {
+                "" => String::new(),
+                v => parse_origin(v).context("eravon_web")?,
+            },
             app_certs: raw.app_certs,
             guild,
             chains,

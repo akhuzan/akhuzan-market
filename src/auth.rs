@@ -97,7 +97,7 @@ async fn login(State(app): State<Arc<App>>, JsonBody(req): JsonBody<LoginReq>) -
 }
 
 /// Sign in to the account of the address (`proofs::account_of`).
-async fn enter(app: &Arc<App>, address: String, invite: Option<String>) -> ApiResult<Json<Value>> {
+pub async fn enter(app: &Arc<App>, address: String, invite: Option<String>) -> ApiResult<Json<Value>> {
     let account = app
         .store
         .read(move |c| {

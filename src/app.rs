@@ -70,6 +70,8 @@ pub struct App {
     pub help: crate::help::Help,
     /// Goods texts of private quotes (spec §5.5.1).
     pub originals: crate::originals::Originals,
+    /// Sign-ins that wait for a wallet app (spec §5.1).
+    pub errands: crate::wallet::Errands,
     csp: HeaderValue,
 }
 
@@ -109,6 +111,7 @@ impl App {
             signer: crate::transcript::Signer::new(&cfg.secret)?,
             records: crate::crypto::RecordCipher::new(&cfg.secret),
             rank: Default::default(),
+            errands: Default::default(),
             csp: HeaderValue::from_str(&csp).context("connect_src makes an invalid header")?,
             cfg,
             store,
@@ -171,6 +174,7 @@ pub fn router(app: Arc<App>) -> Router {
         .merge(reports::routes())
         .merge(feedback::routes())
         .merge(crate::proofs::routes())
+        .merge(crate::wallet::routes())
         .merge(crate::keys::routes())
         .merge(crate::templates::routes())
         .merge(crate::notify::routes())
@@ -202,6 +206,7 @@ pub fn router(app: Arc<App>) -> Router {
     let site = Router::new()
         .nest("/api", api)
         .route("/.well-known/assetlinks.json", crate::phone::links_route())
+        .route("/w/{id}", crate::wallet::page())
         .merge(crate::connect::routes())
         .fallback(statics::serve);
     // An AI app's tools speak to the same site, from inside.
@@ -258,9 +263,24 @@ async fn limit(State(app): State<Arc<App>>, ConnectInfo(peer): ConnectInfo<Socke
     }
 }
 
+/// Eravon's own page for this site's buyers may hand in and fetch receipts from where it runs
+/// (`Config::eravon_web`), without anybody's session. Refusals carry the headers too, or the page
+/// would see a broken connection in place of the reason.
+fn from_eravon(app: &App, req: &Request) -> bool {
+    let there = matches!(req.uri().path(), "/api/receipts" | "/api/receipts/challenge" | "/api/receipts/fetch");
+    let web = &app.cfg.eravon_web;
+    there && !web.is_empty() && req.headers().get(header::ORIGIN).is_some_and(|o| o.as_bytes() == web.as_bytes())
+}
+
 async fn headers(State(app): State<Arc<App>>, req: Request, next: Next) -> Response {
     let path = req.uri().path().to_string();
-    let mut res = next.run(req).await;
+    let shared = from_eravon(&app, &req);
+    // The browser's question before the request itself.
+    let mut res = if shared && req.method() == axum::http::Method::OPTIONS {
+        axum::http::StatusCode::NO_CONTENT.into_response()
+    } else {
+        next.run(req).await
+    };
     let h = res.headers_mut();
     let csp = if path == SANDBOX_PATH {
         HeaderValue::from_static(SANDBOX_CSP)
@@ -284,6 +304,15 @@ async fn headers(State(app): State<Arc<App>>, req: Request, next: Next) -> Respo
         h.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
         // Pictures and data files may be embedded by other sites; answers of the interface not.
         h.insert("cross-origin-resource-policy", HeaderValue::from_static("same-origin"));
+    }
+    if path.starts_with("/api/receipts") {
+        h.insert(header::VARY, HeaderValue::from_static("Origin"));
+    }
+    if let Some(origin) = HeaderValue::from_str(&app.cfg.eravon_web).ok().filter(|_| shared) {
+        h.insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, origin);
+        h.insert(header::ACCESS_CONTROL_ALLOW_METHODS, HeaderValue::from_static("POST, OPTIONS"));
+        h.insert(header::ACCESS_CONTROL_ALLOW_HEADERS, HeaderValue::from_static("content-type"));
+        h.insert(header::ACCESS_CONTROL_MAX_AGE, HeaderValue::from_static("600"));
     }
     res
 }
@@ -352,6 +381,7 @@ async fn housekeeping(app: Arc<App>) {
     loop {
         tick.tick().await;
         app.limiter.sweep(Instant::now());
+        app.errands.sweep();
         n += 1;
         if n % 60 != 1 {
             continue;

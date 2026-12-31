@@ -254,6 +254,7 @@
         forgot: '忘记了？', forgotT: '忘记用户名或密码', forgotHint: '用 Eravon 或钱包登录后重新设置，不需要原来的用户名和密码。', forgotIos: '该账号若用 Eravon 登录过，请在装有 Eravon 的设备上重新设置。', byWords: '用助记词重设', byWordsHint: '在本站新建的账号',
         pw: { k: '用户名和密码', t: '设置用户名和密码', t2: '重新设置用户名和密码', hint: '用于在其他设备上登录。忘记后，用 Eravon 或钱包登录即可重新设置。', skip: '暂不设置', set: '设置', none: '未设置', saved: '已保存', saved2: '已保存。其他设备上的登录随之退出。', removed: '已移除。其他设备上的登录随之退出。', off2: '再点一次移除' },
         noAcct: '没有账号？', or: '或使用用户名和密码', wallet: '用外部钱包登录', walletHint: 'MetaMask、Rabby 等浏览器钱包', walletWait: '请在钱包中确认', noWallet: '未检测到浏览器钱包',
+        ph: { hint: 'MetaMask、OKX Wallet 等钱包 app', t: '选择钱包', s: '在钱包 app 里签名，再回到本页。', other: '其他钱包', otherS: '复制链接，在钱包自带的浏览器里打开', waitT: '等待签名', wait: '签名后回到本页，自动登录。', waitB: '签名后回到本页，自动绑定。', again: '再次打开钱包', copyAgain: '再次复制链接', old: '已过期。请重新选择钱包。' },
         ev: { k: '用 Eravon 登录', hint: '在 Eravon 中选择身份并确认', seen: '你咨询的店铺可看到登录地址，并查到它在链上的订单。', waitT: '请在 Eravon 中确认登录', wait: '选择身份并点「登录」。完成后本页自动登录。', open: '打开 Eravon', none: '没有打开？请先安装或更新 Eravon。', get: '下载 Eravon',
           t: '登录', busy: '正在登录', done: '已登录', doneSub: '可关闭本页，回到原来的页面。', bad: '登录未完成', stale: '登录链接已失效。请重新登录。', sig: '签名无效。请重新登录。', other: '请在开始登录的浏览器中打开', otherSub: '可复制本页地址，粘贴到开始登录的浏览器。请勿发给他人。如果不是你本人在登录，请关闭此页。',
           rowK: '绑定的地址', rowHint: '可用这些地址登录本账号。', removed: '已移除。其他设备上的登录随之退出。', byAddr: 'Eravon 或外部钱包' },
@@ -510,6 +511,7 @@
         forgot: 'Forgotten?', forgotT: 'Forgot your user name or password', forgotHint: 'Sign in with Eravon or your wallet and set both again; the old ones are not needed.', forgotIos: 'If this account signs in with Eravon, please set them again on a device that has Eravon.', byWords: 'Use your recovery words', byWordsHint: 'For accounts created on this site',
         pw: { k: 'User name and password', t: 'Set a user name and password', t2: 'Set a new user name and password', hint: 'For signing in on your other devices. If you forget them, sign in with Eravon or your wallet and set them again.', skip: 'Not now', set: 'Set', none: 'Not set', saved: 'Saved', saved2: 'Saved. Other devices are signed out.', removed: 'Removed. Other devices are signed out.', off2: 'Press again to remove' },
         noAcct: 'No account yet?', or: 'or use a user name and password', wallet: 'Sign in with an external wallet', walletHint: 'MetaMask, Rabby and other browser wallets', walletWait: 'Please confirm in your wallet', noWallet: 'No browser wallet found',
+        ph: { hint: 'MetaMask, OKX Wallet and other wallet apps', t: 'Choose a wallet', s: 'Sign in the wallet app, then come back to this page.', other: 'Another wallet', otherS: 'Copy the link and open it in the wallet’s own browser', waitT: 'Waiting for your signature', wait: 'Sign, then come back here. You will be signed in automatically.', waitB: 'Sign, then come back here. The address will be linked automatically.', again: 'Open the wallet again', copyAgain: 'Copy the link again', old: 'This has expired. Please choose the wallet again.' },
         ev: { k: 'Sign in with Eravon', hint: 'Choose an identity in Eravon and confirm', seen: 'Shops you write to can see the address you sign in with and look up its orders on chain.', waitT: 'Confirm the sign-in in Eravon', wait: 'Choose an identity and press “Sign in”. This page then signs you in.', open: 'Open Eravon', none: 'Nothing opened? Please install or update Eravon first.', get: 'Download Eravon',
           t: 'Sign in', busy: 'Signing in', done: 'Signed in', doneSub: 'You can close this page and go back to the one you came from.', bad: 'Not signed in', stale: 'The sign-in link has expired. Please sign in again.', sig: 'Invalid signature. Please sign in again.', other: 'Open this in the browser where you started', otherSub: 'Copy this page’s address and paste it into the browser where you started signing in. Do not send it to anyone else. If you are not signing in yourself, close this page.',
           rowK: 'Linked addresses', rowHint: 'These addresses can sign in to this account.', removed: 'Removed. Other devices are signed out.', byAddr: 'Eravon or an external wallet' },
@@ -1654,6 +1656,54 @@
     const [t, box, leave] = passForm(acct, again, a => { sh.left(); sh.close(); then(a); }), sh = sheetOf(t, box);
     sh.swap(t, box, leave);
   }
+  /* ---------- 手机浏览器里没有注入的钱包：到钱包 app 自带的浏览器里打开 /w/<编号> 签名，签完由这一页凭自己手里的秘密领结果。
+     链接的写法照各家的开发文档；https 的另开一个标签，没装的落在那家的下载页，这一页还在 ---------- */
+  const enc = encodeURIComponent, PHONE = [
+    ['MetaMask', u => 'https://link.metamask.io/dapp/' + u.replace(/^https?:\/\//, '')],
+    ['OKX Wallet', u => 'https://web3.okx.com/download?deeplink=' + enc('okx://wallet/dapp/url?dappUrl=' + enc(u))],
+    ['Trust Wallet', u => 'trust://open_url?coin_id=60&url=' + enc(u)],
+    ['Bitget Wallet', u => 'https://bkcode.vip?action=dapp&url=' + enc(u)],
+    ['Base', u => 'https://go.cb-w.com/dapp?cb_url=' + enc(u)],
+    ['TokenPocket', u => 'tpdapp://open?params=' + enc(JSON.stringify({ url: u, chain: 'ETH', source: 'Akhuzan Market' }))],
+    ['imToken', u => 'imtokenv2://navigate/DappView?url=' + enc(u)],
+  ];
+  const byPhone = () => isMobile && !window.ethereum && !window.AMHOOK;
+  /* 领一次结果：还没签的交回 null。领到的登录随即记下 */
+  let taking = null;
+  const phoneTake = () => taking = taking || (async () => {
+    const w = store.get('phone', null); if (!w) return null;
+    if (w.x < Date.now()) { store.del('phone'); throw new ApiError('E_NOT_FOUND', 404); }
+    try {
+      const r = await api('POST', `/auth/wallet/${w.id}/take`, Object.assign({ secret: w.s }, w.bind ? {} : invited()));
+      if (r.state) return null;
+      store.del('phone'); if (r.token) took(r); else await me(true);
+      return r;
+    } catch (e) { if (e.code !== 'E_NET' && e.code !== 'E_RATE') store.del('phone'); throw e; }
+  })().finally(() => { taking = null; });
+  /* 选钱包、等签名两步，画在登录或绑定的面板里。alive：面板还开着没有 */
+  async function phoneWallet({ put, back, fail, done, alive, bind }) {
+    const P = S.lg.ph, r = await api('POST', bind ? '/proofs/phone' : '/auth/wallet', { lang: LANG }); let on = true;
+    store.set('phone', { id: r.id, s: r.secret, x: Date.parse(r.expiresAt), bind: !!bind });
+    const out = () => { on = false; document.removeEventListener('visibilitychange', look); store.del('phone'); back(); };
+    const look = async () => {
+      if (!on || document.hidden) return;
+      let v; try { v = await phoneTake(); } catch (e) { if (e.code === 'E_NET' || e.code === 'E_RATE') return; if (!on) return; out(); return fail(e.code === 'E_NOT_FOUND' ? { userMsg: P.old } : e); }
+      if (v && on) { on = false; document.removeEventListener('visibilitychange', look); done(v); }
+    };
+    const tick = () => { if (!on) return; if (!alive()) { on = false; document.removeEventListener('visibilitychange', look); return store.del('phone'); } look(); setTimeout(tick, 2500); };
+    const backKey = () => el('button', { type: 'button', class: 'btn', onclick: out }, S.lg.back);
+    const link = (href, cls, kids) => el('a', Object.assign({ class: cls, href }, /^https:/.test(href) ? { target: '_blank', rel: 'noopener' } : {}), kids);
+    const wait = key => put(el('div', { class: 'form', id: 'ph-wait' }, el('b', {}, P.waitT), el('p', { class: 'hint', role: 'status' }, bind ? P.waitB : P.wait), el('div', { class: 'acts' }, backKey(), key)));
+    const copy = () => { copyText(r.url); };
+    put(el('div', { class: 'form' }, el('b', {}, P.t), el('p', { class: 'hint' }, P.s)),
+      el('div', { class: 'wapps' }, PHONE.map(([name, f]) => { const a = link(f(r.url), 'opt', [el('span', {}, el('b', {}, name)), icon('right', 16)]); a.addEventListener('click', () => setTimeout(() => wait(link(a.href, 'btn primary', P.again)), 0)); return a; }),
+        el('button', { type: 'button', class: 'opt', id: 'ph-copy', onclick: () => { copy(); wait(el('button', { type: 'button', class: 'btn primary', onclick: copy }, P.copyAgain)); } }, el('span', {}, el('b', {}, P.other), el('small', {}, P.otherS)), icon('copy', 16))),
+      el('div', { class: 'acts' }, backKey(), el('span', {})));
+    document.addEventListener('visibilitychange', look); setTimeout(tick, 2500);
+  }
+  /* 等的时候这一页被系统收掉、回来重新载入的：接着领 */
+  if (store.get('phone', null)) { const again = async () => { if (document.hidden || $('#ph-wait') || !store.get('phone', null)) return; try { if (await phoneTake()) location.reload(); } catch (e) { } }; setTimeout(again, 0); document.addEventListener('visibilitychange', again); }
+
   async function openLogin(then) {
     if (!CAT) try { CONF = Object.assign({}, CONF, await api('GET', '/config')); } catch (e) { }
     const G = S.lg, done = async acct => { sh.left(); sh.close(); await syncRecords(true); if (then) then(acct); else location.reload(); };
@@ -1667,7 +1717,10 @@
     /* 钱包接连收到「连接」与「签名」两个请求：连接的窗口还没关完时，有的钱包不弹第二个窗口，所以中间隔半秒。
        等钱包答复期间按钮上写「请在钱包中确认」：窗口没弹出来的，用户知道去钱包里找 */
     /* 安卓应用里没有注入的钱包：由应用去外部钱包里取签名（android/site/mid.js） */
-    const wallet = () => window.AMHOOK ? window.AMHOOK.wallet({ enter, fail, reset: () => reset }) : window.ethereum ? el('button', { type: 'button', class: 'opt', id: 'lg-wallet', onclick: async ev => {
+    const wallet = () => window.AMHOOK ? window.AMHOOK.wallet({ enter, fail, reset: () => reset }) : byPhone() ? el('button', { type: 'button', class: 'opt', id: 'lg-wallet', onclick: async ev => {
+      const b = ev.currentTarget; err.classList.remove('on'); b.disabled = true;
+      try { await phoneWallet({ put, back: () => show(reset ? 'forgot' : 'in'), fail: e => fail(e.userMsg || loginErr(e)), done: v => enter(v.account), alive: () => sh.mask.isConnected }); } catch (e) { fail(loginErr(e)); b.disabled = false; }
+    } }, el('span', {}, el('b', {}, G.wallet), el('small', {}, G.ph.hint)), icon('right', 16)) : window.ethereum ? el('button', { type: 'button', class: 'opt', id: 'lg-wallet', onclick: async ev => {
       const b = ev.currentTarget, tip = $('small', b);
       err.classList.remove('on'); b.disabled = true; tip.textContent = G.walletWait; tip.classList.add('on');
       try {
@@ -1805,7 +1858,10 @@
       if (!ai) go.click();
     }
     const pick = () => put(CONF.eravonLogin && !isIOS ? opt('bind-eravon', 'Eravon', B.evHint, false, byEravon) : null, CONF.eravonLogin ? opt('bind-ai', S.toai.k, S.toai.bind, false, ev => byEravon(ev, true)) : null,
-      window.AMHOOK ? window.AMHOOK.bindWallet({ acct, done, fail, own: a => ownAddrs(acct).includes(a) }) : opt('bind-wallet', B.wallet, window.ethereum ? G.walletHint : G.noWallet, !window.ethereum, byWallet), el('p', { class: 'hint' }, B.note));
+      window.AMHOOK ? window.AMHOOK.bindWallet({ acct, done, fail, own: a => ownAddrs(acct).includes(a) }) : byPhone() ? opt('bind-wallet', B.wallet, G.ph.hint, false, async ev => {
+        const b = ev.currentTarget, before = ownAddrs(acct); err.classList.remove('on'); b.disabled = true;
+        try { await phoneWallet({ put, bind: true, back: pick, fail, done: v => done(v.address, before.includes(v.address)), alive: () => sh.mask.isConnected }); } catch (e) { fail(e); b.disabled = false; }
+      }) : opt('bind-wallet', B.wallet, window.ethereum ? G.walletHint : G.noWallet, !window.ethereum, byWallet), el('p', { class: 'hint' }, B.note));
     pick();
     const sh = sheetOf(B.t, body);
   }

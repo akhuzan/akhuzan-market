@@ -69,6 +69,11 @@ eravon_open = false
 # instead of adding a second one. Turn it on once a version of Eravon that reads it is out.
 eravon_update = false
 
+# Where Eravon runs as a page for this site's buyers, on an address of its own such as
+# https://eravon.market.example: that origin alone may hand in and fetch receipts of orders from
+# the browser. Empty: none.
+eravon_web = ""
+
 # Where the sample edition of the site runs (another instance with sample = true); while
 # trading is false the home page notice links to it. Empty: no link.
 preview_url = ""
