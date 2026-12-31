@@ -31,7 +31,8 @@
   color-scheme:dark;
 }}
 *{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%;scroll-padding-top:calc(var(--hh) + 56px)}
+/* 点按时系统自带的那层灰不要：它褪得慢，返回上一页时还留在那一行上 */
+html{-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;scroll-padding-top:calc(var(--hh) + 56px)}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 var(--font);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 a{color:inherit;text-decoration:none}
 button{font:inherit;color:inherit;cursor:pointer}
@@ -265,6 +266,11 @@ main.wrap{min-height:60vh}
 .row .v>.mono{overflow-wrap:anywhere}
 .addr .mono{white-space:nowrap}
 a.row:hover{background:var(--bg2)}
+/* 手指按着时才变色，松手即收；触屏上点过之后的悬停不算 */
+@media (hover:none){
+  :is(a.row,.crow2,.acctnav a,.pickrow,.hpway,.opt1,.sg-row,.acctmenu a,.acctmenu button):hover:not(.on,.at,:focus-visible){background:none}
+  :is(a.row,button.row,.crow2,.pickrow,.hpway,.opt1,.sg-row,.rvrow):active:active{background:var(--bg2)}
+}
 .row.col{flex-direction:column;align-items:stretch;gap:8px}
 /* 一格一键：键收在框内右端 */
 .row .edit,.rowin{position:relative;display:flex}
@@ -2584,6 +2590,7 @@ a.wrow:hover{border-color:var(--line2);box-shadow:var(--shadow-s)}
 .cem.on{background:var(--accent);box-shadow:inset 0 0 0 1.5px var(--accent-line)}
 .cem i{position:absolute;inset-inline-end:6px;top:4px;font:600 10px/1 var(--font);color:var(--on-accent)}
 .cem.more svg{width:18px;height:18px;color:var(--ink3)}
+.crest:not([hidden]){display:grid;gap:10px}.crest>.hint{margin:0}.cempty{margin:0;padding:44px 0;text-align:center;font-size:13.5px;color:var(--ink3)}
 .cstyles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 12px}
 .cstyle{border:0;padding:0;background:none;display:grid;gap:6px;justify-items:center;font-size:12.5px;color:var(--ink2)}
 .cstyle canvas{width:100%;height:auto;aspect-ratio:3/4;border-radius:14px;box-shadow:0 0 0 1px var(--line);transition:transform .15s}

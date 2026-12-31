@@ -22,6 +22,12 @@ try {
   const phone = async (t, h = 812) => t.cdp('Emulation.setDeviceMetricsOverride', { width: 375, height: h, deviceScaleFactor: 1, mobile: true }), wide = t => t.cdp('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
   await B.signUp({ buyerNickname: '海边的人' }); const seller = await A.signUp({ nickname: '南山杂货' }); await C.signUp({ nickname: '北岸陶舍', terms: false });
 
+  step('字卡：没写字时不出图案与样式，写了才出，删掉又收起；点按时没有系统的灰');
+  await B.cdp('Emulation.setDeviceMetricsOverride', { width: 375, height: 812, deviceScaleFactor: 1, mobile: true }); await B.go('/want-new.html', `!!document.querySelector('#w-card')`); await B.click('#w-card'); await B.has('#c-empty', '输入后显示样式');
+  const shown = () => B.ev(`[...document.querySelectorAll('.cstyle, .cem')].filter(x => x.offsetParent).length`); ok(await shown() === 0 && await B.ev(`document.querySelector('#c-big').value === ''`), '空着时没有样式也没有图案'); await B.shot('c0-empty', 375, 812);
+  await B.set({ '#c-big': '紫砂壶' }); await B.until('样式出来了', `[...document.querySelectorAll('.cstyle')].filter(x => x.offsetParent).length === 12 && !document.querySelector('#c-empty').offsetParent`); await B.shot('c0-typed', 375, 812); await B.set({ '#c-big': '' }); ok(await shown() === 0, '删空了又收起'); await B.click('.sheet .x');
+  ok(await B.ev(`['a', 'button'].every(t => /rgba\\(0, 0, 0, 0\\)|transparent/.test(getComputedStyle(document.querySelector(t)).webkitTapHighlightColor))`), '链接与按键都没有系统的点按灰'); await wide(B);
+
   step('买家发布：没填的逐条说，贴分享文字取出链接，做一张字卡');
   await B.go('/want-new.html?q=' + encodeURIComponent('武夷岩茶 老枞水仙'), `!!document.querySelector('#w-go')`);
   ok(await B.ev(`document.querySelector('#w-title').value === '武夷岩茶 老枞水仙'`), '搜的词已填好'); await B.click('#w-go'); await B.has('#wantnew', '请选择国家或地区。'); await B.has('#wantnew', '请填写预算');

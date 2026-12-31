@@ -1852,6 +1852,7 @@
     const lg = $('.langsw'); if (lg) { lg.addEventListener('click', e => { const a = e.target.closest('a'); if (a) { a.href = a.getAttribute('href').split(/[?#]/)[0] + location.search + location.hash; } }); document.addEventListener('click', e => { if (lg.open && !lg.contains(e.target)) lg.open = false; }); lg.addEventListener('keydown', e => { if (e.key === 'Escape') { lg.open = false; $('summary', lg).focus(); } }); }
     const tt = el('button', { class: 'totop', type: 'button', 'aria-label': S.top, title: S.top, html: ICON.upc, onclick: () => scrollTo({ top: 0, behavior: 'smooth' }) });
     document.body.append(tt); yieldTo(tt);
+    document.addEventListener('touchstart', () => { }, { passive: true }); /* 有了它，苹果手机的 Safari 才认「按着」的样式 */
     addEventListener('scroll', () => tt.classList.toggle('on', scrollY > 1400), { passive: true });
     me().then(() => { paintAccount(); paintUnread(); });
     setInterval(() => { if (!document.hidden) paintUnread(); }, 60000);

@@ -4,10 +4,10 @@
   'use strict';
   const A = window.AM, { $, $$, el, icon, ICON, S, EN, LANG, sheetOf } = A;
   const T = A.words({ en: {
-    t: 'Make a card', big: 'Large text', bigPh: 'Wuyi rock tea', small: 'Small text', smallPh: 'Laocong Shuixian, 250 g\nThis year’s harvest', emoji: 'Pictures', more: 'More pictures', find: 'Search, or type an emoji', none: 'No picture matches', styles: 'Choose a style', recolor: 'New colours', back: 'Other styles', use: 'Use this card', colour: 'Colours', tile: 'Background', tileOn: 'Pictures', tileOff: 'Plain', size: 'Text', sizes: ['Large', 'Medium', 'Small'], align: 'Align', mid: 'Centre', side: 'Side', hint: 'Choose up to 6. Hold one to put it first.', wanted: 'WANTED', paper: 'Akhuzan Market', eBig: 'Write the large text first.',
+    t: 'Make a card', big: 'Large text', bigPh: 'Large text', small: 'Small text', smallPh: 'Small text, optional', start: 'Styles appear as you type.', emoji: 'Pictures', more: 'More pictures', find: 'Search, or type an emoji', none: 'No picture matches', styles: 'Choose a style', recolor: 'New colours', back: 'Other styles', use: 'Use this card', colour: 'Colours', tile: 'Background', tileOn: 'Pictures', tileOff: 'Plain', size: 'Text', sizes: ['Large', 'Medium', 'Small'], align: 'Align', mid: 'Centre', side: 'Side', hint: 'Choose up to 6. Hold one to put it first.', wanted: 'WANTED', paper: 'Akhuzan Market', eBig: 'Write the large text first.',
     n: { post: 'Poster', tile: 'Pattern', note: 'Notice', news: 'Newspaper', shop: 'Shop window', tick: 'Ticket', talk: 'Speech', stamp: 'Stamp', neon: 'Light box', box: 'Parcel', tagc: 'Tag', list: 'List' },
   }, zh: {
-    t: '做字卡', big: '大字', bigPh: '武夷岩茶', small: '小字', smallPh: '老枞水仙，半斤\n要今年的新茶', emoji: '图案', more: '更多图案', find: '搜索，或直接输入 emoji', none: '没有相符的图案', styles: '选一个样式', recolor: '换一组颜色', back: '换个样式', use: '放进求购', colour: '配色', tile: '底纹', tileOn: '图案满铺', tileOff: '纯色', size: '字号', sizes: ['大', '中', '小'], align: '对齐', mid: '居中', side: '靠边', hint: '最多选 6 个。长按一个，把它放到最前。', wanted: '求购', paper: '圣山市场', eBig: '请先写大字。',
+    t: '做字卡', big: '大字', bigPh: '大字', small: '小字', smallPh: '小字，选填', start: '输入后显示样式', emoji: '图案', more: '更多图案', find: '搜索，或直接输入 emoji', none: '没有相符的图案', styles: '选一个样式', recolor: '换一组颜色', back: '换个样式', use: '放进求购', colour: '配色', tile: '底纹', tileOn: '图案满铺', tileOff: '纯色', size: '字号', sizes: ['大', '中', '小'], align: '对齐', mid: '居中', side: '靠边', hint: '最多选 6 个。长按一个，把它放到最前。', wanted: '求购', paper: '圣山市场', eBig: '请先写大字。',
     n: { post: '招贴', tile: '满铺', note: '启事', news: '报纸', shop: '橱窗', tick: '票根', talk: '气泡', stamp: '邮票', neon: '灯箱', box: '包裹', tagc: '货签', list: '清单' },
   } }, 'cards');
   const W = 900, H = 1200, U = W / 100, BIG = 20, MAX = 6, RTL = LANG === 'ar';
@@ -136,7 +136,7 @@
   const MID = { note: 1, news: 1, shop: 1, stamp: 1, neon: 1, tile: 1 };
   function draw(cv, name, o) {
     const c = cv.getContext('2d'), k = cv.width / W, [lite, deep] = o.pal || OWN[name]; c.setTransform(k, 0, 0, k, 0, 0); c.clearRect(0, 0, W, H);
-    M[name](c, { t: o.t || T.bigPh, s: (o.s || '').trim(), e: o.e.length ? o.e : [''], z: [1, 0.84, 0.7][o.size || 0], mid: o.mid == null ? !!MID[name] : o.mid, tile: o.tile == null ? (name === 'tile' ? true : false) : o.tile, k }, lite, deep);
+    M[name](c, { t: o.t, s: (o.s || '').trim(), e: o.e.length ? o.e : [''], z: [1, 0.84, 0.7][o.size || 0], mid: o.mid == null ? !!MID[name] : o.mid, tile: o.tile == null ? (name === 'tile' ? true : false) : o.tile, k }, lite, deep);
   }
 
   /* ---------- 图案：从写的字里认 ---------- */
@@ -160,7 +160,7 @@
   function open(from, done) {
     const o = { t: [...(from.title || '')].slice(0, BIG).join(''), s: [...(from.note || '')].slice(0, 60).join(''), e: [], pal: null, size: 0, mid: null, tile: null }; let own = false, seed = 0, at = null, step = 1, timer;
     const big = el('input', { class: 'inp', id: 'c-big', value: o.t, placeholder: T.bigPh, 'aria-label': T.big }), cnt = el('em', {}), small = el('textarea', { class: 'ta sm', id: 'c-small', rows: 2, placeholder: T.smallPh, 'aria-label': T.small, maxlength: 80 }); small.value = o.s;
-    const row = el('div', { class: 'cems', role: 'group', 'aria-label': T.emoji }), grid = el('div', { class: 'cstyles' }), err = el('div', { class: 'err', role: 'alert' });
+    const row = el('div', { class: 'cems', role: 'group', 'aria-label': T.emoji }), grid = el('div', { class: 'cstyles' }), rest = el('div', { class: 'crest' }), empty = el('p', { class: 'cempty', id: 'c-empty' }, T.start), err = el('div', { class: 'err', role: 'alert' });
     const cvs = STYLES.map(n => { const cv = el('canvas', { width: 360, height: 480, 'aria-hidden': 'true' }); return { n, cv, b: el('button', { type: 'button', class: 'cstyle', 'data-style': n, onclick: () => tune(n) }, cv, el('span', {}, T.n[n])) }; });
     const palOf = i => seed ? PALS[(i + seed) % PALS.length] : null;
     const paint = () => { if (step === 1) cvs.forEach((x, i) => draw(x.cv, x.n, { ...o, pal: palOf(i) })); else if (at) draw(at.cv, at.n, at.o); };
@@ -184,7 +184,8 @@
         list.replaceChildren(...(l.length ? [...new Set(l)].map(e => chip(e, show)) : [el('p', { class: 'hint' }, T.none)])); };
       q.addEventListener('input', show); show(); const m = sheetOf(T.more, el('div', { class: 'form' }, q, el('p', { class: 'hint' }, T.hint), list)); const go = () => { emojis(); }; new MutationObserver((_, ob) => { if (!m.mask.isConnected) { ob.disconnect(); go(); } }).observe(document.body, { childList: true }); q.focus();
     }
-    const first = el('div', { class: 'cone' }, el('div', { class: 'f' }, el('div', { class: 'unit' }, big, cnt), err), small, row, el('p', { class: 'hint' }, T.hint), el('div', { class: 'sechead' }, el('h3', {}, T.styles), el('button', { type: 'button', class: 'btn sm', id: 'c-colour', onclick: () => { seed = (seed + 1) % (PALS.length + 1); paint(); } }, T.recolor)), grid);
+    const first = el('div', { class: 'cone' }, el('div', { class: 'f' }, el('div', { class: 'unit' }, big, cnt), err), small, empty, rest);
+    rest.append(row, el('p', { class: 'hint' }, T.hint), el('div', { class: 'sechead' }, el('h3', {}, T.styles), el('button', { type: 'button', class: 'btn sm', id: 'c-colour', onclick: () => { seed = (seed + 1) % (PALS.length + 1); paint(); } }, T.recolor)), grid);
     grid.append(...cvs.map(x => x.b));
     const second = el('div', { class: 'ctwo', hidden: true }), foot = el('div', { class: 'cfoot', hidden: true });
     const sh = sheetOf(T.t, el('div', { class: 'cmaker' }, first, second)); sh.mask.classList.add('wide', 'cards');
@@ -198,7 +199,8 @@
         el('div', { class: 'wsend' }, el('button', { type: 'button', class: 'btn', id: 'c-back', onclick: () => { step = 1; at = null; second.hidden = true; first.hidden = false; paint(); } }, T.back), go)));
       first.hidden = true; second.hidden = false; $('.sbody', sh.mask).scrollTop = 0; paint();
     }
-    const count = () => { cnt.textContent = `${[...big.value].length} / ${BIG}`; };
+    /* 没写大字之前只有两个空格子：图案与样式都等写了才出来 */
+    const count = () => { cnt.textContent = `${[...big.value].length} / ${BIG}`; rest.hidden = !big.value.trim(); empty.hidden = !rest.hidden; };
     big.addEventListener('input', e => { if (!e.isComposing && [...big.value].length > BIG) big.value = [...big.value].slice(0, BIG).join(''); o.t = big.value; err.classList.remove('on'); count(); emojis(); soon(); });
     big.addEventListener('compositionend', () => big.dispatchEvent(new Event('input'))); small.addEventListener('input', () => { o.s = small.value; emojis(); soon(); });
     count(); emojis(); paint(); if (!o.t) big.focus();
