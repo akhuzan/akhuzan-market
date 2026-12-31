@@ -367,14 +367,13 @@ button.ag:hover,a.ag:hover{box-shadow:var(--shadow);transform:translateY(-2px);b
 .agh{display:flex;gap:10px;align-items:center;min-width:0}
 .agh>div{display:flex;flex-direction:column;flex:1 1 0;min-width:0}
 .agh b{font-size:15px;font-weight:600;line-height:1.4;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.agh small{font-size:12.5px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.agh small{font-size:12.5px;line-height:1.5;color:var(--ink3);overflow-wrap:anywhere}
 .av.lg{width:36px;height:36px;font-size:15px}
 .agr{display:flex;justify-content:space-between;gap:12px;font-size:13px;line-height:1.5}
 .agr span{flex:none;color:var(--ink3)}
 .agr b{font-weight:500;text-align:end}
 .agf{margin-top:auto;padding-top:9px;border-top:1px solid var(--line);font-size:12.5px;color:var(--ink3)}
 .agsheet{display:flex;flex-direction:column;gap:14px;padding-bottom:6px}
-.agsheet .agh small{white-space:normal}
 .agshare{display:flex;gap:18px;align-items:center}
 /* 动作键与它的提示词键并成一对：提示词键贴在右边，一眼看得出是这个动作的 */
 .pkjoin{display:inline-flex;flex:none}
