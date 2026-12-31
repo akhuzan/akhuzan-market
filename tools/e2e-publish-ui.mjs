@@ -11,13 +11,12 @@ import { spawn, execFileSync } from 'node:child_process';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { temp } from './temp.mjs';
+import { CHROME, temp } from './temp.mjs';
 
 const REPO = dirname(dirname(fileURLToPath(import.meta.url)));
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const WORK = arg('--work'), SITE = arg('--site', 'http://127.0.0.1:8760'), ANVIL = arg('--anvil', 'http://127.0.0.1:8546');
 const BIN = arg('--bin', join(REPO, 'target/release/akhuzan-market')), SHOTS = arg('--shots');
-const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 if (!WORK) { console.error('用法：node tools/e2e-publish-ui.mjs --work <e2e-fork.py --keep 留下的目录> [--shots <存截图的目录>]'); process.exit(2); }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const step = m => console.log('·', m);

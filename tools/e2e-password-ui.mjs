@@ -10,11 +10,11 @@ import { createHash } from 'node:crypto';
 import { writeFileSync, mkdirSync, rmSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { temp } from './temp.mjs';
+import { CHROME, temp } from './temp.mjs';
 
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const ROOT = fileURLToPath(new URL('..', import.meta.url)), BIN = arg('--bin', join(ROOT, 'target/debug/akhuzan-market')), SHOTS = arg('--shots');
-const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', J = JSON.stringify;
+const J = JSON.stringify;
 const sleep = ms => new Promise(r => setTimeout(r, ms)), step = m => console.log('·', m);
 const ok = (c, m) => { if (!c) { console.error('FAILED:', m); throw new Error(m); } console.log('  ✓', m); };
 const dir = temp('akhuzan-pw-'), port = 20000 + process.pid % 20000 * 2, SITE = `http://localhost:${port}`;
@@ -28,7 +28,7 @@ let log = ''; const srv = spawn(BIN, ['--config', join(dir, 'config.toml'), 'run
 const cp = port + 1, chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${cp}`, `--user-data-dir=${join(dir, 'chrome')}`, '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', 'about:blank'], { stdio: 'ignore' });
 let code = 1, visitor = 0;
 async function tab(ctx, url, ua) {
-  let t; for (let i = 0; i < 60 && !t; i++) { try { t = await (await fetch(`http://127.0.0.1:${cp}/json/version`)).json(); } catch (e) { await sleep(150); } }
+  let t; for (let i = 0; i < 200 && !t; i++) { try { t = await (await fetch(`http://127.0.0.1:${cp}/json/version`)).json(); } catch (e) { await sleep(150); } }
   const ws = new WebSocket(t.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r);
   let id = 0, sid; const waiting = new Map(), errs = [];
   ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id) { waiting.get(d.id)?.(d); waiting.delete(d.id); } else if (d.method === 'Runtime.exceptionThrown') errs.push(d.params.exceptionDetails.exception?.description?.slice(0, 240)); };
@@ -56,12 +56,12 @@ try {
   const eravon = async (from, ready, who = E, at = '#lg-open') => { const link = await from.until('Eravon 链接', `document.querySelector('${at}')?.href`), q = new URLSearchParams(link.split('?')[1]), back = Buffer.from(q.get('back'), 'base64url').toString();
     const said = `eravon.login/1\nsite:localhost\naddress:${who.address}\nnonce:${q.get('n')}\nexpires:${q.get('x')}\nback:${createHash('sha256').update(back).digest('hex')}`, sig = await from.ev(`AMKeys.signPersonal(${J(who.priv)}, ${J(said)})`), t = await tab(from.ctx);
     await t.go(`${back}&eravon_proof=${sig}&eravon_address=${who.address}&eravon_seat=buyer`, ready); return t; };
-  const login = async t => { await t.fresh(); await t.ev(`AM.openLogin()`); await t.until('登录框', `!!document.querySelector('.sheet .form input')`); }, FORM = `!!document.querySelector('#pw-form')`, title = t => t.text('.mask:last-of-type .sheet header b');
+  const login = async t => { await t.fresh(); await t.ev(`AM.openLogin()`); await t.until('登录框', `!!document.querySelector('.sheet .form input')`); }, FORM = `!!document.querySelector('#pw-form')`, title = t => t.text('.mask:last-of-type .sheet header b'), titled = (t, want) => t.until('标题「' + want + '」', `[...document.querySelectorAll('.mask:not(.bye) .sheet header b')].at(-1)?.innerText.trim() === ${J(want)}`);
   const byPass = async (t, u, w) => { await login(t); await t.fill([u, w]); await t.ev(`[...document.querySelectorAll('.sheet .btn.primary')].at(-1).click()`); };
 
   step('第一次用 Eravon 登录：回来的那一页把结果交给原来的一页，由原来的一页接着问');
   await login(p); await p.shot('login'); await p.click('#lg-eravon'); await p.until('等 Eravon 的一屏', `!!document.querySelector('#lg-wait .evq')`); await p.click('#lg-wait .evq'); ok(await p.ev(`(() => { const r = document.querySelector('.evpop').getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + 20); return !!e.closest('.evpop'); })()`), '登录窗口里也能看 Eravon 是什么，说明浮在窗口上面'); await p.shot('login-evq'); await p.ev(`dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))`); ok(await p.ev(`!document.querySelector('.evpop') && !!document.querySelector('#lg-wait')`), '收起说明，登录窗口还在'); await p.click('#lg-open'); await p.until('没装的，出安装说明', `!!document.querySelector('.appsheet')`, 6); await p.shot('login-install'); await p.ev(`[...document.querySelectorAll('.sheet .x')].at(-1).click()`); await p.until('关掉安装说明，登录还在等', `!document.querySelector('.appsheet') && !!document.querySelector('#lg-wait')`); const DONE = `!!document.querySelector('#tabdone')`; let t2 = await eravon(p, DONE); ok((await t2.text('#tabdone')).includes('可以关闭本页') && !await t2.ev(FORM), '回来的一页交出去了，写明可以关（脚本开的测试页自己关不掉）'); ok(!t2.errs.length, '没有报错 ' + t2.errs); await t2.shot('handed'); await t2.close();
-  await p.until('原来的一页问', FORM); ok(await title(p) === '设置用户名和密码', '标题'); await p.shot('ask'); await p.shot('ask', 375, 760); ok((await p.text('#pw-form')).includes('用于在其他设备上登录') && (await p.text('#pw-skip')) === '暂不设置', '说明与「暂不设置」');
+  await p.until('原来的一页问', FORM); await titled(p, '设置用户名和密码'); await p.shot('ask'); await p.shot('ask', 375, 760); ok((await p.text('#pw-form')).includes('用于在其他设备上登录') && (await p.text('#pw-skip')) === '暂不设置', '说明与「暂不设置」');
   await p.fill(['ab', 'password-1', 'password-1']); await p.click('#pw-save'); await p.until('用户名太短', `document.querySelector('#pw-form .err.on')?.innerText.includes('用户名格式无效')`);
   await p.fill(['Eve_1', 'short', 'short']); await p.click('#pw-save'); await p.until('密码太短', `document.querySelector('#pw-form .err.on')?.innerText.includes('密码太短')`);
   await p.fill(['Eve_1', 'password-1', 'password-2']); await p.click('#pw-save'); await p.until('两遍不同', `document.querySelector('#pw-form .err.on')?.innerText.includes('不一致')`);
@@ -97,9 +97,10 @@ try {
   step('用外部钱包登录的也问；用叉离开算没答，下次再问；「暂不设置」以后不问');
   const w = await tab('new'); await w.cdp('Page.addScriptToEvaluateOnNewDocument', { source: `window.ethereum = { request: async ({ method, params }) => { window.wk ??= JSON.parse(localStorage.getItem('fake') || 'null'); if (method === 'eth_requestAccounts') return [wk.address]; return AMKeys.signPersonal(wk.priv, new TextDecoder().decode(AMKeys.unhex(params[0]))); } };` });
   await w.go('/'); await w.ev(`AMKeys.generate().then(k => localStorage.setItem('fake', JSON.stringify({ address: k.address, priv: k.priv })))`); await w.go('/');
-  await login(w); await w.click('#lg-wallet'); await w.until('钱包登录后问', FORM); await w.ev(`document.querySelector('.sheet header .x').click()`); await w.until('用叉离开也已登录', `!document.querySelector('.mask.on') && !!window.AM`); ok((await w.me()).askPassword === true, '没答，下次再问');
-  await w.ev('AM.logout()'); await w.go('/'); await login(w); await w.click('#lg-wallet'); await w.until('又问', FORM); await w.click('#pw-skip'); await w.until('收起', `!document.querySelector('.mask.on') && !!window.AM`); ok((await w.me()).askPassword === false, '记住了');
-  await w.ev('AM.logout()'); await w.go('/'); await login(w); await w.click('#lg-wallet'); for (let i = 0; i < 50 && !(await w.me()); i++) await sleep(100); await w.until('直接登录', `!document.querySelector('.mask.on') && !!window.AM`); ok((await w.me()) && !await w.ev(FORM), '不再问');
+  // 登录完成后页面会重开：先在旧页上留个记号，记号没了、AM 又在，才算重开好了
+  await login(w); await w.click('#lg-wallet'); await w.until('钱包登录后问', FORM); await w.ev(`window.before = 1; document.querySelector('.sheet header .x').click()`); await w.until('用叉离开也已登录', `!window.before && !!window.AM`); ok((await w.me()).askPassword === true, '没答，下次再问');
+  await w.ev('AM.logout()'); await w.go('/'); await login(w); await w.click('#lg-wallet'); await w.until('又问', FORM); await w.ev('window.before = 1'); await w.click('#pw-skip'); await w.until('收起', `!window.before && !!window.AM`); ok((await w.me()).askPassword === false, '记住了');
+  await w.ev('AM.logout()'); await w.go('/'); await login(w); await w.ev('window.before = 1'); await w.click('#lg-wallet'); for (let i = 0; i < 50 && !(await w.me()); i++) await sleep(100); await w.until('直接登录', `!window.before && !!window.AM`); ok((await w.me()) && !await w.ev(FORM), '不再问');
 
   step('绑定新地址：不替他预选旧的；选到绑过的写明没有新增，选新的才算');
   const fresh = await p.ev(`AMKeys.generate()`);

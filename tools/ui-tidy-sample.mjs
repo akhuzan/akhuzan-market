@@ -1,11 +1,11 @@
 // 有商品的样张站上查版面毛边（ui-tidy.mjs 的演示环境里没有商品）：node tools/ui-tidy-sample.mjs <样张站网址> <语言,…> <宽,…> [只查哪一页]
 import { spawn } from 'node:child_process'; import { readFileSync } from 'node:fs'; import { join } from 'node:path';
-import { temp } from './temp.mjs';
+import { CHROME, temp } from './temp.mjs';
 const LS = process.argv[3].split(','), WS = process.argv[4].split(',').map(Number), src = readFileSync(new URL('./ui-tidy.js', import.meta.url), 'utf8');
 const sleep = ms => new Promise(r => setTimeout(r, ms)), port = 9700 + Math.floor(Math.random() * 90), H = process.argv[2];
 const cat = await (await fetch(H + '/data/catalog.json')).json(), its = cat.items, by = n => its.find(i => i.id.endsWith('sample-' + n)); const ag = (await (await fetch(H + '/data/agents.json')).json()).agents[0];
 const P = [['item', '/item.html?id=' + by('i18').id], ['item3', '/item.html?id=' + by('i13').id], ['item12', '/item.html?id=' + by('i12').id], ['itemsrc', '/item.html?id=' + by('i01').id], ['shop', '/shop.html?s=' + by('i18').seller], ['agent', '/agent.html?a=' + (ag.account || ag.address)], ['list', '/list.html'], ['home', '/']];
-const ch = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${temp('sw-')}`, '--no-first-run', '--hide-scrollbars', 'about:blank'], { stdio: 'ignore' });
+const ch = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${temp('sw-')}`, '--no-first-run', '--hide-scrollbars', 'about:blank'], { stdio: 'ignore' });
 for (let i = 0; i < 200; i++) { try { await fetch(`http://127.0.0.1:${port}/json/version`); break; } catch (e) { await sleep(100); } }
 const only = process.argv[5]; const jobs = LS.flatMap(l => WS.flatMap(w => P.filter(p => !only || p[0] === only).map(p => [l, w, ...p]))), seen = new Map();
 await Promise.all([...Array(10)].map(async () => {

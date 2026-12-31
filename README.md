@@ -190,14 +190,16 @@ tools/pull-backup.sh <ssh 主机> /var/lib/akhuzan-market ~/akhuzan-backups
 
 ## 验收
 
+界面测试用不带窗口的 `chrome-headless-shell`（`npx @puppeteer/browsers install chrome-headless-shell`），放进 PATH，或用 `CHROME` 指明位置。
+
 ```sh
 cargo test                       # 服务器的单元与集成测试
 node tools/keys-test.mjs         # 账号钥、助记词与密码的两把钥
 node tools/verify-test.mjs       # 商品页的「链上核对」
-node tools/e2e-mail-ui.mjs       # 绑定邮箱、邮件通知、客服小窗与后台，从界面走到底（要本机的 Chrome，不往外发信，也不问模型）
-node tools/e2e-ask-ui.mjs        # 问 AI 查订单、订单卡片、转到「消息」页接着聊（要本机的 Chrome，模型由脚本顶替）
+node tools/e2e-mail-ui.mjs       # 绑定邮箱、邮件通知、客服小窗与后台，从界面走到底（不往外发信，也不问模型）
+node tools/e2e-ask-ui.mjs        # 问 AI 查订单、订单卡片、转到「消息」页接着聊（模型由脚本顶替）
 python3 tools/e2e-fork.py        # 在本机分叉的 Sepolia 上走完整条链路（要 Foundry 与 node）
-# 上架页的等待与核对面板，从界面走到底（要本机的 Chrome）：
+# 上架页的等待与核对面板，从界面走到底：
 python3 tools/e2e-fork.py --keep --no-revoke && node tools/e2e-publish-ui.mjs --work <上一条打印的 kept 目录>
 node tools/e2e-login-ui.mjs      # 本站账号的登录（对着一台在跑的服务器）
 node tools/e2e-goods-ui.mjs      # 自有商品：规格与运费、商品包、改价、单独报价、物流进度、数字商品（同上）

@@ -8,17 +8,17 @@
 // service worker 收到并显示。订阅要连得上浏览器厂商的推送服务；连不上或带了 --no-fcm 时改走假的推送服务，
 // 由脚本解开密文核对，再把同样的内容经调试口递给 service worker。
 import { spawn, execFileSync } from 'node:child_process';
-import { writeFileSync, mkdirSync, cpSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, cpSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createECDH, createDecipheriv, hkdfSync, randomBytes } from 'node:crypto';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { temp } from './temp.mjs';
+import { runInNewContext } from 'node:vm';
+import { CHROME, temp } from './temp.mjs';
 
 const REPO = dirname(dirname(fileURLToPath(import.meta.url)));
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const BIN = arg('--bin', join(REPO, 'target/release/akhuzan-market')), SHOTS = arg('--shots'), NO_FCM = process.argv.includes('--no-fcm');
-const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const step = m => console.log('·', m);
 const ok = (c, m) => { if (!c) { console.error('FAILED:', m); throw new Error(m); } console.log('  ✓', m); };
@@ -78,9 +78,9 @@ const dport = 9400 + Math.floor(Math.random() * 400);
 const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${dport}`, `--user-data-dir=${prof}`, '--no-first-run', '--no-default-browser-check', '--window-size=1280,1000', 'about:blank'], { stdio: 'ignore' });
 let code = 1;
 try {
-  for (let i = 0; i < 60; i++) { try { if ((await fetch(SITE + '/api/health')).ok) break; } catch (e) { } await sleep(200); }
+  for (let i = 0; i < 200; i++) { try { if ((await fetch(SITE + '/api/health')).ok) break; } catch (e) { } await sleep(200); }
   let list = null;
-  for (let i = 0; i < 50 && !list; i++) { await sleep(200); try { list = await (await fetch(`http://127.0.0.1:${dport}/json/list`)).json(); } catch (e) { } }
+  for (let i = 0; i < 200 && !list; i++) { await sleep(200); try { list = await (await fetch(`http://127.0.0.1:${dport}/json/list`)).json(); } catch (e) { } }
   const ws = new WebSocket(list.find(t => t.type === 'page').webSocketDebuggerUrl);
   await new Promise(r => ws.onopen = r);
   let id = 0; const waiting = new Map();
@@ -88,7 +88,7 @@ try {
   ws.onmessage = m => { const d = JSON.parse(m.data); if (d.method === 'ServiceWorker.workerRegistrationUpdated') regs.push(...d.params.registrations); if (d.id && waiting.has(d.id)) { waiting.get(d.id)(d); waiting.delete(d.id); } };
   const cdp = (method, params = {}) => new Promise(r => { const i = ++id; waiting.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
   const ev = async expr => { const r = await cdp('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true }); if (r.result.exceptionDetails) throw new Error(JSON.stringify(r.result.exceptionDetails).slice(0, 600)); return r.result.result.value; };
-  const go = async path => { await cdp('Page.navigate', { url: SITE + path }); await sleep(1500); };
+  const go = async path => { await cdp('Page.navigate', { url: SITE + path }); await sleep(1500); await until(path, () => ev(`document.readyState === 'complete' && !!window.AM && !!window.AMKeys`).catch(() => false)); };
   const shot = async name => { if (!SHOTS) return; mkdirSync(SHOTS, { recursive: true }); const s = await cdp('Page.captureScreenshot', { format: 'png' }); writeFileSync(join(SHOTS, name + '.png'), Buffer.from(s.result.data, 'base64')); };
   const until = async (what, f, secs = 30) => { const t = Date.now(); for (;;) { const v = await f(); if (v) return v; if (Date.now() - t > secs * 1000) throw new Error('等不到：' + what); await sleep(250); } };
   const text = sel => ev(`(document.querySelector(${JSON.stringify(sel)}) || {}).innerText || ''`);
@@ -108,6 +108,9 @@ try {
 
   step('登录，打开「我的 › 通知」');
   await go('/');
+  /* chrome-headless-shell 给不了通知权限，也显示不出通知：页面上当作已允许，显示那一步直接跑 sw.js 来核 */
+  const NOTES = await ev(`Notification.permission !== 'denied'`);
+  if (!NOTES) { await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `Object.defineProperty(Notification, 'permission', { get: () => 'granted' }); Notification.requestPermission = async () => 'granted';` }); await go('/'); }
   const address = await signIn();
   await go('/me.html#notify');
   await until('通知一栏', async () => (await text('#nt-box')).includes('Telegram'));
@@ -167,12 +170,19 @@ try {
     ok(payload.title === '圣山市场' && payload.body === '通知已开启' && payload.url === '/me.html#notify', '服务器发来的密文用订阅钥解开：' + JSON.stringify(payload));
     ok(/^vapid t=[\w-]+\.[\w-]+\.[\w-]+, k=[\w-]+$/.test(got.headers.authorization) && got.headers['content-encoding'] === 'aes128gcm', '请求带服务器钥签的令牌，编码是 aes128gcm');
     /* 同样的内容经调试口递给 service worker，看它显示出来 */
-    await ev(`navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready).then(() => 1)`);
-    await cdp('ServiceWorker.enable');
-    const reg = await until('service worker 的登记', () => regs.find(x => x.scopeURL.startsWith(SITE) && !x.isDeleted), 10);
-    await cdp('ServiceWorker.deliverPushMessage', { origin: SITE, registrationId: reg.registrationId, data: JSON.stringify(payload) });
-    const shown = await until('service worker 显示通知', () => ev(`navigator.serviceWorker.getRegistration('/sw.js').then(r => r.getNotifications()).then(l => l.map(n => [n.title, n.body, n.data && n.data.url].join('|')).join(';'))`), 15);
-    ok(shown.includes('圣山市场|通知已开启|/me.html#notify'), 'service worker 把这条内容显示成通知：' + shown);
+    if (NOTES) {
+      await ev(`navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready).then(() => 1)`);
+      await cdp('ServiceWorker.enable');
+      const reg = await until('service worker 的登记', () => regs.find(x => x.scopeURL.startsWith(SITE) && !x.isDeleted), 10);
+      await cdp('ServiceWorker.deliverPushMessage', { origin: SITE, registrationId: reg.registrationId, data: JSON.stringify(payload) });
+      const shown = await until('service worker 显示通知', () => ev(`navigator.serviceWorker.getRegistration('/sw.js').then(r => r.getNotifications()).then(l => l.map(n => [n.title, n.body, n.data && n.data.url].join('|')).join(';'))`), 15);
+      ok(shown.includes('圣山市场|通知已开启|/me.html#notify'), 'service worker 把这条内容显示成通知：' + shown);
+    } else {
+      const on = {}, shown = [], self = { addEventListener: (k, f) => { on[k] = f; }, registration: { showNotification: async (title, o) => { shown.push([title, o.body, o.data.url].join('|')); } } };
+      runInNewContext(readFileSync(join(REPO, 'web/sw.js'), 'utf8'), { self });
+      await new Promise((r, no) => on.push({ data: { json: () => payload }, waitUntil: w => w.then(r, no) }));
+      ok(shown.join() === '圣山市场|通知已开启|/me.html#notify', 'sw.js 把这条内容交给浏览器显示：' + shown);
+    }
   }
   await shot('n3-push');
 

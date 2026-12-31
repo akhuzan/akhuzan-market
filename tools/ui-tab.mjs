@@ -2,10 +2,9 @@
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { temp } from './temp.mjs';
+import { CHROME, temp } from './temp.mjs';
 
 const J = JSON.stringify, sleep = ms => new Promise(r => setTimeout(r, ms));
-const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 export const step = m => console.log('·', m);
 export const ok = (c, m) => { if (!c) { console.error('FAILED:', m); throw new Error(m); } console.log('  ✓', m); };
 
@@ -17,7 +16,7 @@ export function browser(SITE, SHOTS) {
   /* 中途被掐掉也把浏览器关掉 */
   process.on('exit', () => chrome.kill()); for (const s of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(s, () => process.exit(1));
   async function tab() {
-    let t; for (let i = 0; i < 60 && !t; i++) { try { t = await (await fetch(`http://127.0.0.1:${cp}/json/version`)).json(); } catch (e) { await sleep(150); } }
+    let t; for (let i = 0; i < 200 && !t; i++) { try { t = await (await fetch(`http://127.0.0.1:${cp}/json/version`)).json(); } catch (e) { await sleep(150); } }
     const ws = new WebSocket(t.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r);
     let id = 0, sid; const waiting = new Map(), errs = [];
     ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id) { waiting.get(d.id)?.(d); waiting.delete(d.id); } else if (d.method === 'Runtime.exceptionThrown') errs.push(d.params.exceptionDetails.exception?.description?.slice(0, 300)); };
@@ -28,9 +27,11 @@ export function browser(SITE, SHOTS) {
     for (const d of ['Page', 'Runtime']) await cdp(d + '.enable'); await cdp('Emulation.setFocusEmulationEnabled', { enabled: true });
     await cdp('Browser.setDownloadBehavior', { behavior: 'deny' });
     await cdp('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
-    const until = async (what, x, secs = 15) => { const at = Date.now(); for (;;) { const v = await ev(x).catch(() => null); if (v) return v; if (Date.now() - at > secs * 1000) { console.error(await ev(`(document.querySelector('.sheet') || document.querySelector('main')).innerText.slice(0, 1500)`).catch(() => ''), errs); throw new Error('等不到：' + what); } await sleep(80); } };
+    const until = async (what, x, secs = 60) => { const at = Date.now(); for (;;) { const v = await ev(x).catch(() => null); if (v) return v; if (Date.now() - at > secs * 1000) { console.error(await ev(`(document.querySelector('.sheet') || document.querySelector('main')).innerText.slice(0, 1500)`).catch(() => ''), errs); throw new Error('等不到：' + what); } await sleep(80); } };
     const text = q => ev(`(document.querySelector(${J(q)}) || {}).innerText || ''`), has = (q, s, secs) => until(`${q} 里的「${s}」`, `((document.querySelector(${J(q)}) || {}).innerText || '').replace(/\\s+/g, ' ').includes(${J(s)})`, secs);
-    const click = q => ev(`(() => { const b = document.querySelector(${J(q)}); if (!b || b.disabled) throw new Error('没有这枚键 ' + ${J(q)}); b.click(); })()`);
+    // 页面还没画好时，等这枚键能点（至多十秒）
+    const ready = async q => { for (let i = 0; i < 125 && !await ev(`(b => !!b && !b.disabled)(document.querySelector(${J(q)}))`).catch(() => false); i++) await sleep(80); };
+    const click = async q => { await ready(q); return ev(`(() => { const b = document.querySelector(${J(q)}); if (!b || b.disabled) throw new Error('没有这枚键 ' + ${J(q)}); b.click(); })()`); };
     const press = (q, t) => ev(`(() => { const b = [...document.querySelectorAll(${J(q)})].find(x => x.textContent.trim() === ${J(t)}); if (!b || b.disabled) throw new Error('没有这枚键 ' + ${J(t)}); b.click(); })()`);
     const set = o => ev(`(() => { for (const [q, v] of Object.entries(${J(o)})) { const e = document.querySelector(q); if (!e) throw new Error('没有 ' + q); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); } })()`);
     const go = async (path, ready) => { await cdp('Page.navigate', { url: 'about:blank' }); await cdp('Page.navigate', { url: SITE + path }); await until(path, `location.origin === ${J(SITE)} && document.readyState === 'complete' && !!window.AM && !!document.body.innerText.trim() && document.fonts.status === 'loaded'${ready ? ` && (${ready})` : ''}`); };
