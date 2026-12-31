@@ -10,7 +10,9 @@
 //! and the shop hears of it when the price has arrived. It names the buyer's key and refund
 //! address, which the chain does not show before the case opens, so it is sealed at rest,
 //! answered to the shop's account and the buyer's own key alone (`fetch`), and deleted once the
-//! case opens, the money is taken back or the time to open has passed.
+//! case opens, the money is taken back or the time to open has passed. Money still at the address
+//! by then is the buyer's to take back, and the receipt is what gives that address: it stays for
+//! the buyer alone until the money is gone, a year at most.
 
 use axum::extract::{RawQuery, State};
 use axum::http::HeaderMap;
@@ -49,6 +51,10 @@ const WAITING_A_DAY: u64 = 200;
 const WAITING: i64 = 5000;
 /// Of those, the ones looked up on chain in one round.
 const LOOKS: i64 = 60;
+/// A receipt whose money is still there after the time to open: kept this much longer at most, and
+/// looked up this often.
+const LEFT: i64 = 365 * 86_400;
+const LEFT_LOOK: i64 = 3600;
 /// How long a buyer's question for their own receipts is good, and the most one answer holds.
 const ASKING: i64 = 600;
 const PAGE: usize = 200;
@@ -409,7 +415,7 @@ struct HandReq {
 /// `unpaid`: the price is not at the address (yet), `got` is there, and with `kept` the site has
 /// the receipt and tells the shop when it is; `opened`: the case is open, the receipt is
 /// not needed; `refunded`: the order was never opened and the money went back; `late`: the time
-/// to open has passed and the price is still there to take back; `lapsed`: it has passed and
+/// to open has passed and money is still there to take back; `lapsed`: it has passed and
 /// nothing was paid.
 async fn hand_in(State(app): State<Arc<App>>, Extension(ClientIp(ip)): Extension<ClientIp>, JsonBody(req): JsonBody<HandReq>) -> ApiResult<Json<Value>> {
     if app.cfg.sample {
@@ -439,7 +445,15 @@ async fn hand_in(State(app): State<Arc<App>>, Extension(ClientIp(ip)): Extension
                 }
                 Ok(Held::Back) => "refunded",
                 Ok(Held::Paid) if r.open_by as i64 <= now => "late",
-                Ok(Held::Short(_)) if r.open_by as i64 <= now => "lapsed",
+                Ok(Held::Short(b)) if r.open_by as i64 <= now => {
+                    // Part of the price is the buyer's to take back like the whole.
+                    if b == "0" {
+                        "lapsed"
+                    } else {
+                        got = Some(num::price(&b, consts::DECIMALS));
+                        "late"
+                    }
+                }
                 Ok(Held::Short(b)) => {
                     got = Some(num::price(&b, consts::DECIMALS));
                     // Unsigned, the buyer's consent is on chain or nowhere: the money has to speak first.
@@ -489,7 +503,7 @@ async fn keep(app: &Arc<App>, r: &Receipt, s: &Sold, order: &str, waits: Option<
             if let Some(ip) = waits {
                 let here = "SELECT EXISTS (SELECT 1 FROM receipts WHERE chain = ? AND address = ?)";
                 if !tx.query_row(here, params![chain as i64, order], |r| r.get::<_, bool>(0))? {
-                    let all: i64 = tx.query_row("SELECT COUNT(*) FROM receipts WHERE paid_at IS NULL", [], |r| r.get(0))?;
+                    let all: i64 = tx.query_row("SELECT COUNT(*) FROM receipts WHERE paid_at IS NULL AND open_by > ?", [now], |r| r.get(0))?;
                     let visitor = account_key(&format!("receipts {ip}"));
                     if all >= WAITING || !a.limiter.charge(visitor, 1, WAITING_A_DAY, std::time::Instant::now()) {
                         return Ok(false);
@@ -546,10 +560,10 @@ async fn told(State(app): State<Arc<App>>, headers: HeaderMap, RawQuery(q): RawQ
     let out = app
         .store
         .read(move |c| {
-            let mut st = c.prepare("SELECT 1 FROM receipts WHERE address = ? AND paid_at IS NOT NULL")?;
+            let mut st = c.prepare("SELECT 1 FROM receipts WHERE address = ? AND open_by > ? AND paid_at IS NOT NULL")?;
             let mut out = Vec::new();
             for a in list {
-                if st.exists([&a])? {
+                if st.exists(params![a, db::now()])? {
                     out.push(json!(a));
                 }
             }
@@ -702,15 +716,15 @@ async fn fetch(State(app): State<Arc<App>>, JsonBody(req): JsonBody<FetchReq>) -
         .store
         .read(move |c| {
             let mut st = c.prepare(
-                "SELECT chain, address, seller, sealed_at, nonce, body, paid_at IS NOT NULL FROM receipts
-                 WHERE buyer = ?1 AND open_by > ?2 AND (chain, address) > (?3, ?4) ORDER BY chain, address LIMIT ?5",
+                "SELECT chain, address, seller, sealed_at, nonce, body, CASE WHEN open_by <= ?2 THEN 'late' WHEN paid_at IS NULL THEN 'unpaid' ELSE 'told' END
+                 FROM receipts WHERE buyer = ?1 AND (open_by > ?2 OR paid_at IS NOT NULL OR looked_at > open_by) AND (chain, address) > (?3, ?4) ORDER BY chain, address LIMIT ?5",
             )?;
             let mut rows = st.query(params![&tag[..], now, after.0, after.1, PAGE as i64 + 1])?;
             let mut out = Vec::new();
             while let Some(r) = rows.next()? {
                 let sender = address_bytes(&r.get::<_, String>(2)?).ok_or_else(ApiError::server)?;
                 let text = a.cipher.open(0, &sender, r.get(3)?, &r.get::<_, Vec<u8>>(4)?, &r.get::<_, Vec<u8>>(5)?)?;
-                let state = if r.get(6)? { "told" } else { "unpaid" };
+                let state: String = r.get(6)?;
                 out.push((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, text, state));
             }
             Ok::<_, ApiError>(out)
@@ -760,11 +774,11 @@ async fn sweep(app: &Arc<App>) -> anyhow::Result<()> {
     let rows: Vec<Row> = app
         .store
         .write(move |c| {
-            c.execute("DELETE FROM receipts WHERE open_by <= ?", [now])?;
+            c.execute("DELETE FROM receipts WHERE open_by <= ?", [now - LEFT])?;
             let mut st = c.prepare(
-                "SELECT chain, address, terms_hash, account, paid_at, 1 FROM receipts WHERE paid_at IS NOT NULL
+                "SELECT chain, address, terms_hash, account, paid_at, 1 FROM receipts WHERE paid_at IS NOT NULL AND open_by > ?1
                  UNION ALL SELECT * FROM (SELECT chain, address, terms_hash, account, at, 0 FROM receipts
-                   WHERE paid_at IS NULL AND looked_at <= ?1 - MIN((?1 - at) / 10, 600) ORDER BY looked_at LIMIT ?2)",
+                   WHERE paid_at IS NULL AND open_by > ?1 AND looked_at <= ?1 - MIN((?1 - at) / 10, 600) ORDER BY looked_at LIMIT ?2)",
             )?;
             let r = st
                 .query_map([now, LOOKS], |r| {
@@ -781,6 +795,7 @@ async fn sweep(app: &Arc<App>) -> anyhow::Result<()> {
             Ok::<_, anyhow::Error>(r)
         })
         .await?;
+    sweep_left(app, now).await?;
     let (mut done, mut paid, mut looked, mut short) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
     for r in rows {
         let Ok(s) = sold(app, &r.terms_hash) else { continue };
@@ -840,6 +855,48 @@ async fn sweep(app: &Arc<App>) -> anyhow::Result<()> {
             }
             for (chain, order) in done {
                 tx.execute("DELETE FROM receipts WHERE chain = ? AND address = ?", params![chain as i64, order])?;
+            }
+            tx.commit()?;
+            Ok::<_, anyhow::Error>(())
+        })
+        .await
+}
+
+/// Past the time to open: what has money at its address stays for the buyer, the rest goes. Not in
+/// the first minutes, when a node may be behind the last payment.
+async fn sweep_left(app: &Arc<App>, now: i64) -> anyhow::Result<()> {
+    let rows: Vec<(u64, String)> = app
+        .store
+        .read(move |c| {
+            let mut st =
+                c.prepare("SELECT chain, address FROM receipts WHERE open_by <= ?1 AND (looked_at <= open_by OR looked_at <= ?2) ORDER BY looked_at LIMIT ?3")?;
+            let r = st
+                .query_map([now - FRESH, now - LEFT_LOOK, LOOKS], |r| Ok((r.get::<_, i64>(0)? as u64, r.get(1)?)))?
+                .collect::<rusqlite::Result<Vec<_>>>()?;
+            Ok::<_, anyhow::Error>(r)
+        })
+        .await?;
+    let mut seen = Vec::new();
+    for (chain, order) in rows {
+        // Any money at all: the least there can be stands in for the price.
+        match held(app, chain, &order, "1").await {
+            Ok(h) => seen.push((chain, order, h == Held::Paid)),
+            Err(e) => tracing::warn!(chain, "reading an order past its time: {e:#}"),
+        }
+    }
+    if seen.is_empty() {
+        return Ok(());
+    }
+    app.store
+        .write(move |c| {
+            let tx = c.transaction()?;
+            for (chain, order, there) in seen {
+                let sql = if there {
+                    "UPDATE receipts SET looked_at = ?1 WHERE chain = ?2 AND address = ?3"
+                } else {
+                    "DELETE FROM receipts WHERE ?1 AND chain = ?2 AND address = ?3"
+                };
+                tx.execute(sql, params![now, chain as i64, order])?;
             }
             tx.commit()?;
             Ok::<_, anyhow::Error>(())

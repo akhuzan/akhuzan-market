@@ -473,7 +473,7 @@ pub(crate) fn known(c: &Connection, conversation: i64, shop: &str, listed: &List
         for (chain, terms, how) in listed.get(&(n, shop.to_string())).into_iter().flatten() {
             if how.is_some()
                 || c.query_row(
-                    "SELECT EXISTS (SELECT 1 FROM receipts WHERE chain = ? AND terms_hash = ?)",
+                    "SELECT EXISTS (SELECT 1 FROM receipts WHERE chain = ? AND terms_hash = ? AND paid_at IS NOT NULL)",
                     params![*chain as i64, terms],
                     |r| r.get(0),
                 )?

@@ -5737,7 +5737,7 @@ async fn receipts_reach_the_shop() {
     fund(25_000_000);
     wait("the shop hears of the money", || async { notes() == 1 }).await;
     assert_eq!(told().await, json!([order]));
-    assert_eq!(post("fetch", q).await, (200, want("told")));
+    assert_eq!(post("fetch", q).await.1, want("told"));
 
     for _ in 0..2 {
         let (st, v) = hand(good.clone()).await;
@@ -5756,10 +5756,60 @@ async fn receipts_reach_the_shop() {
     // Past the time to open: money to take back, or, with nothing paid, none.
     let old = receipt(now - 10, &posted.terms_hash, None);
     let at = akhuzan_market::receipts::address(t.as_object().unwrap(), &akhuzan_market::receipts::read(&old).unwrap()[0]).unwrap();
-    for (paid, state) in [(25_000_000, "late"), (0, "lapsed")] {
+    for (paid, state) in [(25_000_000, "late"), (1, "late"), (0, "lapsed")] {
         fund_at(&at, paid);
         assert_eq!(hand(old.clone()).await.1["orders"][0]["state"], state);
     }
+
+    // Kept past the time to open, in full or in part, while the money is there: for the buyer's key
+    // alone. The rest is gone, and all of it after a year.
+    let past = |id: u8, open_by: i64, part: u128| {
+        let c = rusqlite::Connection::open(srv.data().join("akhuzan-market.db")).unwrap();
+        c.busy_timeout(Duration::from_secs(5)).unwrap();
+        let at = format!("0x{}", hex(&[id; 20]));
+        fund_at(&at, part);
+        c.execute(
+            "INSERT INTO receipts SELECT chain, ?1, terms_hash, seller, account, ?2, at, sealed_at, nonce, body, NULL, 0, buyer FROM receipts WHERE address = ?3",
+            rusqlite::params![at, open_by, order],
+        )
+        .unwrap();
+        at
+    };
+    let (t0, year) = (now as i64, 365 * 86_400);
+    let (stays, empty, old_one) = (past(0xe1, t0 - 1000, 1), past(0xe2, t0 - 1000, 0), past(0xe3, t0 - year - 60, 25_000_000));
+    let q = ask(buyer.clone()).await;
+    let rows = || {
+        let c = rusqlite::Connection::open(srv.data().join("akhuzan-market.db")).unwrap();
+        let mut st = c.prepare("SELECT address FROM receipts ORDER BY address").unwrap();
+        let r = st.query_map([], |r| r.get::<_, String>(0)).unwrap().map(Result::unwrap).collect::<Vec<_>>();
+        r
+    };
+    wait("only the one with money is left", || async {
+        !rows().contains(&empty) && !rows().contains(&old_one)
+    })
+    .await;
+    let got = post("fetch", q.clone()).await.1["receipts"].clone();
+    let late: Vec<&str> = got
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|r| r["state"] == "late")
+        .map(|r| r["order"].as_str().unwrap())
+        .collect();
+    assert_eq!((late, got.as_array().unwrap().len()), (vec![stays.as_str()], 2), "{got}");
+    assert_eq!(
+        srv.get(&format!("/api/receipts?order={stays}")).await.1["told"],
+        json!([]),
+        "the shop does not have it"
+    );
+    assert_eq!(srv.get_as("/api/me/receipts", &shop_token).await.1["receipts"].as_array().unwrap().len(), 1);
+    // Taken back: gone at the next look, an hour later.
+    fund_at(&stays, 0);
+    rusqlite::Connection::open(srv.data().join("akhuzan-market.db"))
+        .unwrap()
+        .execute("UPDATE receipts SET looked_at = looked_at - 3600 WHERE address = ?", [&stays])
+        .unwrap();
+    wait("the money is taken back", || async { !rows().contains(&stays) }).await;
 
     // The buyer's page asks whether the shop has it, whoever handed it in; it learns that alone.
     let (st, v) = srv.get(&format!("/api/receipts?order={order},{BUYER}")).await;

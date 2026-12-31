@@ -553,7 +553,7 @@ AI 用 §5.3.2 的模型、规则与当天的总次数，每个聊天一天至�
 **回执。** 买家付的款进的是订单将来的地址，开案之前链上没有这一单的日志；卖家的 Eravon 要先收下买家 Eravon 写的回执（`eravon-receipt:…`，一次付几单的合并回执 `eravon-receipts:…`），才认得出订单、见得到款、开得了案。本站转交它：
 
 - **交进来。** `POST /api/receipts` `{receipt}`，不用登录，付款前后都可以交。桌面付款回跳时，`paid.html` 从 `eravon_receipt` 取回执，随即从地址栏拿掉并交出，在哪台浏览器打开的回跳页都交；没交成的留在本机，订单页接着交；没有回跳的，订单页与付款结果页可以「贴入回执」。AI 代理付款后交 `buyer-order-sign` 答复里的 `receiptText`，或用 MCP 的 `hand_in_receipt`。
-- **怎么核。** 服务器按回执里的条款哈希找到本站的上架记录，用那份条款与回执自己算出订单地址（`eravon.terms/1` 第 4 节：EIP-712 结构哈希作盐，公共部署器 CREATE2），核买家对这张订单的签名（不对的 `E_FORM`），再读链看地址上有没有合约、USDC 余额够不够价格。交回 `{orders:[{chain, order, state, kept, seller, title, item, price}]}`，`kept` 为真即回执已在本站；`state` 是 `told`（已转给卖家）、`unpaid`（链上还没见到足额的款；另带 `got`，到了多少）、`opened`（已开案，不再需要）、`refunded`（没开过案，货款已退回）、`late`（过了开案期限，款还在，可以取回）、`lapsed`（过了开案期限，链上没有付款）。条款不是本站的，或店铺账号没有与卖家钥互认的，答 `E_NOT_FOUND`；读不到链答 `E_SERVER`，稍后再交。
+- **怎么核。** 服务器按回执里的条款哈希找到本站的上架记录，用那份条款与回执自己算出订单地址（`eravon.terms/1` 第 4 节：EIP-712 结构哈希作盐，公共部署器 CREATE2），核买家对这张订单的签名（不对的 `E_FORM`），再读链看地址上有没有合约、USDC 余额够不够价格。交回 `{orders:[{chain, order, state, kept, seller, title, item, price}]}`，`kept` 为真即回执已在本站；`state` 是 `told`（已转给卖家）、`unpaid`（链上还没见到足额的款；另带 `got`，到了多少）、`opened`（已开案，不再需要）、`refunded`（没开过案，货款已退回）、`late`（过了开案期限，款还在，可以取回；只到了一部分的另带 `got`）、`lapsed`（过了开案期限，链上没有付款）。条款不是本站的，或店铺账号没有与卖家钥互认的，答 `E_NOT_FOUND`；读不到链答 `E_SERVER`，稍后再交。
 - **没到账的。** 签名对的 `unpaid` 也收下，`kept` 为真；服务器自己看着那个地址，款足了才算交到：此前不列给卖家，不发「已付款」通知，商品与报价也不算已付。收下一个钟头内每次隔不到 6 分钟看一次，之后每 10 分钟一次。签名一格空着的（买家是合约，以链上调用同意）到账才收。没到账的，一个来访 IP 一天至多新留 200 份，全站至多 5000 份，超出的只答不留（`kept` 为假），付款后再交。
 - **交到没有。** `GET /api/receipts?order=<订单地址,…>`（至多 20 个，不用登录）交回 `{now, told:[<订单地址>…]}`：其中哪几单的回执已在卖家那里。买家页面据此写「已通知卖家开案」，不论回执是从本机、代理还是另一台设备交的。只答有，不答是谁的单、买的什么。
 - **给谁看。** `GET /api/me/receipts`（代理可用）只给收款店铺的账号：`{now, receipts:[{chain, order, seller, title, price, item, paidAt, openBy, receipt}]}`。卖家在「订单」页的「待开案」复制回执（几单可以合成一段），在 Eravon 点「粘贴回执」；配置里打开了 `eravon_open` 的，每单另有「在 Eravon 中开案」一键：`eravon://receipt?r=<回执文本>`，回执原样放入、不做百分号编码，Eravon 出确认卡，卖家点了才开；几单一起开的，一条链接至多 4 单；代理对每一条运行 `seller-receipt-paste --receipt`，再运行 `seller-watch --scan --send true`。
@@ -567,9 +567,9 @@ nonce:<nonce>
 expires:<expires>
 ```
 
-  `POST /api/receipts/fetch` `{address, nonce, expires, sig, after?}` 交回 `{receipts:[{chain, order, receipt, state}]}`，`state` 是 `told` 或 `unpaid`，照服务器最近一次读到的。一次至多 200 份，还有的带 `more: true` 与 `after`，把 `after` 原样带上再问。同一个签名在 10 分钟内可以翻页；不对或过期答 `E_FORM`。
+  `POST /api/receipts/fetch` `{address, nonce, expires, sig, after?}` 交回 `{receipts:[{chain, order, receipt, state}]}`，`state` 是 `told`、`unpaid` 或 `late`（过了开案期限，款还在，可以取回），照服务器最近一次读到的。一次至多 200 份，还有的带 `more: true` 与 `after`，把 `after` 原样带上再问。同一个签名在 10 分钟内可以翻页；不对或过期答 `E_FORM`。
 - **Eravon 的网页。** 配置了 `eravon_web`（例如 `https://eravon.<站点域名>`）时，只有这一个来源可以跨站调用 `POST /api/receipts`、`/api/receipts/challenge` 与 `/api/receipts/fetch`，不带登录；拒绝的答复也带跨站的头，页面读得到原因。
-- **存多久。** 回执里有买家钥与退款地址，开案之前链上看不到，所以加密存放；买家钥在表里只留带服务器密钥的哈希，供本人取回。开案、货款被取回或过了开案期限即删；余额在见到款五分钟之内读到不足的不算，那可能是节点落后，过后仍不足的退回「没到账」。
+- **存多久。** 回执里有买家钥与退款地址，开案之前链上看不到，所以加密存放；买家钥在表里只留带服务器密钥的哈希，供本人取回。开案、货款被取回或过了开案期限即删；过了期限而地址里还有钱的（付足的、付了一部分的都算）留着，因为取回要靠回执算出那个地址：只有买家凭签名取得到，不列给卖家，每小时看一次，钱取走即删，至多留一年。过期五分钟后才做第一次判断。余额在见到款五分钟之内读到不足的不算，那可能是节点落后，过后仍不足的退回「没到账」。
 
 **申请退款预付多少。** 诉讼费按行会对本站的报价算（`state.json` 的 `deposit`：`feeFixed` 加成交价乘 `feeBps`，夹在 `feeMin` 与 `feeMax` 之间）。卖家开案时押一份，买家申请退款时押同样的一份，由谁承担看判定那一档的 `feeBearer`。商品页「申请退款」与报价卡同名的链接写明：双方各预付多少、裁决退款的由卖家补还、卖家逾期未交付的全额取回无需预付、钱包中需预留多少。退款各档里有一档不是由卖家承担的，改写成「按判定的退款档位约定」。
 
