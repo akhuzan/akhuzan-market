@@ -456,7 +456,7 @@ AI 用 §5.3.2 的模型、规则与当天的总次数，每个聊天一天至�
 
 ### 5.7 代理令牌与 MCP
 
-账号可以给替它办事的程序（例如 AI 代理驱动的 MCP 服务器）发**代理令牌**：`POST /api/me/tokens` `{label}` 交回 `{token, id, tokens}`，令牌是 `amk_` 加 64 位十六进制，只在这一次显示，服务器只存它的 SHA-256；`GET /api/me/tokens` 列出 `[{id, label, createdAt, usedAt, expiresAt}]`（`id` 是哈希的前 8 字节），`DELETE /api/me/tokens/<id>` 吊销。每个账号至多 5 枚，180 天到期，不因使用而延长。这三个接口只认本人登录的会话。
+账号可以给替它办事的程序（例如 AI 代理驱动的 MCP 服务器）发**代理令牌**：`POST /api/me/tokens` `{label}` 交回 `{token, id, tokens}`，令牌是 `amk_` 加 64 位十六进制，服务器只存它的 SHA-256，原文只在这一次交回；`GET /api/me/tokens` 列出 `[{id, label, createdAt, usedAt, expiresAt}]`（`id` 是哈希的前 8 字节），`DELETE /api/me/tokens/<id>` 吊销。每个账号至多 5 枚，180 天到期，不因使用而延长。这三个接口只认本人登录的会话。接入页把原文留在新建它的那台机器上（浏览器或应用的本机存储，按账号分开），那里能再显示、复制；别的机器上只看得到名称与期限。退出登录、清除本机记录、注销账号时，原文随即从本机清掉。没填用途的，页面以「令牌 1」这样的序号起名。
 
 令牌能做什么由接口自己说：接口声明「代理可用」的才收令牌，其余只认会话。**代理可用的**：读账号（`GET /api/me`），会话与消息（`/api/conversations…`、`/api/unread`），发代购请求与截图（`POST /api/requests`、`/api/shots`），提交与撤回代购声明、改服务数字（`/api/me/agent`、`/api/me/agent/terms`），读代购订单、更新进度、退货、合箱（`/api/buying`、`/api/progress`、`/api/returns`、`/api/parcels`），设库存（`PUT /api/me/stock`），取回执（`GET /api/me/receipts`），传商品图（`POST /api/images`），写评价（`GET /api/reviews/right`、`POST /api/reviews`），收藏、关注与提醒的种类和买家地址（`GET /api/me/saved`、`/api/me/fav`、`/api/me/follow`、`/api/me/notify`、`/api/me/buyers`），读各卖家地址换过钥没有（`GET /api/me/keys`）。**代理不可用的**：改资料、头像与店铺条款、绑定与解绑卖家地址、地址证明、本站账号的密码与助记词、删除账号、通知的渠道（邮箱、Telegram、推送）、举报、令牌本身的建与吊销、退出登录。令牌碰不到钱：付款与发布在 Eravon 中由本人确认。
 

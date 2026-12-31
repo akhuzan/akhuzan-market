@@ -521,46 +521,50 @@
     return bar;
   }
 
-  /* ---------- AI 代理令牌：建、列、吊销。令牌本身只在建好的那一刻显示一次，服务器只存哈希 ---------- */
-  /* 新建令牌的面板：接入页的「代理令牌」一节开这一张。made 收到建好之后的令牌列表 */
-  function tokenSheet(made) {
-    const T = S.tk;
-    {
-      const label = el('input', { class: 'inp', id: 'tk-label', maxlength: 40, placeholder: T.labelPh });
-      const err = errBox(), out = el('div', { class: 'tkout', hidden: true });
-      /* 建好之后这枚键只管复制，不再建第二枚 */
-      let token = null;
-      const go = el('button', { type: 'button', class: 'btn primary', id: 'tk-make', onclick: async () => {
-        if (token) return copyText(token, go, $('#tk-token', out));
-        go.disabled = true; err.classList.remove('on');
-        try {
-          const r = await A.api('POST', '/me/tokens', { label: label.value.trim() }); if (made) made(r.tokens);
-          const pre = el('pre', { class: 'code', id: 'tk-token', tabindex: '0' }, r.token);
-          out.replaceChildren(el('b', {}, T.made), pre, el('p', { class: 'hint' }, T.keep));
-          out.hidden = false; label.closest('label').hidden = true;
-          go.textContent = S.copy; go.disabled = false; token = r.token; if (sh.quit) sh.quit.textContent = S.close;
-        } catch (e) { go.disabled = false; err.textContent = e.code === 'E_FORBIDDEN' ? T.full : e.code === 'E_RATE' ? S.rate : S.netErr; err.classList.add('on'); }
-      } }, T.make);
-      const sh = sheetOf(T.make, el('div', { class: 'form' }, el('label', {}, T.label, label), out, err), go);
-    }
+  /* ---------- AI 代理令牌：一枚一行，能显示、复制、吊销。服务器只存摘要；原文只留在新建它的这台机器上（kept），
+     退出登录、清除本机记录、注销账号时随 dropRecords 清掉 ---------- */
+  function tokenSheet(name, made) {
+    const T = S.tk, label = el('input', { class: 'inp', id: 'tk-label', maxlength: 40, placeholder: T.labelPh }), err = errBox();
+    const make = async () => {
+      if (go.disabled) return; go.disabled = true; err.classList.remove('on');
+      try { const r = await A.api('POST', '/me/tokens', { label: label.value.trim() || name }); made(r); sh.close(); }
+      catch (e) { go.disabled = false; err.textContent = e.code === 'E_FORBIDDEN' ? T.full : e.code === 'E_RATE' ? S.rate : S.netErr; err.classList.add('on'); }
+    };
+    label.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); make(); } });
+    const go = el('button', { type: 'button', class: 'btn primary', id: 'tk-make', onclick: make }, T.make);
+    const sh = sheetOf(T.make, el('div', { class: 'form' }, el('label', {}, T.label, label), err), go);
   }
-  async function tokensBox(host) {
-    const T = S.tk, row = (k, ...v) => el('div', { class: 'row' }, el('span', { class: 'k' }, k), el('span', { class: 'v' }, ...v));
+  async function tokensBox(host, title) {
+    const T = S.tk, G = S.lg, open = new Set(), here = () => A.kept.get('tokens') || {};
     let list = [], armed = null;
-    try { list = (await A.api('GET', '/me/tokens')).tokens; } catch (e) { host.replaceChildren(el('p', { class: 'note' }, S.netErr)); return; }
-    const make = () => tokenSheet(l => { list = l; draw(); });
+    const add = el('button', { type: 'button', class: 'btn sm', id: 'tk-new', onclick: () => tokenSheet(next(), r => {
+      A.kept.set('tokens', Object.assign(here(), { [r.id]: r.token })); open.clear(); open.add(r.id); take(r.tokens);
+    }) }, icon('plus', 15), el('span', {}, T.make)), head = el('div', { class: 'tkh' }, el('h2', {}, title), add);
+    try { list = (await A.api('GET', '/me/tokens')).tokens; } catch (e) { host.replaceChildren(head, el('p', { class: 'note' }, S.netErr)); add.hidden = true; return; }
+    /* 没起名的旧令牌按建的先后编号；新建的留空时取下一个没用过的号 */
+    const names = () => { const m = {}; let n = 0; list.slice().sort((a, b) => a.createdAt < b.createdAt ? -1 : 1).forEach(t => { m[t.id] = t.label || T.nth(++n); }); return m; };
+    const next = () => { const used = Object.values(names()); let n = 1; while (used.includes(T.nth(n))) n++; return T.nth(n); };
+    /* 吊销了、到期了的，本机的原文也丢掉 */
+    const take = l => { list = l; const k = here(), left = Object.fromEntries(Object.entries(k).filter(([id]) => l.some(t => t.id === id))); if (Object.keys(left).length !== Object.keys(k).length) A.kept.set('tokens', left); draw(); };
+    const act = (k, words, id, run, more) => el('button', Object.assign({ type: 'button', class: 'iconbtn', title: words, 'aria-label': words, 'data-act': k, onclick: run }, more), icon(id, 19));
     function draw() {
-      host.replaceChildren(
-        el('div', { class: 'box', id: 'tk-box' },
-          row(T.t, el('span', { class: 'faint' }, list.length ? '' : T.none), el('button', { type: 'button', class: 'btn sm', id: 'tk-new', onclick: make }, T.make)),
-          list.map(t => row(t.label || t.id, el('span', { class: 'faint' }, [t.usedAt ? T.used(fmtTime(t.usedAt)) : T.unused, T.until(A.fmtDate(t.expiresAt))].join(S.sep)),
-            el('button', { type: 'button', class: 'btn sm' + (armed === t.id ? ' danger' : ''), 'data-id': t.id, onclick: async () => {
-              if (armed !== t.id) { armed = t.id; draw(); setTimeout(() => { if (armed === t.id) { armed = null; draw(); } }, 4000); return; }
-              armed = null; try { list = (await A.api('DELETE', '/me/tokens/' + t.id)).tokens; toast(T.revoked); } catch (e) { toast(S.netErr); } draw();
-            } }, armed === t.id ? T.revoke2 : T.revoke)))),
-        el('p', { class: 'note' }, T.hint));
+      const m = names(), have = here();
+      const row = t => {
+        const v = have[t.id], on = open.has(t.id), gone = async () => {
+          if (armed !== t.id) { armed = t.id; draw(); setTimeout(() => { if (armed === t.id) { armed = null; draw(); } }, 4000); return; }
+          armed = null; try { const l = (await A.api('DELETE', '/me/tokens/' + t.id)).tokens; toast(T.revoked); take(l); } catch (e) { toast(S.netErr); draw(); }
+        };
+        return el('li', { 'data-token': t.id },
+          el('div', { class: 'm' }, el('b', { dir: 'auto' }, m[t.id]), el('small', {}, [t.usedAt ? T.used(fmtTime(t.usedAt)) : T.unused, T.until(A.fmtDate(t.expiresAt))].join(S.sep))),
+          v ? el('code', { class: 'tkv' + (on ? ' open' : ''), dir: 'ltr' }, on ? v : v.slice(0, 4) + '••••••••' + v.slice(-4)) : el('span', { class: 'tkno' }, T.gone),
+          el('div', { class: 'tka' }, armed === t.id ? el('button', { type: 'button', class: 'btn sm danger', 'data-id': t.id, onclick: gone }, T.revoke2) : [
+            v ? act('show', on ? G.conceal : G.reveal, on ? 'eyeoff' : 'eye', () => { on ? open.delete(t.id) : open.add(t.id); draw(); }, { 'aria-pressed': String(on) }) : null,
+            v ? act('copy', S.copy, 'copy', e => A.copyText(v, e.currentTarget)) : null,
+            act('revoke', T.revoke, 'trash', gone, { 'data-id': t.id })]));
+      };
+      host.replaceChildren(head, list.length ? el('ul', { class: 'tkl', id: 'tk-box' }, list.map(row)) : el('p', { class: 'note', id: 'tk-box' }, T.none), el('p', { class: 'note' }, T.hint));
     }
-    draw();
+    take(list);
   }
 
   /* 选显示时区：第一项「跟随系统」，下面是全部时区，可按城市、当地叫法或偏移搜 */

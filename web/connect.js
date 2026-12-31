@@ -61,9 +61,9 @@
       el('section', { class: 'sec' + (acct ? '' : ' first') }, el('h2', {}, T.addr), el('div', { class: 'box' }, el('div', { class: 'row' }, addr, el('button', { type: 'button', class: 'btn sm primary', id: 'ai-copy', onclick: e => A.copyText(at(), e.currentTarget, addr) }, S.copy)))),
       el('section', { class: 'sec' }, el('h2', {}, T.addT), tabs, pane),
       el('section', { class: 'sec', id: 'ai-eravon' }, el('h2', {}, T.evT), el('p', { class: 'evp' }, T.evP), steps(T.ev.map(x => el('p', {}, x))), el('p', { class: 'hint' }, T.evNote)),
-      acct ? el('section', { class: 'sec', id: 'ai-tokens' }, el('h2', {}, T.tkT), tok) : '');
+      acct ? el('section', { class: 'sec', id: 'ai-tokens' }, tok) : '');
     pick('chatgpt');
-    if (acct) { conBox(con); A.tokensBox(tok); }
+    if (acct) { conBox(con); A.tokensBox(tok, T.tkT); }
   }
   async function conBox(host) {
     let l = [], armed = null; try { l = (await A.api('GET', '/me/connections')).connections; } catch (e) { host.replaceChildren(el('p', { class: 'note' }, S.netErr)); return; }

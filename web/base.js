@@ -139,9 +139,9 @@
           offT: '关闭邮箱通知', offP: '关闭后，邮箱地址从服务器删除。', offDone: '已关闭邮箱通知', offAgain: '需要时可在「我的 › 通知」中重新绑定。', offStale: '链接已失效', offStaleP: '该邮箱可能已解除绑定。' },
         hint: '', ios: 'iPhone 与 iPad 须将本站添加到主屏幕，并从主屏幕打开后开启。',
         bar: '尚未开启通知', barGo: '开启通知', eDenied: '浏览器拒绝了通知权限。请在浏览器的网站设置里允许通知。', eFail: '开启失败。请稍后重试。' },
-      tk: { t: 'AI 代理令牌', none: '暂无令牌', make: '新建令牌', label: '用途（选填）', labelPh: '我的 AI 代理', made: '令牌已建 · 只显示这一次', keep: '请保存在仅你可读的地方，并交给 AI 代理。', revoke: '吊销', revoke2: '再点一次吊销', revoked: '已吊销',
+      tk: { none: '暂无令牌', make: '新建令牌', label: '用途（选填）', labelPh: '我的 AI 代理', nth: n => `令牌 ${n}`, gone: '本机没有保存原文', revoke: '吊销', revoke2: '再点一次吊销', revoked: '已吊销',
         used: t => `最近使用 ${t}`, unused: '尚未使用', until: t => `${t} 到期`, full: '令牌已满 5 枚。请先吊销一枚。',
-        hint: '令牌可读写会话、发送代购请求、提交代购声明与评价，管理收藏、关注与通知种类；无法修改资料、退货条例、密码与卖家地址，也无法动用资金。' },
+        hint: '令牌可读写会话、发送代购请求、提交代购声明与评价，管理收藏、关注与通知种类；无法修改资料、退货条例、密码与卖家地址，也无法动用资金。原文只存在本机，退出登录即清除。' },
       tz: { k: '显示时区', sys: '跟随系统', pick: '选择时区', search: '搜索城市、地区或 UTC+8', hint: '', none: '无匹配项' },
       acctMenu: '我的账户', mOrders: '订单', mSettings: '设置', secOverview: '概览', secAccount: '账户', secSecurity: '安全', secPrivacy: '隐私', acctAddr: '账号地址', loginBy: '登录方式', bySig: '钱包签名', sessionK: '登录状态', signedIn: '已登录', notIn: '未登录', delAcctHint: '资料、头像与登录状态随即删除；已发出的咨询消息保留给对方。', clearHint: '清除本设备上的记录、买家地址与登录状态；账号在服务器上的记录不受影响。',
       fe: { t: '费用', guild: '查看行会报价',
@@ -399,9 +399,9 @@
           offT: 'Turn off email notifications', offP: 'Your address is then deleted from the server.', offDone: 'Email notifications are off', offAgain: 'You can link an address again under “Me › Notifications”.', offStale: 'This link is no longer valid', offStaleP: 'The address may have been unlinked already.' },
         hint: '', ios: 'On iPhone and iPad, add this site to the Home Screen and open it from there to turn this on.',
         bar: 'Notifications are off', barGo: 'Turn on notifications', eDenied: 'The browser refused notification permission. Please allow notifications in the browser’s site settings.', eFail: 'Turning it on failed. Please try again later.' },
-      tk: { t: 'Agent tokens', none: 'No tokens', make: 'New token', label: 'What it is for (optional)', labelPh: 'My AI agent', made: 'Token made · shown this once', keep: 'Please keep it where only you can read it, and give it to your AI agent.', revoke: 'Revoke', revoke2: 'Click again to revoke', revoked: 'Revoked',
+      tk: { none: 'No tokens', make: 'New token', label: 'What it is for (optional)', labelPh: 'My AI agent', nth: n => `Token ${n}`, gone: 'Not kept on this device', revoke: 'Revoke', revoke2: 'Click again to revoke', revoked: 'Revoked',
         used: t => `Last used ${t}`, unused: 'Not used yet', until: t => `Expires ${t}`, full: 'You hold 5 tokens already. Please revoke one first.',
-        hint: 'A token can read and write conversations, send buying requests, submit declarations and reviews, and manage saved items, followed shops and kinds of notifications. It cannot change your profile, return policy, password or seller addresses, and cannot move money.' },
+        hint: 'A token can read and write conversations, send buying requests, submit declarations and reviews, and manage saved items, followed shops and kinds of notifications. It cannot change your profile, return policy, password or seller addresses, and cannot move money. The token itself is kept only on this device and is cleared when you sign out.' },
       tz: { k: 'Time zone', sys: 'Follow the system', pick: 'Choose a time zone', search: 'Search a city, a region or UTC+8', hint: '', none: 'No match' },
       acctMenu: 'My account', mOrders: 'Orders', mSettings: 'Settings', secOverview: 'Overview', secAccount: 'Account', secSecurity: 'Security', secPrivacy: 'Privacy', acctAddr: 'Account address', loginBy: 'Signed in with', bySig: 'A wallet signature', sessionK: 'Session', signedIn: 'Signed in', notIn: 'Not signed in', delAcctHint: 'Profile, picture and sign-in state are removed at once; enquiries you already sent remain with the other party.', clearHint: 'Clears this device’s records, buyer addresses and sign-in; your account’s records on the server stay.',
       fe: { t: 'Fees', guild: 'See the guild’s quote',
@@ -1252,7 +1252,7 @@
   }
   /* 退出登录：账号的清单不留在这台设备上；只在本机的浏览记录（自定义排序时）留着，等同一个账号回来 */
   function dropRecords() {
-    draft.del('req'); draft.del('quote'); draft.del('want');
+    draft.del('req'); draft.del('quote'); draft.del('want'); kept.del('tokens');
     const local = !!(REC && REC.local);
     store.del('fav'); store.del('follow'); store.del('rules'); store.del('region'); store.del('place'); store.del('private');
     if (!local) { store.del('seen'); store.del('hist'); store.del('recOwner'); }

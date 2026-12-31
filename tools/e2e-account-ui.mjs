@@ -214,14 +214,14 @@ try {
   await until('新建面板', () => ev(`!!document.getElementById('tk-label')`));
   await ev(`(() => { const i = document.getElementById('tk-label'); i.value = '验收用'; })()`);
   await click('#tk-make');
-  const token = await until('令牌显示', () => ev(`(document.getElementById('tk-token') || {}).textContent || ''`));
-  ok(/^amk_[0-9a-f]{64}$/.test(token), '令牌只在建好这一刻显示：amk_ 加 64 位十六进制');
+  const token = await until('令牌显示', () => ev(`(document.querySelector('#tk-box .tkv.open') || {}).textContent || ''`));
+  ok(/^amk_[0-9a-f]{64}$/.test(token), '建好就在列表里显示全文：amk_ 加 64 位十六进制');
   const as = await (await fetch(SITE + '/api/me', { headers: { authorization: 'Bearer ' + token } })).json();
   ok(as.address === address, '凭这枚令牌读到的是这个账号');
   ok((await fetch(SITE + '/api/me', { method: 'DELETE', headers: { authorization: 'Bearer ' + token } })).status === 401, '凭令牌删不了账号');
   await go('/connect-ai.html');
   await until('列出令牌', async () => (await text('#tk-box')).includes('验收用'));
-  ok(!(await text('#connectai')).includes(token.slice(8, 40)), '列表里不再出现令牌本身');
+  ok(!(await text('#connectai')).includes(token.slice(8, 40)), '重新打开页面，令牌是遮住的');
   await ev(`document.querySelector('#tk-box [data-id]').click()`); await sleep(300);
   await ev(`document.querySelector('#tk-box [data-id]').click()`);
   await until('吊销', async () => (await text('#tk-box')).includes('暂无令牌'));
