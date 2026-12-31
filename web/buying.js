@@ -7,7 +7,7 @@
   const G = S.ag;
   const T = A.words({ en: {
     channel: { post: 'Post and EMS', express: 'International express', line: 'Dedicated line' },
-    fee: (p, m) => `${p}% markup${m ? `, at least ¥${m} an order` : ''}`, feeMin: m => `¥${m} an order`,
+    fee: (p, m) => `${p}% markup${m ? `, minimum ¥${m}` : ''}`, feeMin: m => `¥${m} an order`,
     reply: { '1h': 'Usually replies within 1 hour', '6h': 'Usually replies within 6 hours', '1d': 'Usually replies within a day', slow: 'Usually takes over a day' }, replyK: 'Reply time',
     paused: 'Not taking requests', pausedHint: 'This agent is not taking requests for now.', replyShort: { '1h': 'Replies in 1 h', '6h': 'Replies in 6 h', '1d': 'Replies in a day', slow: 'Replies slowly' },
     ratesK: 'Freight rates', rate: r => `first ${kg(r.first)} ${r.firstPrice} USDC, then ${r.stepPrice} USDC per ${kg(r.step)}`, vol: v => `volumetric ÷ ${num(String(v))}`, days: ([a, b]) => a === b ? `${a} days` : `${a}–${b} days`,
@@ -27,7 +27,7 @@
     goPack: 'Pack and send',
     seeOrder: 'View order', release: 'Released', releaseV: 'after delivery abroad', rateK: 'Freight rate', untilK: 'Rate valid until', storeK: 'Free storage', storeV: n => `${n} days from arrival in the warehouse`, packK: 'Parcel', agreedK: 'By the agreed rate', agreedOk: 'as agreed', agreedOver: d => `${d} USDC above`, agreedOff: 'the rate has expired', freightPaid: 'The freight is paid separately after packing, at the rate above.',
     ethHint: 'Network fees are paid in ETH.', ethHow: 'How to get some', ethT: 'ETH for network fees', eth: ['Keep a little ETH on the network you pay on, at the same address as your USDC. Current fees are listed on the Fees page.', 'From an exchange: withdraw ETH on the same network to the address shown under Receive in Eravon.', 'With USDC only: use Swap in the Eravon wallet to change some USDC into ETH. On Ethereum and Base, turn on Gas-free when you have no ETH.'], ethFees: 'View fees',
-    taking: 'Taking requests', feeL: 'Markup', feePct: 'Share of the listed price', feeMinL: 'At least, per order (optional)', yuan: 'CNY', ruleOpt: 'More on the markup (optional)', eFee: 'The markup is invalid. Please enter 0 to 100 percent.', eMin: 'The least amount is invalid. Please enter yuan with at most two decimals.', eFeeNone: 'No markup given. Please fill in the share or the description.',
+    taking: 'Taking requests', feeL: 'Markup', feePct: 'Share of the listed price', feeMinL: 'Minimum markup per order (optional)', yuan: 'CNY', ruleOpt: 'More on the markup (optional)', eFee: 'The markup is invalid. Please enter 0 to 100 percent.', eMin: 'The least amount is invalid. Please enter yuan with at most two decimals.', eFeeNone: 'No markup given. Please fill in the share or the description.',
     ratesT: 'Freight rates', ratesHint: 'Shown at once, no review. Freight quotes are filled in from here.', addRate: 'Add a rate', rateGap: n => `${n} ${n === 1 ? 'destination has' : 'destinations have'} no rate yet. Buyers there see no freight price and no total to their door.`, rateFill: 'Fill in', daysHint: 'Buyers see the days in transit only when you fill them in.', noDays: 'No days given', editRate: 'Freight rate', toL: 'Destinations', chL: 'Channel', firstL: 'First weight (kg)', firstPL: 'First weight price', stepL2: 'Each further (kg)', stepPL: 'Each further price', volL: 'Volumetric divisor (optional)', volPh: '6000', daysL: 'Days in transit (optional)', daysTo: 'to', eTo: 'No destination chosen. Please choose at least 1.', eRate: 'The rate is incomplete. Please enter weights in kilograms and prices in USDC with at most two decimals.', eVol: 'The volumetric divisor is invalid. Please enter 1000 to 20000.', eDays: 'The days are invalid. Please enter 1 to 120, the smaller first.', eTwice: 'A destination already has a rate for this channel. Please edit that one.', noRates: 'No freight rates yet',
     bansT: 'Restricted items', bansHint: 'Check with your forwarder before filling this in. Buyers open it from your card and from the quote.', addBan: 'Add a note', editBan: 'Restricted items', destL: 'Destination', textL: 'Items that cannot be sent', textPh: 'Batteries, liquids, powders, meat products, copies of brands', eText: 'The note is empty. Please list the restricted items.', eBan2: 'This destination already has a note. Please edit that one.', noBans: 'Nothing listed yet', del: 'Delete', needDecl: 'Submit the declaration first, then fill in freight rates and restricted items.',
     covers: 'This quote covers', quoted: 'Quoted', next: n => `Quote the next item (${n} left)`, ePick: 'Nothing chosen. Please choose at least 1 item.', byFee: (a, b, c) => `By your markup: ${a} + ${b} = ¥${c}`,
@@ -35,7 +35,7 @@
     pWeight: 'Actual weight (kg)', pBox: 'Box size (cm, optional)', pBoxPh: ['Length', 'Width', 'Height'], pCharge: (w, p) => `Chargeable weight ${w} · freight by the agreed rate ${p} USDC`, ePw: 'The weight is invalid. Please enter kilograms.', eBox: 'The box size is invalid. Please fill in length, width and height.', eOver: p => `The price is above the agreed rate. Please enter no more than ${p} USDC.`, quotingF: 'Quoting the freight of a parcel', endF: 'Leave', freightName: (c, w) => `International freight · to ${c} · ${w}`, inside: 'In this parcel',
   }, zh: {
     channel: { post: '邮政小包与 EMS', express: '国际快递', line: '专线与集运' },
-    fee: (p, m) => `标价的 ${p}%${m ? `，每单至少 ${m} 元` : ''}`, feeMin: m => `每单 ${m} 元`,
+    fee: (p, m) => `标价的 ${p}%${m ? `，最低加价 ${m} 元` : ''}`, feeMin: m => `每单加价 ${m} 元`,
     reply: { '1h': '通常 1 小时内回复', '6h': '通常 6 小时内回复', '1d': '通常 1 天内回复', slow: '通常超过 1 天回复' }, replyK: '回复时间',
     paused: '暂停接单', pausedHint: '该代购暂停接单。', replyShort: { '1h': '1 小时内回复', '6h': '6 小时内回复', '1d': '1 天内回复', slow: '回复较慢' },
     ratesK: '运费表', rate: r => `首重 ${kg(r.first)} ${r.firstPrice} USDC，续重每 ${kg(r.step)} ${r.stepPrice} USDC`, vol: v => `体积重 ÷ ${v}`, days: ([a, b]) => a === b ? `${a} 天` : `${a} 至 ${b} 天`,
@@ -55,7 +55,7 @@
     goPack: '去合箱',
     seeOrder: '查看订单', release: '放款', releaseV: '海外签收后', rateK: '运价', untilK: '运价有效至', storeK: '免费仓储', storeV: n => `自入库起 ${n} 天`, packK: '合箱', agreedK: '按约定运价', agreedOk: '与约定一致', agreedOver: d => `高出 ${d} USDC`, agreedOff: '约定运价已过期', freightPaid: '国际运费在合箱称重后按上述运价另付。',
     ethHint: '链上手续费以 ETH 支付。', ethHow: '如何准备', ethT: '准备 ETH 手续费', eth: ['在付款的网络上留少量 ETH，与 USDC 放在同一地址。当前手续费见「费用」页。', '从交易所提取：网络选择与 USDC 相同的一种，地址填写 Eravon 中「收款」显示的地址。', '只有 USDC：在 Eravon 钱包的「兑换」中把少量 USDC 换成 ETH。在以太坊主网与 Base 上没有 ETH 时，可打开「免 Gas」。'], ethFees: '查看费用',
-    taking: '接单中', feeL: '加价', feePct: '标价的百分比', feeMinL: '每单至少（选填）', yuan: '元', ruleOpt: '加价补充说明（选填）', eFee: '加价比例无效。请填写 0 至 100 的数值。', eMin: '最低加价无效。请填写以元计、至多两位小数的金额。', eFeeNone: '尚未填写加价。请填写百分比或补充说明。',
+    taking: '接单中', feeL: '加价', feePct: '标价的百分比', feeMinL: '每单最低加价（选填）', yuan: '元', ruleOpt: '加价补充说明（选填）', eFee: '加价比例无效。请填写 0 至 100 的数值。', eMin: '最低加价无效。请填写以元计、至多两位小数的金额。', eFeeNone: '尚未填写加价。请填写百分比或补充说明。',
     ratesT: '运费表', ratesHint: '保存后立即显示，无需审核。开运费单时自动带出。', addRate: '添加运价', rateGap: n => `还有 ${n} 个寄送地没填运价，那里的买家看不到运费与到手总价。`, rateFill: '去填写', daysHint: '填了时效，买家才看得到天数。', noDays: '未填时效', editRate: '运价', toL: '目的地', chL: '渠道', firstL: '首重（千克）', firstPL: '首重价格', stepL2: '续重每（千克）', stepPL: '续重价格', volL: '体积重除数（选填）', volPh: '6000', daysL: '时效（天，选填）', daysTo: '至', eTo: '尚未选择目的地。请至少选择 1 个。', eRate: '运价不完整。请以千克填写重量，以 USDC 填写价格，价格至多两位小数。', eVol: '体积重除数无效。请填写 1000 至 20000。', eDays: '时效无效。请填写 1 至 120 天，由小到大。', eTwice: '有目的地在该渠道已有运价。请直接编辑那一条。', noRates: '暂无运价',
     bansT: '禁寄物品', bansHint: '请与转运公司核对后填写。买家在代购卡片与报价卡上查看。', addBan: '添加说明', editBan: '禁寄物品', destL: '目的地', textL: '不能寄的物品', textPh: '电池、液体、粉末、肉制品、仿牌', eText: '内容为空。请列出不能寄的物品。', eBan2: '该目的地已有说明。请直接编辑那一条。', noBans: '暂无说明', del: '删除', needDecl: '请先提交代购声明，再填写运费表与禁寄物品。',
     covers: '本报价包含', quoted: '已报价', next: n => `继续报下一件（剩 ${n} 件）`, ePick: '尚未选择商品。请至少选择 1 件。', byFee: (a, b, c) => `按你的加价：${a} + ${b} = ${c} 元`,
@@ -159,7 +159,7 @@
     const fail_ = m => { err.textContent = m; err.classList.add('on'); };
     box.addEventListener('input', () => err.classList.remove('on'));
     const plats = () => [...new Set(req.links.map(l => l.platform).filter(Boolean))];
-    /* 估价：每件都填了单价才有合计；没填全的不估。一件商品不论几个都是一张单，所以加价与每单至少都按这一件的小计算一次 */
+    /* 估价：每件都填了单价才有合计；没填全的不估。一件商品不论几个都是一张单，所以加价与最低加价都按这一件的小计算一次 */
     const lineOf = l => l.price && MONEY.test(l.price) && +(l.qty || 1) >= 1 ? cents(l.price) * Math.floor(+(l.qty || 1)) : null;
     const goodsTotal = () => { let t = 0; for (const l of req.links) { const x = lineOf(l); if (x == null) return null; t += x; } return t; };
     const grams = () => { const v = Number(req.weight); return abroad() && req.weight && v > 0 && v < 1000 ? Math.round(v * 1000) : null; };

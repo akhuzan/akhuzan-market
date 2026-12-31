@@ -143,7 +143,7 @@
     },
     buying: {
       channel: { post: 'Pos dan EMS', express: 'Ekspres internasional', line: 'Jalur khusus' },
-      fee: (p, m) => `${p}%${m ? `, minimal ¥${m} per pesanan` : ''}`, feeMin: m => `¥${m} per pesanan`,
+      fee: (p, m) => `${p}%${m ? `, biaya minimal ¥${m}` : ''}`, feeMin: m => `¥${m} per pesanan`,
       reply: { '1h': 'Biasanya membalas dalam 1 jam', '6h': 'Biasanya membalas dalam 6 jam', '1d': 'Biasanya membalas dalam sehari', slow: 'Biasanya lebih dari sehari' }, replyK: 'Waktu balas', paused: 'Tidak menerima permintaan', pausedHint: 'Agen ini sedang tidak menerima permintaan.', replyShort: { '1h': 'Balas dalam 1 jam', '6h': 'Balas dalam 6 jam', '1d': 'Balas dalam sehari', slow: 'Lambat membalas' },
       ratesK: 'Tarif ongkir', rate: r => `${kg(r.first)} pertama ${r.firstPrice} USDC, lalu ${r.stepPrice} USDC per ${kg(r.step)}`, vol: v => `volumetrik ÷ ${v}`, days: ([a, b]) => a === b ? `${a} hari` : `${a} sampai ${b} hari`,
       banSee: 'Lihat daftar', banT: c => `Barang terlarang · ${c}`, banAll: 'Semua tujuan', banNote: 'Ditulis oleh agen. Aturan bea cukai negara tujuan yang berlaku.', bansK: 'Barang terlarang', banNone: 'Tidak disebut',

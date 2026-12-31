@@ -295,10 +295,10 @@ fn agent_lines(b: &MarketBlock, d: &agents::Declaration, terms: &desk::Terms, zh
         let fee = terms.fee.as_ref().map(|f| {
             let pct = percent(f.bps);
             match (&f.min, zh, f.bps) {
-                (Some(m), true, 0) => format!("每单 {m} 元。"),
+                (Some(m), true, 0) => format!("每单加价 {m} 元。"),
                 (Some(m), false, 0) => format!("¥{m} an order."),
-                (Some(m), true, _) => format!("平台标价的 {pct}%，每单至少 {m} 元。"),
-                (Some(m), false, _) => format!("{pct}% of the platform’s price, at least ¥{m} an order."),
+                (Some(m), true, _) => format!("平台标价的 {pct}%，每单最低加价 {m} 元。"),
+                (Some(m), false, _) => format!("{pct}% of the platform’s price, with a minimum markup of ¥{m} an order."),
                 (None, true, _) => format!("平台标价的 {pct}%。"),
                 (None, false, _) => format!("{pct}% of the platform’s price."),
             }
@@ -721,7 +721,7 @@ mod tests {
             true,
         );
         for line in [
-            "代购加价：平台标价的 8.5%，每单至少 20 元。满 2000 元按 7%。",
+            "代购加价：平台标价的 8.5%，每单最低加价 20 元。满 2000 元按 7%。",
             "约定运价：国际快递，首重 0.5 千克 12 USDC，续重每 0.5 千克 4.5 USDC，实重与体积重（长×宽×高÷6000）取大，2027-03-31 前有效。",
             "时效：寄出后国际快递约 4 至 7 天。",
             "合作转运：杭州自营集运仓。",

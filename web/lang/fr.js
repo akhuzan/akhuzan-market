@@ -143,7 +143,7 @@
     },
     buying: {
       channel: { post: 'Poste et EMS', express: 'Express international', line: 'Ligne dédiée' },
-      fee: (p, m) => `${p} % de commission${m ? `, au moins ¥${m} par commande` : ''}`, feeMin: m => `¥${m} par commande`,
+      fee: (p, m) => `${p} % de commission${m ? `, minimum ¥${m}` : ''}`, feeMin: m => `¥${m} par commande`,
       reply: { '1h': 'Répond en général sous 1 heure', '6h': 'Répond en général sous 6 heures', '1d': 'Répond en général sous un jour', slow: 'Met en général plus d’un jour' }, replyK: 'Délai de réponse', paused: 'Ne prend pas de demandes', pausedHint: 'Cet agent ne prend pas de demandes pour le moment.', replyShort: { '1h': 'Répond en 1 h', '6h': 'Répond en 6 h', '1d': 'Répond en un jour', slow: 'Répond lentement' },
       ratesK: 'Tarifs de transport', rate: r => `${kg(r.first)} : ${r.firstPrice} USDC, puis ${r.stepPrice} USDC par ${kg(r.step)}`, vol: v => `volumétrique ÷ ${v}`, days: ([a, b]) => a === b ? `${a} jours` : `${a} à ${b} jours`,
       banSee: 'Voir la liste', banT: c => `Articles interdits · ${c}`, banAll: 'Toutes les destinations', banNote: 'Liste établie par l’agent. Les règles douanières du pays prévalent.', bansK: 'Articles interdits', banNone: 'Non précisé',

@@ -107,6 +107,11 @@ try {
   await B.ev(`[...document.querySelectorAll('.log .trkey')].length`); await B.api('POST', '/conversations/' + cid + '/messages', { text: 'ok' }); await A.api('POST', '/conversations/' + cid + '/messages', { text: '好的，明天下单。' }); await B.go('/es/messages.html#c=' + cid, `!!document.querySelector('.log .trkey')`); if (!(await B.ev(`'Translator' in self`))) { await B.ev(`[...document.querySelectorAll('.log .trkey')].at(-1).click()`); await B.has('.sheet', 'Copiar el mensaje'); await B.click('.sheet .x'); } ok(true, '没有自带翻译的浏览器给全文供复制');
   await B.go('/messages.html#c=' + cid, `!!document.querySelector('.quote a.btn.primary')`);
 
+  step('代购名片：类型标签固定在右下角，内容从同一条线起');
+  for (const [g, w] of [['', 1280], ['/en', 1280], ['/es', 1280], ['/ar', 1280], ['/id', 390], ['', 390]]) { await B.cdp('Emulation.setDeviceMetricsOverride', { width: w, height: 900, deviceScaleFactor: 1, mobile: w < 700 }); await B.go(g + '/agents.html', `document.querySelectorAll('.ag .agf .sctag').length >= 1`);
+    const r = await B.ev(`(() => { const rtl = document.dir === 'rtl', l = [...document.querySelectorAll('.ag')], u = a => new Set(a).size; return [u(l.map(c => { const a = c.getBoundingClientRect(), t = c.querySelector('.agf .sctag').getBoundingClientRect(); return Math.round(rtl ? t.left - a.left : a.right - t.right) + ',' + Math.round(a.bottom - t.bottom); })), u(l.flatMap(c => [...c.querySelectorAll(':scope>.agr>b')].map(b => { const a = c.getBoundingClientRect(), q = b.getBoundingClientRect(); return Math.round(rtl ? a.right - q.right : q.left - a.left); }))), [...document.querySelectorAll('.ag>.agr>span')].filter(x => x.scrollWidth > x.clientWidth + 1).length]; })()`); ok(r.join() === '1,1,0', `${g || '/zh'} ${w} ${r.join()}`); }
+  await B.cdp('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+
   step('电脑：没装 Eravon，点付款出安装说明，给这台电脑的安装包');
   await B.cdp('Emulation.setFocusEmulationEnabled', { enabled: true });
   for (const [ua, f] of [['Windows NT 10.0; Win64; x64', 'windows-x86_64.msi'], ['Macintosh; Intel Mac OS X 10_15_7', 'macos-arm64.pkg'], ['X11; Linux x86_64', 'x86_64.AppImage']]) {

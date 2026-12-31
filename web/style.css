@@ -356,23 +356,31 @@ a.row:hover{background:var(--bg2)}
 .sech h2{margin:0;font-size:18px;font-weight:600}
 .sech a{font-size:13.5px;color:var(--accent-ink)}
 .sech+.cats{padding-top:0}
-.ags{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:16px}
+.ags{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:16px}
 @media (min-width:761px) and (max-width:1095px){#agents{grid-template-columns:repeat(2,minmax(0,1fr))}} /* 首页只放四位：排不下一行就两行各两位 */
-.ag{display:flex;flex-direction:column;gap:9px;padding:16px;border:1px solid var(--line);border-radius:var(--r-card);background:var(--card);text-align:start;font:inherit;color:inherit;transition:box-shadow .2s,transform .2s,border-color .2s}
+.ag{display:flex;flex-direction:column;padding:18px 18px 14px;border:1px solid var(--line);border-radius:var(--r-card);background:var(--card);text-align:start;font:inherit;color:inherit;transition:box-shadow .2s,transform .2s,border-color .2s}
 button.ag:hover,a.ag:hover{box-shadow:var(--shadow);transform:translateY(-2px);border-color:transparent}
 .ag.on{border-color:var(--accent-line);background:var(--accent-soft)}
-/* 首页至多列一行：一行三张时不让第四张单独落到下一行 */
-@media (min-width:1100px){#agents.ags .ag:nth-child(n+4){display:none}}
-/* 代购类型一直在右上角；名字长的在它左边折行 */
-.agh{display:flex;gap:10px;align-items:center;min-width:0}
-.agh>div{display:flex;flex-direction:column;flex:1 1 0;min-width:0}
-.agh b{font-size:15px;font-weight:600;line-height:1.4;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.agh small{font-size:12.5px;line-height:1.5;color:var(--ink3);overflow-wrap:anywhere}
+/* 代购名片：头像与店名在上；各行左三分之一是栏名，右三分之二是内容，都从同一条线起；代购类型一直在右下角 */
+.agh{display:flex;gap:12px;align-items:flex-start;min-width:0}
+.agh>div{flex:1 1 0;min-width:0;display:grid;gap:1px;padding-top:2px}
+.agh b{font-size:15.5px;font-weight:600;line-height:1.35;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.agh small{font-size:12.5px;line-height:1.45;color:var(--ink3);overflow-wrap:anywhere}
+.ag>.agh{margin-bottom:14px;min-height:46px}.ag>.agh .av{width:44px;height:44px}
+.ag>.agr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:0 10px;align-items:baseline;padding:6px 0;line-height:1.55}
+.ag>.agr>b{text-align:start;word-break:keep-all;overflow-wrap:anywhere;text-wrap:pretty}
+.ag>.agr .note{display:block;font-style:normal;font-weight:400;color:var(--ink2)}
+.ag>.agr>.banlink{justify-self:start;text-align:start}
+.ag>.agr:has(+.agf){margin-bottom:12px}
+.ag>.agest{margin:6px 0 12px}.ag>.agest+.tag,.ag>.tag{justify-self:start;margin-bottom:10px}
 .av.lg{width:36px;height:36px;font-size:15px}
 .agr{display:flex;justify-content:space-between;gap:12px;font-size:13px;line-height:1.5}
 .agr span{flex:none;color:var(--ink3)}
 .agr b{font-weight:500;text-align:end}
-.agf{margin-top:auto;padding-top:9px;border-top:1px solid var(--line);font-size:12.5px;color:var(--ink3)}
+.agf{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;min-height:38px;margin-top:auto;padding-top:12px;border-top:1px solid var(--line);font-size:12.5px;color:var(--ink3)}
+.agf .sctag{flex:none}.agf>span:first-child{line-height:22px}
+[dir=rtl] .ag .note{text-align:right}
+.ag>.agf~*{margin-top:10px}
 .agsheet{display:flex;flex-direction:column;gap:14px;padding-bottom:6px}
 .agshare{display:flex;gap:18px;align-items:center}
 /* 动作键与它的提示词键并成一对：提示词键贴在右边，一眼看得出是这个动作的 */

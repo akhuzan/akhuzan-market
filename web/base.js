@@ -909,18 +909,20 @@
   };
   /* 每单金额上限：声明里写了才有，按人民币元；没写就是不限 */
   const capText = ag => ag.cap ? S.ag.capV(num(String(ag.cap))) : S.ag.capNone;
+  /* 名片里的换行：分隔点跟着前一项，数与它的量词不拆开 */
+  const snug = t => t.replace(/ · /g, '\u00a0· ').replace(/） 等/, '）等').replace(/ ?等 (\d+) 地/, m => (m[0] === ' ' ? ' ' : '') + m.trim().replace(/ /g, '\u00a0')).replace(/ (\d+) 地/g, '\u00a0$1\u00a0地').replace(/最低加价 (\S+) 元/, '最低加价\u00a0$1\u00a0元');
   function agentCard(ag, o = {}) {
     const G = S.ag, U = window.AM.bu, T = U.T, names = ag.platforms.map(platName), est = o.est;
     return el(o.tag || 'button', Object.assign({ class: 'ag' + (o.on ? ' on' : '') }, o.tag ? {} : { type: 'button' }, o.attrs || {}, { onclick: o.onclick || (() => openAgent(ag)) }),
-      el('div', { class: 'agh' }, avatarOf(agentProfile(ag), 'lg'), el('div', {}, el('b', {}, agentName(ag)), el('small', {}, names.slice(0, 3).join(S.sep) + (names.length > 3 ? G.more(names.length - 3) : ''))), scopeTag(ag)),
-      el('div', { class: 'agr' }, el('span', {}, G.rule), el('b', {}, U.markup(ag))),
+      el('div', { class: 'agh' }, avatarOf(agentProfile(ag), 'lg'), el('div', {}, el('b', {}, agentName(ag)), el('small', {}, names.slice(0, 3).join(S.sep) + (names.length > 3 ? G.more(names.length - 3) : '')))),
+      el('div', { class: 'agr' }, el('span', {}, G.rule), el('b', {}, snug(U.feeText(ag.fee)) || (L(ag, 'rule') ? null : '—'), L(ag, 'rule') ? el('i', { class: 'note', dir: 'auto' }, L(ag, 'rule')) : null)),
       ag.cap ? el('div', { class: 'agr agcap' }, el('span', {}, G.capK), el('b', {}, capText(ag))) : null,
-      el('div', { class: 'agr' }, el('span', {}, G.proofs), el('b', {}, ag.proofs.length ? ag.proofs.map(k => S.src.proof[k]).join(S.sep) : '—')),
-      o.to && o.to !== 'CN' ? window.AM.pl.shipRows(ag, o.to).map(([k, v]) => el('div', { class: 'agr' }, el('span', {}, k), el('b', {}, v))) : el('div', { class: 'agr' }, el('span', {}, G.destK), el('b', {}, shipText(ag))),
+      el('div', { class: 'agr' }, el('span', {}, G.proofs), el('b', {}, ag.proofs.length ? snug(ag.proofs.map(k => S.src.proof[k]).join(S.sep)) : '—')),
+      o.to && o.to !== 'CN' ? window.AM.pl.shipRows(ag, o.to).map(([k, v]) => el('div', { class: 'agr' }, el('span', {}, k), el('b', {}, v))) : el('div', { class: 'agr' }, el('span', {}, G.destK), el('b', {}, snug(shipText(ag)))),
       o.ban ? el('div', { class: 'agr' }, el('span', {}, T.bansK), o.ban) : null,
       est && est.rows.length ? el('div', { class: 'agest' }, est.rows.map(([k, v, more]) => el('div', { class: 'agr' }, el('span', {}, k, more ? el('small', {}, more) : null), el('b', {}, v))), est.total ? el('div', { class: 'agr agtotal' }, el('span', {}, est.total[0]), el('b', {}, est.total[1])) : null) : null,
       est && est.over ? el('span', { class: 'tag warm' }, T.over) : null,
-      el('div', { class: 'agf' }, agentRecord(ag).concat(ag.reply ? T.replyShort[ag.reply] : []).join(S.sep)), ag.paused ? el('span', { class: 'tag warm' }, T.paused) : null, verdictTag(agentShort(ag)));
+      el('div', { class: 'agf' }, el('span', {}, agentRecord(ag).concat(ag.reply ? T.replyShort[ag.reply] : []).join(S.sep)), scopeTag(ag)), ag.paused ? el('span', { class: 'tag warm' }, T.paused) : null, verdictTag(agentShort(ag)));
   }
   /* 一位代购的全部声明 */
   /* 代购页的地址：发出去就是这位代购的声明，点进来可以直接发链接给他 */
