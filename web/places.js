@@ -8,7 +8,7 @@
     where: 'Where should it go?', what: 'What do you want?', ship: 'Freight for 1 kg', low: v => `from ${v} USDC`, count: 'Agents', pick: 'Choose your country', all: 'All countries and regions', any: 'All agents', find: 'Search countries and regions', none: 'No such country or region.',
     agents: n => n === 1 ? '1 agent' : `${n} agents`, no: 'No agent yet', home: 'Within China', noneT: c => `No agent ships to ${c} yet`, noneS: 'Leave your request here and you will be notified once one does.',
     want: 'Notify me', wanted: 'You are on the list. You will be notified once an agent ships there.', unwant: 'Leave the list', wantN: n => `${n} waiting`, waitN: n => `${n} buyers waiting`,
-    whole: r => `All of ${r}`, pickAll: r => `Select all of ${r}`, dropAll: r => `Clear ${r}`, some: (r, n) => `${r} · ${n}`, more: n => ` and ${n} more`, add: 'Choose destinations', picked: n => n === 1 ? '1 destination' : `${n} destinations`, ok: 'Done', clear: 'Clear selection', chosen: c => `Selected: ${c}`,
+    whole: r => `All of ${r}`, noMe: r => `${r} (Middle East not included)`, pickAll: r => `Select all of ${r}`, dropAll: r => `Clear ${r}`, some: (r, n) => `${r} · ${n}`, more: n => ` and ${n} more`, add: 'Choose destinations', picked: n => n === 1 ? '1 destination' : `${n} destinations`, ok: 'Done', clear: 'Clear selection', chosen: c => `Selected: ${c}`,
     r: { top: 'Common', la: 'Latin America', me: 'Middle East', af: 'Africa', as: 'Asia', eu: 'Europe', na: 'North America', oc: 'Oceania' },
     kg: v => `about ${v} USDC for 1 kg`, freight: 'Freight', time: 'Transit', noRate: 'Asked in the quote',
     appT: 'Install Eravon', appS: 'Paying and confirming receipt happen in Eravon. Until you have the goods, your money stays in the order’s own contract.', app: [['Download Eravon', 'Android 11 or later.'], ['Install it', 'Open the downloaded file. If the phone asks, allow this browser to install apps.'], ['Create a wallet', 'Open Eravon, choose a passcode, then add USDC to the address under Receive.'], ['Come back here', 'Return to this page and go on. Your place is kept.']],
@@ -19,7 +19,7 @@
     where: '寄到哪里？', what: '要买什么？', ship: '1 kg 国际运费', low: v => `${v} USDC 起`, count: '代购', pick: '选择国家或地区', all: '全部国家和地区', any: '全部代购', find: '搜索国家或地区', none: '没有这个国家或地区。',
     agents: n => `${n} 位代购`, no: '暂无代购', home: '中国境内', noneT: c => `暂无代购寄往${c}`, noneS: '登记后，有代购可以寄到时会通知你。',
     want: '有代购时通知我', wanted: '已登记。有代购可以寄到时会通知你。', unwant: '取消登记', wantN: n => `${n} 人在等`, waitN: n => `${n} 位买家在等`,
-    whole: r => `${r}全部`, pickAll: r => `全选${r}`, dropAll: r => `取消${r}`, some: (r, n) => `${r} ${n} 地`, more: n => ` 等 ${n} 地`, add: '选择寄送地', picked: n => `已选 ${n} 地`, ok: '完成', clear: '取消选择', chosen: c => `已选 ${c}`,
+    whole: r => `${r}全部`, noMe: r => `${r}（不含中东）`, pickAll: r => `全选${r}`, dropAll: r => `取消${r}`, some: (r, n) => `${r} ${n} 地`, more: n => ` 等 ${n} 地`, add: '选择寄送地', picked: n => `已选 ${n} 地`, ok: '完成', clear: '取消选择', chosen: c => `已选 ${c}`,
     r: { top: '常用', la: '拉丁美洲', me: '中东', af: '非洲', as: '亚洲', eu: '欧洲', na: '北美', oc: '大洋洲' },
     kg: v => `1 kg 约 ${v} USDC`, freight: '国际运费', time: '时效', noRate: '以报价为准',
     appT: '安装 Eravon', appS: '付款与确认收货都在 Eravon 中进行。收到商品之前，货款一直在该订单的合约里。', app: [['下载 Eravon', '需要安卓 11 或更高版本。'], ['安装', '打开下载的文件。手机询问时，允许本浏览器安装应用。'], ['创建钱包', '打开 Eravon，设置口令，再把 USDC 转入「收款」里的地址。'], ['回到本页', '继续刚才的操作，进度会保留。']],
@@ -103,7 +103,7 @@
       const k = q.value.trim().toLowerCase();
       tabs.replaceChildren(...[...(only ? [] : ['top']), ...regs].map(r => { const n = multi && r !== 'top' ? inReg(r).filter(has).length : 0; return el('button', { type: 'button', role: 'tab', class: 'chip' + (!k && r === reg ? ' on' : ''), 'aria-selected': !k && r === reg, 'data-r': r, onclick: () => { reg = r; q.value = ''; draw(); } }, r === 'cn' ? T.prov : T.r[r], n ? el('small', {}, n) : null); }));
       /* 按大洲整个选上或取消，再在下面增减单个国家 */
-      if (multi) { const l = !k && reg !== 'top' ? inReg(reg) : [], full = l.length > 0 && l.every(has); many.replaceChildren(...[el('span', {}, T.picked(cur().length)), l.length ? el('button', { type: 'button', class: 'btn sm', id: 'pl-all', onclick: () => { onmany(l, !full); draw(); } }, (full ? T.dropAll : T.pickAll)(reg === 'cn' ? T.prov : T.r[reg])) : null].filter(Boolean)); }
+      if (multi) { const l = !k && reg !== 'top' ? inReg(reg) : [], full = l.length > 0 && l.every(has); many.replaceChildren(...[el('span', {}, T.picked(cur().length)), l.length ? el('button', { type: 'button', class: 'btn sm', id: 'pl-all', onclick: () => { onmany(l, !full); draw(); } }, full ? T.dropAll(reg === 'cn' ? T.prov : T.r[reg]) : reg === 'as' ? T.noMe(T.pickAll(T.r.as)) : T.pickAll(reg === 'cn' ? T.prov : T.r[reg])) : null].filter(Boolean)); }
       let l = k ? byName([...known, ...(provs ? PROVS() : [])].filter(c => allow(c) && (words.get(c) || c.toLowerCase()).includes(k))) : reg === 'top' ? common(17) : byName(inReg(reg));
       if (multi && !k && reg === 'top') l = [...new Set([...cur(), ...l])];
       if (home && ((!k && reg === 'top') || (k && (T.home + ' china 中国 cn').toLowerCase().includes(k)))) l = ['CN', ...l.filter(c => c !== 'CN')];
@@ -120,10 +120,10 @@
     if (!A.isMobile) requestAnimationFrame(() => q.focus({ preventScroll: true }));
     return sh;
   }
-  /* 一组国家归成几块：整洲的写「非洲全部」，一洲选了很多的写「亚洲 12 地」，其余逐个写国家 */
+  /* 一组国家归成几块：整洲的写「非洲全部」，中东另是一组，没选满时「亚洲全部」后面注明不含；一洲选了很多的写「亚洲 12 地」，其余逐个写国家 */
   function chunks(to) {
     const set = new Set(to), out = [];
-    for (const r of [...REGS, 'cn']) { const all = r === 'cn' ? PROVS() : REG[r], w = r === 'cn' ? T.prov : T.r[r], l = all.filter(c => set.has(c)); if (!l.length) continue; if (l.length === all.length) out.push({ r, l, t: T.whole(w), full: true }); else if (l.length > 8) out.push({ r, l, t: T.some(w, l.length) }); else out.push(...l.map(c => ({ c, l: [c], t: r === 'cn' ? wordOf(c) : A.ccName(c) }))); }
+    for (const r of [...REGS, 'cn']) { const all = r === 'cn' ? PROVS() : REG[r], w = r === 'cn' ? T.prov : T.r[r], l = all.filter(c => set.has(c)); if (!l.length) continue; if (l.length === all.length) out.push({ r, l, t: r === 'as' && !REG.me.every(c => set.has(c)) ? T.noMe(T.whole(w)) : T.whole(w), full: true }); else if (l.length > 8) out.push({ r, l, t: T.some(w, l.length) }); else out.push(...l.map(c => ({ c, l: [c], t: r === 'cn' ? wordOf(c) : A.ccName(c) }))); }
     /* 中国境内排在最前，「其余所有地区」排在最后 */
     out.sort((a, b) => b.l.length - a.l.length); return [set.has('CN') ? { c: 'CN', l: ['CN'], t: T.home } : null, ...out, set.has('*') ? { c: '*', l: ['*'], t: T.every } : null].filter(Boolean);
   }
