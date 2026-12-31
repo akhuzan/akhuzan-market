@@ -27,7 +27,7 @@ pub fn routes() -> Router<Arc<App>> {
 }
 
 /// For the account `[judge]` names, signed in; to everyone else there is nothing here.
-fn judge_only(app: &App, auth: &Auth) -> ApiResult<()> {
+pub(crate) fn judge_only(app: &App, auth: &Auth) -> ApiResult<()> {
     match app.cfg.judge.as_deref() == Some(auth.address.as_str()) {
         true => Ok(()),
         false => Err(ApiError::not_found("no such endpoint")),
@@ -212,6 +212,15 @@ struct DecideReq {
     note: String,
 }
 
+/// Decide a listing version. False when no row has the key.
+pub(crate) fn set_listing(c: &Connection, key: &str, result: &str, codes: &str, note: &str, now: i64) -> rusqlite::Result<bool> {
+    let n = c.execute(
+        "UPDATE reviews SET status = ?, codes = ?, note = ?, at = ? WHERE key = ?",
+        params![result, codes, note, now, key],
+    )?;
+    Ok(n > 0)
+}
+
 /// A key names what was read, to the letter: once its words change it has another, and a decision
 /// on the old one finds nothing (`E_NOT_FOUND`) instead of passing what nobody has read.
 async fn decide(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody<DecideReq>) -> ApiResult<Json<Value>> {
@@ -239,11 +248,7 @@ async fn decide(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody
                     if !snap.as_deref().is_some_and(|s| offered(s, &req.key)) {
                         return Err(gone());
                     }
-                    let n = tx.execute(
-                        "UPDATE reviews SET status = ?, codes = ?, note = ?, at = ? WHERE key = ?",
-                        params![req.result, codes, note, now, req.key],
-                    )?;
-                    if n == 0 {
+                    if !set_listing(&tx, &req.key, &req.result, &codes, &note, now)? {
                         return Err(gone());
                     }
                 }

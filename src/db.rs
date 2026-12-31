@@ -969,6 +969,12 @@ CREATE TABLE want_bids (
 ) WITHOUT ROWID;
 CREATE INDEX want_bids_shop ON want_bids (shop, updated_at);
 "#,
+    // 43: how a report ended, and declarations the operator took off the record: the chain, which
+    // the market reads them from, still carries them.
+    r#"
+ALTER TABLE reports ADD COLUMN outcome TEXT NOT NULL DEFAULT '';
+CREATE TABLE shares_off (id TEXT PRIMARY KEY) WITHOUT ROWID;
+"#,
 ];
 
 pub fn now() -> i64 {

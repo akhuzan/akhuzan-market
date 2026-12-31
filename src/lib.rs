@@ -70,6 +70,7 @@ pub mod review;
 pub mod rpc;
 pub mod rules;
 pub mod selling;
+pub mod shares;
 pub mod shop;
 pub mod shots;
 pub mod statics;

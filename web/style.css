@@ -2678,6 +2678,12 @@ a.wrow:hover{border-color:var(--line2);box-shadow:var(--shadow-s)}
 .rvby{display:flex;align-items:center;gap:12px;margin-bottom:12px}.rvby>div{display:grid;gap:2px}.rvby b{font-size:14.5px}.rvby small{font-size:13px;color:var(--ink3)}
 .rvacts{display:flex;justify-content:space-between;gap:12px;position:sticky;bottom:0;margin:24px -24px -24px;padding:16px 24px;background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);border-top:1px solid var(--line);border-radius:0 0 var(--r-card) var(--r-card)}
 .rvacts .btn{min-width:104px}
+.rpbody{display:flex;gap:18px;align-items:flex-start}.rpbody>div{flex:1;min-width:0}.rpbody .rvtext:first-child{margin-top:0}.rpbody .rvtext small{font-weight:400;color:var(--ink3)}
+.rppic{flex:none;width:96px;height:128px;object-fit:cover;border-radius:var(--r-m)}
+.rpsaid{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}.rpsaid:last-child{border-bottom:0}.rpsaid b{font-weight:600}.rpsaid p{flex-basis:100%;margin:0}
+.rpt .rpshop .more{margin-top:14px}.rpt .acts .sp{flex:1}.rpt+.rpt,.shsec .rul+.rul{margin-top:12px;padding-top:26px;border-top:1px solid var(--line)}
+.rpt header,.shsec .rul header{flex-wrap:wrap;gap:2px 14px}
+.shsec+.shsec,.shsec+.empty-s,.empty-s+.shsec{margin-top:28px}.shsec h2{font-size:18px;font-weight:600;margin:0 0 6px}.shsec>.hint{margin:0 0 4px}.shsec .rul{margin-top:14px}
 .rjform .radio input{flex:none}.rjform .lab .more{margin-inline-start:auto}
 @media (max-width:899px){
   .rvgrid{grid-template-columns:minmax(0,1fr)}.rvlist{position:static;max-height:none;overflow:visible}

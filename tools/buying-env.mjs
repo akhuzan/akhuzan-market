@@ -17,7 +17,7 @@ export const REPO = dirname(dirname(fileURLToPath(import.meta.url)));
 const BOARD = '0x62d4040839c4d4b9480f0fb60028b257acef6420', LOGIC = '0xaabe2b547b555d08c26ad09cec4d9436bd5c2f80';
 const PCH = '0x231091139f91a9d0914d6e477cb7b93aaac3dc3bbffd0cf452fe6f1fd0cf5519';
 const CODE = '0x363d3d373d3d3d363d73aabe2b547b555d08c26ad09cec4d9436bd5c2f805af43d82803e903d91602b57fd5bf3';
-const USDC = '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913', GUILD = '0x86d87a330940576b3d33e09add32542412b45931', CHAIN = 8453;
+const REGISTRY = '0x5da2894fc5260832330305f50f948401b3c904d8', USDC = '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913', GUILD = '0x86d87a330940576b3d33e09add32542412b45931', CHAIN = 8453;
 export const SELLER = '0x' + 'a1'.repeat(20), BUYER = '0x' + 'b2'.repeat(20);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const keccak = s => execFileSync('cast', ['keccak', s], { encoding: 'utf8' }).trim();
@@ -126,6 +126,8 @@ function chain() {
     },
     /* 在 Eravon 里换了钥 */
     succeed(old, next) { heirs.set(old.toLowerCase(), next.toLowerCase()); },
+    /* 行会在 Galeed 登记合约上公布一份文书（分成声明、客户登记）：返回它的编号 */
+    paper(v) { const doc = Buffer.from(JSON.stringify(v)), id = kec(doc.toString('hex')); push(REGISTRY, [keccak('Published(address,bytes32,bytes)'), '0x' + pad(GUILD), id], '0x' + word(32) + word(doc.length) + Buffer.concat([doc, Buffer.alloc((32 - doc.length % 32) % 32)]).toString('hex')); return id; },
     revoke(termsHash) { gone.add(termsHash); push(LOGIC, [T.revoked, '0x' + pad(SELLER), termsHash], '0x'); },
     /* 卖家提交交付 */
     deliver(a) { const o = orders.get(a); if (o) o.claimed = Math.floor(Date.now() / 1000); push(a, [T.claimed], '0x' + randomBytes(32).toString('hex')); },

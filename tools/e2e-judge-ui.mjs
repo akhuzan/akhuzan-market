@@ -36,7 +36,7 @@ try {
   await B.go('/judge.html', `!!document.querySelector('#judge .empty')`); await B.has('#judge', '未找到该页面'); ok((await B.api('GET', '/judge/reviews')).status === 404 && (await B.api('POST', '/judge/reviews', { kind: 'want', key: 'x', result: 'pass' })).status === 404, '别人读不到也判不了');
   await Q.go('/'); await Q.ev(`(async () => { const j = (p, b) => fetch('/api' + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }).then(r => r.json()), ch = await j('/auth/challenge', { address: '${who.address}' }), r = await j('/auth/login', { address: '${who.address}', nonce: ch.nonce, signature: await AMKeys.signPersonal('${who.priv}', ch.message) }); localStorage.setItem('am.session', JSON.stringify(r.token)); })()`);
   await Q.go('/me.html', `!!document.querySelector('#me-judge')`); ok(await Q.ev(`document.querySelector('#me-judge').getAttribute('href') === 'judge.html'`), '判官的「我的」里有入口'); await A.go('/me.html', `!!document.querySelector('#me-wants')`); ok(!(await A.ev(`document.querySelector('#me-judge')`)), '别人的没有');
-  await Q.go('/judge.html', `document.querySelectorAll('.rvrow').length === 3`); await Q.has('#rv-bell', '有新的待审核内容时提醒你'); await Q.has('.rvtop', '审核 3'); const l = await keys(); ok(l[0].includes('木棉代购') && l[1].includes('入门古琴') && l[2].includes('羊毛围巾'), '等得最久的排在最前');
+  await Q.go('/judge.html', `document.querySelectorAll('.rvrow').length === 3`); await Q.has('#rv-bell', '有新的待审核内容、举报或推广分成时提醒你'); await Q.has('.rvtop', '审核 3'); const l = await keys(); ok(l[0].includes('木棉代购') && l[1].includes('入门古琴') && l[2].includes('羊毛围巾'), '等得最久的排在最前');
   await Q.has('.rvpane', '京东 · 天猫 · 淘宝'); await Q.has('.rvpane', '大件与高价值商品另议'); await Q.has('.rvwho', '没有审核记录'); await both(Q, 'r1-agent');
 
   step('商品：图片、条款、来源与发布者齐全');
@@ -67,6 +67,27 @@ try {
   step('争议一栏还在；英文与排版');
   await Q.go('/judge.html#disputes', `!!document.querySelector('.jdlist')`); await Q.has('#judge', '没有待裁决的订单'); await Q.press('.rvtop .seg button', '审核'); await Q.until('回到审核', `!!document.querySelector('.rvgrid')`);
   await Q.go('/en/judge.html', `!!document.querySelector('.rvgrid')`); await Q.press('.rvbar .seg button', 'Passed'); await Q.until('一条', `document.querySelectorAll('.rvrow').length === 1`); await both(Q, 'r8-en');
+  step('推广：先发声明，再登记客户，链上有了页面自己更新');
+  await Q.go('/judge.html', `!!document.querySelector('.rvgrid')`); await Q.press('.rvbar .seg button', '已驳回'); await Q.until('两条', `document.querySelectorAll('.rvrow').length === 2`); await open('羊毛围巾'); await Q.press('.rvacts .btn', '改为通过'); await A.until('又公开了', `fetch('/data/catalog.json', { cache: 'no-store' }).then(r => r.json()).then(j => j.items.length === 1)`, 25);
+  ok((await Q.api('PUT', '/me/promoter', { address: who.address })).status === 200, '推广人登记'); await A.api('PUT', '/me/records', { referredBy: who.address });
+  await Q.press('.rvtop .seg button', '推广'); await Q.until('等着发声明', `document.querySelectorAll('[data-declare]').length === 1`, 15); await Q.has('.rvtop', '推广 1'); for (const t of ['发布分成声明', '30%，每位客户 180 天', '公共分账合约', 'Base', '名下 1 位卖家']) await Q.has('#judge', t); await both(Q, 's1-declare');
+  const G = '0x86d87a330940576b3d33e09add32542412b45931', now = Math.floor(Date.now() / 1000), base = { guild: G, issued: now, kind: 'galeed.payout/1' };
+  const id = env.chain.paper({ act: 'referral', broker: who.address.toLowerCase(), chainId: 8453, from: now - 60, ...base, schedule: [{ bps: 3000, days: 180 }], split: {}, until: now + 180 * 86400 });
+  await Q.until('等着登记客户', `document.querySelectorAll('[data-client]').length === 1 && !document.querySelector('[data-declare]')`, 25); await Q.has('#judge', '木棉代购'); await Q.has('#judge', '登记上链之后开案的订单才计入分成'); ok(await Q.ev(`document.querySelector('[data-client] .cbox').innerText.includes(${J(id.slice(0, 6))})`), '写着是哪一份声明'); await both(Q, 's2-client');
+  env.chain.paper({ act: 'client', client: SELLER, declaration: id, ...base }); await Q.until('已登记', `document.querySelectorAll('[data-done]').length === 1 && !document.querySelector('[data-client]')`, 25); await Q.has('#judge', '没有等待上链的分成'); ok(!(await Q.text('.rvtop')).includes('推广 1'), '数字消了'); await both(Q, 's3-done');
+
+  step('举报：从商品页报上来，判官当场处理，能撤销');
+  const item = await A.ev(`fetch('/data/catalog.json', { cache: 'no-store' }).then(r => r.json()).then(j => j.items[0].id)`), me = await A.ev(`AM.session.account.address`);
+  await B.go('/item.html?id=' + item, `!!document.querySelector('.reportlink')`); await B.click('.reportlink'); await B.click('.sheet input[value=mismatch]'); await B.set({ '.sheet textarea': '图片是网图，和详情里的材质对不上。' }); await B.click('.sheet .btn.primary'); await B.has('body', '已提交举报');
+  ok((await B.api('POST', '/reports', { kind: 'shop', target: me, reason: 'scam', note: '让我加微信转账' })).status === 200, '店铺也报一条');
+  await Q.go('/judge.html#reports', `document.querySelectorAll('.rpt').length === 2`); await Q.has('.rvtop', '举报 2'); for (const t of ['羊毛围巾', '图文与实际不符', '图片是网图', '仍在公开', '诈骗或引导站外交易', '让我加微信转账']) await Q.has('#judge', t); ok(!(await Q.text('#judge')).includes('海边的人'), '不写是谁举报的'); await both(Q, 't1-reports');
+  await Q.click('[data-kind=item] [data-act=down]'); await Q.click('#rj-go'); await Q.has('.sheet .err.on', '尚未选择原因'); await Q.ev(`document.querySelector('input[name=rj][value=M-MISMATCH]').click()`); await both(Q, 't2-down'); await Q.click('#rj-go'); await Q.until('少了一条', `document.querySelectorAll('.rpt').length === 1`); await A.until('下架了', `fetch('/data/catalog.json', { cache: 'no-store' }).then(r => r.json()).then(j => j.items.length === 0)`, 25); ok(true, '几秒内下架');
+  const listed = `fetch('/data/stops.json', { cache: 'no-store' }).then(r => r.json()).then(j => j.stops.length)`;
+  await Q.click('[data-act=stop]'); await Q.has('.sheet', '停用名单中公示'); await Q.set({ '#st-note': '引导买家站外转账' }); await both(Q, 't3-stop'); await Q.click('#st-go'); await Q.has('#judge', '没有待处理的举报'); await A.until('进了停用名单', `${listed}.then(n => n === 1)`, 20);
+  await Q.press('.rvbar .seg button', '已处理'); await Q.until('两条', `document.querySelectorAll('.rpt').length === 2`); await Q.has('#judge', '已停用店铺'); await both(Q, 't4-settled'); await Q.click('[data-act=undo]'); await A.until('撤销了', `${listed}.then(n => n === 0)`, 20); await Q.has('#judge', '已撤销处理'); ok(!(await Q.ev(`!!document.querySelector('[data-act=undo]')`)), '撤销只一次');
+  await Q.go('/en/judge.html#reports', `!!document.querySelector('.jdlist')`); await Q.press('.rvbar .seg button', 'Settled'); await both(Q, 't5-en');
+  ok((await B.api('GET', '/judge/reports')).status === 404 && (await B.api('GET', '/judge/shares')).status === 404, '别人读不到这两栏');
+
   step('代购自己的一侧：修改与撤回都在状态旁边');
   await A.go('/seller-agent.html', `!!document.querySelector('#ag-edit')`); await A.has('.bindrow', '已在代购名单'); await A.has('#ag-note', '改动后需重新审核'); await both(A, 'r9-mine');
   await A.click('#ag-edit'); await A.until('到了声明那一段', `document.querySelector('#ag-decl').getBoundingClientRect().top < 200 && document.activeElement.id === 'ag-home'`);

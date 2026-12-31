@@ -32,6 +32,7 @@ use crate::app::App;
 use crate::auth::Auth;
 use crate::config::{Config, Declaration, Referrer};
 use crate::db::{self, iso};
+use crate::derive::Snapshot;
 use crate::error::{ApiError, ApiResult, JsonBody};
 use crate::eth;
 
@@ -55,31 +56,27 @@ fn declarations(c: &Connection, address: &str) -> rusqlite::Result<Vec<Declarati
     rows.collect()
 }
 
-/// The promoters and what the guild has declared for each.
+/// The promoters and what the guild has declared for each, nothing yet included.
 pub fn promoters(c: &Connection) -> Result<std::collections::HashMap<String, Vec<Declaration>>> {
     let mut st = c.prepare("SELECT address FROM referrers WHERE promo = 1")?;
     let rows: Vec<String> = st.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
     let mut out = std::collections::HashMap::new();
     for address in rows {
         let ds = declarations(c, &address)?;
-        if !ds.is_empty() {
-            out.insert(address, ds);
-        }
+        out.insert(address, ds);
     }
     Ok(out)
 }
 
-/// The sellers a promoter brought that have something on sale: seller keys bound to an
-/// account that arrived by its link.
-fn sellers_of(c: &Connection, promoter: &str) -> rusqlite::Result<i64> {
-    c.query_row(
-        "SELECT COUNT(DISTINCT i.seller) FROM items i
-         JOIN accounts a ON a.address = i.account
-         JOIN account_sellers s ON s.account = i.account AND s.seller = i.seller
-         WHERE a.referred_by = ? AND i.on_sale = 1",
-        [promoter],
-        |r| r.get(0),
-    )
+/// The sellers a promoter brought that have listed or quoted something, counted by seller key.
+fn sellers_of(c: &Connection, snap: Option<&Snapshot>, promoter: &str) -> Result<usize> {
+    let Some(snap) = snap else { return Ok(0) };
+    let l = crate::referrals::brought(c, snap)?;
+    Ok(l.iter()
+        .filter(|b| b.promoter == promoter)
+        .map(|b| b.seller.as_str())
+        .collect::<std::collections::HashSet<_>>()
+        .len())
 }
 
 /// An order as the figures need it: chain, seller, buyer, when it opened, what its terminal
@@ -104,7 +101,7 @@ fn order_facts(app: &App) -> Vec<OrderFact> {
 /// days the declaration promises each client; where a client has several notes on a chain
 /// the earliest counts, as on chain. `due` is the declared share of what those orders'
 /// terminals credited to the judge, in the token's units.
-fn figures(c: &Connection, promoter: &str, orders: &[OrderFact]) -> Result<Value> {
+fn figures(c: &Connection, snap: Option<&Snapshot>, promoter: &str, orders: &[OrderFact]) -> Result<Value> {
     let accounts: i64 = c.query_row("SELECT COUNT(*) FROM accounts WHERE referred_by = ?", [promoter], |r| r.get(0))?;
     let mut st = c.prepare(
         "SELECT n.client, n.chain, n.bps, n.done_at, d.client_days FROM referral_notes n
@@ -136,7 +133,7 @@ fn figures(c: &Connection, promoter: &str, orders: &[OrderFact]) -> Result<Value
         count += 1;
         due += paid.unwrap_or(0).saturating_mul(*bps) / 10_000;
     }
-    Ok(json!({"accounts": accounts, "sellers": sellers_of(c, promoter)?, "orders": count, "due": due.to_string()}))
+    Ok(json!({"accounts": accounts, "sellers": sellers_of(c, snap, promoter)?, "orders": count, "due": due.to_string()}))
 }
 
 /// The referrers entered by hand that the guild has declared for: what the catalog lists
@@ -159,7 +156,7 @@ fn declaration_json(d: &Declaration) -> Value {
 }
 
 /// One registration as its owner sees it; `null` when the account has none.
-fn view(c: &Connection, account: &str, orders: &[OrderFact]) -> Result<Value> {
+fn view(c: &Connection, snap: Option<&Snapshot>, account: &str, orders: &[OrderFact]) -> Result<Value> {
     let row: Option<(String, i64)> = c
         .query_row("SELECT address, created_at FROM referrers WHERE account = ? AND promo = 1", [account], |r| {
             Ok((r.get(0)?, r.get(1)?))
@@ -178,7 +175,7 @@ fn view(c: &Connection, account: &str, orders: &[OrderFact]) -> Result<Value> {
             v
         })
         .collect();
-    let mut p = figures(c, &address, orders)?;
+    let mut p = figures(c, snap, &address, orders)?;
     p["address"] = json!(address);
     p["at"] = json!(iso(at));
     p["bound"] = json!(crate::proofs::holds(c, account, &address)?);
@@ -187,8 +184,8 @@ fn view(c: &Connection, account: &str, orders: &[OrderFact]) -> Result<Value> {
 }
 
 async fn mine(State(app): State<Arc<App>>, auth: Auth) -> ApiResult<Json<Value>> {
-    let (a, orders) = (auth.address, order_facts(&app));
-    Ok(Json(app.store.read(move |c| Ok::<_, ApiError>(view(c, &a, &orders)?)).await?))
+    let (a, orders, snap) = (auth.address, order_facts(&app), app.market.snapshot());
+    Ok(Json(app.store.read(move |c| Ok::<_, ApiError>(view(c, snap.as_deref(), &a, &orders)?)).await?))
 }
 
 #[derive(Deserialize)]
@@ -202,7 +199,7 @@ struct RegisterReq {
 /// the guild has declared nothing for it.
 async fn register(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody<RegisterReq>) -> ApiResult<Json<Value>> {
     let address = eth::parse_address(&req.address).ok_or_else(|| ApiError::form("the address must be 0x and 40 hexadecimal digits"))?;
-    let (account, orders) = (auth.address, order_facts(&app));
+    let (account, orders, snap) = (auth.address, order_facts(&app), app.market.snapshot());
     let out = app
         .store
         .write(move |c| {
@@ -235,7 +232,7 @@ async fn register(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBo
                  ON CONFLICT(address) DO UPDATE SET account = excluded.account",
                 params![address, account, db::now()],
             )?;
-            let v = view(&tx, &account, &orders)?;
+            let v = view(&tx, snap.as_deref(), &account, &orders)?;
             tx.commit()?;
             Ok::<_, ApiError>(v)
         })
@@ -292,7 +289,8 @@ After posting a share declaration on chain (in the guild's Galeed desk), record 
 once each; the promoter stays unlisted. On an address nobody registered: a referrer is
 entered by hand and listed in the catalog, and listings that name it owe client notes.
 `list` marks each row promoter or referrer, and for a promoter says how many of its sellers
-have something on sale. `--tx` is the transaction the declaration was posted in; the
+have listed or quoted something. The server reads a promoter's declarations from the chain by
+itself; one that `undeclare` takes off the record stays off until it is declared again. `--tx` is the transaction the declaration was posted in; the
 promoter's own page links to it. Times are like 2026-12-17T08:00:00Z. `remove` drops a row and what
 was recorded for it here; what is on chain stays there.";
 
@@ -308,6 +306,7 @@ pub fn run(cfg: &Config, args: &[String]) -> Result<()> {
             let want = rest.iter().position(|a| a == "--status").and_then(|i| rest.get(i + 1)).cloned();
             let json_out = rest.iter().any(|a| a == "--json");
             let c = open(cfg)?;
+            let snap = crate::derive::derive(cfg, &crate::derive::load(&c)?);
             let mut st = c.prepare("SELECT address, COALESCE(account, ''), name, created_at, promo FROM referrers ORDER BY created_at, address")?;
             let rows: Vec<(String, String, String, i64, i64)> = st
                 .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))?
@@ -319,7 +318,7 @@ pub fn run(cfg: &Config, args: &[String]) -> Result<()> {
                     continue;
                 }
                 let kind = if promo == 1 { "promoter" } else { "referrer" };
-                let sellers = if promo == 1 { sellers_of(&c, &address)? } else { 0 };
+                let sellers = if promo == 1 { sellers_of(&c, Some(&snap), &address)? } else { 0 };
                 if json_out {
                     println!(
                         "{}",
@@ -329,7 +328,7 @@ pub fn run(cfg: &Config, args: &[String]) -> Result<()> {
                     continue;
                 }
                 if promo == 1 {
-                    println!("{address}  promoter  {status}  {}  {sellers} seller(s) on sale", iso(at));
+                    println!("{address}  promoter  {status}  {}  {sellers} seller(s) trading", iso(at));
                 } else {
                     println!("{address}  referrer  {status}  {}  {}", iso(at), crate::listing::visible(&name));
                 }
@@ -400,15 +399,19 @@ pub fn run(cfg: &Config, args: &[String]) -> Result<()> {
                 "INSERT OR REPLACE INTO referrer_declarations (id, address, chain, bps, client_days, from_at, until_at, created_at, tx) VALUES (?,?,?,?,?,?,?,?,?)",
                 params![id, address, chain as i64, bps, days, from, until, db::now(), posted],
             )?;
+            c.execute("DELETE FROM shares_off WHERE id = ?", [&id])?;
             println!("declared {address} chain {chain} {id} {bps} bps");
             Ok(())
         }
         "undeclare" => {
             let id = rest.first().context("name the declaration id")?.to_ascii_lowercase();
-            let n = open(cfg)?.execute("DELETE FROM referrer_declarations WHERE id = ?", [&id])?;
+            let c = open(cfg)?;
+            let n = c.execute("DELETE FROM referrer_declarations WHERE id = ?", [&id])?;
             if n == 0 {
                 bail!("no such declaration recorded");
             }
+            // It is on chain still: say not to take it up from there.
+            c.execute("INSERT OR IGNORE INTO shares_off (id) VALUES (?)", [&id])?;
             println!("undeclared {id}");
             Ok(())
         }

@@ -6164,7 +6164,7 @@ async fn promotion() {
     assert!(
         ok && out
             .lines()
-            .any(|l| l.contains(&promoter) && l.contains("promoter") && l.contains("pending") && l.contains("1 seller(s) on sale")),
+            .any(|l| l.contains(&promoter) && l.contains("promoter") && l.contains("pending") && l.contains("1 seller(s) trading")),
         "{out}"
     );
 
@@ -6411,6 +6411,336 @@ async fn promotion() {
         call(M::GET, "/api/me/promoter", &p2token, None).await.1["promoter"]["sellers"].as_i64() == before.map(|n| n + 1)
     })
     .await;
+}
+
+/// A document the guild publishes on Galeed's registry, as its Galeed writes it. Returns its number.
+fn publish_paper(m: &Mock, by: &str, doc: &Value, block: u64) -> String {
+    let doc = serde_json::to_vec(doc).unwrap();
+    let word_of = format!("0x{}", hex(&akhuzan_market::eth::keccak256(&doc)));
+    let mut padded = doc.clone();
+    padded.resize(doc.len().div_ceil(32) * 32, 0);
+    let data = format!("0x{}{}{}", word(32), word(doc.len() as u128), hex(&padded));
+    let topics = vec![topic(consts::SIG_PUBLISHED), format!("0x{}", pad(by)), word_of.clone()];
+    m.lock().unwrap().push(consts::REGISTRY, topics, data, block);
+    word_of
+}
+
+/// Promotion end to end, with nothing copied by hand: an agent that only quotes is a seller
+/// brought; the judge hears there is a share to declare and sees for whom; the declaration and
+/// the client note the guild publishes are found on chain; the order opened after them owes the share.
+#[tokio::test]
+async fn shares_read_from_the_chain() {
+    let (a, a_url) = start_mock(ALPHA, true).await;
+    let (_b, b_url) = start_mock(BETA, true).await;
+    let srv = start(&a_url, &b_url).await;
+    let ((promoter, ptoken), (agent, atoken), (_, jtoken)) = (srv.sign_in(31).await, srv.sign_in(32).await, srv.sign_in(JUDGE_KEY).await);
+    let (seller, _) = srv.sign_in(33).await;
+    let (stranger, _) = srv.sign_in(34).await;
+    let put = |path: &str, token: &str, body: Value| {
+        let rb = srv.http.put(format!("{}{path}", srv.base)).bearer_auth(token.to_string()).json(&body);
+        async move { rb.send().await.unwrap().status().as_u16() }
+    };
+    assert_eq!(put("/api/me/promoter", &ptoken, json!({"address": promoter})).await, 200);
+    assert_eq!(put("/api/me/records", &atoken, json!({"referredBy": promoter})).await, 200);
+    assert_eq!(put(&format!("/api/me/sellers/{seller}"), &atoken, json!({})).await, 200);
+    {
+        // A channel for the judge, so that it can be told.
+        let c = rusqlite::Connection::open(srv.data().join("akhuzan-market.db")).unwrap();
+        c.busy_timeout(Duration::from_secs(10)).unwrap();
+        let judge = address_of(&SigningKey::from_slice(&[JUDGE_KEY; 32]).unwrap());
+        c.execute("INSERT INTO telegram_links (account, chat, lang, created_at) VALUES (?, 1, 'zh', 0)", [&judge])
+            .unwrap();
+    }
+    let told = || {
+        let c = rusqlite::Connection::open(srv.data().join("akhuzan-market.db")).unwrap();
+        c.busy_timeout(Duration::from_secs(10)).unwrap();
+        c.query_row("SELECT COUNT(*) FROM notes WHERE kind = 'share' AND link = 'judge.html#shares'", [], |r| {
+            r.get::<_, i64>(0)
+        })
+        .unwrap()
+    };
+    let shares = || async { srv.get_json("/api/judge/shares", &jtoken).await.1 };
+    assert_eq!(srv.get_json("/api/judge/shares", &atoken).await.0, 404, "the judge's alone");
+    assert_eq!(shares().await["declare"], json!([]));
+
+    // A quote waits for no review and is in no catalog: it brings the seller all the same. One
+    // that claims an account that never named its key brings nobody.
+    let quote = |n: u8, account: &str| {
+        goods(
+            "降噪耳机",
+            "按链接。",
+            &format!("item quote00{n}\ncategory electronics/audio\naccount {account}\nsource jd https://item.jd.com/1.html\nproof waybill\nlimit 1\nquote 0123456789abcdef"),
+            &[],
+        )
+    };
+    let posted = post_listing(&a, &spec(ALPHA, &seller, &quote(1, &agent)), 101);
+    post_listing(&a, &spec(ALPHA, &stranger, &quote(2, &agent)), 101);
+    set_latest(&a, 104);
+    srv.indexed(104, 100).await;
+    let v = poll("the share to declare", || async {
+        let v = shares().await;
+        (v["declare"].as_array().is_some_and(|l| l.len() == 1)).then_some(v)
+    })
+    .await;
+    assert_eq!(v["terms"], json!({"bps": 3000, "days": 180}));
+    assert_eq!(
+        (&v["declare"][0]["promoter"], &v["declare"][0]["chains"], &v["declare"][0]["sellers"]),
+        (&json!(promoter), &json!([ALPHA]), &json!(1)),
+        "{v}"
+    );
+    wait("the judge told of the share", || async { told() == 1 }).await;
+    let (_, mine) = srv.get_json("/api/me/promoter", &ptoken).await;
+    assert_eq!(
+        (mine["promoter"]["sellers"].as_i64(), mine["promoter"]["declarations"].as_array().map(Vec::len)),
+        (Some(1), Some(0))
+    );
+
+    // The guild declares. What someone else publishes in its name, or for another chain, is nothing.
+    let guild = consts::GUILD_ADDRESS;
+    let paper = |chain: u64, issued: u64| {
+        json!({"act": "referral", "broker": promoter, "chainId": chain, "from": 1_700_000_000, "guild": guild, "issued": issued, "kind": "galeed.payout/1",
+               "schedule": [{"bps": 3000, "days": 180}], "split": {}, "until": 4_000_000_000u64})
+    };
+    publish_paper(&a, &stranger, &paper(ALPHA, 1), 105);
+    publish_paper(&a, guild, &paper(BETA, 2), 105);
+    let declared = publish_paper(&a, guild, &paper(ALPHA, 3), 105);
+    publish_paper(&a, guild, &paper(ALPHA, 4), 105);
+    set_latest(&a, 108);
+    srv.indexed(108, 100).await;
+    let v = poll("the client to add", || async {
+        let v = shares().await;
+        (v["add"].as_array().is_some_and(|l| l.len() == 1)).then_some(v)
+    })
+    .await;
+    assert_eq!(v["declare"], json!([]));
+    assert_eq!((&v["add"][0]["client"], &v["add"][0]["declaration"]), (&json!(seller), &json!(declared)), "{v}");
+    wait("the judge told of the client", || async { told() == 2 }).await;
+    let (_, mine) = srv.get_json("/api/me/promoter", &ptoken).await;
+    assert_eq!(
+        mine["promoter"]["declarations"].as_array().map(Vec::len),
+        Some(1),
+        "sent twice, it counts once: {mine}"
+    );
+
+    // It adds the client; the order opened after that owes the share.
+    let note = json!({"act": "client", "client": seller, "declaration": declared, "guild": guild, "issued": 5, "kind": "galeed.payout/1"});
+    publish_paper(&a, guild, &note, 109);
+    let inst = order_at("c7");
+    open_order(&a, &inst, &seller, &posted.terms_hash, 25_000_000, 111, true);
+    event(&a, &inst, "Closed(uint8,uint256,uint256,uint256,uint256)", &[1, 0, 25_000_000, 625_000, 0], 112);
+    set_latest(&a, 116);
+    srv.indexed(116, 100).await;
+    let v = poll("the client added", || async {
+        let v = shares().await;
+        (v["done"].as_array().is_some_and(|l| l.len() == 1)).then_some(v)
+    })
+    .await;
+    assert_eq!(
+        (&v["add"], &v["done"][0]["doneAt"]),
+        (&json!([]), &json!(akhuzan_market::db::iso(time_of(109)))),
+        "{v}"
+    );
+    let due = poll("the share owed", || async {
+        let (_, v) = srv.get_json("/api/me/promoter", &ptoken).await;
+        (v["promoter"]["orders"] == 1).then(|| v["promoter"]["due"].clone())
+    })
+    .await;
+    assert_eq!(due, "187500");
+
+    // The signer, arriving with the very transaction, is told all is well.
+    let row = srv.admin_get("/admin/referrals?status=done").await[0].clone();
+    let (st, _) = srv.admin_post(&format!("/admin/referrals/{}", row["id"]), json!({"tx": row["tx"]})).await;
+    assert_eq!(st, 200);
+    // A declaration the operator takes off the record is not taken up from the chain again.
+    let (ok, _, err) = srv.cli(&["referrer", "undeclare", &declared]);
+    assert!(ok, "{err}");
+    shares().await;
+    tokio::time::sleep(Duration::from_secs(5)).await;
+    let (_, mine) = srv.get_json("/api/me/promoter", &ptoken).await;
+    assert!(
+        mine["promoter"]["declarations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|d| d["id"] != declared.as_str()),
+        "{mine}"
+    );
+}
+
+/// What is reported reaches the judge, who acts on it from one page; whoever reported it hears.
+#[tokio::test]
+async fn reports_reach_the_judge() {
+    let (a, a_url) = start_mock(ALPHA, true).await;
+    let (_b, b_url) = start_mock(BETA, true).await;
+    let srv = start(&a_url, &b_url).await;
+    let ((shop, stoken), (r1, t1), (_, t2), (judge, jtoken)) = (
+        srv.sign_in(41).await,
+        srv.sign_in(42).await,
+        srv.sign_in(43).await,
+        srv.sign_in(JUDGE_KEY).await,
+    );
+    let db = || {
+        let c = rusqlite::Connection::open(srv.data().join("akhuzan-market.db")).unwrap();
+        c.busy_timeout(Duration::from_secs(10)).unwrap();
+        c
+    };
+    for (i, who) in [&judge, &r1].into_iter().enumerate() {
+        db().execute(
+            "INSERT INTO telegram_links (account, chat, lang, created_at) VALUES (?, ?, 'zh', 0)",
+            rusqlite::params![who, i as i64 + 1],
+        )
+        .unwrap();
+    }
+    let told = |who: &str, kind: &str| {
+        db().query_row("SELECT COUNT(*) FROM notes WHERE account = ? AND kind = ?", [who, kind], |r| r.get::<_, i64>(0))
+            .unwrap()
+    };
+    let pic = srv.upload(&stoken, 9).await["sha256"].as_str().unwrap().to_string();
+    let vase = goods(
+        "花瓶",
+        "高 20 厘米。",
+        &format!("item vase0001\ncategory home/tableware\naccount {shop}"),
+        &[(&pic, "瓶.jpg")],
+    );
+    post_listing(&a, &spec(ALPHA, &shop, &vase), 101);
+    set_latest(&a, 104);
+    srv.indexed(104, 100).await;
+    let id = id_of(&shop, "vase0001");
+    let key = srv.pending_key(&id).await;
+    assert!(srv.cli(&["review", "pass", &key]).0);
+    wait("the item", || async { srv.item(&id).is_some() }).await;
+
+    let report = |t: &str, kind: &str, target: &str, reason: &str, note: &str| {
+        let (t, body) = (t.to_string(), json!({"kind": kind, "target": target, "reason": reason, "note": note}));
+        let s = &srv;
+        async move { assert_eq!(s.post_json("/api/reports", &t, body).await.0, 200) }
+    };
+    let list = || async { srv.get_json("/api/judge/reports", &jtoken).await.1 };
+    let settle = |body: Value| srv.post_json("/api/judge/reports", &jtoken, body);
+    let ids = |g: &Value| g["ids"].clone();
+    assert_eq!(srv.get_json("/api/judge/reports", &t1).await.0, 404, "the judge's alone");
+    assert_eq!(
+        srv.post_json("/api/judge/reports", &t1, json!({"kind": "item", "target": id, "ids": [1], "result": "keep"}))
+            .await
+            .0,
+        404
+    );
+
+    // Two people report one item: one matter, one reminder.
+    report(&t1, "item", &id, "mismatch", "图是网图").await;
+    report(&t2, "item", &id, "scam", "").await;
+    assert_eq!(told(&judge, "report"), 1);
+    let v = list().await;
+    let g = v["open"][0].clone();
+    assert_eq!(
+        (v["open"].as_array().map(Vec::len), g["reports"].as_array().map(Vec::len)),
+        (Some(1), Some(2)),
+        "{v}"
+    );
+    assert_eq!(
+        (&g["subject"]["title"], &g["subject"]["state"], &g["subject"]["acts"]),
+        (&json!("花瓶"), &json!("up"), &json!(["down", "stop"])),
+        "{g}"
+    );
+    assert!(!v.to_string().contains(&r1[2..]), "who reported it stays out");
+    // It needs a reason; a report that comes in meanwhile stays open.
+    let act = |g: &Value, result: &str, codes: Value| json!({"kind": g["kind"], "target": g["target"], "ids": g["ids"], "result": result, "codes": codes, "note": "图文不符"});
+    assert_eq!(settle(act(&g, "down", json!([]))).await.0, 400);
+    report(&t1, "item", &id, "other", "又看到了").await;
+    assert_eq!(settle(act(&g, "down", json!(["M-MISMATCH"]))).await.0, 200);
+    wait("the item gone", || async { srv.item(&id).is_none() }).await;
+    assert_eq!(told(&r1, "report-done"), 1);
+    assert_eq!(settle(act(&g, "down", json!(["M-MISMATCH"]))).await.0, 404, "settled once");
+    let v = poll("the matter settled", || async {
+        let v = list().await;
+        (v["open"][0]["subject"]["state"] == "down").then_some(v)
+    })
+    .await;
+    assert_eq!(
+        (&v["settled"][0]["outcome"], ids(&v["open"][0]).as_array().map(Vec::len)),
+        (&json!("down"), Some(1)),
+        "{v}"
+    );
+    assert_eq!(settle(act(&v["open"][0], "keep", json!([]))).await.0, 200);
+    assert_eq!(list().await["settled"].as_array().map(Vec::len), Some(2));
+    assert_eq!((told(&r1, "report-done"), told(&r1, "report-kept")), (2, 0), "it is down: that was acted on");
+
+    // A shop: stopped, in public, and back.
+    report(&t1, "shop", &shop, "scam", "要求私下转账").await;
+    let g = list().await["open"][0].clone();
+    assert_eq!(settle(act(&g, "stop", json!([]))).await.0, 200);
+    let stopped = || async {
+        srv.get("/data/stops.json").await.1["stops"]
+            .as_array()
+            .map(|l| l.iter().any(|s| s["address"] == shop.as_str()))
+    };
+    wait("on the stop list", || async { stopped().await == Some(true) }).await;
+    let g = list().await["settled"][0].clone();
+    assert_eq!((&g["outcome"], &g["subject"]["state"]), (&json!("stop"), &json!("down")));
+    let undo = json!({"kind": g["kind"], "target": g["target"], "ids": g["ids"], "result": "undo"});
+    assert_eq!(settle(undo.clone()).await.0, 200);
+    wait("off the stop list", || async { stopped().await == Some(false) }).await;
+    assert_eq!(settle(undo).await.0, 404, "undone once");
+
+    // A buyer's review: removed, and put back.
+    let order = format!("0x{}", "e7".repeat(20));
+    db().execute(
+        "INSERT INTO buyer_reviews (chain, instance, item, author, text, amount, at) VALUES (?, ?, ?, ?, '加微信领返现', '1', 5)",
+        rusqlite::params![ALPHA as i64, order, id, r1],
+    )
+    .unwrap();
+    report(&t2, "review", &format!("{ALPHA}:{order}"), "scam", "").await;
+    let g = list().await["open"][0].clone();
+    assert_eq!((&g["subject"]["text"], &g["subject"]["acts"]), (&json!("加微信领返现"), &json!(["remove"])));
+    let removed = || {
+        db().query_row("SELECT removed_at IS NOT NULL FROM buyer_reviews WHERE instance = ?", [&order], |r| {
+            r.get::<_, bool>(0)
+        })
+        .unwrap()
+    };
+    assert_eq!(settle(act(&g, "stop", json!([]))).await.0, 404, "not a thing to do about a review");
+    assert_eq!(settle(act(&g, "remove", json!([]))).await.0, 200);
+    assert!(removed());
+    assert_eq!(
+        settle(json!({"kind": g["kind"], "target": g["target"], "ids": g["ids"], "result": "undo"}))
+            .await
+            .0,
+        200
+    );
+    assert!(!removed());
+
+    // A want: refused like any other, and its buyer sees why.
+    let (st, w) = srv.post_json("/api/wants", &t2, json!({"title": "求购手工布包", "country": "CN"})).await;
+    assert_eq!(st, 200, "{w}");
+    let want = w["id"].as_str().unwrap().to_string();
+    let wkey = db()
+        .query_row("SELECT key FROM wants WHERE id = ?", [&want], |r| r.get::<_, String>(0))
+        .unwrap();
+    assert!(srv.cli(&["review", "pass", &wkey]).0);
+    report(&t1, "want", &want, "prohibited", "").await;
+    let g = list().await["open"][0].clone();
+    assert_eq!(
+        (&g["subject"]["title"], &g["subject"]["acts"]),
+        (&json!("求购手工布包"), &json!(["down"])),
+        "{g}"
+    );
+    assert_eq!(settle(act(&g, "down", json!(["R9"]))).await.0, 200);
+    let (_, v) = srv.get_json(&format!("/api/wants/{want}"), &t2).await;
+    assert_eq!(v["want"]["state"], "rejected", "{v}");
+    let (_, v) = srv.get_json("/api/me/wants", &t2).await;
+    assert!(v.to_string().contains("R9"), "{v}");
+
+    // One that names nothing here is settled as such, and nothing breaks over it.
+    report(&t1, "item", "no-such-item", "other", "").await;
+    let g = list().await["open"][0].clone();
+    assert_eq!(g["subject"]["state"], "gone");
+    assert_eq!(settle(act(&g, "keep", json!([]))).await.0, 200);
+    // A shop nobody finds fault with is kept, and whoever reported it hears that.
+    report(&t1, "shop", &shop, "other", "").await;
+    let g = list().await["open"][0].clone();
+    assert_eq!(settle(act(&g, "keep", json!([]))).await.0, 200);
+    assert_eq!(told(&r1, "report-kept"), 1);
+    assert_eq!(list().await["open"], json!([]));
 }
 
 /// The model, played: it looks up the number in the question, shows what it found, and answers.

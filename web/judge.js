@@ -1,6 +1,7 @@
 /* 圣山市场 · 判官后台（judge.html）：只有配置里写的判官账号打得开。
-   「审核」列出等着公开的商品、求购与代购声明，看完全文再通过或驳回；「争议」列出全部争议订单，隐私订单附原件。
-   在 private.js 之后载入，只有这一页载入。服务器那一半在 moderate.rs 与 originals.rs。 */
+   「审核」列出等着公开的商品、求购与代购声明，看完全文再通过或驳回；「举报」列出用户举报的内容，当场处理；
+   「争议」列出全部争议订单，隐私订单附原件；「推广」列出要在 Galeed 里上链的分成声明与客户，上链后由服务器从链上认出来。
+   在 private.js 之后载入，只有这一页载入。服务器那一半在 moderate.rs、reports.rs、originals.rs 与 shares.rs。 */
 (function () {
   'use strict';
   const A = window.AM;
@@ -15,7 +16,12 @@
     ok: '通过', no: '驳回', toOk: '改为通过', toNo: '改为驳回', okT: { item: '已通过，商品将在几秒内公开', want: '已通过，求购已公开', agent: '已通过，将在几秒内进入代购名单' }, noT: '已驳回', gone: '内容已改动或已撤下。清单已更新，请重新查看。', changed: '发布者改动了内容，现在显示的是最新的一份',
     noTitle: t => `驳回「${t}」`, why: '原因', rules: '约法不担保的品类', rulePick: '选择品类', other: '其他原因', note: '说明', opt: '选填', notePh: '写明哪里需要改', noHint: '发布者会看到原因和说明，改好后可以重新提交。', eWhy: '尚未选择原因。请至少选择 1 项。', reason: '驳回原因', law: '查看约法',
     ms: { 'M-MISMATCH': '图文与实际不符，或信息不足', 'M-IMAGE': '没有可用的图片', 'M-CATEGORY': '分类不对', 'M-OTHER': '其他，请写在说明里' },
-    bell: '有新的待审核内容时提醒你', bellGo: '开启通知',
+    bell: '有新的待审核内容、举报或推广分成时提醒你', bellGo: '开启通知',
+    rp: { t: '举报', open: '待处理', past: '已处理', empty: '没有待处理的举报', emptyPast: '没有处理过的举报', k: { item: '商品', shop: '店铺', message: '消息', review: '买家评价', want: '求购' }, n: c => `${c} 人次举报`, said: '举报内容', at: '举报时间', noNote: '没有补充说明', none: '找不到被举报的内容，可能已删除',
+      up: '仍在公开', down: { item: '已下架', want: '已下架', shop: '已停用', message: '发送的店铺已停用', review: '已删除' }, gone: '已不在公开', by: { shop: '店铺发出', buyer: '买家发出' }, see: '查看页面', shop: '店铺', addr: '地址', text: { message: '消息原文', review: '评价原文' },
+      keep: '不处理', close: '结案', act: { down: '下架', stop: '停用店铺', remove: '删除评价' }, again: '再点一次', out: { down: '已下架', stop: '已停用店铺', remove: '已删除评价', keep: '未处理', gone: '已结案，内容已不在公开', undone: '已撤销处理', '': '已结案' }, undo: { stop: '恢复店铺', remove: '恢复评价' }, undid: '已恢复',
+      done: '已处理，将通知举报人', kept: '已结案，将通知举报人', stopT: n => `停用「${n}」`, stopHint: '停用后，该店铺的商品、代购名片和求购不再显示，也不能再回应买家。地址与说明会在停用名单中公示。', stopNote: '停用原因', stale: '举报已处理，或内容有变化。清单已更新，请重新查看。' },
+    sh: { t: '推广', declare: '发布分成声明', add: '登记客户', done: '已登记', empty: '没有等待上链的分成', d1: '在 Galeed 行会窗口打开「工具 › 中间人 › 新声明」，照下面填写并发布。', d2: '声明成立后不可修改，请先核对地址。', a1: '在 Galeed 行会窗口的「工具 › 中间人」打开这份声明，点「添加客户」，填入卖家地址。', a2: '登记上链之后开案的订单才计入分成。', auto: '上链后约一分钟，本页自动更新。', broker: '中间人地址', seller: '卖家地址', decl: '声明编号', nets: '网络', share: '分成', shareV: (p, d) => `${p}%，每位客户 ${d} 天`, term: '合同期', termV: '建议 180 天', pay: '收款方式', payV: '公共分账合约', n: c => `名下 ${c} 位卖家已上架或报价`, since: '最早一次', promoter: '推广人', partner: '中间人', err: '上次没有发成', at: '登记时间', tx: '查看交易' },
   } : {
     t: 'Review', dis: 'Disputes', wait: 'Waiting', pass: 'Passed', reject: 'Turned down', all: 'All', k: { item: 'Item', want: 'Request', agent: 'Agent declaration' }, none: 'Nothing is waiting for review', nonePass: 'Nothing passed yet', noneReject: 'Nothing turned down', back: 'Back to the list',
     first: 'First time', again: 'Changed and sent again', sent: 'Sent', done: 'Decided', ago: (n, u) => `${n} ${{ m: 'min', h: 'h', d: n === 1 ? 'day' : 'days' }[u]} ago`, now: 'just now',
@@ -24,11 +30,30 @@
     ok: 'Pass', no: 'Turn down', toOk: 'Pass after all', toNo: 'Turn down after all', okT: { item: 'Passed; the item is public in a few seconds', want: 'Passed; the request is public', agent: 'Passed; in the agents list in a few seconds' }, noT: 'Turned down', gone: 'It was changed or taken down. The list is up to date now; please look again.', changed: 'It was just changed; this is the newest version',
     noTitle: t => `Turn down “${t}”`, why: 'Reason', rules: 'Kinds the covenant does not cover', rulePick: 'Choose a kind', other: 'Other reasons', note: 'Explanation', opt: 'Optional', notePh: 'Say what needs to change', noHint: 'The person who posted it sees the reason and the explanation, and can change it and send it again.', eWhy: 'No reason chosen. Please choose at least 1.', reason: 'Turned down for', law: 'Read the covenant',
     ms: { 'M-MISMATCH': 'Not as pictured, or too little information', 'M-IMAGE': 'No usable picture', 'M-CATEGORY': 'Wrong category', 'M-OTHER': 'Other: say so in the explanation' },
-    bell: 'Get a reminder when something is waiting', bellGo: 'Turn on',
+    bell: 'Get a reminder when something is waiting here', bellGo: 'Turn on',
+    rp: { t: 'Reports', open: 'Open', past: 'Settled', empty: 'No open reports', emptyPast: 'No settled reports', k: { item: 'Item', shop: 'Shop', message: 'Message', review: 'Buyer’s review', want: 'Request' }, n: c => c === 1 ? 'Reported once' : `Reported ${c} times`, said: 'What was reported', at: 'Reported', noNote: 'No explanation given', none: 'What was reported is not to be found; it may have been deleted',
+      up: 'Still public', down: { item: 'Taken down', want: 'Taken down', shop: 'Stopped', message: 'The shop that sent it is stopped', review: 'Removed' }, gone: 'No longer public', by: { shop: 'Sent by the shop', buyer: 'Sent by the buyer' }, see: 'Open the page', shop: 'Shop', addr: 'Address', text: { message: 'The message', review: 'The review' },
+      keep: 'Leave as is', close: 'Close', act: { down: 'Take down', stop: 'Stop the shop', remove: 'Remove the review' }, again: 'Press again', out: { down: 'Taken down', stop: 'Shop stopped', remove: 'Review removed', keep: 'Left as is', gone: 'Closed; no longer public', undone: 'Undone', '': 'Closed' }, undo: { stop: 'Restore the shop', remove: 'Restore the review' }, undid: 'Restored',
+      done: 'Done; whoever reported it will be told', kept: 'Closed; whoever reported it will be told', stopT: n => `Stop “${n}”`, stopHint: 'Its items, agent card and requests are no longer shown, and it can no longer answer buyers. The address and the explanation are published in the stop list.', stopNote: 'Reason', stale: 'It was settled already, or it has changed. The list is up to date now; please look again.' },
+    sh: { t: 'Promotion', declare: 'Declare a share', add: 'Add a client', done: 'Added', empty: 'No shares waiting to go on chain', d1: 'In the Galeed guild window open Tools › Brokers › New declaration, fill in what is below and publish it.', d2: 'A declaration in force cannot be changed: check the address first.', a1: 'In the Galeed guild window open this declaration under Tools › Brokers, choose Add client and enter the seller’s address.', a2: 'Only orders opened after the client is on chain count.', auto: 'This page updates by itself about a minute after it is on chain.', broker: 'Broker address', seller: 'Seller address', decl: 'Declaration ID', nets: 'Networks', share: 'Share', shareV: (p, d) => `${p}%, ${d} days per client`, term: 'Term', termV: '180 days suggested', pay: 'Payout method', payV: 'Public split', n: c => c === 1 ? '1 seller has listed or quoted' : `${c} sellers have listed or quoted`, since: 'The first', promoter: 'Promoter', partner: 'Broker', err: 'Last attempt failed', at: 'Added', tx: 'View transaction' },
   };
   const ago = iso => { const m = (Date.now() - Date.parse(iso)) / 60e3; return m < 1 ? R.now : m < 60 ? R.ago(Math.floor(m), 'm') : m < 1440 ? R.ago(Math.floor(m / 60), 'h') : R.ago(Math.floor(m / 1440), 'd'); };
   const none = t => el('div', { class: 'empty-s' }, t), codeText = c => { return /^R\d+$/.test(c) ? `${c} · ${S.rcN[c.slice(1) - 1]}` : R.ms[c] || S.rc[c] || c; };
   const box = $('#judge'), get = () => A.api('GET', '/judge/reviews');
+
+  /* 选原因、写说明的弹层：审核里驳回与举报里下架是同一张 */
+  function refuse(title, kind, verb, hint, then) {
+    const err = el('div', { class: 'err', role: 'alert' }, R.eWhy), note = el('textarea', { class: 'ta sm', id: 'rj-note', maxlength: 500, placeholder: R.notePh, 'aria-label': R.note }), tick = (c, t) => el('label', { class: 'radio' }, el('input', { type: 'checkbox', name: 'rj', value: c, onchange: () => err.classList.remove('on') }), el('span', {}, t));
+    const rule = el('select', { class: 'sel', id: 'rj-rule', 'aria-label': R.rules, onchange: () => err.classList.remove('on') }, el('option', { value: '' }, R.rulePick), S.rcN.map((t, i) => el('option', { value: 'R' + (i + 1) }, `R${i + 1} · ${t}`)));
+    const go = el('button', { type: 'button', class: 'btn primary', id: 'rj-go', onclick: () => {
+      const codes = [rule.value, ...A.$$('input[name=rj]:checked', sh.mask).map(i => i.value)].filter(Boolean); if (!codes.length) return err.classList.add('on');
+      then({ codes, note: note.value.trim() }, go, sh);
+    } }, verb);
+    const sh = sheetOf(title, el('div', { class: 'form rjform' },
+      el('div', { class: 'lab' }, el('label', { for: 'rj-rule' }, R.rules), el('a', { class: 'more', href: A.GUILD_SITE + 'covenant.html', target: '_blank', rel: 'noopener' }, R.law, icon('ext', 13))), rule,
+      el('div', { class: 'lab' }, el('label', {}, R.other)), el('div', { class: 'radios' }, Object.entries(R.ms).filter(([c]) => kind === 'item' || c !== 'M-CATEGORY').filter(([c]) => kind !== 'agent' || c !== 'M-IMAGE').map(([c, t]) => tick(c, t))),
+      el('div', { class: 'lab' }, el('label', { for: 'rj-note' }, R.note), el('small', {}, R.opt)), note, el('p', { class: 'hint' }, hint), err), go);
+  }
 
   /* ---------- 审核 ---------- */
   function reviews(host, first, told) {
@@ -87,18 +112,7 @@
         if (sh) sh.close(); toast(R.gone, 5000); try { d = await get(); draw(); } catch (y) { }
       }
     }
-    function turnDown(x) {
-      const err = el('div', { class: 'err', role: 'alert' }, R.eWhy), note = el('textarea', { class: 'ta sm', id: 'rj-note', maxlength: 500, placeholder: R.notePh, 'aria-label': R.note }), tick = (c, t) => el('label', { class: 'radio' }, el('input', { type: 'checkbox', name: 'rj', value: c, onchange: () => err.classList.remove('on') }), el('span', {}, t));
-      const rule = el('select', { class: 'sel', id: 'rj-rule', 'aria-label': R.rules, onchange: () => err.classList.remove('on') }, el('option', { value: '' }, R.rulePick), S.rcN.map((t, i) => el('option', { value: 'R' + (i + 1) }, `R${i + 1} · ${t}`)));
-      const go = el('button', { type: 'button', class: 'btn primary', id: 'rj-go', onclick: () => {
-        const codes = [rule.value, ...A.$$('input[name=rj]:checked', sh.mask).map(i => i.value)].filter(Boolean); if (!codes.length) return err.classList.add('on');
-        send(x, { result: 'reject', codes, note: note.value.trim() }, go, sh);
-      } }, R.no);
-      const sh = sheetOf(R.noTitle(x.title || short(x.key)), el('div', { class: 'form rjform' },
-        el('div', { class: 'lab' }, el('label', { for: 'rj-rule' }, R.rules), el('a', { class: 'more', href: A.GUILD_SITE + 'covenant.html', target: '_blank', rel: 'noopener' }, R.law, icon('ext', 13))), rule,
-        el('div', { class: 'lab' }, el('label', {}, R.other)), el('div', { class: 'radios' }, Object.entries(R.ms).filter(([c]) => x.kind === 'item' || c !== 'M-CATEGORY').filter(([c]) => x.kind !== 'agent' || c !== 'M-IMAGE').map(([c, t]) => tick(c, t))),
-        el('div', { class: 'lab' }, el('label', { for: 'rj-note' }, R.note), el('small', {}, R.opt)), note, el('p', { class: 'hint' }, R.noHint), err), go);
-    }
+    const turnDown = x => refuse(R.noTitle(x.title || short(x.key)), x.kind, R.no, R.noHint, (more, go, sh) => send(x, Object.assign({ result: 'reject' }, more), go, sh));
     host.replaceChildren(filt, wrap); draw();
     return { async tick() {
       const n = await get(), s = JSON.stringify(n); if (s === was) return;
@@ -107,6 +121,69 @@
       was = s; d = n; if (y) { cur = y.key; toast(R.changed, 4000); } draw();
     } };
   }
+
+  /* ---------- 举报 ---------- */
+  function reports(host, first, told) {
+    const Q = R.rp; let d = first, only = 'open', was = JSON.stringify(first); const list = el('div', { class: 'jdlist' }), filt = el('div', { class: 'rvbar' });
+    const refresh = async () => { d = await getReports(); was = JSON.stringify(d); draw(); };
+    async function settle(g, more, key, sh, say) {
+      key.disabled = true;
+      try { await A.api('POST', '/judge/reports', Object.assign({ kind: g.kind, target: g.target, ids: g.ids }, more)); if (sh) sh.close(); toast(say); await refresh(); }
+      catch (e) { key.disabled = false; if (e.code !== 'E_NOT_FOUND') return toast(S.netErr); if (sh) sh.close(); toast(Q.stale, 5000); try { await refresh(); } catch (y) { } }
+    }
+    const act = (g, a) => {
+      const b = el('button', { type: 'button', class: 'btn sm' + (a === g.subject.acts[0] ? ' primary' : ''), 'data-act': a, onclick: () => {
+        const name = g.subject.title || (g.subject.shop && (g.subject.shop.nickname || short(g.subject.shop.address))) || Q.k[g.kind];
+        if (a === 'down') return refuse(`${Q.act.down} · ${name}`, g.kind, Q.act.down, R.noHint, (more, go, sh) => settle(g, Object.assign({ result: 'down' }, more), go, sh, Q.done));
+        if (a === 'stop') {
+          const s = g.subject.shop, note = el('textarea', { class: 'ta sm', id: 'st-note', maxlength: 500, 'aria-label': Q.stopNote }), go = el('button', { type: 'button', class: 'btn primary', id: 'st-go', onclick: () => settle(g, { result: 'stop', note: note.value.trim() }, go, sh, Q.done) }, Q.act.stop);
+          const sh = sheetOf(Q.stopT(s.nickname || short(s.address)), el('div', { class: 'form' }, el('p', {}, Q.stopHint), el('div', { class: 'lab' }, el('label', { for: 'st-note' }, Q.stopNote), el('small', {}, R.opt)), note), go); return;
+        }
+        /* 删评价没有弹层：点两下 */
+        if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = Q.again; setTimeout(() => { if (b.isConnected && !b.disabled) { delete b.dataset.sure; b.textContent = Q.act[a]; } }, 4000); return; }
+        settle(g, { result: a }, b, null, Q.done);
+      } }, Q.act[a]);
+      return b;
+    };
+    const card = g => {
+      const x = g.subject, open = only === 'open', s = x.shop, pic = x.image ? el('img', { class: 'rppic', src: A.imgSha(x.image, 480), alt: '', loading: 'lazy' }) : null, title = x.title || (s && (s.nickname || short(s.address))) || '';
+      const state = x.state === 'up' ? Q.up : x.state === 'down' ? Q.down[g.kind] : Q.gone;
+      return el('article', { class: 'rul jd rpt', 'data-kind': g.kind, 'data-target': g.target },
+        el('header', {}, el('span', { class: 'when' }, fmtTime(open ? g.at : g.closedAt)), el('b', { class: 'what' }, Q.k[g.kind], title && g.kind !== 'message' ? [S.sep, el('span', { dir: 'auto' }, title)] : null), el('span', { class: 'tag' + (open && x.state === 'up' ? ' warm' : '') }, open ? state : Q.out[g.outcome] || Q.out[''])),
+        el('div', { class: 'rpbody' }, pic, el('div', {},
+          x.state === 'gone' && !x.title && !x.text ? el('p', { class: 'faint' }, Q.none) : null,
+          x.text ? el('section', { class: 'rvtext' }, el('h3', {}, Q.text[g.kind], x.fromShop == null ? null : el('small', {}, S.sep, x.fromShop ? Q.by.shop : Q.by.buyer)), el('p', { dir: 'auto' }, x.text), A.tr.session('rp' + g.ids[0], () => null).below(x.text)) : null,
+          el('section', { class: 'rvtext' }, el('h3', {}, Q.said, el('small', {}, S.sep, Q.n(g.reports.length))), g.reports.map(r => el('div', { class: 'rpsaid' }, el('b', {}, S['rp_' + r.reason]), el('span', { class: 'faint' }, fmtTime(r.at)), r.note ? el('p', { dir: 'auto' }, r.note) : null))))),
+        s || x.page && x.state === 'up' ? el('div', { class: 'rpshop' }, s ? el('div', { class: 'cbox' }, A.crow(s.nickname ? `${Q.shop}${S.sep}${s.nickname}` : Q.shop, s.address, { copy: s.address })) : null,
+          x.page && x.state === 'up' ? el('a', { class: 'more', href: x.page, target: '_blank', rel: 'noopener' }, Q.see, icon('ext', 13)) : null) : null,
+        open ? el('div', { class: 'acts' }, el('button', { type: 'button', class: 'btn sm', 'data-act': 'keep', onclick: e => settle(g, { result: 'keep' }, e.currentTarget, null, Q.kept) }, x.state === 'up' ? Q.keep : Q.close), el('span', { class: 'sp' }), [...x.acts].reverse().map(a => act(g, a)))
+          : Q.undo[g.outcome] && x.state === 'down' ? el('div', { class: 'acts' }, el('button', { type: 'button', class: 'btn sm', 'data-act': 'undo', onclick: e => settle(g, { result: 'undo' }, e.currentTarget, null, Q.undid) }, Q.undo[g.outcome])) : null);
+    };
+    function draw() {
+      told(d.open.length); const l = only === 'open' ? d.open : d.settled;
+      filt.replaceChildren(segOf([['open', Q.open + (d.open.length ? ' ' + d.open.length : '')], ['settled', Q.past]], only, k => { only = k; draw(); }));
+      list.replaceChildren(...(l.length ? l.map(card) : [none(only === 'open' ? Q.empty : Q.emptyPast)]));
+    }
+    host.replaceChildren(filt, list); draw();
+    return { async tick() { const n = await getReports(), s = JSON.stringify(n); if (s === was || $('[data-sure]', host)) return; was = s; d = n; draw(); } };
+  }
+
+  /* ---------- 推广 ---------- */
+  function shares(host, first, told) {
+    const Q = R.sh; let d = first, was = JSON.stringify(first); const box_ = el('div', { class: 'jdlist shl' });
+    const nets = l => [...new Set(l)].map(netName).join(S.sep), row = (k, v) => A.crow(k, v, { copy: v }), say = (k, v) => A.crow(k, v, { mono: false }), pct = b => num(String(b / 100));
+    const part = (t, l, tips, card) => l.length ? el('section', { class: 'shsec' }, el('h2', {}, t), tips.map(x => el('p', { class: 'hint' }, x)), l.map(card)) : null;
+    const toDeclare = x => el('article', { class: 'rul jd', 'data-declare': x.promoter }, el('div', { class: 'cbox' }, row(Q.broker, x.promoter), say(Q.share, Q.shareV(pct(d.terms.bps), d.terms.days)), say(Q.term, Q.termV), say(Q.pay, Q.payV), say(Q.nets, nets(x.chains))), el('p', { class: 'faint' }, `${Q.n(x.sellers)}${S.sep}${Q.since} ${fmtTime(x.since)}`));
+    const toAdd = x => el('article', { class: 'rul jd', 'data-client': x.client }, el('header', {}, el('b', { class: 'what', dir: 'auto' }, x.nickname || short(x.client)), el('span', { class: 'faint' }, `${pct(x.bps)}%${S.sep}${x.promo ? Q.promoter : Q.partner} ${short(x.referrer)}`)), el('div', { class: 'cbox' }, row(Q.seller, x.client), row(Q.decl, x.declaration), say(Q.nets, nets(x.chains.map(c => c.chain)))), x.error ? el('p', { class: 'jdsame bad' }, `${Q.err}${S.sep}${x.error}`) : null);
+    const added = x => el('article', { class: 'rul jd', 'data-done': x.client }, el('header', {}, el('span', { class: 'when' }, fmtTime(x.doneAt)), el('b', { class: 'what', dir: 'auto' }, x.nickname || short(x.client)), el('span', { class: 'faint' }, `${pct(x.bps)}%${S.sep}${x.promo ? Q.promoter : Q.partner} ${short(x.referrer)}`)), el('div', { class: 'cbox' }, x.chains.map(c => A.crow(netName(c.chain), c.tx || '—', c.tx ? { copy: c.tx, link: scan('tx', c.tx, c.chain) } : {}))));
+    function draw() {
+      told(d.declare.length + d.add.length);
+      box_.replaceChildren(...[part(Q.declare, d.declare, [Q.d1, Q.d2, Q.auto], toDeclare), part(Q.add, d.add, [Q.a1, Q.a2, Q.auto], toAdd), d.declare.length || d.add.length ? null : none(Q.empty), part(Q.done, d.done, [], added)].filter(Boolean));
+    }
+    host.replaceChildren(box_); draw();
+    return { async tick() { const n = await getShares(), s = JSON.stringify(n); if (s !== was) { was = s; d = n; draw(); } } };
+  }
+  const getReports = () => A.api('GET', '/judge/reports'), getShares = () => A.api('GET', '/judge/shares');
 
   /* ---------- 争议 ---------- */
   function disputes(host, l) {
@@ -134,11 +211,17 @@
   async function judge() {
     try { await A.loadCatalog(); } catch (e) { return box.replaceChildren(emptyState(S.loadErr)); }
     if (!await A.me()) return box.replaceChildren(emptyState(J.in, null, el('button', { type: 'button', class: 'btn primary', id: 'jd-login', onclick: () => A.openLogin(() => location.reload()) }, S.login)));
-    let q, c; try { [q, c] = await Promise.all([get(), cases()]); } catch (e) { return box.replaceChildren(emptyState(e.code === 'E_NOT_FOUND' ? J.none : S.netErr, null, el('a', { class: 'btn', href: 'index.html' }, S.home))); }
-    const open = c.filter(o => o.status === 'disputed' && !(o.talks && o.talks.state === 'settling')).length, seg = el('div', {}), host = el('div', {}); let view = null, waits = q.pending.length;
-    const tab = () => location.hash === '#disputes' ? 'disputes' : 'review';
-    const paint = () => seg.replaceChildren(segOf([['review', R.t + (waits ? ' ' + waits : '')], ['disputes', R.dis + (open ? ' ' + open : '')]], tab(), k => { location.hash = k === 'disputes' ? 'disputes' : ''; }));
-    const go = async fresh => { if (fresh) try { [q, c] = await Promise.all([get(), cases()]); } catch (e) { } view = tab() === 'disputes' ? disputes(host, c) : reviews(host, q, n => { waits = n; paint(); }); paint(); };
+    const all = () => Promise.all([get(), getReports(), cases(), getShares()]);
+    let q, r, c, h; try { [q, r, c, h] = await all(); } catch (e) { return box.replaceChildren(emptyState(e.code === 'E_NOT_FOUND' ? J.none : S.netErr, null, el('a', { class: 'btn', href: 'index.html' }, S.home))); }
+    const seg = el('div', {}), host = el('div', {}), waits = {}; let view = null;
+    const count = () => { waits.review = q.pending.length; waits.reports = r.open.length; waits.disputes = c.filter(o => o.status === 'disputed' && !(o.talks && o.talks.state === 'settling')).length; waits.shares = h.declare.length + h.add.length; };
+    const TABS = [['review', R.t], ['reports', R.rp.t], ['disputes', R.dis], ['shares', R.sh.t]], tab = () => { const k = location.hash.slice(1); return TABS.some(t => t[0] === k) ? k : 'review'; };
+    const paint = () => seg.replaceChildren(segOf(TABS.map(([k, t]) => [k, t + (waits[k] ? ' ' + waits[k] : '')]), tab(), k => { location.hash = k === 'review' ? '' : k; }));
+    const go = async fresh => {
+      if (fresh) try { [q, r, c, h] = await all(); } catch (e) { } count(); box.classList.remove('rvone');
+      const k = tab(), told = n => { waits[k] = n; paint(); };
+      view = k === 'disputes' ? disputes(host, c) : k === 'reports' ? reports(host, r, told) : k === 'shares' ? shares(host, h, told) : reviews(host, q, told); paint();
+    };
     document.title = J.t; const bell = el('div', {}); box.replaceChildren(el('div', { class: 'pagehead flat rvtop' }, el('h1', {}, J.t), seg), bell, host); await go();
     addEventListener('hashchange', () => go(true));
     /* 一个通知渠道都没开的，说一声在哪里开 */

@@ -296,6 +296,7 @@ pub fn from_snapshot(app: &App, c: &Connection, snap: &Snapshot, now: i64) -> Re
     }
     if let Some(judge) = app.cfg.judge.as_deref() {
         n += crate::moderate::news(c, snap, judge, now)?;
+        n += crate::shares::news(c, snap, judge, now)?;
     }
     Ok(n)
 }
@@ -448,6 +449,14 @@ pub fn words(kind: &str, lang: &str) -> (&'static str, &'static str) {
         ("message", true) => "You have a new message",
         ("review", false) => "有新的内容等待审核",
         ("review", true) => "Something new is waiting for review",
+        ("report", false) => "收到新的举报",
+        ("report", true) => "Someone filed a report",
+        ("report-done", false) => "你的举报已处理",
+        ("report-done", true) => "Your report was acted on",
+        ("report-kept", false) => "你的举报已查看 · 未发现违规",
+        ("report-kept", true) => "Your report was read · nothing against the rules was found",
+        ("share", false) => "有推广分成等待上链",
+        ("share", true) => "A promoter's share is waiting to go on chain",
         ("mail-in", false) => "客服邮箱有新邮件",
         ("mail-in", true) => "New mail to support",
         ("request", false) => "收到代购请求",
@@ -1040,7 +1049,17 @@ mod tests {
             switch(&c, "0xa", k, true).unwrap();
             assert!(queue(&c, &format!("{kind}2"), "0xa", kind, "orders.html", 100).unwrap(), "{kind}");
         }
-        for kind in ["listed", "agent-pass", "test", "mail-in", "review"] {
+        for kind in [
+            "listed",
+            "agent-pass",
+            "test",
+            "mail-in",
+            "review",
+            "report",
+            "report-done",
+            "report-kept",
+            "share",
+        ] {
             assert_eq!(switch_of(kind), None);
         }
         assert_eq!(off(&c, "0xa").unwrap(), Vec::<String>::new());

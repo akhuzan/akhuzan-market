@@ -13,7 +13,43 @@ pub fn reminder(kind: &str, lang: &str) -> Option<&'static str> {
     WORDS.iter().find(|(n, _)| *n == kind).map(|(_, t)| t[k])
 }
 
-const WORDS: [(&str, [&str; 4]); 73] = [
+const WORDS: [(&str, [&str; 4]); 77] = [
+    (
+        "report",
+        [
+            "Hay una denuncia nueva",
+            "وصل بلاغ جديد",
+            "Un nouveau signalement est arrivé",
+            "Ada laporan baru",
+        ],
+    ),
+    (
+        "report-done",
+        [
+            "Tu denuncia se ha atendido",
+            "تم اتخاذ إجراء بشأن بلاغك",
+            "Votre signalement a été traité",
+            "Laporan Anda telah ditindaklanjuti",
+        ],
+    ),
+    (
+        "report-kept",
+        [
+            "Tu denuncia se ha revisado · no se halló ninguna infracción",
+            "تمت مراجعة بلاغك · لم يُعثر على مخالفة",
+            "Votre signalement a été examiné · aucune infraction constatée",
+            "Laporan Anda telah ditinjau · tidak ditemukan pelanggaran",
+        ],
+    ),
+    (
+        "share",
+        [
+            "Hay una comisión de promoción pendiente de publicar en la cadena",
+            "حصة ترويج بانتظار نشرها على السلسلة",
+            "Une part de promotion attend d’être publiée sur la chaîne",
+            "Ada bagi hasil promosi yang menunggu dicatat di rantai",
+        ],
+    ),
     (
         "review",
         [

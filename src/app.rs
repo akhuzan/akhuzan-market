@@ -180,6 +180,7 @@ pub fn router(app: Arc<App>) -> Router {
         .merge(crate::asked::routes())
         .merge(crate::originals::routes())
         .merge(crate::moderate::routes())
+        .merge(crate::shares::routes())
         .merge(crate::places::routes())
         .merge(crate::phone::routes())
         .merge(crate::tokens::routes())
@@ -308,6 +309,7 @@ pub async fn serve(app: Arc<App>, public: TcpListener, admin: Option<TcpListener
     tasks.push(tokio::spawn(crate::backup::schedule(app.clone())));
     tasks.push(tokio::spawn(crate::notify::run(app.clone())));
     tasks.push(tokio::spawn(crate::receipts::run(app.clone())));
+    tasks.push(tokio::spawn(crate::shares::run(app.clone())));
     tasks.push(tokio::spawn(crate::telegram::run(app.clone())));
     tasks.extend(crate::fees::start(&app));
     let (stop_tx, stop_rx) = tokio::sync::watch::channel(false);

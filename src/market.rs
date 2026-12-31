@@ -95,6 +95,8 @@ pub struct Market {
     reliving: tokio::sync::Mutex<()>,
     /// Wakes the publisher: a round finished, a profile or a picture changed.
     pub poke: Notify,
+    /// The judge has its page of shares open: read the guild's papers now, not at the next round.
+    pub look: Notify,
     sample: Option<Sample>,
     /// How each background reading last went: (chain, what) to the time and the error, if any.
     /// Shown by a rehearsal site only.
@@ -138,6 +140,7 @@ impl Market {
             live: RwLock::new(None),
             reliving: tokio::sync::Mutex::new(()),
             poke: Notify::new(),
+            look: Notify::new(),
             sample,
             health: Mutex::new(BTreeMap::new()),
         })

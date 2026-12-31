@@ -212,7 +212,7 @@ async fn report_list(State(app): State<Arc<App>>, RawQuery(q): RawQuery) -> ApiR
 }
 
 /// `{conversation, item, buyer, seller, from, at, text}` of a reported `<conversation>:<message>`.
-fn reported_message(c: &rusqlite::Connection, app: &App, target: &str) -> ApiResult<Value> {
+pub(crate) fn reported_message(c: &rusqlite::Connection, app: &App, target: &str) -> ApiResult<Value> {
     let Some((conv, msg)) = target.split_once(':').and_then(|(a, b)| Some((a.parse::<i64>().ok()?, b.parse::<i64>().ok()?))) else {
         return Ok(Value::Null);
     };

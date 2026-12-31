@@ -51,17 +51,17 @@ impl Net {
 }
 
 /// A log as JSON-RPC returns it, checked for shape.
-struct RawLog {
-    address: String,
-    topics: Vec<[u8; 32]>,
-    data: String,
-    block: u64,
+pub(crate) struct RawLog {
+    pub(crate) address: String,
+    pub(crate) topics: Vec<[u8; 32]>,
+    pub(crate) data: String,
+    pub(crate) block: u64,
     log_index: u64,
-    tx: String,
-    time: Option<i64>,
+    pub(crate) tx: String,
+    pub(crate) time: Option<i64>,
 }
 
-fn parse_log(v: &Value) -> Option<RawLog> {
+pub(crate) fn parse_log(v: &Value) -> Option<RawLog> {
     if v.get("removed").and_then(Value::as_bool) == Some(true) {
         return None;
     }
@@ -96,8 +96,8 @@ fn word_hex(w: &[u8; 32]) -> String {
     num::word_hex(w)
 }
 
-/// The document bytes of a `Posted` log's data: offset, length, bytes.
-fn posted_document(data: &str) -> Option<Vec<u8>> {
+/// The document bytes of a `Posted` or `Published` log's data: offset, length, bytes.
+pub(crate) fn posted_document(data: &str) -> Option<Vec<u8>> {
     let raw = crate::crypto::hex_decode(data.strip_prefix("0x")?)?;
     if raw.len() < 64 || num::word_u64(&raw[..32].try_into().ok()?)? != 32 {
         return None;

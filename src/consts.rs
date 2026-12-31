@@ -134,6 +134,12 @@ pub fn selector(signature: &str) -> String {
     format!("0x{}", hex_encode(&keccak256(signature.as_bytes())[..4]))
 }
 
+/// A document published on Galeed's registry.
+pub const SIG_PUBLISHED: &str = "Published(address,bytes32,bytes)";
+/// What the site offers whoever brings a seller (spec §十二): this share of what the judge earns,
+/// for this many days.
+pub const PROMO_BPS: u32 = 3000;
+pub const PROMO_DAYS: u32 = 180;
 pub const SIG_POSTED: &str = "Posted(address,bytes32,bytes32,bytes)";
 pub const SIG_REVOKED: &str = "Revoked(address,bytes32)";
 /// An order's money going back to its buyer; cause 2 and 4 without a case having opened.

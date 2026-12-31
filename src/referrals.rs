@@ -7,14 +7,14 @@
 //! declaration), so a note is queued once however often it is derived: on the first pass, when
 //! an item passed before appears on another chain, when a declaration comes into force.
 //!
-//! The guild's signer (`tools/referral-signer`) takes the queued rows through the admin
-//! listener, sends them with its own key on its own computer, and posts each transaction hash
-//! (or the failure) back.
+//! The guild adds each client in its own Galeed, by hand from the judge's page or with
+//! `tools/referral-signer`, which takes the queued rows through the admin listener; either way
+//! the server finds the note on chain by itself (`shares`) and marks the row done.
 
 use anyhow::Result;
 use rusqlite::{params, Connection};
 use serde_json::{json, Value};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use crate::db::{self, iso};
 use crate::derive::Snapshot;
@@ -68,54 +68,141 @@ pub fn wanted(snap: &Snapshot, now: i64) -> Vec<Note> {
     out.into_iter().filter(|n| seen.insert((n.client.clone(), n.declaration.clone()))).collect()
 }
 
-/// The notes owed to promoters (spec §十二): a listing on sale and passed, whose block names an
-/// account that binds the seller key back and that arrived by a promoter's link, owes one
-/// note under each of that promoter's declarations in force on the listing's chain. Who the
-/// promoter is comes from the account's row, set when it first arrived, never from the
-/// listing: a seller cannot write another in.
-pub fn promoted(c: &Connection, snap: &Snapshot, now: i64) -> Result<Vec<Note>> {
+/// A seller a promoter brought, with something of its own out on a chain.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Brought {
+    pub promoter: String,
+    pub seller: String,
+    pub chain: u64,
+    /// Its first there, and when it was posted.
+    pub item: String,
+    pub at: i64,
+}
+
+/// The sellers the promoters brought (spec §十二), one per (seller key, chain): the key has a
+/// listing that passed review, on sale still or not, or a quote, which waits for no review; its
+/// block names an account that binds the key back; and that account arrived by a promoter's link.
+/// Who the promoter is comes from the account's row, set when it first arrived, never from the
+/// listing: a seller cannot write another in. A stopped key or account brings nothing.
+pub fn brought(c: &Connection, snap: &Snapshot) -> Result<Vec<Brought>> {
     let promoters = crate::referrers::promoters(c)?;
     if promoters.is_empty() {
         return Ok(Vec::new());
     }
+    let passed: HashSet<String> = c
+        .prepare("SELECT key FROM reviews WHERE status = 'pass'")?
+        .query_map([], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    let stops = crate::agents::stops(c)?;
     let mut st = c.prepare(
         "SELECT a.referred_by FROM accounts a WHERE a.address = ?1
-         AND EXISTS (SELECT 1 FROM account_sellers s WHERE s.account = a.address AND s.seller = ?2)",
+         AND (a.address = ?2 OR EXISTS (SELECT 1 FROM account_sellers s WHERE s.account = a.address AND s.seller = ?2))",
     )?;
-    let mut by: std::collections::HashMap<(String, String), String> = std::collections::HashMap::new();
-    let mut out: BTreeSet<Note> = BTreeSet::new();
-    for r in snap.records.iter().filter(|r| r.shown) {
-        let Some(account) = r.block.as_ref().and_then(|b| b.account.as_ref()) else {
+    let mut by: HashMap<(String, String), String> = HashMap::new();
+    let mut out: BTreeMap<(String, u64), Brought> = BTreeMap::new();
+    for r in &snap.records {
+        let Some(b) = r.block.as_ref() else { continue };
+        let Some(account) = b.account.as_ref() else { continue };
+        let quote = r.l.hidden || b.quote.is_some();
+        if !(quote || r.shown || passed.contains(&r.key)) || stops.contains(&r.l.seller) || stops.contains(account) {
             continue;
-        };
+        }
         let key = (account.clone(), r.l.seller.clone());
         if !by.contains_key(&key) {
-            let v: Option<String> = rusqlite::OptionalExtension::optional(st.query_row(params![account, r.l.seller], |x| x.get(0)))?;
-            by.insert(key.clone(), v.unwrap_or_default());
+            let v: Option<Option<String>> = rusqlite::OptionalExtension::optional(st.query_row(params![account, r.l.seller], |x| x.get(0)))?;
+            by.insert(key.clone(), v.flatten().unwrap_or_default());
         }
-        let Some(ds) = promoters.get(&by[&key]) else {
+        if !promoters.contains_key(&by[&key]) {
             continue;
+        }
+        let one = Brought {
+            promoter: by[&key].clone(),
+            seller: r.l.seller.clone(),
+            chain: r.l.chain,
+            item: r.id.clone(),
+            at: r.l.time,
         };
-        for d in ds.iter().filter(|d| d.chain == r.l.chain) {
-            let from = db::parse_iso(&d.from).unwrap_or(i64::MAX);
-            let until = db::parse_iso(&d.until).unwrap_or(i64::MIN);
-            if now < from || now > until {
-                continue;
-            }
-            out.insert(Note {
-                client: r.l.seller.clone(),
+        let e = out.entry((one.seller.clone(), one.chain)).or_insert_with(|| one.clone());
+        if (one.at, &one.item) < (e.at, &e.item) {
+            *e = one;
+        }
+    }
+    Ok(out.into_values().collect())
+}
+
+fn in_force(d: &crate::config::Declaration, now: i64) -> bool {
+    let from = db::parse_iso(&d.from).unwrap_or(i64::MAX);
+    let until = db::parse_iso(&d.until).unwrap_or(i64::MIN);
+    (from..=until).contains(&now)
+}
+
+/// The notes owed to promoters: each seller brought owes one under each of its promoter's
+/// declarations in force on the chain.
+pub fn promoted(c: &Connection, snap: &Snapshot, now: i64) -> Result<Vec<Note>> {
+    let promoters = crate::referrers::promoters(c)?;
+    let mut out = Vec::new();
+    for b in brought(c, snap)? {
+        for d in promoters[&b.promoter].iter().filter(|d| d.chain == b.chain && in_force(d, now)) {
+            out.push(Note {
+                client: b.seller.clone(),
                 declaration: d.id.clone(),
                 chain: d.chain,
                 bps: d.bps,
-                item: r.id.clone(),
-                referrer: by[&key].clone(),
+                item: b.item.clone(),
+                referrer: b.promoter.clone(),
                 promo: true,
                 days: d.client_days,
             });
         }
     }
-    let mut seen = BTreeSet::new();
-    Ok(out.into_iter().filter(|n| seen.insert((n.client.clone(), n.declaration.clone()))).collect())
+    Ok(out)
+}
+
+/// A promoter the guild has yet to declare a share for, on the chains where a seller it brought
+/// trades.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Lacking {
+    pub promoter: String,
+    pub chains: Vec<u64>,
+    pub sellers: usize,
+    pub since: i64,
+}
+
+/// What is still to be declared: a seller brought, no declaration in force for its promoter on
+/// that chain, and the seller still to be promoted (`enqueue` has the same rules).
+pub fn undeclared(c: &Connection, snap: &Snapshot, now: i64) -> Result<Vec<Lacking>> {
+    let promoters = crate::referrers::promoters(c)?;
+    let mut out: BTreeMap<String, (BTreeSet<u64>, BTreeSet<String>, i64)> = BTreeMap::new();
+    for b in brought(c, snap)? {
+        if promoters[&b.promoter].iter().any(|d| d.chain == b.chain && in_force(d, now)) || spoken_for(c, &b.seller, &b.promoter, b.chain, now)? {
+            continue;
+        }
+        let e = out.entry(b.promoter).or_insert_with(|| (BTreeSet::new(), BTreeSet::new(), b.at));
+        e.0.insert(b.chain);
+        e.1.insert(b.seller);
+        e.2 = e.2.min(b.at);
+    }
+    Ok(out
+        .into_iter()
+        .map(|(promoter, (chains, sellers, since))| Lacking {
+            promoter,
+            chains: chains.into_iter().collect(),
+            sellers: sellers.len(),
+            since,
+        })
+        .collect())
+}
+
+/// Whether a seller is past being declared for: it is someone else's client, the promoter's note
+/// for it stands on this chain already, or the period its first note promised has run out.
+fn spoken_for(c: &Connection, seller: &str, promoter: &str, chain: u64, now: i64) -> Result<bool> {
+    Ok(c.query_row(
+        "SELECT EXISTS (SELECT 1 FROM referral_notes WHERE client = ?1 AND (referrer != ?2 OR chain = ?3))
+             OR EXISTS (SELECT 1 FROM referral_notes n JOIN referrer_declarations d ON d.id = n.declaration
+                        WHERE n.client = ?1 AND n.promo = 1 AND n.created_at + d.client_days * 86400 < ?4)",
+        params![seller, promoter, chain as i64, now],
+        |r| r.get(0),
+    )?)
 }
 
 /// Queue the notes not queued before. Returns how many are new.
@@ -193,7 +280,9 @@ pub fn settle(c: &Connection, id: i64, outcome: &Outcome, now: i64) -> Result<Re
     match outcome {
         Outcome::Sent(tx) => {
             if status == "done" {
-                return Ok(Err("this note is recorded as sent already"));
+                // The server reads the chain too, and may have seen this very transaction first.
+                let same: bool = c.query_row("SELECT COALESCE(tx, ?1) = ?1 FROM referral_notes WHERE id = ?2", params![tx, id], |r| r.get(0))?;
+                return Ok(if same { Ok(()) } else { Err("this note is recorded as sent already") });
             }
             c.execute(
                 "UPDATE referral_notes SET status = 'done', tx = ?, error = NULL, done_at = ? WHERE id = ?",
@@ -211,7 +300,7 @@ pub fn settle(c: &Connection, id: i64, outcome: &Outcome, now: i64) -> Result<Re
         }
         Outcome::Covered => {
             if status == "done" {
-                return Ok(Err("this note is recorded as sent already"));
+                return Ok(Ok(()));
             }
             c.execute(
                 "UPDATE referral_notes SET status = 'done', tx = NULL, error = NULL, done_at = ? WHERE id = ?",
