@@ -6,6 +6,7 @@
 // 卖家上架一件商品、买家发一条求购、代购交一份声明，三样都等着 → 判官后台列出三样，内容齐全 → 通过、驳回，发布的人看得到结论与原因
 // → 内容在看的时候改了，旧的那一份通过不了 → 已通过的能改为驳回 → 别人打不开，代理令牌也不行 → 有新的就提醒判官
 import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import * as secp from '../web/vendor/noble-secp256k1.js';
@@ -72,6 +73,8 @@ try {
   step('推广：先发声明，再登记客户，链上有了页面自己更新');
   await Q.go('/judge.html', `!!document.querySelector('.rvgrid')`); await Q.press('.rvbar .seg button', '已驳回'); await Q.until('两条', `document.querySelectorAll('.rvrow').length === 2`); await open('羊毛围巾'); await Q.press('.rvacts .btn', '改为通过'); await A.until('又公开了', `fetch('/data/catalog.json', { cache: 'no-store' }).then(r => r.json()).then(j => j.items.length === 1)`, 25);
   await Q.press('.rvtop .seg button', '推广'); await Q.until('等着发声明', `document.querySelectorAll('[data-declare]').length === 1`, 15); await Q.has('.rvtop', '推广 1'); for (const t of ['发布分成声明', '30%，每位客户 180 天', '公共分账合约', 'Base', '名下 1 位卖家']) await Q.has('#judge', t); await both(Q, 's1-declare');
+  /* 行会电脑上的程序来问过：写明它在跑；没发成的写原因；久不来的写已停 */
+  { const at = Math.floor(Date.now() / 1000), run = q => execFileSync('sqlite3', ['-cmd', '.timeout 8000', join(env.dir, 'data', 'akhuzan-market.db'), q]); run(`INSERT INTO share_program VALUES (1, ${at}); INSERT INTO share_failures VALUES ('${who.address.toLowerCase()}', 'covenant-names-no-venue', ${at})`); await Q.until('程序在跑', `(document.querySelector('#sh-program') || {}).innerText?.includes('登记程序运行中')`, 40); await Q.has('[data-declare]', '上次没有发成 · covenant-names-no-venue'); await both(Q, 's1b-program'); run(`UPDATE share_program SET seen_at = ${at - 7200}; DELETE FROM share_failures`); await Q.until('程序停了', `document.querySelector('#sh-program.bad')?.innerText.includes('登记程序已停')`, 40); }
   const G = '0x86d87a330940576b3d33e09add32542412b45931', now = Math.floor(Date.now() / 1000), base = { guild: G, issued: now, kind: 'galeed.payout/1' };
   const id = env.chain.paper({ act: 'referral', broker: who.address.toLowerCase(), chainId: 8453, from: now - 60, ...base, schedule: [{ bps: 3000, days: 180 }], split: {}, until: now + 180 * 86400 });
   await Q.until('等着登记客户', `document.querySelectorAll('[data-client]').length === 1 && !document.querySelector('[data-declare]')`, 25); await Q.has('#judge', '木棉代购'); await Q.has('#judge', '登记上链之后开案的订单才计入分成'); ok(await Q.ev(`document.querySelector('[data-client] .cbox').innerText.includes(${J(id.slice(0, 6))})`), '写着是哪一份声明'); await both(Q, 's2-client');

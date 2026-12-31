@@ -1,4 +1,4 @@
-//! Command line: `akhuzan-market [--config PATH] [run|check|version|review …|buyer-review …|agent …|stop …|referrer …|backup …|verify …|app …|chains …|mcp …|rank …]`.
+//! Command line: `akhuzan-market [--config PATH] [run|check|version|review …|buyer-review …|agent …|stop …|referrer …|backup …|verify …|app …|call …|chains …|mcp …|rank …]`.
 
 use anyhow::{bail, Context, Result};
 use std::path::PathBuf;
@@ -8,7 +8,7 @@ use akhuzan_market::config::Config;
 use akhuzan_market::{agents, backup, feedback, mcp, review, verify};
 
 const USAGE: &str =
-    "akhuzan-market [--config PATH] [run|check|version|review …|buyer-review …|agent …|stop …|referrer …|backup …|verify …|app …|chains …|mcp …|rank …]
+    "akhuzan-market [--config PATH] [run|check|version|review …|buyer-review …|agent …|stop …|referrer …|backup …|verify …|app …|call …|chains …|mcp …|rank …]
 
   run           start the server (default)
   check         validate the config, open the database, print what would be served
@@ -23,6 +23,7 @@ const USAGE: &str =
   evidence      check a conversation exported for the judge, offline: evidence verify <file> [--signer 0x…]
   app           the Android app people download: app publish <file.apk> --code <n> --name <x.y.z>, app show
   mail          reach the configured mail service and sign in, sending nothing: mail check
+  call          one request to the running service's operator interface: call GET|POST /admin/<path>, the body on stdin
   chains        read every chain once: what the market's steps cost now and the block interval: chains [--json]
   mcp           a read-only MCP server on stdin and stdout for AI agents: mcp --site <base URL> [--rpc <chain id>=<URL>]...
                 (needs no config)
