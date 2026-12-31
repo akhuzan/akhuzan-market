@@ -7,10 +7,10 @@
 import { spawn, execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { createHash, randomBytes } from 'node:crypto';
-import { mkdtempSync, writeFileSync, mkdirSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { writeFileSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { temp } from './temp.mjs';
 import '../web/keys.js';
 
 export const REPO = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -143,7 +143,7 @@ function chain() {
 
 /* origin 与 browserRpc：应用在手机里以正式站的地址打开这台服务器时用（android/tools/dev.mjs） */
 export async function start({ port = 18760, bin = join(REPO, 'target/release/akhuzan-market'), log = false, origin = null, browserRpc = null, extra = '' } = {}) {
-  const out = {}, c = chain(), nodePort = port + 1, dir = mkdtempSync(join(tmpdir(), 'akhuzan-buying-'));
+  const out = {}, c = chain(), nodePort = port + 1, dir = temp('akhuzan-buying-');
   const node = createServer((req, res) => {
     const h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'content-type': 'application/json' };
     if (req.method === 'OPTIONS') { res.writeHead(204, h); return res.end(); }

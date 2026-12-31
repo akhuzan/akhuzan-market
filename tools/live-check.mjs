@@ -8,11 +8,11 @@
 //
 // 管理口令牌经 ssh 从服务器的环境文件里读，只放在内存里。跑完把建过的账号、声明、会话一并删掉。
 import { execFileSync, spawn } from 'node:child_process';
-import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { temp } from './temp.mjs';
 import * as secp from '../web/vendor/noble-secp256k1.js';
 
 const REPO = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -204,7 +204,7 @@ try {
   ok(tk.status === 200 && /^amk_[0-9a-f]{64}$/.test(tk.body.token), '建一枚代理令牌');
   ok((await http('GET', '/api/me', { token: tk.body.token })).status === 200, '令牌能读账号');
   ok([401, 403].includes((await http('PUT', '/api/me', { token: tk.body.token, body: { nickname: 'x' } })).status), '令牌改不了资料');
-  const dir = mkdtempSync(join(tmpdir(), 'akhuzan-live-')), tf = join(dir, 'token');
+  const dir = temp('akhuzan-live-'), tf = join(dir, 'token');
   writeFileSync(tf, tk.body.token, { mode: 0o600 });
   const mcp = spawn(BIN, ['mcp', '--site', SITE, '--token-file', tf]);
   let buf = ''; const answers = [];

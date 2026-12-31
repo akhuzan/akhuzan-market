@@ -7,9 +7,9 @@
 // 站上没有开 eravon_login 的（样张模式即是），跳过 Eravon 那一段。
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, writeFileSync, mkdirSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { temp } from './temp.mjs';
 
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const SITE = arg('--site', 'http://localhost:8750'), SHOTS = arg('--shots');
@@ -20,7 +20,7 @@ const ok = (c, m) => { if (!c) { console.error('FAILED:', m); throw new Error(m)
 const J = JSON.stringify;
 
 const port = 9400 + Math.floor(Math.random() * 400);
-const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), 'akhuzan-ui-'))}`, '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', 'about:blank'], { stdio: 'ignore' });
+const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${temp('akhuzan-ui-')}`, '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', 'about:blank'], { stdio: 'ignore' });
 let code = 1;
 async function tab(url) {
   let t; for (let i = 0; i < 50 && !t; i++) { try { t = url ? await (await fetch(`http://127.0.0.1:${port}/json/new?${encodeURIComponent(url)}`, { method: 'PUT' })).json() : (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find(x => x.type === 'page'); } catch (e) { } if (!t) await sleep(150); }

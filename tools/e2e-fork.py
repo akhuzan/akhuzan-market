@@ -8,7 +8,7 @@
 
 用法：python3 tools/e2e-fork.py [--bin target/release/akhuzan-market] [--fork-url <Sepolia 节点>] [--keep]
 """
-import argparse, base64, hashlib, json, os, shutil, signal, subprocess, sys, tempfile, time, urllib.request
+import argparse, atexit, base64, hashlib, json, os, shutil, signal, subprocess, sys, tempfile, time, urllib.request
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BOARD = '0x62d4040839c4d4b9480f0fb60028b257acef6420'
@@ -76,6 +76,7 @@ def main():
     ap.add_argument('--no-revoke', action='store_true', help='stop before the seller takes the item down (use with --keep to look at it in a browser)')
     a = ap.parse_args()
     work = tempfile.mkdtemp(prefix='akhuzan-e2e-')
+    atexit.register(shutil.rmtree, work, ignore_errors=True)
     procs = []
     def cleanup():
         if a.keep:

@@ -1,8 +1,8 @@
 // 界面验收共用：一个无头 Chrome，每个 tab() 是一位各自登录的用户。
 import { spawn } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { temp } from './temp.mjs';
 
 const J = JSON.stringify, sleep = ms => new Promise(r => setTimeout(r, ms));
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -13,7 +13,7 @@ const TIDY = readFileSync(new URL('./ui-tidy.js', import.meta.url), 'utf8');
 
 export function browser(SITE, SHOTS) {
   const rough = [];
-  const cp = 9000 + process.pid % 900, chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${cp}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), 'bk-'))}`, '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', '--disable-features=BackForwardCache', 'about:blank'], { stdio: 'ignore' });
+  const cp = 9000 + process.pid % 900, chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${cp}`, `--user-data-dir=${temp('bk-')}`, '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', '--disable-features=BackForwardCache', 'about:blank'], { stdio: 'ignore' });
   /* 中途被掐掉也把浏览器关掉 */
   process.on('exit', () => chrome.kill()); for (const s of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(s, () => process.exit(1));
   async function tab() {

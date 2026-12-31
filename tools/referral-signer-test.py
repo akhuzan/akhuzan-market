@@ -1,6 +1,6 @@
 # 用假的 galeed 与假的管理口，逐种情形跑真的 referral-signer
-import json,os,subprocess,sys,tempfile,threading,http.server
-W=tempfile.mkdtemp(); C='0x'+'a1'*20; D1,D2='0x'+'d1'*32,'0x'+'d2'*32; T1,T2='0x'+'11'*32,'0x'+'22'*32
+import atexit,json,os,shutil,subprocess,sys,tempfile,threading,http.server
+W=tempfile.mkdtemp(); atexit.register(shutil.rmtree,W,ignore_errors=True); C='0x'+'a1'*20; D1,D2='0x'+'d1'*32,'0x'+'d2'*32; T1,T2='0x'+'11'*32,'0x'+'22'*32
 stub=W+'/galeed'; open(stub,'w').write('''#!/usr/bin/env python3
 import json,sys
 W=%r; s=json.load(open(W+'/state')); a=sys.argv; d=a[a.index('--declaration')+1]

@@ -2,9 +2,9 @@
    用法：node tools/tg-look.mjs --bin <程序> --data <样张数据目录> --shots <目录> [--lang zh,en] */
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { cpSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { temp } from './temp.mjs';
 import { browser, ok } from './ui-tab.mjs';
 import { start, SELLER } from './buying-env.mjs';
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; }, J = JSON.stringify, sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -21,7 +21,7 @@ const model = await listen(async (q, r) => { const v = await body(q), last = v.m
   if (t) { ev({ type: 'content_block_start', content_block: { type: 'tool_use', id: 't1', name: t[1], input: {} } }); ev({ type: 'content_block_delta', delta: { type: 'input_json_delta', partial_json: t[2] } }); }
   else { ev({ type: 'content_block_start', content_block: { type: 'text', text: '' } }); ev({ type: 'content_block_delta', delta: { type: 'text_delta', text: Array.isArray(last) ? { zh: '查到了，在下面。', en: 'Here it is, below.', es: 'Aquí está, abajo.', ar: 'ها هو أدناه.', fr: 'Le voici, ci-dessous.', id: 'Ini dia, di bawah.' }[L] : SAY[L] } }); }
   ev({ type: 'content_block_stop' }); ev({ type: 'message_delta', delta: { stop_reason: t ? 'tool_use' : 'end_turn' }, usage: { output_tokens: 9 } }); ev({ type: 'message_stop' }); r.end(); });
-const dir = mkdtempSync(join(tmpdir(), 'tg-')), port = 21000 + process.pid % 20000, site = 'http://localhost:' + port;
+const dir = temp('tg-'), port = 21000 + process.pid % 20000, site = 'http://localhost:' + port;
 cpSync(arg('--data'), join(dir, 'data'), { recursive: true });
 const bot = k => `[notify]\ncontact = "mailto:ops@example.org"\n[telegram]\nbot = "look_bot"\ntoken = "${k}23456:${'A'.repeat(35)}"\napi = "${tg}"\n`;
 writeFileSync(join(dir, 'c.toml'), `listen = "127.0.0.1:${port}"\ndata_dir = "${join(dir, 'data')}"\nweb_dir = "${resolve('web')}"\nsite_origin = "${site}"\nsecret = "${'ab'.repeat(32)}"\nsample = true\n` + bot(1));

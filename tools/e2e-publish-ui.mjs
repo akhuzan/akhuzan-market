@@ -8,10 +8,10 @@
 // 包的字节从页面里取出），再用 tools/publish-package.py 代替 Eravon 把这份包发上分叉链的公告板，然后只看面板上的字：
 // 已上链 · 确认中 → 核对无误 → 待审核 → 已通过 → 已上架；最后发一版改了价的，看「与商品包不符」。
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, mkdirSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { writeFileSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { temp } from './temp.mjs';
 
 const REPO = dirname(dirname(fileURLToPath(import.meta.url)));
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
@@ -24,7 +24,7 @@ const step = m => console.log('·', m);
 const ok = (c, m) => { if (!c) { console.error('FAILED:', m); throw new Error(m); } console.log('  ✓', m); };
 const anvil = async (method, params) => (await (await fetch(ANVIL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) })).json()).result;
 
-const prof = mkdtempSync(join(tmpdir(), 'akhuzan-ui-'));
+const prof = temp('akhuzan-ui-');
 const port = 9400 + Math.floor(Math.random() * 400);
 const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${prof}`, '--no-first-run', '--no-default-browser-check', '--window-size=1280,1000', 'about:blank'], { stdio: 'ignore' });
 let code = 1;

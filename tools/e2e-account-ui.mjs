@@ -8,12 +8,12 @@
 // service worker 收到并显示。订阅要连得上浏览器厂商的推送服务；连不上或带了 --no-fcm 时改走假的推送服务，
 // 由脚本解开密文核对，再把同样的内容经调试口递给 service worker。
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, mkdirSync, cpSync, rmSync } from 'node:fs';
+import { writeFileSync, mkdirSync, cpSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createECDH, createDecipheriv, hkdfSync, randomBytes } from 'node:crypto';
-import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { temp } from './temp.mjs';
 
 const REPO = dirname(dirname(fileURLToPath(import.meta.url)));
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
@@ -55,7 +55,7 @@ function openPush(body, ecdh, auth) {
 }
 
 // ---- 一台自己的服务器：样张模式，示例数据拷一份
-const work = mkdtempSync(join(tmpdir(), 'akhuzan-acct-'));
+const work = temp('akhuzan-acct-');
 cpSync(join(REPO, 'sample/data'), join(work, 'data'), { recursive: true });
 const port = 8800 + Math.floor(Math.random() * 150), SITE = `http://127.0.0.1:${port}`;
 writeFileSync(join(work, 'config.toml'), `listen = "127.0.0.1:${port}"
@@ -73,7 +73,7 @@ token = "123456:${'A'.repeat(35)}"
 api = "${MOCK}"
 `);
 const server = spawn(BIN, ['--config', join(work, 'config.toml'), 'run'], { stdio: 'ignore' });
-const prof = mkdtempSync(join(tmpdir(), 'akhuzan-ui-'));
+const prof = temp('akhuzan-ui-');
 const dport = 9400 + Math.floor(Math.random() * 400);
 const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${dport}`, `--user-data-dir=${prof}`, '--no-first-run', '--no-default-browser-check', '--window-size=1280,1000', 'about:blank'], { stdio: 'ignore' });
 let code = 1;

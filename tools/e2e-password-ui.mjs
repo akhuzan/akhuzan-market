@@ -7,17 +7,17 @@
 // 每一步换一个访客地址，所以不用等登录接口的限速。
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, writeFileSync, mkdirSync, rmSync, existsSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { writeFileSync, mkdirSync, rmSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { temp } from './temp.mjs';
 
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const ROOT = fileURLToPath(new URL('..', import.meta.url)), BIN = arg('--bin', join(ROOT, 'target/debug/akhuzan-market')), SHOTS = arg('--shots');
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', J = JSON.stringify;
 const sleep = ms => new Promise(r => setTimeout(r, ms)), step = m => console.log('·', m);
 const ok = (c, m) => { if (!c) { console.error('FAILED:', m); throw new Error(m); } console.log('  ✓', m); };
-const dir = mkdtempSync(join(tmpdir(), 'akhuzan-pw-')), port = 20000 + process.pid % 20000 * 2, SITE = `http://localhost:${port}`;
+const dir = temp('akhuzan-pw-'), port = 20000 + process.pid % 20000 * 2, SITE = `http://localhost:${port}`;
 writeFileSync(join(dir, 'config.toml'), `listen = "127.0.0.1:${port}"\ndata_dir = ${J(join(dir, 'data'))}\nweb_dir = ${J(join(ROOT, 'web'))}\nsite_origin = "${SITE}"\nsecret = "${'ab'.repeat(32)}"\nclient_ip_header = "X-Visitor"\nbuyer_proofs = true\neravon_login = true\n`);
 // 页面要有一份目录才打得开；不读链的服务器没有，给它一份空的
 const pub = join(dir, 'data', 'public'); mkdirSync(pub, { recursive: true });

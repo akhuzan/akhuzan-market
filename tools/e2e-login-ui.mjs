@@ -7,9 +7,9 @@
 // 凭用户名与密码登录 → 输错密码 → 在「安全」里改密码、看助记词 → 退出后凭助记词重设密码 →
 // 连错 5 次被锁。中间有几处停顿，是在等登录接口的限速回满。
 import { spawn } from 'node:child_process';
-import { mkdtempSync, writeFileSync, mkdirSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { temp } from './temp.mjs';
 
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const SITE = arg('--site', 'http://localhost:8750'), SHOTS = arg('--shots');
@@ -18,7 +18,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const step = m => console.log('·', m);
 const ok = (c, m) => { if (!c) { console.error('FAILED:', m); throw new Error(m); } console.log('  ✓', m); };
 
-const prof = mkdtempSync(join(tmpdir(), 'akhuzan-ui-'));
+const prof = temp('akhuzan-ui-');
 const port = 9400 + Math.floor(Math.random() * 400);
 const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${prof}`, '--no-first-run', '--no-default-browser-check', '--window-size=1280,1000', 'about:blank'], { stdio: 'ignore' });
 let code = 1;
