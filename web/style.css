@@ -356,14 +356,17 @@ a.row:hover{background:var(--bg2)}
 .sech h2{margin:0;font-size:18px;font-weight:600}
 .sech a{font-size:13.5px;color:var(--accent-ink)}
 .sech+.cats{padding-top:0}
-.ags{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
+.ags{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:16px}
 @media (min-width:761px) and (max-width:1095px){#agents{grid-template-columns:repeat(2,minmax(0,1fr))}} /* 首页只放四位：排不下一行就两行各两位 */
 .ag{display:flex;flex-direction:column;gap:9px;padding:16px;border:1px solid var(--line);border-radius:var(--r-card);background:var(--card);text-align:start;font:inherit;color:inherit;transition:box-shadow .2s,transform .2s,border-color .2s}
 button.ag:hover,a.ag:hover{box-shadow:var(--shadow);transform:translateY(-2px);border-color:transparent}
 .ag.on{border-color:var(--accent-line);background:var(--accent-soft)}
-.agh{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;min-width:0}
-.agh>div{display:flex;flex-direction:column;flex:1 0 auto;min-width:0;max-width:calc(100% - 46px)}
-.agh b{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 首页至多列一行：一行三张时不让第四张单独落到下一行 */
+@media (min-width:1100px){#agents.ags .ag:nth-child(n+4){display:none}}
+/* 代购类型一直在右上角；名字长的在它左边折行 */
+.agh{display:flex;gap:10px;align-items:center;min-width:0}
+.agh>div{display:flex;flex-direction:column;flex:1 1 0;min-width:0}
+.agh b{font-size:15px;font-weight:600;line-height:1.4;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .agh small{font-size:12.5px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .av.lg{width:36px;height:36px;font-size:15px}
 .agr{display:flex;justify-content:space-between;gap:12px;font-size:13px;line-height:1.5}
