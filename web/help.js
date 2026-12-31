@@ -56,8 +56,6 @@
     panel.addEventListener('keydown', e => { if (e.key === 'Escape') toggle(false); });
     document.body.append(panel, key); document.body.classList.add('has-help');
     if (st.open && innerWidth > 760) toggle(true, true);
-    let y = scrollY; addEventListener('scroll', () => { const d = scrollY - y; if (Math.abs(d) < 8) return; y = scrollY; key.classList.toggle('away', innerWidth <= 760 && d > 0 && y > 60); }, { passive: true });
-    A.yieldTo(key);
     news(); setInterval(() => { if (!document.hidden && panel.hidden) news(); }, 60000);
   }
   /* 客服有了回复：小圆点 */

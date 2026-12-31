@@ -786,7 +786,7 @@
   function emptyState(title, sub, ...acts) { return el('div', { class: 'empty' }, el('b', {}, title), sub ? el('p', {}, sub) : null, acts.filter(Boolean).length ? el('div', { class: 'acts' }, acts) : null); }
   const segOf = (opts, cur, onpick) => el('div', { class: 'seg sm', role: 'tablist' }, opts.map(([k, label]) => el('button', { type: 'button', role: 'tab', 'aria-selected': k === cur, class: k === cur ? 'on' : '', onclick: () => onpick(k) }, label)));
   /* 弹层：手机从底部升起，桌面居中 */
-  /* 悬浮的圆键不压住内容：页面停下来时，它底下有键、输入框或字，就让到一边；滚开了再回来 */
+  /* 「回到顶部」不压住内容：页面停下来时，它底下有键、输入框或字，就让到一边；滚开了再回来。客服键不让，一直在 */
   function yieldTo(key) {
     const over = () => {
       const r = key.getBoundingClientRect(), w = key.offsetWidth, x = r.right - w / 2, b = innerHeight - parseFloat(getComputedStyle(key).bottom) - w / 2;
@@ -2161,6 +2161,6 @@
     evAsk, GET, platOf, platName, platformOfUrl, findLink, hostOf, asrBadge, loadAgents, rankedAgents, ccName, countries, placeName, places, shipText, scopeOf, capText, needsAddr, avatarRow, avatarBlob, chainCards, liveSub, liveOf, feeText, scopeTag, agentCard, agentView, agentHref, agentUrl, copyAgentLink, agentName, agentProfile, agentRecord, openAgent, pasteBox, pastedReq, get AGENTS() { return AGENTS; },
     ZONE, session, api, watch, ApiError, say, me, myProfile, shopProfile, buyerProfile, openLogin, openPassword, openBind, ownAddrs, needLogin, logout, eravonFinish, vaultKey, vaultSave, wordsView, openReport, toAI, sendAI, savePacks, aiKey, paintAccount, paintUnread,
     logEvent, ranked, order, similarTo, sandboxReady, runCustom, card, toggleFav, toggleFollow, syncRecords, dropRecords, rankLocal, setRankLocal, clearHistory, setTz, setRegion, setPrivate, get REC() { return REC; },
-    waitFor, handTo, yieldTo, closeTab, depositFor, litigationFee, freshState, leftOfSet, durUp, priceSpan, tiny, rehearse, draft, kept, RULES_FORMAT, ASSURANCES, cleanRules, rulesOf, rulesOn, rulesPaused, setRules, screen, sellerShort, agentShort, rulesNote, verdictTag, toggleBlock, rulesToLink, rulesFromLink, rulesSummary, itemHidden, feedInto, skeleton, payHref, payToken, appKey, stockLeft, optionLeft, soldOut, get STOCK() { return STOCK; }, set STOCK(v) { STOCK = v; } };
+    waitFor, handTo, closeTab, depositFor, litigationFee, freshState, leftOfSet, durUp, priceSpan, tiny, rehearse, draft, kept, RULES_FORMAT, ASSURANCES, cleanRules, rulesOf, rulesOn, rulesPaused, setRules, screen, sellerShort, agentShort, rulesNote, verdictTag, toggleBlock, rulesToLink, rulesFromLink, rulesSummary, itemHidden, feedInto, skeleton, payHref, payToken, appKey, stockLeft, optionLeft, soldOut, get STOCK() { return STOCK; }, set STOCK(v) { STOCK = v; } };
   chrome(); searchBox();
 })();

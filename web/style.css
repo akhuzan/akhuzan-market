@@ -212,8 +212,8 @@ main.wrap{min-height:60vh}
 .totop svg{width:20px;height:20px}
 .totop.on{opacity:1;pointer-events:auto;transform:none}
 .totop:hover{color:var(--ink)}
-.totop.yields,.hpkey.yields{opacity:0;pointer-events:none;transform:translateX(24px)}
-[dir=rtl] :is(.totop,.hpkey).yields{transform:translateX(-24px)}
+.totop.yields{opacity:0;pointer-events:none;transform:translateX(24px)}
+[dir=rtl] .totop.yields{transform:translateX(-24px)}
 @media (max-width:760px){.totop{inset-inline-end:14px;bottom:calc(72px + env(safe-area-inset-bottom,0px));width:40px;height:40px}body.has-buybar .totop{bottom:calc(88px + env(safe-area-inset-bottom,0px))}}
 
 /* ---------- 页脚 ---------- */
@@ -2301,15 +2301,18 @@ html:not([lang^=zh]) .dfrow{grid-template-columns:120px minmax(0,1fr)}
 .msg .b.wait i:nth-child(2){animation-delay:.16s}.msg .b.wait i:nth-child(3){animation-delay:.32s}
 @keyframes hpwait{0%,70%,100%{opacity:.25}35%{opacity:.9}}
 .has-help .totop{bottom:90px;inset-inline-end:27px}
+/* 客服键一直在。翻到页尾时，最后一行停在它上面 */
+.has-help .foot{padding-bottom:88px}
 @media (max-width:760px){
   .hpkey{inset-inline-end:14px;bottom:calc(72px + env(safe-area-inset-bottom,0px));width:46px;height:46px}
   .hpkey.on{visibility:hidden}
-  /* 往下看时让开，往回翻时出来；「消息」页本来就有客服的入口 */
-  .hpkey{transition:transform .2s,opacity .2s}
-  .hpkey.away{transform:translateY(90px);opacity:0;pointer-events:none}
+  /* 「消息」页本来就有客服的入口 */
   body[data-page=messages] .hpkey{display:none}
   .hppanel{inset-inline:10px;width:auto;bottom:calc(68px + env(safe-area-inset-bottom,0px));height:min(560px,calc(100dvh - 150px))}
   .has-help .totop{inset-inline-end:17px;bottom:calc(128px + env(safe-area-inset-bottom,0px))}
+  /* 底部贴着「发送」的页，停在那一条上面 */
+  body:has(.sendline) .hpkey{bottom:calc(142px + env(safe-area-inset-bottom,0px))}
+  body:has(.sendline).has-help .totop{bottom:calc(198px + env(safe-area-inset-bottom,0px))}
 }
 @media (max-width:900px){
   body.has-buybar .hpkey{bottom:calc(88px + env(safe-area-inset-bottom,0px))}
