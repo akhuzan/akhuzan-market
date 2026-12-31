@@ -975,6 +975,17 @@ CREATE INDEX want_bids_shop ON want_bids (shop, updated_at);
 ALTER TABLE reports ADD COLUMN outcome TEXT NOT NULL DEFAULT '';
 CREATE TABLE shares_off (id TEXT PRIMARY KEY) WITHOUT ROWID;
 "#,
+    // 44: a promoter's link goes by a short code, not by its address; an account that is being set
+    // up as a shop says as what (`opening`: sell, agent, or empty); and when the recovery words of
+    // an account made with a password were written down (before this, making one began with that).
+    r#"
+ALTER TABLE referrers ADD COLUMN code TEXT;
+UPDATE referrers SET code = lower(hex(randomblob(4)));
+CREATE UNIQUE INDEX referrers_code ON referrers (code);
+ALTER TABLE accounts ADD COLUMN opening TEXT NOT NULL DEFAULT '';
+ALTER TABLE vaults ADD COLUMN words_at INTEGER;
+UPDATE vaults SET words_at = created_at;
+"#,
 ];
 
 pub fn now() -> i64 {

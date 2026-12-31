@@ -134,10 +134,7 @@ fn save_row(app: &App, c: &Connection, account: &str, r: &Records) -> ApiResult<
     )?;
     // Set once: a later link does not replace the first.
     if !r.referred_by.is_empty() {
-        c.execute(
-            "UPDATE accounts SET referred_by = ? WHERE address = ? AND referred_by = ''",
-            params![r.referred_by, account],
-        )?;
+        crate::referrers::claim(c, account, &r.referred_by)?;
     }
     Ok(())
 }
@@ -157,6 +154,10 @@ async fn update(app: &Arc<App>, account: &str, f: impl FnOnce(&mut Records) -> A
             let mut r = load_row(&a, &tx, &account)?;
             f(&mut r)?;
             save_row(&a, &tx, &account, &r)?;
+            r.referred_by = tx
+                .query_row("SELECT referred_by FROM accounts WHERE address = ?", [&account], |x| x.get(0))
+                .optional()?
+                .unwrap_or_default();
             tx.commit()?;
             Ok::<_, ApiError>(r)
         })
@@ -199,7 +200,7 @@ async fn set(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody<Se
         return Err(ApiError::form("place is a country or region of ISO 3166-1 the market serves, or empty"));
     }
     let referred_by = match &req.referred_by {
-        Some(a) => Some(eth::parse_address(a).ok_or_else(|| ApiError::form("referredBy must be 0x and 40 hexadecimal digits"))?),
+        Some(a) => Some(crate::referrers::inviter(a).ok_or_else(|| ApiError::form("referredBy is a promoter's code or address"))?),
         None => None,
     };
     let r = update(&app, &auth.address, move |r| {
@@ -446,7 +447,7 @@ async fn merge(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody<
             r.rules = rules;
         }
         if r.referred_by.is_empty() {
-            if let Some(a) = eth::parse_address(&req.referred_by) {
+            if let Some(a) = crate::referrers::inviter(&req.referred_by) {
                 r.referred_by = a;
             }
         }

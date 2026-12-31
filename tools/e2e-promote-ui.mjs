@@ -72,12 +72,12 @@ try {
   const said = await p.ev(`window.fakeSaid`);
   ok(said.toLowerCase().includes(w1) && said.toLowerCase().includes(user) && said.includes('moves no funds'), '签的话写明地址与账号');
   let m = await mine(); ok(m.address === w1 && m.bound, '收款地址就是这个钱包');
-  ok(await p.ev(`document.querySelector('#rf-link').dataset.url`) === `${SITE}/seller-start.html?ref=${w1}`, '链接带着这个地址');
+  const code_ = (await p.ev(`document.querySelector('#rf-link').dataset.url`)).split('?by=')[1]; ok(/^[0-9a-f]{8}$/.test(code_) && await p.ev(`document.querySelector('#rf-link').dataset.url`) === `${SITE}/join.html?by=${code_}`, '链接是短码，不带地址');
   await p.shot('open'); await p.shot('open', 375, 812);
   await p.cdp('Browser.grantPermissions', { permissions: ['clipboardReadWrite', 'clipboardSanitizedWrite'] });
   const size = () => p.ev(`(() => { const b = document.querySelector('#rf-copy').getBoundingClientRect(); return [b.top, b.width, b.height].map(Math.round).join() })()`), s0 = await size();
   await click('#rf-copy'); await p.until('已复制', `document.querySelector('#rf-copy').innerText.trim() === '已复制'`);
-  ok(await p.ev(`navigator.clipboard.readText()`) === `${SITE}/seller-start.html?ref=${w1}`, '复制到的是完整链接');
+  ok(await p.ev(`navigator.clipboard.readText()`) === `${SITE}/join.html?by=${code_}`, '复制到的是完整链接');
   ok(await size() === s0, '键的大小与位置不动');
 
   if (await p.ev(`fetch('/api/config').then(r => r.json()).then(c => c.eravonLogin)`)) {

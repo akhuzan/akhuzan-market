@@ -20,7 +20,7 @@
 //! says the judge was paid.
 
 use anyhow::{bail, Context, Result};
-use axum::extract::State;
+use axum::extract::{Path, State};
 use axum::routing::get;
 use axum::{Json, Router};
 use rusqlite::{params, Connection, OptionalExtension};
@@ -37,7 +37,9 @@ use crate::error::{ApiError, ApiResult, JsonBody};
 use crate::eth;
 
 pub fn routes() -> Router<Arc<App>> {
-    Router::new().route("/me/promoter", get(mine).put(register).delete(withdraw))
+    Router::new()
+        .route("/me/promoter", get(mine).put(register).delete(withdraw))
+        .route("/invite/{who}", get(invite))
 }
 
 fn declarations(c: &Connection, address: &str) -> rusqlite::Result<Vec<Declaration>> {
@@ -66,6 +68,72 @@ pub fn promoters(c: &Connection) -> Result<std::collections::HashMap<String, Vec
         out.insert(address, ds);
     }
     Ok(out)
+}
+
+/// Who a link names: a promoter's code, eight hexadecimal digits, or its address, which links
+/// carried before there were codes.
+pub fn inviter(who: &str) -> Option<String> {
+    let who = who.trim().to_ascii_lowercase();
+    let code = who.len() == 8 && who.bytes().all(|b| b.is_ascii_hexdigit());
+    if code {
+        Some(who)
+    } else {
+        eth::parse_address(&who)
+    }
+}
+
+fn address_of(c: &Connection, who: &str) -> rusqlite::Result<Option<String>> {
+    match who.len() {
+        8 => c.query_row("SELECT address FROM referrers WHERE code = ?", [who], |r| r.get(0)).optional(),
+        _ => Ok(eth::parse_address(who)),
+    }
+}
+
+/// Record who brought an account: once, for good, and only while it is new to selling. One that
+/// has listed something or declared itself an agent is nobody's to claim, and nobody brings
+/// themselves.
+pub fn claim(c: &Connection, account: &str, who: &str) -> rusqlite::Result<bool> {
+    let Some(address) = inviter(who).map(|w| address_of(c, &w)).transpose()?.flatten() else {
+        return Ok(false);
+    };
+    let n = c.execute(
+        "UPDATE accounts SET referred_by = ?1 WHERE address = ?2 AND referred_by = '' AND address != ?1
+           AND NOT EXISTS (SELECT 1 FROM referrers WHERE address = ?1 AND account = ?2)
+           AND NOT EXISTS (SELECT 1 FROM items WHERE account = ?2)
+           AND NOT EXISTS (SELECT 1 FROM agents WHERE account = ?2)",
+        params![address, account],
+    )?;
+    Ok(n > 0)
+}
+
+/// Whoever a link is from, as the page it opens shows them: the name and picture of their
+/// account and the last four of the address, never the address.
+async fn invite(State(app): State<Arc<App>>, Path(who): Path<String>) -> ApiResult<Json<Value>> {
+    let gone = || ApiError::not_found("no such invitation");
+    let who = inviter(&who).ok_or_else(gone)?;
+    let v = app
+        .store
+        .read(move |c| {
+            let Some(address) = address_of(c, &who)? else { return Ok(None) };
+            let account: Option<Option<String>> = c
+                .query_row("SELECT account FROM referrers WHERE address = ?", [&address], |r| r.get(0))
+                .optional()?;
+            let Some(account) = account else { return Ok(None) };
+            let a = match account {
+                Some(a) => crate::accounts::load(c, &a)?,
+                None => None,
+            };
+            let (name, picture) = match &a {
+                Some(a) if !a.nickname.is_empty() => (a.nickname.clone(), a.avatar.clone()),
+                Some(a) => (a.buyer_nickname.clone(), a.buyer_avatar.clone()),
+                None => Default::default(),
+            };
+            Ok::<_, ApiError>(Some(
+                json!({"nickname": name, "avatar": picture.as_deref().map(App::img_url), "tail": &address[address.len() - 4..]}),
+            ))
+        })
+        .await?;
+    Ok(Json(v.ok_or_else(gone)?))
 }
 
 /// The sellers a promoter brought that have listed or quoted something, counted by seller key.
@@ -157,12 +225,14 @@ fn declaration_json(d: &Declaration) -> Value {
 
 /// One registration as its owner sees it; `null` when the account has none.
 fn view(c: &Connection, snap: Option<&Snapshot>, account: &str, orders: &[OrderFact]) -> Result<Value> {
-    let row: Option<(String, i64)> = c
-        .query_row("SELECT address, created_at FROM referrers WHERE account = ? AND promo = 1", [account], |r| {
-            Ok((r.get(0)?, r.get(1)?))
-        })
+    let row: Option<(String, i64, Option<String>)> = c
+        .query_row(
+            "SELECT address, created_at, code FROM referrers WHERE account = ? AND promo = 1",
+            [account],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
         .optional()?;
-    let Some((address, at)) = row else {
+    let Some((address, at, code)) = row else {
         return Ok(json!({ "promoter": null }));
     };
     let mut st = c.prepare("SELECT id, tx FROM referrer_declarations WHERE address = ?")?;
@@ -177,6 +247,7 @@ fn view(c: &Connection, snap: Option<&Snapshot>, account: &str, orders: &[OrderF
         .collect();
     let mut p = figures(c, snap, &address, orders)?;
     p["address"] = json!(address);
+    p["code"] = json!(code);
     p["at"] = json!(iso(at));
     p["bound"] = json!(crate::proofs::holds(c, account, &address)?);
     p["declarations"] = json!(ds);
@@ -218,19 +289,22 @@ async fn register(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBo
             let own: Option<String> = tx
                 .query_row("SELECT address FROM referrers WHERE account = ?", [&account], |r| r.get(0))
                 .optional()?;
+            let mut code: Option<String> = None;
             if let Some(old) = own.filter(|o| *o != address) {
                 if !declarations(&tx, &old)?.is_empty() {
                     return Err(ApiError::form(
                         "the guild has posted declarations for the registered address; it can no longer change",
                     ));
                 }
-                tx.execute("DELETE FROM referrers WHERE address = ?", [&old])?;
+                // The link stays what it was, and whoever it brought comes along.
+                code = tx.query_row("DELETE FROM referrers WHERE address = ? RETURNING code", [&old], |r| r.get(0))?;
+                tx.execute("UPDATE accounts SET referred_by = ? WHERE referred_by = ?", params![address, old])?;
             }
             // A promoter whose account was deleted is taken up again by whoever registers its address.
             tx.execute(
-                "INSERT INTO referrers (address, account, name, promo, created_at) VALUES (?,?,'',1,?)
+                "INSERT INTO referrers (address, account, name, promo, created_at, code) VALUES (?,?,'',1,?,COALESCE(?, lower(hex(randomblob(4)))))
                  ON CONFLICT(address) DO UPDATE SET account = excluded.account",
-                params![address, account, db::now()],
+                params![address, account, db::now(), code],
             )?;
             let v = view(&tx, snap.as_deref(), &account, &orders)?;
             tx.commit()?;

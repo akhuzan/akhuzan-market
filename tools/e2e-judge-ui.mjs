@@ -24,6 +24,9 @@ try {
 
   step('三样都等着：商品、求购、代购声明');
   const seller = await A.signUp({ nickname: '木棉代购', city: '深圳', bio: '深圳集运仓，日本与美国每周两班。' }); await A.api('PUT', '/me/sellers/' + SELLER);
+  /* 推广人要先登记，卖家在上架之前就是他带来的：上过架的不再算给别人 */
+  await Q.go('/'); await Q.ev(`(async () => { const j = (p, b) => fetch('/api' + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }).then(r => r.json()), ch = await j('/auth/challenge', { address: '${who.address}' }), r = await j('/auth/login', { address: '${who.address}', nonce: ch.nonce, signature: await AMKeys.signPersonal('${who.priv}', ch.message) }); localStorage.setItem('am.session', JSON.stringify(r.token)); })()`);
+  ok((await Q.api('PUT', '/me/promoter', { address: who.address })).status === 200, '推广人登记'); await A.api('PUT', '/me/records', { referredBy: who.address });
   const ship = { to: ['JP', 'US', 'SG'], channels: ['express', 'line'], forwarder: '', merge: true, storage: 30 }, decl = { platforms: ['jd', 'tmall', 'taobao'], rule: '大件与高价值商品另议', fee: { bps: 800, min: '20' }, proofs: ['waybill', 'invoice'], home: true, cap: 8000, ship };
   ok((await A.api('PUT', '/me/agent', decl)).status === 200, '声明交了');
   await B.signUp({ buyerNickname: '海边的人' }); await B.go('/want-new.html', `!!document.querySelector('#w-go')`); await photo(B, 'w7-1', '#w-photo input'); await B.until('图放进来', `document.querySelectorAll('.wpics .thumb').length === 1`);
@@ -34,7 +37,6 @@ try {
 
   step('判官后台：只有判官打得开；没开通知的提一句');
   await B.go('/judge.html', `!!document.querySelector('#judge .empty')`); await B.has('#judge', '未找到该页面'); ok((await B.api('GET', '/judge/reviews')).status === 404 && (await B.api('POST', '/judge/reviews', { kind: 'want', key: 'x', result: 'pass' })).status === 404, '别人读不到也判不了');
-  await Q.go('/'); await Q.ev(`(async () => { const j = (p, b) => fetch('/api' + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }).then(r => r.json()), ch = await j('/auth/challenge', { address: '${who.address}' }), r = await j('/auth/login', { address: '${who.address}', nonce: ch.nonce, signature: await AMKeys.signPersonal('${who.priv}', ch.message) }); localStorage.setItem('am.session', JSON.stringify(r.token)); })()`);
   await Q.go('/me.html', `!!document.querySelector('#me-judge')`); ok(await Q.ev(`document.querySelector('#me-judge').getAttribute('href') === 'judge.html'`), '判官的「我的」里有入口'); await A.go('/me.html', `!!document.querySelector('#me-wants')`); ok(!(await A.ev(`document.querySelector('#me-judge')`)), '别人的没有');
   await Q.go('/judge.html', `document.querySelectorAll('.rvrow').length === 3`); await Q.has('#rv-bell', '有新的待审核内容、举报或推广分成时提醒你'); await Q.has('.rvtop', '审核 3'); const l = await keys(); ok(l[0].includes('木棉代购') && l[1].includes('入门古琴') && l[2].includes('羊毛围巾'), '等得最久的排在最前');
   await Q.has('.rvpane', '京东 · 天猫 · 淘宝'); await Q.has('.rvpane', '大件与高价值商品另议'); await Q.has('.rvwho', '没有审核记录'); await both(Q, 'r1-agent');
@@ -69,7 +71,6 @@ try {
   await Q.go('/en/judge.html', `!!document.querySelector('.rvgrid')`); await Q.press('.rvbar .seg button', 'Passed'); await Q.until('一条', `document.querySelectorAll('.rvrow').length === 1`); await both(Q, 'r8-en');
   step('推广：先发声明，再登记客户，链上有了页面自己更新');
   await Q.go('/judge.html', `!!document.querySelector('.rvgrid')`); await Q.press('.rvbar .seg button', '已驳回'); await Q.until('两条', `document.querySelectorAll('.rvrow').length === 2`); await open('羊毛围巾'); await Q.press('.rvacts .btn', '改为通过'); await A.until('又公开了', `fetch('/data/catalog.json', { cache: 'no-store' }).then(r => r.json()).then(j => j.items.length === 1)`, 25);
-  ok((await Q.api('PUT', '/me/promoter', { address: who.address })).status === 200, '推广人登记'); await A.api('PUT', '/me/records', { referredBy: who.address });
   await Q.press('.rvtop .seg button', '推广'); await Q.until('等着发声明', `document.querySelectorAll('[data-declare]').length === 1`, 15); await Q.has('.rvtop', '推广 1'); for (const t of ['发布分成声明', '30%，每位客户 180 天', '公共分账合约', 'Base', '名下 1 位卖家']) await Q.has('#judge', t); await both(Q, 's1-declare');
   const G = '0x86d87a330940576b3d33e09add32542412b45931', now = Math.floor(Date.now() / 1000), base = { guild: G, issued: now, kind: 'galeed.payout/1' };
   const id = env.chain.paper({ act: 'referral', broker: who.address.toLowerCase(), chainId: 8453, from: now - 60, ...base, schedule: [{ bps: 3000, days: 180 }], split: {}, until: now + 180 * 86400 });

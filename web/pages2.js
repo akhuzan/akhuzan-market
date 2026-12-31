@@ -1673,7 +1673,8 @@
     /* 与买家的「我的」同一套：宽屏左边栏目、右边内容；窄屏先是一屏菜单，点一项进到那一页。旧地址上的几节并到新的三页里 */
     const SECS = { shop: S.zShop, terms: S.termsT, account: S.secAccount }, OLD = { 'shop-templates': 'terms', mykeys: 'account' };
     const secOf = h => SECS[h] ? h : OLD[h] || null, narrow = matchMedia('(max-width:900px)');
-    let sec = secOf(location.hash.slice(1)), listY = 0;
+    let sec = secOf(location.hash.slice(1)), listY = 0, fresh = 0;
+    const cardAt = el('div', { class: 'opslot' }), byRow = el('div', { class: 'row', id: 'my-by', hidden: true }), byIn = el('div', { hidden: true });
     const show = k => { sec = k; draw(); if (narrow.matches) scrollTo(0, k ? 0 : listY); };
     const go = k => {
       const into = narrow.matches && !sec && !!k;
@@ -1736,7 +1737,7 @@
           funds.length ? el('section', { class: 'sec' }, el('h2', {}, S.depT),
             el('div', { class: 'cbox' }, funds.map(f => crow(`${netName(f.chain)} · ${S.fundAvail}${new Set(funds.map(x => x.k)).size > 1 ? ' · ' + short(f.k) : ''}`, f.av == null ? '—' : `${num(f.av)} USDC`, { mono: false, link: scan('address', f.fund, f.chain) })))) : null,
           el('section', { class: 'sec' }, el('h2', {}, S.acctT),
-            el('div', { class: 'cbox' }, crow(S.acctT, acct.address, { copy: acct.address })),
+            el('div', { class: 'cbox' }, crow(S.acctT, acct.address, { copy: acct.address }), byIn),
             el('div', { class: 'acts' }, el('button', { type: 'button', class: 'btn sm', onclick: async () => { await A.logout(); location.reload(); } }, S.logout)))],
       };
       /* 每一项右边写现在的状况；还没做的用醒目的字 */
@@ -1753,8 +1754,16 @@
           el('div', { class: 'acctmain' }, wrongDoor(acct),
             home ? el('div', { class: 'stack' },
               el('a', { class: 'whocard', href: '#shop', onclick: e => { e.preventDefault(); go('shop'); } }, avatarOf(sp, 'lg'), el('div', { class: 'meta' }, el('b', {}, sp.nickname), el('span', { class: 'faint' }, acct.city || short(acct.address)))),
-              el('div', { class: 'box setlist' }, el('a', { class: 'row', href: 'seller-items.html', id: 'my-items' }, el('span', { class: 'k' }, S.gsl.mine), el('span', { class: 'v faint' }, onSale ? S.onSaleN(onSale) : '', icon('right', 14))), [['mine', A.wants.T.myBids], ['saved', A.wants.T.saved]].map(([k, t]) => el('a', { class: 'row', href: 'seller.html?v=' + k, 'data-list': k }, el('span', { class: 'k' }, t), el('span', { class: 'v faint' }, icon('right', 14)))), Object.keys(SECS).map(row)), A.ai.entry(acct))
-              : [el('h2', {}, SECS[now]), parts[now]()])));
+              cardAt, el('div', { class: 'box setlist' }, el('a', { class: 'row', href: 'seller-items.html', id: 'my-items' }, el('span', { class: 'k' }, S.gsl.mine), el('span', { class: 'v faint' }, onSale ? S.onSaleN(onSale) : '', icon('right', 14))), [['mine', A.wants.T.myBids], ['saved', A.wants.T.saved]].map(([k, t]) => el('a', { class: 'row', href: 'seller.html?v=' + k, 'data-list': k }, el('span', { class: 'k' }, t), el('span', { class: 'v faint' }, icon('right', 14)))), Object.keys(SECS).map(row), byRow), A.ai.entry(acct))
+              : [cardAt, el('h2', {}, SECS[now]), parts[now]()])));
+      later();
+    }
+    /* 开店没做完的那张卡，与带他来的推广人：读到了填进留好的位置，不重画整页（表单里可能正填着字） */
+    async function later() {
+      const my = ++fresh, c = await A.openCard(acct, narrow.matches && !!sec); if (my === fresh) cardAt.replaceChildren(...(c ? [c] : []));
+      const r = byRow.hidden && await A.syncRecords(); if (!r || !r.referredBy) return;
+      const by = await A.api('GET', '/invite/' + r.referredBy).then(v => v.nickname || S.op.someone(v.tail), () => short(r.referredBy));
+      byRow.replaceChildren(el('span', { class: 'k' }, S.op.who), el('span', { class: 'v faint' }, by)); byIn.replaceChildren(crow(S.op.who, by, { mono: false })); byRow.hidden = byIn.hidden = false;
     }
     draw(); readKeys();
   }
@@ -1959,10 +1968,10 @@
       el('div', { class: 'pnum' }, el('span', {}, F.due), el('b', { id: 'rf-due' }, m ? num(String(Number(m.due) / 1e6)) : '—', m ? el('small', {}, 'USDC') : null)),
       el('dl', { class: 'p3' }, [['accounts', F.accounts], ['sellers', F.sellers], ['orders', F.orders]].map(([k, t]) => el('div', {}, el('dd', { id: 'rf-' + k }, m ? num(String(m[k])) : '—'), el('dt', {}, t))))];
     function link() {
-      const url = `${location.origin}${location.pathname.replace(/[^/]*$/, '')}seller-start.html?ref=${mine.address}`;
+      const url = `${location.origin}${location.pathname.replace(/[^/]*$/, '')}join.html?by=${mine.code}`;
       const b = big('rf-copy', F.copyLink, () => copy(), 'copy'); let t;
       const copy = async () => { if (!await copyText(url)) return; b.replaceChildren(icon('check', 19), el('span', {}, F.copied)); clearTimeout(t); t = setTimeout(() => b.replaceChildren(icon('copy', 19), el('span', {}, F.copyLink)), 1800); };
-      return el('div', { class: 'lk' }, el('button', { type: 'button', class: 'u', id: 'rf-link', title: url, 'data-url': url, onclick: copy }, icon('link', 18), el('span', {}, location.host + '/', el('b', {}, '…' + mine.address.slice(-6)))), b);
+      return el('div', { class: 'lk' }, el('button', { type: 'button', class: 'u', id: 'rf-link', title: url, 'data-url': url, onclick: copy }, icon('link', 18), el('span', {}, location.host + '/', el('b', {}, '…' + mine.code))), b);
     }
     /* 更换收款地址：点一个即换；行会发过声明的不能换，也不给这枚键 */
     function changeSheet() {
@@ -2226,19 +2235,16 @@
     const imgs = [], sel = $('#f-ref');
     const fromPick = placePicker('f-from'); $('#f-fromslot').replaceWith(fromPick.el);
     sel.append(...CAT.referrers.map(r => el('option', { value: r.address }, `${L(r, 'name') || short(r.address)} · ${short(r.address)}`)));
-    /* 账号经谁的链接来的。是行会名单里的中间人：固定选它，写进标记块。是推广人：只在这里显示给卖家看，不可改，也不写进商品；
+    /* 账号经谁的链接来的。是行会名单里的中间人：固定选它，写进标记块。是推广人：不写进商品，也不在这里出；
        服务器按账号的记录认推广人。登录之后才知道，所以生成商品包之前再看一遍 */
     const cameBy = () => (A.REC && A.REC.referredBy) || '';
-    const refField = sel.closest('.field'), refLabel = $('label', refField), refNone = refLabel.textContent;
-    const promoBy = el('div', { class: 'inp ro mono', id: 'f-promo', hidden: true });
-    sel.after(promoBy);
+    const refField = sel.closest('.field');
     const paintRef = () => {
       const by = cameBy(), formal = CAT.referrers.some(r => r.address === by);
       sel.disabled = formal; if (formal) sel.value = by;
-      const promo = isAddr(by) && !formal;
-      sel.hidden = promo; promoBy.hidden = !promo; promoBy.textContent = promo ? short(by) : ''; promoBy.title = promo ? by : '';
-      refLabel.textContent = promo ? S.rf.by : refNone;
-      if (promo) sel.value = '';
+      if (isAddr(by) && !formal) sel.value = '';
+      /* 经链接来的已经定了，名单里一位都没有的无从选：两样都不出这一栏。推广人写在「我的」里 */
+      refField.hidden = isAddr(by) || !CAT.referrers.length;
     };
     paintRef();
     $('#f-cat').append(...CAT.categories.map(c => el('optgroup', { label: c.label }, c.subs.map(s => el('option', { value: c.id + '/' + s.id }, s.label)))));
@@ -2821,8 +2827,61 @@
     A.loadCatalog().catch(() => { });
   }
 
+  /* ---------- 开店页（join.html，推广链接打开的就是它）：注册、填店铺、开张清单，接在同一页里 ---------- */
+  async function pageJoin() {
+    const box = $('#join'), O = S.op, G = S.lg; let inv = null, acct;
+    try { await A.loadCatalog(); } catch (e) { return fail(box); }
+    const who = qs.get('by') || qs.get('ref'); let gone = false;
+    if (who) try { inv = await A.api('GET', '/invite/' + encodeURIComponent(who)); } catch (e) { gone = e.code === 'E_NOT_FOUND'; }
+    acct = await A.me(); if (acct) await A.syncRecords();
+    const go = k => { history.pushState(null, '', k ? '#' + k : location.pathname + location.search); draw(); scrollTo(0, 0); };
+    const took = a => { acct = a; A.session.account = a; };
+    addEventListener('popstate', draw); addEventListener('focus', async () => { if (acct && at() === 'list') { const a = await A.me(true).catch(() => null); if (a) { acct = a; draw(); } } });
+    const at = () => !acct ? 'in' : location.hash === '#shop' || (!acct.opening && !acct.nickname) || location.hash !== '#list' && !acct.opening ? 'shop' : 'list';
+    const bar = n => el('div', { class: 'opbar', 'aria-hidden': 'true' }, [1, 2, 3].map(k => el('i', { class: k <= n ? 'on' : '' })));
+    const inviter = () => inv ? el('div', { class: 'opinv', id: 'op-inv' }, avatarOf({ address: '0x' + inv.tail.repeat(10), nickname: inv.nickname || '', avatar: inv.avatar ? A.ROOT + inv.avatar.replace(/^\//, '') : null }, 'lg'), el('div', {}, el('b', { dir: 'auto' }, inv.nickname || O.someone(inv.tail)), el('small', {}, O.by))) : null;
+    const field = (id, label, attrs) => { const i = el('input', Object.assign({ class: 'inp', id, spellcheck: 'false' }, attrs)); return [el('label', { for: id }, label, i), i]; };
+    let seq = 0;
+    async function draw() {
+      const my = ++seq, k = at(); if (k === 'in') return box.replaceChildren(landing());
+      if (k === 'shop') return box.replaceChildren(shop());
+      const v = await list(); if (my === seq) box.replaceChildren(v);
+    }
+    const after = a => { took(a); if (a.nickname && a.opening) go('list'); else go('shop'); };
+    function landing() {
+      const err = errBox(), [lu, u] = field('op-user', G.user, { placeholder: O.userPh, autocomplete: 'username', maxlength: 24, autocapitalize: 'off' }), [lp, p] = field('op-pass', G.pass, { type: 'password', placeholder: O.passPh, autocomplete: 'new-password' });
+      const make = el('button', { type: 'submit', class: 'btn primary', id: 'op-make' }, O.make);
+      const form = el('form', { class: 'form opform', novalidate: true, onsubmit: async e => {
+        e.preventDefault(); err.classList.remove('on'); const name = u.value.trim().toLowerCase(), bad = t => { err.textContent = t; err.classList.add('on'); };
+        if (!A.userOk(name)) { bad(G.eUser); return u.focus(); } if (p.value.length < 8) { bad(G.ePass); return p.focus(); }
+        make.disabled = true; make.textContent = G.working; try { const a = await A.register(name, p.value); await A.syncRecords(true); after(a); } catch (x) { bad(A.loginErr(x)); make.disabled = false; make.textContent = O.make; }
+      } }, el('h2', {}, O.reg), lu, lp, err, make);
+      const other = id => () => { A.openLogin(after); if (id) { const b = $(id); if (b && !b.disabled) b.click(); } };
+      form.append(el('div', { class: 'or' }, O.or), el('div', { class: 'opways' }, A.CONF.eravonLogin && !isIOS ? el('button', { type: 'button', class: 'btn', id: 'op-ev', onclick: other('#lg-eravon') }, O.ev) : null, el('button', { type: 'button', class: 'btn', id: 'op-wal', onclick: other('#lg-wallet') }, O.wal)), el('p', { class: 'swap' }, O.had, ' ', el('button', { type: 'button', class: 'linkbtn', id: 'op-in', onclick: other() }, S.login)));
+      return el('div', { class: 'opin' }, el('div', { class: 'oplead' }, inviter(), gone ? el('p', { class: 'hint', id: 'op-gone' }, O.gone) : null, el('h1', {}, O.h), el('p', { class: 'lead' }, O.lead), el('ul', { class: 'oppts' }, O.pts.map(([t, s]) => el('li', {}, el('b', {}, t), el('span', {}, s))))), el('div', { class: 'opcardin login' }, form));
+    }
+    function shop() {
+      const err = errBox(), [ln, n] = field('op-name', O.name, { maxlength: 24, value: acct.nickname || '' }), [lc, c] = field('op-city', O.city, { maxlength: 24, value: acct.city || '' }); let kind = acct.opening || (acct.agent ? 'agent' : 'sell');
+      const pick = el('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', hidden: true }), slot = el('span', { class: 'avslot' }), face = () => slot.replaceChildren(acct.avatar ? avatarOf(A.shopProfile(acct), 'xl') : el('span', { class: 'opava' }, icon('plus', 22))); face();
+      pick.onchange = async () => { const f = pick.files[0]; if (!f) return; try { took(await A.api('PUT', '/me/avatar', await A.avatarBlob(f), 'image/jpeg')); face(); } catch (e) { toast(e.code === 'E_TOO_LARGE' || e.code === 'E_FORM' ? S.badImg : S.netErr); } pick.value = ''; };
+      const kinds = el('div', { class: 'opkind', role: 'radiogroup', 'aria-label': O.how }), paint = () => kinds.replaceChildren(...['sell', 'agent'].map(k => el('button', { type: 'button', role: 'radio', 'aria-checked': String(k === kind), class: k === kind ? 'on' : '', 'data-kind': k, onclick: () => { kind = k; paint(); } }, el('span', {}, el('b', {}, O[k][0]), el('small', {}, O[k][1])), el('i', {})))); paint();
+      const save = async full => { err.classList.remove('on'); if (full && !n.value.trim()) { err.textContent = O.eName; err.classList.add('on'); return n.focus(); } cont.disabled = true; try { took(await A.api('PUT', '/me', { nickname: n.value.trim(), city: c.value.trim(), opening: kind })); go('list'); } catch (e) { cont.disabled = false; toast(S.netErr); } };
+      const cont = el('button', { type: 'button', class: 'btn primary', id: 'op-cont', onclick: () => save(true) }, O.cont);
+      return el('div', { class: 'opstep', id: 'op-shop' }, bar(2), el('h1', {}, O.shopT), el('div', { class: 'form' }, el('label', { class: 'opface' }, pick, slot, el('span', { class: 'faint' }, O.ava)), ln, err, lc, el('div', { class: 'opq' }, O.how), kinds, cont, el('button', { type: 'button', class: 'linkbtn opskip', id: 'op-skip', onclick: () => save(false) }, O.skip)));
+    }
+    async function list() {
+      const l = await A.openSteps(acct), left = l.filter(x => !x.done), first = left[0], agent = acct.opening === 'agent';
+      const li = (x, i) => el('li', { class: x.done ? 'ok' : x === first ? 'now' : '', 'data-step': x.k }, el('em', { 'aria-hidden': 'true' }, x.done ? icon('check', 13) : String(i + 1)), el('div', {}, el('b', {}, x.t), !x.done && x.s ? el('small', {}, x.s) : null), x.done ? el('span', { class: 'sr' }, O.done) : el('a', { class: 'btn sm' + (x === first ? ' primary' : ''), href: x.href, onclick: x.k === 'shop' ? e => { e.preventDefault(); go('shop'); } : null }, x.go));
+      const words = acct.wordsKept ? null : el('ul', { class: 'oplist', id: 'op-words' }, el('li', {}, el('em', { 'aria-hidden': 'true' }, icon('lock', 13)), el('div', {}, el('b', {}, O.words), el('small', {}, O.wordsS)), el('button', { type: 'button', class: 'btn sm', id: 'op-backup', onclick: () => A.backupWords(acct, a => { took(a); draw(); }) }, O.backup)));
+      return el('div', { class: 'opstep', id: 'op-list' }, bar(3), el('h1', {}, left.length ? O.left(left.length) : O.all), left.length ? null : el('p', { class: 'lead' }, agent ? O.allA : O.allS), el('ul', { class: 'oplist' }, l.map(li)), words, el('div', { class: 'acts' }, el('span', {}), el('a', { class: left.length ? 'linkbtn' : 'btn primary', id: 'op-look', href: 'seller.html' }, left.length ? O.look : O.enter)));
+    }
+    draw();
+  }
+  /* 从清单出去办事的几页：顶上一行，回到清单 */
+  if (['sell', 'sagent', 'sitems'].includes(PAGE)) A.me().then(async a => { const b = await A.openCard(a, true); if (b) $('main').prepend(b); }).catch(() => { });
+
   A.notifyBar = notifyBar; A.notified = notified; A.tokensBox = tokensBox; A.bindForm = bindForm;
   A.statusLine = statusLine;
-  A.pages = Object.assign(A.pages || {}, { orders: pageOrders, me: pageMe, messages: pageMessages, sitems: pageSeller, sorders: pageSeller, sshop: pageSellerShop, sagent: pageSellerAgent, rulings: pageRulings, data: pageData, fees: pageFees, promote: pagePromote, paid: pagePaid, proven: pageProven, support: pageSupport, mailoff: pageMailOff, signin: pageSignin, sell: pageSell, start: pageStart, legal: () => { A.loadCatalog().catch(() => { }); } });
+  A.pages = Object.assign(A.pages || {}, { orders: pageOrders, me: pageMe, messages: pageMessages, sitems: pageSeller, sorders: pageSeller, sshop: pageSellerShop, sagent: pageSellerAgent, rulings: pageRulings, data: pageData, fees: pageFees, promote: pagePromote, paid: pagePaid, proven: pageProven, support: pageSupport, mailoff: pageMailOff, signin: pageSignin, join: pageJoin, sell: pageSell, start: pageStart, legal: () => { A.loadCatalog().catch(() => { }); } });
   (A.pages[PAGE] || (() => { }))();
 })();

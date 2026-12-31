@@ -2,10 +2,14 @@
    代码公开。排序由服务器照公开的代码算（/api/rank）。卖家与买家写的文字一律经 textContent 进页面。 */
 (function () {
   'use strict';
-  /* 推广链接（?ref=<地址>）：进站时记在本机，先到的留着；登录后记到账号上（只记第一个）。服务器按账号的这条记录认推广人 */
+  /* 推广链接（?by=<邀请码>，旧的是 ?ref=<地址>）：进站时记在本机，先到的留着；注册或登录时一并交给服务器，写进账号（只记第一个）。
+     服务器按账号的这条记录认推广人。旧链接指着上手页，转到开店页 */
   try {
-    const r = new URLSearchParams(location.search).get('ref');
-    if (r && /^0x[0-9a-fA-F]{40}$/.test(r) && !localStorage.getItem('am.ref')) localStorage.setItem('am.ref', JSON.stringify(r.toLowerCase()));
+    const q = new URLSearchParams(location.search), r = q.get('by') || q.get('ref');
+    if (r && /^(0x[0-9a-fA-F]{40}|[0-9a-f]{8})$/.test(r)) {
+      if (!localStorage.getItem('am.ref')) localStorage.setItem('am.ref', JSON.stringify(r.toLowerCase()));
+      if (/\/seller-start\.html$/.test(location.pathname)) location.replace('join.html?by=' + r);
+    }
   } catch (e) { }
   /* 图片载入后淡入（样式表里用这个开关） */
   document.documentElement.classList.add('imgfx');
@@ -162,6 +166,12 @@
         gas: '链上手续费', gasV: '由所在链收取。发布、开案与提交交付由卖家支付，付款与确认收货由买家支付。',
         ref: '推广与中间人', refV: '推广分成、中间人分成与行会会费均出自判官的收入，不向买卖双方另行收取。', refGo: '帮助推广' },
       bd: { t: '绑定地址', evHint: '买家或卖家身份均可', wallet: '外部钱包', waitT: '请在 Eravon 中确认', wait: '选择买家或卖家身份并点「登录」。完成后本页自动继续。不花费 Gas。', note: '绑定后，该地址也可登录本账号。', add: '绑定', done: '已绑定', addr: '绑定的地址', doneSub: '可关闭本页，回到原来的页面。', hadT: '该地址此前已绑定', had: '该地址此前已绑定到本账号，本次未新增地址。请重试，并选择要绑定的新地址。' },
+      op: { title: '开店', by: '邀请你开店', someone: t => `…${t}`, h: '来圣山市场开店', lead: '卖给世界各地的买家，收 USDC。', pts: [['不收上架费和佣金', '判官的待命费按成交价的 2.5% 收，从订单里扣。'], ['货款先存进这张单的合约', '买家确认收货后付给你，本站不经手。'], ['没有货源也能做', '接代购请求，加价由你自己定。']],
+        reg: '注册', make: '注册并开店', userPh: '3 至 24 位，小写字母或数字', passPh: '至少 8 位', or: '或', ev: '用 Eravon', wal: '用钱包', had: '已有账号？', gone: '邀请链接已失效，仍可注册开店。',
+        shopT: '你的店铺', ava: '头像，选填', name: '店名', eName: '请填写店名。', city: '所在地', how: '你想怎么做', sell: ['卖自己的商品', '有现货，或自己做的东西'], agent: ['做代购', '替买家从淘宝、京东等平台买'], cont: '继续', skip: '稍后再填', look: '先看看',
+        left: n => `还差 ${n} 步开张`, all: '都准备好了', allS: '商品审核通过后公开。', allA: '声明审核通过后进代购名单。', enter: '进入卖家区', next: t => `下一步：${t}`, go: '继续', toList: '回到清单', done: '已完成',
+        s: { acct: ['注册账号', '', ''], shop: ['店铺资料', '店名与所在地', '填写'], bind: ['绑定卖家地址', '在电脑上安装 Eravon，订单和货款在那里收', '去绑定'], terms: ['退货条例', '已有一份常用的，看过就能用', '设置'], list: ['上架第一件商品', '开案要押金：卖 100 USDC 备 7.5，结案后退回', '上架'], agent: ['提交代购声明', '开案要押金：成交 100 USDC 备 7.5，结案后退回', '填写'] },
+        words: '备份助记词', wordsS: '忘记密码时用它找回账号', backup: '备份', kept: '助记词已备份', who: '推广人' },
       rf: { t: '帮助推广', lede: '把卖家或代购介绍到圣山市场。开站期活动：经你的推广链接注册的卖家与代购，自行会登记起 6 个月内每成交一单，圣山契约行会从市场仲裁中所得的收入里，向你分成 30%。',
         share: '分成比例', shareV: '行会登记卖家后 6 个月内 30%', term: '开站期活动', termV: '比例与期限如有调整，在本页公布，只适用于此后登记的卖家；已登记的照原来的分成', from: '分成来源', fromV: '判官的待命费与诉讼费，不向买卖双方另行收取',
         how: '结算方式', howV: '行会在链上发布分成声明，由合约自动分账',
@@ -416,6 +426,12 @@
         gas: 'Chain fees', gasV: 'Charged by the chain. The seller pays to publish, open and submit delivery; the buyer pays to pay and confirm receipt.',
         ref: 'Promotion and referrers', refV: 'Promotion shares, referrer shares and guild dues all come out of the judge’s income and cost buyers and sellers nothing more.', refGo: 'Help promote' },
       bd: { t: 'Link an address', evHint: 'A buyer or seller identity', wallet: 'External wallet', waitT: 'Confirm in Eravon', wait: 'Choose a buyer or seller identity and press “Sign in”. This page then goes on by itself. It costs no gas.', note: 'Once linked, the address can also sign in to this account.', add: 'Link', done: 'Linked', addr: 'Linked address', doneSub: 'You can close this page and go back to the other one.', hadT: 'Already linked', had: 'This address was already linked to this account, so nothing was added. Please try again and choose the new address.' },
+      op: { title: 'Open a shop', by: 'invites you to open a shop', someone: t => `…${t}`, h: 'Open a shop on Akhuzan Market', lead: 'Sell to buyers anywhere and get paid in USDC.', pts: [['No listing fee, no commission', 'The judge’s standby fee is 2.5% of the price, taken out of the order.'], ['Payment waits in the order’s own contract', 'It is paid to you once the buyer confirms; this site never holds it.'], ['No stock needed', 'Take buying requests and set your own markup.']],
+        reg: 'Sign up', make: 'Sign up and open a shop', userPh: '3 to 24 lower-case letters or digits', passPh: 'At least 8 characters', or: 'or', ev: 'With Eravon', wal: 'With a wallet', had: 'Have an account?', gone: 'This invitation no longer works. You can still open a shop.',
+        shopT: 'Your shop', ava: 'Picture, optional', name: 'Shop name', eName: 'Please enter a shop name.', city: 'Location', how: 'What will you do?', sell: ['Sell my own goods', 'Things in stock, or things you make'], agent: ['Buy for others', 'Buy from Taobao, JD and other sites for buyers'], cont: 'Continue', skip: 'Later', look: 'Look around first',
+        left: n => n === 1 ? '1 step to go' : `${n} steps to go`, all: 'All set', allS: 'Your item is public once it passes review.', allA: 'You are in the agents list once your declaration passes review.', enter: 'Go to the seller area', next: t => `Next: ${t}`, go: 'Continue', toList: 'Back to the list', done: 'Done',
+        s: { acct: ['Sign up', '', ''], shop: ['Shop profile', 'Name and location', 'Fill in'], bind: ['Link your seller address', 'Install Eravon on a computer; orders and payments come in there', 'Link'], terms: ['Return policy', 'A common one is ready; read it and use it', 'Set'], list: ['List your first item', 'Opening a case takes a deposit: 7.5 USDC for a 100 USDC sale, returned when it closes', 'List'], agent: ['Submit your agent declaration', 'Opening a case takes a deposit: 7.5 USDC for a 100 USDC order, returned when it closes', 'Fill in'] },
+        words: 'Back up your recovery words', wordsS: 'They get your account back if you forget the password', backup: 'Back up', kept: 'Recovery words backed up', who: 'Promoter' },
       rf: { t: 'Help promote', lede: 'Bring sellers and buying agents to Akhuzan Market. Launch offer: for 6 months after the guild records a seller or agent who signed up through your link, it shares with you 30% of what it earns from market arbitration on every order of theirs.',
         share: 'Share', shareV: '30% for 6 months after the guild records the seller', term: 'Launch offer', termV: 'Any change to the share or the period is announced here and applies only to sellers recorded after it; those already recorded keep theirs', from: 'Paid from', fromV: 'The judge’s standby and litigation fees, at no extra cost to buyers or sellers',
         how: 'Settlement', howV: 'The guild posts a share declaration on chain and a contract divides the money',
@@ -977,7 +993,7 @@
   /* 安卓手机的浏览器里：页面顶上一条应用下载，可以关。安装包与它的版本由服务器给；还没发布时没有这一条。
      记着上次读到的版本，下一页一打开就画上，不等网络，页面不往下跳 */
   const appLatest = async () => {
-    if (!isAndroid || window.AkhuzanApp || ['paid', 'proven', 'signin', 'mailoff', 'desk', 'judge'].includes(PAGE)) return;
+    if (!isAndroid || window.AkhuzanApp || ['paid', 'proven', 'signin', 'mailoff', 'desk', 'judge', 'join'].includes(PAGE)) return;
     /* 浏览器说得出安卓版本、又低于 11 的，装不上，不提 */
     const v = navigator.userAgentData && navigator.userAgentData.getHighEntropyValues ? await navigator.userAgentData.getHighEntropyValues(['platformVersion']).then(x => parseInt(x.platformVersion, 10), () => 0) : 0;
     if (v && v < 11) return;
@@ -1177,7 +1193,8 @@
   class ApiError extends Error { constructor(code, status, message) { super(message || code); this.code = code; this.status = status; } }
   async function api(method, path, body, raw) {
     /* 公开数据的查询不带登录令牌：服务器无从把查的地址与账号连起来 */
-    const open_ = method === 'GET' && /^\/(orders\?|seller\/|config$|health$|accounts\/)/.test(path);
+    /* 凭密码取助记词的那一问也不带：密码不对答的也是 E_AUTH，带着令牌会被当成登录过期，把人登出去 */
+    const open_ = path === '/auth/vault/open' || method === 'GET' && /^\/(orders\?|seller\/|config$|health$|accounts\/)/.test(path);
     const h = {}; const t = open_ ? null : session.token; if (t) h.Authorization = 'Bearer ' + t;
     let payload;
     if (raw) { payload = body; h['Content-Type'] = raw; } else if (body !== undefined) { payload = JSON.stringify(body); h['Content-Type'] = 'application/json'; }
@@ -1208,6 +1225,7 @@
     if (r.referredBy) store.set('ref', r.referredBy);
     return r;
   }
+  const REF = /^(0x[0-9a-f]{40}|[0-9a-f]{8})$/, invited = () => { const r = store.get('ref', ''); return REF.test(r) ? { invite: r } : {}; };
   const deviceRecords = local => ({ fav: store.get('fav', []).slice(0, 500), follow: store.get('follow', []).slice(0, 200), seen: local ? [] : store.get('seen', []).slice(0, 60), tz: store.get('tz', ''), place: store.get('region', ''), rules: store.get('rules', null) ? rulesOf() : null,
     hist: local ? [] : store.get('hist', []).slice(-200).map(e => ({ c: String(e.c || ''), b: String(e.b || ''), s: String(e.s || ''), t: Number(e.t) || 0, w: e.w === 3 ? 3 : 1 })) });
   function syncRecords(force) {
@@ -1224,7 +1242,7 @@
       }
       /* 本机记着推广人而账号还没有：记到账号上（只记第一个） */
       const ref = store.get('ref', '');
-      if (!r.referredBy && isAddr(ref)) { try { r = await api('PUT', '/me/records', { referredBy: ref }); } catch (e) { } }
+      if (!r.referredBy && REF.test(ref)) { try { r = await api('PUT', '/me/records', { referredBy: ref }); } catch (e) { } }
       /* 登录前在这台设备上选过所在地而账号还没有：记到账号上 */
       const at = store.get('region', '');
       if (!r.place && at) { try { r = await api('PUT', '/me/records', { place: at }); } catch (e) { } }
@@ -1515,7 +1533,7 @@
   async function signIn(address, signer) {
     const ch = await api('POST', '/auth/challenge', { address });
     const signature = await signer(ch.message);
-    const r = await api('POST', '/auth/login', { address, nonce: ch.nonce, signature });
+    const r = await api('POST', '/auth/login', Object.assign({ address, nonce: ch.nonce, signature }, invited()));
     store.set('session', r.token); session.account = r.account; meP = Promise.resolve(r.account); paintAccount();
     return r.account;
   }
@@ -1532,11 +1550,42 @@
   }
   async function vaultLogin(username, password) { const key = await vaultKey(username, password); return signIn(key.address, m => window.AMKeys.signPersonal(key.priv, m)); }
   /* 新建（path 为 create）或重设密码（reset）：用密码封好助记词熵交给服务器保管，由钥签名证明是本人 */
-  async function vaultSave(path, key, username, password) {
+  async function vaultSave(path, key, username, password, later) {
     const K = window.AMKeys, pk = await K.passKeys(username, password), box = await K.sealEntropy(pk.seal, username, key.entropy);
     const ch = await api('POST', '/auth/challenge', { address: key.address });
-    const body = Object.assign({ address: key.address, nonce: ch.nonce, signature: await K.signPersonal(key.priv, ch.message), auth: pk.auth }, box, path === 'create' ? { username } : {});
+    const body = Object.assign({ address: key.address, nonce: ch.nonce, signature: await K.signPersonal(key.priv, ch.message), auth: pk.auth }, box, path === 'create' ? Object.assign({ username }, later ? { later: true } : {}, invited()) : {});
     return took(await api('POST', '/auth/vault/' + path, body));
+  }
+  /* 开店页的注册：先有账号，助记词留到清单里再备份 */
+  async function register(username, password) { const K = window.AMKeys, key = await K.keyFromWords((await K.entropyToWords(await K.newEntropy())).join(' ')); return vaultSave('create', key, username, password, true); }
+  /* 备份助记词：凭密码当场解开，抄下，验两个词 */
+  function backupWords(acct, then) {
+    const G = S.lg, body = el('div', { class: 'login' }), err = el('div', { class: 'err', role: 'alert' }), [lp, p] = field(G.pass, { type: 'password', autocomplete: 'current-password' }); let words;
+    const put = (...k) => { err.classList.remove('on'); body.replaceChildren(el('div', { class: 'form' }, ...k, err)); };
+    const act = (label, f) => { const b = el('button', { type: 'button', class: 'btn primary', onclick: async () => { err.classList.remove('on'); b.disabled = true; try { await f(); } catch (e) { err.textContent = loginErr(e); err.classList.add('on'); } b.disabled = false; } }, label); return b; };
+    const acts = (...k) => el('div', { class: 'acts' }, ...k), back = f => el('button', { type: 'button', class: 'btn', onclick: f }, G.back);
+    const see = () => put(el('p', { class: 'hint' }, G.wordsHint), wordsView(words), acts(el('span', {}), el('button', { type: 'button', class: 'btn primary', id: 'bw-wrote', onclick: check }, G.wrote)));
+    async function check() {
+      const pick = [...words.keys()].sort(() => Math.random() - 0.5).slice(0, 2).sort((a, b) => a - b); let go; const wi = await wordsInput(pick, () => go.click());
+      go = act(G.next, async () => { if (wi.words().some((w, n) => w !== words[pick[n]])) throw { userMsg: G.eWord }; const a = await api('POST', '/me/words'); session.account = a; meP = Promise.resolve(a); sh.close(); toast(S.op.kept); then(a); }); go.id = 'bw-done';
+      put(el('p', { class: 'hint' }, G.checkHint), wi.node, acts(back(see), go)); wi.focus();
+    }
+    const open = act(G.next, async () => { const key = await vaultKey(acct.username, p.value); words = await window.AMKeys.entropyToWords(key.entropy); see(); }); open.id = 'bw-open';
+    p.addEventListener('keydown', e => { if (e.key === 'Enter') open.click(); }); put(lp, acts(el('span', {}), open)); const sh = sheetOf(S.op.words, body); p.focus();
+  }
+  /* 开店的几步，各做完没有。上架看链上有没有这把卖家钥的任何一份，待审核的也算 */
+  async function openSteps(a) {
+    const O = S.op, agent = a.opening === 'agent'; let listed = false;
+    if (!agent) for (const k of a.sellers || []) { try { const l = await api('GET', '/seller/' + k + '/listings'); if ((l.listings || l.postings || l).length) { listed = true; break; } } catch (e) { } }
+    return [['acct', true], ['shop', !!a.nickname, 'join.html#shop'], ['bind', (a.sellers || []).length > 0, 'seller-shop.html#account'], ['terms', !!a.terms, 'seller-shop.html#terms'], agent ? ['agent', !!a.agent, 'seller-agent.html'] : ['list', listed, 'sell.html']]
+      .map(([k, done, href]) => ({ k, done, href, t: O.s[k][0], s: O.s[k][1], go: O.s[k][2] }));
+  }
+  /* 开店没做完的：卖家区「我的」里一张卡，别的几页顶上一行，都回到清单 */
+  async function openCard(a, slim) {
+    if (!a || !a.opening) return null; const O = S.op, l = await openSteps(a), left = l.filter(x => !x.done);
+    if (!left.length) { if (a.wordsKept) { api('PUT', '/me', { opening: '' }).then(x => { session.account = x; }, () => { }); return null; } return slim ? null : el('div', { class: 'opcard', id: 'op-card' }, el('div', { class: 'r' }, el('b', {}, O.words)), el('div', { class: 'r' }, el('span', {}, O.wordsS), el('a', { class: 'btn sm primary', href: 'join.html#list' }, O.backup))); }
+    if (slim) return el('a', { class: 'opslim', id: 'op-slim', href: 'join.html#list' }, el('span', {}, O.left(left.length)), el('b', {}, O.toList), icon('right', 14));
+    return el('div', { class: 'opcard', id: 'op-card' }, el('div', { class: 'r' }, el('b', {}, O.left(left.length)), el('small', {}, `${l.length - left.length} / ${l.length}`)), el('div', { class: 'opbar', 'aria-hidden': 'true' }, l.map(x => el('i', { class: x.done ? 'on' : '' }))), el('div', { class: 'r' }, el('span', {}, O.next(left[0].t)), el('a', { class: 'btn sm primary', href: 'join.html#list' }, O.go)));
   }
   /* 给用 Eravon 或钱包登录的账号设用户名和密码：另造一把只为它用的钥，封好交给服务器，记在当前账号名下。
      忘了就登录进来再设一次，旧的随即作废。pw 记下时刻，别的标签页据此知道已经设过或跳过 */
@@ -1569,7 +1618,7 @@
       if (mine.bind) {
         const now = await me(); if (!now || now.address !== mine.bind) throw new ApiError('E_OTHER', 0);
         had = ownAddrs(now).includes(a); await api('POST', '/proofs/eravon', body); acct = await me(true);
-      } else acct = took(await api('POST', '/auth/eravon', body));
+      } else acct = took(await api('POST', '/auth/eravon', Object.assign({}, body, invited())));
     } catch (e) { if (['E_NOT_FOUND', 'E_FORBIDDEN', 'E_TAKEN'].includes(e.code)) drop(); throw e; }
     store.set('eaddr', a); if (mine.bind) store.set('ebind', { n: nonce, a, had });
     if (seat === 'buyer' && !store.get('buyers', []).some(x => x.toLowerCase() === a)) store.set('buyers', store.get('buyers', []).concat(a));
@@ -2162,7 +2211,7 @@
     loadCatalog, get CAT() { return CAT; }, get PROF() { return PROF; }, get STATE() { return STATE; }, get CONF() { return CONF; }, get PHOTOS() { return PHOTOS; },
     locked, previewUrl: () => CONF.previewUrl || '', transcriptSigner: () => CONF.transcriptSigner || '', L, itemOf, sellerOf, shopOf, catOf, catName, subOf, subName, chainOf, netName, netShort, prefChain, scan, netSeg, img, imgSha, staged, fundAvail, depositNeed, depositOk, depositAny, BRAND,
     evAsk, GET, platOf, platName, platformOfUrl, findLink, hostOf, asrBadge, loadAgents, rankedAgents, ccName, countries, placeName, places, shipText, scopeOf, capText, needsAddr, avatarRow, avatarBlob, chainCards, liveSub, liveOf, feeText, scopeTag, agentCard, agentView, agentHref, agentUrl, copyAgentLink, agentName, agentProfile, agentRecord, openAgent, pasteBox, pastedReq, get AGENTS() { return AGENTS; },
-    ZONE, session, api, watch, ApiError, say, me, myProfile, shopProfile, buyerProfile, openLogin, openPassword, openBind, ownAddrs, needLogin, logout, eravonFinish, vaultKey, vaultSave, wordsView, openReport, toAI, sendAI, savePacks, aiKey, paintAccount, paintUnread,
+    ZONE, session, api, watch, ApiError, say, me, myProfile, shopProfile, buyerProfile, openLogin, openPassword, openBind, ownAddrs, needLogin, logout, eravonFinish, vaultKey, vaultSave, wordsView, register, backupWords, openSteps, openCard, userOk, loginErr, openReport, toAI, sendAI, savePacks, aiKey, paintAccount, paintUnread,
     logEvent, ranked, order, similarTo, sandboxReady, runCustom, card, toggleFav, toggleFollow, syncRecords, dropRecords, rankLocal, setRankLocal, clearHistory, setTz, setRegion, setPrivate, get REC() { return REC; },
     waitFor, handTo, closeTab, depositFor, litigationFee, freshState, leftOfSet, durUp, priceSpan, tiny, rehearse, draft, kept, RULES_FORMAT, ASSURANCES, cleanRules, rulesOf, rulesOn, rulesPaused, setRules, screen, sellerShort, agentShort, rulesNote, verdictTag, toggleBlock, rulesToLink, rulesFromLink, rulesSummary, itemHidden, feedInto, skeleton, payHref, payToken, appKey, stockLeft, optionLeft, soldOut, get STOCK() { return STOCK; }, set STOCK(v) { STOCK = v; } };
   chrome(); searchBox();

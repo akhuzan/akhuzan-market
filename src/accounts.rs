@@ -64,6 +64,10 @@ pub struct Account {
     pub terms: Value,
     /// Its sets of listing terms (`templates`).
     pub templates: Value,
+    /// What it is being set up as: `sell`, `agent`, or empty when nothing is under way.
+    pub opening: String,
+    /// Whether the recovery words of a password account were written down and checked.
+    pub words_kept: bool,
 }
 
 impl Account {
@@ -77,6 +81,7 @@ impl Account {
             "avatar": self.avatar_url(), "createdAt": iso(self.created_at), "sellers": self.sellers, "buyers": self.buyers, "proven": self.proven,
             "buyerNickname": self.buyer_nickname, "buyerAvatar": self.buyer_avatar.as_deref().map(App::img_url),
             "agent": self.agent, "username": self.username, "words": self.words, "made": self.made, "askPassword": self.ask_password, "terms": self.terms, "templates": self.templates,
+            "opening": self.opening, "wordsKept": self.words_kept,
         })
     }
     /// What anyone sees.
@@ -92,15 +97,15 @@ pub fn load(c: &Connection, address: &str) -> rusqlite::Result<Option<Account>> 
     let agent = crate::agents::private_json(c, address)?;
     let terms = crate::shop::terms_json(c, address)?;
     let templates = crate::templates::json_of(c, address)?;
-    let vault: Option<(String, bool)> = c
+    let vault: Option<(String, bool, bool)> = c
         .query_row(
-            "SELECT username, account = '' FROM vaults WHERE address = ?1 AND account = '' OR account = ?1",
+            "SELECT username, account = '', words_at IS NOT NULL FROM vaults WHERE address = ?1 AND account = '' OR account = ?1",
             [address],
-            |r| Ok((r.get(0)?, r.get(1)?)),
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
         )
         .optional()?;
     c.query_row(
-        "SELECT address, nickname, bio, city, avatar, created_at, buyer_nickname, buyer_avatar, made, no_password FROM accounts WHERE address = ?",
+        "SELECT address, nickname, bio, city, avatar, created_at, buyer_nickname, buyer_avatar, made, no_password, opening FROM accounts WHERE address = ?",
         [address],
         |r| {
             let (made, passed): (bool, bool) = (r.get(8)?, r.get(9)?);
@@ -123,6 +128,8 @@ pub fn load(c: &Connection, address: &str) -> rusqlite::Result<Option<Account>> 
                 ask_password: vault.is_none() && !made && !passed,
                 terms: terms.clone(),
                 templates: templates.clone(),
+                opening: r.get(10)?,
+                words_kept: vault.as_ref().is_none_or(|v| !v.1 || v.2),
             })
         },
     )
@@ -233,6 +240,7 @@ struct ProfileReq {
     bio: Option<String>,
     city: Option<String>,
     buyer_nickname: Option<String>,
+    opening: Option<String>,
 }
 
 async fn update_me(State(app): State<Arc<App>>, Keeper(auth): Keeper, JsonBody(req): JsonBody<ProfileReq>) -> ApiResult<Json<Value>> {
@@ -240,13 +248,16 @@ async fn update_me(State(app): State<Arc<App>>, Keeper(auth): Keeper, JsonBody(r
     let bio = field("bio", req.bio, BIO_MAX)?;
     let city = field("city", req.city, CITY_MAX)?;
     let buyer = field("buyerNickname", req.buyer_nickname, NICKNAME_MAX)?;
-    let address = auth.address.clone();
+    if req.opening.as_deref().is_some_and(|o| !["", "sell", "agent"].contains(&o)) {
+        return Err(ApiError::form("opening is sell, agent or empty"));
+    }
+    let (address, opening) = (auth.address.clone(), req.opening);
     app.store
         .write(move |c| {
             c.execute(
                 "UPDATE accounts SET nickname = COALESCE(?, nickname), bio = COALESCE(?, bio), city = COALESCE(?, city),
-                   buyer_nickname = COALESCE(?, buyer_nickname) WHERE address = ?",
-                params![nickname, bio, city, buyer, address],
+                   buyer_nickname = COALESCE(?, buyer_nickname), opening = COALESCE(?, opening) WHERE address = ?",
+                params![nickname, bio, city, buyer, opening, address],
             )?;
             Ok::<_, ApiError>(())
         })

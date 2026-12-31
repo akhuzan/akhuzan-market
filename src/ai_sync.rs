@@ -48,6 +48,8 @@ const NOT_FOR_AI: &[(&str, &str)] = &[
     ("/images", "add_pictures takes them another way"),
     ("/me/buyer-avatar", "the person's picture"),
     ("/me/promoter", "the person signs up on the page"),
+    ("/invite", "who invites, shown on the page an invitation opens"),
+    ("/me/words", "the person writes down their recovery words"),
     ("/places", "the page and the Telegram bot offer it where no agent sends to"),
     ("/me/places", "the page and the Telegram bot offer it where no agent sends to"),
     ("/me/want", "the page keeps what a seller marked; search_wants finds it again"),

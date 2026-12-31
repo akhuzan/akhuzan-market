@@ -2449,6 +2449,35 @@ async fn eravon_sign_in() {
     );
 }
 
+/// A promoter's link goes by a code: whoever signs up by it is theirs from that moment and for
+/// good; a new address keeps the link and those it brought; nobody brings themselves.
+#[tokio::test]
+async fn invitations() {
+    let srv = start().await;
+    let (p, p2, new) = (srv.sign_in(61).await, srv.sign_in(62).await, srv.sign_in(63).await);
+    let mine = srv.put("/api/me/promoter", Some(&p.token), json!({"address": p.address})).await.1["promoter"].clone();
+    let code = mine["code"].as_str().unwrap().to_string();
+    assert!(code.len() == 8 && code.bytes().all(|b| b.is_ascii_hexdigit()));
+    srv.put("/api/me", Some(&p.token), json!({"nickname": "阿明"})).await;
+    let (st, v) = srv.get(&format!("/api/invite/{code}"), None).await;
+    assert_eq!((st, &v), (200, &json!({"nickname": "阿明", "avatar": null, "tail": &p.address[38..]})));
+    assert_eq!(srv.get("/api/invite/00000000", None).await.0, 404);
+    assert_eq!(srv.get(&format!("/api/invite/{}", p2.address), None).await.0, 404, "nobody's link");
+    let by = |t: String, who: String| {
+        let s = &srv;
+        async move { s.put("/api/me/records", Some(&t), json!({"referredBy": who})).await.1["referredBy"].clone() }
+    };
+    assert_eq!(by(p.token.clone(), code.clone()).await, "", "not one's own");
+    assert_eq!(by(new.token.clone(), code.to_uppercase()).await, p.address.as_str());
+    assert_eq!(by(new.token.clone(), p2.address.clone()).await, p.address.as_str(), "the first stays");
+    for bad in ["zz", "0x12"] {
+        assert_eq!(srv.put("/api/me/records", Some(&new.token), json!({"referredBy": bad})).await.0, 400);
+    }
+    // What it is being set up as, and nothing else.
+    assert_eq!(srv.put("/api/me", Some(&new.token), json!({"opening": "agent"})).await.1["opening"], "agent");
+    assert_eq!(srv.put("/api/me", Some(&new.token), json!({"opening": "x"})).await.0, 400);
+}
+
 /// A promoter's share goes to an address known to be its holder's: the wallet or Eravon identity
 /// the account signs in with, or one it proved. The key of a user-name account is neither.
 #[tokio::test]

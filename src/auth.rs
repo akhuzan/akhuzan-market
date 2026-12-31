@@ -40,6 +40,7 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/auth/vault/create", post(vault_create))
         .route("/auth/vault/open", post(vault_open))
         .route("/auth/vault/reset", post(vault_reset))
+        .route("/me/words", post(words_kept))
         .route("/auth/vault/link", post(vault_link).delete(vault_unlink))
         .route("/auth/vault/skip", post(vault_skip))
 }
@@ -86,15 +87,17 @@ struct LoginReq {
     address: String,
     nonce: String,
     signature: String,
+    /// Whose link brought whoever signs in: a promoter's code, or its address (`referrers::claim`).
+    invite: Option<String>,
 }
 
 async fn login(State(app): State<Arc<App>>, JsonBody(req): JsonBody<LoginReq>) -> ApiResult<Json<Value>> {
     let address = prove(&app, &req.address, &req.nonce, &req.signature).await?;
-    enter(&app, address).await
+    enter(&app, address, req.invite).await
 }
 
 /// Sign in to the account of the address (`proofs::account_of`).
-async fn enter(app: &Arc<App>, address: String) -> ApiResult<Json<Value>> {
+async fn enter(app: &Arc<App>, address: String, invite: Option<String>) -> ApiResult<Json<Value>> {
     let account = app
         .store
         .read(move |c| {
@@ -102,7 +105,7 @@ async fn enter(app: &Arc<App>, address: String) -> ApiResult<Json<Value>> {
             Ok::<_, ApiError>(crate::proofs::account_of(c, &address)?)
         })
         .await?;
-    let (token, expires, account) = session(app, account, false).await?;
+    let (token, expires, account) = session(app, account, false, invite).await?;
     Ok(Json(json!({"token": token, "expiresAt": iso(expires), "account": account.private_json()})))
 }
 
@@ -174,6 +177,8 @@ pub struct EravonLoginReq {
     secret: String,
     address: String,
     signature: String,
+    /// As in `LoginReq`.
+    invite: Option<String>,
 }
 
 /// Finish an Eravon sign-in. It takes the secret of the browser that asked for the link, so a
@@ -182,7 +187,7 @@ pub struct EravonLoginReq {
 /// Refusals are never `E_AUTH`: the page would take that for a session ending.
 async fn eravon_login(State(app): State<Arc<App>>, JsonBody(req): JsonBody<EravonLoginReq>) -> ApiResult<Json<Value>> {
     let address = eravon_signer(&app, &req).await?;
-    enter(&app, address).await
+    enter(&app, address, req.invite).await
 }
 
 /// The Eravon identity that answered a link this browser asked for: it signs in
@@ -254,7 +259,7 @@ async fn prove(app: &Arc<App>, address: &str, nonce: &str, signature: &str) -> A
 
 /// Open a session for the address, making its account on first sign-in. `alone` ends the
 /// account's other sessions: a password was just reset.
-async fn session(app: &Arc<App>, address: String, alone: bool) -> ApiResult<(String, i64, Account)> {
+async fn session(app: &Arc<App>, address: String, alone: bool, invite: Option<String>) -> ApiResult<(String, i64, Account)> {
     let token = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(random::<32>()?);
     let hash = sha256(token.as_bytes());
     let now = db::now();
@@ -264,6 +269,9 @@ async fn session(app: &Arc<App>, address: String, alone: bool) -> ApiResult<(Str
         .write(move |c| {
             let tx = c.transaction()?;
             tx.execute("INSERT OR IGNORE INTO accounts (address, created_at) VALUES (?, ?)", params![address, now])?;
+            if let Some(who) = invite {
+                crate::referrers::claim(&tx, &address, &who)?;
+            }
             if alone {
                 tx.execute("DELETE FROM sessions WHERE address = ?", [&address])?;
             }
@@ -367,6 +375,11 @@ struct VaultCreateReq {
     #[serde(rename = "boxNonce")]
     box_nonce: String,
     sealed: String,
+    /// As in `LoginReq`.
+    invite: Option<String>,
+    /// The recovery words are still to be written down: the account's page keeps asking.
+    #[serde(default)]
+    later: bool,
 }
 
 /// A new account under a user name: the signature shows the browser holds the key the
@@ -375,7 +388,7 @@ async fn vault_create(State(app): State<Arc<App>>, JsonBody(req): JsonBody<Vault
     let username = username_of(&req.username)?;
     let k = kept(&req.auth, &req.box_nonce, &req.sealed)?;
     let address = prove(&app, &req.address, &req.nonce, &req.signature).await?;
-    let (a, u) = (address.clone(), username.clone());
+    let (a, u, later) = (address.clone(), username.clone(), req.later);
     app.store
         .write(move |c| {
             let now = db::now();
@@ -387,11 +400,12 @@ async fn vault_create(State(app): State<Arc<App>>, JsonBody(req): JsonBody<Vault
             keep(&tx, &u, &a, &a, &k, now)?;
             tx.execute("INSERT OR IGNORE INTO accounts (address, created_at) VALUES (?, ?)", params![a, now])?;
             tx.execute("UPDATE accounts SET made = 1 WHERE address = ?", [&a])?;
+            tx.execute("UPDATE vaults SET words_at = ? WHERE address = ?", params![(!later).then_some(now), a])?;
             tx.commit()?;
             Ok::<_, ApiError>(())
         })
         .await?;
-    let (token, expires, account) = session(&app, address, false).await?;
+    let (token, expires, account) = session(&app, address, false, req.invite).await?;
     Ok(Json(json!({"token": token, "expiresAt": iso(expires), "account": account.private_json()})))
 }
 
@@ -478,7 +492,7 @@ async fn vault_reset(State(app): State<Arc<App>>, JsonBody(req): JsonBody<VaultR
         .write(move |c| {
             let u: Option<(String, String)> = c
                 .query_row(
-                    "UPDATE vaults SET auth_hash = ?, nonce = ?, sealed = ?, fails = 0, locked_until = 0, updated_at = ? WHERE address = ?
+                    "UPDATE vaults SET words_at = COALESCE(words_at, created_at), auth_hash = ?, nonce = ?, sealed = ?, fails = 0, locked_until = 0, updated_at = ? WHERE address = ?
                      RETURNING username, CASE account WHEN '' THEN address ELSE account END",
                     params![&k.auth_hash[..], k.nonce, k.sealed, db::now(), a],
                     |r| Ok((r.get(0)?, r.get(1)?)),
@@ -488,10 +502,26 @@ async fn vault_reset(State(app): State<Arc<App>>, JsonBody(req): JsonBody<VaultR
         })
         .await?
         .ok_or_else(|| ApiError::not_found("no user name is kept for this address"))?;
-    let (token, expires, account) = session(&app, account, true).await?;
+    let (token, expires, account) = session(&app, account, true, None).await?;
     Ok(Json(
         json!({"token": token, "expiresAt": iso(expires), "account": account.private_json(), "username": username}),
     ))
+}
+
+/// The account wrote its recovery words down, and the page checked two of them.
+async fn words_kept(State(app): State<Arc<App>>, auth: Auth) -> ApiResult<Json<Value>> {
+    let a = auth.address.clone();
+    let account = app
+        .store
+        .write(move |c| {
+            c.execute(
+                "UPDATE vaults SET words_at = COALESCE(words_at, ?) WHERE address = ? AND account = ''",
+                params![db::now(), a],
+            )?;
+            Ok::<_, ApiError>(accounts::load(c, &a)?)
+        })
+        .await?;
+    Ok(Json(account.ok_or_else(|| ApiError::not_found("no such account"))?.private_json()))
 }
 
 /// A user name and password for the signed-in account, as a second way in: the browser makes a

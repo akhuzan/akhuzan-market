@@ -204,6 +204,8 @@ LANGS = [('zh', '中文'), ('en', 'English'), ('es', 'Español'), ('ar', 'الع
 # 这几页与卖家区另载 <语言>-more.js；别的页用不着它
 MORE_WORDS = {'wants', 'mywants', 'wantnew', 'connectai', 'rulings', 'data', 'fees', 'promote', 'legal'}
 
+JOIN_T = {'zh': '开店', 'en': 'Open a shop', 'es': 'Abrir una tienda', 'ar': 'افتح متجرًا', 'fr': 'Ouvrir une boutique', 'id': 'Buka toko'}
+
 
 def build(lang):
     t = L[lang]
@@ -226,6 +228,12 @@ def build(lang):
         # 语言：一枚地球键，点开是这一页的各种语言
         rows = ''.join(f'<a href="{at(l, fn)}" hreflang="{l}" lang="{l}"{" class=\"on\" aria-current=\"true\"" if l == lang else ""}>{n}</a>' for l, n in LANGS)
         lang_sw = f'<details class="langsw"><summary aria-label="{t["langL"]}">{IC["globe"]}<span>{dict(LANGS)[lang] if lang != "zh" else "中文"}</span></summary><nav aria-label="{t["langL"]}">{rows}</nav></details>'
+        # 开店页：题头只留字标与语言，不放别的去处
+        if on == 'join':
+            return f'''<header class="top work bare"><div class="wrap">
+<a class="brand" href="seller.html"><b>{t["brand"]}</b><small>{t["sub"]}</small></a>
+<nav class="nav">{lang_sw}</nav>
+</div></header>'''
         if zone == 'seller':
             return f'''<header class="top work"><div class="wrap">
 <a class="brand" href="seller.html"><b>{t["brand"]}</b><small>{t["sub"]}</small></a>
@@ -272,7 +280,7 @@ def build(lang):
 <main class="wrap{COL.get(pid, " col list" if pid == "parcels" and zone == "seller" else "")}">
 {body}
 </main>
-{foot_of(zone)}
+{'' if pid == 'join' else foot_of(zone)}
 <script src="{root}prompts.js"></script><script src="{root}keys.js"></script><script src="{root}verify.js"></script><script src="{root}vendor/qrcode.js"></script><script src="{root}qr.js"></script>{'' if full else f'<script src="{root}lang/{lang}.js"></script>' + (f'<script src="{root}lang/{lang}-more.js"></script>' if zone == 'seller' or pid in MORE_WORDS else '')}<script src="{root}base.js"></script><script src="{root}places.js"></script><script src="{root}translate.js"></script><script src="{root}worldmap.js"></script><script src="{root}private.js"></script><script src="{root}pages.js"></script><script src="{root}buying.js"></script><script src="{root}goods.js"></script><script src="{root}wants.js"></script>{f'<script src="{root}emoji.js"></script><script src="{root}cards.js"></script>' if pid == "wantnew" else ""}{f'<script src="{root}judge.js"></script>' if pid == "judge" else ""}<script src="{root}connect.js"></script><script src="{root}returns.js"></script><script src="{root}pages2.js"></script><script src="{root}help.js"></script>
 </body></html>
 '''
@@ -296,6 +304,7 @@ def build(lang):
     page('paid.html', 'paid', t['t_paid'] + ' · ' + B, 'paid', '<div id="paid"></div>')
     page('proven.html', 'proven', t['t_proven'] + ' · ' + B, 'orders', '<div id="proven"></div>')
     page('signin.html', 'signin', t['t_signin'] + ' · ' + B, 'me', '<div id="signin"></div>')
+    page('join.html', 'join', JOIN_T[lang] + ' · ' + B, 'join', '<div id="join"></div>', 'seller')
     page('connect-ai.html', 'connectai', t['t_connect'] + ' · ' + B, 'me', '<div id="connectai"></div>')
     page('photos.html', 'photos', t['t_photos'] + ' · ' + B, 'connect', '<div id="photos"></div>')
     page('support.html', 'support', t['t_support'] + ' · ' + B, 'support', '<div id="support"></div>')
