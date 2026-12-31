@@ -421,7 +421,6 @@ LEGAL = {
 <li>争议由订单条款所选的判官按其约法裁决。本站目录里的商品都把圣山契约行会列为候选判官。</li>
 <li>商品须经审核才进入目录。约法第七节 R1 至 R10 所列品类不收；礼品卡与点卡按 R1 处理。本站可以随时停止展示任一商品或店铺；停止展示不影响链上已经成立的订单。</li>
 <li>判官不受理位于美国或欧盟全面制裁地区的订单（约法第七节 R8），本站也不提供发往或发自这些地区的商品与代购：古巴、伊朗、朝鲜，以及乌克兰的克里米亚、顿涅茨克与卢甘斯克的被占领区。</li>
-<li>滥用推广规则的（例如反复更换卖家地址以重复取得分成，或虚构交易），本站将停用相关卖家地址，并在<a href="data.html#stops">停用名单</a>中公示。</li>
 <li id="fees">本站不向买卖双方收取上架费、展示费或成交佣金，不出售展示位。判官的待命费与诉讼费按约法与报价，由订单合约结算，详见<a href="fees.html">费用</a>。</li>
 <li>目录数据由链上记录推导，可能滞后或有误。以链上记录与你在 Eravon 中看到的核验结果为准。</li>
 <li>咨询消息不是案内消息。会话双方均可把整段会话导出为本站签名的证据文件，交给判官。下单之后请在 Eravon 中沟通。</li>
@@ -462,7 +461,6 @@ LEGAL = {
 <li>Disputes are decided by the judge chosen in the order’s terms, under that judge’s covenant. Every item in this catalog lists The Akhuzan Covenant Guild as a candidate judge.</li>
 <li>Items enter the catalog after review. Categories R1 to R10 in section 7 of the covenant are not accepted; gift cards and game credits fall under R1. The site may stop showing any item or shop at any time; that does not affect orders already made on chain.</li>
 <li>The judges take no order located in a place under a comprehensive United States or European Union embargo (section 7, R8 of the covenant), and this site offers no goods or agents to or from them: Cuba, Iran, North Korea, and the occupied parts of Crimea, Donetsk and Luhansk in Ukraine.</li>
-<li>Where the promotion rules are abused (for example by changing seller addresses to collect the share again, or by made-up orders), this site stops the seller addresses involved and names them on the <a href="data.html#stops">stop list</a>.</li>
 <li id="fees">The site charges buyers and sellers no listing fee, placement fee or sales commission, and sells no placement. The judge’s standby fee and litigation fee follow the covenant and its quote and are settled by the order contract; see <a href="fees.html">Fees</a>.</li>
 <li>Catalog data is derived from chain records and may lag or be wrong. The chain record and the verification you see in Eravon prevail.</li>
 <li>Enquiries are not case messages. Either side can export the whole conversation as an evidence file signed by this site and hand it to the judge. After ordering, please talk in Eravon.</li>

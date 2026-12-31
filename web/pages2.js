@@ -2020,7 +2020,6 @@
           el('p', { class: 'lede' }, F.lede),
           dl([[F.share, F.shareV], [F.term, F.termV], [F.from, F.fromV], [F.how, F.howV]]),
           el('ol', { class: 'fsteps' }, F.steps.map(([h, t], i) => el('li', {}, el('i', {}, String(i + 1)), el('div', {}, el('b', {}, h), el('span', {}, t))))),
-          el('p', { class: 'fabuse', id: 'rf-abuse' }, F.abuse, ' ', el('a', { class: 'more', href: 'data.html#stops' }, F.stops, icon('right', 14))),
           el('p', { class: 'fpartner' }, F.partner, ' ', el('a', { class: 'more', href: A.GUILD_SITE + 'guild.html#g5', target: '_blank', rel: 'noopener' }, F.guild, icon('ext', 13)))),
         card));
     await load(); draw();
