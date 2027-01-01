@@ -46,8 +46,9 @@ const SEARCH_MAX: usize = 100;
 /// How the site is reached.
 enum Door {
     Net(reqwest::Client),
-    /// In this process: the site's own router, without the limits a visitor's address has.
-    Here(axum::Router),
+    /// In this process: the site's own router, without the limits a visitor's address has. The
+    /// address the call came from goes along, for the handlers that count by it.
+    Here(axum::Router, Option<crate::ratelimit::ClientIp>),
 }
 
 /// What the site answered.
@@ -140,8 +141,11 @@ impl Site {
                 }
                 Ok(Answer { status, body: out })
             }
-            Door::Here(router) => {
+            Door::Here(router, ip) => {
                 let mut req = axum::http::Request::builder().method(method).uri(path);
+                if let Some(ip) = ip {
+                    req = req.extension(*ip);
+                }
                 if let Some(t) = token {
                     req = req.header("authorization", format!("Bearer {t}"));
                 }
@@ -2315,6 +2319,7 @@ pub async fn remote(app: Arc<crate::app::App>, inner: axum::Router, req: axum::e
         r
     };
     let version = text("mcp-protocol-version");
+    let ip = req.extensions().get::<crate::ratelimit::ClientIp>().copied();
     let token = text("authorization").and_then(|v| v.strip_prefix("Bearer ").map(|t| t.trim().to_string()));
     let Some(token) = token.filter(|t| !t.is_empty()) else {
         return crate::connect::unauthorized(&app, false);
@@ -2350,7 +2355,7 @@ pub async fn remote(app: Arc<crate::app::App>, inner: axum::Router, req: axum::e
     };
     let site = Site {
         base: app.cfg.site_origin.clone(),
-        door: Door::Here(inner),
+        door: Door::Here(inner, ip),
         rpc: Vec::new(),
         usdc: Vec::new(),
         token: Some(token),

@@ -8153,6 +8153,10 @@ async fn an_ai_runs_a_shop_by_address() {
     );
     assert!(!v.to_string().contains("Needs --token-file."), "nobody here has a file");
 
+    // The site itself answers about a receipt, also through a connector.
+    let why = ai.fails("hand_in_receipt", json!({"receipt": "eravon-receipt:no"})).await;
+    assert!(why.contains("E_FORM") && why.contains("receipt text"), "{why}");
+
     // A shop from nothing: what is missing is said, and set.
     let v = ai.call("my_shop", json!({})).await;
     let todo = v["todo"].to_string();
