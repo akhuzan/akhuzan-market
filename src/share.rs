@@ -1345,7 +1345,7 @@ fn draw(f: &Fonts, d: &Face, img: &Path, tall: bool, link: &str) -> Result<Vec<u
     let tree = usvg::Tree::from_str(&svg, &usvg::Options::default(), &resolvers).context("share picture")?;
     let mut map = tiny_skia::Pixmap::new(w, h).context("no room for the picture")?;
     resvg::render(&tree, tiny_skia::Transform::default(), &mut map.as_mut());
-    let rgb: Vec<u8> = map.data().chunks_exact(4).flat_map(|p| [p[0], p[1], p[2]]).collect();
+    let rgb: Vec<u8> = map.data().as_chunks::<4>().0.iter().flat_map(|p| [p[0], p[1], p[2]]).collect();
     let mut out = Vec::new();
     image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 88).encode(&rgb, w, h, image::ExtendedColorType::Rgb8)?;
     Ok(out)
