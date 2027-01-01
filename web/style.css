@@ -619,14 +619,16 @@ button.ag:hover,a.ag:hover{box-shadow:var(--shadow);transform:translateY(-2px);b
 .gallery .main:hover .gnav:not(:disabled),.track:focus-visible~.gnav:not(:disabled){opacity:1}
 .gnav:disabled{pointer-events:none}
 @media (hover:none){.gnav{display:none}}
-.count{position:absolute;inset-inline-end:12px;bottom:12px;background:rgba(18,20,19,.42);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:#fff;font-size:12px;padding:2px 9px;border-radius:10px}
+.count{direction:ltr;position:absolute;inset-inline-end:12px;bottom:12px;background:rgba(18,20,19,.42);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:#fff;font-size:12px;padding:2px 9px;border-radius:10px}
 .thumbs button{width:48px;padding:0;border:2px solid transparent;border-radius:var(--r-m);overflow:hidden;background:var(--bg2);opacity:.6;transition:opacity .15s,border-color .15s}
 .thumbs button img{width:100%;aspect-ratio:3/4;object-fit:cover}
 .thumbs button:hover{opacity:1}
 .thumbs button.on{border-color:var(--accent-line);opacity:1}
 @media (max-width:1100px) and (min-width:901px){.item{gap:36px}}
 /* 窄屏：图在上，铺满页面宽度；平板上居中，不再放大 */
-@media (max-width:900px){.item{grid-template-columns:1fr;gap:18px}.gallery{position:static;align-items:center}.gallery .main{width:min(100%,480px)}.thumbs{display:none}}
+@media (max-width:900px){.item{grid-template-columns:1fr;gap:18px}.gallery{position:static;align-items:center}.gallery .main{width:min(100%,480px)}.thumbs{display:none}
+  /* 客服键在右下，张数放左下；白底的图也看得出图框 */
+  .gallery .count{inset-inline:12px auto}.gallery .main::after{content:'';position:absolute;inset:0;border:1px solid var(--line);border-radius:inherit;pointer-events:none}}
 .info{padding-top:4px;min-width:0}
 .info h1{font-size:24px;line-height:1.4;font-weight:500;margin:0 0 14px;letter-spacing:0}
 .info .price b{font-size:34px}
@@ -2752,7 +2754,7 @@ a.wrow:hover{border-color:var(--line2);box-shadow:var(--shadow-s)}
 .shic svg{width:18px;height:18px;display:block}
 .wact .shic svg{width:16px;height:16px}
 .shfab{display:none;position:absolute;z-index:3;top:12px;inset-inline-end:12px;width:42px;height:42px;place-items:center;padding:0;border:1px solid var(--glass-line);border-radius:50%;background:var(--glass);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);color:var(--ink);cursor:pointer}
-@media (max-width:900px){.shfab{display:grid}}
+@media (max-width:900px){.shfab{display:grid;border-color:var(--line);box-shadow:var(--shadow-s)}}
 .shsheet{display:flex;flex-direction:column;gap:14px}
 .shseg{align-self:center}
 .shface{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--bg2);box-shadow:var(--shadow-s)}
