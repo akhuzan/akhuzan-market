@@ -20,7 +20,7 @@
     m: { reads: ['Read only', 'Items, agents, your shop, orders and conversations'], acts: ['Act for me', 'Also send messages and requests, prepare listings and prices, change the shop profile, return policy and terms templates, answer returns, change stock, write reviews, manage saved items, followed shops and notifications'] },
     never: 'It can never move money, change your password or linked addresses, or delete the account. Paying and publishing are signed in Eravon.', goes: a => `What it reads, conversations and orders included, goes to ${a}.`, goesHere: 'What it reads, conversations and orders included, goes to that program and the AI behind it.',
     yes: 'Connect', no: 'Cancel', eMode: 'Choose what it may do.', signFirst: 'Sign in to go on.', shopK: 'Eravon address of your shop', shopNone: 'Not linked · needed to list items', link: 'Link', busy: 'Connecting', back: 'You can close this page and go back to the AI.',
-    badApp: ['This app cannot be connected', 'This site connects ChatGPT, Grok, Gemini, Claude, Antigravity and programs on your own computer. For another AI, use an agent token.'], grokWeb: 'Grok on the web', badLink: ['The link is not complete', 'Please connect again from the AI.'], gone: ['This request has expired', 'Please connect again from the AI.'], full: 'You have 10 AIs connected. Please disconnect one first.', set: 'Open “Connect your AI”',
+    badApp: ['This app cannot be connected', 'This site connects ChatGPT, Grok Bot, Grok on the web, Gemini, Claude, Antigravity and programs on your own computer. For another AI, use an agent token.'], grokWeb: 'Grok on the web', badLink: ['The link is not complete', 'Please connect again from the AI.'], gone: ['This request has expired', 'Please connect again from the AI.'], full: 'You have 10 AIs connected. Please disconnect one first.', set: 'Open “Connect your AI”',
     phT: 'Choose photos', phAdd: 'Choose photos', phMore: 'Add more', phBusy: (n, m) => `Uploading ${n} of ${m}`, phDone: n => n === 1 ? '1 photo handed over · go back to the AI' : `${n} photos handed over · go back to the AI`, phBad: n => n === 1 ? '1 photo could not be read. Please choose another.' : `${n} photos could not be read. Please choose others.`, phGone: ['This link has expired', 'Please ask the AI for a new one.'], phFull: 'This link is full. Please ask the AI for a new one.',
     short: 'Your own AI finds items, handles orders and runs your shop', rowN: n => n === 1 ? '1 connected' : `${n} connected`,
   }, zh: {
@@ -39,12 +39,12 @@
     m: { reads: ['只看', '商品、代购、你的店铺、订单与会话'], acts: ['替我办事', '另可发送消息与代购请求，准备上架与报价，修改店铺资料、退货条例与条款模板，处理退货，修改库存，写评价，管理收藏、关注与通知'] },
     never: '它无法动用资金、修改密码、更换绑定的地址或删除账号。付款与发布在 Eravon 中签名。', goes: a => `它读到的内容，包括会话与订单，会发给 ${a}。`, goesHere: '它读到的内容，包括会话与订单，会发给该程序及其使用的 AI。',
     yes: '同意接入', no: '取消', eMode: '请选择允许它做什么。', signFirst: '请先登录。', shopK: '店铺的 Eravon 地址', shopNone: '尚未绑定 · 绑定后才能上架', link: '绑定', busy: '正在接入', back: '可以关闭此页，返回 AI。',
-    badApp: ['无法接入该应用', '本站可接入 ChatGPT、Grok、Gemini、Claude、Antigravity 与你电脑上的程序。其他 AI 请使用代理令牌。'], grokWeb: 'Grok 网页版', badLink: ['链接不完整', '请在 AI 中重新接入。'], gone: ['该接入请求已过期', '请在 AI 中重新接入。'], full: '已接入 10 个 AI。请先断开一个。', set: '打开「接入 AI」',
+    badApp: ['无法接入该应用', '本站可接入 ChatGPT、Grok Bot、网页版 Grok、Gemini、Claude、Antigravity 与你电脑上的程序。其他 AI 请使用代理令牌。'], grokWeb: 'Grok 网页版', badLink: ['链接不完整', '请在 AI 中重新接入。'], gone: ['该接入请求已过期', '请在 AI 中重新接入。'], full: '已接入 10 个 AI。请先断开一个。', set: '打开「接入 AI」',
     phT: '选择照片', phAdd: '选择照片', phMore: '继续添加', phBusy: (n, m) => `正在上传 ${n}/${m}`, phDone: n => `已上传 ${n} 张 · 可返回 AI`, phBad: n => `${n} 张无法读取。请更换照片。`, phGone: ['该链接已过期', '请让 AI 重新给出链接。'], phFull: '该链接已满。请让 AI 重新给出链接。',
     short: '让自己的 AI 找商品、处理订单、打理店铺', rowN: n => `已接入 ${n} 个`,
   } }, 'connect');
   const errBox = t => el('div', { class: 'err' + (t ? ' on' : ''), role: 'alert' }, t || '');
-  const at = () => location.origin + '/mcp', MAKER = { chatgpt: ['ChatGPT', 'OpenAI'], grok: ['Grok Bot', 'SpaceXSI (xAI)'], gemini: ['Gemini', 'Google'], antigravity: ['Antigravity', 'Google'], claude: ['Claude', 'Anthropic'] };
+  const at = () => location.origin + '/mcp', MAKER = { chatgpt: ['ChatGPT', 'OpenAI'], grok: ['Grok Bot', 'SpaceXSI (xAI)'], grokweb: ['Grok', 'SpaceXSI (xAI)'], gemini: ['Gemini', 'Google'], antigravity: ['Antigravity', 'Google'], claude: ['Claude', 'Anthropic'] };
   const steps = l => el('ol', { class: 'guide side aisteps' }, l.filter(Boolean).map((x, i) => el('li', { class: 'gstep' }, el('span', { class: 'num' }, String(i + 1)), el('div', {}, x))));
 
   /* ---------- 接入页 ---------- */

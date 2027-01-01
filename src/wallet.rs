@@ -36,7 +36,7 @@ const MAX: usize = 10_000;
 const TRIES: u8 = 5;
 
 /// Where an errand was opened, and so where the wallet's page offers to go back to: a browser of
-/// the phone's, Grok (whose sign-in window it was), or another app. `/web/wallet.js` has the links.
+/// the phone's, Grok Bot (whose sign-in window it was), or another app. `/web/wallet.js` has the links.
 const FROM: [&str; 13] = [
     "",
     "app",

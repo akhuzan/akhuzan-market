@@ -2,7 +2,7 @@
 //! AI opens this site, the account signs in and says what the app may do, and the app gets short
 //! tokens it renews. OAuth 2.1 with PKCE, as the Model Context Protocol's authorization asks.
 //!
-//! Only apps whose way back is known are let in here: those of ChatGPT, Grok, Gemini, Antigravity and Claude,
+//! Only apps whose way back is known are let in here: those of ChatGPT, Grok Bot, Grok, Gemini, Antigravity and Claude,
 //! by the addresses their makers publish, and a program on the same computer, which nothing on the
 //! internet can stand in for. A link that would hand the token to anybody else is refused before the account
 //! sees a page to agree on. Other programs use a token made by hand (`tokens`).
@@ -78,7 +78,9 @@ pub fn address(app: &App) -> String {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Maker {
     ChatGpt,
-    /// Grok on the web, and Grok Bot, which signs in as Cursor.
+    /// Grok Bot, which signs in as Cursor.
+    GrokBot,
+    /// Grok on the web, another product.
     Grok,
     Gemini,
     /// Google's Antigravity: its page shows the code, which the person pastes into the app.
@@ -92,7 +94,8 @@ impl Maker {
     pub fn key(self) -> &'static str {
         match self {
             Maker::ChatGpt => "chatgpt",
-            Maker::Grok => "grok",
+            Maker::GrokBot => "grok",
+            Maker::Grok => "grokweb",
             Maker::Gemini => "gemini",
             Maker::Antigravity => "antigravity",
             Maker::Claude => "claude",
@@ -103,7 +106,8 @@ impl Maker {
     fn name(self) -> &'static str {
         match self {
             Maker::ChatGpt => "ChatGPT",
-            Maker::Grok => "Grok Bot",
+            Maker::GrokBot => "Grok Bot",
+            Maker::Grok => "Grok",
             Maker::Gemini => "Gemini",
             Maker::Antigravity => "Antigravity",
             Maker::Claude => "Claude",
@@ -135,7 +139,7 @@ pub fn maker_of(redirect: &str) -> Option<Maker> {
             (own || u.path() == "/connector_platform_oauth_redirect").then_some(Maker::ChatGpt)
         }
         "grok.com" if u.path() == "/connectors-oauth-exchange-code/" => Some(Maker::Grok),
-        "www.cursor.com" if ["/agents/mcp/oauth/callback", "/bot/mcp/oauth/callback"].contains(&u.path()) => Some(Maker::Grok),
+        "www.cursor.com" if ["/agents/mcp/oauth/callback", "/bot/mcp/oauth/callback"].contains(&u.path()) => Some(Maker::GrokBot),
         // One address for each person and server, under a beginning of its own; the same hosts carry
         // other products' sign-ins under other names.
         "oauth-redirect.googleusercontent.com" | "oauth-redirect-sandbox.googleusercontent.com" | "oauth-redirect-test.googleusercontent.com" => {
@@ -159,7 +163,7 @@ fn known_document(client: &str) -> Option<Maker> {
     match u.host_str()? {
         "claude.ai" | "claude.com" => Some(Maker::Claude),
         "chatgpt.com" => Some(Maker::ChatGpt),
-        "cursor.com" if u.path() == "/oauth/mcp-client.json" => Some(Maker::Grok),
+        "cursor.com" if u.path() == "/oauth/mcp-client.json" => Some(Maker::GrokBot),
         "antigravity.google" if u.path() == "/oauth/client-metadata.json" => Some(Maker::Antigravity),
         _ => None,
     }
@@ -303,7 +307,7 @@ async fn registered(app: &Arc<App>, body: &[u8]) -> Result<Value, Fault> {
         tracing::info!("an app was not registered: none of its addresses is known here");
         return fault(
             "invalid_redirect_uri",
-            "this site connects ChatGPT, Grok, Gemini, Antigravity, Claude and programs on the same computer (http://localhost); another app takes an agent token made on the site",
+            "this site connects ChatGPT, Grok Bot, Grok on the web, Gemini, Antigravity, Claude and programs on the same computer (http://localhost); another app takes an agent token made on the site",
         );
     }
     let name = name_of(v["client_name"].as_str().unwrap_or_default());
@@ -813,8 +817,8 @@ mod tests {
             ("https://chatgpt.com/connector_platform_oauth_redirect", Maker::ChatGpt),
             ("https://chatgpt.com/connector/oauth/ab_C-9", Maker::ChatGpt),
             ("https://grok.com/connectors-oauth-exchange-code/", Maker::Grok),
-            ("https://www.cursor.com/agents/mcp/oauth/callback", Maker::Grok),
-            ("https://www.cursor.com/bot/mcp/oauth/callback", Maker::Grok),
+            ("https://www.cursor.com/agents/mcp/oauth/callback", Maker::GrokBot),
+            ("https://www.cursor.com/bot/mcp/oauth/callback", Maker::GrokBot),
             (
                 "https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-1234-akhuzanmarket_xyz",
                 Maker::Gemini,

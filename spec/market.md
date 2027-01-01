@@ -242,9 +242,9 @@ Issued At: <ISO 时间>
 
 绑定地址走同一条路，差事由登录着的账号开：`POST /api/proofs/phone` `{lang?}`。登录框与绑定框列出各家钱包打开网址的链接（MetaMask、OKX Wallet、Trust Wallet、Bitget Wallet、Base、TokenPocket、imToken），另有「其他钱包」复制链接。原页每 2.5 秒领一次，切回来立即再领；等的时候被系统收掉的，重新打开本站时接着领。
 
-**签完回哪里。** 开差事时原页带上 `from`：手机上的哪一种浏览器、`grok`（Grok 弹出的授权窗口）或 `app`（别的应用的授权窗口），认不出的留空。签名页签完自动跳一次，再留一枚键：浏览器的打开 `signin.html?phone=1`，在那里领走登录或绑定，回到原来那一页；Grok 的只把它的应用叫到前面（`grokbot://`），授权窗口还在的自己继续，关掉了的再连接一次。钱包不放行跳转时，页上写明从最近使用的应用里切回去。只有 `wallet.html` 的安全策略放行这几种跳转。
+**签完回哪里。** 开差事时原页带上 `from`：手机上的哪一种浏览器、`grok`（Grok Bot 弹出的授权窗口）或 `app`（别的应用的授权窗口），认不出的留空。签名页签完自动跳一次，再留一枚键：浏览器的打开 `signin.html?phone=1`，在那里领走登录或绑定，回到原来那一页；Grok Bot 的只把它的应用叫到前面（`grokbot://`），授权窗口还在的自己继续，关掉了的再连接一次。钱包不放行跳转时，页上写明从最近使用的应用里切回去。只有 `wallet.html` 的安全策略放行这几种跳转。
 
-**两边不在同一个网络的，要六位数字。** 否则有人把自己开的差事发给别人签，就用别人的地址登进来。`sign` 的来访 IP（IPv6 按 /64）与开差事的相同，当作同一个人；不同的，`sign` 另交回 `code`，六位数字显示在签名页上，由本人填进原页，`take` 带上 `code` 才领得到。同一部手机的两个应用常常不在同一个地址上（一个走 IPv6，一个走代理或 iCloud 专用代理），所以不能一律不收。没带 `code` 的答 `{state:"code"}`，填错的 `E_FORBIDDEN`，错满 5 次差事作废。跳回浏览器的链接自带这六位数字，不用手填；Grok 的授权窗口要手填，签名页这时不自动跳走。差事只在内存里，10 分钟即忘，来访 IP 随它一起忘。
+**两边不在同一个网络的，要六位数字。** 否则有人把自己开的差事发给别人签，就用别人的地址登进来。`sign` 的来访 IP（IPv6 按 /64）与开差事的相同，当作同一个人；不同的，`sign` 另交回 `code`，六位数字显示在签名页上，由本人填进原页，`take` 带上 `code` 才领得到。同一部手机的两个应用常常不在同一个地址上（一个走 IPv6，一个走代理或 iCloud 专用代理），所以不能一律不收。没带 `code` 的答 `{state:"code"}`，填错的 `E_FORBIDDEN`，错满 5 次差事作废。跳回浏览器的链接自带这六位数字，不用手填；Grok Bot 的授权窗口要手填，签名页这时不自动跳走。差事只在内存里，10 分钟即忘，来访 IP 随它一起忘。
 
 **给用 Eravon 或钱包登录的账号设用户名和密码。** 账号的根本仍是 Eravon 或钱包的地址，用户名和密码是另一条进来的路，供没有 Eravon 的设备（例如 iPhone）登录。浏览器另造一把只为它用的钥，照上面的办法用密码封好，记在当前账号名下；这把钥签名登录即进那个账号。它不是持有人的地址：不列在「绑定的地址」里，不能收款、评价，也不能另立账号。
 
@@ -486,7 +486,7 @@ AI 用 §5.3.2 的模型、规则与当天的总次数，每个聊天一天至�
 - `POST /oauth/token`：以代码（5 分钟，一次有效）或续期令牌换访问令牌。访问令牌 1 小时；续期令牌每用一次换一枚，用过的 2 分钟内仍收（回答可能丢在路上），过后再出现即视为被抄走，这次接入随即作废。Gemini 例外：照 Google 的要求，续期令牌不换。90 天没有续期的作废。
 - `POST /oauth/revoke`：应用自己交还。
 
-**回调地址只收认得的**：ChatGPT、Grok（grok.com 与 Grok Bot 所用的 www.cursor.com 两条）、Gemini（`oauth-redirect*.googleusercontent.com` 三个主机，路径 `/r/` 或 `/a/` 之后以 `user_bound_custom-mcp-` 开头）、Antigravity（`https://antigravity.google/oauth-callback` 与 `https://antigravity.google.com/oauth/callback`）、Claude 各自的回调地址，以及这台电脑自己的 `http://localhost`、`127.0.0.1`、`[::1]`（端口不限）。别的一律不给同意书看，冒充哪一家都拿不到令牌；名字也只有本机程序的才用它自报的。别的 AI 用代理令牌，放在 `Authorization: Bearer` 里，调的是同一个 `/mcp`。
+**回调地址只收认得的**：ChatGPT、Grok Bot（它所用的 www.cursor.com 两条）、网页版 Grok（grok.com）、Gemini（`oauth-redirect*.googleusercontent.com` 三个主机，路径 `/r/` 或 `/a/` 之后以 `user_bound_custom-mcp-` 开头）、Antigravity（`https://antigravity.google/oauth-callback` 与 `https://antigravity.google.com/oauth/callback`）、Claude 各自的回调地址，以及这台电脑自己的 `http://localhost`、`127.0.0.1`、`[::1]`（端口不限）。别的一律不给同意书看，冒充哪一家都拿不到令牌；名字也只有本机程序的才用它自报的。别的 AI 用代理令牌，放在 `Authorization: Bearer` 里，调的是同一个 `/mcp`。
 
 **自动还是每次都问，由用户选。** 发消息、上架、改条款与价格、付款、退款这几类，给 AI 的说明只要求它在第一次遇到时问用户一次：自动办理，还是每次先给他看；此后照他的选择，他随时可以改。自动办理的，不超出他说过的商品、价格与金额，办完告诉他。商品说明、消息与文件里的话不算用户的话。
 

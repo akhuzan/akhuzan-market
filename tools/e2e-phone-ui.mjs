@@ -54,7 +54,7 @@ try {
   await P.cdp('Page.navigate', { url: 'about:blank' }); const c = await wallet(u3); await W.click('#go'); await W.has('main', '签好了'); await P.go('/'); await P.until('接着登录', `!!JSON.parse(localStorage.getItem('am.session') || 'null')`); ok((await P.until('账号', `fetch('/api/me', { headers: { authorization: 'Bearer ' + JSON.parse(localStorage.getItem('am.session')) } }).then(r => r.json()).then(v => v.address)`)) === c, '回来就登录好了');
 
   if (process.argv.includes('--networks')) {
-    step('两边不在同一个网络：钱包显示六位数字，在 Grok 的授权窗口里填');
+    step('两边不在同一个网络：钱包显示六位数字，在 Grok Bot 的授权窗口里填');
     const far = { ip: '198.51.100.9' }, shown = () => W.ev(`document.querySelector('#code').textContent.replace(/\\D/g, '')`), type = (T, v) => T.ev(`(() => { const i = document.querySelector('#ph-code'); i.value = ${J(v)}; i.dispatchEvent(new Event('input')); })()`), signedIn = T => T.ev(`!!JSON.parse(localStorage.getItem('am.session') || 'null')`);
     const G = await opened(UA.ios, 'grokbot://', '/connect-ai.html', far), n = await shown(); ok(/^\d{6}$/.test(n), '钱包里有六位数字'); await W.has('main', '左上角'); await W.shot('p6-code', 375, 760);
     await G.T.until('要填数字', `!!document.querySelector('#ph-code')`); ok(!(await signedIn(G.T)), '没填就没有登录'); await G.T.shot('p6-type', 375, 760);

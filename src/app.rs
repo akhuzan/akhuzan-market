@@ -39,7 +39,7 @@ const ADMIN_TIMEOUT: Duration = Duration::from_secs(1800);
 /// The one path served with its own CSP: a Web Worker that evaluates user-supplied ranking
 /// code, so it may eval and may not reach the network.
 pub const SANDBOX_PATH: &str = "/rank-sandbox.js";
-/// The ways back of a wallet's signing page: a phone's browsers, and Grok.
+/// The ways back of a wallet's signing page: a phone's browsers, and Grok Bot.
 const BACK_SCHEMES: &str = "grokbot: intent: googlechrome: googlechromes: firefox: x-safari-https: microsoft-edge-https:";
 const SANDBOX_CSP: &str = "default-src 'none'; script-src 'unsafe-eval'; connect-src 'none'";
 const PERMISSIONS_POLICY: &str = "camera=(), microphone=(), geolocation=(), payment=(), usb=()";
