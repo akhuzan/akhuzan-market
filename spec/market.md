@@ -242,6 +242,8 @@ Issued At: <ISO 时间>
 
 绑定地址走同一条路，差事由登录着的账号开：`POST /api/proofs/phone` `{lang?}`。登录框与绑定框列出各家钱包打开网址的链接（MetaMask、OKX Wallet、Trust Wallet、Bitget Wallet、Base、TokenPocket、imToken），另有「其他钱包」复制链接。原页每 2.5 秒领一次，切回来立即再领；等的时候被系统收掉的，重新打开本站时接着领。
 
+**签完回哪里。** 开差事时原页带上 `from`：手机上的哪一种浏览器、`grok`（Grok 弹出的授权窗口）或 `app`（别的应用的授权窗口），认不出的留空。签名页签完自动跳一次，再留一枚键：浏览器的打开 `signin.html?phone=1`，在那里领走登录或绑定，回到原来那一页；Grok 的用它的应用链接回到 Grok，授权窗口还在的自己继续，关掉了的再连接一次。钱包不放行跳转时，页上写明从最近使用的应用里切回去。只有 `wallet.html` 的安全策略放行这几种跳转。
+
 **签名只收自开差事的那个网络。** 否则有人把自己开的差事发给别人签，就用别人的地址登进来。`ask` 与 `sign` 的来访 IP（IPv6 按 /64）与开差事的不同，答 `403 E_ELSEWHERE`；签名页随即改走 `/api/auth/challenge` 与 `/api/auth/login`，就在钱包的浏览器里登录，绑定则请人关掉一边的代理重来。差事只在内存里，10 分钟即忘，来访 IP 随它一起忘。
 
 **给用 Eravon 或钱包登录的账号设用户名和密码。** 账号的根本仍是 Eravon 或钱包的地址，用户名和密码是另一条进来的路，供没有 Eravon 的设备（例如 iPhone）登录。浏览器另造一把只为它用的钥，照上面的办法用密码封好，记在当前账号名下；这把钥签名登录即进那个账号。它不是持有人的地址：不列在「绑定的地址」里，不能收款、评价，也不能另立账号。
@@ -951,7 +953,7 @@ JSON 进出。出错：HTTP 状态码加 `{"error":{"code":"E_…","message":"�
 | `GET /api/reviews/right?chain=<链号>&order=<订单地址>` | 是 | `{can, buyer}`：这个账号此刻能不能评价这一单；`buyer` 是不能时要证明的买家钥地址 |
 | `POST /api/proofs/link` `{address, lang?}` | 是 | 要一条地址证明链接 `{link, address, expiresAt}`（第七节）；`lang` 是回到哪种语言的页 |
 | `POST /api/proofs/wallet` `{address}` | 是 | 要一段给浏览器钱包签的话 `{message, nonce, address, expiresAt}`（第七节）；签名同样交给 `POST /api/proofs` |
-| `POST /api/proofs/phone` `{lang?}` | 是 | 手机上到钱包 app 里签名绑定地址，之后同 `/api/auth/wallet/<id>/…`（§5.1） |
+| `POST /api/proofs/phone` `{lang?, from?}` | 是 | 手机上到钱包 app 里签名绑定地址，之后同 `/api/auth/wallet/<id>/…`（§5.1） |
 | `POST /api/proofs/eravon` `{nonce, secret, address, signature}` | 是 | 把在 Eravon 里选的身份绑定到登录着的账号 `{account, address}`：各项同 `POST /api/auth/eravon`，链接也由 `POST /api/auth/eravon/link` 要来 |
 | `POST /api/proofs` `{nonce, signature}` | 是 | 交回签名 `{account, address}`；链接不认得或已过期 `E_NOT_FOUND`，签名不对、或不是发起链接的账号 `E_FORBIDDEN` |
 | `DELETE /api/proofs/<地址>` | 是 | 移除一个证明过的地址，本账号别处的登录随之结束；交回账号 |

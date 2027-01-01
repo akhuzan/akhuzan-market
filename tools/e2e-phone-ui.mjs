@@ -34,9 +34,16 @@ try {
   await P.ev(`document.querySelector('.wapps a').click()`); await P.has('.sheet', '等待签名'); ok(await went() === links[0], '点了就去那个钱包'); await P.shot('p2-wait', 375, 760);
 
   step('在钱包里取消一次，再签；原页自动登录');
-  const a = await wallet(url, { no: true }); await W.shot('p3-wallet', 375, 760); await W.click('#go'); await W.has('main', '可以再点一次'); await W.click('#go'); await W.has('main', '回到刚才的浏览器');
+  const a = await wallet(url, { no: true }); await W.shot('p3-wallet', 375, 760); await W.click('#go'); await W.has('main', '可以再点一次'); await W.click('#go'); await W.has('main', '切回浏览器'); ok((await W.ev(`document.querySelector('#back').href`)) === 'x-safari-' + SITE.replace(/^http:/, 'https:') + '/signin.html?phone=1', '一枚键回到 Safari');
   ok((await W.ev('asked[1]')).startsWith(new URL(SITE).host + ' wants you to sign in'), '签的是登录文字'); await W.shot('p4-signed', 375, 760);
   await P.until('登录成功', `!!JSON.parse(localStorage.getItem('am.session') || 'null')`); const who = await P.api('GET', '/me'); ok(who.body.address === a, '账号就是钱包地址'); ok(!(await P.ev(`localStorage.getItem('am.phone')`)), '用过的编号不留');
+
+  step('钱包跳回来：浏览器新开一页，领走登录，回到原来那一页');
+  const opened = async (ua, want, pre) => { const T = await tab(); await T.cdp('Emulation.setUserAgentOverride', { userAgent: ua }); await T.go(pre || '/agents.html?to=JP'); if (pre) await T.ev(`AM.backTo = 'grok'`); await T.ev('AM.openLogin()'); await T.click('#lg-wallet'); await T.until('选钱包', `!!document.querySelector('.wapps a')`); await T.ev(`document.addEventListener('click', e => { if (e.target.closest('.wapps a')) e.preventDefault(); }, true); document.querySelector('.wapps a').click()`); await T.has('.sheet', '等待签名'); const u = `${SITE}/w/${await T.ev(`JSON.parse(localStorage.getItem('am.phone')).id`)}`, who = await wallet(u); await W.click('#go'); await W.until('回去的键', `!!document.querySelector('#back')`); const href = await W.ev(`document.querySelector('#back').getAttribute('href')`); ok(href.startsWith(want), href.slice(0, 120)); return { T, who }; };
+  const droid = await opened(UA.droid, 'intent://' + new URL(SITE).host + '/signin.html?phone=1#Intent;scheme=https;package=com.android.chrome;end'); await droid.T.cdp('Page.navigate', { url: SITE + '/signin.html?phone=1' });
+  await droid.T.until('回到原来那一页', `location.pathname === '/agents.html' && location.search === '?to=JP' && !!JSON.parse(localStorage.getItem('am.session') || 'null')`, 20); ok((await droid.T.api('GET', '/me')).body.address === droid.who, '登录的就是签名的地址');
+  const grok = await opened(UA.ios, 'grokbot://app/v1/prompt?text=%E7%BB%A7%E7%BB%AD', '/connect-ai.html'); await W.has('main', '授权页会自动继续'); await W.shot('p4-grok', 375, 760); await grok.T.until('授权页接着登录', `!!JSON.parse(localStorage.getItem('am.session') || 'null')`); ok(!W.errs.length, '安全策略没有拦下跳转 ' + W.errs);
+  await P.go('/signin.html?phone=1', `location.pathname !== '/signin.html' || !!document.querySelector('#signin h1')`);
 
   step('绑定另一个地址');
   await P.go('/'); await P.ev(`window.__bound = ''; AM.openBind(a => { window.__bound = a; })`); await P.click('#bind-wallet'); await P.click('#ph-copy'); await P.has('.sheet', '再次复制链接'); await P.shot('p5-bind', 375, 760);

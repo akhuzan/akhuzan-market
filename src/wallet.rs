@@ -32,11 +32,30 @@ use crate::ratelimit::ClientIp;
 const TTL: i64 = 600;
 const MAX: usize = 10_000;
 
+/// Where an errand was opened, and so where the wallet's page offers to go back to: a browser of
+/// the phone's, Grok (whose sign-in window it was), or another app. `/web/wallet.js` has the links.
+const FROM: [&str; 13] = [
+    "",
+    "app",
+    "grok",
+    "ios-safari",
+    "ios-chrome",
+    "ios-firefox",
+    "ios-edge",
+    "chrome",
+    "samsung",
+    "firefox",
+    "edge",
+    "opera",
+    "brave",
+];
+
 struct Errand {
     secret: String,
     ip: IpAddr,
     expires: i64,
     lang: &'static str,
+    from: &'static str,
     /// The account an address is to be linked to; None: signing in.
     account: Option<String>,
     /// The address that was given a text to sign, and the text.
@@ -90,9 +109,12 @@ pub fn routes() -> Router<Arc<App>> {
 /// page's address inside a link of its own.
 pub fn page() -> axum::routing::MethodRouter<Arc<App>> {
     get(|State(app): State<Arc<App>>, Path(id): Path<String>| async move {
-        let (lang, link) = app.errands.with(&id, |e| Ok((e.lang, e.account.is_some()))).unwrap_or(("zh", false));
+        let (lang, link, from) = app
+            .errands
+            .with(&id, |e| Ok((e.lang, e.account.is_some(), e.from)))
+            .unwrap_or(("zh", false, ""));
         let id: String = id.chars().filter(|c| c.is_ascii_hexdigit()).take(32).collect();
-        let to = format!("/wallet.html?h={id}&l={lang}{}", if link { "&b=1" } else { "" });
+        let to = format!("/wallet.html?h={id}&l={lang}{}&f={from}", if link { "&b=1" } else { "" });
         let mut r: Response = StatusCode::FOUND.into_response();
         if let Ok(v) = HeaderValue::from_str(&to) {
             r.headers_mut().insert(header::LOCATION, v);
@@ -107,11 +129,14 @@ pub fn page() -> axum::routing::MethodRouter<Arc<App>> {
 struct OpenReq {
     #[serde(default)]
     lang: String,
+    /// One of `FROM`; anything else is as if left out.
+    #[serde(default)]
+    from: String,
 }
 
 /// `POST /api/auth/wallet`: an errand for signing in.
 async fn open(State(app): State<Arc<App>>, Extension(ClientIp(ip)): Extension<ClientIp>, JsonBody(req): JsonBody<OpenReq>) -> ApiResult<Json<Value>> {
-    begin(&app, ip, &req.lang, None)
+    begin(&app, ip, &req, None)
 }
 
 /// `POST /api/proofs/phone`: one for linking an address to the account signed in.
@@ -121,17 +146,19 @@ async fn open_link(
     Extension(ClientIp(ip)): Extension<ClientIp>,
     JsonBody(req): JsonBody<OpenReq>,
 ) -> ApiResult<Json<Value>> {
-    begin(&app, ip, &req.lang, Some(auth.address))
+    begin(&app, ip, &req, Some(auth.address))
 }
 
-fn begin(app: &App, ip: IpAddr, lang: &str, account: Option<String>) -> ApiResult<Json<Value>> {
-    let lang = crate::consts::lang_of(lang).ok_or_else(|| ApiError::form(crate::notify::LANG_FORM))?;
+fn begin(app: &App, ip: IpAddr, req: &OpenReq, account: Option<String>) -> ApiResult<Json<Value>> {
+    let from = FROM.into_iter().find(|f| *f == req.from).unwrap_or_default();
+    let lang = crate::consts::lang_of(&req.lang).ok_or_else(|| ApiError::form(crate::notify::LANG_FORM))?;
     let (id, secret, expires) = (hex_encode(&random::<16>()?), hex_encode(&random::<32>()?), db::now() + TTL);
     let errand = Errand {
         secret: secret.clone(),
         ip,
         expires,
         lang,
+        from,
         account,
         asked: None,
         signed: None,

@@ -1648,6 +1648,12 @@
     ['imToken', u => 'imtokenv2://navigate/DappView?url=' + enc(u)],
   ];
   const byPhone = () => isMobile && !window.ethereum && !window.AMHOOK;
+  /* 这一页开在哪里，钱包里的签名页签完就回哪里（wallet.js 的 BACK）。AI 的授权窗口认它自己的应用；认不出的浏览器留空 */
+  const openedIn = () => {
+    const to = window.AM.backTo; if (to) return to === 'grok' ? 'grok' : 'app';
+    if (isIOS) return /CriOS/.test(UA) ? 'ios-chrome' : /FxiOS/.test(UA) ? 'ios-firefox' : /EdgiOS/.test(UA) ? 'ios-edge' : /Version\/[\d.]+ .*Safari\//.test(UA) ? 'ios-safari' : '';
+    return /SamsungBrowser/.test(UA) ? 'samsung' : /EdgA/.test(UA) ? 'edge' : /OPR\//.test(UA) ? 'opera' : /Firefox\//.test(UA) ? 'firefox' : navigator.brave ? 'brave' : /; wv\)|MiuiBrowser|HuaweiBrowser|UCBrowser|MQQBrowser|VivoBrowser|HeyTapBrowser|Quark/.test(UA) ? '' : /Chrome\//.test(UA) ? 'chrome' : '';
+  };
   /* 领一次结果：还没签的交回 null。领到的登录随即记下 */
   let taking = null;
   const phoneTake = () => taking = taking || (async () => {
@@ -1656,17 +1662,19 @@
     try {
       const r = await api('POST', `/auth/wallet/${w.id}/take`, Object.assign({ secret: w.s }, w.bind ? {} : invited()));
       if (r.state) return null;
-      store.del('phone'); if (r.token) took(r); else await me(true);
+      store.del('phone'); store.set('phoneGot', { id: w.id, address: r.address || null }); if (r.token) took(r); else await me(true);
       return r;
     } catch (e) { if (e.code !== 'E_NET' && e.code !== 'E_RATE') store.del('phone'); throw e; }
   })().finally(() => { taking = null; });
   /* 选钱包、等签名两步，画在登录或绑定的面板里。alive：面板还开着没有 */
   async function phoneWallet({ put, back, fail, done, alive, bind }) {
-    const P = S.lg.ph, r = await api('POST', bind ? '/proofs/phone' : '/auth/wallet', { lang: LANG }); let on = true;
-    store.set('phone', { id: r.id, s: r.secret, x: Date.parse(r.expiresAt), bind: !!bind });
+    const P = S.lg.ph, r = await api('POST', bind ? '/proofs/phone' : '/auth/wallet', { lang: LANG, from: openedIn() }); let on = true;
+    store.set('phone', { id: r.id, s: r.secret, x: Date.parse(r.expiresAt), bind: !!bind }); store.set('phoneBack', location.pathname + location.search + location.hash);
     const out = () => { on = false; document.removeEventListener('visibilitychange', look); store.del('phone'); back(); };
     const look = async () => {
       if (!on || document.hidden) return;
+      /* 钱包跳回来时浏览器新开了一页，登录或绑定已经在那一页办完 */
+      const got = store.get('phoneGot', null); if (got && got.id === r.id && session.token) { on = false; document.removeEventListener('visibilitychange', look); const acct = await me(true); return acct ? done(bind ? { address: got.address } : { account: acct }) : out(); }
       let v; try { v = await phoneTake(); } catch (e) { if (e.code === 'E_NET' || e.code === 'E_RATE') return; if (!on) return; out(); return fail(e.code === 'E_NOT_FOUND' ? { userMsg: P.old } : e); }
       if (v && on) { on = false; document.removeEventListener('visibilitychange', look); done(v); }
     };
@@ -1682,7 +1690,7 @@
     document.addEventListener('visibilitychange', look); setTimeout(tick, 2500);
   }
   /* 等的时候这一页被系统收掉、回来重新载入的：接着领 */
-  if (store.get('phone', null)) { const again = async () => { if (document.hidden || $('#ph-wait') || !store.get('phone', null)) return; try { if (await phoneTake()) location.reload(); } catch (e) { } }; setTimeout(again, 0); document.addEventListener('visibilitychange', again); }
+  if (store.get('phone', null)) { const again = async () => { if (document.hidden || $('#ph-wait') || PAGE === 'signin' || !store.get('phone', null)) return; try { if (await phoneTake()) location.reload(); } catch (e) { } }; setTimeout(again, 0); document.addEventListener('visibilitychange', again); }
 
   async function openLogin(then) {
     if (!CAT) try { CONF = Object.assign({}, CONF, await api('GET', '/config')); } catch (e) { }
@@ -2251,7 +2259,7 @@
   new MutationObserver(l => { for (const m of l) { m.addedNodes.forEach(dressAll); m.removedNodes.forEach(n => { if (n._btn && !n.isConnected && n._btn.isConnected) n._btn.remove(); }); } }).observe(document.documentElement, { childList: true, subtree: true });
   document.addEventListener('click', e => { const l = e.target.closest && e.target.closest('label'), c = l && l.control; if (c && c._btn && !c._btn.contains(e.target)) { e.preventDefault(); c._btn.focus(); } });
 
-  window.AM = { codeText, lineageRow, $, $$, qs, B, PAGE, ROOT, LANG, EN, DL, GUILD_SITE, LOC, SORT, words, S, ICON, catIcon, el, icon, short, num, toast, store, isAddr, fmtTime, fmtDate, tzOf, sysTz, tzOffset, tzList, dur, isAndroid, isIOS, isMobile, copyText, avatarOf, crow, emptyState, segOf, sheetOf,
+  window.AM = { phoneTake, codeText, lineageRow, $, $$, qs, B, PAGE, ROOT, LANG, EN, DL, GUILD_SITE, LOC, SORT, words, S, ICON, catIcon, el, icon, short, num, toast, store, isAddr, fmtTime, fmtDate, tzOf, sysTz, tzOffset, tzList, dur, isAndroid, isIOS, isMobile, copyText, avatarOf, crow, emptyState, segOf, sheetOf,
     loadCatalog, get CAT() { return CAT; }, get PROF() { return PROF; }, get STATE() { return STATE; }, get CONF() { return CONF; }, get PHOTOS() { return PHOTOS; },
     locked, previewUrl: () => CONF.previewUrl || '', transcriptSigner: () => CONF.transcriptSigner || '', L, itemOf, sellerOf, shopOf, catOf, catName, subOf, subName, chainOf, netName, netShort, prefChain, scan, netSeg, img, imgSha, staged, fundAvail, depositNeed, depositOk, depositAny, BRAND,
     evAsk, GET, platOf, platName, platformOfUrl, findLink, hostOf, asrBadge, loadAgents, rankedAgents, ccName, countries, placeName, places, shipText, scopeOf, capText, needsAddr, avatarRow, avatarBlob, chainCards, liveSub, liveOf, feeText, scopeTag, agentCard, agentSaved, toggleAgent, agentHref, agentName, agentProfile, agentRecord, pasteBox, pastedReq, get AGENTS() { return AGENTS; },

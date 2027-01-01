@@ -89,6 +89,7 @@
     };
     const go = el('button', { type: 'button', class: 'btn primary', id: 'ai-yes', onclick: () => leave('POST', { acts: mode === 'acts' }) }, T.yes), no = el('button', { type: 'button', class: 'btn', id: 'ai-no', onclick: () => leave('DELETE') }, T.no);
     const paint = () => { go.disabled = !acct || !mode; };
+    A.backTo = q.maker; /* 从哪个 AI 的授权窗口来：去钱包 app 签完要回那里 */
     const sign = () => A.openLogin(a => { acct = a; draw(); });
     function shopRow() {
       const l = acct.sellers || [];

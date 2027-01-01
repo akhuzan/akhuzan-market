@@ -2103,6 +2103,12 @@
     const signed = (acct, to) => { show(true, V.done, V.doneSub, el('a', { class: 'btn primary', href: to || 'index.html' }, S.goOn)); who.replaceChildren(crow(S.prove.acct, acct.address, { copy: acct.address })); who.hidden = false; };
     const again = () => el('button', { type: 'button', class: 'btn primary', onclick: () => A.openLogin(a => signed(a)) }, S.login);
     box.replaceChildren(el('div', { class: 'paid' }, mark, head, who, note, acts));
+    /* 从钱包 app 里跳回来的：凭这个浏览器里的秘密领走登录或绑定，再回到原来那一页 */
+    if (qs.get('phone')) {
+      const to = store.get('phoneBack', ''), safe = /^\/(?!\/)/.test(to) ? to : 'index.html'; show(false, V.busy);
+      try { const r = store.get('phone', null) ? await A.phoneTake() : null; if (r || !store.get('phone', null) && A.session.token) { store.del('phoneBack'); return location.replace(safe); } } catch (e) { }
+      return show(false, V.stale, '', again());
+    }
     const send = async () => {
       show(false, V.busy);
       try {
