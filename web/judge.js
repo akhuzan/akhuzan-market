@@ -88,7 +88,7 @@
         words(x, x.description || '', R.desc), el('details', { class: 'rvfull' }, el('summary', {}, R.full), el('pre', { class: 'code rawtext', dir: 'auto' }, [x.goods, x.delivery].filter(Boolean).join('\n\n')))]; },
       want: x => { const W = A.wants.T; return [dl([[R.budget, x.budget ? `${num(x.budget)} USDC` : R.ask], [W.f.place, x.digital ? W.digitalV : A.wants.spot(x.country)], [W.k.qty, W.qty(x.qty)], [W.k.within, x.within ? W.withinV(x.within) : ''], [W.k.cond, x.digital ? '' : W.cond[x.condition]], [W.k.match, x.similar ? W.similar : W.exact], [W.k.proofs, (x.proofs || []).map(p => S.src.proof[p]).join(S.sep)],
         [W.k.links, x.links.length ? el('div', { class: 'wlinks' }, x.links.map(u => outer(u, `${A.platName((A.platformOfUrl(u) || { id: 'other' }).id)}${S.sep}${A.hostOf(u)}`))) : '']]), words(x, x.description || '', W.k.note)]; },
-      agent: x => [A.agentView(x.agent), x.description ? words(x, x.description, S.ag.rule) : null],
+      agent: x => [A.ap.view(x.agent), x.description ? words(x, x.description, S.ag.rule) : null],
     };
     function one(x) {
       const have = x.images.filter(i => i.present).map(i => ({ sha256: i.sha256, w: 900, h: 1200 })), b = x.by, name = b.nickname || (b.address ? short(b.address) : b.seller ? short(b.seller) : ''), pend = st === 'pending';

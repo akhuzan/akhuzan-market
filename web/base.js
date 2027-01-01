@@ -930,7 +930,7 @@
   const snug = t => t.replace(/ · /g, '\u00a0· ').replace(/） 等/, '）等').replace(/ ?等 (\d+) 地/, m => (m[0] === ' ' ? ' ' : '') + m.trim().replace(/ /g, '\u00a0')).replace(/ (\d+) 地/g, '\u00a0$1\u00a0地').replace(/最低加价 (\S+) 元/, '最低加价\u00a0$1\u00a0元');
   function agentCard(ag, o = {}) {
     const G = S.ag, U = window.AM.bu, T = U.T, names = ag.platforms.map(platName), est = o.est;
-    return el(o.tag || 'button', Object.assign({ class: 'ag' + (o.on ? ' on' : '') }, o.tag ? {} : { type: 'button' }, o.attrs || {}, { onclick: o.onclick || (() => openAgent(ag)) }),
+    return el(o.tag || 'button', Object.assign({ class: 'ag' + (o.on ? ' on' : '') }, o.tag ? {} : { type: 'button' }, o.attrs || {}, { onclick: o.onclick || (() => window.AM.ap.open(ag)) }),
       el('div', { class: 'agh' }, avatarOf(agentProfile(ag), 'lg'), el('div', {}, el('b', {}, agentName(ag)), el('small', {}, names.slice(0, 3).join(S.sep) + (names.length > 3 ? G.more(names.length - 3) : '')))),
       el('div', { class: 'agr' }, el('span', {}, G.rule), el('b', {}, snug(U.feeText(ag.fee)) || (L(ag, 'rule') ? null : '—'), L(ag, 'rule') ? el('i', { class: 'note', dir: 'auto' }, L(ag, 'rule')) : null)),
       ag.cap ? el('div', { class: 'agr agcap' }, el('span', {}, G.capK), el('b', {}, capText(ag))) : null,
@@ -941,30 +941,8 @@
       est && est.over ? el('span', { class: 'tag warm' }, T.over) : null,
       el('div', { class: 'agf' }, ag.paused ? el('span', { class: 'agoff' }, T.paused) : el('span', {}, agentRecord(ag).concat(ag.reply ? T.replyShort[ag.reply] : []).join(S.sep)), scopeTag(ag)), verdictTag(agentShort(ag)));
   }
-  /* 一位代购的全部声明 */
   /* 代购页的地址：发出去就是这位代购的声明，点进来可以直接发链接给他 */
   const agentHref = ag => 'agent.html?a=' + ag.account;
-  function openAgent(ag, foot) {
-    if (foot === undefined && ZONE === 'buyer' && !ag.paused) foot = el('button', { type: 'button', class: 'btn primary', onclick: () => { const r = pastedReq() || {}; draft.set('req', Object.assign(r, { to: ag.account })); location.href = 'request.html'; } }, S.ag.toAgent);
-    sheetOf(agentName(ag), [agentView(ag), ZONE === 'buyer' ? el('div', { class: 'agshare' }, el('a', { class: 'linkbtn', href: agentHref(ag) }, S.ag.page), window.AM.sh.key('linkbtn', 'link', 'agent', ag.account)) : null], foot || null);
-  }
-  function agentView(ag) {
-    const G = S.ag, U = window.AM.bu, shops = (ag.sellers || []).filter(k => CAT._sellers && CAT._sellers.has(k));
-    return el('div', { class: 'agsheet' },
-      el('div', { class: 'agh' }, avatarOf(agentProfile(ag), 'xl'), el('div', {}, el('b', {}, agentName(ag)), L(ag, 'bio') ? el('small', {}, L(ag, 'bio')) : null), scopeTag(ag)),
-      el('div', { class: 'cbox' }, crow(G.platsK, ag.platforms.map(platName).join(S.sep), { mono: false }), crow(G.rule, U.markup(ag), { mono: false, wrap: true }), crow(G.capK, capText(ag), { mono: false }),
-        crow(G.proofs, ag.proofs.length ? ag.proofs.map(k => S.src.proof[k]).join(S.sep) : '—', { mono: false }),
-        crow(G.destK, [ag.home === false ? null : G.home, ag.ship ? window.AM.pl.coverText(ag.ship.to) : null].filter(Boolean).join(S.sep), { mono: false, wrap: true }),
-        ag.ship ? crow(G.channelsK, ag.ship.channels.map(k => G.ch[k]).join(S.sep), { mono: false }) : null,
-        ag.ship && ag.ship.forwarder ? crow(G.forwarderK, L(ag.ship, 'forwarder'), { mono: false }) : null,
-        ag.ship ? crow(G.mergeK, ag.ship.merge ? G.yes : G.no, { mono: false }) : null,
-        ag.ship && ag.ship.storage ? crow(G.storageK, G.storageN(ag.ship.storage), { mono: false }) : null,
-        crow(G.recK, agentRecord(ag).join(S.sep), { mono: false }), ag.reply ? crow(U.T.replyK, U.T.reply[ag.reply], { mono: false }) : null,
-        (why => why == null ? null : crow(S.ru.stdK, why.length ? why.join(S.sep) : S.ru.pass, { mono: false, wrap: true }))(agentShort(ag))),
-      ag.paused ? el('p', { class: 'hint warn' }, U.T.pausedHint) : null,
-      ag.ship ? el('section', { class: 'svc covermap' }, el('h3', {}, window.AM.map.T.label), window.AM.map.worldMap({ value: () => window.AM.map.coverOf(ag), focus: () => { const c = window.AM.pl.place.get(); return c && c !== 'CN' && ag.ship.to.includes(c) ? c : ''; } }).el) : null, U.serviceView(ag),
-      shops.length ? el('a', { class: 'linkbtn', href: 'shop.html?s=' + shops[0] }, G.viewShop) : null);
-  }
   /* 粘贴链接的框：认出链接与平台后交给 go。链接只记在这个标签页里，不进网址 */
   /* 下载 Eravon 的地方，旁边一个小问号：点开说明它是什么。说明浮在最上面，点别处、按 Esc 或滚动就收起 */
   /* 本站支持的最低版本是 Eravon 0.1.7 正式版：直接给最新正式版的发布页 */
@@ -2263,7 +2241,7 @@
   window.AM = { codeText, lineageRow, $, $$, qs, B, PAGE, ROOT, LANG, EN, DL, GUILD_SITE, LOC, SORT, words, S, ICON, catIcon, el, icon, short, num, toast, store, isAddr, fmtTime, fmtDate, tzOf, sysTz, tzOffset, tzList, dur, isAndroid, isIOS, isMobile, copyText, avatarOf, crow, emptyState, segOf, sheetOf,
     loadCatalog, get CAT() { return CAT; }, get PROF() { return PROF; }, get STATE() { return STATE; }, get CONF() { return CONF; }, get PHOTOS() { return PHOTOS; },
     locked, previewUrl: () => CONF.previewUrl || '', transcriptSigner: () => CONF.transcriptSigner || '', L, itemOf, sellerOf, shopOf, catOf, catName, subOf, subName, chainOf, netName, netShort, prefChain, scan, netSeg, img, imgSha, staged, fundAvail, depositNeed, depositOk, depositAny, BRAND,
-    evAsk, GET, platOf, platName, platformOfUrl, findLink, hostOf, asrBadge, loadAgents, rankedAgents, ccName, countries, placeName, places, shipText, scopeOf, capText, needsAddr, avatarRow, avatarBlob, chainCards, liveSub, liveOf, feeText, scopeTag, agentCard, agentView, agentHref, agentName, agentProfile, agentRecord, openAgent, pasteBox, pastedReq, get AGENTS() { return AGENTS; },
+    evAsk, GET, platOf, platName, platformOfUrl, findLink, hostOf, asrBadge, loadAgents, rankedAgents, ccName, countries, placeName, places, shipText, scopeOf, capText, needsAddr, avatarRow, avatarBlob, chainCards, liveSub, liveOf, feeText, scopeTag, agentCard, agentHref, agentName, agentProfile, agentRecord, pasteBox, pastedReq, get AGENTS() { return AGENTS; },
     ZONE, session, api, watch, ApiError, say, me, myProfile, shopProfile, buyerProfile, openLogin, openPassword, openBind, ownAddrs, needLogin, logout, eravonFinish, vaultKey, vaultSave, wordsView, register, backupWords, openSteps, openCard, userOk, loginErr, openReport, toAI, sendAI, savePacks, aiKey, paintAccount, paintUnread,
     logEvent, ranked, order, similarTo, sandboxReady, runCustom, card, toggleFav, toggleFollow, syncRecords, dropRecords, rankLocal, setRankLocal, clearHistory, setTz, setRegion, setPrivate, get REC() { return REC; },
     waitFor, handTo, closeTab, depositFor, litigationFee, freshState, leftOfSet, durUp, priceSpan, tiny, rehearse, draft, kept, RULES_FORMAT, ASSURANCES, cleanRules, rulesOf, rulesOn, rulesPaused, setRules, screen, sellerShort, agentShort, rulesNote, verdictTag, toggleBlock, rulesToLink, rulesFromLink, rulesSummary, itemHidden, feedInto, skeleton, payHref, payToken, appKey, stockLeft, optionLeft, soldOut, get STOCK() { return STOCK; }, set STOCK(v) { STOCK = v; } };

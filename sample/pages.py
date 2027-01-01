@@ -258,7 +258,7 @@ def build(lang):
 <nav class="tabbar" aria-label="{t["brand"]}"></nav>'''
 
     # 版心：没有侧栏的页整栏居中（col 读与填的，col list 一条条列的），表单带小侧栏的整组居中（col pair），其余占满
-    COL = {'agent': ' col', 'connectai': ' col', 'photos': ' col', 'start': ' col', 'legal': ' col', 'support': ' col', 'rulings': ' col list', 'fees': ' col list', 'sitems': ' col list', 'mywants': ' col list', 'wantnew': ' col', 'sorders': ' col list',
+    COL = {'agent': ' col pair', 'connectai': ' col', 'photos': ' col', 'start': ' col', 'legal': ' col', 'support': ' col', 'rulings': ' col list', 'fees': ' col list', 'sitems': ' col list', 'mywants': ' col list', 'wantnew': ' col', 'sorders': ' col list',
            'sagent': ' col pair', 'sell': ' col pair', 'promote': ' col pair'}
 
     def ALT(fn):
@@ -281,7 +281,7 @@ def build(lang):
 {body}
 </main>
 {'' if pid == 'join' else foot_of(zone)}
-<script src="{root}prompts.js"></script><script src="{root}keys.js"></script><script src="{root}verify.js"></script><script src="{root}vendor/qrcode.js"></script><script src="{root}qr.js"></script>{'' if full else f'<script src="{root}lang/{lang}.js"></script>' + (f'<script src="{root}lang/{lang}-more.js"></script>' if zone == 'seller' or pid in MORE_WORDS else '')}<script src="{root}base.js"></script><script src="{root}places.js"></script><script src="{root}translate.js"></script><script src="{root}share.js"></script><script src="{root}worldmap.js"></script><script src="{root}private.js"></script><script src="{root}pages.js"></script><script src="{root}buying.js"></script><script src="{root}goods.js"></script><script src="{root}wants.js"></script>{f'<script src="{root}emoji.js"></script><script src="{root}cards.js"></script>' if pid == "wantnew" else ""}{f'<script src="{root}judge.js"></script>' if pid == "judge" else ""}<script src="{root}connect.js"></script><script src="{root}returns.js"></script><script src="{root}pages2.js"></script><script src="{root}help.js"></script>
+<script src="{root}prompts.js"></script><script src="{root}keys.js"></script><script src="{root}verify.js"></script><script src="{root}vendor/qrcode.js"></script><script src="{root}qr.js"></script>{'' if full else f'<script src="{root}lang/{lang}.js"></script>' + (f'<script src="{root}lang/{lang}-more.js"></script>' if zone == 'seller' or pid in MORE_WORDS else '')}<script src="{root}base.js"></script><script src="{root}places.js"></script><script src="{root}translate.js"></script><script src="{root}share.js"></script><script src="{root}worldmap.js"></script><script src="{root}private.js"></script><script src="{root}pages.js"></script><script src="{root}buying.js"></script><script src="{root}goods.js"></script><script src="{root}wants.js"></script>{f'<script src="{root}emoji.js"></script><script src="{root}cards.js"></script>' if pid == "wantnew" else ""}{f'<script src="{root}judge.js"></script>' if pid == "judge" else ""}<script src="{root}connect.js"></script><script src="{root}returns.js"></script><script src="{root}agent.js"></script><script src="{root}pages2.js"></script><script src="{root}help.js"></script>
 </body></html>
 '''
         open(os.path.join(out_dir, fn), 'w', encoding='utf-8').write(html)

@@ -381,8 +381,6 @@ button.ag:hover,a.ag:hover{box-shadow:var(--shadow);transform:translateY(-2px);b
 .agf .sctag{flex:none}.agf .agoff{color:var(--warm)}.agf>span:first-child{line-height:22px}
 [dir=rtl] .ag .note{text-align:right}
 .ag>.agf~*{margin-top:10px}
-.agsheet{display:flex;flex-direction:column;gap:14px;padding-bottom:6px}
-.agshare{display:flex;gap:18px;align-items:center}
 /* 动作键与它的提示词键并成一对：提示词键贴在右边，一眼看得出是这个动作的 */
 .pkjoin{display:inline-flex;flex:none}
 .pkjoin>.btn{border-top-right-radius:0;border-bottom-right-radius:0}
@@ -427,10 +425,6 @@ button.ag:hover,a.ag:hover{box-shadow:var(--shadow);transform:translateY(-2px);b
 /* 引去开启通知的一行 */
 .ntbar{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:0 0 12px;padding:10px 16px;border-radius:var(--r);background:var(--bg2);font-size:13.5px;color:var(--ink2)}
 .ntbar .linkbtn{flex:none}
-.agentpage{display:flex;flex-direction:column;gap:14px}
-.agentpage .lede{margin:0}
-.agentpage .agsheet{margin-top:14px}
-.agentpage .sec{margin-top:10px}
 /* 代购范围：国内、跨境，或两样都做 */
 .sctag{flex:none;display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:var(--r-pill);background:var(--accent-soft);color:var(--accent-ink);font-size:12px;font-weight:600;white-space:nowrap}
 .sctag.sc-home{background:var(--bg3);color:var(--ink2)}
@@ -2786,3 +2780,118 @@ a.wrow:hover{border-color:var(--line2);box-shadow:var(--shadow-s)}
 @media (max-width:480px){.shways{grid-template-columns:repeat(4,minmax(0,1fr))}}
 [dir=rtl] [data-share] svg{transform:scaleX(-1)}
 .crumb .agsh{display:inline-flex;align-items:center;gap:6px;margin-inline-start:auto}
+/* 代购声明：弹窗与代购页（agent.js） */
+:root{--t0:#ebf5f0;--t1:#deefe6;--t2:#d3e9dd;--t3:#c8e3d5;--t4:#f6f0e2;--t5:#ebe0c6}
+@media (prefers-color-scheme:dark){:root{--t0:#1a2621;--t1:#1f2f28;--t2:#24382f;--t3:#2a4338;--t4:#22251d;--t5:#302f22}}
+.ap{display:flex;flex-direction:column;gap:20px}
+.apban{height:104px;overflow:hidden;border-radius:18px;background:var(--t0)}
+.apban svg{display:block;width:100%;height:100%}
+.apid{--up:46px;--gap:16px;display:flex;align-items:flex-start;gap:16px;margin-top:calc(var(--up) * -1);padding-inline:18px}
+.apid .av.xl{width:84px;height:84px;font-size:33px;border:4px solid var(--bg);background-clip:padding-box;box-sizing:content-box;flex:none}
+.apnm{flex:1;min-width:0;padding-top:calc(var(--up) + var(--gap))}
+.apnm :is(h1,h2){margin:0;font-size:21px;font-weight:650;line-height:1.3;overflow-wrap:anywhere}
+.aptags{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-top:5px}
+.aptags small{display:inline-flex;align-items:center;gap:3px;font-size:13px;color:var(--ink2)}
+.aptags small .ic{color:var(--ink3)}
+.sctag.off{background:var(--warm-soft);color:var(--warm)}
+.apid>.btn,.apacts{margin-top:calc(var(--up) + var(--gap));flex:none}
+.apacts{display:flex;gap:8px}
+.ap .btn.sm.icon-only{width:34px}
+.apbio{margin:12px 18px 0;max-width:46em;font-size:14px;line-height:1.65;color:var(--ink2);text-wrap:pretty}
+.apst{display:flex;margin:0;border:1px solid var(--line);border-radius:var(--r-card)}
+.apst div{flex:1 1 auto;min-width:0;padding:12px 8px;text-align:center}
+@media (min-width:641px){.apst div{flex-basis:0}}
+.apst div+div{border-inline-start:1px solid var(--line)}
+.apst b{display:block;font-size:17px;font-weight:650;line-height:1.35;font-variant-numeric:tabular-nums;white-space:nowrap}
+.apst b small{font-size:11.5px;font-weight:500;color:var(--ink2)}
+.apst .no b{font-weight:500;color:var(--ink3)}
+.apst span{font-size:12.5px;color:var(--ink2)}
+.apstd{display:flex;align-items:flex-start;gap:8px;margin:0;font-size:13.5px;line-height:1.5;color:var(--accent-ink)}
+.apstd.bad{color:var(--warm)}
+.apstd .ic{margin-top:3px}
+.apfee{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:14px 24px;padding:18px 20px;border-radius:var(--r-card);background:var(--accent-soft)}
+.apbig>span{display:block;font-size:13px;color:var(--ink2)}
+.apbig>b{display:flex;align-items:baseline;gap:7px;margin:2px 0 6px;font-size:33px;font-weight:650;line-height:1.15;color:var(--accent-ink);font-variant-numeric:tabular-nums}
+.apbig>b small{font-size:14px;font-weight:500}
+.apbig>small{display:block;font-size:12.5px;line-height:1.6;color:var(--ink2)}
+.apex{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);margin:0;justify-self:end;width:min(100%,360px)}
+.apex div{padding:4px 8px;text-align:center}
+.apex div+div{border-inline-start:1px solid color-mix(in srgb,var(--accent-ink) 14%,transparent)}
+.apex dt{font-size:12px;color:var(--ink2)}
+.apex dd{margin:3px 0 0;font-size:16px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.aprule{grid-column:1/-1;margin:0;padding-top:12px;border-top:1px solid color-mix(in srgb,var(--accent-ink) 12%,transparent);font-size:13.5px;line-height:1.65;color:var(--ink2);overflow-wrap:anywhere}
+.apb h3{margin:0 0 9px;font-size:13px;font-weight:500;color:var(--ink2)}
+.apch{display:flex;flex-wrap:wrap;gap:7px}
+.apch>span{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:3px 12px;border:1px solid var(--line2);border-radius:var(--r-pill);font-size:13.5px}
+.apch b{font-weight:600;color:var(--accent-ink)}
+.apch .flag{font-size:15px;line-height:1}
+.apsv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px 20px;margin:0}
+.apsv dt{font-size:12.5px;color:var(--ink2)}
+.apsv dd{margin:3px 0 0;font-size:14.5px;font-weight:500;overflow-wrap:anywhere}
+.apb .apsv{margin-top:14px}
+.apto{display:flex;flex-wrap:wrap;align-items:center;gap:6px 20px;padding:12px 16px;border:1px solid var(--accent-line);border-radius:var(--r-card);font-size:13.5px;color:var(--ink2)}
+.apto>b{display:flex;align-items:center;gap:7px;color:var(--ink);font-weight:600}
+.apto span b{margin-inline-start:6px;color:var(--ink);font-weight:600}
+/* 弹窗：拼块顶到边，叉浮在上面 */
+.apmask .sheet{position:relative}
+.apmask .sheet header{position:absolute;z-index:2;inset-inline-end:0;top:0;padding:14px}
+.apmask .sheet header b{display:none}
+.apmask .sheet header .x{background:var(--glass-pop);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur)}
+.apmask .sheet .sbody{padding-top:0;border-radius:22px 22px 0 0}
+.apmask .apban{margin-inline:-18px;border-radius:0}
+.apmask .ap{gap:17px}
+.apmask .apid,.apmask .apbio{margin-inline:0;padding-inline:0}
+.apmask .sheet footer .btn.icon-only{flex:none}
+/* 代购页：左边是声明，右边是发请求 */
+.appage{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:28px 32px;align-items:start}
+.aptop{grid-column:1/-1}
+.appage .apban{height:150px;border-radius:22px}
+.appage .apid{--up:58px;--gap:20px;padding-inline:26px;gap:20px}
+.appage .apid .av.xl{width:104px;height:104px;font-size:41px;border-width:5px}
+.appage .apnm h1{font-size:26px}
+.appage .apbio{margin-inline:26px;font-size:15px}
+.appage .apst{margin-top:22px}
+.appage .apst div{padding-block:15px}
+.appage .apst b{font-size:20px}
+.apmain{display:flex;flex-direction:column;gap:30px;min-width:0}
+.aptwo{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:24px 32px}
+.apask{grid-column:2;position:sticky;top:calc(var(--hh) + 18px);display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:20px;border:1px solid var(--line2);border-radius:20px;background:var(--bg);box-shadow:var(--shadow-s)}
+.apask h2{margin:0;font-size:17px;font-weight:650}
+.apask .hint{margin:0;padding-top:12px;border-top:1px solid var(--line);font-size:13px;line-height:1.65;text-wrap:balance}
+.apask .paste{width:100%}
+.apask .paste .pin{display:flex;flex-direction:column;gap:10px}
+.apask .paste .btn{width:100%}
+.appage>.apmain{grid-column:1;grid-row:2}
+.appage>.apask{grid-row:2}
+.apsec{display:flex;flex-direction:column;gap:16px;padding-top:26px;border-top:1px solid var(--line)}
+.apsec h2{margin:0;font-size:19px;font-weight:650}
+.apsec .svc{margin:0}
+.apsec .rv{padding-inline:0}
+.apsec h2+.rv{border-top:0;padding-top:0}
+@media (max-width:900px){
+  .appage{grid-template-columns:minmax(0,1fr);gap:22px}
+  .appage>.apmain,.appage>.apask{grid-column:1;grid-row:auto}
+  .apask{position:static}
+}
+@media (max-width:640px){
+  .appage .apban{height:112px;border-radius:18px}
+  .appage .apid{display:grid;grid-template-columns:auto minmax(0,1fr);--up:42px;--gap:14px;padding-inline:12px;gap:12px 14px}
+  .appage .apid .av.xl{width:80px;height:80px;font-size:31px;border-width:4px}
+  .appage .apnm h1{font-size:21px}
+  .appage .apacts{grid-column:1/-1;margin:0}
+  .appage .apbio{margin:12px 12px 0;font-size:14px}
+  .appage .apst{margin-top:16px}
+  .appage .apst div{padding-block:11px}
+  .appage .apst b,.apst b{font-size:15.5px}
+  .aptwo{grid-template-columns:minmax(0,1fr)}
+  .apfee{grid-template-columns:minmax(0,1fr);padding:16px}
+  .apex{justify-self:stretch;width:100%;padding-top:12px;border-top:1px solid color-mix(in srgb,var(--accent-ink) 12%,transparent)}
+  .apmask .apban{height:88px}
+  .apmask .apid{--up:38px;--gap:14px}
+  .apmask .apid .av.xl{width:72px;height:72px;font-size:28px}
+}
+/* 判官后台里看声明：不要页眉的拼块 */
+.ap.flat .apban{display:none}
+.ap.flat .apid{--up:0px;--gap:10px;padding-inline:0}
+.ap.flat .apid .av.xl{width:64px;height:64px;font-size:25px;border:0}
+.ap.flat .apbio{margin-inline:0}

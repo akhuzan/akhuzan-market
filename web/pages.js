@@ -56,34 +56,8 @@
     addEventListener('hashchange', () => { const k = location.hash.slice(1); if (ids().includes(k) && k !== plat) { plat = k; draw(); } });
     draw();
   }
-  /* ---------- 代购页：一位代购的声明，可以直接把链接发给他。这一页的地址就是发给别人的那条 ---------- */
-  async function pageAgent() {
-    const box = $('#agentpage'), G = S.ag;
-    try { await A.loadCatalog(); } catch (e) { return fail(box); }
-    await A.loadAgents();
-    const a = (qs.get('a') || '').toLowerCase(), ag = (A.AGENTS || []).find(x => x.account === a);
-    if (!ag) { box.replaceChildren(emptyState(G.noAgent, G.noAgentSub, el('a', { class: 'btn primary', href: 'agents.html' }, G.all))); return; }
-    document.title = `${A.agentName(ag)} · ${A.BRAND}`;
-    const err = el('div', { class: 'err', id: 'ag-err' });
-    const go = (link, p) => {
-      if (!ag.platforms.includes(p)) { err.textContent = G.notTaken(A.platName(p)); err.classList.add('on'); return; }
-      A.draft.set('req', { links: [{ link, platform: p }], to: ag.account });
-      location.href = 'request.html';
-    };
-    const rv = ag.reviews || [];
-    const blockBtn = el('button', { type: 'button', class: 'linkbtn', id: 'blockagent' }), blockNote = el('p', { class: 'rnote solo', hidden: true }, S.ru.blockedAgent);
-    const setB = () => { const on = A.rulesOf().agents.hide.includes(ag.account); blockBtn.textContent = on ? S.ru.unblock : S.ru.block; blockNote.hidden = !on; };
-    blockBtn.onclick = () => { A.toggleBlock('agent', ag.account); setB(); };
-    setB();
-    box.replaceChildren(
-      el('div', { class: 'crumb' }, el('a', { href: 'agents.html' }, G.listT), el('span', { class: 'sep' }, '/'), el('span', {}, A.agentName(ag)), A.sh.key('btn sm agsh', true, 'agent', ag.account)),
-      el('div', { class: 'agentpage' },
-        ag.paused ? null : A.pasteBox(go, false, G.askAgent), err,
-        A.agentView(ag), el('section', { class: 'sec', id: 'returns' }, el('h2', {}, A.rt.T.rules), el('div', { class: 'box retbox' }, A.rt.rulesView(ag.returns, true))),
-        el('div', { class: 'agshare' }, blockBtn),
-        blockNote,
-        rv.length ? el('section', { class: 'sec', id: 'reviews' }, el('h2', {}, G.agentRv), el('div', { class: 'box' }, rv.slice().reverse().map(r => reviewRow(r)))) : null));
-  }
+  /* ---------- 代购页（agent.js） ---------- */
+  async function pageAgent() { try { await A.ap.page(reviewRow); } catch (e) { fail($('#agentpage')); } }
 
   /* ---------- 首页 ---------- */
   async function pageFeed() {

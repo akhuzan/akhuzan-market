@@ -40,7 +40,7 @@ try {
   await B.go('/judge.html', `!!document.querySelector('#judge .empty')`); await B.has('#judge', '未找到该页面'); ok((await B.api('GET', '/judge/reviews')).status === 404 && (await B.api('POST', '/judge/reviews', { kind: 'want', key: 'x', result: 'pass' })).status === 404, '别人读不到也判不了');
   await Q.go('/me.html', `!!document.querySelector('#me-judge')`); ok(await Q.ev(`document.querySelector('#me-judge').getAttribute('href') === 'judge.html'`), '判官的「我的」里有入口'); await A.go('/me.html', `!!document.querySelector('#me-wants')`); ok(!(await A.ev(`document.querySelector('#me-judge')`)), '别人的没有');
   await Q.go('/judge.html', `document.querySelectorAll('.rvrow').length === 3`); await Q.has('#rv-bell', '有新的待审核内容、举报或推广分成时提醒你'); await Q.has('.rvtop', '审核 3'); const l = await keys(); ok(l[0].includes('木棉代购') && l[1].includes('入门古琴') && l[2].includes('羊毛围巾'), '等得最久的排在最前');
-  await Q.has('.rvpane', '京东 · 天猫 · 淘宝'); await Q.has('.rvpane', '大件与高价值商品另议'); await Q.has('.rvwho', '没有审核记录'); await both(Q, 'r1-agent');
+  for (const w of ['京东', '天猫', '淘宝']) await Q.has('.rvpane .ap', w); await Q.has('.rvpane', '大件与高价值商品另议'); await Q.has('.rvwho', '没有审核记录'); await both(Q, 'r1-agent');
 
   step('商品：图片、条款、来源与发布者齐全');
   await open('羊毛围巾'); await Q.until('大图', `document.querySelectorAll('.rvgal .track img').length === 2`); for (const t of ['38 USDC', '服饰鞋包', '广东', '交付', '退还 100%', '纯羊毛，200 × 70 厘米']) await Q.has('.rvpane', t);
@@ -54,7 +54,7 @@ try {
   await B.go('/my-wants.html', `!!document.querySelector('.wrow')`); await B.click('.wrow'); await B.has('#mywants', '约法 R9 · 赃物与仿冒品'); await B.has('#mywants', '参考链接里的是仿品，请换一条。'); ok(true, '买家看得到原因与说明');
 
   step('看的时候内容改了：旧的那一份通过不了');
-  await open('木棉代购'); await Q.until('声明', `!!document.querySelector('.rvpane .agsheet')`); await Q.ev(`document.hasFocus = () => true; window.__hold = setInterval(() => { }, 1e6)`); const key = await Q.ev(`document.querySelector('.rvrow.on').dataset.key`);
+  await open('木棉代购'); await Q.until('声明', `!!document.querySelector('.rvpane .ap')`); await Q.ev(`document.hasFocus = () => true; window.__hold = setInterval(() => { }, 1e6)`); const key = await Q.ev(`document.querySelector('.rvrow.on').dataset.key`);
   await A.api('PUT', '/me/agent', { ...decl, rule: '大件与高价值商品另议，酒类不接' }); const stale = await Q.api('POST', '/judge/reviews', { kind: 'agent', key, result: 'pass' }); ok(stale.status === 404, '旧的一份已经不在');
   await Q.until('换成新的', `document.querySelector('.rvpane').innerText.includes('酒类不接')`, 12); ok(true, '页面自己换成新内容');
   await open('木棉代购'); await Q.click('#rv-pass'); await A.until('进了名单', `fetch('/data/agents.json', { cache: 'no-store' }).then(r => r.json()).then(j => j.agents.length === 1)`, 20); ok(true, '通过后进代购名单');
