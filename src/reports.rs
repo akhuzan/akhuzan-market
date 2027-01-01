@@ -1,4 +1,4 @@
-//! Reports about an item, a shop, a consultation message, a review or a want, and the judge's
+//! Reports about an item, a shop, a buying agent's declaration, a message, a review or a want, and the judge's
 //! page of them (spec §六): what was reported as it stands now, who may be stopped over it, and
 //! how each ended. Whoever filed one hears of that.
 
@@ -20,7 +20,7 @@ use crate::derive::Snapshot;
 use crate::error::{ApiError, ApiResult, JsonBody};
 use crate::eth;
 
-pub const KINDS: [&str; 5] = ["item", "shop", "message", "review", "want"];
+pub const KINDS: [&str; 6] = ["item", "shop", "agent", "message", "review", "want"];
 pub const REASONS: [&str; 4] = ["prohibited", "mismatch", "scam", "other"];
 pub const NOTE_MAX: usize = 500;
 /// Longest target for kinds whose target is free-form (item ids, review references).
@@ -45,7 +45,7 @@ struct ReportReq {
 
 async fn report(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody<ReportReq>) -> ApiResult<Json<Value>> {
     if !KINDS.contains(&req.kind.as_str()) {
-        return Err(ApiError::form("kind must be item, shop, message, review or want"));
+        return Err(ApiError::form("kind must be item, shop, agent, message, review or want"));
     }
     if !REASONS.contains(&req.reason.as_str()) {
         return Err(ApiError::form("reason must be prohibited, mismatch, scam or other"));
@@ -56,7 +56,7 @@ async fn report(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody
     }
     let mut message_ref = None;
     let target = match req.kind.as_str() {
-        "shop" => eth::parse_address(req.target.trim()).ok_or_else(|| ApiError::form("a shop is reported by its address"))?,
+        "shop" | "agent" => eth::parse_address(req.target.trim()).ok_or_else(|| ApiError::form("a shop or an agent is reported by its address"))?,
         "message" => {
             let (conv, msg) = req
                 .target
@@ -144,6 +144,20 @@ fn subject(c: &Connection, app: &App, snap: Option<&Snapshot>, kind: &str, targe
             let s = shop(c, snap, target)?;
             let up = s["stopped"] == false;
             json!({"title": s["nickname"], "state": if up { "up" } else { "down" }, "page": s["key"].as_str().map(|k| format!("shop.html?s={k}")), "acts": acts(None, &s), "shop": s})
+        }
+        "agent" => {
+            let Some(d) = crate::agents::load(c, target)? else { return Ok(gone) };
+            let review = crate::agents::decision(c, &d.key)?.0;
+            let (s, up) = (shop(c, snap, target)?, crate::messages::listed_agent(c, target)?.is_some());
+            let state = if up {
+                "up"
+            } else if review == "pending" {
+                "gone"
+            } else {
+                "down"
+            };
+            json!({"title": s["nickname"], "text": Some(d.rule.as_str()).filter(|r| !r.is_empty()), "state": state, "key": d.key,
+                   "page": format!("agent.html?a={target}"), "acts": acts(up.then_some("down"), &s), "shop": s})
         }
         "want" => {
             let Some(w) = crate::wants::all(c)?.into_iter().find(|w| w.id == target) else {
@@ -286,7 +300,7 @@ struct SettleReq {
     note: String,
 }
 
-/// `down` takes an item or a want out of view, as a refusal in the review queue does; `stop` puts
+/// `down` takes an item, a declaration or a want out of view, as a refusal in the review queue does; `stop` puts
 /// the shop on the public stop list; `remove` takes a buyer's review away; `keep` leaves things as
 /// they are; `undo` lifts a stop or puts a review back.
 async fn settle(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody<SettleReq>) -> ApiResult<Json<Value>> {
@@ -340,6 +354,9 @@ async fn settle(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody
                     if req.kind == "want" {
                         let key = was["key"].as_str().ok_or_else(stale)?;
                         crate::wants::decide(&tx, key, "reject", &codes, &note, now)?;
+                    } else if req.kind == "agent" {
+                        let key = was["key"].as_str().ok_or_else(stale)?;
+                        crate::agents::decide(&tx, key, &req.target, "reject", &codes, &note, now)?;
                     } else {
                         // Every version on show goes, on whatever chain.
                         let keys: BTreeSet<&str> = snap

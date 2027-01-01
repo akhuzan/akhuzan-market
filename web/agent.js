@@ -6,13 +6,13 @@
     en: {
       done: 'Orders', disp: 'Disputes', dep: 'Deposit', reply: 'Reply', rep: { '1h': 'Within 1 h', '6h': 'Within 6 h', '1d': 'Within a day', slow: 'Over a day' }, zero: 'None',
       of: 'of the listed price', min: v => `At least ¥${v} per order`, flat: 'Per order', free: 'No markup', at: v => `Listed at ¥${v}`, add: v => `+ ¥${v}`, cap: v => `Up to ¥${v} per order`, noCap: 'No limit per order',
-      shop: 'Shop', page: 'Full details', ask: 'Send a buying request', askS: 'You pay once the agent has quoted. A contract holds the money until you receive the goods.', none: 'No link? Add a photo or a few words', send: 'Send request',
+      shop: 'Shop', page: 'Full details', ask: 'Send a buying request', askS: 'You pay once the agent has quoted. A contract holds the money until you receive the goods.', none: 'No link? Add a photo or a few words', send: 'Send request', ask1: 'Ask', more: 'More', own: 'This is your own declaration',
       ship: 'Delivery', region: 'To', toN: n => `${n} places in all`,
     },
     zh: {
       done: '成交', disp: '争议', dep: '押金', reply: '回复', rep: { '1h': '1 小时内', '6h': '6 小时内', '1d': '1 天内', slow: '超过 1 天' }, zero: '暂无',
       of: '标价的', min: v => `每单最低 ${v} 元`, flat: '每单', free: '不加价', at: v => `标价 ${v} 元`, add: v => `加 ${v} 元`, cap: v => `每单至多 ${v} 元`, noCap: '每单金额不限',
-      shop: '店铺', page: '代购页', ask: '发送代购请求', askS: '代购报价后再付款。货款由合约托管，收货后放款。', none: '没有链接？上传图片或写几个字', send: '发送请求',
+      shop: '店铺', page: '代购页', ask: '发送代购请求', askS: '代购报价后再付款。货款由合约托管，收货后放款。', none: '没有链接？上传图片或写几个字', send: '发送请求', ask1: '咨询', more: '更多', own: '这是你自己的声明',
       ship: '寄送', region: '寄往', toN: n => `共 ${n} 个国家和地区`,
     },
   }, 'agent');
@@ -41,7 +41,7 @@
       at[`${x},${y}`] = [n, p]; const name = names[n], [b, f] = PAL[p];
       o += `<g transform="translate(${x * 100} ${y * 100})"><rect width="100.600" height="100.600" fill="${t(b)}"/><g transform="rotate(${TURN[name] ? d(TURN[name]) * 90 : 0} 50 50)">${SHAPE[name](t(f), t(b))}</g></g>`;
     }
-    return `<svg viewBox="0 0 ${cols * 100} ${rows * 100}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${o}</svg>`;
+    return `<svg viewBox="0 0 ${cols * 100} ${rows * 100}" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">${o}</svg>`;
   }
 
   /* ---------- 部件 ---------- */
@@ -57,9 +57,12 @@
     const d = deposit(ag), cell = (v, k, cls) => el('div', { class: cls || '' }, el('b', {}, v), el('span', {}, k));
     return el('div', { class: 'apst' }, cell(plain(ag.completed || 0), T.done), cell(plain(ag.disputes || 0), T.disp), cell(d ? [d, el('small', {}, ' USDC')] : T.zero, T.dep, d ? '' : 'no'), ag.reply ? cell(T.rep[ag.reply], T.reply) : null);
   };
-  const head = (ag, tag, acts) => el('div', { class: 'aphd' }, el('div', { class: 'apban', html: tiles(ag.account, 24, 2) }),
-    el('div', { class: 'apid' }, avatarOf(A.agentProfile(ag), 'xl'), el('div', { class: 'apnm' }, el(tag, { dir: 'auto' }, A.agentName(ag)), el('span', { class: 'aptags' }, A.scopeTag(ag), ag.paused ? el('span', { class: 'sctag off' }, A.bu.T.paused) : null, ag.city ? el('small', { dir: 'auto' }, icon('pin', 13), A.placeName(ag.city)) : null)), acts || null),
-    L(ag, 'bio') ? el('p', { class: 'apbio', dir: 'auto' }, L(ag, 'bio')) : null);
+  /* 页眉：头像与名字并排居中，拼块在另一头淡出，不挨着字。full 时简介也写在里面 */
+  const head = (ag, tag, acts, full) => {
+    const bio = L(ag, 'bio') ? el('p', { class: 'apbio', dir: 'auto' }, L(ag, 'bio')) : null, shop = ZONE === 'buyer' && shopOfAgent(ag);
+    return [el('div', { class: 'aphd' }, el('div', { class: 'apban', html: tiles(ag.account, 12, 2) }), avatarOf(A.agentProfile(ag), 'xl'),
+      el('div', { class: 'apnm' }, el(tag, { dir: 'auto' }, A.agentName(ag)), el('div', { class: 'aptags' }, A.scopeTag(ag), ag.paused ? el('span', { class: 'sctag off' }, A.bu.T.paused) : null, ag.city ? el('small', { dir: 'auto' }, icon('pin', 13), A.placeName(ag.city)) : null, shop ? el('a', { class: 'apshop', href: 'shop.html?s=' + shop }, T.shop, icon('right', 12)) : null), full ? bio : null, acts || null)), full ? null : bio];
+  };
 
   /* 加价：比例写大，旁边按几个标价算好。例子里第一个落在最低加价上，后面的按比例 */
   const nice = v => { const p = 10 ** Math.floor(Math.log10(v)), m = v / p; return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p; };
@@ -73,7 +76,7 @@
   function fee(ag) {
     const f = ag.fee || {}, pct = f.bps ? f.bps / 100 + '%' : null, ex = samples(ag), rule = L(ag, 'rule');
     return el('section', { class: 'apfee' },
-      el('div', { class: 'apbig' }, el('span', {}, S.ag.rule), el('b', {}, pct ? A.LANG === 'zh' ? [el('small', {}, T.of), pct] : [pct, el('small', {}, T.of)] : Number(f.min) ? [el('small', {}, T.flat), `${plain(f.min)} ${A.bu.T.yuan}`] : rule ? '—' : T.free), pct && Number(f.min) ? el('small', {}, T.min(plain(f.min))) : null, el('small', {}, ag.cap ? T.cap(plain(ag.cap)) : T.noCap)),
+      el('div', { class: 'apbig' }, el('span', {}, S.ag.rule), el('b', {}, pct ? A.LANG === 'zh' ? [el('small', {}, T.of), pct] : [pct, el('small', {}, T.of)] : Number(f.min) ? [el('small', {}, T.flat), `${plain(f.min)} ${A.bu.T.yuan}`] : rule ? '—' : T.free), el('small', {}, pct && Number(f.min) ? el('span', {}, T.min(plain(f.min))) : null, el('span', {}, ag.cap ? T.cap(plain(ag.cap)) : T.noCap))),
       ex.length ? el('dl', { class: 'apex' }, ex.map(([a, b]) => el('div', {}, el('dt', {}, T.at(plain(a))), el('dd', {}, T.add(plain(b)))))) : null,
       rule ? el('p', { class: 'aprule', dir: 'auto' }, rule) : null);
   }
@@ -83,7 +86,7 @@
   /* 寄往：国家不多的逐个写，带国旗；多的按大洲 */
   function where(ag, max) {
     const l = [ag.home === false ? null : [A.pl.flag('CN'), S.ag.home]].concat(ag.ship ? A.pl.chunks(ag.ship.to).map(x => [x.c ? A.pl.flag(x.c) : null, x.t]) : []).filter(Boolean);
-    return chips(max && l.length > 12 ? l.slice(0, max).concat([[el('b', {}, T.toN(ag.ship.to.length))]]) : l);
+    return chips(max && l.length > 8 ? l.slice(0, max).concat([[el('b', {}, T.toN(ag.ship.to.length))]]) : l);
   }
   const service = ag => !ag.ship ? null : el('dl', { class: 'apsv' }, [[S.ag.channelsK, ag.ship.channels.map(k => S.ag.ch[k]).join(S.sep)], ag.ship.forwarder ? [S.ag.forwarderK, L(ag.ship, 'forwarder')] : null, [S.ag.mergeK, ag.ship.merge ? S.ag.yes : S.ag.no], ag.ship.storage ? [S.ag.storageK, S.ag.storageN(ag.ship.storage)] : null].filter(Boolean).map(([k, v]) => el('div', {}, el('dt', {}, k), el('dd', { dir: 'auto' }, v))));
   /* 照「我的规则」里的标准看 */
@@ -97,12 +100,32 @@
 
   const request = ag => { const r = A.pastedReq() || {}; draft.set('req', Object.assign(r, { to: ag.account })); location.href = 'request.html'; };
 
+  /* 先问一句：与这位代购的会话，以后发的请求也在这一段里 */
+  const talk = ag => A.needLogin(async () => {
+    try { const r = await A.api('POST', '/conversations', { agent: ag.account }); location.href = 'messages.html#c=' + r.id; }
+    catch (e) { A.toast(e.code === 'E_FORBIDDEN' ? T.own : e.code === 'E_RATE' ? S.rate : e.code === 'E_NOT_FOUND' ? S.ag.noAgent : S.netErr); }
+  });
+  /* 收藏键：word 时带字 */
+  function saveKey(ag, cls, word) {
+    const b = el('button', { type: 'button', class: cls + ' apsave', 'data-save': ag.account }), paint = () => { const on = A.agentSaved(ag.account); b.classList.toggle('faved', on); b.setAttribute('aria-pressed', String(on)); b.title = S.fav; b.setAttribute('aria-label', S.fav); b.replaceChildren(icon('heart', 16), word ? el('span', {}, on ? S.favOn : S.fav) : ''); };
+    b.onclick = () => { A.toggleAgent(ag.account, paint); paint(); }; paint(); return b;
+  }
+  const askKey = (ag, cls, word) => el('button', { type: 'button', class: cls + ' aptalk', title: T.ask1, 'aria-label': T.ask1, onclick: () => talk(ag) }, icon('chat', 16), word ? el('span', {}, T.ask1) : null);
+  /* 不常用的收在「更多」里 */
+  function moreKey(items) {
+    const list = el('div', { class: 'apmenu', role: 'menu', hidden: true }), b = el('button', { type: 'button', class: 'btn sm icon-only', id: 'ag-more', 'aria-label': T.more, title: T.more, 'aria-haspopup': 'menu', 'aria-expanded': 'false', html: ICON.dots });
+    const host = el('span', { class: 'apmore' }, b, list), shut = e => { if (e && host.contains(e.target) && e.type === 'click') return; open_(false); }, esc = e => { if (e.key === 'Escape') { open_(false); b.focus(); } };
+    function open_(on) { list.hidden = !on; b.setAttribute('aria-expanded', String(on)); document[on ? 'addEventListener' : 'removeEventListener']('click', shut, true); document[on ? 'addEventListener' : 'removeEventListener']('keydown', esc); if (on) { list.replaceChildren(...items.map(([id, ic, t, go]) => el('button', { type: 'button', role: 'menuitem', id, onclick: () => { open_(false); go(); } }, icon(ic, 15), t()))); list.querySelector('button').focus({ preventScroll: true }); } }
+    b.onclick = () => open_(list.hidden); return host;
+  }
+
   /* ---------- 弹窗 ---------- */
   function open(ag) {
-    const buyer = ZONE === 'buyer', shop = shopOfAgent(ag);
-    const foot = !buyer ? null : [A.sh.key('btn icon-only', false, 'agent', ag.account), el('a', { class: 'btn', href: A.agentHref(ag) }, T.page), ag.paused ? null : el('button', { type: 'button', class: 'btn primary', id: 'ag-ask', onclick: () => request(ag) }, T.send)].filter(Boolean);
-    const sh = sheetOf('', el('div', { class: 'ap' }, head(ag, 'h2', buyer && shop ? el('a', { class: 'btn sm', href: 'shop.html?s=' + shop }, T.shop) : null), stats(ag), ag.paused ? el('p', { class: 'hint warn' }, A.bu.T.pausedHint) : null, standard(ag), fee(ag),
-      mine(ag), ag.ship ? block(T.region, where(ag, 7)) : platforms(ag), el('div', { class: 'aptwo' }, ag.ship ? platforms(ag) : block(T.region, where(ag)), proofs(ag))), foot);
+    const buyer = ZONE === 'buyer';
+    const foot = !buyer ? null : [askKey(ag, 'btn icon-only'), saveKey(ag, 'btn icon-only'), el('a', { class: 'btn', href: A.agentHref(ag) }, T.page), ag.paused ? null : el('button', { type: 'button', class: 'btn primary', id: 'ag-ask', onclick: () => request(ag) }, T.send)].filter(Boolean);
+    const sh = sheetOf('', el('div', { class: 'ap' }, head(ag, 'h2'), stats(ag), ag.paused ? el('p', { class: 'hint warn' }, A.bu.T.pausedHint) : null, standard(ag), fee(ag),
+      mine(ag), el('div', { class: 'aprows' }, platforms(ag), block(T.region, where(ag, 5)), proofs(ag))), foot);
+    if (buyer) $('.sheet header', sh.mask).prepend(A.sh.key('x', false, 'agent', ag.account));
     sh.mask.classList.add('apmask'); $('.sheet', sh.mask).setAttribute('aria-label', A.agentName(ag)); return sh;
   }
 
@@ -116,19 +139,18 @@
     const a = (qs.get('a') || '').toLowerCase(), ag = (A.AGENTS || []).find(x => x.account === a);
     if (!ag) { box.replaceChildren(emptyState(G.noAgent, G.noAgentSub, el('a', { class: 'btn primary', href: 'agents.html' }, G.all))); return; }
     document.title = `${A.agentName(ag)} · ${A.BRAND}`;
-    const err = el('div', { class: 'err', id: 'ag-err' }), shop = shopOfAgent(ag), rv = ag.reviews || [];
+    const err = el('div', { class: 'err', id: 'ag-err' }), rv = ag.reviews || [];
     const go = (link, p) => {
       if (!ag.platforms.includes(p)) { err.textContent = G.notTaken(platName(p)); err.classList.add('on'); return; }
       draft.set('req', { links: [{ link, platform: p }], to: ag.account }); location.href = 'request.html';
     };
-    const blockBtn = el('button', { type: 'button', class: 'btn sm', id: 'blockagent' }), blockNote = el('p', { class: 'rnote solo', hidden: true }, S.ru.blockedAgent);
-    const setB = () => { const on = A.rulesOf().agents.hide.includes(ag.account); blockBtn.textContent = on ? S.ru.unblock : S.ru.block; blockNote.hidden = !on; };
-    blockBtn.onclick = () => { A.toggleBlock('agent', ag.account); setB(); }; setB();
-    const acts = el('div', { class: 'apacts' }, shop ? el('a', { class: 'btn sm', href: 'shop.html?s=' + shop }, T.shop) : null, blockBtn, A.sh.key('btn sm icon-only', false, 'agent', ag.account));
+    const hidden = () => A.rulesOf().agents.hide.includes(ag.account), blockNote = el('p', { class: 'rnote solo', hidden: !hidden() }, S.ru.blockedAgent);
+    const acts = el('div', { class: 'apacts' }, askKey(ag, 'btn sm', true), saveKey(ag, 'btn sm', true), A.sh.key('btn sm icon-only', false, 'agent', ag.account),
+      moreKey([['blockagent', 'x', () => hidden() ? S.ru.unblock : S.ru.block, () => { A.toggleBlock('agent', ag.account); blockNote.hidden = !hidden(); }], ['ag-report', 'flag', () => S.report, () => A.openReport('agent', ag.account)]]));
     const ask = el('aside', { class: 'apask' }, el('h2', {}, T.ask), ag.paused ? el('p', { class: 'hint warn' }, A.bu.T.pausedHint) : [A.pasteBox(go, false, T.send), err, el('button', { type: 'button', class: 'linkbtn', id: 'ag-nolink', onclick: () => { draft.del('req'); request(ag); } }, T.none), el('p', { class: 'hint' }, T.askS)]);
     box.replaceChildren(
       el('div', { class: 'crumb' }, el('a', { href: 'agents.html' }, G.listT), el('span', { class: 'sep' }, '/'), el('span', {}, A.agentName(ag))), blockNote,
-      el('div', { class: 'ap appage' }, el('div', { class: 'aptop' }, head(ag, 'h1', acts), stats(ag)), ask,
+      el('div', { class: 'ap appage' }, el('div', { class: 'aptop' }, head(ag, 'h1', acts, true), stats(ag)), ask,
         el('div', { class: 'apmain' }, standard(ag), fee(ag), el('div', { class: 'aptwo' }, platforms(ag), proofs(ag)),
           el('section', { class: 'apsec', id: 'delivery' }, el('h2', {}, T.ship), mine(ag), ag.ship ? map(ag) : where(ag), service(ag), A.bu.serviceView(ag)),
           el('section', { class: 'apsec', id: 'returns' }, el('h2', {}, A.rt.T.rules), A.rt.rulesView(ag.returns, true)),

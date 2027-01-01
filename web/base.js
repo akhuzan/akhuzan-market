@@ -620,6 +620,7 @@
     clock: sv('<circle cx="12" cy="12" r="8"/><path d="M12 8v4.2l2.8 1.8"/>'),
     shop: sv('<path d="M4 9.5 5.5 4.5h13L20 9.5"/><path d="M4 9.5a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0"/><path d="M5.5 12v7.5h13V12"/>', 1.9),
     sort: sv('<path d="m8 10 4-4 4 4"/><path d="m8 14 4 4 4-4"/>'),
+    dots: sv('<circle cx="5.5" cy="12" r="1.1"/><circle cx="12" cy="12" r="1.1"/><circle cx="18.5" cy="12" r="1.1"/>', 2),
     flag: sv('<path d="M6 21V4.5M6 5h11l-2 4 2 4H6"/>', 1.9),
     wide: sv('<path d="M14 5h5v5M19 5l-6 6M10 19H5v-5M5 19l6-6"/>', 1.9),
     save: sv('<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/>', 2),
@@ -911,8 +912,10 @@
     try {
       const r = await api('POST', '/rank/agents', { platforms: platforms ? [].concat(platforms) : [], country: country || null, scope: scope || null });
       const sc = screenAgents(r.accounts.map(a => by.get(a)).filter(Boolean));
-      sc.keep.hidden = sc.hidden;
-      return sc.keep;
+      /* 收藏过的排在前面，其余照服务器给的次序 */
+      const first = sc.keep.filter(a => agentSaved(a.account)), out = first.concat(sc.keep.filter(a => !agentSaved(a.account)));
+      out.hidden = sc.hidden;
+      return out;
     } catch (e) { toast(S.netErr); return []; }
   }
   const agentName = ag => L(ag, 'nickname') || short(ag.account);
@@ -931,7 +934,7 @@
   function agentCard(ag, o = {}) {
     const G = S.ag, U = window.AM.bu, T = U.T, names = ag.platforms.map(platName), est = o.est;
     return el(o.tag || 'button', Object.assign({ class: 'ag' + (o.on ? ' on' : '') }, o.tag ? {} : { type: 'button' }, o.attrs || {}, { onclick: o.onclick || (() => window.AM.ap.open(ag)) }),
-      el('div', { class: 'agh' }, avatarOf(agentProfile(ag), 'lg'), el('div', {}, el('b', {}, agentName(ag)), el('small', {}, names.slice(0, 3).join(S.sep) + (names.length > 3 ? G.more(names.length - 3) : '')))),
+      el('div', { class: 'agh' }, avatarOf(agentProfile(ag), 'lg'), el('div', {}, el('b', {}, agentName(ag)), el('small', {}, names.slice(0, 3).join(S.sep) + (names.length > 3 ? G.more(names.length - 3) : ''))), agentSaved(ag.account) ? el('span', { class: 'agsaved', title: S.favOn, 'aria-label': S.favOn, role: 'img', html: ICON.heart }) : null),
       el('div', { class: 'agr' }, el('span', {}, G.rule), el('b', {}, snug(U.feeText(ag.fee)) || (L(ag, 'rule') ? null : '—'), L(ag, 'rule') ? el('i', { class: 'note', dir: 'auto' }, L(ag, 'rule')) : null)),
       ag.cap ? el('div', { class: 'agr agcap' }, el('span', {}, G.capK), el('b', {}, capText(ag))) : null,
       el('div', { class: 'agr' }, el('span', {}, G.proofs), el('b', {}, ag.proofs.length ? snug(ag.proofs.map(k => S.src.proof[k]).join(S.sep)) : '—')),
@@ -1193,7 +1196,7 @@
   const rankLocal = () => session.token ? !!(REC && REC.local) : !!store.get('rankLocal', false);
   function applyRecords(r) {
     REC = r; store.set('recOwner', r.account);
-    store.set('fav', r.fav); store.set('follow', r.follow);
+    store.set('fav', r.fav); store.set('follow', r.follow); store.set('agents', r.agents || []);
     if (!r.local) { store.set('seen', r.seen); store.del('hist'); }
     if (r.tz !== store.get('tz', '')) store.set('tz', r.tz);
     if (r.place && r.place !== store.get('region', '')) { store.set('region', r.place); window.AM.pl.paintHead(); }
@@ -1203,7 +1206,7 @@
     return r;
   }
   const REF = /^(0x[0-9a-f]{40}|[0-9a-f]{8})$/, invited = () => { const r = store.get('ref', ''); return REF.test(r) ? { invite: r } : {}; };
-  const deviceRecords = local => ({ fav: store.get('fav', []).slice(0, 500), follow: store.get('follow', []).slice(0, 200), seen: local ? [] : store.get('seen', []).slice(0, 60), tz: store.get('tz', ''), place: store.get('region', ''), rules: store.get('rules', null) ? rulesOf() : null,
+  const deviceRecords = local => ({ fav: store.get('fav', []).slice(0, 500), follow: store.get('follow', []).slice(0, 200), agents: store.get('agents', []).slice(0, 200), seen: local ? [] : store.get('seen', []).slice(0, 60), tz: store.get('tz', ''), place: store.get('region', ''), rules: store.get('rules', null) ? rulesOf() : null,
     hist: local ? [] : store.get('hist', []).slice(-200).map(e => ({ c: String(e.c || ''), b: String(e.b || ''), s: String(e.s || ''), t: Number(e.t) || 0, w: e.w === 3 ? 3 : 1 })) });
   function syncRecords(force) {
     if (!session.token) { REC = null; recP = null; return Promise.resolve(null); }
@@ -1214,7 +1217,7 @@
         if (!owner) {
           /* 这台设备在登录前攒下的记录：并入账号 */
           const mine = deviceRecords(r.local);
-          if (mine.fav.length || mine.follow.length || mine.seen.length || mine.hist.length || mine.tz || mine.place || mine.rules) { try { r = await api('POST', '/me/records/merge', mine); } catch (e) { } }
+          if (mine.fav.length || mine.follow.length || mine.agents.length || mine.seen.length || mine.hist.length || mine.tz || mine.place || mine.rules) { try { r = await api('POST', '/me/records/merge', mine); } catch (e) { } }
         } else { store.del('hist'); store.del('seen'); } /* 上一个账号留在本机的 */
       }
       /* 本机记着推广人而账号还没有：记到账号上（只记第一个） */
@@ -1231,7 +1234,7 @@
   function dropRecords() {
     draft.del('req'); draft.del('quote'); draft.del('want'); kept.del('tokens');
     const local = !!(REC && REC.local);
-    store.del('fav'); store.del('follow'); store.del('rules'); store.del('region'); store.del('place'); store.del('private');
+    store.del('fav'); store.del('follow'); store.del('agents'); store.del('rules'); store.del('region'); store.del('place'); store.del('private');
     if (!local) { store.del('seen'); store.del('hist'); store.del('recOwner'); }
     REC = null; recP = null;
   }
@@ -1846,6 +1849,16 @@
   async function logout() { try { await api('POST', '/auth/logout'); } catch (e) { } store.del('session'); session.account = null; meP = null; dropRecords(); toast(S.loggedOut); paintAccount(); }
 
   /* 举报 */
+  /* 收藏或取消收藏一位代购；交回现在是否收藏 */
+  const agentSaved = a => store.get('agents', []).includes(a);
+  function toggleAgent(address, after) {
+    let f = store.get('agents', []); const on = !f.includes(address);
+    f = on ? [address].concat(f) : f.filter(x => x !== address); store.set('agents', f);
+    toast(on ? S.favOn : S.favOff);
+    if (session.token) api(on ? 'PUT' : 'DELETE', '/me/agents/' + address).then(r => { store.set('agents', r.agents); if (REC) REC.agents = r.agents; },
+      () => { store.set('agents', on ? f.filter(x => x !== address) : [address].concat(f)); toast(S.netErr); if (after) after(); });
+    return on;
+  }
   function openReport(kind, target) {
     needLogin(() => {
       let reason = 'prohibited';
@@ -2241,7 +2254,7 @@
   window.AM = { codeText, lineageRow, $, $$, qs, B, PAGE, ROOT, LANG, EN, DL, GUILD_SITE, LOC, SORT, words, S, ICON, catIcon, el, icon, short, num, toast, store, isAddr, fmtTime, fmtDate, tzOf, sysTz, tzOffset, tzList, dur, isAndroid, isIOS, isMobile, copyText, avatarOf, crow, emptyState, segOf, sheetOf,
     loadCatalog, get CAT() { return CAT; }, get PROF() { return PROF; }, get STATE() { return STATE; }, get CONF() { return CONF; }, get PHOTOS() { return PHOTOS; },
     locked, previewUrl: () => CONF.previewUrl || '', transcriptSigner: () => CONF.transcriptSigner || '', L, itemOf, sellerOf, shopOf, catOf, catName, subOf, subName, chainOf, netName, netShort, prefChain, scan, netSeg, img, imgSha, staged, fundAvail, depositNeed, depositOk, depositAny, BRAND,
-    evAsk, GET, platOf, platName, platformOfUrl, findLink, hostOf, asrBadge, loadAgents, rankedAgents, ccName, countries, placeName, places, shipText, scopeOf, capText, needsAddr, avatarRow, avatarBlob, chainCards, liveSub, liveOf, feeText, scopeTag, agentCard, agentHref, agentName, agentProfile, agentRecord, pasteBox, pastedReq, get AGENTS() { return AGENTS; },
+    evAsk, GET, platOf, platName, platformOfUrl, findLink, hostOf, asrBadge, loadAgents, rankedAgents, ccName, countries, placeName, places, shipText, scopeOf, capText, needsAddr, avatarRow, avatarBlob, chainCards, liveSub, liveOf, feeText, scopeTag, agentCard, agentSaved, toggleAgent, agentHref, agentName, agentProfile, agentRecord, pasteBox, pastedReq, get AGENTS() { return AGENTS; },
     ZONE, session, api, watch, ApiError, say, me, myProfile, shopProfile, buyerProfile, openLogin, openPassword, openBind, ownAddrs, needLogin, logout, eravonFinish, vaultKey, vaultSave, wordsView, register, backupWords, openSteps, openCard, userOk, loginErr, openReport, toAI, sendAI, savePacks, aiKey, paintAccount, paintUnread,
     logEvent, ranked, order, similarTo, sandboxReady, runCustom, card, toggleFav, toggleFollow, syncRecords, dropRecords, rankLocal, setRankLocal, clearHistory, setTz, setRegion, setPrivate, get REC() { return REC; },
     waitFor, handTo, closeTab, depositFor, litigationFee, freshState, leftOfSet, durUp, priceSpan, tiny, rehearse, draft, kept, RULES_FORMAT, ASSURANCES, cleanRules, rulesOf, rulesOn, rulesPaused, setRules, screen, sellerShort, agentShort, rulesNote, verdictTag, toggleBlock, rulesToLink, rulesFromLink, rulesSummary, itemHidden, feedInto, skeleton, payHref, payToken, appKey, stockLeft, optionLeft, soldOut, get STOCK() { return STOCK; }, set STOCK(v) { STOCK = v; } };

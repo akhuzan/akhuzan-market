@@ -656,6 +656,7 @@
   async function pageMe() {
     const box = $('#me');
     try { await A.loadCatalog(); } catch (e) { return fail(box); }
+    await A.loadAgents();
     const CAT = A.CAT, SECS = ['overview', 'fav', 'seen', 'follow', 'account', 'notify', 'security', 'rules', 'privacy'];
     /* 「#rank」是这一栏的旧地址；「#rules/<内容>」是别人分享来的一套规则，先给人看再决定采用 */
     const secOf = h => h === 'rank' || h.startsWith('rules/') ? 'rules' : SECS.includes(h) ? h : null;
@@ -689,7 +690,8 @@
     } }, armed === key ? label2 : label);
 
     /* 收藏、足迹、关注的件数：点进去看得到几件就写几件 */
-    const here = k => store.get(k, []).filter(x => k === 'follow' ? CAT._sellers.has(x) : A.itemOf(typeof x === 'string' ? x : x.id)).length;
+    const agentsIn = () => store.get('agents', []).map(a => (A.AGENTS || []).find(x => x.account === a)).filter(Boolean);
+    const here = k => (k === 'fav' ? agentsIn().length : 0) + store.get(k, []).filter(x => k === 'follow' ? CAT._sellers.has(x) : A.itemOf(typeof x === 'string' ? x : x.id)).length;
     function overview() {
       return el('div', { class: 'stack' },
         /* 次序：我是谁与收藏三样，订单，求购，接入 AI，设置 */
@@ -717,9 +719,13 @@
         }));
       }
       const items = store.get(which, []).map(id => A.itemOf(id)).filter(Boolean);
-      if (!items.length) return el('div', { class: 'empty-s' }, which === 'fav' ? S.noFav : S.noSeen);
-      requestAnimationFrame(() => feedInto(host, items));
-      return host;
+      const ags = which === 'fav' ? agentsIn() : [];
+      if (!items.length && !ags.length) return el('div', { class: 'empty-s' }, which === 'fav' ? S.noFav : S.noSeen);
+      if (items.length) requestAnimationFrame(() => feedInto(host, items));
+      if (!ags.length) return host;
+      /* 收藏的代购在上，商品在下 */
+      return el('div', { class: 'stack', id: 'favs' }, el('section', {}, el('h3', { class: 'favh' }, S.ag.listT), el('div', { class: 'shoplist' }, ags.map(ag => el('a', { class: 'shoprow', href: A.agentHref(ag) }, avatarOf(A.agentProfile(ag), 'lg'), el('div', { class: 'meta' }, el('b', { dir: 'auto' }, A.agentName(ag)), el('span', {}, A.bu.feeText(ag.fee))), A.scopeTag(ag))))),
+        items.length ? el('section', {}, el('h3', { class: 'favh' }, S.ag.goods), host) : null);
     }
     function account() {
       const buyers = store.get('buyers', []);
@@ -959,7 +965,7 @@
       const aiRow = aiOn ? el('a', { class: 'crow2' + (cur === 'ai' ? ' on' : ''), href: '#ai', id: 'row-ai' }, el('span', { class: 'hpic' }, icon('bot', 22)), el('div', { class: 'meta' }, el('b', {}, S.hp.ai), el('span', { dir: 'auto' }, A.help.last() || S.hp.aiS)), el('div', { class: 'side' })) : null;
       if (!acct) return listEl.replaceChildren(aiRow, el('div', { class: 'empty-s' }, el('p', {}, S.needLogin), el('button', { type: 'button', class: 'btn sm', onclick: () => A.openLogin(() => location.reload()) }, S.login)));
       listEl.replaceChildren(...[aiRow].filter(Boolean), ...(convs.length ? convs.map(c => { const p = peerProf(c.peer, c.support); return el('a', { class: 'crow2' + (c.id === cur ? ' on' : ''), href: '#c=' + c.id },
-        avatarOf(p, 'lg'), el('div', { class: 'meta' }, el('b', {}, p.nickname), el('span', { dir: 'auto' }, c.quoted ? (c.state ? statusLine(c.state) : U.quoted) : c.lastText ? A.tr.plain(c.lastText) : c.want ? `${A.wants.T.c.head}${S.sep}${c.want.title}` : c.itemTitle || (c.support ? S.sup.ask : c.declined ? U.declinedTag : c.agent ? G.reqT : ''))),
+        avatarOf(p, 'lg'), el('div', { class: 'meta' }, el('b', {}, p.nickname), el('span', { dir: 'auto' }, c.quoted ? (c.state ? statusLine(c.state) : U.quoted) : c.lastText ? A.tr.plain(c.lastText) : c.want ? `${A.wants.T.c.head}${S.sep}${c.want.title}` : c.itemTitle || (c.support ? S.sup.ask : c.declined ? U.declinedTag : c.agent ? c.lastText == null ? A.ap.T.ask1 : G.reqT : ''))),
         el('div', { class: 'side' }, el('small', {}, c.lastAt ? fmtTime(c.lastAt).slice(5) : ''), c.unread ? el('i', { class: 'unread', 'data-own': '' }, c.unread > 99 ? '99+' : c.unread) : null)); })
         : [el('div', { class: 'empty-s' }, mineAs === 'seller' ? S.noConvSeller : S.noConvBuyer)]));
     }
@@ -1183,7 +1189,7 @@
       paneEl.replaceChildren(...[
         el('header', { class: 'chead' }, el('a', { class: 'back iconbtn', href: '#', 'aria-label': S.msgs, html: ICON.left }), avatarOf(p), whoIs(p),
           thread.support || !thread.peer.address ? null : el('button', { type: 'button', class: 'iconbtn', id: 'exportconv', 'aria-label': S.tr.exportT, title: S.tr.exportT, html: ICON.save, onclick: exportConv }),
-          thread.support ? null : el('button', { type: 'button', class: 'iconbtn', 'aria-label': S.report, title: S.report, html: ICON.flag, onclick: () => { const m = lastPeer(); if (m) A.openReport('message', `${id}:${m.id}`); else if (thread.want) A.openReport('want', thread.want.id); else A.openReport('shop', thread.peer.address); } })),
+          thread.support ? null : el('button', { type: 'button', class: 'iconbtn', 'aria-label': S.report, title: S.report, html: ICON.flag, onclick: () => { const m = lastPeer(); if (m) A.openReport('message', `${id}:${m.id}`); else if (thread.want) A.openReport('want', thread.want.id); else A.openReport(thread.agent && mineAs === 'buyer' ? 'agent' : 'shop', thread.peer.address); } })),
         thread.want ? A.wants.headLine(thread.want) : it || (cv && cv.itemTitle) ? el(it ? 'a' : 'div', { class: 'citem', href: it ? 'item.html?id=' + it.id : null }, (it && it.images[0]) ? el('img', { src: A.img(it.images[0], 480), alt: '' }) : (cv && cv.itemImage ? el('img', { src: ROOT + cv.itemImage.replace(/^\//, ''), alt: '' }) : null),
           el('span', {}, it ? L(it, 'title') : cv.itemTitle), it ? (p_ => el('span', { class: 'price' }, el('b', {}, num(p_.from)), el('small', {}, p_.to !== p_.from ? S.priceFrom : 'USDC')))(A.priceSpan(it)) : null) : null,
         log,

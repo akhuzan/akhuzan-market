@@ -2014,7 +2014,7 @@ async fn agent_tokens() {
     assert_eq!(srv.get("/api/conversations", t).await.1.as_array().unwrap().len(), 1);
     assert_eq!(srv.get(&format!("/api/conversations/{id}"), t).await.0, 200);
     assert_eq!(srv.get("/api/unread", t).await.0, 200);
-    assert_eq!(srv.get("/api/me/saved", t).await.1, json!({"fav": [], "follow": []}));
+    assert_eq!(srv.get("/api/me/saved", t).await.1, json!({"fav": [], "follow": [], "agents": []}));
     assert_eq!(srv.get("/api/me/notify", t).await.0, 200);
     // What it may not: anything that changes who the account is or what it holds.
     for (method, path, body) in [
@@ -2147,8 +2147,14 @@ async fn records_and_ranking() {
     assert_eq!(st, 200, "{v}");
     assert_eq!(
         v,
-        json!({"account": u.address, "hist": [], "seen": [], "fav": [], "follow": [], "wants": [], "tz": "", "place": "", "local": false, "private": false, "rules": null, "referredBy": ""})
+        json!({"account": u.address, "hist": [], "seen": [], "fav": [], "follow": [], "agents": [], "wants": [], "tz": "", "place": "", "local": false, "private": false, "rules": null, "referredBy": ""})
     );
+    // Only an agent in the directory can be saved or asked.
+    let nobody = format!("0x{}", "ab".repeat(20));
+    assert_eq!(srv.put(&format!("/api/me/agents/{nobody}"), t, json!({})).await.0, 404);
+    assert_eq!(srv.put("/api/me/agents/0x12", t, json!({})).await.0, 400);
+    assert_eq!(srv.post("/api/conversations", t, json!({"agent": nobody})).await.0, 404);
+    assert_eq!(srv.post("/api/conversations", t, json!({})).await.0, 400);
     assert_eq!(srv.get("/api/me/records", None).await.0, 401);
     let (st, v) = srv.post("/api/me/records/event", t, json!({"id": id(first), "w": 1})).await;
     assert_eq!(st, 200, "{v}");

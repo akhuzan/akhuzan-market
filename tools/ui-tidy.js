@@ -28,7 +28,7 @@
     if (a.width > 4 && (Math.min(l, r) < 4 || Math.abs(l - r) > 7) && b.width - a.width < 60) out.push(`贴边 ${name(e)} 左 ${l.toFixed(0)} 右 ${r.toFixed(0)}`);
   }
   /* 3 带文字的叶子元素彼此压住（同一层的） */
-  const leaf = all.filter(e => (e.matches('input,select,textarea,button,a,img') || (e.children.length === 0 && e.textContent.trim())) && !e.closest('.top,.tabbar,.buybar,.oside,.aside,.toast,.pickpop,.gallery,.thumb,.optpop,.gpic,.card,.agcard') && !e.matches('input[type=checkbox],input[type=radio],input[type=file],em,option') && getComputedStyle(e).position !== 'absolute');
+  const leaf = all.filter(e => (e.matches('input,select,textarea,button,a,img') || (e.children.length === 0 && e.textContent.trim())) && !e.closest('.top,.tabbar,.buybar,.oside,.aside,.toast,.pickpop,.apmenu,.gallery,.thumb,.optpop,.gpic,.card,.agcard') && !e.matches('input[type=checkbox],input[type=radio],input[type=file],em,option') && getComputedStyle(e).position !== 'absolute');
   /* 被滚动容器裁掉的部分看不见，不算压住 */
   const seen = e => { let r = e.getBoundingClientRect(), b = { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) { if (/auto|scroll|hidden|clip/.test(getComputedStyle(p).overflowY)) { const q = p.getBoundingClientRect(); b = { left: Math.max(b.left, q.left), right: Math.min(b.right, q.right), top: Math.max(b.top, q.top), bottom: Math.min(b.bottom, q.bottom) }; } } return b; };
   /* 一方所在的整块面板不透明地盖在另一方上面：另一方看不见，也不算 */
@@ -42,7 +42,7 @@
   /* 7 文字跑出自己所在的那块底或边框，或贴到屏边。逐行量字本身，不看元素的框：不折行的一句会从两头伸出去，元素的框却还在里面 */
   const frame = p => { const c = getComputedStyle(p); return !/^rgba\(.*, 0\)$|^transparent$/.test(c.backgroundColor) || (parseFloat(c.borderLeftWidth) > 0 && parseFloat(c.borderRightWidth) > 0 && c.borderLeftStyle !== 'none') || c.boxShadow !== 'none'; };
   for (const e of all) {
-    if (e.closest('svg,option,select,.toast') || ![...e.childNodes].some(n => n.nodeType === 3 && n.data.trim())) continue;
+    if (e.closest('svg,option,select,.toast,.apmenu') || ![...e.childNodes].some(n => n.nodeType === 3 && n.data.trim())) continue;
     for (const n of e.childNodes) { if (n.nodeType !== 3 || !n.data.trim()) continue; const g = document.createRange(); g.selectNodeContents(n); const l = [...g.getClientRects()].filter(r => r.width > 1 && r.height > 1); if (!l.length) continue;
       const a = { left: Math.min(...l.map(r => r.left)), right: Math.max(...l.map(r => r.right)), top: Math.min(...l.map(r => r.top)), bottom: Math.max(...l.map(r => r.bottom)) }; let cut = false;
       for (let p = e; p && p !== document.documentElement; p = p.parentElement) {

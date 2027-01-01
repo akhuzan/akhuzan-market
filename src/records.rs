@@ -26,6 +26,7 @@ pub const HIST_MAX: usize = 200;
 pub const SEEN_MAX: usize = 60;
 pub const FAV_MAX: usize = 500;
 pub const FOLLOW_MAX: usize = 200;
+pub const AGENTS_MAX: usize = 200;
 const TZ_MAX: usize = 64;
 /// How far ahead of the server's clock a device's record may be dated.
 const CLOCK_SKEW_MS: i64 = 10 * 60 * 1000;
@@ -42,6 +43,8 @@ pub struct Records {
     pub fav: Vec<String>,
     /// Followed shop addresses, newest first.
     pub follow: Vec<String>,
+    /// Saved buying agents, by their accounts, newest first.
+    pub agents: Vec<String>,
     /// Wants a shop keeps an eye on (spec §5.15), newest first.
     pub wants: Vec<String>,
     /// The time zone times are shown in; empty for each device's own.
@@ -63,7 +66,7 @@ pub struct Records {
 
 impl Records {
     fn json(&self, account: &str) -> Value {
-        json!({ "account": account, "hist": self.hist, "seen": self.seen, "fav": self.fav, "follow": self.follow, "wants": self.wants, "tz": self.tz, "place": self.place, "local": self.local, "private": self.private, "rules": self.rules, "referredBy": self.referred_by })
+        json!({ "account": account, "hist": self.hist, "seen": self.seen, "fav": self.fav, "follow": self.follow, "agents": self.agents, "wants": self.wants, "tz": self.tz, "place": self.place, "local": self.local, "private": self.private, "rules": self.rules, "referredBy": self.referred_by })
     }
 
     /// Add one record of an item looked at (`w` 1) or saved (`w` 3).
@@ -99,6 +102,7 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/me/fav/{id}", put(add_fav).delete(remove_fav))
         .route("/me/want/{id}", put(add_want).delete(remove_want))
         .route("/me/follow/{address}", put(add_follow).delete(remove_follow))
+        .route("/me/agents/{address}", put(add_agent).delete(remove_agent))
 }
 
 /// What an account saved and which shops it follows, for its reminders (spec §5.6).
@@ -290,11 +294,12 @@ async fn event(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody<
     Ok(Json(json!({ "seen": r.seen })))
 }
 
-/// What the account saved and the shops it follows, and nothing of what it looked at: for its AI.
+/// What the account saved, items and agents, and the shops it follows, and nothing of what it
+/// looked at: for its AI.
 async fn saved(State(app): State<Arc<App>>, Actor(auth): Actor) -> ApiResult<Json<Value>> {
     let a = app.clone();
-    let (fav, follow) = app.store.read(move |c| wanted(&a, c, &auth.address)).await?;
-    Ok(Json(json!({"fav": fav, "follow": follow})))
+    let r = app.store.read(move |c| load_row(&a, c, &auth.address)).await?;
+    Ok(Json(json!({"fav": r.fav, "follow": r.follow, "agents": r.agents})))
 }
 
 async fn add_fav(State(app): State<Arc<App>>, Actor(auth): Actor, Path(id): Path<String>) -> ApiResult<Json<Value>> {
@@ -371,6 +376,35 @@ async fn remove_follow(State(app): State<Arc<App>>, Actor(auth): Actor, Path(add
     Ok(Json(json!({ "follow": r.follow })))
 }
 
+async fn add_agent(State(app): State<Arc<App>>, Actor(auth): Actor, Path(address): Path<String>) -> ApiResult<Json<Value>> {
+    let a = eth::parse_address(&address).ok_or_else(|| ApiError::form("the address must be 0x and 40 hexadecimal digits"))?;
+    let b = a.clone();
+    if app.store.read(move |c| crate::messages::listed_agent(c, &b)).await?.is_none() {
+        return Err(ApiError::not_found("no such buying agent in the directory"));
+    }
+    let r = update(&app, &auth.address, move |r| {
+        if !r.agents.contains(&a) {
+            if r.agents.len() >= AGENTS_MAX {
+                return Err(ApiError::form(format!("an account saves at most {AGENTS_MAX} agents")));
+            }
+            r.agents.insert(0, a);
+        }
+        Ok(())
+    })
+    .await?;
+    Ok(Json(json!({ "agents": r.agents })))
+}
+
+async fn remove_agent(State(app): State<Arc<App>>, Actor(auth): Actor, Path(address): Path<String>) -> ApiResult<Json<Value>> {
+    let a = eth::parse_address(&address).ok_or_else(|| ApiError::form("the address must be 0x and 40 hexadecimal digits"))?;
+    let r = update(&app, &auth.address, move |r| {
+        r.agents.retain(|x| *x != a);
+        Ok(())
+    })
+    .await?;
+    Ok(Json(json!({ "agents": r.agents })))
+}
+
 #[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields, default)]
 struct MergeReq {
@@ -378,6 +412,7 @@ struct MergeReq {
     seen: Vec<String>,
     fav: Vec<String>,
     follow: Vec<String>,
+    agents: Vec<String>,
     tz: String,
     place: String,
     rules: Option<Rules>,
@@ -397,6 +432,7 @@ async fn merge(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody<
         || req.seen.len() > SEEN_MAX
         || req.fav.len() > FAV_MAX
         || req.follow.len() > FOLLOW_MAX
+        || req.agents.len() > AGENTS_MAX
         || !tz_ok(&req.tz)
         || !crate::consts::home_ok(&req.place)
     {
@@ -410,6 +446,7 @@ async fn merge(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody<
     let fav: Vec<String> = req.fav.into_iter().filter(known).collect();
     let seen: Vec<String> = req.seen.into_iter().filter(known).collect();
     let follow: Vec<String> = req.follow.iter().filter_map(|a| eth::parse_address(a)).collect();
+    let agents: Vec<String> = req.agents.iter().filter_map(|a| eth::parse_address(a)).collect();
     let hist: Vec<Event> = req
         .hist
         .into_iter()
@@ -435,6 +472,11 @@ async fn merge(State(app): State<Arc<App>>, auth: Auth, JsonBody(req): JsonBody<
         for a in follow {
             if !r.follow.contains(&a) && r.follow.len() < FOLLOW_MAX {
                 r.follow.push(a);
+            }
+        }
+        for a in agents {
+            if !r.agents.contains(&a) && r.agents.len() < AGENTS_MAX {
+                r.agents.push(a);
             }
         }
         if r.tz.is_empty() {

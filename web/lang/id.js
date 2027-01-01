@@ -189,7 +189,7 @@
     agent: {
       done: 'Pesanan', disp: 'Sengketa', dep: 'Deposit', reply: 'Balasan', rep: { '1h': 'Dalam 1 jam', '6h': 'Dalam 6 jam', '1d': 'Dalam sehari', slow: 'Lebih dari sehari' }, zero: 'Belum ada',
       of: 'dari harga tertera', min: v => `Minimal ¥${v} per pesanan`, flat: 'Per pesanan', free: 'Tanpa markup', at: v => `Harga ¥${v}`, add: v => `+ ¥${v}`, cap: v => `Hingga ¥${v} per pesanan`, noCap: 'Tanpa batas per pesanan',
-      shop: 'Toko', page: 'Lihat semua', ask: 'Kirim permintaan pembelian', askS: 'Anda membayar setelah agen memberi penawaran. Uang disimpan kontrak sampai barang Anda terima.', none: 'Tidak ada tautan? Tambahkan foto atau beberapa kata', send: 'Kirim permintaan',
+      shop: 'Toko', page: 'Lihat semua', ask: 'Kirim permintaan pembelian', askS: 'Anda membayar setelah agen memberi penawaran. Uang disimpan kontrak sampai barang Anda terima.', none: 'Tidak ada tautan? Tambahkan foto atau beberapa kata', send: 'Kirim permintaan', ask1: 'Tanya', more: 'Lainnya', own: 'Ini pernyataan Anda sendiri',
       ship: 'Pengiriman', region: 'Tujuan', toN: n => `${n} tujuan seluruhnya`,
     },
     share: { t: 'Bagikan', card: 'Pratinjau tautan', poster: 'Poster', more: 'Aplikasi lain', copy: 'Salin tautan', copied: 'Teks dan tautan tersalin', save: 'Simpan gambar', saving: 'Menyimpan', qr: 'Kode QR', qrT: 'Pindai untuk melihat', making: 'Membuat poster', go: n => `Poster tersimpan dan teks tersalin. Buka ${n} untuk mengirimnya.`, fail: 'Belum selesai. Coba lagi.', none: 'Halaman ini belum bisa dibagikan.', file: 'Akhuzan Market', way: { mail: 'Email' } },

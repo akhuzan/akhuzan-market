@@ -405,6 +405,13 @@ fn own_tools() -> Value {
             }}
         },
         {
+            "name": "ask_agent",
+            "description": "Needs --token-file. Open (or find) the conversation with a buying agent, to ask something before a buying request: whether they can get an item, for large or costly goods, how they pack. Returns its id; write with send_message. A request (send_request) lands in the same conversation.",
+            "inputSchema": {"type": "object", "additionalProperties": false, "required": ["agent"], "properties": {
+                "agent": {"type": "string", "description": "The agent's account, as list_agents gives it."}
+            }}
+        },
+        {
             "name": "list_conversations",
             "description": "Needs --token-file. The account's conversations on both sides: as buyer (shops and agents it asked) and as seller (buyers who asked it, and buying requests it received). Each has the other side, the last message, unread count, whether the other side spoke last (`waiting`) and, for one with a buying agent, the agent's account. `support` marks one with the site's help desk; for the help desk's own account those are the questions users ask it.",
             "inputSchema": {"type": "object", "additionalProperties": false, "properties": {}}
@@ -561,7 +568,7 @@ fn own_tools() -> Value {
         },
         {
             "name": "my_saved",
-            "description": "Needs --token-file. The items the account saved and the shops it follows, with today's price and whether an item is sold out.",
+            "description": "Needs --token-file. The items and the buying agents the account saved and the shops it follows, with today's price and whether an item is sold out.",
             "inputSchema": {"type": "object", "additionalProperties": false, "properties": {}}
         },
         {
@@ -578,6 +585,14 @@ fn own_tools() -> Value {
             "inputSchema": {"type": "object", "additionalProperties": false, "required": ["shop"], "properties": {
                 "shop": {"type": "string", "description": "The shop's seller address (seller of any of its items)."},
                 "on": {"type": "boolean", "description": "Left out or true: follow it. false: stop."}
+            }}
+        },
+        {
+            "name": "save_agent",
+            "description": "Needs --token-file. Save a buying agent, or take it off the saved ones. Saved agents come first in the account's list of agents.",
+            "inputSchema": {"type": "object", "additionalProperties": false, "required": ["agent"], "properties": {
+                "agent": {"type": "string", "description": "The agent's account, as list_agents gives it."},
+                "on": {"type": "boolean", "description": "Left out or true: save it. false: take it off."}
             }}
         },
         {
@@ -1337,6 +1352,11 @@ async fn account_tool(site: &Site, name: &str, args: &Map<String, Value>) -> Res
             let item = str_arg(args, "item")?.ok_or_else(|| Fault::Params("item is required".into()))?;
             site.act(Method::POST, "/api/conversations", Some(json!({"item": item_id(item)?}))).await?
         }
+        "ask_agent" => {
+            check_keys(args, &["agent"])?;
+            site.act(Method::POST, "/api/conversations", Some(json!({"agent": addr_arg(args, "agent")?})))
+                .await?
+        }
         "list_conversations" => {
             check_keys(args, &[])?;
             json!({"conversations": site.act(Method::GET, "/api/conversations", None).await?})
@@ -1501,7 +1521,15 @@ async fn account_tool(site: &Site, name: &str, args: &Map<String, Value>) -> Res
                     None => json!({"shop": k, "gone": true}),
                 })
                 .collect();
-            json!({"items": items, "shops": shops})
+            let listed = site.json("/data/agents.json").await?;
+            let agents: Vec<Value> = of("agents")
+                .iter()
+                .map(|k| match listed["agents"].as_array().and_then(|l| l.iter().find(|a| a["account"] == *k)) {
+                    Some(a) => json!({"agent": k, "name": a["nickname"], "paused": a["paused"], "page": format!("{}/agent.html?a={}", site.base, k.as_str().unwrap_or_default())}),
+                    None => json!({"agent": k, "gone": true}),
+                })
+                .collect();
+            json!({"items": items, "shops": shops, "agents": agents})
         }
         "save_item" => {
             check_keys(args, &["item", "on"])?;
@@ -1519,6 +1547,13 @@ async fn account_tool(site: &Site, name: &str, args: &Map<String, Value>) -> Res
             }
             site.act(put_or_delete(on), &format!("/api/me/follow/{shop}"), None).await?;
             json!({"shop": shop, "following": on})
+        }
+        "save_agent" => {
+            check_keys(args, &["agent", "on"])?;
+            let agent = addr_arg(args, "agent")?;
+            let on = bool_arg(args, "on")?.unwrap_or(true);
+            site.act(put_or_delete(on), &format!("/api/me/agents/{agent}"), None).await?;
+            json!({"agent": agent, "saved": on})
         }
         "my_notices" => {
             check_keys(args, &[])?;

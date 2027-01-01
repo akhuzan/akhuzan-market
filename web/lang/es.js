@@ -189,7 +189,7 @@
     agent: {
       done: 'Pedidos', disp: 'Disputas', dep: 'Depósito', reply: 'Respuesta', rep: { '1h': 'En 1 h', '6h': 'En 6 h', '1d': 'En un día', slow: 'Más de un día' }, zero: 'Ninguno',
       of: 'del precio de lista', min: v => `Mínimo ¥${v} por pedido`, flat: 'Por pedido', free: 'Sin recargo', at: v => `Precio ¥${v}`, add: v => `+ ¥${v}`, cap: v => `Hasta ¥${v} por pedido`, noCap: 'Sin límite por pedido',
-      shop: 'Tienda', page: 'Ver todo', ask: 'Enviar una solicitud de compra', askS: 'Pagas después de que el agente te dé su oferta. Un contrato guarda el dinero hasta que recibes el artículo.', none: '¿Sin enlace? Añade una foto o unas palabras', send: 'Enviar solicitud',
+      shop: 'Tienda', page: 'Ver todo', ask: 'Enviar una solicitud de compra', askS: 'Pagas después de que el agente te dé su oferta. Un contrato guarda el dinero hasta que recibes el artículo.', none: '¿Sin enlace? Añade una foto o unas palabras', send: 'Enviar solicitud', ask1: 'Preguntar', more: 'Más', own: 'Esta es tu propia declaración',
       ship: 'Envío', region: 'Destino', toN: n => `${n} destinos en total`,
     },
     share: { t: 'Compartir', card: 'Vista del enlace', poster: 'Cartel', more: 'Más apps', copy: 'Copiar enlace', copied: 'Texto y enlace copiados', save: 'Guardar imagen', saving: 'Guardando', qr: 'Código QR', qrT: 'Escanea para ver', making: 'Creando el cartel', go: n => `Cartel guardado y texto copiado. Abre ${n} para enviarlos.`, fail: 'No se completó. Inténtalo de nuevo.', none: 'Esta página no se puede compartir ahora.', file: 'Akhuzan Market', way: { mail: 'Correo' } },

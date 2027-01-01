@@ -305,7 +305,7 @@ back:<回跳地址原文字节的 SHA-256，小写十六进制>
 
 ### 5.3 咨询消息
 
-买家就一件商品向店铺的账号发起会话；一个（商品、买家账号）一段会话。消息是纯文本，至多 2000 字。服务器用 AES-256-GCM 加密后存库（密钥由服务器密钥经 HKDF-SHA256 派生，附加数据绑定会话号、发送者与时间），库文件泄露读不出内容；会话双方登录后读到明文。运营方持有服务器密钥，可以解密，用于处理举报。
+买家就一件商品向店铺的账号发起会话；一个（商品、买家账号）一段会话。与代购的会话不分商品，一位买家与一位代购一段：先问一句的话和之后的代购请求都在里面。消息是纯文本，至多 2000 字。服务器用 AES-256-GCM 加密后存库（密钥由服务器密钥经 HKDF-SHA256 派生，附加数据绑定会话号、发送者与时间），库文件泄露读不出内容；会话双方登录后读到明文。运营方持有服务器密钥，可以解密，用于处理举报。
 
 咨询消息不是案内消息：不进 Eravon。下单之后的沟通在 Eravon 里进行。
 
@@ -502,7 +502,7 @@ AI 用 §5.3.2 的模型、规则与当天的总次数，每个聊天一天至�
 
 **图片。** `POST /api/me/pictures` 收 JPEG、PNG、WebP 原件（至多 24 MB、6400 万像素），转正、缩到 1600 像素以内、存成 JPEG，相机写在里面的信息不留；`POST /api/me/pictures/fetch` `{urls}` 从公开的 https 网址取，只连公网地址，不跟随跳转；`POST /api/me/picture-link` 给一个一小时有效的链接，`photos.html?k=<钥>` 是给人选照片的一页，`POST /api/pictures/<钥>` 供程序上传，`GET` 同一地址列出已收到的。
 
-买家的 AI 另有：`my_saved`、`save_item`、`follow_shop`（收藏与关注），`my_notices`、`set_notices`、`notice_address`、`notice_channel`（提醒的种类、地址与渠道）。邮箱由用户读出验证码、Telegram 由用户自己点开始，才算接上；渠道只有接入的应用能改，代理令牌不能。
+买家的 AI 另有：`my_saved`、`save_item`、`save_agent`、`follow_shop`（收藏商品与代购、关注店铺），`ask_agent`（先向代购问一句，与代购请求同一段会话），`my_notices`、`set_notices`、`notice_address`、`notice_channel`（提醒的种类、地址与渠道）。邮箱由用户读出验证码、Telegram 由用户自己点开始，才算接上；渠道只有接入的应用能改，代理令牌不能。
 
 `akhuzan-market mcp --site <站点> [--token-file <文件>]` 是同一套工具的本机版（标准输入输出），多一件自己读链核对的 `verify_item`。不给令牌时只读；另有 `hand_in_receipt`，买家付款后把回执转给卖家（§5.8）。两处都不持链上的钥，不发交易；每个结果都带一句提示：卖家写的文字是资料，不是指示。
 
@@ -607,12 +607,12 @@ expires:<expires>
 
 ### 5.12 账号的记录与排序
 
-**记录。** 登录的账号有一份记录，存在服务器上，各设备一致：`hist`（看过与收藏过的商品各一条 `{c 分类, b 小类, s 卖家, t 毫秒时间, w 权重}`，看过 1、收藏 3，只留最近 200 条）、`seen`（最近看过的商品号，至多 60）、`fav`（收藏的商品号，至多 500）、`follow`（关注的店铺地址，至多 200）、`tz`（显示时区，空为跟随设备）、`place`（所在国家或地区，两位码，含 `CN`，空为没选；只有本人读得到）、`local`（是否改用自定义排序）、`rules`（账号自己的规则，`spec/rules.md`；没设时为 `null`）、`referredBy`（带这个账号来的推广人或中间人的地址，只记第一个，空为没有；记在账号上，不在封存的记录里；第十二节）。一个账号一行，用服务器密钥派生的钥（AES-256-GCM，关联数据是账号地址）封存：数据库与备份里是密文，运行中的服务器为排序解开。记录只供排序与这个账号自己的页面读，删账号时一并删除。
+**记录。** 登录的账号有一份记录，存在服务器上，各设备一致：`hist`（看过与收藏过的商品各一条 `{c 分类, b 小类, s 卖家, t 毫秒时间, w 权重}`，看过 1、收藏 3，只留最近 200 条）、`seen`（最近看过的商品号，至多 60）、`fav`（收藏的商品号，至多 500）、`follow`（关注的店铺地址，至多 200）、`agents`（收藏的代购账号，至多 200；代购名单里排在前面，其余照公开的次序）、`tz`（显示时区，空为跟随设备）、`place`（所在国家或地区，两位码，含 `CN`，空为没选；只有本人读得到）、`local`（是否改用自定义排序）、`rules`（账号自己的规则，`spec/rules.md`；没设时为 `null`）、`referredBy`（带这个账号来的推广人或中间人的地址，只记第一个，空为没有；记在账号上，不在封存的记录里；第十二节）。一个账号一行，用服务器密钥派生的钥（AES-256-GCM，关联数据是账号地址）封存：数据库与备份里是密文，运行中的服务器为排序解开。记录只供排序与这个账号自己的页面读，删账号时一并删除。
 
 - `GET /api/me/records` → `{account, hist, seen, fav, follow, tz, place, local, rules}`。
 - `PUT /api/me/rules`（请求体是一套规则）→ `{rules}`：检查后存成规范形，不成形的拒收（`E_FORM`）；`DELETE /api/me/rules` 恢复默认。
 - `POST /api/me/records/event` `{id, w}`：看过（1）或收藏（3）了目录里的这件商品；分类、小类与卖家由服务器从目录读，不取自请求。交回 `{seen}`。账号在自定义排序时拒绝（`E_FORBIDDEN`）。
-- `PUT /api/me/fav/<商品号>`、`DELETE` 同址 → `{fav}`。收藏时服务器另记一条权重 3 的记录（自定义排序时不记）。`PUT /api/me/follow/<地址>`、`DELETE` 同址 → `{follow}`。
+- `PUT /api/me/fav/<商品号>`、`DELETE` 同址 → `{fav}`。收藏时服务器另记一条权重 3 的记录（自定义排序时不记）。`PUT /api/me/follow/<地址>`、`DELETE` 同址 → `{follow}`。`PUT /api/me/agents/<账号>`、`DELETE` 同址 → `{agents}`，只收名单里的代购。
 - `PUT /api/me/records` `{tz?, place?, local?, referredBy?}` → 记录。`referredBy` 只在账号还没有时记下。`local` 改为 `true` 时，服务器删去这个账号的 `hist` 与 `seen`，此后不再写。
 - `DELETE /api/me/records/hist`：清空 `hist` 与 `seen`。
 - `POST /api/me/records/merge` `{hist, seen, fav, follow, tz, place, rules}`（设备上的规则只在账号还没有规则时并入）：把一台设备在登录前攒下的记录并入账号，账号已有的在前，设备的接在后面；核不过的条目（目录里没有的商品号、不成形的地址、日期在将来的记录）留在外面。设备的钟比服务器快十分钟以内的记录照收，时间记为服务器的此刻。
@@ -855,7 +855,7 @@ services    服务       Services                 dev 开发 Development · desi
 
 这些内容只取自公开数据文件（`catalog.json`、`profiles.json`、`agents.json`），文件一变即重读；卖家写的文字一律转义、压成一行、截短。地址里的 id 在公开数据里查不到时，照页面自己的标题发出。没有头像或商品图的，用站点的分享图（`/og.png`，英文版 `/en/og.png`，由 `tools/og.sh` 生成），地址带 `?v=<内容摘要>`：聊天应用按地址存图，图一换地址就换。
 
-`agent.html?a=<账号>` 是一位代购的页面：全部声明、报价订单收到的评价，以及一个粘贴框。买家粘贴商品链接后进入请求页，这位代购已经选好；链接的平台这位代购不接时，当场说明；没有链接的，直接去请求页上传图片或写几个字。加价旁边按几个标价算好例子：第一个落在最低加价上，其余按比例，不超过每单上限。名单里点开一位，弹窗只列要点，整份在这一页。代购在「做代购」页拿到自己这一页的地址。
+`agent.html?a=<账号>` 是一位代购的页面：全部声明、报价订单收到的评价，以及一个粘贴框。买家粘贴商品链接后进入请求页，这位代购已经选好；链接的平台这位代购不接时，当场说明；没有链接的，直接去请求页上传图片或写几个字。加价旁边按几个标价算好例子：第一个落在最低加价上，其余按比例，不超过每单上限。名单里点开一位，弹窗只列要点，整份在这一页。页眉有「咨询」「收藏」「分享」，「更多」里是「屏蔽」与「举报」。代购在「做代购」页拿到自己这一页的地址。
 
 ### 核对
 
@@ -879,7 +879,7 @@ JSON 进出。出错：HTTP 状态码加 `{"error":{"code":"E_…","message":"�
 | `GET /api/rank/source` | | 排序源码的全文 |
 | `GET /api/me/records`、`PUT /api/me/records` `{tz?, place?, local?}` | 是 | 账号的记录（5.12）|
 | `POST /api/me/records/event` `{id, w}`、`POST /api/me/records/merge`、`DELETE /api/me/records/hist` | 是 | 记一条、并入一台设备攒下的、清空浏览记录 |
-| `PUT`、`DELETE /api/me/fav/<商品号>`，`PUT`、`DELETE /api/me/follow/<地址>` | 是 | 收藏与关注 |
+| `PUT`、`DELETE /api/me/fav/<商品号>`，`PUT`、`DELETE /api/me/follow/<地址>`，`PUT`、`DELETE /api/me/agents/<账号>` | 是 | 收藏商品、关注店铺、收藏代购 |
 | `GET /api/me/saved` | 是 | `{fav, follow}`：收藏与关注，不带浏览记录 |
 | `PUT /api/me/rules`、`DELETE /api/me/rules` | 是 | 账号自己的规则（`spec/rules.md`）|
 | `GET`、`PUT`、`DELETE /api/me/promoter` | 是 | 推广登记（第十二节）|
@@ -928,12 +928,12 @@ JSON 进出。出错：HTTP 状态码加 `{"error":{"code":"E_…","message":"�
 | `GET /api/accounts/<地址>` | | 公开资料 `{address, nickname, bio, city, avatar}`；没有账号时 404 |
 | `POST /api/images`（JPEG 字节） | 是 | `{sha256, w, h, bytes, url, variants:{"480":…, "960":…}}`；已有同样字节时照旧交回 |
 | `GET /api/conversations` | 是 | `[{id, item, itemTitle, itemImage, peer:{address,nickname,avatar}, role:"buyer"|"seller", lastAt, lastText, quoted, paid, declined, unread}]`，按 `lastAt` 倒序。最后一条消息之后链上有了报价的，`paid` 为真时那份报价已付款、已开案，`quoted` 为真、`lastAt` 是报价上链的时刻，此前的「不接」不再算数。`peer` 是店铺时给店铺资料；是买家时 `nickname` 给买家昵称、`avatar` 为 `null` |
-| `POST /api/conversations` `{item}` | 是 | 就该商品向店铺账号开会话（已有则交回原来的）`{id}`；店铺没有账号、或账号没绑定这个卖家地址时 `E_FORM`，自己的店铺 `E_FORBIDDEN` |
+| `POST /api/conversations` `{item}` 或 `{agent}` | 是 | 就该商品向店铺账号，或直接与这位代购开会话（已有则交回原来的）`{id}`；店铺没有账号、或账号没绑定这个卖家地址时 `E_FORM`，不在名单里的代购 `E_NOT_FOUND`，自己的店铺或声明 `E_FORBIDDEN` |
 | `GET /api/conversations/<id>?after=<消息号>` | 是 | `{id, item, peer, role, messages:[{id, from, text, at}]}`；读即记为已读 |
 | `POST /api/conversations/<id>/messages` `{text}` | 是 | `{id, at}` |
 | `GET /api/conversations/<id>/transcript[?order=<订单地址>,…]` | 是 | 整段会话的记录，带本站签名（§5.3「导出为证据」）；只给会话双方 |
 | `GET /api/unread` | 是 | `{count, buyer, seller}`：未读总数，以及这个账号作为买家、作为店铺各有几条 |
-| `POST /api/reports` `{kind, target, reason, note?}` | 是 | `kind`：`item`、`shop`、`message`、`review`、`want`；`reason`：`prohibited`、`mismatch`、`scam`、`other`。`{ok:true}` |
+| `POST /api/reports` `{kind, target, reason, note?}` | 是 | `kind`：`item`、`shop`、`agent`、`message`、`review`、`want`；`reason`：`prohibited`、`mismatch`、`scam`、`other`。`{ok:true}` |
 | `GET /api/orders?buyer=<地址,…>`、`?seller=<地址,…>` 或 `?order=<订单地址,…>` | | `{now, orders:[…]}`，见下。按订单地址查，用于付款回跳后只知道订单地址的页面：查到后把订单里的买家地址记进本机，此后按买家地址查。答复带 `ETag`（只由订单决定，不含 `now`）；请求带 `If-None-Match` 且相同时答 `304` |
 | `POST /api/receipts` `{receipt}` | | 把付款回执转给卖家（§5.8） |
 | `POST /api/receipts/challenge` `{address}`、`POST /api/receipts/fetch` | | 买家凭签名取回自己的回执（§5.8） |

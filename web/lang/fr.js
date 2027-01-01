@@ -189,7 +189,7 @@
     agent: {
       done: 'Commandes', disp: 'Litiges', dep: 'Dépôt', reply: 'Réponse', rep: { '1h': 'Sous 1 h', '6h': 'Sous 6 h', '1d': 'Sous un jour', slow: 'Plus d’un jour' }, zero: 'Aucun',
       of: 'du prix affiché', min: v => `Au moins ¥${v} par commande`, flat: 'Par commande', free: 'Sans majoration', at: v => `Prix ¥${v}`, add: v => `+ ¥${v}`, cap: v => `Jusqu’à ¥${v} par commande`, noCap: 'Sans limite par commande',
-      shop: 'Boutique', page: 'Tout voir', ask: 'Envoyer une demande d’achat', askS: 'Vous payez après l’offre de l’agent. Un contrat garde l’argent jusqu’à la réception.', none: 'Pas de lien ? Ajoutez une photo ou quelques mots', send: 'Envoyer la demande',
+      shop: 'Boutique', page: 'Tout voir', ask: 'Envoyer une demande d’achat', askS: 'Vous payez après l’offre de l’agent. Un contrat garde l’argent jusqu’à la réception.', none: 'Pas de lien ? Ajoutez une photo ou quelques mots', send: 'Envoyer la demande', ask1: 'Demander', more: 'Plus', own: 'C’est votre propre déclaration',
       ship: 'Livraison', region: 'Vers', toN: n => `${n} destinations au total`,
     },
     share: { t: 'Partager', card: 'Aperçu du lien', poster: 'Affiche', more: 'Autres applis', copy: 'Copier le lien', copied: 'Texte et lien copiés', save: 'Enregistrer l’image', saving: 'Enregistrement', qr: 'Code QR', qrT: 'Scannez pour voir', making: 'Création de l’affiche', go: n => `Affiche enregistrée et texte copié. Ouvrez ${n} pour les envoyer.`, fail: 'Non terminé. Réessayez.', none: 'Cette page ne peut pas être partagée pour le moment.', file: 'Akhuzan Market', way: { mail: 'E-mail' } },

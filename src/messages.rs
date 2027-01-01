@@ -218,7 +218,60 @@ pub fn clean_text(s: &str) -> String {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct OpenReq {
-    item: String,
+    /// About an item of a shop's, or with a buying agent: one of the two.
+    #[serde(default)]
+    item: Option<String>,
+    #[serde(default)]
+    agent: Option<String>,
+}
+
+/// Whether an account's declaration stands in the directory: passed review, not stopped, nor
+/// selling with a stopped key (spec §5.4).
+pub(crate) fn listed_agent(c: &Connection, agent: &str) -> ApiResult<Option<crate::agents::Declaration>> {
+    let Some(d) = crate::agents::load(c, agent)? else { return Ok(None) };
+    let mut stopped = crate::agents::stopped(c, agent)?;
+    for k in crate::accounts::sellers_of(c, agent)? {
+        stopped |= crate::agents::stopped(c, &k)?;
+    }
+    Ok((!stopped && crate::agents::decision(c, &d.key)?.0 == "pass").then_some(d))
+}
+
+/// What the conversation is keyed by and whose inbox it lands in. An agent's one talk with a
+/// buyer holds their questions and their requests alike.
+fn inbox(c: &Connection, me: &str, req: OpenReq) -> ApiResult<(String, String)> {
+    let item = match (req.item, req.agent) {
+        (Some(item), None) => item,
+        (None, Some(a)) => {
+            let a = eth::parse_address(&a).ok_or_else(|| ApiError::form("agent is an account address"))?;
+            if a == me {
+                return Err(ApiError::forbidden("this is your own declaration"));
+            }
+            return match listed_agent(c, &a)? {
+                Some(_) => Ok((format!("{AGENT_ITEM}{a}"), a)),
+                None => Err(ApiError::not_found("no such buying agent in the directory")),
+            };
+        }
+        _ => return Err(ApiError::form("give item or agent")),
+    };
+    let shop: Option<(Option<String>, String)> = c
+        .query_row("SELECT account, seller FROM items WHERE id = ?", [&item], |r| Ok((r.get(0)?, r.get(1)?)))
+        .optional()?;
+    // The shop's inbox is the account its seller key names on chain, once that
+    // account names the key back: a key cannot point buyers at someone else's inbox.
+    let shop = match shop {
+        None => return Err(ApiError::not_found("no such item")),
+        Some((Some(a), seller)) if crate::accounts::bound(c, &a.to_ascii_lowercase(), &seller)? => {
+            if crate::agents::stopped(c, &seller)? || crate::agents::stopped(c, &a.to_ascii_lowercase())? {
+                return Err(ApiError::form("this shop is no longer served by the market"));
+            }
+            a.to_ascii_lowercase()
+        }
+        Some(_) => return Err(ApiError::form("this shop has no market account to message")),
+    };
+    if shop == me {
+        return Err(ApiError::forbidden("this is your own shop"));
+    }
+    Ok((item, shop))
 }
 
 async fn open(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): JsonBody<OpenReq>) -> ApiResult<Json<Value>> {
@@ -226,26 +279,9 @@ async fn open(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): Js
     let id = app
         .store
         .write(move |c| {
-            let shop: Option<(Option<String>, String)> = c
-                .query_row("SELECT account, seller FROM items WHERE id = ?", [&req.item], |r| Ok((r.get(0)?, r.get(1)?)))
-                .optional()?;
-            // The shop's inbox is the account its seller key names on chain, once that
-            // account names the key back: a key cannot point buyers at someone else's inbox.
-            let shop = match shop {
-                None => return Err(ApiError::not_found("no such item")),
-                Some((Some(a), seller)) if crate::accounts::bound(c, &a.to_ascii_lowercase(), &seller)? => {
-                    if crate::agents::stopped(c, &seller)? || crate::agents::stopped(c, &a.to_ascii_lowercase())? {
-                        return Err(ApiError::form("this shop is no longer served by the market"));
-                    }
-                    a.to_ascii_lowercase()
-                }
-                Some(_) => return Err(ApiError::form("this shop has no market account to message")),
-            };
-            if shop == me {
-                return Err(ApiError::forbidden("this is your own shop"));
-            }
+            let (item, shop) = inbox(c, &me, req)?;
             let existing: Option<i64> = c
-                .query_row("SELECT id FROM conversations WHERE item = ? AND buyer = ?", params![req.item, me], |r| r.get(0))
+                .query_row("SELECT id FROM conversations WHERE item = ? AND buyer = ?", params![item, me], |r| r.get(0))
                 .optional()?;
             if let Some(id) = existing {
                 return Ok(id);
@@ -261,7 +297,7 @@ async fn open(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): Js
             }
             c.execute(
                 "INSERT INTO conversations (item, buyer, seller, created_at, last_at) VALUES (?,?,?,?,?)",
-                params![req.item, me, shop, now, now],
+                params![item, me, shop, now, now],
             )?;
             Ok(c.last_insert_rowid())
         })
