@@ -609,7 +609,7 @@ button.ag:hover,a.ag:hover{box-shadow:var(--shadow);transform:translateY(-2px);b
 .gallery{position:sticky;top:calc(var(--hh) + 16px);display:flex;flex-direction:column;gap:10px}
 .gallery .main{position:relative;border-radius:18px;overflow:hidden;background:var(--bg2);width:min(340px,30vw)}
 .thumbs{display:flex;gap:8px;width:min(340px,30vw);flex-wrap:wrap}
-.track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.track{display:flex;overflow-x:auto;overscroll-behavior-x:none;scroll-snap-type:x mandatory;scrollbar-width:none}
 .track:focus:not(:focus-visible){outline:none}
 .track::-webkit-scrollbar{display:none}
 .track img{flex:0 0 100%;width:100%;height:auto;aspect-ratio:3/4;object-fit:cover;scroll-snap-align:start;user-select:none}
@@ -625,8 +625,8 @@ button.ag:hover,a.ag:hover{box-shadow:var(--shadow);transform:translateY(-2px);b
 .thumbs button:hover{opacity:1}
 .thumbs button.on{border-color:var(--accent-line);opacity:1}
 @media (max-width:1100px) and (min-width:901px){.item{gap:36px}}
-/* 窄屏：图在上，居中，不占满屏宽 */
-@media (max-width:900px){.item{grid-template-columns:1fr;gap:18px}.gallery{position:static;align-items:center}.gallery .main{width:min(240px,64vw)}.thumbs{display:none}}
+/* 窄屏：图在上，铺满页面宽度；平板上居中，不再放大 */
+@media (max-width:900px){.item{grid-template-columns:1fr;gap:18px}.gallery{position:static;align-items:center}.gallery .main{width:min(100%,480px)}.thumbs{display:none}}
 .info{padding-top:4px;min-width:0}
 .info h1{font-size:24px;line-height:1.4;font-weight:500;margin:0 0 14px;letter-spacing:0}
 .info .price b{font-size:34px}
