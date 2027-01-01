@@ -905,6 +905,9 @@ async fn market_info(site: &Site, args: &Map<String, Value>) -> Result<Value, Fa
     }))
 }
 
+/// What the figures of an agent are in. A minimum without its currency was read out as one.
+const AGENT_UNITS: &str = "fee.min and cap are Chinese yuan (CNY) per order; fee.bps is the markup, 100 is 1 %; prices in rates are USDC and weights grams. Say the currency with every amount.";
+
 async fn list_agents(site: &Site, args: &Map<String, Value>) -> Result<Value, Fault> {
     check_keys(args, &["link", "platforms", "country", "scope"])?;
     let mut platforms = strs_arg(args, "platforms")?;
@@ -951,7 +954,7 @@ async fn list_agents(site: &Site, args: &Map<String, Value>) -> Result<Value, Fa
             })
         })
         .collect();
-    Ok(json!({"site": site.base, "platforms": platforms, "agents": list}))
+    Ok(json!({"site": site.base, "platforms": platforms, "units": AGENT_UNITS, "agents": list}))
 }
 
 async fn get_agent(site: &Site, args: &Map<String, Value>) -> Result<Value, Fault> {
@@ -962,7 +965,7 @@ async fn get_agent(site: &Site, args: &Map<String, Value>) -> Result<Value, Faul
         .as_array()
         .and_then(|l| l.iter().find(|a| a["account"] == account.as_str()))
         .ok_or_else(|| Fault::Tool(format!("no agent at {account}: the declaration may be withdrawn, unreviewed or stopped")))?;
-    Ok(json!({"site": site.base, "agent": a, "page": format!("{}/agent.html?a={account}", site.base)}))
+    Ok(json!({"site": site.base, "units": AGENT_UNITS, "agent": a, "page": format!("{}/agent.html?a={account}", site.base)}))
 }
 
 async fn get_shop(site: &Site, args: &Map<String, Value>) -> Result<Value, Fault> {

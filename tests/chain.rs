@@ -4544,6 +4544,9 @@ async fn requests_abroad() {
     assert_eq!(found["agents"][0]["page"], format!("{}/agent.html?a={agent}", srv.base));
     assert!(tool_json(&got[1])["agents"].as_array().unwrap().is_empty());
     assert_eq!(tool_json(&got[2])["agent"]["scope"], "both");
+    for a in [&found, &tool_json(&got[2])] {
+        assert!(a["units"].as_str().is_some_and(|u| u.contains("fee.min and cap are Chinese yuan (CNY)")), "{a}");
+    }
     assert_eq!(tool_json(&got[3])["quotes"].as_array().unwrap().len(), 2);
     let info = tool_json(&got[4]);
     assert!(info["platforms"].as_array().is_some_and(|p| p.iter().any(|x| x["id"] == "jd")) && info["categories"].is_array());

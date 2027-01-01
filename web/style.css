@@ -13,7 +13,7 @@
   --accent:#dcefe5;--accent-h:#cde7da;--accent-soft:#eef7f2;--accent-ink:#2c6a53;--on-accent:#1f5642;--accent-line:#6aa98f;
   --sun:#b38f52;--warn:#84652b;--warn-soft:#f6f1e6;--warm:#84652b;--warm-soft:#f6f1e6;--red:#b3362d;--heart:#c8485c;
   --r:14px;--r-s:12px;--r-m:10px;--r-card:16px;--r-pill:999px;--hh:66px;
-  --glass:rgba(255,255,255,.72);--glass-pop:rgba(255,255,255,.78);--glass-line:rgba(255,255,255,.75);--glass-blur:saturate(1.8) blur(22px);--glass-in:inset 0 1px 0 rgba(255,255,255,.8);
+  --glass:rgba(255,255,255,.72);--glass-pop:rgba(255,255,255,.78);--pop:#ffffff;--glass-line:rgba(255,255,255,.75);--glass-blur:saturate(1.8) blur(22px);--glass-in:inset 0 1px 0 rgba(255,255,255,.8);
   --shadow:0 1px 2px rgba(20,40,32,.04),0 12px 32px rgba(20,40,32,.08);
   --shadow-s:0 1px 2px rgba(20,40,32,.05);
   --font:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC","Helvetica Neue",Arial,sans-serif;
@@ -25,7 +25,7 @@
   --ink:#e9ece9;--ink2:#aeb4b0;--ink3:#7b827e;
   --line:#262a28;--line2:#383d3a;
   --accent:#22382f;--accent-h:#2b463b;--accent-soft:#18241f;--accent-ink:#a5d3bf;--on-accent:#d3ecdf;--accent-line:#6fae97;
-  --glass:rgba(22,24,23,.7);--glass-pop:rgba(30,33,32,.78);--glass-line:rgba(255,255,255,.08);--glass-in:inset 0 1px 0 rgba(255,255,255,.05);
+  --glass:rgba(22,24,23,.7);--glass-pop:rgba(30,33,32,.78);--pop:#1e2120;--glass-line:rgba(255,255,255,.08);--glass-in:inset 0 1px 0 rgba(255,255,255,.05);
   --sun:#c9a868;--warn:#d4b47a;--warn-soft:#2a2418;--warm:#d4b47a;--warm-soft:#2a2418;--red:#ee8a82;--heart:#f07a8c;
   --shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.4);--shadow-s:0 1px 2px rgba(0,0,0,.4);
   color-scheme:dark;
@@ -82,7 +82,7 @@ main.wrap{min-height:60vh}
 .search input:focus{border-color:var(--accent-line);background:var(--bg);box-shadow:0 0 0 4px var(--accent-soft)}
 .sbtn{position:absolute;inset-inline-end:5px;height:34px;padding:0 18px;border-radius:var(--r-pill);border:0;background:var(--accent);color:var(--on-accent);font-weight:600;font-size:14px}
 .sbtn:hover{background:var(--accent-h)}
-.suggest{position:absolute;inset-inline-start:0;inset-inline-end:0;top:52px;background:var(--glass-pop);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);border:1px solid var(--glass-line);border-radius:18px;box-shadow:var(--shadow),var(--glass-in);padding:8px;z-index:5;max-height:min(70vh,480px);overflow:auto}
+.suggest{position:absolute;inset-inline-start:0;inset-inline-end:0;top:52px;background:var(--pop);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow),var(--glass-in);padding:8px;z-index:5;max-height:min(70vh,480px);overflow:auto}
 .sg-h{display:flex;justify-content:space-between;align-items:center;padding:6px 10px 4px;font-size:12.5px;color:var(--ink3)}
 .sg-h button{border:0;background:none;color:var(--ink3);font-size:12.5px;padding:2px 4px}
 .sg-h button:hover{color:var(--ink)}
@@ -111,7 +111,7 @@ main.wrap{min-height:60vh}
 .unread.dot{top:-1px;inset-inline-end:-2px;min-width:0;width:8px;height:8px;padding:0;font-size:0;line-height:0;border-radius:50%;background:var(--warm)}
 /* 我的账户：移上去或聚焦时展开 */
 .acctwrap{position:relative;display:inline-flex}
-.acctmenu{position:absolute;inset-inline-end:0;top:100%;min-width:200px;margin-top:8px;background:var(--glass-pop);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);border:1px solid var(--glass-line);border-radius:18px;box-shadow:var(--shadow),var(--glass-in);padding:8px;display:none;z-index:40}
+.acctmenu{position:absolute;inset-inline-end:0;top:100%;min-width:200px;margin-top:8px;background:var(--pop);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow),var(--glass-in);padding:8px;display:none;z-index:40}
 .acctmenu::before{content:"";position:absolute;inset-inline-start:0;inset-inline-end:0;top:-10px;height:10px}
 .acctwrap:hover .acctmenu,.acctwrap:focus-within .acctmenu{display:block}
 .acctmenu a,.acctmenu button{display:flex;align-items:center;width:100%;height:38px;padding:0 12px;border:0;border-radius:var(--r-m);background:none;font-size:14px;color:var(--ink);text-align:start}
@@ -150,7 +150,7 @@ main.wrap{min-height:60vh}
   .nav>.btn{display:none}
   .nav>.langsw{margin:0}
   .sbtn{display:none}
-  .search input{height:38px;padding-inline-end:14px;font-size:15px}
+  .search input{height:38px;padding-inline:36px 6px}
   .search>svg{inset-inline-start:13px}
 }
 
@@ -296,7 +296,7 @@ a.row:hover{background:var(--bg2)}
 .picker{position:relative}
 .pick{width:100%;text-align:start;cursor:pointer}
 .pick.unset{color:var(--ink3)}
-.pickpop{position:absolute;inset-inline-start:0;inset-inline-end:0;top:calc(100% + 6px);z-index:20;background:var(--glass-pop);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);border:1px solid var(--glass-line);border-radius:18px;box-shadow:var(--shadow),var(--glass-in);padding:8px}
+.pickpop{position:absolute;inset-inline-start:0;inset-inline-end:0;top:calc(100% + 6px);z-index:20;background:var(--pop);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow),var(--glass-in);padding:8px}
 .picklist{max-height:280px;overflow:auto;margin-top:6px}
 .pickh{padding:8px 12px 4px;font-size:12px;color:var(--ink3)}
 .pickrow{display:block;width:100%;padding:8px 12px;border:0;border-radius:var(--r-m);background:none;font-size:14px;color:var(--ink);text-align:start}
@@ -2937,3 +2937,7 @@ a.wrow:hover{border-color:var(--line2);box-shadow:var(--shadow-s)}
 .apmenu .ic{color:var(--ink2)}
 @media (max-width:640px){.apmenu{inset-inline:auto 0}}
 .favh{margin:0 0 10px;font-size:14px;font-weight:600}
+
+/* iPhone 点进小于 16px 的输入框会把整页放大，右边就切掉了：手机与触屏上一律 16px */
+@media (max-width:760px),(pointer:coarse){input,textarea,select{font-size:16px!important}}
+@media (max-width:760px){.dg .paste .pin input{padding:0 16px}}
