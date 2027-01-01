@@ -2779,7 +2779,7 @@ a.wrow:hover{border-color:var(--line2);box-shadow:var(--shadow-s)}
 .shact:hover{border-color:var(--accent-line);background:var(--accent-soft)}
 .shact span{color:var(--accent-ink)}
 .shact svg{width:17px;height:17px;display:block}
-@media (min-width:901px){.info .ttl{justify-content:flex-start}}
+@media (min-width:901px){.shttl{display:none}}
 @media (max-width:480px){.shways{grid-template-columns:repeat(4,minmax(0,1fr))}}
 [dir=rtl] [data-share] svg{transform:scaleX(-1)}
 /* 代购声明：弹窗与代购页（agent.js） */
