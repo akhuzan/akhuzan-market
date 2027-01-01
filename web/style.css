@@ -2875,6 +2875,7 @@ a.wrow:hover{border-color:var(--line2);box-shadow:var(--shadow-s)}
 .apmain{display:flex;flex-direction:column;gap:30px;min-width:0}
 .aptwo{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:24px 32px}
 .apask{grid-column:2;position:sticky;top:calc(var(--hh) + 18px);display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:20px;border:1px solid var(--line2);border-radius:20px;background:var(--bg);box-shadow:var(--shadow-s)}
+.apask .linkbtn{max-width:100%;white-space:normal;text-align:start;overflow-wrap:anywhere}
 .apask h2{margin:0;font-size:17px;font-weight:650}
 .apask .hint{margin:0;padding-top:12px;border-top:1px solid var(--line);font-size:13px;line-height:1.65;text-wrap:balance}
 .apask .paste{width:100%}
@@ -2897,7 +2898,8 @@ a.wrow:hover{border-color:var(--line2);box-shadow:var(--shadow-s)}
   .appage .aphd{align-items:flex-start;gap:14px;padding:18px 16px;border-radius:18px}
   .appage .aphd>.av.xl{width:64px;height:64px;font-size:25px;box-shadow:0 0 0 3px var(--bg)}
   .appage .apnm h1{font-size:20px}
-  .appage .apacts{margin:22px 0 0 -78px;flex-wrap:nowrap}
+  .appage .apacts{margin:22px 0 0 -78px}
+  .apacts .btn.sm{flex:none}
   [dir=rtl] .appage .apacts{margin:22px -78px 0 0}
   /* 拼块只到名字那一截，往下淡出，不落在简介后面 */
   .appage .apban{inset-block:0 auto;height:84px;mask:linear-gradient(to left,#000 38%,transparent) intersect,linear-gradient(#000 45%,transparent);border-end-end-radius:0}
@@ -2924,7 +2926,7 @@ a.wrow:hover{border-color:var(--line2);box-shadow:var(--shadow-s)}
 .apsave.faved{color:var(--heart)}
 .apsave.faved svg{fill:currentColor}
 .apacts .btn.sm:not(.icon-only){display:inline-flex;align-items:center;gap:6px;padding:0 14px}
-.apacts .apsave.faved span{color:var(--ink)}
+.apacts .apsave.faved span:not(.ic){color:var(--ink)}
 .apacts{flex-wrap:wrap}
 .apmore{position:relative;display:inline-flex}
 .apmenu{position:absolute;z-index:6;top:calc(100% + 6px);inset-inline-start:0;min-width:148px;padding:6px;border:1px solid var(--line2);border-radius:14px;background:var(--bg);box-shadow:var(--shadow)}
