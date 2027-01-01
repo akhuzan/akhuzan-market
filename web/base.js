@@ -852,6 +852,21 @@
     return { close, mask, swap, quit, left: () => { left = null; } };
   }
 
+  /* 问答的展开与收起：浏览器自己的是一下子弹开的。这里把高度从现在过渡到要去的，半路上再点就从半路折回 */
+  const folding = new WeakMap();
+  document.addEventListener('click', e => {
+    const q = e.target.closest && e.target.closest('.qa>summary'); if (!q || e.defaultPrevented) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || !q.parentNode.animate) return;
+    e.preventDefault();
+    const d = q.parentNode, was = folding.get(d), from = d.getBoundingClientRect().height, opening = was ? !was.opening : !d.open;
+    if (was) was.run.cancel(); d.open = true; d.classList.toggle('shut', !opening);
+    const line = d.offsetHeight - d.clientHeight, to = opening ? d.getBoundingClientRect().height : q.getBoundingClientRect().height + line;
+    d.style.overflow = 'hidden';
+    const run = d.animate({ height: [from + 'px', to + 'px'] }, { duration: Math.min(420, 220 + Math.abs(to - from) * .6), easing: 'cubic-bezier(.3,.7,.2,1)' });
+    folding.set(d, { run, opening });
+    run.onfinish = () => { folding.delete(d); if (!opening) d.open = false; d.classList.remove('shut'); d.style.overflow = ''; };
+  });
+
   /* ---------- 数据：目录、资料、读数 ---------- */
   let CAT, PROF = {}, STATE = { funds: {} }, CONF = { sample: false, rpc: {}, siteOrigin: location.origin }, PHOTOS = {};
   let loading;

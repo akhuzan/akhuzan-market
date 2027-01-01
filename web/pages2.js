@@ -1989,8 +1989,11 @@
       el('button', { type: 'button', class: 'opt', id: 'rf-other', onclick: () => { sh.close(); A.openBind(a => register(a, F.changed), true); } }, el('span', {}, F.other), icon('right', 16)),
       el('div', { class: 'acts' }, wd, el('span', {}))));
     }
+    let shown = '';
     function draw() {
       const own = A.ownAddrs(acct), open = !!(mine && mine.bound), head = el('h2', {}, F.card);
+      /* 换了一种样子（登录、绑定、有了链接）时淡入；只是数字变了的不闪 */
+      const now = [!!acct, own.length, open].join(); card.classList.remove('wait'); if (now !== shown) { shown = now; card.classList.remove('fresh'); void card.offsetWidth; card.classList.add('fresh'); }
       card.classList.toggle('locked', !open);
       if (!acct) return card.replaceChildren(head, shut(F.lockIn, big('rf-login', S.login, () => A.openLogin(async a => { acct = a; await load(); draw(); }))), ...nums(null));
       if (!own.length) return card.replaceChildren(head, shut(F.lockBind, big('rf-bind', F.bind, bind)), ...nums(null));
@@ -2011,16 +2014,17 @@
           fixed ? null : el('button', { type: 'button', class: 'linkbtn', id: 'rf-change-go', onclick: changeSheet }, F.change)))));
     }
     const dl = rows => el('dl', { class: 'fdl' }, rows.map(([k, v]) => el('div', {}, el('dt', {}, k), el('dd', {}, v))));
+    /* 上面一排：说明与面板；中间一排：四步；下面：常见问题。三排各管各的高度，问答展开时别处不动 */
+    card.append(el('i', { class: 'skl w30' }), el('i', { class: 'skl w80' }), el('i', { class: 'skl' }), el('i', { class: 'skl w60' })); card.classList.add('wait');
     box.replaceChildren(
       el('div', { class: 'pagehead' }, el('h1', {}, F.t)),
       el('div', { class: 'promo' },
-        el('div', { class: 'fees' },
-          el('p', { class: 'lede' }, F.lede),
-          dl([[F.share, F.shareV], [F.term, F.termV], [F.from, F.fromV], [F.how, F.howV]]),
-          el('ol', { class: 'fsteps' }, F.steps.map(([h, t], i) => el('li', {}, el('i', {}, String(i + 1)), el('div', {}, el('b', {}, h), el('span', {}, t))))),
-          el('p', { class: 'fpartner' }, F.partner, ' ', el('a', { class: 'more', href: A.GUILD_SITE + 'guild.html#g5', target: '_blank', rel: 'noopener' }, F.guild, icon('ext', 13)))),
-        card,
-        el('section', { class: 'pfaq', id: 'faq' }, el('h2', {}, F.faq), el('div', { class: 'faq' }, F.qa.map(([q, a]) => el('details', { class: 'qa' }, el('summary', {}, q), a.map(x => Array.isArray(x) ? el('ul', {}, x.map(y => el('li', {}, y))) : el('p', {}, x))))))));
+        el('div', { class: 'fees' }, el('p', { class: 'lede' }, F.lede), dl([[F.share, F.shareV], [F.term, F.termV], [F.from, F.fromV], [F.how, F.howV]])),
+        card),
+      el('ol', { class: 'fsteps across' }, F.steps.map(([h, t], i) => el('li', { style: `--i:${i}` }, el('i', {}, String(i + 1)), el('div', {}, el('b', {}, h), el('span', {}, t))))),
+      el('section', { class: 'pfaq', id: 'faq' }, el('h2', {}, F.faq),
+        el('div', { class: 'faq' }, F.qa.map(([q, a]) => el('details', { class: 'qa' }, el('summary', {}, q), el('div', { class: 'qin' }, a.map(x => Array.isArray(x) ? el('ul', {}, x.map(y => el('li', {}, y))) : el('p', {}, x)))))),
+        el('p', { class: 'fpartner' }, F.partner, ' ', el('a', { class: 'more', href: A.GUILD_SITE + 'guild.html#g5', target: '_blank', rel: 'noopener' }, F.guild, icon('ext', 13)))));
     await load(); draw();
     /* 数字随链上的订单变：页面开着时每分钟重读一次，切回来时也读一次；没变就不重画 */
     const refresh = async () => { if (document.hidden || !acct || !mine) return; const was = JSON.stringify(mine); await load(); if (JSON.stringify(mine) !== was) draw(); };
