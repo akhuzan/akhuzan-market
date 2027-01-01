@@ -39,10 +39,10 @@ try {
   await P.until('登录成功', `!!JSON.parse(localStorage.getItem('am.session') || 'null')`); const who = await P.api('GET', '/me'); ok(who.body.address === a, '账号就是钱包地址'); ok(!(await P.ev(`localStorage.getItem('am.phone')`)), '用过的编号不留');
 
   step('钱包跳回来：浏览器新开一页，领走登录，回到原来那一页');
-  const opened = async (ua, want, pre) => { const T = await tab(); await T.cdp('Emulation.setUserAgentOverride', { userAgent: ua }); await T.go(pre || '/agents.html?to=JP'); if (pre) await T.ev(`AM.backTo = 'grok'`); await T.ev('AM.openLogin()'); await T.click('#lg-wallet'); await T.until('选钱包', `!!document.querySelector('.wapps a')`); await T.ev(`document.addEventListener('click', e => { if (e.target.closest('.wapps a')) e.preventDefault(); }, true); document.querySelector('.wapps a').click()`); await T.has('.sheet', '等待签名'); const u = `${SITE}/w/${await T.ev(`JSON.parse(localStorage.getItem('am.phone')).id`)}`, who = await wallet(u); await W.click('#go'); await W.until('回去的键', `!!document.querySelector('#back')`); const href = await W.ev(`document.querySelector('#back').getAttribute('href')`); ok(href.startsWith(want), href.slice(0, 120)); return { T, who }; };
+  const opened = async (ua, want, pre, via) => { const T = await tab(); await T.cdp('Emulation.setUserAgentOverride', { userAgent: ua }); await T.go(pre || '/agents.html?to=JP'); if (pre) await T.ev(`AM.backTo = 'grok'`); await T.ev('AM.openLogin()'); await T.click('#lg-wallet'); await T.until('选钱包', `!!document.querySelector('.wapps a')`); await T.ev(`document.addEventListener('click', e => { if (e.target.closest('.wapps a')) e.preventDefault(); }, true); document.querySelector('.wapps a').click()`); await T.has('.sheet', '等待签名'); const u = `${SITE}/w/${await T.ev(`JSON.parse(localStorage.getItem('am.phone')).id`)}`, who = await wallet(u, via); await W.click('#go'); await W.until('回去的键', `!!document.querySelector('#back')`); const href = await W.ev(`document.querySelector('#back').getAttribute('href')`); ok(href.startsWith(want), href.slice(0, 120)); return { T, who }; };
   const droid = await opened(UA.droid, 'intent://' + new URL(SITE).host + '/signin.html?phone=1#Intent;scheme=https;package=com.android.chrome;end'); await droid.T.cdp('Page.navigate', { url: SITE + '/signin.html?phone=1' });
   await droid.T.until('回到原来那一页', `location.pathname === '/agents.html' && location.search === '?to=JP' && !!JSON.parse(localStorage.getItem('am.session') || 'null')`, 20); ok((await droid.T.api('GET', '/me')).body.address === droid.who, '登录的就是签名的地址');
-  const grok = await opened(UA.ios, 'grokbot://app/v1/prompt?text=%E7%BB%A7%E7%BB%AD', '/connect-ai.html'); await W.has('main', '授权页会自动继续'); await W.shot('p4-grok', 375, 760); await grok.T.until('授权页接着登录', `!!JSON.parse(localStorage.getItem('am.session') || 'null')`); ok(!W.errs.length, '安全策略没有拦下跳转 ' + W.errs);
+  const grok = await opened(UA.ios, 'grokbot://', '/connect-ai.html'); await W.has('main', '左上角'); await W.shot('p4-grok', 375, 760); await grok.T.until('授权页接着登录', `!!JSON.parse(localStorage.getItem('am.session') || 'null')`); ok(!W.errs.length, '安全策略没有拦下跳转 ' + W.errs);
   await P.go('/signin.html?phone=1', `location.pathname !== '/signin.html' || !!document.querySelector('#signin h1')`);
 
   step('绑定另一个地址');
@@ -54,10 +54,19 @@ try {
   await P.cdp('Page.navigate', { url: 'about:blank' }); const c = await wallet(u3); await W.click('#go'); await W.has('main', '签好了'); await P.go('/'); await P.until('接着登录', `!!JSON.parse(localStorage.getItem('am.session') || 'null')`); ok((await P.until('账号', `fetch('/api/me', { headers: { authorization: 'Bearer ' + JSON.parse(localStorage.getItem('am.session')) } }).then(r => r.json()).then(v => v.address)`)) === c, '回来就登录好了');
 
   if (process.argv.includes('--networks')) {
-    step('两边不在同一个网络：原页登不进，改在钱包里登');
-    await P.ev('AM.logout()'); await P.go('/'); await open(); await P.click('#lg-wallet'); await P.click('.wapps a'); const u4 = `${SITE}/w/${await P.ev(`JSON.parse(localStorage.getItem('am.phone')).id`)}`;
-    const d = await wallet(u4, { ip: '198.51.100.9' }); await W.click('#go'); await W.has('main', '已在这个钱包里登录'); ok(await W.ev('asked.length') === 1, '只签一次'); await W.shot('p6-here', 375, 760); await new Promise(r => setTimeout(r, 3000));
-    ok(!(await P.ev(`JSON.parse(localStorage.getItem('am.session') || 'null')`)), '原页没有登录'); await W.click('#enter'); await W.until('钱包里登录着', `!!window.AM && fetch('/api/me', { headers: { authorization: 'Bearer ' + JSON.parse(localStorage.getItem('am.session')) } }).then(r => r.json()).then(v => v.address === ${J(d)})`);
+    step('两边不在同一个网络：钱包显示六位数字，在 Grok 的授权窗口里填');
+    const far = { ip: '198.51.100.9' }, shown = () => W.ev(`document.querySelector('#code').textContent.replace(/\\D/g, '')`), type = (T, v) => T.ev(`(() => { const i = document.querySelector('#ph-code'); i.value = ${J(v)}; i.dispatchEvent(new Event('input')); })()`), signedIn = T => T.ev(`!!JSON.parse(localStorage.getItem('am.session') || 'null')`);
+    const G = await opened(UA.ios, 'grokbot://', '/connect-ai.html', far), n = await shown(); ok(/^\d{6}$/.test(n), '钱包里有六位数字'); await W.has('main', '左上角'); await W.shot('p6-code', 375, 760);
+    await G.T.until('要填数字', `!!document.querySelector('#ph-code')`); ok(!(await signedIn(G.T)), '没填就没有登录'); await G.T.shot('p6-type', 375, 760);
+    await type(G.T, n === '000000' ? '000001' : '000000'); await G.T.has('.sheet', '数字不对'); await G.T.shot('p6-wrong', 375, 760); await type(G.T, n); await G.T.until('登录好', `!!JSON.parse(localStorage.getItem('am.session') || 'null')`); ok((await G.T.api('GET', '/me')).body.address === G.who, '登录的就是签名的地址');
+
+    step('两边不在同一个网络：跳回浏览器的链接自带数字');
+    const B = await opened(UA.ios, 'x-safari-', null, far), m = await shown(), to = await W.ev(`document.querySelector('#back').getAttribute('href')`); ok(to.endsWith('/signin.html?phone=1&c=' + m), '链接带着数字');
+    await B.T.cdp('Page.navigate', { url: SITE + '/signin.html?phone=1&c=' + m }); await B.T.until('回到原来那一页', `location.pathname === '/agents.html' && !!JSON.parse(localStorage.getItem('am.session') || 'null')`, 20);
+
+    step('两边不在同一个网络：原页重新载入的，接着填');
+    const R = await opened(UA.ios, 'x-safari-', null, far), x = await shown(); await R.T.go('/'); await R.T.until('接着填', `!!document.querySelector('#ph-code')`); await type(R.T, x); await R.T.until('登录好', `!!JSON.parse(localStorage.getItem('am.session') || 'null')`);
+    await W.ev(`document.documentElement.dir`);
   }
 
   step('别的语言与安卓');

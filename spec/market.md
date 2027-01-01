@@ -237,14 +237,14 @@ Issued At: <ISO 时间>
 |---|---|
 | `POST /api/auth/wallet` `{lang?}` | 原页：`{id, secret, url, expiresAt}`。`url` 是 `<本站>/w/<id>`，转到 `wallet.html?h=<id>&l=<语言>` |
 | `POST /api/auth/wallet/<id>/ask` `{address}` | 签名页：`{message}`，要签的话。登录是上面那一段，绑定是第七节外部钱包的那一段 |
-| `POST /api/auth/wallet/<id>/sign` `{signature}` | 签名页交签名：`{done:true}`。一段话只试一次，不对的 `E_FORBIDDEN`，重新 `ask` |
-| `POST /api/auth/wallet/<id>/take` `{secret, invite?}` | 原页领结果：还没签答 `{state:"waiting"}`；签了的，登录同 `/api/auth/login`，绑定交回 `{account, address}`。只领一次 |
+| `POST /api/auth/wallet/<id>/sign` `{signature}` | 签名页交签名：`{done:true}`，两边不在同一个网络的另有 `code`（见下）。一段话只试一次，不对的 `E_FORBIDDEN`，重新 `ask` |
+| `POST /api/auth/wallet/<id>/take` `{secret, code?, invite?}` | 原页领结果：还没签答 `{state:"waiting"}`，要填数字的答 `{state:"code"}`；签了的，登录同 `/api/auth/login`，绑定交回 `{account, address}`。只领一次 |
 
 绑定地址走同一条路，差事由登录着的账号开：`POST /api/proofs/phone` `{lang?}`。登录框与绑定框列出各家钱包打开网址的链接（MetaMask、OKX Wallet、Trust Wallet、Bitget Wallet、Base、TokenPocket、imToken），另有「其他钱包」复制链接。原页每 2.5 秒领一次，切回来立即再领；等的时候被系统收掉的，重新打开本站时接着领。
 
-**签完回哪里。** 开差事时原页带上 `from`：手机上的哪一种浏览器、`grok`（Grok 弹出的授权窗口）或 `app`（别的应用的授权窗口），认不出的留空。签名页签完自动跳一次，再留一枚键：浏览器的打开 `signin.html?phone=1`，在那里领走登录或绑定，回到原来那一页；Grok 的用它的应用链接回到 Grok，授权窗口还在的自己继续，关掉了的再连接一次。钱包不放行跳转时，页上写明从最近使用的应用里切回去。只有 `wallet.html` 的安全策略放行这几种跳转。
+**签完回哪里。** 开差事时原页带上 `from`：手机上的哪一种浏览器、`grok`（Grok 弹出的授权窗口）或 `app`（别的应用的授权窗口），认不出的留空。签名页签完自动跳一次，再留一枚键：浏览器的打开 `signin.html?phone=1`，在那里领走登录或绑定，回到原来那一页；Grok 的只把它的应用叫到前面（`grokbot://`），授权窗口还在的自己继续，关掉了的再连接一次。钱包不放行跳转时，页上写明从最近使用的应用里切回去。只有 `wallet.html` 的安全策略放行这几种跳转。
 
-**签名只收自开差事的那个网络。** 否则有人把自己开的差事发给别人签，就用别人的地址登进来。`ask` 与 `sign` 的来访 IP（IPv6 按 /64）与开差事的不同，答 `403 E_ELSEWHERE`；签名页随即改走 `/api/auth/challenge` 与 `/api/auth/login`，就在钱包的浏览器里登录，绑定则请人关掉一边的代理重来。差事只在内存里，10 分钟即忘，来访 IP 随它一起忘。
+**两边不在同一个网络的，要六位数字。** 否则有人把自己开的差事发给别人签，就用别人的地址登进来。`sign` 的来访 IP（IPv6 按 /64）与开差事的相同，当作同一个人；不同的，`sign` 另交回 `code`，六位数字显示在签名页上，由本人填进原页，`take` 带上 `code` 才领得到。同一部手机的两个应用常常不在同一个地址上（一个走 IPv6，一个走代理或 iCloud 专用代理），所以不能一律不收。没带 `code` 的答 `{state:"code"}`，填错的 `E_FORBIDDEN`，错满 5 次差事作废。跳回浏览器的链接自带这六位数字，不用手填；Grok 的授权窗口要手填，签名页这时不自动跳走。差事只在内存里，10 分钟即忘，来访 IP 随它一起忘。
 
 **给用 Eravon 或钱包登录的账号设用户名和密码。** 账号的根本仍是 Eravon 或钱包的地址，用户名和密码是另一条进来的路，供没有 Eravon 的设备（例如 iPhone）登录。浏览器另造一把只为它用的钥，照上面的办法用密码封好，记在当前账号名下；这把钥签名登录即进那个账号。它不是持有人的地址：不列在「绑定的地址」里，不能收款、评价，也不能另立账号。
 
@@ -867,7 +867,7 @@ AI 代理可以用 `akhuzan-market mcp --site <站点>` 的 `verify_item` 做同
 
 ## 十一、服务器接口
 
-JSON 进出。出错：HTTP 状态码加 `{"error":{"code":"E_…","message":"…"}}`。码：`E_FORM`（400）、`E_AUTH`（401）、`E_FORBIDDEN`（403）、`E_NOT_FOUND`（404）、`E_TOO_LARGE`（413）、`E_RATE`（429）、`E_WAIT`（403，等对方回话）、`E_FULL`（409，名额已满）、`E_ELSEWHERE`（403，两边不在同一个网络，§5.1）、`E_SERVER`（500）。
+JSON 进出。出错：HTTP 状态码加 `{"error":{"code":"E_…","message":"…"}}`。码：`E_FORM`（400）、`E_AUTH`（401）、`E_FORBIDDEN`（403）、`E_NOT_FOUND`（404）、`E_TOO_LARGE`（413）、`E_RATE`（429）、`E_WAIT`（403，等对方回话）、`E_FULL`（409，名额已满）、`E_SERVER`（500）。
 
 | 方法与路径 | 登录 | 说明 |
 |---|---|---|

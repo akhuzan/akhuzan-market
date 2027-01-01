@@ -254,7 +254,7 @@
         forgot: '忘记了？', forgotT: '忘记用户名或密码', forgotHint: '用 Eravon 或钱包登录后重新设置，不需要原来的用户名和密码。', forgotIos: '该账号若用 Eravon 登录过，请在装有 Eravon 的设备上重新设置。', byWords: '用助记词重设', byWordsHint: '在本站新建的账号',
         pw: { k: '用户名和密码', t: '设置用户名和密码', t2: '重新设置用户名和密码', hint: '用于在其他设备上登录。忘记后，用 Eravon 或钱包登录即可重新设置。', skip: '暂不设置', set: '设置', none: '未设置', saved: '已保存', saved2: '已保存。其他设备上的登录随之退出。', removed: '已移除。其他设备上的登录随之退出。', off2: '再点一次移除' },
         noAcct: '没有账号？', or: '或使用用户名和密码', wallet: '用外部钱包登录', walletHint: 'MetaMask、Rabby 等浏览器钱包', walletWait: '请在钱包中确认', noWallet: '未检测到浏览器钱包',
-        ph: { hint: 'MetaMask、OKX Wallet 等钱包 app', t: '选择钱包', s: '在钱包 app 里签名，再回到本页。', other: '其他钱包', otherS: '复制链接，在钱包自带的浏览器里打开', waitT: '等待签名', wait: '签名后回到本页，自动登录。', waitB: '签名后回到本页，自动绑定。', again: '再次打开钱包', copyAgain: '再次复制链接', old: '已过期。请重新选择钱包。' },
+        ph: { hint: 'MetaMask、OKX Wallet 等钱包 app', t: '选择钱包', s: '在钱包 app 里签名，再回到本页。', other: '其他钱包', otherS: '复制链接，在钱包自带的浏览器里打开', waitT: '等待签名', wait: '签名后回到本页，自动登录。', waitB: '签名后回到本页，自动绑定。', again: '再次打开钱包', copyAgain: '再次复制链接', old: '已过期。请重新选择钱包。', codeT: '输入钱包里显示的数字', codeS: '钱包的签名页上有六位数字。只填在这里，不要发给任何人。', codeBad: '数字不对，请看着钱包里的再填一次。' },
         ev: { k: '用 Eravon 登录', hint: '在 Eravon 中选择身份并确认', seen: '你咨询的店铺可看到登录地址，并查到它在链上的订单。', waitT: '请在 Eravon 中确认登录', wait: '选择身份并点「登录」。完成后本页自动登录。', open: '打开 Eravon', none: '没有打开？请先安装或更新 Eravon。', get: '下载 Eravon',
           t: '登录', busy: '正在登录', done: '已登录', doneSub: '可关闭本页，回到原来的页面。', bad: '登录未完成', stale: '登录链接已失效。请重新登录。', sig: '签名无效。请重新登录。', other: '请在开始登录的浏览器中打开', otherSub: '可复制本页地址，粘贴到开始登录的浏览器。请勿发给他人。如果不是你本人在登录，请关闭此页。',
           rowK: '绑定的地址', rowHint: '可用这些地址登录本账号。', removed: '已移除。其他设备上的登录随之退出。', byAddr: 'Eravon 或外部钱包' },
@@ -511,7 +511,7 @@
         forgot: 'Forgotten?', forgotT: 'Forgot your user name or password', forgotHint: 'Sign in with Eravon or your wallet and set both again; the old ones are not needed.', forgotIos: 'If this account signs in with Eravon, please set them again on a device that has Eravon.', byWords: 'Use your recovery words', byWordsHint: 'For accounts created on this site',
         pw: { k: 'User name and password', t: 'Set a user name and password', t2: 'Set a new user name and password', hint: 'For signing in on your other devices. If you forget them, sign in with Eravon or your wallet and set them again.', skip: 'Not now', set: 'Set', none: 'Not set', saved: 'Saved', saved2: 'Saved. Other devices are signed out.', removed: 'Removed. Other devices are signed out.', off2: 'Press again to remove' },
         noAcct: 'No account yet?', or: 'or use a user name and password', wallet: 'Sign in with an external wallet', walletHint: 'MetaMask, Rabby and other browser wallets', walletWait: 'Please confirm in your wallet', noWallet: 'No browser wallet found',
-        ph: { hint: 'MetaMask, OKX Wallet and other wallet apps', t: 'Choose a wallet', s: 'Sign in the wallet app, then come back to this page.', other: 'Another wallet', otherS: 'Copy the link and open it in the wallet’s own browser', waitT: 'Waiting for your signature', wait: 'Sign, then come back here. You will be signed in automatically.', waitB: 'Sign, then come back here. The address will be linked automatically.', again: 'Open the wallet again', copyAgain: 'Copy the link again', old: 'This has expired. Please choose the wallet again.' },
+        ph: { hint: 'MetaMask, OKX Wallet and other wallet apps', t: 'Choose a wallet', s: 'Sign in the wallet app, then come back to this page.', other: 'Another wallet', otherS: 'Copy the link and open it in the wallet’s own browser', waitT: 'Waiting for your signature', wait: 'Sign, then come back here. You will be signed in automatically.', waitB: 'Sign, then come back here. The address will be linked automatically.', again: 'Open the wallet again', copyAgain: 'Copy the link again', old: 'This has expired. Please choose the wallet again.', codeT: 'Enter the digits your wallet shows', codeS: 'The signing page in your wallet shows six digits. Type them only here and never send them to anyone.', codeBad: 'Those are not the digits. Check your wallet and try again.' },
         ev: { k: 'Sign in with Eravon', hint: 'Choose an identity in Eravon and confirm', seen: 'Shops you write to can see the address you sign in with and look up its orders on chain.', waitT: 'Confirm the sign-in in Eravon', wait: 'Choose an identity and press “Sign in”. This page then signs you in.', open: 'Open Eravon', none: 'Nothing opened? Please install or update Eravon first.', get: 'Download Eravon',
           t: 'Sign in', busy: 'Signing in', done: 'Signed in', doneSub: 'You can close this page and go back to the one you came from.', bad: 'Not signed in', stale: 'The sign-in link has expired. Please sign in again.', sig: 'Invalid signature. Please sign in again.', other: 'Open this in the browser where you started', otherSub: 'Copy this page’s address and paste it into the browser where you started signing in. Do not send it to anyone else. If you are not signing in yourself, close this page.',
           rowK: 'Linked addresses', rowHint: 'These addresses can sign in to this account.', removed: 'Removed. Other devices are signed out.', byAddr: 'Eravon or an external wallet' },
@@ -1654,18 +1654,40 @@
     if (isIOS) return /CriOS/.test(UA) ? 'ios-chrome' : /FxiOS/.test(UA) ? 'ios-firefox' : /EdgiOS/.test(UA) ? 'ios-edge' : /Version\/[\d.]+ .*Safari\//.test(UA) ? 'ios-safari' : '';
     return /SamsungBrowser/.test(UA) ? 'samsung' : /EdgA/.test(UA) ? 'edge' : /OPR\//.test(UA) ? 'opera' : /Firefox\//.test(UA) ? 'firefox' : navigator.brave ? 'brave' : /; wv\)|MiuiBrowser|HuaweiBrowser|UCBrowser|MQQBrowser|VivoBrowser|HeyTapBrowser|Quark/.test(UA) ? '' : /Chrome\//.test(UA) ? 'chrome' : '';
   };
-  /* 领一次结果：还没签的交回 null。领到的登录随即记下 */
+  /* 验证码：看着是六个方格，底下是一个输入框，所以整段粘贴、手机自动填入与退格都照常。填满即 done */
+  function codeBoxes(id, label, done) {
+    const cells = Array.from({ length: 6 }, () => el('i', {})), input = el('input', { id, type: 'text', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 6, 'aria-label': label });
+    const paint = () => { const v = input.value; cells.forEach((c, i) => { c.textContent = v[i] || ''; c.className = i === Math.min(v.length, 5) ? 'at' : ''; }); };
+    const end = () => input.setSelectionRange(input.value.length, input.value.length);
+    /* 粘贴来的可能带空格或整句话：只留数字。maxlength 会先截断，所以粘贴自己接 */
+    input.addEventListener('paste', e => { e.preventDefault(); input.value = (e.clipboardData.getData('text').match(/\d/g) || []).join('').slice(0, 6); input.dispatchEvent(new Event('input')); });
+    input.addEventListener('input', () => { input.value = input.value.replace(/\D/g, '').slice(0, 6); paint(); if (input.value.length === 6) done(); });
+    for (const k of ['focus', 'click', 'keyup']) input.addEventListener(k, end);
+    paint();
+    return { el: el('div', { class: 'otp', dir: 'ltr' }, cells, input), input, clear: () => { input.value = ''; paint(); input.focus(); } };
+  }
+  /* 领一次结果：还没签的交回 null，要填钱包里那六位数字的交回 {code:true}。领到的登录随即记下 */
   let taking = null;
-  const phoneTake = () => taking = taking || (async () => {
+  const phoneTake = async code => { if (code && taking) await taking.catch(() => {}); return taking = taking || phoneAsk(code); };
+  const phoneAsk = code => (async () => {
     const w = store.get('phone', null); if (!w) return null;
     if (w.x < Date.now()) { store.del('phone'); throw new ApiError('E_NOT_FOUND', 404); }
     try {
-      const r = await api('POST', `/auth/wallet/${w.id}/take`, Object.assign({ secret: w.s }, w.bind ? {} : invited()));
-      if (r.state) return null;
+      const r = await api('POST', `/auth/wallet/${w.id}/take`, Object.assign({ secret: w.s }, code ? { code } : {}, w.bind ? {} : invited()));
+      if (r.state) return r.state === 'code' ? { code: true } : null;
       store.del('phone'); store.set('phoneGot', { id: w.id, address: r.address || null }); if (r.token) took(r); else await me(true);
       return r;
-    } catch (e) { if (e.code !== 'E_NET' && e.code !== 'E_RATE') store.del('phone'); throw e; }
+    } catch (e) { if (!['E_NET', 'E_RATE', 'E_FORBIDDEN'].includes(e.code)) store.del('phone'); throw e; }
   })().finally(() => { taking = null; });
+  /* 填六位数字。done 收领到的结果；试完了次数或过期的走 gone */
+  function phoneCode(done, gone) {
+    const P = S.lg.ph, err = el('div', { class: 'err' }), box = codeBoxes('ph-code', P.codeT, async () => {
+      err.classList.remove('on'); box.input.disabled = true;
+      try { const r = await phoneTake(box.input.value); if (r && !r.code) return done(r); } catch (e) { if (e.code === 'E_NOT_FOUND') return gone(e); err.textContent = e.code === 'E_FORBIDDEN' ? P.codeBad : loginErr(e); err.classList.add('on'); }
+      box.input.disabled = false; box.clear();
+    });
+    return [box.el, err];
+  }
   /* 选钱包、等签名两步，画在登录或绑定的面板里。alive：面板还开着没有 */
   async function phoneWallet({ put, back, fail, done, alive, bind }) {
     const P = S.lg.ph, r = await api('POST', bind ? '/proofs/phone' : '/auth/wallet', { lang: LANG, from: openedIn() }); let on = true;
@@ -1676,6 +1698,12 @@
       /* 钱包跳回来时浏览器新开了一页，登录或绑定已经在那一页办完 */
       const got = store.get('phoneGot', null); if (got && got.id === r.id && session.token) { on = false; document.removeEventListener('visibilitychange', look); const acct = await me(true); return acct ? done(bind ? { address: got.address } : { account: acct }) : out(); }
       let v; try { v = await phoneTake(); } catch (e) { if (e.code === 'E_NET' || e.code === 'E_RATE') return; if (!on) return; out(); return fail(e.code === 'E_NOT_FOUND' ? { userMsg: P.old } : e); }
+      /* 两边不在同一个网络：换成填数字的一步，这一步里不再轮询 */
+      if (v && v.code) {
+        if (!on) return; on = false; document.removeEventListener('visibilitychange', look);
+        put(el('div', { class: 'form', id: 'ph-wait' }, el('b', {}, P.codeT), el('p', { class: 'hint' }, P.codeS), phoneCode(done, () => { out(); fail({ userMsg: P.old }); }), el('div', { class: 'acts' }, backKey(), el('span', {}))));
+        return setTimeout(() => { const i = $('#ph-code'); if (i) i.focus(); }, 60);
+      }
       if (v && on) { on = false; document.removeEventListener('visibilitychange', look); done(v); }
     };
     const tick = () => { if (!on) return; if (!alive()) { on = false; document.removeEventListener('visibilitychange', look); return store.del('phone'); } look(); setTimeout(tick, 2500); };
@@ -1690,7 +1718,7 @@
     document.addEventListener('visibilitychange', look); setTimeout(tick, 2500);
   }
   /* 等的时候这一页被系统收掉、回来重新载入的：接着领 */
-  if (store.get('phone', null)) { const again = async () => { if (document.hidden || $('#ph-wait') || PAGE === 'signin' || !store.get('phone', null)) return; try { if (await phoneTake()) location.reload(); } catch (e) { } }; setTimeout(again, 0); document.addEventListener('visibilitychange', again); }
+  if (store.get('phone', null)) { const again = async () => { if (document.hidden || $('#ph-wait') || PAGE === 'signin' || !store.get('phone', null)) return; try { const r = await phoneTake(); if (r && !r.code) return location.reload(); if (r && !$('#ph-code')) { const sh = sheetOf(S.lg.ph.codeT, el('div', { class: 'form', id: 'ph-wait' }, el('p', { class: 'hint' }, S.lg.ph.codeS), phoneCode(() => location.reload(), () => { sh.close(); toast(S.lg.ph.old); }))); } } catch (e) { } }; setTimeout(again, 0); document.addEventListener('visibilitychange', again); }
 
   async function openLogin(then) {
     if (!CAT) try { CONF = Object.assign({}, CONF, await api('GET', '/config')); } catch (e) { }
@@ -2259,7 +2287,7 @@
   new MutationObserver(l => { for (const m of l) { m.addedNodes.forEach(dressAll); m.removedNodes.forEach(n => { if (n._btn && !n.isConnected && n._btn.isConnected) n._btn.remove(); }); } }).observe(document.documentElement, { childList: true, subtree: true });
   document.addEventListener('click', e => { const l = e.target.closest && e.target.closest('label'), c = l && l.control; if (c && c._btn && !c._btn.contains(e.target)) { e.preventDefault(); c._btn.focus(); } });
 
-  window.AM = { phoneTake, codeText, lineageRow, $, $$, qs, B, PAGE, ROOT, LANG, EN, DL, GUILD_SITE, LOC, SORT, words, S, ICON, catIcon, el, icon, short, num, toast, store, isAddr, fmtTime, fmtDate, tzOf, sysTz, tzOffset, tzList, dur, isAndroid, isIOS, isMobile, copyText, avatarOf, crow, emptyState, segOf, sheetOf,
+  window.AM = { phoneTake, phoneCode, codeBoxes, codeText, lineageRow, $, $$, qs, B, PAGE, ROOT, LANG, EN, DL, GUILD_SITE, LOC, SORT, words, S, ICON, catIcon, el, icon, short, num, toast, store, isAddr, fmtTime, fmtDate, tzOf, sysTz, tzOffset, tzList, dur, isAndroid, isIOS, isMobile, copyText, avatarOf, crow, emptyState, segOf, sheetOf,
     loadCatalog, get CAT() { return CAT; }, get PROF() { return PROF; }, get STATE() { return STATE; }, get CONF() { return CONF; }, get PHOTOS() { return PHOTOS; },
     locked, previewUrl: () => CONF.previewUrl || '', transcriptSigner: () => CONF.transcriptSigner || '', L, itemOf, sellerOf, shopOf, catOf, catName, subOf, subName, chainOf, netName, netShort, prefChain, scan, netSeg, img, imgSha, staged, fundAvail, depositNeed, depositOk, depositAny, BRAND,
     evAsk, GET, platOf, platName, platformOfUrl, findLink, hostOf, asrBadge, loadAgents, rankedAgents, ccName, countries, placeName, places, shipText, scopeOf, capText, needsAddr, avatarRow, avatarBlob, chainCards, liveSub, liveOf, feeText, scopeTag, agentCard, agentSaved, toggleAgent, agentHref, agentName, agentProfile, agentRecord, pasteBox, pastedReq, get AGENTS() { return AGENTS; },

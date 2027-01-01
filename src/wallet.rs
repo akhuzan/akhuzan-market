@@ -4,9 +4,10 @@
 //! `/w/<id>`, the address signs there, and the page with the secret is signed in.
 //!
 //! An errand opened by one person and signed by another would sign the first in as the second.
-//! The signature is therefore taken from the network the errand was opened on and no other: a
-//! link sent to somebody signs nobody in. A visitor whose two browsers do go out by different
-//! roads (a proxy in one of them) signs in where the wallet is (`auth::login`).
+//! A signature from the network the errand was opened on is taken as the same person's. From any
+//! other it waits for six digits, shown where it was signed and typed in where it was opened: one
+//! phone often has two addresses (IPv6 in one app, a relay or a proxy in another), and a link
+//! sent to somebody signs nobody in unless they also hand those digits over.
 //!
 //! Errands live in memory for ten minutes; the visitor's address goes with them.
 
@@ -31,6 +32,8 @@ use crate::ratelimit::ClientIp;
 
 const TTL: i64 = 600;
 const MAX: usize = 10_000;
+/// How often the digits may be tried.
+const TRIES: u8 = 5;
 
 /// Where an errand was opened, and so where the wallet's page offers to go back to: a browser of
 /// the phone's, Grok (whose sign-in window it was), or another app. `/web/wallet.js` has the links.
@@ -61,6 +64,9 @@ struct Errand {
     /// The address that was given a text to sign, and the text.
     asked: Option<(String, String)>,
     signed: Option<String>,
+    /// The digits the page with the secret has to bring, when the signature came from elsewhere.
+    code: Option<String>,
+    tries: u8,
 }
 
 #[derive(Default)]
@@ -162,18 +168,12 @@ fn begin(app: &App, ip: IpAddr, req: &OpenReq, account: Option<String>) -> ApiRe
         account,
         asked: None,
         signed: None,
+        code: None,
+        tries: 0,
     };
     app.errands.add(id.clone(), errand)?;
     let url = format!("{}/w/{id}", app.cfg.site_origin);
     Ok(Json(json!({"id": id, "secret": secret, "url": url, "expiresAt": iso(expires)})))
-}
-
-fn same_network(e: &Errand, ip: IpAddr) -> ApiResult<()> {
-    if e.ip == ip {
-        Ok(())
-    } else {
-        Err(ApiError::elsewhere())
-    }
 }
 
 #[derive(Deserialize)]
@@ -183,14 +183,9 @@ struct AskReq {
 }
 
 /// `POST /api/auth/wallet/<id>/ask`: the text for this address to sign.
-async fn ask(
-    State(app): State<Arc<App>>,
-    Path(id): Path<String>,
-    Extension(ClientIp(ip)): Extension<ClientIp>,
-    JsonBody(req): JsonBody<AskReq>,
-) -> ApiResult<Json<Value>> {
+async fn ask(State(app): State<Arc<App>>, Path(id): Path<String>, JsonBody(req): JsonBody<AskReq>) -> ApiResult<Json<Value>> {
     let address = eth::parse_address(&req.address).ok_or_else(|| ApiError::form("address must be 0x and 40 hexadecimal digits"))?;
-    let (account, expires) = app.errands.with(&id, |e| same_network(e, ip).map(|_| (e.account.clone(), e.expires)))?;
+    let (account, expires) = app.errands.with(&id, |e| Ok((e.account.clone(), e.expires)))?;
     let (domain, origin, nonce) = (app.cfg.domain(), &app.cfg.site_origin, hex_encode(&random::<16>()?));
     let text = match account {
         None => crate::auth::sign_in_message(domain, origin, &address, &nonce, db::now()),
@@ -217,7 +212,8 @@ struct SignReq {
     signature: String,
 }
 
-/// `POST /api/auth/wallet/<id>/sign`: the signature, from the wallet's browser. Refusals are never
+/// `POST /api/auth/wallet/<id>/sign`: the signature, from the wallet's browser; with it, when it
+/// came from another network, the digits to type in on the other side. Refusals are never
 /// `E_AUTH`: the page would take that for a session ending.
 async fn sign(
     State(app): State<Arc<App>>,
@@ -226,15 +222,19 @@ async fn sign(
     JsonBody(req): JsonBody<SignReq>,
 ) -> ApiResult<Json<Value>> {
     let sig = eth::parse_signature(req.signature.trim()).map_err(|_| ApiError::form("signature must be 65 bytes of hex with v 0, 1, 27 or 28 and low s"))?;
+    let digits = format!("{:06}", u32::from_le_bytes(random::<4>()?) % 1_000_000);
     app.errands.with(&id, |e| {
-        same_network(e, ip)?;
         // A text is good for one attempt.
         let (address, text) = e.asked.take().ok_or_else(gone)?;
         if eth::recover_personal(&text, &sig).ok().as_deref() != Some(address.as_str()) {
             return Err(ApiError::forbidden("the signature is not from this address"));
         }
         e.signed = Some(address);
-        Ok(Json(json!({"done": true})))
+        if e.ip == ip {
+            return Ok(Json(json!({"done": true})));
+        }
+        e.code = Some(digits.clone());
+        Ok(Json(json!({"done": true, "code": digits})))
     })
 }
 
@@ -242,26 +242,41 @@ async fn sign(
 #[serde(deny_unknown_fields)]
 struct TakeReq {
     secret: String,
+    /// The digits the wallet's page shows.
+    code: Option<String>,
     /// As in `auth::LoginReq`.
     invite: Option<String>,
 }
 
 /// `POST /api/auth/wallet/<id>/take`: what came of it, for the page that holds the secret. `waiting`
-/// until the address has signed; then once a session, or the address that was linked.
+/// until the address has signed, `code` while its digits are wanted; then once a session, or the
+/// address that was linked.
 async fn take(State(app): State<Arc<App>>, Path(id): Path<String>, JsonBody(req): JsonBody<TakeReq>) -> ApiResult<Json<Value>> {
     let done = app.errands.with(&id, |e| {
         if !ct_eq(e.secret.as_bytes(), req.secret.as_bytes()) {
             return Err(gone());
         }
-        Ok(e.signed.take().map(|a| {
-            e.expires = 0;
-            (a, e.account.take())
-        }))
+        if e.signed.is_none() {
+            return Ok(Err("waiting"));
+        }
+        if let Some(code) = &e.code {
+            let Some(given) = &req.code else { return Ok(Err("code")) };
+            if !ct_eq(code.as_bytes(), given.as_bytes()) {
+                e.tries += 1;
+                if e.tries >= TRIES {
+                    e.expires = 0;
+                    return Err(gone());
+                }
+                return Err(ApiError::forbidden("these are not the digits the wallet shows"));
+            }
+        }
+        e.expires = 0;
+        e.signed.take().map(|a| Ok((a, e.account.take()))).ok_or_else(gone)
     })?;
     match done {
-        None => Ok(Json(json!({"state": "waiting"}))),
-        Some((address, None)) => crate::auth::enter(&app, address, req.invite).await,
-        Some((address, Some(account))) => {
+        Err(state) => Ok(Json(json!({"state": state}))),
+        Ok((address, None)) => crate::auth::enter(&app, address, req.invite).await,
+        Ok((address, Some(account))) => {
             crate::proofs::link_to(&app, &account, &address).await?;
             Ok(Json(json!({"account": account, "address": address})))
         }

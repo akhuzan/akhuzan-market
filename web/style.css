@@ -704,6 +704,7 @@ body.navstuck .subnav:not(.static){background:var(--bg);backdrop-filter:none;-we
 .sec{padding-top:34px;scroll-margin-top:calc(var(--hh) + 50px)}
 .sec h2{font-weight:600;font-size:17.5px;margin:0 0 14px}
 .cphead h1,.lhead h1,.shead h2,.paid h1,.legal h1,.legal h2{font-weight:600}
+.walletpage #code { margin: 4px 0 8px; font-size: 44px; font-weight: 700; letter-spacing: .06em; font-variant-numeric: tabular-nums; color: var(--ink); -webkit-user-select: all; user-select: all; }
 .desc{white-space:pre-wrap;font-size:15px;line-height:1.75;color:var(--ink)}
 .detail-imgs{display:flex;flex-direction:column;align-items:center;gap:12px;margin-top:20px}
 .detail-imgs img{width:100%;max-width:440px;height:auto;border-radius:var(--r);background:var(--bg2)}

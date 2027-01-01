@@ -5908,7 +5908,7 @@ async fn receipts_from_eravons_page() {
 }
 
 /// Signing in on a phone (spec §5.1): the page opens an errand, the wallet app's browser signs, the
-/// page with the secret is signed in. A link sent to somebody on another network signs nobody in.
+/// page with the secret is signed in. Signed on another network, it also takes the six digits shown there.
 #[tokio::test]
 async fn a_wallet_app_signs_for_the_browser() {
     let (_a, a_url) = start_mock(ALPHA, true).await;
@@ -5933,17 +5933,11 @@ async fn a_wallet_app_signs_for_the_browser() {
     assert_eq!(e["url"], format!("{}/w/{id}", srv.base));
     let page = reqwest::Client::builder().redirect(reqwest::redirect::Policy::none()).build().unwrap();
     let r = page.get(e["url"].as_str().unwrap()).send().await.unwrap();
-    assert_eq!(r.headers()["location"], format!("/wallet.html?h={id}&l=en").as_str());
+    assert_eq!(r.headers()["location"], format!("/wallet.html?h={id}&l=en&f=").as_str());
     let to = |what: &str| format!("/auth/wallet/{id}/{what}");
     let take = json!({"secret": secret});
     assert_eq!(post(to("take"), home, None, take.clone()).await, (200, json!({"state": "waiting"})));
 
-    let asked = post(to("ask"), away, None, json!({"address": who})).await;
-    assert_eq!(
-        (asked.0, asked.1["error"]["code"].as_str()),
-        (403, Some("E_ELSEWHERE")),
-        "sent to somebody else"
-    );
     let ask = || async {
         post(to("ask"), home, None, json!({"address": who})).await.1["message"]
             .as_str()
@@ -5951,7 +5945,6 @@ async fn a_wallet_app_signs_for_the_browser() {
             .to_string()
     };
     let sig = personal_sign(&key, &ask().await);
-    assert_eq!(post(to("sign"), away, None, json!({"signature": sig})).await.1["error"]["code"], "E_ELSEWHERE");
     let other = personal_sign(&SigningKey::from_slice(&[0x62; 32]).unwrap(), &ask().await);
     assert_eq!(
         post(to("sign"), home, None, json!({"signature": other})).await.1["error"]["code"],
@@ -5992,6 +5985,51 @@ async fn a_wallet_app_signs_for_the_browser() {
         "{v}"
     );
     assert_eq!(srv.get_as("/api/me", &token).await.1["proven"], json!([address_of(&second)]));
+}
+
+/// The two halves of a phone's sign-in on two networks: the page with the secret is told that digits
+/// are wanted, has five tries, and gets nothing without them.
+#[tokio::test]
+async fn a_wallet_app_on_another_network() {
+    let (_a, a_url) = start_mock(ALPHA, true).await;
+    let (_b, b_url) = start_mock(BETA, true).await;
+    let srv = start(&a_url, &b_url).await;
+    let post = |path: String, ip: &str, body: Value| {
+        let r = srv.http.post(format!("{}/api{path}", srv.base)).header("x-visitor", ip).json(&body);
+        async move {
+            let r = r.send().await.unwrap();
+            (r.status().as_u16(), r.json::<Value>().await.unwrap())
+        }
+    };
+    let (home, away) = ("203.0.113.6", "198.51.100.10");
+    let key = SigningKey::from_slice(&[0x64; 32]).unwrap();
+    let who = address_of(&key);
+    for guess in [false, true] {
+        let e = post("/auth/wallet".into(), home, json!({"from": "grok"})).await.1;
+        let (id, secret) = (e["id"].as_str().unwrap().to_string(), e["secret"].clone());
+        let to = |what: &str| format!("/auth/wallet/{id}/{what}");
+        let text = post(to("ask"), away, json!({"address": who})).await.1["message"].as_str().unwrap().to_string();
+        let v = post(to("sign"), away, json!({"signature": personal_sign(&key, &text)})).await.1;
+        let code = v["code"].as_str().unwrap().to_string();
+        assert!(code.len() == 6 && code.bytes().all(|b| b.is_ascii_digit()), "{code}");
+        assert_eq!(post(to("take"), home, json!({"secret": secret})).await, (200, json!({"state": "code"})));
+        assert_eq!(
+            post(to("take"), home, json!({"secret": "00", "code": code})).await.0,
+            404,
+            "digits without the secret"
+        );
+        let wrong = if code == "000000" { "000001" } else { "000000" };
+        for n in 1..=if guess { 5 } else { 1 } {
+            let st = post(to("take"), home, json!({"secret": secret, "code": wrong})).await.0;
+            assert_eq!(st, if n < 5 { 403 } else { 404 }, "try {n}");
+        }
+        let (st, v) = post(to("take"), home, json!({"secret": secret, "code": code})).await;
+        if guess {
+            assert_eq!(st, 404, "five tries and no more");
+        } else {
+            assert_eq!((st, v["account"]["address"].as_str()), (200, Some(who.as_str())), "{v}");
+        }
+    }
 }
 
 /// A node behind the log index (spec §4.1): an order's code is read at the block being settled,

@@ -417,18 +417,6 @@
   const pushSave = async sub => { const j = sub.toJSON(); return A.api('POST', '/me/push', { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, lang: LANG }); };
   /* 至少开了一种通知 */
   const notified = st => st.push.devices > 0 || !!(st.app && st.app.devices > 0) || !!(st.telegram && st.telegram.linked) || !!(st.email && st.email.address);
-  /* 验证码：看着是六个方格，底下是一个输入框，所以整段粘贴、手机自动填入与退格都照常。填满即 done */
-  function codeBoxes(id, label, done) {
-    const cells = Array.from({ length: 6 }, () => el('i', {})), input = el('input', { id, type: 'text', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 6, 'aria-label': label });
-    const paint = () => { const v = input.value; cells.forEach((c, i) => { c.textContent = v[i] || ''; c.className = i === Math.min(v.length, 5) ? 'at' : ''; }); };
-    const end = () => input.setSelectionRange(input.value.length, input.value.length);
-    /* 粘贴来的可能带空格或整句话：只留数字。maxlength 会先截断，所以粘贴自己接 */
-    input.addEventListener('paste', e => { e.preventDefault(); input.value = (e.clipboardData.getData('text').match(/\d/g) || []).join('').slice(0, 6); input.dispatchEvent(new Event('input')); });
-    input.addEventListener('input', () => { input.value = input.value.replace(/\D/g, '').slice(0, 6); paint(); if (input.value.length === 6) done(); });
-    for (const k of ['focus', 'click', 'keyup']) input.addEventListener(k, end);
-    paint();
-    return { el: el('div', { class: 'otp', dir: 'ltr' }, cells, input), input, clear: () => { input.value = ''; paint(); input.focus(); } };
-  }
   async function notifyBox(host) {
     const N = S.nt, row = (k, ...v) => el('div', { class: 'row' }, el('span', { class: 'k' }, k), el('span', { class: 'v' }, ...v));
     let st; try { st = await A.api('GET', '/me/notify'); } catch (e) { host.replaceChildren(el('p', { class: 'note' }, S.netErr)); return; }
@@ -468,7 +456,7 @@
         catch (x) { fail(e, x.code === 'E_FORM' ? M.eTake : x.code === 'E_RATE' ? M.eDay : M.eSend); return false; }
       };
       const second = () => {
-        const { el: boxes, input: code, clear } = codeBoxes('ml-code', M.code, () => ok.click()), e2 = errBox(); code.addEventListener('input', () => { if (code.value.length < 6) e2.classList.remove('on'); });
+        const { el: boxes, input: code, clear } = A.codeBoxes('ml-code', M.code, () => ok.click()), e2 = errBox(); code.addEventListener('input', () => { if (code.value.length < 6) e2.classList.remove('on'); });
         const again = el('button', { type: 'button', class: 'linkbtn', id: 'ml-again', onclick: async () => { again.disabled = true; if (await ask(e2)) { clear(); toast(N.testSent); } again.disabled = false; } }, M.again);
         const ok = step(M.ok, code, async () => {
           e2.classList.remove('on'); if (code.value.length < 6) { code.focus(); return fail(e2, M.eCode); }
@@ -2106,7 +2094,12 @@
     /* 从钱包 app 里跳回来的：凭这个浏览器里的秘密领走登录或绑定，再回到原来那一页 */
     if (qs.get('phone')) {
       const to = store.get('phoneBack', ''), safe = /^\/(?!\/)/.test(to) ? to : 'index.html'; show(false, V.busy);
-      try { const r = store.get('phone', null) ? await A.phoneTake() : null; if (r || !store.get('phone', null) && A.session.token) { store.del('phoneBack'); return location.replace(safe); } } catch (e) { }
+      const home = () => { store.del('phoneBack'); location.replace(safe); }, c = qs.get('c') || '';
+      try {
+        const r = store.get('phone', null) ? await A.phoneTake(/^\d{6}$/.test(c) ? c : undefined) : null;
+        if (r && r.code) { show(false, S.lg.ph.codeT, S.lg.ph.codeS); return acts.replaceWith(...A.phoneCode(home, () => show(false, V.stale, '', again()))); }
+        if (r || !store.get('phone', null) && A.session.token) return home();
+      } catch (e) { }
       return show(false, V.stale, '', again());
     }
     const send = async () => {
