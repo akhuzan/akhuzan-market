@@ -2019,7 +2019,8 @@
           dl([[F.share, F.shareV], [F.term, F.termV], [F.from, F.fromV], [F.how, F.howV]]),
           el('ol', { class: 'fsteps' }, F.steps.map(([h, t], i) => el('li', {}, el('i', {}, String(i + 1)), el('div', {}, el('b', {}, h), el('span', {}, t))))),
           el('p', { class: 'fpartner' }, F.partner, ' ', el('a', { class: 'more', href: A.GUILD_SITE + 'guild.html#g5', target: '_blank', rel: 'noopener' }, F.guild, icon('ext', 13)))),
-        card));
+        card,
+        el('section', { class: 'pfaq', id: 'faq' }, el('h2', {}, F.faq), el('div', { class: 'faq' }, F.qa.map(([q, a]) => el('details', { class: 'qa' }, el('summary', {}, q), a.map(x => Array.isArray(x) ? el('ul', {}, x.map(y => el('li', {}, y))) : el('p', {}, x))))))));
     await load(); draw();
     /* 数字随链上的订单变：页面开着时每分钟重读一次，切回来时也读一次；没变就不重画 */
     const refresh = async () => { if (document.hidden || !acct || !mine) return; const was = JSON.stringify(mine); await load(); if (JSON.stringify(mine) !== was) draw(); };

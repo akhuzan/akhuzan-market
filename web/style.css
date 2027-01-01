@@ -1024,7 +1024,9 @@ pre.code{margin:0;padding:14px 16px;background:var(--bg2);border-radius:var(--r-
 .qa summary::-webkit-details-marker{display:none}
 .qa summary::after{content:"";width:9px;height:9px;border-inline-end:2px solid var(--ink3);border-bottom:2px solid var(--ink3);transform:rotate(45deg);margin-inline-end:4px;transition:transform .2s;flex:none}
 .qa[open] summary::after{transform:rotate(-135deg)}
+[dir=rtl] .qa summary::after{transform:rotate(-45deg)}[dir=rtl] .qa[open] summary::after{transform:rotate(135deg)}
 .qa p{margin:0 2px 18px;color:var(--ink2);font-size:14.5px;max-width:42em}
+.pfaq{max-width:586px}@media (min-width:901px){.promo>.pfaq{grid-column:1}.promo>.pcard{grid-row:1/span 2;grid-column:2;align-self:start}}.pfaq h2{margin:0 0 12px;font-size:18px;font-weight:600}.pfaq .qa p{margin-bottom:10px}.pfaq .qa ul{margin:0 2px 10px;padding-inline-start:1.2em;color:var(--ink2);font-size:14.5px;max-width:42em}.pfaq .qa li{margin:0 0 6px}.pfaq .qa>:last-child{margin-bottom:18px}
 
 /* ---------- 提示词面板 ---------- */
 .mask{position:fixed;inset:0;z-index:80;background:rgba(10,12,11,.3);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:flex-end;justify-content:center;opacity:0;pointer-events:none;transition:opacity .2s}
