@@ -256,8 +256,6 @@
     sheetOf(S.payQrT, el('div', { class: 'qrbox', html: window.AMQR.svg(link, 264) }));
   }
 
-  /* 手机上付款栏里放不下分享键，放在大图右上角 */
-  const withShare = g => { $('.main', g).append(A.sh.key('shfab', false, 'item', qs.get('id'))); return g; };
   async function pageItem() {
     const box = $('#item');
     box.replaceChildren(el('div', { class: 'item' }, el('div', { class: 'gallery' }, el('div', { class: 'main sk' })), el('div', { class: 'info' }, el('i', { class: 'skl w80' }), el('i', { class: 'skl w30' }), el('i', { class: 'skl w60' }))));
@@ -501,8 +499,8 @@
     const similar = await A.similarTo(it, all.filter(x => x.seller !== it.seller), 10);
     const c = catOf(it.category);
     box.replaceChildren(
-      el('div', { class: 'crumb' }, el('a', { href: 'index.html' }, B.tFeed), el('span', { class: 'sep' }, '/'), el('a', { href: 'list.html?c=' + it.category }, c ? c.label : it.category), el('span', { class: 'sep' }, '/'), el('a', { href: `list.html?c=${it.category}&s=${it.sub}` }, subName(it.category, it.sub))),
-      el('div', { class: 'item' }, it.images.length ? withShare(gallery(it.images)) : el('div', { class: 'gallery' }, el('div', { class: 'main sk' })), info), el('div', { class: 'lowerwrap' }, lower, side),
+      el('div', { class: 'crumbrow' }, el('div', { class: 'crumb' }, el('a', { href: 'index.html' }, B.tFeed), el('span', { class: 'sep' }, '/'), el('a', { href: 'list.html?c=' + it.category }, c ? c.label : it.category), el('span', { class: 'sep' }, '/'), el('a', { href: `list.html?c=${it.category}&s=${it.sub}` }, subName(it.category, it.sub))), A.sh.key('shfab', false, 'item', it.id)),
+      el('div', { class: 'item' }, it.images.length ? gallery(it.images) : el('div', { class: 'gallery' }, el('div', { class: 'main sk' })), info), el('div', { class: 'lowerwrap' }, lower, side),
       el('div', { class: 'strips' }, strip(S.sameShop, shopMore, 'shop.html?s=' + s.address), strip(S.similar, similar, `list.html?c=${it.category}&s=${it.sub}`)));
     document.body.classList.add('has-buybar');
     /* 选好一份：价格、库存、付款链接与图都换成它的 */

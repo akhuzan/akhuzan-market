@@ -625,8 +625,8 @@ button.ag:hover,a.ag:hover{box-shadow:var(--shadow);transform:translateY(-2px);b
 .thumbs button:hover{opacity:1}
 .thumbs button.on{border-color:var(--accent-line);opacity:1}
 @media (max-width:1100px) and (min-width:901px){.item{gap:36px}}
-/* 窄屏：图在上，铺满页面宽度；平板上居中，不再放大 */
-@media (max-width:900px){.item{grid-template-columns:1fr;gap:18px}.gallery{position:static;align-items:center}.gallery .main{width:min(100%,480px)}.thumbs{display:none}
+/* 窄屏：图在上，宽度铺满页面，高 320；完整的图在下面「详情」里 */
+@media (max-width:900px){.item{grid-template-columns:1fr;gap:18px}.gallery{position:static;align-items:center}.gallery .main{width:min(100%,480px)}.item .track img,.item .main.sk{aspect-ratio:auto;height:320px}.thumbs{display:none}
   /* 客服键在右下，张数放左下；白底的图也看得出图框 */
   .gallery .count{inset-inline:12px auto}.gallery .main::after{content:'';position:absolute;inset:0;border:1px solid var(--line);border-radius:inherit;pointer-events:none}}
 .info{padding-top:4px;min-width:0}
@@ -2753,8 +2753,9 @@ a.wrow:hover{border-color:var(--line2);box-shadow:var(--shadow-s)}
 .shic{display:inline-grid;place-items:center}
 .shic svg{width:18px;height:18px;display:block}
 .wact .shic svg{width:16px;height:16px}
-.shfab{display:none;position:absolute;z-index:3;top:12px;inset-inline-end:12px;width:42px;height:42px;place-items:center;padding:0;border:1px solid var(--glass-line);border-radius:50%;background:var(--glass);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);color:var(--ink);cursor:pointer}
-@media (max-width:900px){.shfab{display:grid;border-color:var(--line);box-shadow:var(--shadow-s)}}
+.crumbrow{display:flex;align-items:center;justify-content:space-between;gap:12px}.crumbrow .crumb{min-width:0}
+.shfab{display:none;flex:none;width:40px;height:40px;margin-block-start:6px;margin-inline-end:-10px;place-items:center;padding:0;border:0;background:none;color:var(--ink2);cursor:pointer}
+@media (max-width:900px){.shfab{display:grid}}
 .shsheet{display:flex;flex-direction:column;gap:14px}
 .shseg{align-self:center}
 .shface{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--bg2);box-shadow:var(--shadow-s)}
@@ -2782,7 +2783,6 @@ a.wrow:hover{border-color:var(--line2);box-shadow:var(--shadow-s)}
 .shact svg{width:17px;height:17px;display:block}
 @media (max-width:480px){.shways{grid-template-columns:repeat(4,minmax(0,1fr))}}
 [dir=rtl] [data-share] svg{transform:scaleX(-1)}
-.crumb .agsh{display:inline-flex;align-items:center;gap:6px;margin-inline-start:auto}
 /* 代购声明：弹窗与代购页（agent.js） */
 :root{--t0:#ebf5f0;--t1:#deefe6;--t2:#d3e9dd;--t3:#c8e3d5;--t4:#f6f0e2;--t5:#ebe0c6}
 @media (prefers-color-scheme:dark){:root{--t0:#1a2621;--t1:#1f2f28;--t2:#24382f;--t3:#2a4338;--t4:#22251d;--t5:#302f22}}

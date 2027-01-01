@@ -41,7 +41,7 @@ try {
   step('手机：交给系统的分享菜单');
   await T.cdp('Emulation.setUserAgentOverride', { userAgent: 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36' }); await T.cdp('Emulation.setDeviceMetricsOverride', { width: 375, height: 812, deviceScaleFactor: 1, mobile: true });
   await T.cdp('Page.addScriptToEvaluateOnNewDocument', { source: `window.__shared = []; Object.defineProperty(navigator, 'share', { value: async d => { __shared.push({ title: d.title, text: d.text, url: d.url, files: (d.files || []).map(f => f.type + ' ' + f.size) }); }, configurable: true }); Object.defineProperty(navigator, 'canShare', { value: () => true, configurable: true });` });
-  await open('/item.html?id=' + it.id, '.shfab'); ok(true, '大图右上角的分享键看得见');
+  await open('/item.html?id=' + it.id, '.shfab'); ok(true, '手机上分享键在标题路径那一行右端');
   await T.click('[data-way=more]'); await T.until('更多应用', '__shared.length === 1'); ok((await T.ev('__shared[0].url')).endsWith(it.id), '更多应用');
   await T.click('[data-way=moments]'); await T.until('朋友圈', '__shared.length === 2', 15); ok((await T.ev('__shared[1].files[0]')).startsWith('image/jpeg'), '朋友圈：海报交给分享菜单');
 
