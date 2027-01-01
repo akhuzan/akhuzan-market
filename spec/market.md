@@ -700,7 +700,7 @@ expires:<expires>
 
 **页面头。** `og:title` 是名称加价格或预算（站上其余各页是自己的标题），`og:description` 是一句「来看一看：圣山市场的分享链接」，`og:image` 是横的那张。搜索引擎读的 `description` 仍是原来的说明。
 
-**面板。** 「分享」只在商品、店铺、代购、求购的详情页（代购也在它的弹层里），打开同一个面板：先看图，可换成海报，再选去处。`GET /api/share/<item|shop|agent|want>/<编号>?lang=<语言>` 交回 `{look, say, url, image, poster}`。复制的是「来看一看」、名称与价格、网址三行。「更多应用」交给系统的分享菜单，没有的不显示；QQ、微博、Telegram、WhatsApp、X、Facebook、LINE 与邮件打开它们各自的分享页；微信、朋友圈与小红书不收网页发来的链接，手机上把海报交给系统的分享菜单，电脑上存好海报并复制文字。
+**面板。** 「分享」只在商品、店铺、代购、求购的详情页（代购也在它的弹层里），打开同一个面板：先看图，可换成海报，再选去处。`GET /api/share/<item|shop|agent|want>/<编号>?lang=<语言>` 交回 `{look, say, url, image, poster}`。复制的是「来看一看」、名称与价格、网址三行。去处依次是 Telegram、X、WhatsApp、Threads、Instagram、微信、QQ、小红书、LINE、Facebook、邮件，末尾是「更多应用」（系统的分享菜单，没有的不显示）；QQ 与小红书只在中文页上列。Instagram、微信与小红书不收网页发来的链接，手机上把海报交给系统的分享菜单，电脑上存好海报并复制文字；其余打开各自的分享页。
 
 在安卓应用里，面板改用应用提供的 `AkhuzanApp.share(text)`、`sharePicture(url, text)` 与 `savePicture(url, name)`；后两样没有的，退回网页的做法。
 

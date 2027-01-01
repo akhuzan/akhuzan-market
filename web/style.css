@@ -2753,9 +2753,7 @@ a.wrow:hover{border-color:var(--line2);box-shadow:var(--shadow-s)}
 .shic{display:inline-grid;place-items:center}
 .shic svg{width:18px;height:18px;display:block}
 .wact .shic svg{width:16px;height:16px}
-.crumbrow{display:flex;align-items:center;justify-content:space-between;gap:12px}.crumbrow .crumb{min-width:0}
-.shfab{display:none;flex:none;width:40px;height:40px;margin-block-start:6px;margin-inline-end:-10px;place-items:center;padding:0;border:0;background:none;color:var(--ink2);cursor:pointer}
-@media (max-width:900px){.shfab{display:grid}}
+.info .ttl{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin:0 0 14px}.info .ttl h1{margin:0;min-width:0;overflow-wrap:anywhere}.shttl{flex:none;height:32px;margin-top:1px;color:var(--ink2)}.shttl .shic{display:inline-flex}
 .shsheet{display:flex;flex-direction:column;gap:14px}
 .shseg{align-self:center}
 .shface{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--bg2);box-shadow:var(--shadow-s)}
@@ -2781,6 +2779,7 @@ a.wrow:hover{border-color:var(--line2);box-shadow:var(--shadow-s)}
 .shact:hover{border-color:var(--accent-line);background:var(--accent-soft)}
 .shact span{color:var(--accent-ink)}
 .shact svg{width:17px;height:17px;display:block}
+@media (min-width:901px){.info .ttl{justify-content:flex-start}}
 @media (max-width:480px){.shways{grid-template-columns:repeat(4,minmax(0,1fr))}}
 [dir=rtl] [data-share] svg{transform:scaleX(-1)}
 /* 代购声明：弹窗与代购页（agent.js） */

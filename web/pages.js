@@ -316,7 +316,7 @@
     const backLink = () => el('a', { class: 'more backlink', href: '#returns' }, A.gd.backWord(backs), icon('right', 13));
     const noteText = isStaged || !ph0.delivery.onBoard ? '' : A.gd.splitNote((lp(0) && lp(0).delivery) || ph0.delivery.text).own;
     const info = el('div', { class: 'info' },
-      el('h1', {}, L(it, 'title')),
+      el('div', { class: 'ttl' }, el('h1', {}, L(it, 'title')), A.sh.key('pk shttl', true, 'item', it.id)),
       el('div', { class: 'price', id: 'ipr' }),
       tags,
       pickr.any ? pickr.el : null,
@@ -324,7 +324,7 @@
         A.chainCards(it.chains, { role: 'buyer', cur: Lg.chain, onpick: x => { store.set('chain', x); setNet(x); } }),
         el('p', { class: 'hint' }, S.lv.buyHint)),
       el('div', { class: 'qty', id: 'qty' }),
-      el('div', { class: 'actions' }, el('span', { class: 'payslot' }), el('span', { class: 'payalso' }), favBtn(), A.sh.key('pk lg icon-only', false, 'item', it.id)),
+      el('div', { class: 'actions' }, el('span', { class: 'payslot' }), el('span', { class: 'payalso' }), favBtn()),
       el('p', { class: 'hint warn', id: 'dephint', hidden: true }, S.depNoPayHint),
       full || shut ? null : A.bu.ethNote(),
       it.ruling === 'ask' && !full && !shut ? A.pv.digestTick(it.id) : null,
@@ -499,7 +499,7 @@
     const similar = await A.similarTo(it, all.filter(x => x.seller !== it.seller), 10);
     const c = catOf(it.category);
     box.replaceChildren(
-      el('div', { class: 'crumbrow' }, el('div', { class: 'crumb' }, el('a', { href: 'index.html' }, B.tFeed), el('span', { class: 'sep' }, '/'), el('a', { href: 'list.html?c=' + it.category }, c ? c.label : it.category), el('span', { class: 'sep' }, '/'), el('a', { href: `list.html?c=${it.category}&s=${it.sub}` }, subName(it.category, it.sub))), A.sh.key('shfab', false, 'item', it.id)),
+      el('div', { class: 'crumb' }, el('a', { href: 'index.html' }, B.tFeed), el('span', { class: 'sep' }, '/'), el('a', { href: 'list.html?c=' + it.category }, c ? c.label : it.category), el('span', { class: 'sep' }, '/'), el('a', { href: `list.html?c=${it.category}&s=${it.sub}` }, subName(it.category, it.sub))),
       el('div', { class: 'item' }, it.images.length ? gallery(it.images) : el('div', { class: 'gallery' }, el('div', { class: 'main sk' })), info), el('div', { class: 'lowerwrap' }, lower, side),
       el('div', { class: 'strips' }, strip(S.sameShop, shopMore, 'shop.html?s=' + s.address), strip(S.similar, similar, `list.html?c=${it.category}&s=${it.sub}`)));
     document.body.classList.add('has-buybar');
