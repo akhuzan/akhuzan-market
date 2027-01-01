@@ -152,7 +152,7 @@ export async function start({ port = 18760, bin = join(REPO, 'target/release/akh
   }).listen(nodePort, '127.0.0.1');
   mkdirSync(join(dir, 'data'), { mode: 0o700 });
   const url = `http://127.0.0.1:${nodePort}/`, site = `http://127.0.0.1:${port}`;
-  writeFileSync(join(dir, 'config.toml'), `data_dir = "${dir}/data"\nweb_dir = "${REPO}/web"\nlisten = "127.0.0.1:${port}"\nclient_ip_header = "x-visitor"\nsite_origin = "${origin || site}"\nsecret = "${randomBytes(32).toString('hex')}"\ntrading = true\nbuyer_proofs = true\neravon_login = true\neravon_open = true\neravon_update = true\n
+  writeFileSync(join(dir, 'config.toml'), `data_dir = "${dir}/data"\nweb_dir = "${REPO}/web"\nlisten = "127.0.0.1:${port}"\nclient_ip_header = "x-visitor"\nsite_origin = "${origin || site}"\nsecret = "${randomBytes(32).toString('hex')}"\ntrading = true\nbuyer_proofs = true\neravon_login = true\neravon_open = true\neravon_update = true\n${process.env.FONTS ? `fonts_dir = "${process.env.FONTS}"\n` : ''}
 [chains.base]\nid = ${CHAIN}\nname = "Base"\nname_zh = "Base"\nshort = "Base"\nshort_zh = "Base"\nexplorer = "https://basescan.org"\nusdc = "${USDC}"\nlogs = ["${url}"]\nrpc = ["${url}"]\nbrowser_rpc = ["${browserRpc || url}"]\nboard_from = 1\nlogic_from = 1\nconfirmations = 1\npoll_secs = 1\ntip_poll_ms = 500\nop_stack = true\n${extra}`);
   const srv = spawn(bin, ['--config', join(dir, 'config.toml'), 'run'], { stdio: log ? 'inherit' : ['ignore', 'ignore', 'pipe'] });
   let said = ''; if (srv.stderr) srv.stderr.on('data', d => { said += d; });

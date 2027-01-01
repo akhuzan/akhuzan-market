@@ -264,7 +264,7 @@ pub fn say(lang: &str) -> &'static Say {
         ship_to: |p| format!("Destination : {p}"),
         offers: |n| s_if(n as usize, "offre reçue", "offres reçues"),
         home: [
-            "Achetez en Chine avec des USDC",
+            "Achetez en Chine en USDC",
             "Des agents achètent pour vous sur Taobao et JD",
             "Payé après votre réception",
         ],
@@ -295,7 +295,7 @@ pub fn say(lang: &str) -> &'static Say {
         ship_to: |p| format!("Tujuan: {p}"),
         offers: |n| format!("{n} penawaran masuk"),
         home: [
-            "Beli dari Tiongkok dengan USDC",
+            "Bayar USDC, beli di Tiongkok",
             "Agen membelikan di Taobao dan JD",
             "Dibayarkan setelah Anda terima",
         ],
@@ -321,7 +321,7 @@ pub fn say(lang: &str) -> &'static Say {
         home_only: "الشحن داخل البر الرئيسي للصين",
         ship_to: |p| format!("الوجهة: {p}"),
         offers: |n| format!("العروض حتى الآن: {n}"),
-        home: ["اشترِ من الصين بعملة USDC", "وكلاء يشترون لك من تاوباو وجينغدونغ", "يُدفع للبائع بعد استلامك"],
+        home: ["اشترِ بـ USDC من الصين", "وكلاء يشترون لك من تاوباو وجينغدونغ", "يُدفع للبائع بعد استلامك"],
         open: ["افتح متجرك", "بِع لمشترين في كل مكان واقبض USDC", "بلا رسوم عرض ولا عمولة"],
     };
     match lang {
