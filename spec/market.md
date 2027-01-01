@@ -688,6 +688,20 @@ expires:<expires>
 
 **字卡。** 发布页可以把几个字做成一张 3:4 的图。没写大字时只有两个空格子，写了才列出图案与样式，不拿示例字充数：十二种样式由同一段画法在浏览器里画（`web/cards.js`），预览与成品只差尺寸；字与图都放在中间的方形里，列表裁成方形时不缺。图案从所写的字里认（`web/emoji.js`，六种语言的词表），全在本机完成。成品是一张普通的 JPEG，照图片上传、过审核。
 
+### 5.16 分享
+
+每件商品、每家店铺、每位代购与每条求购都有自己的分享图，站上其余各页有一张链接预览图，六种语言各一版。图由服务器照公开数据画成，用 `fonts_dir` 里的字体（`tools/fonts.sh` 取来）；没有配置字体的，分享出去的是商品照片或头像。
+
+**图。** 横的一张 1200×630，聊天软件与链接一起显示；竖的一张 1080×1440，带二维码，给不显示链接的地方。左边（竖的在上边）是照片与一条浅色几何拼块，拼块取自站标，由编号推出，同一个网址永远是同一幅；右边是名称、价格或预算、几条说明。名称至多两行，店铺简介至多两行，其余说明一行一条；放不下的先略缩小，再去掉并列的末一项，最后以省略号收尾。按词断行，不拆开一个词。字体里没有的字（表情符号、别的文字）略去。图里只写公开数据里有的东西。
+
+`GET /share/<item|shop|agent|want|page>/<编号>.<语言>[.poster].jpg?v=<内容标记>`。编号与页面网址里的相同，`page` 的编号是文件名（`index`、`join`……），只有横的一张。内容变了，标记随之变，聊天软件因此会取新的一张；带着现行标记的长期缓存。画好的存在 `<data_dir>/share`，至多 4000 张。
+
+**页面头。** `og:title` 是名称加价格或预算（站上其余各页是自己的标题），`og:description` 是一句「来看一看：圣山市场的分享链接」，`og:image` 是横的那张。搜索引擎读的 `description` 仍是原来的说明。
+
+**面板。** 「分享」只在商品、店铺、代购、求购的详情页（代购也在它的弹层里），打开同一个面板：先看图，可换成海报，再选去处。`GET /api/share/<item|shop|agent|want>/<编号>?lang=<语言>` 交回 `{look, say, url, image, poster}`。复制的是「来看一看」、名称与价格、网址三行。「更多应用」交给系统的分享菜单，没有的不显示；QQ、微博、Telegram、WhatsApp、X、Facebook、LINE 与邮件打开它们各自的分享页；微信、朋友圈与小红书不收网页发来的链接，手机上把海报交给系统的分享菜单，电脑上存好海报并复制文字。
+
+在安卓应用里，面板改用应用提供的 `AkhuzanApp.share(text)`、`sharePicture(url, text)` 与 `savePicture(url, name)`；后两样没有的，退回网页的做法。
+
 ## 六、审核
 
 每一版有效上架记录（按 `chain + termsHash`）有一个审核状态：`pending`（待审）、`pass`（通过）、`reject`（驳回）、`invalid`（格式无效，机器判）、`quote`（报价）。报价（标记块带 `quote`）不进公开目录，所以不排进待审清单，机器的各项核对照做；它该不该受理，由判官在接案时定。运营方仍可对一条报价下结论，下了就照结论显示。内容相同的版本共用一个结论：审核键 = SHA-256(商品号 + 换行 + 条款内容摘要)。条款内容摘要是整份条款去掉 `chainId`、`token`、`nonce`、`expiry`、`amount` 五项、去掉各候选行会与判官的 `quoteHash`（报价每条链各有一份，行会也会更新它）、把行会指针里的链号换成 `*`、把交付说明里 `寄送` 与 `进口税费`、`卖家的税费说明` 或 `代购的税费说明` 两行去掉（须与标记块写成的一字不差，否则照留）、并把商品说明化成下面的样子之后，按键名排序、无空白的 JSON 的 SHA-256：标记块里去掉 `part`、`parts`、`pic`、`serves`、`postage`、`elsewhere`、`limit`、`source-price` 各行；写了 `part` 的，第一行换成 `title`。审核管的是卖什么、怎么说，不管卖多少钱：同一件商品的各种组合只审一次，换一条链、换个期限、改价格、运费或库存重发，沿用已有的结论。卖家能写的其余任何一处（说明、规格、交付说明、各档的比例与备注、三个期限、能否由买家开案、收款与押金地址、分期、候选判官）有改动，就是新的一版，重新待审。
@@ -857,6 +871,7 @@ JSON 进出。出错：HTTP 状态码加 `{"error":{"code":"E_…","message":"�
 |---|---|---|
 | `GET /api/health` | | `{ok, version, chains:{<链号>:{head, latest, behind, tip}}}`；`head` 是已沉下去并入库的块，`tip` 是链头层读到的最新块（关着或尚未读到时为 `null`） |
 | `GET /api/config` | | `{siteOrigin, sample, trading, buyerProofs, eravonLogin, eravonOpen, eravonUpdate, app, previewUrl, transcriptSigner, support:{chat, email, ai}, rpc:{<链号>:[网址…]}}`；`rpc` 是供浏览器直接读链的公共节点；`transcriptSigner` 是会话记录的签名地址（§5.3）；`trading` 为 `false` 时本站是预览版（见下）；`buyerProofs` 为 `true` 时可以在 Eravon 中证明买家地址（第七节）；`eravonLogin` 为 `true` 时可以用 Eravon 登录（§5.1）|
+| `GET /api/share/<类>/<编号>?lang=` | | 分享用的图与文字（5.16）|
 | `GET /api/chains/live` | | 各链此刻的读数：各步的费用、出块间隔（5.11）|
 | `POST /api/rank` `{ids?, mode?, query?, lang?}` | 可带 | `{now, day, ids}`：商品的次序（5.12，`spec/rank.md`）|
 | `POST /api/rank/similar` `{id, ids?, n?, lang?}` | 可带 | `{now, day, ids}`：相似商品 |

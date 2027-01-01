@@ -20,6 +20,11 @@ data_dir = "/var/lib/akhuzan-market"
 # The static front end, served at /.
 web_dir = "/usr/local/share/akhuzan-market/web"
 
+# The fonts the pictures of shared links are drawn with: Noto Sans SC (Regular, Medium, Bold) and
+# Noto Sans Arabic (Regular, Bold), fetched by tools/fonts.sh. Left out, a shared link shows the
+# item's photograph or the shop's avatar instead.
+# fonts_dir = "/usr/local/share/akhuzan-market/fonts"
+
 # The address people open the site at: scheme and host, with a port only if it is not
 # the default. It becomes the domain and URI lines of the sign-in message, so it must
 # match what the browser shows or wallets will warn.

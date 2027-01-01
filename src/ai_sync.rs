@@ -47,6 +47,7 @@ const NOT_FOR_AI: &[(&str, &str)] = &[
     ("/texts", "a listing's words, which get_item gives"),
     ("/accounts", "a public profile, which get_shop gives"),
     ("/chains/live", "gas and prices drawn on the page"),
+    ("/share", "the share panel; get_item and the others already answer with the page to send"),
     ("/images", "add_pictures takes them another way"),
     ("/me/buyer-avatar", "the person's picture"),
     ("/me/promoter", "the person signs up on the page"),

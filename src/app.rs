@@ -72,6 +72,8 @@ pub struct App {
     pub originals: crate::originals::Originals,
     /// Sign-ins that wait for a wallet app (spec §5.1).
     pub errands: crate::wallet::Errands,
+    /// Draws the pictures of shared links (spec §5.16).
+    pub share: crate::share::Studio,
     csp: HeaderValue,
 }
 
@@ -112,6 +114,7 @@ impl App {
             records: crate::crypto::RecordCipher::new(&cfg.secret),
             rank: Default::default(),
             errands: Default::default(),
+            share: crate::share::Studio::open(&cfg),
             csp: HeaderValue::from_str(&csp).context("connect_src makes an invalid header")?,
             cfg,
             store,
@@ -192,6 +195,7 @@ pub fn router(app: Arc<App>) -> Router {
         .merge(crate::stock::routes())
         .merge(crate::wants::routes())
         .merge(crate::fees::routes())
+        .merge(crate::share::routes())
         .merge(crate::records::routes())
         .merge(crate::referrers::routes())
         .merge(crate::ranking::routes())
@@ -207,6 +211,7 @@ pub fn router(app: Arc<App>) -> Router {
         .nest("/api", api)
         .route("/.well-known/assetlinks.json", crate::phone::links_route())
         .route("/w/{id}", crate::wallet::page())
+        .merge(crate::share::pictures())
         .merge(crate::connect::routes())
         .fallback(statics::serve);
     // An AI app's tools speak to the same site, from inside.

@@ -76,11 +76,11 @@
     blockBtn.onclick = () => { A.toggleBlock('agent', ag.account); setB(); };
     setB();
     box.replaceChildren(
-      el('div', { class: 'crumb' }, el('a', { href: 'agents.html' }, G.listT), el('span', { class: 'sep' }, '/'), el('span', {}, A.agentName(ag))),
+      el('div', { class: 'crumb' }, el('a', { href: 'agents.html' }, G.listT), el('span', { class: 'sep' }, '/'), el('span', {}, A.agentName(ag)), A.sh.key('btn sm agsh', true, 'agent', ag.account)),
       el('div', { class: 'agentpage' },
         ag.paused ? null : A.pasteBox(go, false, G.askAgent), err,
         A.agentView(ag), el('section', { class: 'sec', id: 'returns' }, el('h2', {}, A.rt.T.rules), el('div', { class: 'box retbox' }, A.rt.rulesView(ag.returns, true))),
-        el('div', { class: 'agshare' }, A.copyAgentLink(ag), blockBtn),
+        el('div', { class: 'agshare' }, blockBtn),
         blockNote,
         rv.length ? el('section', { class: 'sec', id: 'reviews' }, el('h2', {}, G.agentRv), el('div', { class: 'box' }, rv.slice().reverse().map(r => reviewRow(r)))) : null));
   }
@@ -251,9 +251,6 @@
     const many = imgs.length > 1;
     return el('div', { class: 'gallery' }, el('div', { class: 'main' }, track, many ? [prev, next, count] : null), many ? thumbs : null);
   }
-  function shareBtn(cls) {
-    return el('button', { class: cls, type: 'button', 'aria-label': S.share, title: S.share, html: ICON.link, onclick: async () => { if (await copyText(location.href)) toast(S.linkCopied); } });
-  }
   function strip(title, items, moreHref) {
     if (!items.length) return null;
     return el('section', { class: 'strip' }, el('div', { class: 'shead' }, el('h2', {}, title), moreHref ? el('a', { class: 'more', href: moreHref }, S.more, icon('right', 14)) : null),
@@ -285,6 +282,8 @@
     sheetOf(S.payQrT, el('div', { class: 'qrbox', html: window.AMQR.svg(link, 264) }));
   }
 
+  /* 手机上付款栏里放不下分享键，放在大图右上角 */
+  const withShare = g => { $('.main', g).append(A.sh.key('shfab', false, 'item', qs.get('id'))); return g; };
   async function pageItem() {
     const box = $('#item');
     box.replaceChildren(el('div', { class: 'item' }, el('div', { class: 'gallery' }, el('div', { class: 'main sk' })), el('div', { class: 'info' }, el('i', { class: 'skl w80' }), el('i', { class: 'skl w30' }), el('i', { class: 'skl w60' }))));
@@ -353,7 +352,7 @@
         A.chainCards(it.chains, { role: 'buyer', cur: Lg.chain, onpick: x => { store.set('chain', x); setNet(x); } }),
         el('p', { class: 'hint' }, S.lv.buyHint)),
       el('div', { class: 'qty', id: 'qty' }),
-      el('div', { class: 'actions' }, el('span', { class: 'payslot' }), el('span', { class: 'payalso' }), favBtn(), shareBtn('pk lg icon-only')),
+      el('div', { class: 'actions' }, el('span', { class: 'payslot' }), el('span', { class: 'payalso' }), favBtn(), A.sh.key('pk lg icon-only', false, 'item', it.id)),
       el('p', { class: 'hint warn', id: 'dephint', hidden: true }, S.depNoPayHint),
       full || shut ? null : A.bu.ethNote(),
       it.ruling === 'ask' && !full && !shut ? A.pv.digestTick(it.id) : null,
@@ -529,7 +528,7 @@
     const c = catOf(it.category);
     box.replaceChildren(
       el('div', { class: 'crumb' }, el('a', { href: 'index.html' }, B.tFeed), el('span', { class: 'sep' }, '/'), el('a', { href: 'list.html?c=' + it.category }, c ? c.label : it.category), el('span', { class: 'sep' }, '/'), el('a', { href: `list.html?c=${it.category}&s=${it.sub}` }, subName(it.category, it.sub))),
-      el('div', { class: 'item' }, it.images.length ? gallery(it.images) : el('div', { class: 'gallery' }, el('div', { class: 'main sk' })), info), el('div', { class: 'lowerwrap' }, lower, side),
+      el('div', { class: 'item' }, it.images.length ? withShare(gallery(it.images)) : el('div', { class: 'gallery' }, el('div', { class: 'main sk' })), info), el('div', { class: 'lowerwrap' }, lower, side),
       el('div', { class: 'strips' }, strip(S.sameShop, shopMore, 'shop.html?s=' + s.address), strip(S.similar, similar, `list.html?c=${it.category}&s=${it.sub}`)));
     document.body.classList.add('has-buybar');
     /* 选好一份：价格、库存、付款链接与图都换成它的 */
@@ -580,7 +579,7 @@
       el('div', { class: 'sh-main' }, el('h1', {}, sp.nickname), sp.bio ? el('p', {}, sp.bio) : null,
         el('div', { class: 'sh-links' }, sp.city ? el('span', { class: 'tag' }, sp.city) : null, el('span', { class: 'tag mono' }, short(s.address)), A.verdictTag(A.sellerShort(s.address))), blockNote),
       el('div', { class: 'sh-side' }, el('div', { class: 'sh-stats' }, stat(S.since, fmtTime(s.since).slice(0, 7)), stat(S.completed, s.completed), funds.length ? stat(S.depositU, num(Math.max(...funds))) : null, stat(S.disputesK, s.disputes.length)),
-        el('div', { class: 'sh-acts' }, followBtn, blockBtn, shareBtn('btn icon-only'), el('button', { type: 'button', class: 'btn icon-only', 'aria-label': S.report, title: S.report, html: ICON.flag, onclick: () => A.openReport('shop', s.address) }))));
+        el('div', { class: 'sh-acts' }, followBtn, blockBtn, A.sh.key('btn icon-only', false, 'shop', s.address), el('button', { type: 'button', class: 'btn icon-only', 'aria-label': S.report, title: S.report, html: ICON.flag, onclick: () => A.openReport('shop', s.address) }))));
     const reviews = all.flatMap(it => it.reviews.map(r => [r, it])).sort((a, b) => b[0].at.localeCompare(a[0].at));
     let tab = ['items', 'reviews', 'returns', 'chain'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'items', sub = '', sort = 'local', net = prefChain();
     const body = el('div', { class: 'sh-body' }), tabs = el('nav', { class: 'subnav static' }), host = el('div', { class: 'feed' });
@@ -617,5 +616,5 @@
   }
 
   A.pages = Object.assign(A.pages || {}, { feed: pageFeed, agents: pageAgents, agent: pageAgent, category: pageCategory, list: pageList, item: pageItem, shop: pageShop });
-  A.shareBtn = shareBtn; A.gallery = gallery;
+  A.gallery = gallery;
 })();

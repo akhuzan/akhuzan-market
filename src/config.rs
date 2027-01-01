@@ -18,6 +18,8 @@ struct Raw {
     data_dir: PathBuf,
     #[serde(default = "default_web_dir")]
     web_dir: PathBuf,
+    #[serde(default)]
+    fonts_dir: Option<PathBuf>,
     site_origin: String,
     secret: String,
     #[serde(default)]
@@ -577,6 +579,8 @@ pub struct Config {
     pub data_dir: PathBuf,
     /// The static front end.
     pub web_dir: PathBuf,
+    /// The fonts the share pictures are drawn with (spec §5.16); None: no such pictures.
+    pub fonts_dir: Option<PathBuf>,
     /// Scheme and authority the site is reached at, without a trailing slash.
     pub site_origin: String,
     /// 32 bytes; every server key is derived from it (see `crypto::derive`).
@@ -652,6 +656,7 @@ impl std::fmt::Debug for Config {
             .field("listen", &self.listen)
             .field("data_dir", &self.data_dir)
             .field("web_dir", &self.web_dir)
+            .field("fonts_dir", &self.fonts_dir)
             .field("site_origin", &self.site_origin)
             .field("admin_token", &if self.admin_token.is_empty() { "off" } else { "set" })
             .field("admin_listen", &self.admin_listen)
@@ -845,6 +850,7 @@ impl Config {
             listen: resolve(&raw.listen)?,
             data_dir: raw.data_dir,
             web_dir: raw.web_dir,
+            fonts_dir: raw.fonts_dir.filter(|d| !d.as_os_str().is_empty()),
             site_origin,
             secret,
             admin_token,

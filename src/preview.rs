@@ -10,7 +10,7 @@
 use serde_json::Value;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 use std::time::SystemTime;
 use tokio::sync::Mutex;
 
@@ -22,7 +22,7 @@ const DESC_MAX: usize = 140;
 const TITLE_MAX: usize = 80;
 /// The language of a page under the web root, and its name there: `ar/item.html` is `item.html`
 /// in Arabic; a page at the root is in Chinese.
-fn split(rel: &str) -> (&'static str, &str) {
+pub(crate) fn split(rel: &str) -> (&'static str, &str) {
     match rel.split_once('/') {
         Some((l, page)) if l != "zh" => consts::LANGS.iter().find(|x| **x == l).map_or(("zh", rel), |x| (x, page)),
         _ => ("zh", rel),
@@ -49,6 +49,15 @@ pub struct Card {
     pub large: bool,
     /// The address this card is the preview of, from the site's root.
     pub path: String,
+}
+
+/// What a chat app shows in place of the page's own words and picture (spec §5.16): what the thing
+/// is and costs, the line that goes with every shared link, and the drawn picture.
+pub struct Shared {
+    /// None on the site's own pages, which keep their titles.
+    pub title: Option<String>,
+    pub look: &'static str,
+    pub image: String,
 }
 
 struct Text {
@@ -104,6 +113,76 @@ struct Index {
 }
 
 static INDEX: OnceLock<Mutex<Index>> = OnceLock::new();
+
+/// The published files as they are now, for the share pictures; read again when one changed.
+#[derive(Default)]
+pub struct Data {
+    pub catalog: Value,
+    pub profiles: Value,
+    pub agents: Value,
+}
+
+type Read = (PathBuf, [Option<SystemTime>; 3], Arc<Data>);
+static DATA: OnceLock<Mutex<Option<Read>>> = OnceLock::new();
+
+pub async fn data(dir: &Path) -> Arc<Data> {
+    let mut held = DATA.get_or_init(Default::default).lock().await;
+    let mut now = [None; 3];
+    for (i, f) in FILES.iter().enumerate() {
+        now[i] = stamp(&dir.join(f)).await;
+    }
+    if let Some((d, at, data)) = held.as_ref() {
+        if d == dir && *at == now {
+            return data.clone();
+        }
+    }
+    let data = Arc::new(Data {
+        catalog: json(&dir.join(FILES[0])).await,
+        profiles: json(&dir.join(FILES[1])).await,
+        agents: json(&dir.join(FILES[2])).await,
+    });
+    *held = Some((dir.to_path_buf(), now, data.clone()));
+    data
+}
+
+/// The share picture's words for a page of the site itself, from that page's own head. Pages that
+/// are not for others to open have none.
+pub async fn page(web_dir: &Path, name: &str, lang: &'static str) -> Option<crate::share::Face> {
+    let file = if lang == "zh" {
+        web_dir.join(format!("{name}.html"))
+    } else {
+        web_dir.join(lang).join(format!("{name}.html"))
+    };
+    let html = tokio::fs::read_to_string(&file).await.ok()?;
+    if html.contains("name=\"robots\" content=\"noindex\"") {
+        return None;
+    }
+    let title = unesc(between(&html, "<title>", "</title>")?.2);
+    let desc = between(&html, "<meta name=\"description\" content=\"", "\">")
+        .map(|d| unesc(d.2))
+        .unwrap_or_default();
+    Some(crate::share::page_face(
+        name,
+        &title,
+        &desc,
+        lang,
+        if lang == "zh" {
+            "圣山市场"
+        } else if lang == "ar" {
+            "سوق أخوزان"
+        } else {
+            "Akhuzan Market"
+        },
+    ))
+}
+
+fn unesc(s: &str) -> String {
+    s.replace("&quot;", "\"")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&#39;", "'")
+        .replace("&amp;", "&")
+}
 const FILES: [&str; 3] = ["catalog.json", "profiles.json", "agents.json"];
 
 async fn stamp(p: &Path) -> Option<SystemTime> {
@@ -223,7 +302,7 @@ fn short(address: &str) -> String {
 
 /// The value of `key` in a query string, percent-decoded; None when it is not plain ASCII
 /// of the kind an id or an address is made of.
-fn param(query: &str, key: &str) -> Option<String> {
+pub(crate) fn param(query: &str, key: &str) -> Option<String> {
     let v = query.split('&').find_map(|kv| kv.strip_prefix(key).and_then(|r| r.strip_prefix('=')))?;
     let ok = !v.is_empty() && v.len() <= 120 && v.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-');
     ok.then(|| v.to_string())
@@ -361,7 +440,7 @@ fn between<'a>(html: &'a str, open: &str, close: &str) -> Option<(usize, usize, 
 /// path under the web root, `path` the address asked for (path and query), `image` the site's
 /// own picture as an address from the site's root. A page without a `<title>` or a `</head>`
 /// goes out as it is.
-pub fn inject(html: &str, origin: &str, rel: &str, path: &str, image: &str, card: Option<&Card>) -> String {
+pub fn inject(html: &str, origin: &str, rel: &str, path: &str, image: &str, card: Option<&Card>, shared: Option<&Shared>) -> String {
     let site = match split(rel).0 {
         "zh" => "圣山市场",
         "ar" => "سوق أخوزان",
@@ -385,12 +464,20 @@ pub fn inject(html: &str, origin: &str, rel: &str, path: &str, image: &str, card
         (None, Some((_, _, d))) => d.to_string(),
         (None, None) => String::new(),
     };
-    let image = card.and_then(|c| c.image.as_deref()).unwrap_or(image);
-    let large = card.is_none_or(|c| c.large || c.image.is_none());
+    let image = shared.map(|s| s.image.as_str()).or(card.and_then(|c| c.image.as_deref())).unwrap_or(image);
+    let large = shared.is_some() || card.is_none_or(|c| c.large || c.image.is_none());
+    let og_title = shared.and_then(|s| s.title.as_deref()).map(esc).unwrap_or_else(|| title.clone());
+    let og_desc = shared.map(|s| esc(s.look)).unwrap_or_else(|| desc.clone());
+    // Told its size, a chat app shows the picture large the first time the link is sent.
+    let size = if shared.is_some() {
+        "<meta property=\"og:image:width\" content=\"1200\"><meta property=\"og:image:height\" content=\"630\">"
+    } else {
+        ""
+    };
     let url = format!("{origin}{}", card.map(|c| c.path.as_str()).unwrap_or(path));
     let kind = if card.is_some_and(|c| c.large) { "product" } else { "website" };
     let tags = format!(
-        "<meta property=\"og:site_name\" content=\"{site}\"><meta property=\"og:type\" content=\"{kind}\"><meta property=\"og:title\" content=\"{title}\"><meta property=\"og:description\" content=\"{desc}\"><meta property=\"og:url\" content=\"{}\"><meta property=\"og:image\" content=\"{}\"><meta name=\"twitter:card\" content=\"{}\"><link rel=\"canonical\" href=\"{}\">\n",
+        "<meta property=\"og:site_name\" content=\"{site}\"><meta property=\"og:type\" content=\"{kind}\"><meta property=\"og:title\" content=\"{og_title}\"><meta property=\"og:description\" content=\"{og_desc}\"><meta property=\"og:url\" content=\"{}\"><meta property=\"og:image\" content=\"{}\">{size}<meta name=\"twitter:card\" content=\"{}\"><link rel=\"canonical\" href=\"{}\">\n",
         esc(&url),
         esc(&format!("{origin}{image}")),
         if large { "summary_large_image" } else { "summary" },
@@ -423,7 +510,7 @@ mod tests {
 
     #[test]
     fn a_page_without_a_card_keeps_its_own_words() {
-        let out = inject(PAGE, "https://m.example", "list.html", "/list.html?q=x", "/og.png?v=1", None);
+        let out = inject(PAGE, "https://m.example", "list.html", "/list.html?q=x", "/og.png?v=1", None, None);
         assert!(out.contains("<title>商品 · 圣山市场</title>"));
         assert!(out.contains("<meta property=\"og:title\" content=\"商品 · 圣山市场\">"));
         assert!(out.contains("<meta property=\"og:description\" content=\"用 USDC 购买。\">"));
@@ -436,6 +523,7 @@ mod tests {
             "en/list.html",
             "/en/list.html",
             "/en/og.png?v=2",
+            None,
             None,
         );
         assert!(en.contains("content=\"https://m.example/en/og.png?v=2\"") && en.contains("og:site_name\" content=\"Akhuzan Market\""));
@@ -450,7 +538,15 @@ mod tests {
             large: true,
             path: "/item.html?id=x-1".into(),
         };
-        let out = inject(PAGE, "https://m.example", "item.html", "/item.html?id=x-1&utm=1", "/og.png?v=1", Some(&card));
+        let out = inject(
+            PAGE,
+            "https://m.example",
+            "item.html",
+            "/item.html?id=x-1&utm=1",
+            "/og.png?v=1",
+            Some(&card),
+            None,
+        );
         assert!(!out.contains("<script>") && !out.contains("alert(1)</script>"));
         assert!(out.contains("<title>杯子 &quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt; · 18 USDC · 圣山市场</title>"));
         assert!(out.contains("<meta name=\"description\" content=\"白瓷 &amp; 手工 &lt;b&gt;\">"));
@@ -468,10 +564,10 @@ mod tests {
             desc: None,
             ..card.clone()
         };
-        let out = inject(PAGE, "https://m.example", "shop.html", "/shop.html", "/og.png?v=1", Some(&small));
+        let out = inject(PAGE, "https://m.example", "shop.html", "/shop.html", "/og.png?v=1", Some(&small), None);
         assert!(out.contains("twitter:card\" content=\"summary\"") && out.contains("content=\"用 USDC 购买。\""));
         let none = Card { image: None, ..small };
-        assert!(inject(PAGE, "https://m.example", "shop.html", "/shop.html", "/og.png?v=1", Some(&none)).contains("/og.png?v=1"));
+        assert!(inject(PAGE, "https://m.example", "shop.html", "/shop.html", "/og.png?v=1", Some(&none), None).contains("/og.png?v=1"));
     }
 
     #[test]
@@ -482,7 +578,7 @@ mod tests {
         assert_eq!(param("id=a%22b", "id"), None);
         assert_eq!(param("sid=1", "id"), None);
         assert_eq!(short("0x1234567890abcdef"), "0x1234…cdef");
-        assert_eq!(inject("<p>no head</p>", "o", "a.html", "/a.html", "/og.png", None), "<p>no head</p>");
+        assert_eq!(inject("<p>no head</p>", "o", "a.html", "/a.html", "/og.png", None, None), "<p>no head</p>");
     }
 
     #[tokio::test]

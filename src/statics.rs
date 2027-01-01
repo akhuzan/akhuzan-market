@@ -91,7 +91,15 @@ pub async fn serve(State(app): State<Arc<App>>, req: Request) -> Response {
                 Some(tag) => format!("/{own}?v={tag}"),
                 None => format!("/{own}"),
             };
-            let html = crate::preview::inject(html, &app.cfg.site_origin, &rel, raw, &own, card.as_ref());
+            let shared = match crate::share::named(&rel, query).filter(|_| app.share.ready()) {
+                Some((kind, id, lang)) => crate::share::face(&app, kind, &id, lang).await.map(|d| crate::preview::Shared {
+                    title: (kind != crate::share::Kind::Page).then(|| d.say()),
+                    look: crate::share::say(lang).look,
+                    image: d.url(false),
+                }),
+                None => None,
+            };
+            let html = crate::preview::inject(html, &app.cfg.site_origin, &rel, raw, &own, card.as_ref(), shared.as_ref());
             bytes = version_assets(&html, &app.cfg.web_dir, &rel).into_bytes();
         }
     }

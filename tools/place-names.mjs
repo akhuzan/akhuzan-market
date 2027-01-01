@@ -7,3 +7,6 @@ const codes = base.match(/const ALL_CC = '([A-Z ]+)'/)[1].split(' ').concat('XK'
 const zh = new Intl.DisplayNames(['zh-Hans'], { type: 'region' }), en = new Intl.DisplayNames(['en'], { type: 'region' });
 const rows = codes.sort().map(c => [c, c === 'CN' ? '中国境内' : short.zh[c] || zh.of(c), c === 'CN' ? 'mainland China' : short.en[c] || en.of(c)]).concat(Object.entries(prov).map(([k, [z, e]]) => ['CN-' + k, z, e]));
 writeFileSync(join(root, 'src/place-names.tsv'), rows.map(r => r.join('\t')).join('\n') + '\n'); console.log(rows.length);
+// 分享图上的地名还要另外四种语言（src/share.rs）；国内省份用英文名
+const more = ['es', 'ar', 'fr', 'id'].map(l => new Intl.DisplayNames([l], { type: 'region' })), INNER = { es: 'China continental', ar: 'البر الرئيسي للصين', fr: 'Chine continentale', id: 'Tiongkok daratan' };
+writeFileSync(join(root, 'src/share-places.tsv'), rows.map(([c, , e]) => [c, ...['es', 'ar', 'fr', 'id'].map((l, i) => c === 'CN' ? INNER[l] : /^[A-Z]{2}$/.test(c) ? more[i].of(c) : e)]).map(r => r.join('\t')).join('\n') + '\n');
