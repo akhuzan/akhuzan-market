@@ -108,6 +108,11 @@
   }
   function pageConnect() {
     const box = $('#connectai'), q = new URLSearchParams(location.search), e = q.get('e'), r = q.get('r');
+    /* 从 AI 那边带过来的：服务器按请求头选语言，中间经 AI 的服务器转过一手的没有那一项，落到英文。照浏览器自己的语言再认一次；在本站里换过语言的不动 */
+    if ((e || r) && !document.referrer.startsWith(location.origin + '/')) {
+      const mine = (navigator.languages || [navigator.language || '']).map(l => l.toLowerCase().split('-')[0]).find(l => ['zh', 'en', 'es', 'ar', 'fr', 'id'].includes(l)) || A.LANG;
+      if (mine !== A.LANG) return location.replace((mine === 'zh' ? '/' : `/${mine}/`) + 'connect-ai.html' + location.search);
+    }
     if (e) return stop(box, e === 'app' ? T.badApp : T.badLink, setLink());
     A.loadCatalog().catch(() => { }).then(() => r ? pageAsk(box, r) : pageSet(box));
   }

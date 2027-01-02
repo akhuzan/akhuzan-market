@@ -31,7 +31,8 @@ const call = async (token, name, args = {}) => { const v = await rpc(token, 'too
 
 let code = 1;
 try {
-  const A = await tab(), B = await tab();
+  const A = await tab(), B = await tab(), speaks = (T, acceptLanguage) => T.cdp('Emulation.setUserAgentOverride', { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36', acceptLanguage });
+  await speaks(A, 'zh-CN'); await speaks(B, 'zh-Hans-DE,de;q=0.9');
   await A.signUp({ nickname: '南山杂货' });
 
   step('接入页');
@@ -43,6 +44,7 @@ try {
 
   step('同意书：没登录先登录，没选不能同意');
   let a = await ask(); ok(a.page.startsWith('/connect-ai.html?r='), '送到中文的同意书');
+  await B.go('/en' + a.page, `location.pathname === '/connect-ai.html' && !!document.querySelector('.askai')`); ok(true, '经 AI 那边转了一手、落到英文页的，照浏览器的语言换回中文');
   await B.go(a.page, `!!document.querySelector('.askai')`); await B.has('.askai h1', '程序「Claude Code」请求接入'); ok(await B.ev(`!!document.querySelector('#ai-login') && document.querySelector('#ai-yes').disabled`), '没登录：请先登录，不能同意'); await B.shot('c3-login'); await B.shot('c3-login', 375, 800);
   await A.go(a.page, `!!document.querySelector('.askai')`); await A.has('.askai .box', '南山杂货'); ok(await A.ev(`document.querySelector('#ai-yes').disabled`), '没选允许它做什么，不能同意'); await A.shot('c4-ask'); await A.shot('c4-ask', 375, 800);
 
@@ -64,7 +66,7 @@ try {
 
   step('各家用自己的名字，写明内容发给哪家公司');
   const reg = async u => (await (await post('/oauth/register', { client_name: 'x', redirect_uris: [u] })).json()).client_id;
-  for (const [name, who, u] of [['ChatGPT', 'OpenAI', 'https://chatgpt.com/connector/oauth/abc'], ['Grok Bot', 'SpaceXSI (xAI)', 'https://grok.com/connectors-oauth-exchange-code/'], ['Gemini', 'Google', 'https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-1-x'], ['Antigravity', 'Google', 'https://antigravity.google/oauth-callback'], ['Claude', 'Anthropic', 'https://claude.ai/api/mcp/auth_callback']]) {
+  for (const [name, who, u] of [['ChatGPT', 'OpenAI', 'https://chatgpt.com/connector/oauth/abc'], ['Grok', 'SpaceXSI (xAI)', 'https://grok.com/connectors-oauth-exchange-code/'], ['Gemini', 'Google', 'https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-1-x'], ['Antigravity', 'Google', 'https://antigravity.google/oauth-callback'], ['Claude', 'Anthropic', 'https://claude.ai/api/mcp/auth_callback']]) {
     const q = new URLSearchParams({ response_type: 'code', client_id: await reg(u), redirect_uri: u, state: 's', code_challenge: createHash('sha256').update('v'.repeat(50)).digest('base64url'), code_challenge_method: 'S256' }), r = await fetch(`${SITE}/oauth/authorize?${q}`, { redirect: 'manual', headers: { 'accept-language': 'zh' } });
     await A.go(r.headers.get('location'), `!!document.querySelector('.askai')`); await A.has('.askai h1', name + ' 请求接入你的账号'); await A.has('.asknotes', '会发给 ' + who); }
   await A.shot('c11-maker');
