@@ -63,8 +63,8 @@ try {
   await Q.until('只剩商品', `document.querySelectorAll('.rvrow').length === 1 && !!document.querySelector('.rvgal')`); await Q.click('#rv-pass'); await A.until('目录里有了', `fetch('/data/catalog.json', { cache: 'no-store' }).then(r => r.json()).then(j => j.items.length === 1)`, 25); await Q.has('#judge', '没有等待审核的内容'); await both(Q, 'r6-none');
 
   step('已处理的：能改判；都写了原因的才能驳回');
-  await Q.press('.rvbar .seg button', '已通过'); await Q.until('两条', `document.querySelectorAll('.rvrow').length === 2`); await open('羊毛围巾'); await Q.press('.rvacts .btn', '改为驳回'); await Q.ev(`document.querySelector('input[name=rj][value=M-MISMATCH]').click()`); await Q.click('#rj-go');
-  await A.until('撤下了', `fetch('/data/catalog.json', { cache: 'no-store' }).then(r => r.json()).then(j => j.items.length === 0)`, 25); await Q.press('.rvbar .seg button', '已驳回'); await Q.until('两条', `document.querySelectorAll('.rvrow').length === 2`); await open('羊毛围巾'); await Q.has('.rvwhy', '图文与实际不符'); await both(Q, 'r7-rejected');
+  await Q.press('.rvbar .seg button', '已通过'); await Q.until('两条', `document.querySelectorAll('.rvrow').length === 2`); await open('羊毛围巾'); await Q.press('.rvacts .btn', '改为驳回'); await Q.ev(`document.querySelector('input[name=rj][value=M-PAUSED]').click()`); await Q.click('#rj-go');
+  await A.until('撤下了', `fetch('/data/catalog.json', { cache: 'no-store' }).then(r => r.json()).then(j => j.items.length === 0)`, 25); await Q.press('.rvbar .seg button', '已驳回'); await Q.until('两条', `document.querySelectorAll('.rvrow').length === 2`); await open('羊毛围巾'); await Q.has('.rvwhy', '暂不上架的品类'); await both(Q, 'r7-rejected');
   for (const b of [{ kind: 'item', key: 'x', result: 'reject' }, { kind: 'item', key: 'x', result: 'pass', codes: ['R1'] }, { kind: 'item', key: 'x', result: 'reject', codes: ['R99'] }]) ok((await Q.api('POST', '/judge/reviews', b)).status === 400, '不合规矩的不收 ' + J(b).slice(24, 60));
 
   step('争议一栏还在；英文与排版');

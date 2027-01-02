@@ -22,7 +22,7 @@ MORE = {
                    ('Existencias', 'Si la cantidad es limitada, pon las unidades en Artículos › Existencias y el mismo número en “orders left” de Eravon. Ambos bajan al abrirse pedidos; al agotarse, Eravon retira el artículo y el sitio muestra que no quedan.', None),
                    ('Envía', 'Cuando el juez acepte el caso, lee la dirección en los mensajes, envía según las condiciones y entrega los comprobantes. Si falta la dirección, pídela ahí.', None),
                    ('Cuando un comprador pide devolver o que le reembolses', 'Sin disputa, puedes reembolsar todo en Eravon cuando quieras. Antes de publicar fija tus condiciones de devolución: los días para dar la dirección, para que el comprador devuelva y para revisar y reembolsar. Se firman con las condiciones, y las devoluciones y los reembolsos parciales las siguen. Si abre una disputa, decide el juez: el comprador deposita antes el 5 % del precio, la misma tasa de litigio que depositaste al abrir el pedido. El juez mira las pruebas de ambos y paga quien no tenga razón. Guarda los comprobantes de envío y revisión.', None),
-                   ('Lo que no se puede vender', 'Lo que figura en los puntos R1 a R10 de las normas. Las tarjetas regalo y créditos de juego entran en R1.', 'covbtn')],
+                   ('Lo que no se puede vender', 'Lo que figura en los puntos R1 a R10 de las normas. Las tarjetas regalo y créditos de juego entran en R1. Además, hay categorías que <a href="legal.html#paused">no se admiten por ahora</a>: hoy, los metales preciosos y las gemas físicos.', 'covbtn')],
         'agentS': [('Instalar', 'Envía los pasos de instalación a la IA que actuará por ti.', 'deploy'),
                    ('Conecta tu IA', 'Tu propia IA puede publicar artículos, cambiar precios, responder a compradores y gestionar pedidos y devoluciones aquí.', 'mcp'),
                    ('Cobro y depósito', 'Usa tu propia billetera como dirección de cobro y deja en la dirección del agente solo el depósito necesario.', None),
@@ -37,7 +37,7 @@ MORE = {
                  ('¿Qué no se puede enviar?', 'Compruébalo según las reglas del destino y del transportista: baterías, líquidos, polvos, alimentos y medicinas cambian según el país. Lo que no se entregue o la aduana retenga o devuelva se reembolsa según los niveles.'),
                  ('¿Cuánto cuesta vender?', 'El sitio no cobra por publicar ni por mostrar, no cobra comisión y no vende posiciones. Las cuotas del juez salen de tu depósito según su tarifa, más la comisión de red.'),
                  ('¿Cuánto depósito necesita un pedido?', 'El importe del pedido por la suma de las cuotas de disponibilidad y litigio. La línea del depósito en la página del artículo lo muestra. Se toma de tu bóveda al abrirse; sin fondos suficientes no se abre.'),
-                 ('¿Qué mira la revisión?', 'Que el artículo no esté en los puntos R1 a R10, que fotos y texto coincidan con él y que haya información suficiente. Una versión con contenido ya aprobado conserva la aprobación.'),
+                 ('¿Qué mira la revisión?', 'Que el artículo no esté en los puntos R1 a R10 ni en las categorías que <a href="legal.html#paused">no se admiten por ahora</a>, que fotos y texto coincidan con él y que haya información suficiente. Una versión con contenido ya aprobado conserva la aprobación.'),
                  ('¿Cómo cambio o retiro un artículo?', 'Pulsa Editar en Artículos, descarga el nuevo paquete y publícalo en Eravon; conserva su número y sus reseñas. Si solo cambian precio, existencias, envío o redes, no hace falta otra revisión. Retira la versión anterior en Eravon. Los pedidos hechos no cambian.'),
                  ('¿En cuántas redes puedo publicar?', 'En Base, OP Mainnet y Ethereum, también a la vez: una publicación y un depósito por red.'),
                  ('¿Qué hago cuando alguien paga?', 'Copia el recibo en «Por abrir», en tu página de pedidos, y elige “Paste receipt” en Orders, en Eravon, dentro del plazo. Después entrega según las condiciones y marca la entrega. Si vence el plazo sin abrirse, el comprador puede recuperar el dinero.'),
@@ -68,7 +68,7 @@ MORE = {
                    ('Stock', 'Si la quantité est limitée, indiquez les pièces sous Articles › Stock et le même nombre dans « orders left » d’Eravon. Les deux baissent à chaque ouverture ; à zéro, Eravon retire l’article et le site l’affiche épuisé.', None),
                    ('Expédiez', 'Une fois l’affaire acceptée par le juge, lisez l’adresse dans les messages, expédiez selon les conditions et remettez les justificatifs. Si l’adresse manque, demandez-la au même endroit.', None),
                    ('Quand un acheteur demande un retour ou un remboursement', 'Sans litige, vous pouvez rembourser en totalité dans Eravon à tout moment. Avant de publier, fixez vos conditions de retour : les délais pour donner l’adresse, pour le renvoi par l’acheteur, et pour vérifier et rembourser. Elles sont signées avec les conditions, et les retours et remboursements partiels les suivent. Si un litige est ouvert, le juge tranche : l’acheteur dépose d’abord 5 % du prix, les mêmes frais de litige que vous avez déposés à l’ouverture. Le juge examine les preuves des deux côtés et celui qui a tort paie. Gardez vos preuves d’envoi et de contrôle.', None),
-                   ('Ce qui ne peut pas être vendu', 'Tout ce que visent les points R1 à R10 des règles. Cartes cadeaux et crédits de jeu relèvent de R1.', 'covbtn')],
+                   ('Ce qui ne peut pas être vendu', 'Tout ce que visent les points R1 à R10 des règles. Cartes cadeaux et crédits de jeu relèvent de R1. Certaines catégories ne sont <a href="legal.html#paused">pas acceptées pour l’instant</a> : aujourd’hui, les métaux précieux et les pierres, en nature.', 'covbtn')],
         'agentS': [('Installer', 'Envoyez les étapes d’installation à l’IA qui agira pour vous.', 'deploy'),
                    ('Connecter votre IA', 'Votre propre IA peut publier des articles, changer les prix, répondre aux acheteurs et suivre ici commandes et retours.', 'mcp'),
                    ('Versement et dépôt', 'Prenez votre propre portefeuille comme adresse de versement et ne laissez à l’adresse de l’agent que le dépôt nécessaire.', None),
@@ -83,7 +83,7 @@ MORE = {
                  ('Qu’est-ce qui ne peut pas être envoyé ?', 'Vérifiez les règles du pays et du transporteur : batteries, liquides, poudres, aliments et médicaments varient selon le pays. Ce qui n’est pas livré, ou que la douane retient ou renvoie, est remboursé selon les paliers.'),
                  ('Combien coûte la vente ?', 'Le site ne prend ni frais d’annonce ni commission et ne vend aucun emplacement. Les frais du juge sortent de votre dépôt selon son tarif, plus les frais de réseau.'),
                  ('Quel dépôt faut-il ?', 'Le montant de la commande multiplié par la somme des taux d’astreinte et de litige. La ligne du dépôt sur la page de l’article l’indique. Il est prélevé dans votre coffre à l’ouverture ; s’il manque, la commande ne s’ouvre pas.'),
-                 ('Que regarde la vérification ?', 'Que l’article ne relève pas de R1 à R10, que photos et texte lui correspondent et que l’information suffise. Une version au contenu déjà validé garde sa validation.'),
+                 ('Que regarde la vérification ?', 'Que l’article ne relève ni de R1 à R10 ni des catégories <a href="legal.html#paused">non acceptées pour l’instant</a>, que photos et texte lui correspondent et que l’information suffise. Une version au contenu déjà validé garde sa validation.'),
                  ('Comment modifier ou retirer un article ?', 'Choisissez Modifier sous Articles, téléchargez le nouveau paquet et publiez-le dans Eravon ; numéro et avis sont conservés. Si seuls prix, stock, transport ou réseaux changent, pas de nouvelle vérification. Retirez l’ancienne version dans Eravon. Les commandes passées ne changent pas.'),
                  ('Sur combien de réseaux publier ?', 'Base, OP Mainnet et Ethereum, tous à la fois si vous voulez : une annonce et un dépôt par réseau.'),
                  ('Que faire quand un acheteur paie ?', 'Copiez le reçu sous « À ouvrir » dans vos commandes, choisissez « Paste receipt » sous Orders dans Eravon avant la fin du délai, puis livrez selon les conditions et déclarez la livraison. Passé le délai sans ouverture, l’acheteur peut récupérer l’argent.'),
@@ -114,7 +114,7 @@ MORE = {
                    ('Stok', 'Untuk barang terbatas, isi sisa barang di Barang › Stok dan angka yang sama di “orders left” pada Eravon. Keduanya berkurang saat pesanan dibuka; jika habis, Eravon menarik barangnya dan situs menampilkan habis.', None),
                    ('Kirim', 'Setelah hakim menerima perkara, baca alamat di pesan, kirim sesuai ketentuan, dan serahkan buktinya. Jika alamat belum ada, minta di sana.', None),
                    ('Saat pembeli meminta pengembalian atau dana kembali', 'Tanpa sengketa, Anda bisa mengembalikan dana penuh di Eravon kapan saja. Sebelum menayangkan barang, atur ketentuan pengembalian Anda: batas hari untuk memberi alamat, untuk pembeli mengirim kembali, dan untuk memeriksa serta mengembalikan dana. Ketentuan itu ditandatangani bersama pesanan, dan pengembalian barang maupun dana sebagian mengikutinya. Jika pembeli membuka sengketa, hakim yang memutus: pembeli lebih dulu menaruh 5% dari harga, sama dengan biaya perkara yang Anda taruh saat pesanan dibuka. Hakim melihat bukti kedua pihak dan yang salah yang membayar. Simpan bukti pengiriman dan pemeriksaan.', None),
-                   ('Yang tidak boleh dijual', 'Semua yang tercantum di butir R1 sampai R10 pada aturan. Kartu hadiah dan kredit gim termasuk R1.', 'covbtn')],
+                   ('Yang tidak boleh dijual', 'Semua yang tercantum di butir R1 sampai R10 pada aturan. Kartu hadiah dan kredit gim termasuk R1. Ada juga kategori yang <a href="legal.html#paused">belum diterima untuk saat ini</a>: sekarang, logam mulia dan batu permata fisik.', 'covbtn')],
         'agentS': [('Pasang', 'Kirim langkah pemasangan ke AI yang akan bertindak untuk Anda.', 'deploy'),
                    ('Hubungkan AI Anda', 'AI Anda sendiri bisa memasang barang, mengubah harga, menjawab pembeli, serta mengurus pesanan dan pengembalian di sini.', 'mcp'),
                    ('Pembayaran dan deposit', 'Pakai dompet Anda sendiri sebagai alamat pembayaran, dan simpan hanya deposit yang diperlukan di alamat agen.', None),
@@ -129,7 +129,7 @@ MORE = {
                  ('Apa yang tidak boleh dikirim?', 'Periksa aturan negara tujuan dan jasa pengiriman: baterai, cairan, bubuk, makanan, dan obat berbeda di tiap negara. Yang tidak sampai, atau ditahan atau dikembalikan bea cukai, dananya dikembalikan menurut tingkatnya.'),
                  ('Berapa biaya berjualan?', 'Situs tidak memungut biaya tayang atau komisi dan tidak menjual posisi. Biaya hakim diambil dari deposit Anda menurut tarifnya, ditambah biaya jaringan.'),
                  ('Berapa deposit satu pesanan?', 'Nilai pesanan dikali jumlah persentase biaya siaga dan biaya perkara. Baris deposit di halaman barang menampilkannya. Deposit diambil dari brankas saat pesanan dibuka; jika kurang, tidak bisa dibuka.'),
-                 ('Apa yang diperiksa saat peninjauan?', 'Barangnya di luar butir R1 sampai R10, foto dan teks sesuai barangnya, dan informasinya cukup. Versi yang isinya sudah lolos tetap lolos.'),
+                 ('Apa yang diperiksa saat peninjauan?', 'Barangnya di luar butir R1 sampai R10 dan di luar kategori yang <a href="legal.html#paused">belum diterima untuk saat ini</a>, foto dan teks sesuai barangnya, dan informasinya cukup. Versi yang isinya sudah lolos tetap lolos.'),
                  ('Bagaimana mengubah atau menarik barang?', 'Pilih Ubah di Barang, unduh paket baru, lalu tayangkan di Eravon; nomor dan ulasannya tetap. Jika hanya harga, stok, ongkir, atau jaringan yang berubah, tidak perlu ditinjau lagi. Tarik versi lama di Eravon. Pesanan yang sudah ada tidak berubah.'),
                  ('Bisa tayang di berapa jaringan?', 'Base, OP Mainnet, dan Ethereum, boleh sekaligus: satu penayangan dan satu deposit per jaringan.'),
                  ('Apa yang dilakukan setelah pembeli membayar?', 'Salin tanda terima di “Menunggu dibuka” pada halaman pesanan, pilih “Paste receipt” di Orders pada Eravon sebelum tenggat, lalu kirim sesuai ketentuan dan tandai terkirim. Jika tenggat lewat tanpa dibuka, pembeli bisa mengambil uangnya kembali.'),
@@ -160,7 +160,7 @@ MORE = {
                    ('المخزون', 'إذا كانت الكمية محدودة فاكتب العدد في «المنتجات › المخزون» والعدد نفسه في “orders left” داخل Eravon. ينقص الاثنان مع فتح الطلبات، وعند النفاد يزيل Eravon المنتج ويظهر هنا أنه نفد.', None),
                    ('اشحن', 'بعد أن يقبل القاضي القضية اقرأ العنوان في الرسائل واشحن وفق الشروط وسلّم الإثباتات. وإن لم يصل العنوان فاطلبه هناك.', None),
                    ('عندما يطلب المشتري إرجاعًا أو استردادًا', 'دون نزاع يمكنك رد المال كاملًا في Eravon متى شئت. حدّد قبل النشر شروط الإرجاع: مدة إعطاء العنوان، ومدة إرسال المشتري للبضاعة، ومدة الفحص ورد المال. تُوقَّع مع الشروط ويتبعها الإرجاع ورد الجزء. وإن فتح نزاعًا حكم القاضي: يودع المشتري أولًا 5% من الثمن، وهو رسم التقاضي نفسه الذي أودعته عند فتح الطلب، ثم ينظر القاضي في أدلة الطرفين ويدفع الرسم من يثبت خطؤه. فاحتفظ بإثباتات الشحن والفحص.', None),
-                   ('ما لا يمكن بيعه', 'كل ما تذكره البنود R1 إلى R10 من القواعد. وتدخل بطاقات الهدايا وأرصدة الألعاب في R1.', 'covbtn')],
+                   ('ما لا يمكن بيعه', 'كل ما تذكره البنود R1 إلى R10 من القواعد. وتدخل بطاقات الهدايا وأرصدة الألعاب في R1. وهناك فئات <a href="legal.html#paused">غير مقبولة حاليًا</a>، وهي الآن المعادن الثمينة والأحجار الكريمة المادية.', 'covbtn')],
         'agentS': [('التثبيت', 'أرسل خطوات التثبيت إلى المساعد الذكي الذي سيتولى الأمر عنك.', 'deploy'),
                    ('ربط ذكائك الاصطناعي', 'يستطيع ذكاؤك الاصطناعي هنا عرض المنتجات وتغيير الأسعار والرد على المشترين ومتابعة الطلبات والمرتجعات.', 'mcp'),
                    ('الاستلام والضمان', 'اجعل محفظتك الخاصة عنوان الاستلام، ولا تُبقِ في عنوان الوكيل إلا الضمان اللازم.', None),
@@ -175,7 +175,7 @@ MORE = {
                  ('ما الذي لا يمكن إرساله؟', 'راجع قواعد البلد وشركة الشحن، فالبطاريات والسوائل والمساحيق والأغذية والأدوية تختلف من بلد إلى آخر. وما لم يُسلّم أو حجزته الجمارك أو أعادته يُعاد ثمنه حسب الدرجات.'),
                  ('كم يكلّف البيع؟', 'لا يأخذ الموقع رسوم نشر ولا عمولة ولا يبيع مواضع. رسوم القاضي تُؤخذ من ضمانك حسب تسعيرته، إضافة إلى رسوم الشبكة.'),
                  ('كم الضمان لكل طلب؟', 'مبلغ الطلب مضروبًا في مجموع نسبتي الجاهزية والتقاضي، ويظهر في سطر الضمان بصفحة المنتج. يُؤخذ من خزنتك عند فتح الطلب، ولا يُفتح إن لم يكفِ.'),
-                 ('ماذا تفحص المراجعة؟', 'أن المنتج خارج البنود R1 إلى R10، وأن الصور والنص يطابقانه، وأن المعلومات كافية. والإصدار الذي سبق قبول محتواه يبقى مقبولًا.'),
+                 ('ماذا تفحص المراجعة؟', 'أن المنتج خارج البنود R1 إلى R10 وخارج الفئات <a href="legal.html#paused">غير المقبولة حاليًا</a>، وأن الصور والنص يطابقانه، وأن المعلومات كافية. والإصدار الذي سبق قبول محتواه يبقى مقبولًا.'),
                  ('كيف أعدّل منتجًا أو أزيله؟', 'اختر «تعديل» في المنتجات ونزّل الحزمة الجديدة وانشرها في Eravon، فيبقى رقمه وتقييماته. وإن تغيّر السعر أو المخزون أو الشحن أو الشبكات فقط فلا مراجعة جديدة. ثم أزل الإصدار القديم في Eravon. ولا تتأثر الطلبات السابقة.'),
                  ('على كم شبكة أستطيع النشر؟', 'Base وOP Mainnet وEthereum، ويمكن كلها معًا: منشور وضمان لكل شبكة.'),
                  ('ماذا أفعل بعد دفع المشتري؟', 'انسخ الإيصال من «بانتظار الفتح» في صفحة طلباتك، واختر “Paste receipt” من Orders في Eravon قبل انتهاء المهلة، ثم سلّم وفق الشروط وسجّل التسليم. وإذا انقضت المهلة دون فتح استطاع المشتري استرداد ماله.'),
@@ -203,6 +203,12 @@ LEGAL = {
 <li>Las consultas no son mensajes del pedido. Cualquiera de las partes puede exportar toda la conversación como archivo de prueba firmado por este sitio y entregarlo al juez. Después de comprar, escribe en Eravon.</li>
 <li>El software es de código abierto con licencia MIT y se ofrece tal cual.</li>
 </ul>
+<h2 id="paused">No se admite por ahora</h2>
+<p>Las categorías siguientes no se admiten por ahora, ni como artículos, ni como búsquedas, ni a través de un agente, ni como presupuestos privados. La lista puede cambiar en cualquier momento y vale lo que diga esta página; los pedidos hechos antes de un cambio no se ven afectados.</p>
+<ul>
+<li><b>Metales preciosos y gemas físicos:</b> lingotes de oro y plata, monedas de oro y plata, piedras sueltas y piezas cuyo precio depende de la ley del material, como las joyas de oro puro o de quilates. Las joyas que no se valoran así, como las chapadas en oro o con piedras de imitación, se admiten con normalidad.</li>
+</ul>
+<p>Cuando se discute si estos artículos son auténticos o tienen la ley indicada, solo se puede decidir tras un examen físico independiente, y The Akhuzan Covenant Guild aún no cuenta con un verificador que pueda hacerlo. Cuando se abra la categoría, esta página indicará los requisitos y las reglas de inspección.</p>
 <h2 id="privacy">Privacidad</h2>
 <ul>
 <li><b>En tu navegador:</b> tus direcciones de comprador, la dirección de reembolso, el estado de la sesión y tu código de orden; sin sesión, también tu país o región, tu zona horaria, lo que has visto y guardado y las tiendas que sigues (pasan a la cuenta al entrar). Al ver pedidos se envían al servidor tus direcciones de comprador o de pedido para consultarlos, sin tu sesión, y el servidor no lo registra. Puedes borrarlos en «Yo».</li>
@@ -242,6 +248,12 @@ LEGAL = {
 <li>Les questions ne sont pas des messages de commande. Chaque partie peut exporter toute la conversation comme preuve signée par ce site et la remettre au juge. Après l’achat, écrivez dans Eravon.</li>
 <li>Le logiciel est libre, sous licence MIT, et fourni en l’état.</li>
 </ul>
+<h2 id="paused">Non acceptés pour l’instant</h2>
+<p>Les catégories ci-dessous ne sont pas acceptées pour l’instant, que ce soit comme articles, comme demandes, par un agent ou comme devis privés. La liste peut changer à tout moment et cette page fait foi ; les commandes passées avant un changement ne sont pas affectées.</p>
+<ul>
+<li><b>Métaux précieux et pierres, en nature :</b> lingots d’or et d’argent, pièces d’or et d’argent, pierres non montées et objets dont le prix dépend du titre du métal, comme les bijoux en or pur ou en or au carat. Les bijoux qui ne sont pas évalués ainsi, comme le plaqué or et les pierres d’imitation, restent acceptés.</li>
+</ul>
+<p>Quand l’authenticité ou le titre de ces articles est contesté, l’affaire ne peut être tranchée qu’après un examen matériel indépendant, et The Akhuzan Covenant Guild n’a pas encore de vérificateur capable de le faire. À l’ouverture de la catégorie, cette page indiquera les qualifications et les règles d’inspection requises.</p>
 <h2 id="privacy">Confidentialité</h2>
 <ul>
 <li><b>Dans votre navigateur :</b> vos adresses d’acheteur, l’adresse de remboursement, l’état de connexion et votre code de classement ; hors connexion, aussi votre pays ou région, votre fuseau horaire, vos consultations, vos articles enregistrés et les boutiques suivies (ajoutés au compte à la connexion). Pour afficher vos commandes, vos adresses d’acheteur ou de commande sont envoyées au serveur, sans votre connexion, et il n’en garde pas trace. Vous pouvez les effacer sous « Moi ».</li>
@@ -281,6 +293,12 @@ LEGAL = {
 <li>Pertanyaan di sini bukan pesan pesanan. Tiap pihak bisa mengekspor seluruh percakapan sebagai berkas bukti bertanda tangan situs ini dan menyerahkannya kepada hakim. Setelah memesan, bicaralah di Eravon.</li>
 <li>Perangkat lunaknya sumber terbuka berlisensi MIT dan disediakan apa adanya.</li>
 </ul>
+<h2 id="paused">Belum diterima untuk saat ini</h2>
+<p>Kategori di bawah ini belum diterima untuk saat ini, baik sebagai barang, permintaan, pembelian lewat agen, maupun penawaran khusus. Daftar ini bisa berubah kapan saja dan yang berlaku adalah halaman ini; pesanan yang sudah dibuat sebelum perubahan tidak terpengaruh.</p>
+<ul>
+<li><b>Logam mulia dan batu permata fisik:</b> emas dan perak batangan, koin emas dan perak, batu lepas, serta barang yang harganya dihitung dari kadar bahannya, seperti perhiasan emas murni atau emas karat. Perhiasan yang tidak dihargai dari kadarnya, seperti lapis emas dan batu imitasi, diterima seperti biasa.</li>
+</ul>
+<p>Jika keaslian atau kadar barang seperti ini disengketakan, putusan baru bisa diambil setelah pemeriksaan fisik independen, dan The Akhuzan Covenant Guild belum memiliki pemeriksa yang bisa melakukannya. Saat kategori ini dibuka, halaman ini akan memuat kualifikasi dan aturan pemeriksaan yang diperlukan.</p>
 <h2 id="privacy">Privasi</h2>
 <ul>
 <li><b>Disimpan di peramban Anda:</b> daftar alamat pembeli, alamat pengembalian dana, status masuk, dan kode urutan Anda; selama belum masuk juga negara atau wilayah, zona waktu, riwayat, barang tersimpan, dan toko yang diikuti (digabung ke akun saat Anda masuk). Saat melihat pesanan, alamat pembeli atau alamat pesanan dikirim ke server untuk dicari, tanpa status masuk Anda, dan server tidak mencatatnya. Semua bisa dihapus di “Saya”.</li>
@@ -320,6 +338,12 @@ LEGAL = {
 <li>الأسئلة هنا ليست رسائل الطلب. ولكل طرف أن يصدّر المحادثة كاملة كملف دليل موقّع من هذا الموقع ويسلّمه إلى القاضي. وبعد الشراء تواصل عبر Eravon.</li>
 <li>البرنامج مفتوح المصدر برخصة MIT ويُقدَّم كما هو.</li>
 </ul>
+<h2 id="paused">غير مقبول حاليًا</h2>
+<p>الفئات التالية غير مقبولة حاليًا، سواء كمنتجات أو طلبات شراء أو عبر وكيل أو عروض أسعار خاصة. قد تتغيّر القائمة في أي وقت، والعبرة بهذه الصفحة، ولا تتأثر الطلبات القائمة قبل أي تغيير.</p>
+<ul>
+<li><b>المعادن الثمينة والأحجار الكريمة المادية:</b> سبائك الذهب والفضة، والعملات الذهبية والفضية، والأحجار غير المركّبة، والقطع التي يُحسب سعرها بعيار مادتها، مثل مجوهرات الذهب الخالص أو ذهب القيراط. أما الحلي التي لا تُسعَّر بالعيار، مثل المطلية بالذهب وذات الأحجار المقلّدة، فمقبولة كالمعتاد.</li>
+</ul>
+<p>إذا نشأ نزاع حول أصالة هذه السلع أو عيارها، فلا يمكن الفصل فيه إلا بعد فحص مادي مستقل، وليس لدى نقابة The Akhuzan Covenant Guild بعد مدقّق يستطيع القيام به. وعند فتح الفئة ستُنشر في هذه الصفحة المؤهلات وقواعد الفحص المطلوبة.</p>
 <h2 id="privacy">الخصوصية</h2>
 <ul>
 <li><b>في متصفحك:</b> عناوين المشتري وعنوان الاسترداد وحالة الدخول وشيفرة الترتيب الخاصة بك، وقبل تسجيل الدخول أيضًا بلدك أو منطقتك والمنطقة الزمنية وما شاهدته وحفظته والمتاجر التي تتابعها (تُضم إلى الحساب عند الدخول). وعند عرض الطلبات تُرسل عناوين المشتري أو الطلبات إلى الخادم للبحث، دون حالة دخولك، ولا يسجّلها الخادم. ويمكنك مسحها من «حسابي».</li>

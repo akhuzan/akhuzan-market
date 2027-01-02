@@ -25,7 +25,8 @@ akhuzan-market review reject <key> --code <CODE>[,<CODE>] [--note TEXT]
 akhuzan-market review export          pending entries with their full text, as JSON lines
 akhuzan-market review import <file>   JSON lines {key, result, codes, note}
 
-Codes: R1 to R10, M-BLOCK, M-CATEGORY, M-GUILD, M-IMAGE, M-TOKEN, M-TEXT, M-MISMATCH, M-OTHER.";
+Codes: R1 to R10, M-BLOCK, M-CATEGORY, M-GUILD, M-IMAGE, M-TOKEN, M-TEXT, M-MISMATCH, M-PAUSED, M-OTHER.
+M-PAUSED is a category the site does not take for now (legal.html#paused), apart from the covenant's R1 to R10.";
 
 /// Longest note, in characters.
 pub const NOTE_MAX: usize = 500;
@@ -352,7 +353,7 @@ fn split_codes(s: &str) -> Result<Vec<String>> {
     let codes: Vec<String> = s.split(',').map(|c| c.trim().to_string()).filter(|c| !c.is_empty()).collect();
     for c in &codes {
         if !consts::review_code_ok(c) {
-            bail!("{c} is not a review code (R1 to R10, M-BLOCK, M-CATEGORY, M-GUILD, M-IMAGE, M-TOKEN, M-TEXT, M-MISMATCH, M-OTHER)");
+            bail!("{c} is not a review code (R1 to R10, M-BLOCK, M-CATEGORY, M-GUILD, M-IMAGE, M-TOKEN, M-TEXT, M-MISMATCH, M-PAUSED, M-OTHER)");
         }
     }
     Ok(codes)

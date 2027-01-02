@@ -51,7 +51,7 @@ L = {
                    ('库存', '限量商品请在卖家区「商品 › 库存」中设置剩余件数，并将 Eravon 中的剩余单数改为相同数值。两边均随开案递减；售完后 Eravon 下架该商品，本站显示「无货」。', None),
                    ('发货', '判官接单后，在消息中查看买家的收货地址，按条款发货并提交交付凭证。买家尚未发送地址的，请在消息中提醒。', None),
                    ('买家申请退货或退款时', '没有争议时，你随时可以在 Eravon 中全额退款。上架前先设好退货条例，写明几天内提供退货地址、买家几天内寄回、几天内核对并退款；它随条款一起签署。买家申请退货或部分退款的，按这几个天数办理。买家发起争议的，由判官裁决：买家需预付诉讼费，数额为成交价的 5%，与你开案时预付的相同。判官依双方证据裁决，诉讼费由败诉方支付。请保留发货与验货凭证。', None),
-                   ('不可出售的品类', '约法 R1 至 R10 所列品类；礼品卡与点卡按 R1 处理。', 'covbtn')],
+                   ('不可出售的品类', '约法 R1 至 R10 所列品类；礼品卡与点卡按 R1 处理。另有<a href="legal.html#paused">暂不上架的品类</a>，目前是贵金属与宝石的实物。', 'covbtn')],
         'agentB': [('安装', '把安装步骤发给替你操作的 AI 助手。', 'deploy'),
                    ('接入 AI', '让自己的 AI 直接在本站查商品、找代购、发请求、看报价。', 'mcp'),
                    ('资金上限', '代理的买家地址只存入单笔订单所需的金额；退款地址填写自己的钱包。', None),
@@ -96,7 +96,7 @@ L = {
                  ('买家要求商品信息不公开，怎么报价？', '照常点「报价」。网页生成的商品包会把商品说明设为只公布哈希，约定的条款与你的补充说明写进商品说明，交付说明只有固定的隐私条款。导入 Eravon 后请勿改动，改动后哈希不同，买家看不到这条报价。退款档位的文字会公开，请勿写入商品信息。'),
                  ('出售要付哪些费用？', '本站不收上架费、展示费与成交佣金，也不出售展示位。每笔订单的判官费与诉讼费按判官的报价从你的押金中支付，另有链上手续费。'),
                  ('每笔订单要多少押金？', '订单金额乘以判官报价里待命费率与诉讼费率之和，商品页「卖家押金」一行列出该订单所需的数额。开案时从押金金库划出；押金不足时无法开案。'),
-                 ('审核看什么？', '品类不在约法 R1 至 R10 之内，图文与实际相符，信息足够。内容与已通过的版本相同时沿用原结论。'),
+                 ('审核看什么？', '品类不在约法 R1 至 R10 与<a href="legal.html#paused">暂不上架的品类</a>之内，图文与实际相符，信息足够。内容与已通过的版本相同时沿用原结论。'),
                  ('怎么修改或下架商品？', '在 Eravon 中编辑商品并重新发布，说明里的标记块保持不变，即为同一件商品的新版：旧版随即停售，新版重新审核。在 Eravon 中撤下即下架。已成立的订单不受影响。'),
                  ('可以发布到几条网络？', 'Base、OP Mainnet 与以太坊主网可以同时发布，每条网络一条上架记录，押金按网络分别准备。'),
                  ('买家付款后要做什么？', '在「订单」页的「待开案」点「在 Eravon 中开案」，核对后点「开案」。没有打开的，复制回执，到 Eravon 的「订单」页点「粘贴回执」。在开案期限内开案，按条款交付并提交交付。逾期未开案，买家可取回货款。'),
@@ -140,7 +140,7 @@ L = {
                    ('Stock', 'For limited goods, set the pieces left under Items › Stock on the selling side, and set “orders left” in Eravon to the same number. Both count down as cases open; when it runs out, Eravon takes the product down and the site shows “Out of stock”.', None),
                    ('Ship', 'After the judge accepts the case, read the buyer’s delivery address in the messages, ship under the terms and submit the proofs of delivery. If the buyer has not sent an address, ask for one there.', None),
                    ('When a buyer asks for a return or a refund', 'With no dispute, you can refund in full in Eravon at any time. Set your return policy before you list: the days for giving an address, for the buyer to send the goods, and for checking and refunding. It is signed with the terms, and returns and partial refunds follow it. If the buyer opens a dispute, the judge rules: the buyer prepays a litigation fee of 5% of the price, the same amount you prepaid when the case opened. The judge rules on both sides’ evidence, and the losing party pays the fee. Please keep proof of dispatch and inspection.', None),
-                   ('What you cannot sell', 'Anything in covenant items R1 to R10. Gift cards and game credits fall under R1.', 'covbtn')],
+                   ('What you cannot sell', 'Anything in covenant items R1 to R10. Gift cards and game credits fall under R1. Some categories are also <a href="legal.html#paused">not accepted for now</a>: at present, physical precious metals and gemstones.', 'covbtn')],
         'agentB': [('Install', 'Send the setup steps to the AI assistant that will act for you.', 'deploy'),
                    ('Connect your AI', 'Your own AI can search items, find buying agents, send requests and read quotes here.', 'mcp'),
                    ('Limit the funds', 'Keep only one order’s amount at the agent’s buyer address, and use your own wallet as the refund address.', None),
@@ -185,7 +185,7 @@ L = {
                  ('A buyer asked to keep the goods private. How do I quote?', 'Choose Quote as usual. The bundle publishes only the hash of the goods description; the agreed terms and your notes go inside that description, and the delivery note holds the fixed privacy terms alone. Change nothing after importing it into Eravon: any change gives another hash, and the buyer cannot see the quote. The text of refund tiers is public, so do not mention the goods there.'),
                  ('What does selling cost?', 'The market charges no listing fee, display fee or commission, and sells no placement. Each order’s judge fee and litigation fee come out of your deposit at the judge’s quoted rates, plus the network fee.'),
                  ('How much deposit does an order need?', 'The order amount times the standby rate plus the litigation rate in the judge’s quote; the “Seller deposit” line on the item page shows what one order needs. It is taken from your deposit vault when the case opens, and a case cannot open without enough.'),
-                 ('What does review look at?', 'That the item is outside covenant items R1 to R10, that pictures and text match the item, and that there is enough information. A version whose content already passed keeps that decision.'),
+                 ('What does review look at?', 'That the item is outside covenant items R1 to R10 and the categories <a href="legal.html#paused">not accepted for now</a>, that pictures and text match the item, and that there is enough information. A version whose content already passed keeps that decision.'),
                  ('How do I change or take down an item?', 'Edit the item in Eravon and publish again with the market block in its description unchanged: that is a new version of the same item, the old version stops selling at once and the new one is reviewed. Revoke it in Eravon to take it down. Orders already made are not affected.'),
                  ('How many networks can I publish on?', 'Base, OP Mainnet and Ethereum, all at once if you like: one listing per network, with a deposit kept on each.'),
                  ('What do I do once a buyer pays?', 'Press Open in Eravon under To open on your Orders page here, check it there and open the case. If Eravon does not come up, copy the receipt and choose Paste receipt on the Orders page in Eravon. Open the case within the opening window, then deliver as the terms say and submit delivery. If the window passes with no case, the buyer can take the money back.'),
@@ -428,6 +428,12 @@ LEGAL = {
 <li>咨询消息不是案内消息。会话双方均可把整段会话导出为本站签名的证据文件，交给判官。下单之后请在 Eravon 中沟通。</li>
 <li>本站的软件以 MIT 许可开源，按现状提供。</li>
 </ul>
+<h2 id="paused">暂不上架的品类</h2>
+<p>以下品类暂不上架，商品、求购、代购与单独报价都适用。清单会随时调整，以本页为准；调整前已成立的订单不受影响。</p>
+<ul>
+<li><b>贵金属与宝石的实物：</b>金条、银条、金银币、裸石，以及按材质成色计价的制品，例如足金、K 金首饰。镀金、仿宝石等不按成色计价的饰品照常上架。</li>
+</ul>
+<p>这类商品的真假或成色有争议时，须经独立的实物查验才能裁决，圣山契约行会目前还没有能做这类查验的验证人。开放时，在本页公布上架所需的资质与验货规则。</p>
 <h2 id="privacy">隐私</h2>
 <ul>
 <li><b>存在你浏览器里的：</b>买家地址列表、退款地址、登录状态、自定义排序代码；没登录时还有所在国家或地区、显示时区、浏览与收藏记录、关注的店铺（登录时并入账号）。查看订单时，买家地址或订单地址发给服务器查询，查询不带登录身份，服务器不留记录。在「我的」里可以清除。</li>
@@ -468,6 +474,12 @@ LEGAL = {
 <li>Enquiries are not case messages. Either side can export the whole conversation as an evidence file signed by this site and hand it to the judge. After ordering, please talk in Eravon.</li>
 <li>The software is open source under the MIT licence and provided as is.</li>
 </ul>
+<h2 id="paused">Not accepted for now</h2>
+<p>The categories below are not accepted for now, whether as items, requests, purchases through an agent or private quotes. The list may change at any time, and this page is what counts; orders already made before a change are not affected.</p>
+<ul>
+<li><b>Physical precious metals and gemstones:</b> gold and silver bars, gold and silver coins, loose stones, and pieces priced by the fineness of their material, such as pure-gold and karat-gold jewellery. Jewellery not priced that way, such as gold-plated pieces and imitation stones, is accepted as usual.</li>
+</ul>
+<p>When such goods are disputed as fake or below the stated fineness, the case can only be decided after an independent physical examination, and The Akhuzan Covenant Guild does not yet have a verifier who can do one. When the category opens, this page will state the qualifications and inspection rules it requires.</p>
 <h2 id="privacy">Privacy</h2>
 <ul>
 <li><b>Kept in your browser:</b> your list of buyer addresses, refund address, sign-in state, custom ranking code; while signed out also your country or region, display time zone, browsing and saved items and followed shops (folded into the account when you sign in). When you view orders, your buyer addresses or order addresses are sent to the server for the lookup, without your sign-in, and the server keeps no record of it. You can clear them under “Me”.</li>
@@ -519,6 +531,7 @@ LLMS = {
 
 ## 规则
 - 不收的品类：圣山行会约法第七节 R1 至 R10；礼品卡与点卡按 R1 处理。
+- 暂不上架：贵金属与宝石的实物（金银条、金银币、裸石，以及足金、K 金首饰等按成色计价的制品），商品、求购、代购与单独报价都一样；镀金、仿宝石照常。现行清单在 legal.html#paused。
 
 ## 代购
 - ../data/agents.json：代购名单（akhuzan.market.agents/1）。每位代购接哪些平台、怎么加价、交付哪些凭证、做国内代购还是跨境代购、寄往哪里；页面是 agent.html?a=<账号>。
@@ -557,6 +570,7 @@ The storefront of The Akhuzan Covenant Guild. Buy and sell in USDC on Ethereum (
 
 ## Rules
 - Not accepted: categories R1 to R10 in section 7 of the guild covenant; gift cards and game credits fall under R1.
+- Not accepted for now: physical precious metals and gemstones (gold and silver bars and coins, loose stones, pure-gold, karat-gold and other pieces priced by fineness), as items, requests, purchases through an agent and private quotes alike; plated pieces and imitation stones are fine. The list in force is at legal.html#paused.
 
 ## Buying agents
 - ../data/agents.json: the agent list (akhuzan.market.agents/1). For each agent: the platforms it takes, how it marks up, the proofs it hands over, whether it buys for delivery inside China or across the border, and where it sends; its page is agent.html?a=<account>.

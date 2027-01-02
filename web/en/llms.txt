@@ -19,6 +19,7 @@ The storefront of The Akhuzan Covenant Guild. Buy and sell in USDC on Ethereum (
 
 ## Rules
 - Not accepted: categories R1 to R10 in section 7 of the guild covenant; gift cards and game credits fall under R1.
+- Not accepted for now: physical precious metals and gemstones (gold and silver bars and coins, loose stones, pure-gold, karat-gold and other pieces priced by fineness), as items, requests, purchases through an agent and private quotes alike; plated pieces and imitation stones are fine. The list in force is at legal.html#paused.
 
 ## Buying agents
 - ../data/agents.json: the agent list (akhuzan.market.agents/1). For each agent: the platforms it takes, how it marks up, the proofs it hands over, whether it buys for delivery inside China or across the border, and where it sends; its page is agent.html?a=<account>.

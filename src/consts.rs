@@ -513,7 +513,19 @@ pub fn category_ok(main: &str, sub: &str) -> bool {
 /// The largest cap a buying agent may declare on one order, in yuan (spec §5.4).
 pub const AGENT_CAP_MAX: u32 = 9_999_999;
 
-pub const MACHINE_CODES: [&str; 8] = ["M-BLOCK", "M-CATEGORY", "M-GUILD", "M-IMAGE", "M-TOKEN", "M-TEXT", "M-MISMATCH", "M-OTHER"];
+/// `M-PAUSED`: a category the site does not take for now (legal.html#paused), apart from the
+/// covenant's own ten.
+pub const MACHINE_CODES: [&str; 9] = [
+    "M-BLOCK",
+    "M-CATEGORY",
+    "M-GUILD",
+    "M-IMAGE",
+    "M-TOKEN",
+    "M-TEXT",
+    "M-MISMATCH",
+    "M-PAUSED",
+    "M-OTHER",
+];
 
 pub fn review_code_ok(code: &str) -> bool {
     if MACHINE_CODES.contains(&code) {
@@ -537,7 +549,7 @@ mod tests {
 
     #[test]
     fn codes_and_categories() {
-        assert!(review_code_ok("R1") && review_code_ok("R10") && review_code_ok("M-OTHER"));
+        assert!(review_code_ok("R1") && review_code_ok("R10") && review_code_ok("M-OTHER") && review_code_ok("M-PAUSED"));
         assert!(!review_code_ok("R0") && !review_code_ok("R11") && !review_code_ok("R01") && !review_code_ok("M-X"));
         assert!(category_ok("services", "handmade") && !category_ok("services", "audio") && !category_ok("x", "y"));
         assert_eq!(platform_of("https://item.jd.com/100.html").map(|p| p.id), Some("jd"));
