@@ -5997,7 +5997,7 @@ async fn receipts_from_eravons_page() {
 }
 
 /// Signing in on a phone (spec §5.1): the page opens an errand, the wallet app's browser signs, the
-/// page with the secret is signed in. Signed on another network, it also takes the six digits shown there.
+/// page with the secret is signed in once it brings the six digits shown there.
 #[tokio::test]
 async fn a_wallet_app_signs_for_the_browser() {
     let (_a, a_url) = start_mock(ALPHA, true).await;
@@ -6045,7 +6045,11 @@ async fn a_wallet_app_signs_for_the_browser() {
         "a text is good for one attempt"
     );
     let sig = personal_sign(&key, &ask().await);
-    assert_eq!(post(to("sign"), home, None, json!({"signature": sig})).await.0, 200);
+    let (st, v) = post(to("sign"), home, None, json!({"signature": sig})).await;
+    assert_eq!((st, &v["account"]), (200, &Value::Null), "{v}");
+    // The same network says nothing of who it is: digits are wanted there too.
+    assert_eq!(post(to("take"), home, None, take.clone()).await, (200, json!({"state": "code"})));
+    let take = json!({"secret": secret, "code": v["code"]});
 
     assert_eq!(
         post(to("take"), home, None, json!({"secret": "00"})).await.0,
@@ -6066,8 +6070,12 @@ async fn a_wallet_app_signs_for_the_browser() {
     let q = post(to("ask"), home, None, json!({"address": address_of(&second)})).await.1;
     let text = q["message"].as_str().unwrap();
     assert!(text.contains("asks you to confirm that this address is yours"), "{text}");
-    assert_eq!(post(to("sign"), home, None, json!({"signature": personal_sign(&second, text)})).await.0, 200);
-    let v = post(to("take"), home, Some(&token), json!({"secret": e["secret"]})).await.1;
+    let s = post(to("sign"), home, None, json!({"signature": personal_sign(&second, text)})).await.1;
+    assert_eq!(s["account"].as_str(), Some(who.as_str()), "the page says whose account it will be");
+    let bare = post(to("take"), home, Some(&token), json!({"secret": e["secret"]})).await;
+    assert_eq!(bare, (200, json!({"state": "code"})), "not linked without the digits");
+    assert_eq!(srv.get_as("/api/me", &token).await.1["proven"], json!([]));
+    let v = post(to("take"), home, Some(&token), json!({"secret": e["secret"], "code": s["code"]})).await.1;
     assert_eq!(
         (v["address"].as_str(), v["account"].as_str()),
         (Some(address_of(&second).as_str()), Some(who.as_str())),
