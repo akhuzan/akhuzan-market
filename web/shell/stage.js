@@ -42,10 +42,11 @@
   const ghost = (host, sub, before) => { const g = document.createElement('div'); g.className = 'ghost' + (sub ? ' sub' : ''); g.dir = nav.dir; g.innerHTML = (sub ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>' : '<b></b>') + '<i></i><i></i><i></i><i></i>'; host.insertBefore(g, before || null); return g; };
   /* 顶着谁记在那一屏的 ghost 上；那一屏在背后被重读的，新的接过去。页签上的人已经换去别处的，不再露面 */
   const owner = g => [...stack, ...frames.values()].find(f => f.ghost === g);
-  async function reveal(g) {
+  async function reveal(g, keys, run) {
     let f; for (const end = performance.now() + 1500; (f = owner(g)) && !ready(f) && performance.now() < end;) await sleep(16);
     if (!f || f.dataset.tab && f !== seen) { if (f) f.ghost = null; return g.remove(); }
-    late(f); f.classList.add('on'); look(); await f.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 110 }).finished.catch(() => { }); f.ghost = null; g.remove();
+    late(f); f.classList.add('on'); look(); /* 还在滑着的，接着它滑到的地方一起滑 */ if (run && run.playState === 'running') f.animate(keys, run.effect.getTiming()).currentTime = run.currentTime;
+    await f.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 90 }).finished.catch(() => { }); f.ghost = null; g.remove();
   }
   /* 等不及了就先上，页面自己垫着灰底，齐了再淡入 */
   const late = f => { if (!ready(f)) tell(f, 'late'); };
@@ -72,6 +73,7 @@
 
   /* ---------- 哪一屏在人眼前：页面里的 document.hidden 以此为准（shell/pre.js），看不见的几屏不再定时去读 ---------- */
   const front = () => stack.at(-1) || seen;
+  const rested = f => { f.live = false; try { f.contentDocument.dispatchEvent(new Event('visibilitychange')); } catch (e) { } };
   const every = () => [...frames.values(), ...stack].flatMap(f => f.half ? [f, f.half] : [f]);
   function look() {
     const top = front(); for (const f of every()) { const on = f === top; if (!!f.live === on) continue; f.live = on; try { f.contentDocument.dispatchEvent(new Event('visibilitychange')); } catch (e) { } }
@@ -89,8 +91,10 @@
   /* 重读与就地换页都不当着人的面：新的一份在背后读好、画好，再换上来，旧的随即收掉 */
   function put(f, g) { for (const [k, v] of frames) if (v === f) frames.set(k, g); const i = stack.indexOf(f); if (i >= 0) stack[i] = g; if (shown === f) shown = g; if (seen === f) seen = g; if (f.ghost) { g.ghost = f.ghost; f.ghost = null; } look(); }
   async function renew(f, url, y) {
-    if (f.next) f.next.remove(); const g = make(f.parentElement, url, { ...f.dataset }); f.next = g; g.y = y; g.half = f.half; g.className = f.classList.contains('sub') ? 'sub' : '';
-    await until(g, 6000); if (f.next !== g || !f.isConnected) return g.remove(); if (busy) await Promise.all(busy.map(a => a.finished)).catch(() => { });
+    if (f.next) f.next.remove(); const g = make(f.parentElement, url, { ...f.dataset }); f.next = g; g.y = y; g.url = f.url; g.half = f.half; g.className = f.classList.contains('sub') ? 'sub' : '';
+    await until(g, 6000); if (f.next !== g || !f.isConnected) return g.remove();
+    /* 人已经在看的那一屏：停在哪里就换在哪里；正开着弹层、填着东西的，这一份不换 */
+    if (y === null) { if (f.holds || f.menus || f.keeps) { f.next = null; return g.remove(); } try { g.contentWindow.scrollTo({ top: yOf(f), behavior: 'instant' }); } catch (e) { } } if (busy) await Promise.all(busy.map(a => a.finished)).catch(() => { });
     if (f.classList.contains('on')) { const z = +getComputedStyle(f).zIndex || 0; f.style.zIndex = z + 1; g.style.zIndex = z; g.classList.add('on'); await drawn(); } if (f.next !== g || !f.isConnected) return g.remove(); put(f, g); f.remove();
   }
   /* 换到另一半：头一次要读，读好才换，就在原处淡过去；换下来的一半留着，再点就是现成的。没换成又点回来，就留在这一半 */
@@ -99,8 +103,8 @@
     const want = split(url).page, old = f; if (split(urlOf(f)).page === want) { if (f.coming) { f.half = f.coming; f.coming = null; } return own(f); }
     if (f.coming) return; let g = f.half && split(urlOf(f.half)).page === want ? f.half : null; if (!g) { if (f.half) f.half.remove(); g = make(f.parentElement, url, { ...f.dataset }); g.page = f.page; g.className = f.classList.contains('sub') ? 'sub' : ''; } f.half = null; f.coming = g;
     await until(g, 1500); if (old.coming !== g) return; if (!old.isConnected || seen !== old && !stack.includes(old)) { old.coming = null; old.half = g; return own(old); }
-    own(g); try { g.contentWindow.scrollTo({ top: old.contentWindow.scrollY, behavior: 'instant' }); } catch (e) { } old.coming = null; g.half = old; put(old, g); const z = g.className === 'sub' ? 5 : 1; g.style.zIndex = z + 1; old.style.zIndex = z; g.classList.add('on');
-    busy = [g.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120 })]; await busy[0].finished.catch(() => { }); busy = null; if (g.isConnected && g.half === old) old.classList.remove('on'); g.style.zIndex = old.style.zIndex = '';
+    own(g); try { g.contentWindow.scrollTo({ top: old.contentWindow.scrollY, behavior: 'instant' }); } catch (e) { } old.coming = null; g.half = old; put(old, g); const sub = g.className === 'sub', z = sub ? +old.style.zIndex || 5 : 1; g.style.zIndex = z + 1; old.style.zIndex = z; g.classList.add('on');
+    busy = [g.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120 })]; await busy[0].finished.catch(() => { }); busy = null; if (g.isConnected && g.half === old) old.classList.remove('on'); g.style.zIndex = old.style.zIndex = sub ? z : '';
   }
 
   function count() { [...nav.children].forEach((x, i) => { const t = SIDES[role][i], n = t && t[1] === 'chat' ? unread[role === 'seller' ? 1 : 0] : 0, d = x.querySelector('i'); d.hidden = !n; d.textContent = n > 99 ? '99+' : n; }); }
@@ -138,32 +142,45 @@
   /* 这一种身份的别的几格，等眼前这一屏画好了再一格一格备着 */
   let resting = 0; async function rest() { const n = ++resting, r = role; await sleep(700); for (let i = 0; i < SIDES[r].length; i++) { if (n !== resting || r !== role) return; if (frames.has(r + i)) continue; if (document.hidden) { i--; await sleep(1000); continue; } await until(tab(r, i), 1500); } warm(); }
 
+  /* ---------- 刚退出的几屏留着：再点进同一页，直接就是它，不重新画。放久了的先露面，背后再读一份新的换上。
+     正填着的、走完就不回去的那几页不留；做了改动、换了语言，全部收掉 ---------- */
+  const spare = [], ONCE = /^(request|want-new|sell|signin|proven|paid|hello|join|desk|judge)$/;
+  function shelve(f) {
+    f.classList.remove('on'); const s = split(f.url || f.src); if (!ready(f) || f.keeps || f.holds || f.coming || ONCE.test(s.page) || s.x.searchParams.has('find') || split(urlOf(f)).page !== s.page) return f.remove();
+    if (f.half) { f.half.remove(); f.half = null; } try { f.contentWindow.scrollTo(0, 0); } catch (e) { } f.off = Date.now(); spare.push(f); while (spare.length > 5) spare.shift().remove();
+  }
+  const clear = () => spare.splice(0).forEach(f => f.remove());
+  function again(url, r) { const i = spare.findIndex(f => f.url === url && f.dataset.role === r && f.isConnected); if (i < 0) return null; const [f] = spare.splice(i, 1); f.y = 0; return f; }
+  /* 谁在上面由层数定：留着的那几屏在文档里的先后与叠放无关 */
+  const level = n => String(8 + n * 3);
   const under = () => stack.length > 1 ? stack[stack.length - 2] : base;
   const veil = () => { const s = document.createElement('div'); s.className = 'shade sub'; return s; };
   /* 新开一屏。gone 是走完就不再回去的那一屏，滑完收掉 */
   async function push(url, r = role, gone) {
-    const below = stack.length ? stack[stack.length - 1] : base, turn = lang === 'ar/' ? -1 : 1, f = make(ph, url, { role: r }); f.className = 'sub'; const shade = veil(); stack.push(f); look();
-    await until(f, 60); if (!stack.includes(f)) return; const g = ready(f) ? null : f.ghost = ghost(ph, true, f), x = g || f; x.style.transform = `translateX(${100 * turn}%)`; x.before(shade); if (!g) f.classList.add('on'); await drawn(); const opt = { duration: 260, easing: EASE }; x.style.transform = '';
-    below.animate([{ transform: 'none' }, { transform: `translateX(${-22 * turn}%)` }], opt); shade.animate([{ opacity: 0 }, { opacity: .16 }], opt); await x.animate([{ transform: `translateX(${100 * turn}%)` }, { transform: 'none' }], opt).finished.catch(() => { }); shade.remove(); if (g) { await reveal(g); if (!stack.includes(f)) return; }
+    const below = stack.length ? stack[stack.length - 1] : base, turn = lang === 'ar/' ? -1 : 1, had = again(url, r), f = had || make(ph, url, { role: r }), z = level(stack.length); f.url = url; f.className = 'sub'; f.style.zIndex = z; const shade = veil(); shade.style.zIndex = z; stack.push(f); look();
+    if (!had) await until(f, 40); if (!stack.includes(f)) return; const g = ready(f) ? null : f.ghost = ghost(ph, true, f), x = g || f, keys = [{ transform: `translateX(${100 * turn}%)` }, { transform: 'none' }]; if (g) g.style.zIndex = z;
+    x.style.transform = keys[0].transform; ph.insertBefore(shade, ph.firstElementChild.nextSibling); if (!g) f.classList.add('on'); await drawn(); const opt = { duration: 260, easing: EASE }; x.style.transform = '';
+    below.animate([{ transform: 'none' }, { transform: `translateX(${-22 * turn}%)` }], opt); shade.animate([{ opacity: 0 }, { opacity: .16 }], opt); const run = x.animate(keys, opt), shown_ = g && reveal(g, keys, run); await run.finished.catch(() => { }); shade.remove(); if (g) { await shown_; if (!stack.includes(f)) return; }
+    if (had && (Date.now() - had.off > 3e4 || /messages$/.test(f.page))) setTimeout(() => { if (stack.includes(f) && !f.keeps && !f.holds) renew(f, url, null); }, 400);
     if (gone) { const i = stack.indexOf(gone); if (i >= 0) stack.splice(i, 1); gone.remove(); }
     /* 发布求购是从别处点进来的：底下垫一屏「我的求购」，退出去就到那里 */
-    if (/\/want-new\.html$/.test(url) && stack.at(-1) === f && !(stack.length > 1 && ['my-wants', 'wants'].includes(split(urlOf(stack.at(-2))).page))) { const q = make(ph, url.replace('want-new', 'my-wants'), { role: r }); q.className = 'sub'; f.before(q); stack.splice(-1, 0, q); q.classList.add('on'); }
+    if (/\/want-new\.html$/.test(url) && stack.at(-1) === f && !(stack.length > 1 && ['my-wants', 'wants'].includes(split(urlOf(stack.at(-2))).page))) { const q = make(ph, url.replace('want-new', 'my-wants'), { role: r }); q.className = 'sub'; q.style.zIndex = String(+f.style.zIndex - 1); f.before(q); stack.splice(-1, 0, q); q.classList.add('on'); }
     if (r !== role && stack.includes(f)) { came = role; quiet(r, at[r]); } look();
   }
   /* quick：手指从屏边滑回来的，浏览器自己已经演过一遍，不再滑一次 */
   async function away(f, below, quick) {
     const g = f.ghost; f.ghost = null; if (g) { f.classList.remove('on'); const x = f; f = g; x.remove(); }
     if (!quick) { const turn = lang === 'ar/' ? -1 : 1, opt = { duration: 220, easing: EASE }; below.animate([{ transform: `translateX(${-22 * turn}%)` }, { transform: 'none' }], opt); await f.animate([{ transform: 'none' }, { transform: `translateX(${100 * turn}%)` }], opt).finished.catch(() => { }); }
-    f.remove();
+    f.tagName === 'IFRAME' ? shelve(f) : f.remove();
   }
-  async function pop(quick) { const f = stack[stack.length - 1]; if (!f) return; const below = under(); stack.pop(); look(); await away(f, below, quick); }
+  async function pop(quick) { const f = stack[stack.length - 1]; if (!f) return; const below = under(); stack.pop(); rested(f); look(); await away(f, below, quick); }
   /* 从点进去的一屏回到某个页签：底下先换好，再把上面这一屏滑开 */
-  async function land(r, i) { const f = stack[stack.length - 1]; if (r !== role) came = role; await until(tab(r, i), 900); if (stack[stack.length - 1] !== f) return; stack.splice(0).forEach(x => x === f || x.remove()); quiet(r, i); await drawn(); await away(f, base); rest(); }
+  async function land(r, i) { const f = stack[stack.length - 1]; if (r !== role) came = role; await until(tab(r, i), 900); if (stack[stack.length - 1] !== f) return; stack.splice(0).forEach(x => x === f || x.remove()); rested(f); quiet(r, i); await drawn(); await away(f, base); rest(); }
   /* 换语言、欢迎页选完：各屏重开，眼前这一屏连同底栏先盖着，新的在底下画好，它再原地淡开。y 是页签停在的高处，top 是要直接叠在上面的一页 */
   async function anew(r, i, l, y, top) {
     const f = stack.at(-1) || seen, olds = [...every()], cover = [f]; if (f && !stack.length) { const n = nav.cloneNode(true); n.style.zIndex = 9; nav.after(n); cover.push(n); }
-    stack.length = 0; frames.clear(); lang = l; side(r); at[r] = i; shown = seen = null; if (f) { f.style.zIndex = 9; f.style.pointerEvents = 'none'; }
-    if (y) tab(r, i).y = y; let g = null; if (top) { g = make(ph, top, { role: r }); g.className = 'sub'; stack.push(g); }
+    clear(); stack.length = 0; frames.clear(); lang = l; side(r); at[r] = i; shown = seen = null; if (f) { f.style.zIndex = 90; f.style.pointerEvents = 'none'; }
+    if (y) tab(r, i).y = y; let g = null; if (top) { g = make(ph, top, { role: r }); g.url = top; g.className = 'sub'; g.style.zIndex = level(0); stack.push(g); }
     await go(r, i); if (g) { await until(g, 1500); late(g); g.classList.add('on'); } await drawn(); tell(g || shown, 'seen');
     await Promise.all(cover.filter(Boolean).map(x => x.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: 'forwards' }).finished)).catch(() => { }); olds.forEach(x => x.remove()); if (cover[1]) cover[1].remove(); look();
   }
@@ -209,7 +226,7 @@
   window.STAGE = {
     live: f => !document.hidden && f === front(),
     can: {
-      open: (f, u) => open(u, f), replace: (f, u) => { const s = split(u); s.bare && sideOf(s.page) ? open(u) : renew(f, u); }, half: (f, u) => flip(f, u), again: (f, y) => { stale(); return renew(f, urlOf(f), y); },
+      open: (f, u) => open(u, f), replace: (f, u) => { const s = split(u); if (s.bare && sideOf(s.page)) return open(u); f.url = new URL(u, location.href).href; renew(f, u); }, half: (f, u) => flip(f, u), again: (f, y) => { stale(); return renew(f, urlOf(f), y); },
       launch: (f, u) => { location.href = u; },
       isTab: f => !!f.dataset.tab, spot: f => f.y || 0, insets, back: () => { const f = front(); if (f) f.holds = f.menus = false; back(); },
       side: f => f.dataset.role, role: (f, r) => { came = null; stack.length ? land(r, at[r]) : go(r, at[r]); }, met: (f, r) => { box.set('met', 1); anew(r, 0, lang); },
@@ -220,7 +237,7 @@
       /* hold：整屏被盖住，底栏也盖住；menu：只浮着一样东西；keep：正填着，别替它重读 */
       hold: (f, on) => { f.holds = on; look(); }, menu: (f, on) => { f.menus = on; look(); }, keep: (f, on) => { f.keeps = on; },
       /* 一屏改了东西：看得见的别的几屏在背后重读；另外两种身份的先收掉，点过去时再读 */
-      changed: f => { stale(); clearTimeout(spread); spread = setTimeout(async () => {
+      changed: f => { stale(); clear(); clearTimeout(spread); spread = setTimeout(async () => {
         for (const [k, x] of [...frames]) if (x !== f && x !== seen && x !== shown && !k.startsWith(role) && !x.keeps) { if (x.half) x.half.remove(); x.remove(); frames.delete(k); }
         for (const x of [...stack].reverse().concat([...frames.values()])) if (x !== f && x.isConnected && !x.keeps) { if (x.half) { x.half.remove(); x.half = null; } await renew(x, urlOf(x), yOf(x)); }
       }, 300); },
@@ -240,7 +257,7 @@
     history.replaceState(null, '', location.pathname + location.search); const to = hash && mapped(hash), s = to && split(to), met = box.get('met', 0);
     if (s && /^\/((en|es|ar|fr|id)\/)?[a-z0-9-]+\.html$/.test(s.x.pathname)) lang = s.lang;
     const r = s && s.bare && sideOf(s.page), i = r ? SIDES[r].findIndex(t => t[0] === s.page) : 0; if (r) role = r;
-    const over = async u => { const f = make(ph, u, { role }); f.className = 'sub'; stack.push(f); await until(f, 2500); late(f); f.classList.add('on'); look(); await drawn(); tell(f, 'seen'); };
+    const over = async u => { const f = make(ph, u, { role }); f.url = u; f.className = 'sub'; f.style.zIndex = level(stack.length); stack.push(f); await until(f, 2500); late(f); f.classList.add('on'); look(); await drawn(); tell(f, 'seen'); };
     if (!met) await over(`/${lang}hello.html`); if (to && !r) await over(to); await go(role, i); look();
   })();
 })();
