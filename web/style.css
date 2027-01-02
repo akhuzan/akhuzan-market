@@ -666,6 +666,38 @@ button.ag:hover,a.ag:hover{box-shadow:var(--shadow);transform:translateY(-2px);b
   .buybar .pk.icon-only{width:48px}
   .actions{display:none}
 }
+/* 宽屏：右栏是这家店。往下看信息时它留在原处 */
+.shopside{display:none}
+@media (min-width:1200px){
+  .item:has(.shopside){grid-template-columns:auto minmax(0,1fr) 300px;gap:40px}
+  .item:has(.shopside) .info>.seller{display:none}
+  .shopside{display:block;position:sticky;top:calc(var(--hh) + 16px);padding:20px;border:1px solid var(--line);border-radius:var(--r-card);background:var(--card)}
+}
+.shs-top{display:flex;align-items:center;gap:12px;color:var(--ink)}
+.shs-top .av{width:48px;height:48px;font-size:19px;flex:none}
+.shs-top .meta{flex:1;min-width:0;display:grid;gap:1px}
+.shs-top b{font-size:16px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.shs-top span{font-size:12.5px;color:var(--ink3)}
+.shs-top svg{flex:none;color:var(--ink3)}
+.shs-bio{margin:12px 0 0;font-size:13px;line-height:1.6;color:var(--ink2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.shs-stats{display:grid;grid-template-columns:repeat(3,1fr);margin-top:16px;padding:12px 0;border-block:1px solid var(--line);text-align:center}
+.shs-stats b{display:block;font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
+.shs-stats span{font-size:12px;color:var(--ink3)}
+.shs-acts{display:flex;gap:8px;margin-top:16px}
+.shs-acts .btn{flex:1}
+.shs-row{display:flex;align-items:center;gap:8px;margin-top:14px;font-size:13.5px;color:var(--ink2)}
+.shs-row .t{flex:1}
+.shs-row svg{color:var(--ink3)}
+.shs-more{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+.shs-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;font-size:13.5px}
+.shs-h b{font-weight:600}
+.shs-h a{display:inline-flex;align-items:center;gap:2px;font-size:12.5px;color:var(--ink3)}
+.shs-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 12px}
+.shs-grid a{display:grid;gap:3px;min-width:0;color:var(--ink)}
+.shs-grid img,.shs-grid i{width:100%;aspect-ratio:1;object-fit:cover;border-radius:var(--r-m);background:var(--bg2)}
+.shs-grid span{margin-top:3px;font-size:12.5px;line-height:1.45;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.shs-grid b{font-size:13.5px;font-weight:600}
+.shs-grid small{font-size:11px;font-weight:400;color:var(--ink3)}
 /* 下半：详情分节 */
 .lower{margin:56px 0 0;min-width:0}
 /* 下半页两栏：左边正文，右边跟着滚动的购买卡与店铺卡；窄屏只留正文（手机有底部的购买条） */

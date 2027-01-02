@@ -495,12 +495,23 @@
     };
 
     const all = CAT.items;
+    /* 宽屏第一屏的右栏：这家店的样子与它的其他商品。窄屏没有这一栏，店铺仍在信息栏末尾那一行 */
+    const inShop = all.filter(x => x.seller === it.seller), others = (await A.order(inShop.filter(x => x.id !== it.id), { mode: 'local', all: true })).slice(0, 2);
+    const agentOf = (await A.loadAgents(), (A.AGENTS || []).find(x => x.account === s.account && !x.paused)), fstat = (k, v) => el('div', {}, el('b', {}, v), el('span', {}, k)), folB = el('button', { type: 'button', class: 'btn sm' });
+    const setFol = () => { const on = store.get('follow', []).includes(s.address); folB.textContent = on ? S.following : S.follow; folB.setAttribute('aria-pressed', on); }; folB.onclick = () => { A.toggleFollow(s.address, setFol); setFol(); }; setFol();
+    const shopHref = 'shop.html?s=' + s.address, shopSide = el('aside', { class: 'shopside', id: 'shopside' },
+      el('a', { class: 'shs-top', href: shopHref }, avatarOf(sp), el('div', { class: 'meta' }, el('b', {}, el('bdi', {}, sp.nickname)), el('span', {}, [sp.city, S.openedOn('\u2066' + A.fmtDate(s.since) + '\u2069')].filter(Boolean).join(' · '))), icon('right', 16)),
+      sp.bio ? el('p', { class: 'shs-bio', dir: 'auto' }, sp.bio) : null,
+      el('div', { class: 'shs-stats' }, fstat(S.onSaleK, inShop.length), fstat(S.doneK, s.completed), fstat(S.disputesK, s.disputes.length)),
+      el('div', { class: 'shs-acts' }, askBtn('btn sm primary'), folB),
+      agentOf ? el('a', { class: 'shs-row', href: 'agent.html?a=' + s.account }, icon('link', 15), el('span', { class: 't' }, S.alsoAgent), icon('right', 14)) : null,
+      others.length ? el('div', { class: 'shs-more' }, el('div', { class: 'shs-h' }, el('b', {}, S.sameShop), el('a', { href: shopHref }, S.viewAll, icon('right', 13))), el('div', { class: 'shs-grid' }, others.map(x => el('a', { href: 'item.html?id=' + x.id }, x.images[0] ? el('img', { src: img(x.images[0], 480), alt: '', loading: 'lazy' }) : el('i', {}), el('span', { dir: 'auto' }, L(x, 'title')), el('b', {}, num(x.price), el('small', {}, ' USDC')))))) : null);
     const shopMore = all.filter(x => x.seller === it.seller && x.id !== it.id).slice(0, 10);
     const similar = await A.similarTo(it, all.filter(x => x.seller !== it.seller), 10);
     const c = catOf(it.category);
     box.replaceChildren(
       el('div', { class: 'crumb' }, el('a', { href: 'index.html' }, B.tFeed), el('span', { class: 'sep' }, '/'), el('a', { href: 'list.html?c=' + it.category }, c ? c.label : it.category), el('span', { class: 'sep' }, '/'), el('a', { href: `list.html?c=${it.category}&s=${it.sub}` }, subName(it.category, it.sub))),
-      el('div', { class: 'item' }, it.images.length ? gallery(it.images) : el('div', { class: 'gallery' }, el('div', { class: 'main sk' })), info), el('div', { class: 'lowerwrap' }, lower, side),
+      el('div', { class: 'item' }, it.images.length ? gallery(it.images) : el('div', { class: 'gallery' }, el('div', { class: 'main sk' })), info, shopSide), el('div', { class: 'lowerwrap' }, lower, side),
       el('div', { class: 'strips' }, strip(S.sameShop, shopMore, 'shop.html?s=' + s.address), strip(S.similar, similar, `list.html?c=${it.category}&s=${it.sub}`)));
     document.body.classList.add('has-buybar');
     /* 选好一份：价格、库存、付款链接与图都换成它的 */
