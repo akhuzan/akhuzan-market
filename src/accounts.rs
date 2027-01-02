@@ -147,13 +147,16 @@ pub fn buyers_of(c: &Connection, account: &str) -> rusqlite::Result<Vec<String>>
 }
 
 /// The accounts told of a buyer key's orders, each from when: those that named the key, and
-/// those it is known to belong to. Of the latter only the last day is news: nobody asked.
+/// those it is known to belong to. Of the latter only the last day is news: nobody asked. One
+/// switched off and on again is named from then on, and what went by meanwhile is not told late.
 pub fn told_of(c: &Connection, buyer: &str, now: i64) -> rusqlite::Result<Vec<(String, i64)>> {
     c.prepare(
         "SELECT account, MIN(since) FROM (
            SELECT account, created_at AS since FROM account_buyers WHERE buyer = ?1
-           UNION ALL SELECT account, MAX(at, ?2) FROM proven_addresses WHERE address = ?1
-           UNION ALL SELECT address, MAX(created_at, ?2) FROM accounts WHERE address = ?1 AND made = 0
+           UNION ALL SELECT p.account, MAX(p.at, ?2) FROM proven_addresses p WHERE p.address = ?1
+             AND NOT EXISTS (SELECT 1 FROM account_buyers b WHERE b.account = p.account AND b.buyer = ?1)
+           UNION ALL SELECT a.address, MAX(a.created_at, ?2) FROM accounts a WHERE a.address = ?1 AND a.made = 0
+             AND NOT EXISTS (SELECT 1 FROM account_buyers b WHERE b.account = a.address AND b.buyer = ?1)
          ) t WHERE NOT EXISTS (SELECT 1 FROM notes_off n WHERE n.account = t.account AND n.kind = ?1)
          GROUP BY account ORDER BY account",
     )?
@@ -342,9 +345,16 @@ async fn add_buyer(State(app): State<Arc<App>>, Actor(auth): Actor, Path(key): P
     let address = auth.address.clone();
     app.store
         .write(move |c| {
+            let was_off = crate::notify::muted(c, &address)?.contains(&buyer);
             crate::notify::mute(c, &address, &buyer, false)?;
-            // Its own is told of by itself.
+            // Its own is told of by itself, and from now where it was switched off.
             if crate::proofs::holds(c, &address, &buyer)? {
+                if was_off {
+                    c.execute(
+                        "INSERT OR REPLACE INTO account_buyers (account, buyer, created_at) VALUES (?,?,?)",
+                        params![address, buyer, crate::db::now()],
+                    )?;
+                }
                 return Ok(());
             }
             let n: i64 = c.query_row("SELECT COUNT(*) FROM account_buyers WHERE account = ?", [&address], |r| r.get(0))?;

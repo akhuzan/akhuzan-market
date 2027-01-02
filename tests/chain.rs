@@ -1711,11 +1711,19 @@ async fn series_and_orders() {
     .await;
     assert_eq!(told_by(late_acct.clone()), 0, "switched off");
     let (st, me) = put_buyer(late_token.clone(), reqwest::Method::PUT, BUYER.to_string()).await;
-    assert_eq!(
-        (st, &me["muted"], &me["buyers"]),
-        (200, &json!([]), &json!([])),
-        "on again, and not added twice: {me}"
-    );
+    assert_eq!((st, &me["muted"]), (200, &json!([])), "on again: {me}");
+    {
+        let c = rusqlite::Connection::open(srv.data().join("akhuzan-market.db")).unwrap();
+        let now = akhuzan_market::db::now();
+        let told = akhuzan_market::accounts::told_of(&c, BUYER, now).unwrap();
+        let since = told.iter().find(|t| t.0 == late_acct).unwrap().1;
+        assert!(now - since < 60, "told from the moment it was switched on, not of the day before");
+    }
+    // What went by while it was off is not told late: the next pass over the same orders adds nothing.
+    set_latest(&a, late + 24);
+    srv.indexed(late + 24, 100).await;
+    tokio::time::sleep(Duration::from_millis(2500)).await;
+    assert_eq!(told_by(late_acct.clone()), 0, "nothing of what it missed");
 }
 
 /// `cancel(OrderTerms,bytes)`, or `init`'s same first argument, as an ABI encoder writes it, for the
