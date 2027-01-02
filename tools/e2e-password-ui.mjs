@@ -109,6 +109,10 @@ try {
   const b1 = await eravon(p, `!!document.querySelector('#signin h1')`, E, '#bind-open'); await p.until('原页写明没有新增', `document.querySelector('#bind .err.on')?.textContent.includes('本次未新增地址')`, 20); ok(await p.ev(`!!document.querySelector('#bind-eravon')`), '回到选择，可以再来'); await p.shot('bind-again'); await b1.close?.();
   await p.click('#bind-eravon'); const b2 = await eravon(p, `!!document.querySelector('#signin h1')`, fresh, '#bind-open'); await p.until('多了一个', `!document.querySelector('.mask.on') && document.querySelectorAll('#linked .addr').length === ${n0 + 1}`, 20); ok(true, '新地址绑好'); await b2.close?.();
 
+  step('直接打开登录页：不说失败；在别处登录好了，这一页跟上');
+  const d = await tab('new'); await d.go('/signin.html', `!!document.querySelector('#signin h1')`); ok((await d.text('#signin h1')) === '登录' && !(await d.text('#signin')).includes('失效'), '还没有开始登录，不写失败'); await d.shot('signin-bare');
+  await d.ev(`localStorage.setItem('am.session', ${J(await p.ev(`localStorage.getItem('am.session')`))}); document.dispatchEvent(new Event('visibilitychange'))`); await d.until('跟上', `!!document.querySelector('#signin .pmark.ok')`); await d.close();
+
   step('英文');
   await p.go('/en/me.html#security', `!!document.querySelector('#pw-set')`); await p.click('#pw-set'); await p.until('表单', FORM); ok(await title(p) === 'Set a user name and password', '标题'); await p.shot('en'); await p.shot('en', 320, 640);
   for (const [n, t] of Object.entries({ p, phone, w })) ok(!t.errs.length, `${n} 没有报错 ${t.errs}`);

@@ -2126,8 +2126,11 @@
       }
     };
     if (nonce && signature && isAddr(address)) return send();
-    const acct = await A.me();
-    acct ? signed(acct) : show(false, V.bad, V.stale, again());
+    const acct = await A.me(); if (acct) return signed(acct);
+    /* 直接打开这一页的：还没有开始登录，不说失败。带着残缺参数来的才是链接坏了。在别的标签页里登录好的，这里随即跟上 */
+    location.search.length > 1 ? show(false, V.bad, V.stale, again()) : show(false, S.loginT, '', again());
+    const late = async () => { if (!A.session.token) return; const a = await A.me(true); if (!a) return; removeEventListener('storage', late); document.removeEventListener('visibilitychange', late); signed(a); };
+    addEventListener('storage', late); document.addEventListener('visibilitychange', late);
   }
 
   /* ---------- 付完回跳页：Eravon 带回订单地址、链号与状态 ---------- */
