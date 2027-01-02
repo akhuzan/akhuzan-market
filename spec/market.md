@@ -903,7 +903,7 @@ JSON 进出。出错：HTTP 状态码加 `{"error":{"code":"E_…","message":"�
 | `PUT /api/me/rules`、`DELETE /api/me/rules` | 是 | 账号自己的规则（`spec/rules.md`）|
 | `GET`、`PUT`、`DELETE /api/me/promoter` | 是 | 推广登记（第十二节）|
 | `POST /api/auth/challenge` `{address}` | | `{message, nonce, expiresAt}` |
-| `POST /api/auth/login` `{address, nonce, signature}` | | `{token, expiresAt, account}` |
+| `POST /api/auth/login` `{address, nonce, signature}` | | `{token, account}`。登录没有期限，退出才结束 |
 | `POST /api/auth/eravon/link`、`POST /api/auth/eravon` | | 用 Eravon 登录（§5.1） |
 | `POST /api/auth/wallet`、`/api/auth/wallet/<id>/ask`、`/sign`、`/take` | | 手机上到钱包 app 里签名登录（§5.1） |
 | `POST /api/auth/vault/create`、`/vault/open`、`/vault/reset` | | 本站账号：新建、取回密文、换密码（5.1）|

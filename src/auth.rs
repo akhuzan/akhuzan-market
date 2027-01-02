@@ -20,11 +20,12 @@ use crate::eth;
 
 /// A sign-in nonce is good for ten minutes.
 pub const NONCE_TTL: i64 = 600;
-/// A session lapses after 30 days without use.
-pub const SESSION_TTL: i64 = 30 * 86_400;
-/// Sliding expiry is written back at most this often per session.
-const SLIDE_STEP: i64 = 3600;
-/// Sessions kept per account; signing in again past it ends the oldest.
+/// A session has no end of its own: it lasts until it is signed out of. `sessions.expires_at` is
+/// the time of its last use with this much added, and says which session was used least lately.
+const USED_MARK: i64 = 100 * 365 * 86_400;
+/// The last use is written back at most this often per session.
+const USED_STEP: i64 = 3600;
+/// Sessions kept per account; signing in again past it ends the one used least lately.
 pub const SESSIONS_PER_ACCOUNT: i64 = 20;
 /// Wrong passwords in a row before a vault locks, and for how long.
 pub const VAULT_TRIES: i64 = 5;
@@ -105,8 +106,8 @@ pub async fn enter(app: &Arc<App>, address: String, invite: Option<String>) -> A
             Ok::<_, ApiError>(crate::proofs::account_of(c, &address)?)
         })
         .await?;
-    let (token, expires, account) = session(app, account, false, invite).await?;
-    Ok(Json(json!({"token": token, "expiresAt": iso(expires), "account": account.private_json()})))
+    let (token, account) = session(app, account, false, invite).await?;
+    Ok(Json(json!({"token": token, "account": account.private_json()})))
 }
 
 // ---------------------------------------------------------------- Eravon
@@ -259,11 +260,10 @@ async fn prove(app: &Arc<App>, address: &str, nonce: &str, signature: &str) -> A
 
 /// Open a session for the address, making its account on first sign-in. `alone` ends the
 /// account's other sessions: a password was just reset.
-async fn session(app: &Arc<App>, address: String, alone: bool, invite: Option<String>) -> ApiResult<(String, i64, Account)> {
+async fn session(app: &Arc<App>, address: String, alone: bool, invite: Option<String>) -> ApiResult<(String, Account)> {
     let token = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(random::<32>()?);
     let hash = sha256(token.as_bytes());
     let now = db::now();
-    let expires = now + SESSION_TTL;
     let account = app
         .store
         .write(move |c| {
@@ -277,12 +277,12 @@ async fn session(app: &Arc<App>, address: String, alone: bool, invite: Option<St
             }
             tx.execute(
                 "INSERT INTO sessions (token_hash, address, created_at, expires_at) VALUES (?,?,?,?)",
-                params![&hash[..], address, now, expires],
+                params![&hash[..], address, now, now + USED_MARK],
             )?;
             tx.execute(
                 "DELETE FROM sessions WHERE address = ?1 AND token_hash != ?3 AND token_hash NOT IN
                    (SELECT token_hash FROM sessions WHERE address = ?1 AND token_hash != ?3
-                    ORDER BY created_at DESC, expires_at DESC LIMIT ?2)",
+                    ORDER BY expires_at DESC, created_at DESC LIMIT ?2)",
                 params![address, SESSIONS_PER_ACCOUNT - 1, &hash[..]],
             )?;
             let acc = accounts::load(&tx, &address)?.ok_or_else(|| anyhow::anyhow!("account row missing right after insert"))?;
@@ -291,7 +291,7 @@ async fn session(app: &Arc<App>, address: String, alone: bool, invite: Option<St
         })
         .await?;
     tracing::info!(address = %account.address, "signed in");
-    Ok((token, expires, account))
+    Ok((token, account))
 }
 
 // ---------------------------------------------------------------- user name and password
@@ -405,8 +405,8 @@ async fn vault_create(State(app): State<Arc<App>>, JsonBody(req): JsonBody<Vault
             Ok::<_, ApiError>(())
         })
         .await?;
-    let (token, expires, account) = session(&app, address, false, req.invite).await?;
-    Ok(Json(json!({"token": token, "expiresAt": iso(expires), "account": account.private_json()})))
+    let (token, account) = session(&app, address, false, req.invite).await?;
+    Ok(Json(json!({"token": token, "account": account.private_json()})))
 }
 
 #[derive(Deserialize)]
@@ -502,10 +502,8 @@ async fn vault_reset(State(app): State<Arc<App>>, JsonBody(req): JsonBody<VaultR
         })
         .await?
         .ok_or_else(|| ApiError::not_found("no user name is kept for this address"))?;
-    let (token, expires, account) = session(&app, account, true, None).await?;
-    Ok(Json(
-        json!({"token": token, "expiresAt": iso(expires), "account": account.private_json(), "username": username}),
-    ))
+    let (token, account) = session(&app, account, true, None).await?;
+    Ok(Json(json!({"token": token, "account": account.private_json(), "username": username})))
 }
 
 /// The account wrote its recovery words down, and the page checked two of them.
@@ -647,7 +645,7 @@ impl FromRequestParts<Arc<App>> for Auth {
                 )
             })
             .await?;
-        let Some((address, expires)) = row.filter(|(_, e)| *e > now) else {
+        let Some((address, used)) = row else {
             // A program holding a token that is still good has the wrong key for this door, not an old one.
             let agent = app.store.read(move |c| Ok::<_, ApiError>(crate::tokens::live(c, &token_hash, now)?)).await?;
             return Err(ApiError::auth(if agent {
@@ -656,12 +654,12 @@ impl FromRequestParts<Arc<App>> for Auth {
                 "the session has ended; sign in again"
             }));
         };
-        if expires < now + SESSION_TTL - SLIDE_STEP {
+        if used < now + USED_MARK - USED_STEP {
             app.store
                 .write(move |c| {
                     c.execute(
                         "UPDATE sessions SET expires_at = ? WHERE token_hash = ?",
-                        params![now + SESSION_TTL, &token_hash[..]],
+                        params![now + USED_MARK, &token_hash[..]],
                     )?;
                     Ok::<_, ApiError>(())
                 })

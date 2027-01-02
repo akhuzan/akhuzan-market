@@ -346,14 +346,11 @@ async fn sign_in_flow() {
     let (s, v) = srv.get("/api/me", Some("bogus")).await;
     assert_eq!((s, code(&v)), (401, "E_AUTH"));
 
-    // Sliding expiry: an old session is pushed out on use.
-    srv.db().execute("UPDATE sessions SET expires_at = expires_at - 86400", []).unwrap();
-    assert_eq!(srv.get("/api/me", Some(&token)).await.0, 200);
-    let exp: i64 = srv.db().query_row("SELECT expires_at FROM sessions", [], |r| r.get(0)).unwrap();
-    assert!(exp > akhuzan_market::db::now() + 30 * 86_400 - 60);
-    // An expired session is refused.
+    // A session has no end of its own, however long it was left alone; using it is noted.
     srv.db().execute("UPDATE sessions SET expires_at = 1", []).unwrap();
-    assert_eq!(srv.get("/api/me", Some(&token)).await.0, 401);
+    assert_eq!(srv.get("/api/me", Some(&token)).await.0, 200);
+    let used: i64 = srv.db().query_row("SELECT expires_at FROM sessions", [], |r| r.get(0)).unwrap();
+    assert!(used > akhuzan_market::db::now());
 
     // Logout ends the session.
     let u = srv.sign_in(1).await;
@@ -1251,7 +1248,7 @@ async fn hardening() {
     assert_eq!(st, 200);
     assert_eq!(v["nickname"], "官方客服");
 
-    // Sessions per account are bounded: signing in again ends the oldest.
+    // Sessions per account are bounded: signing in again ends the one used least lately.
     {
         let db = srv.db();
         for i in 0..25u8 {
@@ -1262,6 +1259,13 @@ async fn hardening() {
             .unwrap();
         }
     }
+    // The first sign-in of all, and in use today.
+    srv.db()
+        .execute(
+            "UPDATE sessions SET created_at = 1 WHERE token_hash = ?",
+            [&Sha256::digest(user.token.as_bytes())[..]],
+        )
+        .unwrap();
     let again = srv.sign_in(40).await;
     let n: i64 = srv
         .db()
@@ -1269,7 +1273,11 @@ async fn hardening() {
         .unwrap();
     assert_eq!(n, 20);
     assert_eq!(srv.get("/api/me", Some(&again.token)).await.0, 200, "the newest session stays");
-    assert_eq!(srv.get("/api/me", Some(&user.token)).await.0, 200, "so does a recent one");
+    assert_eq!(
+        srv.get("/api/me", Some(&user.token)).await.0,
+        200,
+        "so does one in use, however long ago it began"
+    );
 }
 
 /// A PNG of a signature, an IHDR naming `w`×`h`, a token IDAT and an IEND: what a

@@ -383,8 +383,8 @@ pub async fn serve(app: Arc<App>, public: TcpListener, admin: Option<TcpListener
     Ok(out?)
 }
 
-/// Every minute: forget full rate-limit buckets. Every hour: drop expired sign-in nonces and
-/// sessions, and item pictures no listing has named for 90 days.
+/// Every minute: forget full rate-limit buckets. Every hour: drop expired sign-in nonces,
+/// and item pictures no listing has named for 90 days.
 async fn housekeeping(app: Arc<App>) {
     let mut tick = tokio::time::interval(Duration::from_secs(60));
     let mut n: u64 = 0;
@@ -405,12 +405,11 @@ async fn housekeeping(app: Arc<App>) {
                 c.execute("DELETE FROM eravon_logins WHERE expires_at <= ?", [now])?;
                 crate::shots::prune(c, now)?;
                 crate::connect::prune(c, now)?;
-                let s = c.execute("DELETE FROM sessions WHERE expires_at <= ?", [now])?;
-                Ok::<_, anyhow::Error>((n, s))
+                Ok::<_, anyhow::Error>(n)
             })
             .await;
         match res {
-            Ok((n, s)) if n + s > 0 => tracing::info!(nonces = n, sessions = s, "expired sign-ins removed"),
+            Ok(n) if n > 0 => tracing::info!(nonces = n, "expired sign-ins removed"),
             Ok(_) => {}
             Err(e) => tracing::error!("housekeeping: {e:#}"),
         }
