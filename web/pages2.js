@@ -1687,6 +1687,8 @@
     addEventListener('popstate', () => show(secOf(location.hash.slice(1)))); narrow.addEventListener('change', () => { if (!sec) draw(); }); /* 选了哪一页的，宽窄都是那一页，不重画 */
     const took = a => { acct = a; A.session.account = a; A.paintAccount(); };
     let adding = false;
+    /* 填了还没保存的店铺资料：切到别的页再回来，字还在 */
+    let typed = {};
     /* 链上说哪把钥已经换过。读链要一会儿：先画页面，读到了只换这一节，别处填到一半的字不动 */
     let chain = null;
     async function readKeys() {
@@ -1709,9 +1711,9 @@
             adding || !keys.length ? bindForm(() => { adding = false; acct = A.session.account; draw(); }, { title: false }) : el('div', { class: 'acts' }, el('button', { type: 'button', class: 'btn sm', onclick: () => { adding = true; draw(); } }, S.addKey)));
     }
     function draw() {
-      const nick = el('input', { class: 'inp', id: 'p-nick', maxlength: 24, value: acct.nickname || '', placeholder: S.nickPh });
-      const city = el('input', { class: 'inp', id: 'p-city', maxlength: 24, value: acct.city || '' });
-      const bio = el('textarea', { class: 'ta sm', id: 'p-bio', maxlength: 120, placeholder: S.bioPh }); bio.value = acct.bio || '';
+      const nick = el('input', { class: 'inp', id: 'p-nick', maxlength: 24, value: typed.nickname ?? (acct.nickname || ''), placeholder: S.nickPh, oninput: e => { typed.nickname = e.target.value; } });
+      const city = el('input', { class: 'inp', id: 'p-city', maxlength: 24, value: typed.city ?? (acct.city || ''), oninput: e => { typed.city = e.target.value; } });
+      const bio = el('textarea', { class: 'ta sm', id: 'p-bio', maxlength: 120, placeholder: S.bioPh, oninput: e => { typed.bio = e.target.value; } }); bio.value = typed.bio ?? (acct.bio || '');
       const pick = el('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', hidden: true });
       const err = errBox();
       pick.onchange = async () => {
@@ -1722,7 +1724,7 @@
       };
       const save = el('button', { type: 'button', class: 'btn primary', onclick: async () => {
         save.disabled = true;
-        try { took(await A.api('PUT', '/me', { nickname: nick.value.trim(), city: city.value.trim(), bio: bio.value.trim() })); toast(S.saved); draw(); }
+        try { took(await A.api('PUT', '/me', { nickname: nick.value.trim(), city: city.value.trim(), bio: bio.value.trim() })); typed = {}; toast(S.saved); draw(); }
         catch (e) { save.disabled = false; err.textContent = e.code === 'E_RATE' ? S.rate : S.netErr; err.classList.add('on'); }
       } }, S.save);
       const keys = acct.sellers || [];
@@ -2163,7 +2165,8 @@
     const mark = el('div', { class: 'pmark' }), head = el('h1', {}), note = el('p', { class: 'hint center' });
     const show = (good, text, sub) => { mark.className = 'pmark' + (good ? ' ok' : ''); mark.innerHTML = good ? ICON.check : ICON.clock; head.textContent = text; note.textContent = sub || ''; note.hidden = !sub; };
     const steps = on => $$('.nextstep', box).forEach(x => { x.hidden = !on; });
-    const claimed = () => show(ok, ok ? (st === 'opened' ? S.st_opened : S.st_paid) : S.st_none, ok && !A.CAT.sample ? S.unchecked : '');
+    /* 回来时没有带上是哪一单（例如从钱包按「返回」）：不下「尚未付款」的结论，请他去「我的订单」看 */
+    const claimed = () => !st ? show(false, S.st_lost, S.lostS) : show(ok, ok ? (st === 'opened' ? S.st_opened : S.st_paid) : S.st_none, ok && !A.CAT.sample ? S.unchecked : '');
     /* 这一批各单付的是什么：服务器按回执里的条款答复，与链上一致；答复之前先用点付款时记下的 */
     let sold = batch.map(o => ({ order: o, title: (paying && paying.title) || (it ? L(it, 'title') : ''), price: (paying && paying.price) || (it ? it.phases[0].price : ''), stage: paying && paying.stage, stages: paying && paying.stages }));
     const sum = l => String(+l.reduce((a, x) => a + Number(x), 0).toFixed(6));

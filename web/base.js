@@ -251,7 +251,7 @@
       rankT: '自定义排序代码', rankPh: 'function rank(items, ctx) {\n  return items;\n}', rankUse: '使用', rankReset: '清空代码', rankBad: '代码无法运行。请检查后重试。', rankOff: '当前站点不支持自定义排序。', rankSet: '已保存排序代码', rankUnset: '已清空排序代码',
       clearAll: '本机记录', clearAll2: '再点一次清除', cleared: '已清除本机记录', notSet: '未填写', sellerCenter: '卖家中心', sellItem: '上架商品',
       /* 付款结果 */
-      st_opened: '已开案 · 等待交付', st_paid: '已付款 · 等待卖家开案', st_none: '尚未付款', orderAddr: '订单地址', goOrders: '查看订单', goOn: '继续浏览',
+      st_opened: '已开案 · 等待交付', st_paid: '已付款 · 等待卖家开案', st_none: '尚未付款', st_lost: '请在「我的订单」中查看', lostS: '这次返回没有带上订单信息。已付款的订单列在「我的订单」里，请勿重复付款。', orderAddr: '订单地址', goOrders: '查看订单', goOn: '继续浏览',
       /* 卖家中心 */
       oldKeyT: '已解除绑定', oldKeyS: '还有未了结的订单，请在期限内开案、交付。了结后不再显示。',
       bindT: '绑定 Eravon 卖家地址', bindHint: 'Eravon 卖家身份的地址，用于发布商品与接单。绑定后，其上架记录与订单同步到本站。用外部钱包或本站账号登录的，登录地址仅作站内账号，不用于交易。', bindBtn: '绑定', bindDone: '已绑定', addKey: '添加地址', stLive: '已绑定 · 店铺已生效', stWait: '已绑定 · 商品写明本账号后生效', stOther: a => `已绑定 · 商品写的是另一个账号 ${a}`, otherHint: '请登录商品里写的那个账号，或在上架页用本账号重新生成标记块。', keysMax: '卖家地址已达 20 个。请先解除不再使用的地址。', unbind: '解除', unbindDone: '已解除',
@@ -516,7 +516,7 @@
       meT: 'Me', favT: 'Saved', seenT: 'Recently viewed', followT: 'Following', addrs: n => n ? `${n} address${n > 1 ? 'es' : ''}` : 'None added', lang: 'Language', langV: 'English', 
       rankT: 'Custom ranking code', rankPh: 'function rank(items, ctx) {\n  return items;\n}', rankUse: 'Use', rankReset: 'Clear the code', rankBad: 'The code does not run. Please check it and try again.', rankOff: 'Custom ranking is not available on this site.', rankSet: 'Ranking code saved', rankUnset: 'Ranking code cleared',
       clearAll: 'Local data', clearAll2: 'Click again to clear', cleared: 'Local data cleared', notSet: 'Not set', sellerCenter: 'Seller centre', sellItem: 'Sell an item',
-      st_opened: 'Opened · waiting for delivery', st_paid: 'Paid · waiting for the seller to open', st_none: 'Not paid yet', orderAddr: 'Order address', goOrders: 'View orders', goOn: 'Keep browsing',
+      st_opened: 'Opened · waiting for delivery', st_paid: 'Paid · waiting for the seller to open', st_none: 'Not paid yet', st_lost: 'See it under My orders', lostS: 'No order came back with you this time. Orders you have paid for are listed under My orders; do not pay again.', orderAddr: 'Order address', goOrders: 'View orders', goOn: 'Keep browsing',
       oldKeyT: 'Unlinked', oldKeyS: 'Orders under it are still open. Open and deliver them in time; it goes away once they close.',
       bindT: 'Link your Eravon seller address', bindHint: 'The address of your Eravon seller identity, which publishes items and takes orders. Once linked, its listings and orders sync here. The wallet or recovery words you sign in with are only your account on this site and are not used for trading.', bindBtn: 'Link', bindDone: 'Linked', addKey: 'Add address', stLive: 'Linked · shop is live', stWait: 'Linked · takes effect once an item names this account', stOther: a => `Linked · the items name another account ${a}`, otherHint: 'Please sign in with the account the items name, or regenerate the block on the sell page with this account.', keysMax: 'This account has 20 seller addresses. Please unbind one you no longer use.', unbind: 'Remove', unbindDone: 'Removed',
       sellerT: 'Seller centre', sellerAddr: 'Eravon seller address', sellerPh: '0x…', listingsT: 'Listings', noListings: 'No listings for this address', onSale: 'On sale', offSale: 'Not on sale', sellerOrders: 'Orders',

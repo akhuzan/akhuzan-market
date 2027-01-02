@@ -59,5 +59,13 @@ try {
   await A.set({ '#f-src': '' }); await pickT('京东代购'); await pickT('亚洲小件'); ok((await V('#f-kind')) === 'own' && await A.ev(`document.querySelector('#fw-src').hidden`), '没填链接的，跟着换回自有');
   await A.go('/seller-shop.html#terms', `document.querySelectorAll('#templates .tpl').length === 2`); await A.has('#templates', '代购'); await A.has('#templates', '发票');
   for (const g of ['en', 'es', 'ar', 'fr', 'id']) { await A.go('/' + g + '/seller-shop.html#terms', `document.querySelectorAll('#templates .tpl').length === 2`); await A.shot('t5-' + g, 375, 812); await A.click('#templates [data-edit]'); await A.until('窗', `!!document.querySelector('#dfform')`); await A.ev(`document.querySelectorAll('.tplg').forEach(x => { x.open = true; })`); await A.shot('t6-' + g, 1280, 2000); await A.shot('t6-' + g, 375, 2600); }
+  step('店铺资料填了没保存，切到别的一节再回来，字还在；没带订单信息回来的付款页，不说「尚未付款」');
+  {
+    const to = async (k, q) => { await A.click(`[data-sec=${k}]`); await A.until('到了 ' + k, q); }, shopP = `!!document.querySelector('#p-nick')`; await A.cdp('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+    await A.go('/seller-shop.html#shop', shopP); const was = await A.ev(`document.querySelector('#p-nick').value`); await A.set({ '#p-nick': '还没保存的名字', '#p-bio': '写到一半' });
+    await to('terms', `!!document.querySelector('#terms') && !document.querySelector('#p-nick')`); await to('shop', shopP); ok(await A.ev(`document.querySelector('#p-nick').value === '还没保存的名字' && document.querySelector('#p-bio').value === '写到一半'`), '字还在');
+    await A.cdp('Page.navigate', { url: 'about:blank' }); await A.go('/seller-shop.html#shop', shopP); ok(await A.ev(`document.querySelector('#p-nick').value`) === was, '没有保存的不会自己存进去');
+    await A.go('/paid.html?id=x&t=y', `!!document.querySelector('.paid h1')`); const x = await A.text('.paid'); ok(x.includes('请在「我的订单」中查看') && !x.includes('尚未付款'), '不下结论');
+  }
   ok(!A.errs.length, '页面没有报错 ' + A.errs.join(' ')); ok(!rough.length, '排版 ' + rough.join('；')); code = 0; console.log('全部通过');
 } catch (e) { console.error(e); } finally { kill(); await env.stop(); process.exit(code); }
