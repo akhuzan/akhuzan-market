@@ -2196,8 +2196,8 @@ fn who(base: &str) -> Value {
 /// to take that, and need not take SVG.
 pub(crate) fn icons(base: &str) -> Value {
     json!([
-        {"src": format!("{base}/icon-192.png?v=2"), "mimeType": "image/png", "sizes": ["192x192"]},
-        {"src": format!("{base}/icon-512.png?v=2"), "mimeType": "image/png", "sizes": ["512x512"]},
+        {"src": format!("{base}/icon-192.png?v=3"), "mimeType": "image/png", "sizes": ["192x192"]},
+        {"src": format!("{base}/icon-512.png?v=3"), "mimeType": "image/png", "sizes": ["512x512"]},
         {"src": format!("{base}/icon.svg"), "mimeType": "image/svg+xml", "sizes": ["any"]},
     ])
 }

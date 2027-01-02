@@ -11,7 +11,7 @@
   tools/brand/avatar-1024.png 线条图，深绿底（Telegram 机器人头像），不放进站点；图形居中留边，裁成圆形也完整
 不写任何元数据。
 
-加到手机与电脑桌面的图标不在这里做：它是 tools/brand/app-icon.svg（深绿底上的线条图），
+加到手机与电脑桌面的图标不在这里做：它是 tools/brand/app-icon.svg（浅底上的深绿线条图，与安卓应用的启动图标同一枚），
 照 180、192、512 栅格化成 web/icon-180.png、icon-192.png、icon-512.png 与 icon-maskable-512.png。
 换图时把网页、清单与 src/mcp.rs 里这几张图后面的 v 加一：手机与 Cloudflare 都按网址记着旧图。
 """
