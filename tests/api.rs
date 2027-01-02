@@ -863,8 +863,10 @@ async fn static_files_and_headers() {
     assert_eq!(
         h["content-security-policy"],
         "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'inline-speculation-rules'; \
-         connect-src 'self' https://rpc.example; worker-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+         connect-src 'self' https://rpc.example; worker-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'"
     );
+    // An iframe of the home-screen edition is another answer at the same address.
+    assert_eq!(h["vary"], "sec-fetch-dest, x-screen");
     assert!(res.text().await.unwrap().contains("<title>home</title>"));
 
     let res = fetch(&srv, "/en").await;
