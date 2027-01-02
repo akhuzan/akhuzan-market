@@ -86,7 +86,7 @@
 
   /* ---------- 返回键与弹层：有弹层先收弹层 ---------- */
   let wizard = null;
-  const masks = () => $$('.mask').filter(m => m.classList.contains('on') || !m.dataset.seen);
+  const masks = () => $$('.mask:not(.bye)'); /* 一出现就算开着：网站隔一帧才给它 on */
   const talk = () => $('.hppanel.on, .msgs.dk.open'), endTalk = () => $('.hpx, .chead .back', talk()).click();
   /* hold：整屏被盖住，底栏也盖住；menu：只是浮着一样东西，返回键先收它，底栏照常能点 */
   const rvOne = () => $('.rvgrid.opened .rvback'); /* 判官后台点开的一条 */
@@ -96,7 +96,7 @@
   const shut = m => { const x = $('header .x:not([data-share])', m); x ? x.click() : m.click(); setTimeout(held, 30); };
   /* 弹层跟手：按住顶上往下拖，过了四分之一或甩得快就收起来 */
   function dress(m) {
-    m.dataset.seen = '1'; const s = $('.sheet', m), h = s && $('header', s); if (!h) return;
+    const s = $('.sheet', m), h = s && $('header', s); if (!h) return;
     h.prepend(el('i', { class: 'grab' })); let y0 = null, t0 = 0, dy = 0;
     const body = $('.sbody', s), start = e => { if (e.target.closest('.x,button,input')) return; y0 = e.touches[0].clientY; t0 = Date.now(); dy = 0; s.style.transition = 'none'; };
     const move = e => { if (y0 == null) return; dy = Math.max(0, e.touches[0].clientY - y0); s.style.transform = `translateY(${dy}px)`; m.style.setProperty('--fade', 1 - Math.min(1, dy / s.offsetHeight)); };

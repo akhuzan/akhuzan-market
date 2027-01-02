@@ -29,6 +29,8 @@
     seller: [['seller', 'want', 'wants'], ['seller-agent', 'link', 'agents'], ['seller-messages', 'chat', 'messages'], ['seller-orders', 'orders', 'orders'], ['seller-shop', 'me', 'me']],
     promote: [['promote', 'link', 'promote'], ['me', 'me', 'me']],
   };
+  /* 少变的页：没有新内容就一直用着。别的每次点进去都当场读 */
+  const STILL = /^(agents|agent|seller-agent|promote|me|seller-shop|help|about|legal|fees|rulings|data|start|seller-start|connect-ai)$/;
   const ROLES = Object.keys(SIDES), EASE = 'cubic-bezier(.22,.9,.24,1)', $ = q => document.querySelector(q), ph = $('.ph'), base = $('.base'), tabs = $('.tabs'), nav = $('nav');
   const frames = new Map(), at = { buyer: 0, seller: 0, promote: 0 }, stack = [], sleep = ms => new Promise(r => setTimeout(r, ms));
   /* shown 是该露面的一屏，seen 是此刻真露着的一屏：连着点几下时，两者会差一会儿 */
@@ -126,10 +128,12 @@
   const side = r => { role = r; box.set('side', r); };
   /* 底下那一边悄悄换好，上面还盖着一屏，看不见 */
   function quiet(r, i) { side(r); at[r] = i; shown = seen = tab(r, i); paintNav(); for (const f of frames.values()) f.classList.toggle('on', f === shown); look(); }
+  /* 点到的页签不是少变的那种：旧的收掉，当场读。从点进去的一屏退回来不算，列表停在原处 */
+  function again_(r, i) { const k = r + i, f = frames.get(k); if (!f || f === seen || f.keeps || STILL.test(f.page)) return; if (f.half) f.half.remove(); if (f.ghost) f.ghost.remove(); f.remove(); frames.delete(k); }
   /* 换页签：新的一屏顺着方向轻轻推上来。换一边看是怎么换的：way 0 是用小键换身份，原地淡入；1 是点链接过去，-1 是从那里返回，两屏并排整页滑。没读好就先留在原处，底栏当场换 */
   async function go(r, i, way = 0) {
     if (busy) busy.forEach(a => a.finish());
-    const turned = r !== role, turn = lang === 'ar/' ? -1 : 1, slide = turned && way, to = (turned ? way : Math.sign(i - at[role])) * turn; tab(r, i);
+    if (way !== -1) again_(r, i); const turned = r !== role, turn = lang === 'ar/' ? -1 : 1, slide = turned && way, to = (turned ? way : Math.sign(i - at[role])) * turn; tab(r, i);
     side(r); at[r] = i; shown = tab(r, i); paintNav(turned ? to : null); rest();
     if (!seen) { await until(shown, 2500); late(shown); seen = shown; shown.classList.add('on'); return look(); }
     if (seen === shown) return look();
@@ -143,13 +147,14 @@
     look(); await Promise.all(busy.map(a => a.finished)).catch(() => { }); busy = null; if (seen !== old) old.classList.remove('on');
   }
   /* 这一种身份的别的几格，等眼前这一屏画好了再一格一格备着 */
-  let resting = 0; async function rest() { const n = ++resting, r = role; await sleep(700); for (let i = 0; i < SIDES[r].length; i++) { if (n !== resting || r !== role) return; if (frames.has(r + i)) continue; if (document.hidden || performance.now() - (nav.took || 0) < 900) { i--; await sleep(300); continue; } await until(tab(r, i), 1500); await sleep(160); } warm(); }
+  let resting = 0; async function rest() { const n = ++resting, r = role; await sleep(700); for (let i = 0; i < SIDES[r].length; i++) { if (n !== resting || r !== role) return; if (frames.has(r + i) || !STILL.test(SIDES[r][i][0])) continue; if (document.hidden || performance.now() - (nav.took || 0) < 900) { i--; await sleep(300); continue; } await until(tab(r, i), 1500); await sleep(160); } warm(); }
 
-  /* ---------- 刚退出的几屏留着：再点进同一页，直接就是它，不重新画；有没有新内容，露面之后照问。
+  /* ---------- 「我的」与里面那些少变的页，刚退出的留着：再点进同一页，直接就是它，不重新画；有没有新内容，露面之后照问。
+     商品、消息、订单这些每次点进去都当场读，不留。
      正填着的、走完就不回去的那几页不留；做了改动、换了语言，全部收掉 ---------- */
   const spare = [], ONCE = /^(request|want-new|sell|signin|proven|paid|hello|join|desk|judge)$/;
   function shelve(f) {
-    f.classList.remove('on'); const s = split(f.url || f.src); if (!ready(f) || f.keeps || f.holds || f.coming || ONCE.test(s.page) || s.x.searchParams.has('find') || split(urlOf(f)).page !== s.page) return f.remove();
+    f.classList.remove('on'); const s = split(f.url || f.src); if (!STILL.test(s.page) || !ready(f) || f.keeps || f.holds || f.coming || ONCE.test(s.page) || s.x.searchParams.has('find') || split(urlOf(f)).page !== s.page) return f.remove();
     if (f.half) { f.half.remove(); f.half = null; } try { f.contentWindow.scrollTo(0, 0); } catch (e) { } f.off = Date.now(); spare.push(f); while (spare.length > 5) spare.shift().remove();
   }
   const clear = () => spare.splice(0).forEach(f => f.remove());
@@ -177,7 +182,7 @@
   }
   async function pop(quick) { const f = stack[stack.length - 1]; if (!f) return; const below = under(); stack.pop(); rested(f); look(); await away(f, below, quick); }
   /* 从点进去的一屏回到某个页签：底下先换好，再把上面这一屏滑开 */
-  async function land(r, i) { const f = stack[stack.length - 1]; if (r !== role) came = role; await until(tab(r, i), 900); if (stack[stack.length - 1] !== f) return; stack.splice(0).forEach(x => x === f || x.remove()); rested(f); quiet(r, i); await drawn(); await away(f, base); rest(); }
+  async function land(r, i) { const f = stack[stack.length - 1]; if (r !== role) came = role; again_(r, i); await until(tab(r, i), 900); if (stack[stack.length - 1] !== f) return; stack.splice(0).forEach(x => x === f || x.remove()); rested(f); quiet(r, i); await drawn(); await away(f, base); rest(); }
   /* 换语言、欢迎页选完：各屏重开，眼前这一屏连同底栏先盖着，新的在底下画好，它再原地淡开。y 是页签停在的高处，top 是要直接叠在上面的一页 */
   async function anew(r, i, l, y, top) {
     const f = stack.at(-1) || seen, olds = [...every()], cover = [f]; if (f && !stack.length) { const n = nav.cloneNode(true); n.style.zIndex = 9; nav.after(n); cover.push(n); }
@@ -242,7 +247,7 @@
       hold: (f, on) => { f.holds = on; look(); }, menu: (f, on) => { f.menus = on; look(); }, keep: (f, on) => { f.keeps = on; },
       /* 一屏改了东西：看得见的别的几屏在背后重读；另外两种身份的先收掉，点过去时再读 */
       changed: f => { stale(); clear(); clearTimeout(spread); spread = setTimeout(async () => {
-        for (const [k, x] of [...frames]) if (x !== f && x !== seen && x !== shown && !k.startsWith(role) && !x.keeps) { if (x.half) x.half.remove(); x.remove(); frames.delete(k); }
+        for (const [k, x] of [...frames]) if (x !== f && x !== seen && x !== shown && (!k.startsWith(role) || !STILL.test(x.page)) && !x.keeps) { if (x.half) x.half.remove(); x.remove(); frames.delete(k); }
         for (const x of [...stack].reverse().concat([...frames.values()])) if (x !== f && x.isConnected && !x.keeps) { if (x.half) { x.half.remove(); x.half = null; } await renew(x, urlOf(x), yOf(x)); }
       }, 300); },
     },

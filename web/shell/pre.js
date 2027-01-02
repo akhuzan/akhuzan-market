@@ -35,7 +35,7 @@
   async function steady(a, u) {
     const auth = String((a[1] && a[1].headers && a[1].headers.Authorization) || '').slice(-16), k = new URL(u, location.href).pathname + ' ' + auth, had = kept()[k];
     if (once.has(k)) return null; once.add(k);
-    const ask = raw.apply(window, a).then(async r => { if (!r.ok) { const o = kept(); delete o[k]; keep(o); return r; } const t = await r.clone().text(), o = kept(), was = o[k] && o[k].t; for (const x of Object.keys(o)) if (Date.now() - o[x].at > 864e5) delete o[x]; o[k] = { at: Date.now(), t }; keep(o); if (had && was !== undefined && t !== had.t) { const last = +localStorage.getItem('am.again') || 0; if (Date.now() - last > 15000 && idle()) { localStorage.setItem('am.again', String(Date.now())); window.AMN.again(Math.round(scrollY)); } } return r; });
+    const ask = raw.apply(window, a).then(async r => { if (!r.ok) { const o = kept(); delete o[k]; keep(o); return r; } const t = await r.clone().text(), o = kept(), was = o[k] && o[k].t; for (const x of Object.keys(o)) if (Date.now() - o[x].at > 864e5) delete o[x]; o[k] = { at: Date.now(), t }; keep(o); if (had && was !== undefined && t !== had.t) { const last = +localStorage.getItem('am.again') || 0; if (Date.now() - last > 15000 && idle()) { localStorage.setItem('am.again', String(Date.now())); N.fresh(); } } return r; });
     if (!had || Date.now() - had.at > 6 * 36e5) return ask; ask.catch(() => { }); return new Response(had.t, { status: 200, headers: { 'Content-Type': 'application/json' } });
   }
   /* 点开一段会话：网站先读列表再读这一段，一前一后；这里一开头就把两样一起读上，轮到时直接交过去 */
@@ -57,7 +57,10 @@
     try { const l = await Promise.all([...had].map(x => one(x).catch(() => false)).concat(page().catch(() => false))); if (l.some(Boolean)) { keep({}); N.fresh(); } } finally { asking = false; }
   }
   window.fetch = async function (...a) { const m = ((a[1] && a[1].method) || 'GET').toUpperCase(), u = String((a[0] && a[0].url) || a[0]), w = waits(m, u); if (w) load.n++; try { const r = await inner.apply(this, a); note(m, u, a, r); return r; } finally { if (w) { load.n--; load.at = performance.now(); } } };
+  /* 商品、消息、订单这些页上的公开数据当场问服务器，不用手头留着的（sw.js 认 X-Fresh）；没有网络时才用 */
+  const STILL = /^(agents|agent|seller-agent|promote|me|seller-shop|help|about|legal|fees|rulings|data|start|seller-start|connect-ai)$/.test((/([a-z0-9-]+)\.html$/.exec(location.pathname) || [])[1]);
   const inner = async function (...a) {
+    if (!STILL && /^(?:\.\.\/)?data\/[a-z0-9-]+\.json$/.test(String(a[0]))) a = [a[0], Object.assign({}, a[1], { headers: Object.assign({ 'X-Fresh': '1' }, a[1] && a[1].headers) })];
     const m = ((a[1] && a[1].method) || 'GET').toUpperCase(), u = String((a[0] && a[0].url) || a[0]);
     if (m === 'GET' && early.size) { const x = new URL(u, location.href), k = x.pathname + x.search, p = early.get(k); if (p && load.open) { early.delete(k); const r = await p.catch(() => null); if (r) return r; } }
     if (m === 'GET' && fresh && load.open && STEADY.test(u.split('?')[0]) && !u.includes('?')) { const r = await steady(a, u).catch(() => null); if (r) return r; }

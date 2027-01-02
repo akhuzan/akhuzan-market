@@ -13,12 +13,12 @@ async function page(e, path) {
   const had = await (await caches.open(PAGES)).match(HERE + path, { ignoreVary: true }), ask = screen(path).catch(() => null); e.waitUntil(ask);
   if (had && age(had) < 6e5) return had; return await (had ? soon(ask, 700) : ask) || had || Response.error();
 }
-/* 公开数据：45 秒内用留着的 */
+/* 公开数据：少变的几页 45 秒内用留着的；商品、消息、订单这些页带着 X-Fresh 来，当场读 */
 const open45 = (path, req) => keep(DATA, HERE + path, () => fetch(req || HERE + path, { cache: 'no-cache' }));
 async function data(e, path) {
   const c = e.clientId && await self.clients.get(e.clientId); if (!c || c.frameType !== 'nested') return fetch(e.request);
-  if (e.request.headers.has('x-fresh')) return open45(path);
-  const had = await (await caches.open(DATA)).match(HERE + path, { ignoreVary: true }), ask = open45(path).catch(() => null); e.waitUntil(ask);
+  const had = await (await caches.open(DATA)).match(HERE + path, { ignoreVary: true }); if (e.request.headers.has('x-fresh')) return open45(path).catch(() => had || Response.error());
+  const ask = open45(path).catch(() => null); e.waitUntil(ask);
   return had && age(had) < 45e3 ? had : await ask || had || Response.error();
 }
 self.addEventListener('fetch', e => {
