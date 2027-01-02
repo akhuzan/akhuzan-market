@@ -1,6 +1,6 @@
 /* 从手机桌面打开时的外壳。颜色与网站同一套 */
-:root{--bg:#fff;--line:#ebeeed;--ink:#24282b;--ink3:#8f969a;--on:#2c6a53;--red:#c8485c;--wait:#f5f7f6;--bar:56px;--sab:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root{--bg:#141615;--line:#262a28;--ink:#e9ece9;--ink3:#7b827e;--on:#a5d3bf;--red:#d5606f;--wait:#1b1e1d}}
+:root{--bg:#fff;--line:#ebeeed;--ink:#24282b;--ink3:#8f969a;--on:#2c6a53;--red:#c8485c;--wait:#f5f7f6;--soft:#eef7f2;--bar:56px;--sab:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root{--bg:#141615;--line:#262a28;--ink:#e9ece9;--ink3:#7b827e;--on:#a5d3bf;--red:#d5606f;--wait:#1b1e1d;--soft:#182420}}
 html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);overscroll-behavior:none}
 body{font:14px/1.5 -apple-system,"PingFang SC",system-ui,sans-serif;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
 .ph{position:fixed;inset:0;overflow:hidden;background:var(--bg)}
@@ -34,5 +34,13 @@ nav i[hidden]{display:none}
 .pic img{max-width:100%;max-height:100%;object-fit:contain}
 .pic button{position:absolute;top:calc(env(safe-area-inset-top,0px) + 8px);inset-inline-end:10px;width:44px;height:44px;border:0;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;padding:10px}
 .pic svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+/* 开场：图形先出来，几段圆弧各自转到位，山脊落下。只动位移与透明度，底下在加载时也不顿 */
+.splash{position:absolute;inset:0;z-index:99;display:grid;place-items:center;background:var(--bg)}
+.seal{position:relative;width:84px;height:84px;border-radius:26px;background:var(--soft);color:var(--on)}
+.seal svg{position:absolute;inset:18px;width:48px;height:48px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;animation:turn .62s cubic-bezier(.2,.8,.25,1) both;will-change:transform,opacity}
+.seal svg:nth-child(2){animation-delay:.05s}.seal svg:nth-child(3){animation-delay:.1s}.seal svg:nth-child(4){animation-delay:.15s}
+.seal svg:nth-child(5){animation:peak .5s cubic-bezier(.2,.8,.25,1) .26s both}
+@keyframes turn{from{transform:rotate(-70deg) scale(1.16);opacity:0}}
+@keyframes peak{from{transform:translateY(9px);opacity:0}}
 .probe{position:fixed;visibility:hidden;width:0;height:0;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
-@media (prefers-reduced-motion:reduce){nav svg{transition:none}}
+@media (prefers-reduced-motion:reduce){nav svg{transition:none}.seal svg{animation:none!important}}

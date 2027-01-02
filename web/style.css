@@ -435,6 +435,7 @@ button.ag:hover,a.ag:hover{box-shadow:var(--shadow);transform:translateY(-2px);b
 .pagehead .lede{margin:-8px 0 18px;max-width:46em;color:var(--ink2);font-size:14.5px}
 .pagehead.flat{display:flex;align-items:center;justify-content:space-between;gap:14px}
 .guide.side{margin:6px 0 0}
+.hsic{display:inline-grid;vertical-align:-5px;margin-inline-start:7px;color:var(--accent-ink)}.hsic svg{width:21px;height:21px}
 .form.inline .netcks{margin-bottom:6px}
 @media (max-width:1100px){.agpage{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:760px){.dg{margin-top:14px}.dgmain{padding:22px 18px 20px;border-radius:20px}.dg h2{font-size:20px}.how3{grid-template-columns:minmax(0,1fr)}.dg .paste .pin input,.dg .paste .btn{height:46px}.dg .paste .btn{padding:0 18px}.ags{grid-template-columns:minmax(0,1fr)}}

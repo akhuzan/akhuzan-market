@@ -77,6 +77,23 @@ pub fn face(html: &str, rel: &str) -> Option<String> {
     Some(s)
 }
 
+/// The outer page with the scripts its first screen will ask for named at its head, so that they
+/// come down while it opens. `index` is the site's own first page, which lists them.
+pub fn hurry(shell: &str, index: &str) -> String {
+    let mut links = String::new();
+    for part in index.split("<script src=\"").skip(1) {
+        let Some(f) = part.split('"').next() else { continue };
+        if f == "shell/enter.js" {
+            continue;
+        }
+        links.push_str(&format!("<link rel=\"preload\" as=\"script\" href=\"{f}\">"));
+    }
+    for f in BEFORE.1.iter().chain(&MIDDLE.1).chain(&AFTER.1) {
+        links.push_str(&format!("<link rel=\"preload\" as=\"script\" href=\"shell/{f}\">"));
+    }
+    shell.replacen("</head>", &format!("{links}</head>"), 1)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -130,6 +147,12 @@ mod tests {
                 n += 1;
             }
         }
+        let [shell, index] = ["shell.html", "index.html"].map(|f| std::fs::read_to_string(web.join(f)).unwrap());
+        let s = hurry(&shell, &index);
+        for f in ["\"base.js\"", "\"shell/pre.js\"", "\"shell/screens.js\""] {
+            assert!(s.contains(&format!("as=\"script\" href={f}")), "{f}");
+        }
+        assert!(!s.contains("preload\" as=\"script\" href=\"shell/enter.js"));
         assert!(n > 200, "{n}");
         assert!(face("<html><body></body></html>", "x.html").is_none());
         assert_eq!(built_on("ar/goods.html").as_deref(), Some("ar/index.html"));

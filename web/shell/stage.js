@@ -140,7 +140,7 @@
     look(); await Promise.all(busy.map(a => a.finished)).catch(() => { }); busy = null; if (seen !== old) old.classList.remove('on');
   }
   /* 这一种身份的别的几格，等眼前这一屏画好了再一格一格备着 */
-  let resting = 0; async function rest() { const n = ++resting, r = role; await sleep(700); for (let i = 0; i < SIDES[r].length; i++) { if (n !== resting || r !== role) return; if (frames.has(r + i)) continue; if (document.hidden) { i--; await sleep(1000); continue; } await until(tab(r, i), 1500); } warm(); }
+  let resting = 0; async function rest() { const n = ++resting, r = role; await sleep(700); for (let i = 0; i < SIDES[r].length; i++) { if (n !== resting || r !== role) return; if (frames.has(r + i)) continue; if (document.hidden || performance.now() - (nav.took || 0) < 900) { i--; await sleep(300); continue; } await until(tab(r, i), 1500); await sleep(160); } warm(); }
 
   /* ---------- 刚退出的几屏留着：再点进同一页，直接就是它，不重新画。放久了的先露面，背后再读一份新的换上。
      正填着的、走完就不回去的那几页不留；做了改动、换了语言，全部收掉 ---------- */
@@ -247,9 +247,10 @@
   /* ---------- 手头备一份（sw.js）：常点的几种页面，与隔一会儿更新一次的公开数据 ---------- */
   const say = m => { try { const w = navigator.serviceWorker && navigator.serviceWorker.controller; if (w) w.postMessage(m); } catch (e) { } };
   const stale = () => say({ stale: 1 }), DATA = ['catalog', 'profiles', 'state', 'stock', 'agents'].map(n => `/data/${n}.json`);
-  function warm() { const own = { buyer: ['item', 'shop', 'agent', 'list', 'category', 'my-wants', 'request', 'parcels'], seller: ['want', 'sell', 'seller-items', 'seller-parcels', 'my-wants'], promote: [] }[role]; say({ warm: [...own, 'help', 'about'].map(tabUrl).concat(DATA) }); }
+  function warm() { const own = { buyer: ['agents', 'goods', 'messages', 'orders', 'me', 'item', 'shop', 'agent', 'list', 'category', 'my-wants', 'request', 'parcels'], seller: ['want', 'sell', 'seller-items', 'seller-parcels', 'my-wants'], promote: [] }[role]; say({ warm: [...own, 'help', 'about'].map(tabUrl).concat(DATA) }); }
   setInterval(() => { if (!document.hidden) say({ warm: DATA }); }, 3e4); document.addEventListener('visibilitychange', () => { if (!document.hidden) say({ warm: DATA }); });
-  if (navigator.serviceWorker) navigator.serviceWorker.register('/sw.js').catch(() => { });
+  /* 开场过后才装：装的时候不与眼前这一屏抢 */
+  function aid() { if (navigator.serviceWorker) navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready).then(() => setTimeout(warm, 800)).catch(() => { }); }
   /* 点了通知：不另开窗口，就在这里开那一页（sw.js） */
   if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', e => { const u = e.data && e.data.open; if (typeof u === 'string' && u.startsWith('/') && !u.startsWith('//')) { lastUrl = ''; open(u); } });
 
@@ -257,7 +258,17 @@
     history.replaceState(null, '', location.pathname + location.search); const to = hash && mapped(hash), s = to && split(to), met = box.get('met', 0);
     if (s && /^\/((en|es|ar|fr|id)\/)?[a-z0-9-]+\.html$/.test(s.x.pathname)) lang = s.lang;
     const r = s && s.bare && sideOf(s.page), i = r ? SIDES[r].findIndex(t => t[0] === s.page) : 0; if (r) role = r;
-    const over = async u => { const f = make(ph, u, { role }); f.url = u; f.className = 'sub'; f.style.zIndex = level(stack.length); stack.push(f); await until(f, 2500); late(f); f.classList.add('on'); look(); await drawn(); tell(f, 'seen'); };
-    if (!met) await over(`/${lang}hello.html`); if (to && !r) await over(to); await go(role, i); look();
+    const over = async u => { const f = make(ph, u, { role }); f.url = u; f.className = 'sub'; f.style.zIndex = level(stack.length); stack.push(f); await until(f, 8000); late(f); f.classList.add('on'); look(); await drawn(); return f; };
+    /* 第一次打开：只读欢迎页这一屏。图形转好，滑到它在欢迎页上的位置，下面的内容随即铺开；页签等人选了身份再读 */
+    if (!met) { const t0 = performance.now(), f = await over(`/${lang}hello.html`); await sleep(Math.max(0, 760 - performance.now() + t0)); await settle(f); const g = to && !r && await over(to); if (g) tell(g, 'seen'); return setTimeout(aid, 3200); }
+    if (to && !r) { await over(to); raise(); } await go(role, i); raise(); look(); setTimeout(aid, 1200);
   })();
+  /* 开场收起来 */
+  function raise() { const s = $('.splash'); if (!s || s.gone) return; s.gone = true; s.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, fill: 'forwards' }).finished.catch(() => { }).then(() => s.remove()); }
+  async function settle(f) {
+    const s = $('.splash'), a = s && s.querySelector('.seal'), e = doc(f) && doc(f).querySelector('.helloseal'); if (!a || !e) { raise(); return tell(f, 'seen'); }
+    const x = a.getBoundingClientRect(), y = e.getBoundingClientRect(), still = matchMedia('(prefers-reduced-motion:reduce)').matches; s.gone = true; tell(f, 'seen');
+    s.style.background = 'none'; s.style.pointerEvents = 'none'; await a.animate([{ transform: 'none' }, { transform: `translate(${y.left - x.left}px,${y.top - x.top}px)` }], { duration: still ? 1 : 420, easing: EASE, fill: 'forwards' }).finished.catch(() => { });
+    await sleep(still ? 0 : 900); await s.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'forwards' }).finished.catch(() => { }); s.remove();
+  }
 })();

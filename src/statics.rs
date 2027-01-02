@@ -87,6 +87,12 @@ pub async fn serve(State(app): State<Arc<App>>, req: Request) -> Response {
         if let Some(s) = face {
             bytes = version_assets(&s, &app.cfg.web_dir, &rel).into_bytes();
         }
+    } else if page && rel == "shell.html" {
+        let index = tokio::fs::read_to_string(app.cfg.web_dir.join("index.html")).await.unwrap_or_default();
+        if let Ok(html) = std::str::from_utf8(&bytes) {
+            let html = crate::shell::hurry(html, &index);
+            bytes = version_assets(&html, &app.cfg.web_dir, &rel).into_bytes();
+        }
     } else if page {
         if let Ok(html) = std::str::from_utf8(&bytes) {
             let query = req.uri().query().unwrap_or("");
