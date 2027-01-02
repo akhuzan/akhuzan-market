@@ -1679,6 +1679,43 @@ async fn series_and_orders() {
         })
         .await;
     }
+
+    // An address proven to be the account's is told of by itself, until it is switched off: then it
+    // stays off, whatever happens to its orders, and nothing queued goes out.
+    let told_by = |acct: String| {
+        let c = rusqlite::Connection::open(srv.data().join("akhuzan-market.db")).unwrap();
+        c.busy_timeout(Duration::from_secs(10)).unwrap();
+        let n: i64 = c
+            .query_row(
+                "SELECT COUNT(*) FROM notes WHERE account = ? AND key LIKE ?",
+                [&acct, &format!("b:%{opened}:delivered:%")],
+                |r| r.get(0),
+            )
+            .unwrap();
+        n
+    };
+    {
+        let c = rusqlite::Connection::open(srv.data().join("akhuzan-market.db")).unwrap();
+        c.busy_timeout(Duration::from_secs(10)).unwrap();
+        c.execute("INSERT INTO proven_addresses (address, account, at) VALUES (?, ?, 1)", [BUYER, &late_acct])
+            .unwrap();
+    }
+    let (st, me) = put_buyer(late_token.clone(), reqwest::Method::DELETE, BUYER.to_string()).await;
+    assert_eq!((st, &me["muted"], &me["proven"]), (200, &json!([BUYER]), &json!([BUYER])), "{me}");
+    event(&a, &opened, "DeliveryClaimed(bytes32)", &[5], late + 12);
+    set_latest(&a, late + 20);
+    srv.indexed(late + 20, 100).await;
+    poll("the account that added the address", || async {
+        (told_by(buyer_acct.clone()) == 1).then_some(())
+    })
+    .await;
+    assert_eq!(told_by(late_acct.clone()), 0, "switched off");
+    let (st, me) = put_buyer(late_token.clone(), reqwest::Method::PUT, BUYER.to_string()).await;
+    assert_eq!(
+        (st, &me["muted"], &me["buyers"]),
+        (200, &json!([]), &json!([])),
+        "on again, and not added twice: {me}"
+    );
 }
 
 /// `cancel(OrderTerms,bytes)`, or `init`'s same first argument, as an ABI encoder writes it, for the

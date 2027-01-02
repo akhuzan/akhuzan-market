@@ -103,7 +103,7 @@
       /* 订单 */
       ordersT: '我的订单', buyerAddr: '买家地址', addAddr: '查看订单', addrPh: 'Eravon 买家地址 0x…', buyerWhy: 'Eravon 买家身份的地址，用于下单。添加后，其链上订单同步到本站。用外部钱包或本站账号登录的，登录地址仅作站内账号，不用于交易。', removeAddr: '移除',
       bw: { on: '已开启', off: '开启通知', turnOn: '为该地址开启订单通知', turnOff: '关闭该地址的订单通知', k: '订单通知的买家地址', none: '未开启',
-        hint: '开启后，服务器会记下该地址属于你的账号；关闭即删除。',
+        hint: '另外添加的地址，开启后服务器会记下它属于你的账号，关闭即删除。登录用的与验证过的地址默认开启，关闭或移除后不再通知。',
         login: '登录后可开启订单通知', noChannel: '已开启 · 请在「我的 › 通知」中开启一种通知方式', full: '订单通知已达 20 个地址。请先关闭不再使用的地址。' },
       noOrders: '暂无订单', ordAll: '进行中的订单', noLive: '没有进行中的订单', st: { pending: '待开案', opened: '待交付', delivered: '待确认', disputed: '争议中', closed: '已结案' },
       outShort: { refunded: '已结案 · 退款', released: '已结案 · 已付给卖家', settled: '已结案 · 和解', ruled: '已结案 · 裁决', resigned: '已结案 · 退款', lapsed: '已结案 · 判官未裁决' },
@@ -370,7 +370,7 @@
       report: 'Report', reportT: 'Report', rp_prohibited: 'Item that cannot be sold here', rp_mismatch: 'Not as pictured or described', rp_scam: 'Scam or asking to deal off-site', rp_other: 'Other', reportNote: 'Details (optional)', reported: 'Report submitted',
       ordersT: 'My orders', buyerAddr: 'Buyer address', addAddr: 'View orders', addrPh: 'Eravon buyer address 0x…', buyerWhy: 'The address of your Eravon buyer identity, which places your orders. Once added, its on-chain orders sync here. The wallet or recovery words you sign in with are only your account on this site and are not used for trading.', removeAddr: 'Remove',
       bw: { on: 'On', off: 'Turn on notifications', turnOn: 'Turn on order notifications for this address', turnOff: 'Turn off order notifications for this address', k: 'Buyer addresses with order notifications', none: 'Off',
-        hint: 'Once on, the server records that this address is yours; turning it off deletes the record.',
+        hint: 'For an address you add, the server records that it is yours once this is on, and deletes the record when it is off. Addresses you sign in with or have proven are on from the start; turn one off or remove it and no more is sent.',
         login: 'Sign in to turn on order notifications', noChannel: 'On · please choose how to be notified under “Me › Notifications”', full: 'Order notifications are on for 20 addresses. Please turn off one you no longer use.' },
       noOrders: 'No orders', ordAll: 'Orders in progress', noLive: 'No orders in progress', st: { pending: 'To open', opened: 'To deliver', delivered: 'To confirm', disputed: 'Disputed', closed: 'Closed' },
       outShort: { refunded: 'Closed · refunded', released: 'Closed · paid to the seller', settled: 'Closed · settled', ruled: 'Closed · ruled', resigned: 'Closed · refunded', lapsed: 'Closed · no ruling' },
@@ -1857,6 +1857,8 @@
   const codeText = c => /^R\d+$/.test(c) ? S.rcR(c, S.rcN[c.slice(1) - 1] || '') : S.rc[c] || c;
   /* 归本账号的地址：登录用的钱包或 Eravon 身份，加上绑定过的。本站页面造的钥（用户名账号）不算 */
   const ownAddrs = a => a ? (a.made ? [] : [a.address]).concat(a.proven || []) : [];
+  /* 有订单动静就通知这个账号的地址：自己的(关掉的除外)，与另外添加的 */
+  const toldAddrs = a => a ? ownAddrs(a).filter(x => !(a.muted || []).includes(x)).concat((a.buyers || []).filter(x => !ownAddrs(a).includes(x))) : [];
   /* 绑定一个地址：在 Eravon 里选一个身份，或用浏览器钱包签名。then(地址) */
   /* any：选到本来就绑着的地址也行（登记推广收款地址用）；别处要的是新添一个，选到旧的就写明并让他重选 */
   async function openBind(then, any) {
@@ -2320,7 +2322,7 @@
     loadCatalog, get CAT() { return CAT; }, get PROF() { return PROF; }, get STATE() { return STATE; }, get CONF() { return CONF; }, get PHOTOS() { return PHOTOS; },
     locked, previewUrl: () => CONF.previewUrl || '', transcriptSigner: () => CONF.transcriptSigner || '', L, itemOf, sellerOf, shopOf, catOf, catName, subOf, subName, chainOf, netName, netShort, prefChain, scan, netSeg, img, imgSha, staged, fundAvail, depositNeed, depositOk, depositAny, BRAND,
     evAsk, GET, platOf, platName, platformOfUrl, findLink, hostOf, asrBadge, loadAgents, rankedAgents, ccName, countries, placeName, places, shipText, scopeOf, capText, needsAddr, avatarRow, avatarBlob, chainCards, liveSub, liveOf, feeText, scopeTag, agentCard, agentSaved, toggleAgent, agentHref, agentName, agentProfile, agentRecord, pasteBox, pastedReq, get AGENTS() { return AGENTS; },
-    ZONE, session, api, watch, ApiError, say, me, myProfile, shopProfile, buyerProfile, openLogin, openPassword, openBind, ownAddrs, needLogin, logout, eravonFinish, vaultKey, vaultSave, wordsView, register, backupWords, openSteps, openCard, userOk, loginErr, openReport, toAI, sendAI, savePacks, aiKey, paintAccount, paintUnread,
+    ZONE, session, api, watch, ApiError, say, me, myProfile, shopProfile, buyerProfile, openLogin, openPassword, openBind, ownAddrs, toldAddrs, needLogin, logout, eravonFinish, vaultKey, vaultSave, wordsView, register, backupWords, openSteps, openCard, userOk, loginErr, openReport, toAI, sendAI, savePacks, aiKey, paintAccount, paintUnread,
     logEvent, ranked, order, similarTo, sandboxReady, runCustom, card, toggleFav, toggleFollow, syncRecords, dropRecords, rankLocal, setRankLocal, clearHistory, setTz, setRegion, setPrivate, get REC() { return REC; },
     waitFor, handTo, closeTab, depositFor, litigationFee, freshState, leftOfSet, durUp, priceSpan, tiny, rehearse, draft, kept, RULES_FORMAT, ASSURANCES, cleanRules, rulesOf, rulesOn, rulesPaused, setRules, screen, sellerShort, agentShort, rulesNote, verdictTag, toggleBlock, rulesToLink, rulesFromLink, rulesSummary, itemHidden, feedInto, skeleton, payHref, payToken, appKey, stockLeft, optionLeft, soldOut, get STOCK() { return STOCK; }, set STOCK(v) { STOCK = v; } };
   chrome(); searchBox();

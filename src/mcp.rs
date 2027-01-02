@@ -1326,6 +1326,7 @@ async fn notices(site: &Site) -> Result<Value, Fault> {
     if me["made"] != true {
         own.insert(0, me["address"].clone());
     }
+    own.retain(|a| !me["muted"].as_array().is_some_and(|l| l.contains(a)));
     // Only the channels this site has: an AI offers what it reads here.
     let mut channels = json!({"browser": n["push"]["devices"], "app": n["app"]["devices"]});
     let mut can = Vec::new();
@@ -2077,8 +2078,15 @@ async fn call_tool(site: &Site, name: &str, args: &Map<String, Value>) -> Result
                     .filter(taken)
                     .filter_map(|o| Some(o["buyer"].as_str()?.to_string()))
                     .collect();
+                // One the person switched off stays off.
+                let me = site.act(reqwest::Method::GET, "/api/me", None).await.unwrap_or_default();
+                let muted = |b: &str| me["muted"].as_array().is_some_and(|l| l.iter().any(|x| x == b));
                 let mut on = !buyers.is_empty();
                 for b in &buyers {
+                    if muted(b) {
+                        on = false;
+                        continue;
+                    }
                     on &= site.act(reqwest::Method::PUT, &format!("/api/me/buyers/{b}"), None).await.is_ok();
                 }
                 v["reminders"] = json!(on);

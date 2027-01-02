@@ -61,9 +61,33 @@ fn switch_of(kind: &str) -> Option<&'static str> {
 
 /// The kinds an account switched off.
 pub fn off(c: &Connection, account: &str) -> rusqlite::Result<Vec<String>> {
-    c.prepare("SELECT kind FROM notes_off WHERE account = ? ORDER BY kind")?
+    c.prepare("SELECT kind FROM notes_off WHERE account = ? AND kind NOT LIKE '0x%' ORDER BY kind")?
         .query_map([account], |r| r.get(0))?
         .collect()
+}
+
+/// The account's own addresses (the one it signs in with, those proven) whose orders it wants no
+/// word of. They are told of by themselves, so their being switched off has to be kept.
+pub fn muted(c: &Connection, account: &str) -> rusqlite::Result<Vec<String>> {
+    c.prepare("SELECT kind FROM notes_off WHERE account = ? AND kind LIKE '0x%' ORDER BY kind")?
+        .query_map([account], |r| r.get(0))?
+        .collect()
+}
+
+pub fn mute(c: &Connection, account: &str, address: &str, off: bool) -> rusqlite::Result<()> {
+    match off {
+        true => c.execute("INSERT OR IGNORE INTO notes_off (account, kind) VALUES (?,?)", [account, address])?,
+        false => c.execute("DELETE FROM notes_off WHERE account = ? AND kind = ?", [account, address])?,
+    };
+    Ok(())
+}
+
+/// Drop what waits to be sent to the account about one order it bought.
+pub fn unsay(c: &Connection, account: &str, chain: u64, order: &str) -> rusqlite::Result<usize> {
+    c.execute(
+        "DELETE FROM notes WHERE sent_at IS NULL AND account = ?1 AND (key LIKE ?2 OR key LIKE ?3)",
+        params![account, format!("b:{chain}:{order}:%"), format!("s:{chain}:{order}:%")],
+    )
 }
 
 pub fn switch(c: &Connection, account: &str, kind: &str, on: bool) -> rusqlite::Result<()> {
@@ -673,7 +697,7 @@ async fn choose(State(app): State<Arc<App>>, Actor(auth): Actor, JsonBody(req): 
     app.store
         .write(move |c| {
             let tx = c.transaction()?;
-            tx.execute("DELETE FROM notes_off WHERE account = ?", [&account])?;
+            tx.execute("DELETE FROM notes_off WHERE account = ? AND kind NOT LIKE '0x%'", [&account])?;
             for k in &req.off {
                 tx.execute("INSERT OR IGNORE INTO notes_off (account, kind) VALUES (?,?)", params![account, k])?;
             }
@@ -1040,6 +1064,34 @@ mod tests {
             .unwrap();
         assert!(rows.contains(&("message".into(), "messages.html#c=4".into())));
         assert!(rows.contains(&("message".into(), "seller-messages.html#c=3".into())));
+    }
+
+    #[test]
+    fn what_waits_about_an_order_can_be_taken_back() {
+        let c = db();
+        c.execute(
+            "INSERT INTO telegram_links (account, chat, lang, created_at) VALUES ('0xa', 7, 'zh', 1), ('0xb', 8, 'zh', 1)",
+            [],
+        )
+        .unwrap();
+        for (k, who) in [
+            ("b:1:0x1:opened:0xa", "0xa"),
+            ("s:1:0x1:sent:0xa", "0xa"),
+            ("b:1:0x2:opened:0xa", "0xa"),
+            ("b:1:0x1:opened:0xb", "0xb"),
+        ] {
+            queue(&c, k, who, "buy-opened", "orders.html", 10).unwrap();
+        }
+        assert_eq!(unsay(&c, "0xa", 1, "0x1").unwrap(), 2);
+        let left: i64 = c.query_row("SELECT COUNT(*) FROM notes", [], |r| r.get(0)).unwrap();
+        assert_eq!(left, 2, "another order, and another account");
+        // An address switched off is no kind of notice, and choosing kinds leaves it off.
+        mute(&c, "0xa", "0x9", true).unwrap();
+        switch(&c, "0xa", "trade", false).unwrap();
+        assert_eq!(
+            (off(&c, "0xa").unwrap(), muted(&c, "0xa").unwrap()),
+            (vec!["trade".to_string()], vec!["0x9".to_string()])
+        );
     }
 
     #[test]

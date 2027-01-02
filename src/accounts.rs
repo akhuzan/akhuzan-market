@@ -44,6 +44,8 @@ pub struct Account {
     pub sellers: Vec<String>,
     /// The buyer keys it named to be notified of their orders, sorted; private.
     pub buyers: Vec<String>,
+    /// Of its own addresses, those it wants no word of.
+    pub muted: Vec<String>,
     /// The Eravon addresses it proved its own, sorted; private.
     pub proven: Vec<String>,
     /// The name the account goes by as a buyer: shown to the shops it writes to, never public.
@@ -78,7 +80,7 @@ impl Account {
     pub fn private_json(&self) -> Value {
         json!({
             "address": self.address, "nickname": self.nickname, "bio": self.bio, "city": self.city,
-            "avatar": self.avatar_url(), "createdAt": iso(self.created_at), "sellers": self.sellers, "buyers": self.buyers, "proven": self.proven,
+            "avatar": self.avatar_url(), "createdAt": iso(self.created_at), "sellers": self.sellers, "buyers": self.buyers, "proven": self.proven, "muted": self.muted,
             "buyerNickname": self.buyer_nickname, "buyerAvatar": self.buyer_avatar.as_deref().map(App::img_url),
             "agent": self.agent, "username": self.username, "words": self.words, "made": self.made, "askPassword": self.ask_password, "terms": self.terms, "templates": self.templates,
             "opening": self.opening, "wordsKept": self.words_kept,
@@ -93,6 +95,7 @@ impl Account {
 pub fn load(c: &Connection, address: &str) -> rusqlite::Result<Option<Account>> {
     let sellers = sellers_of(c, address)?;
     let buyers = buyers_of(c, address)?;
+    let muted = crate::notify::muted(c, address)?;
     let proven = crate::proofs::proven_of(c, address)?;
     let agent = crate::agents::private_json(c, address)?;
     let terms = crate::shop::terms_json(c, address)?;
@@ -118,6 +121,7 @@ pub fn load(c: &Connection, address: &str) -> rusqlite::Result<Option<Account>> 
                 created_at: r.get(5)?,
                 sellers: sellers.clone(),
                 buyers: buyers.clone(),
+                muted: muted.clone(),
                 proven: proven.clone(),
                 buyer_nickname: r.get(6)?,
                 buyer_avatar: r.get(7)?,
@@ -150,7 +154,8 @@ pub fn told_of(c: &Connection, buyer: &str, now: i64) -> rusqlite::Result<Vec<(S
            SELECT account, created_at AS since FROM account_buyers WHERE buyer = ?1
            UNION ALL SELECT account, MAX(at, ?2) FROM proven_addresses WHERE address = ?1
            UNION ALL SELECT address, MAX(created_at, ?2) FROM accounts WHERE address = ?1 AND made = 0
-         ) GROUP BY account ORDER BY account",
+         ) t WHERE NOT EXISTS (SELECT 1 FROM notes_off n WHERE n.account = t.account AND n.kind = ?1)
+         GROUP BY account ORDER BY account",
     )?
     .query_map(params![buyer, now - 86_400], |r| Ok((r.get(0)?, r.get(1)?)))?
     .collect()
@@ -337,6 +342,11 @@ async fn add_buyer(State(app): State<Arc<App>>, Actor(auth): Actor, Path(key): P
     let address = auth.address.clone();
     app.store
         .write(move |c| {
+            crate::notify::mute(c, &address, &buyer, false)?;
+            // Its own is told of by itself.
+            if crate::proofs::holds(c, &address, &buyer)? {
+                return Ok(());
+            }
             let n: i64 = c.query_row("SELECT COUNT(*) FROM account_buyers WHERE account = ?", [&address], |r| r.get(0))?;
             let have = c
                 .query_row("SELECT 1 FROM account_buyers WHERE account = ? AND buyer = ?", [&address, &buyer], |_| Ok(()))
@@ -358,9 +368,28 @@ async fn add_buyer(State(app): State<Arc<App>>, Actor(auth): Actor, Path(key): P
 async fn remove_buyer(State(app): State<Arc<App>>, Actor(auth): Actor, Path(key): Path<String>) -> ApiResult<Json<Value>> {
     let buyer = eth::parse_address(&key).ok_or_else(|| ApiError::form("the buyer key must be 0x and 40 hexadecimal digits"))?;
     let address = auth.address.clone();
+    // What is under way: nothing about it goes out any more.
+    let (live, snap) = (app.market.live(), app.market.snapshot());
+    let theirs: Vec<(u64, String)> = live
+        .as_ref()
+        .map(|l| &l.snap)
+        .or(snap.as_deref())
+        .map(|s| {
+            let all = s.orders.iter().chain(s.unopened.iter().map(|(o, _)| o));
+            all.filter(|o| o.buyer == buyer).map(|o| (o.chain, o.instance.clone())).collect()
+        })
+        .unwrap_or_default();
     app.store
         .write(move |c| {
-            c.execute("DELETE FROM account_buyers WHERE account = ? AND buyer = ?", params![address, buyer])?;
+            let tx = c.transaction()?;
+            tx.execute("DELETE FROM account_buyers WHERE account = ? AND buyer = ?", params![address, buyer])?;
+            if crate::proofs::holds(&tx, &address, &buyer)? {
+                crate::notify::mute(&tx, &address, &buyer, true)?;
+            }
+            for (chain, order) in &theirs {
+                crate::notify::unsay(&tx, &address, *chain, order)?;
+            }
+            tx.commit()?;
             Ok::<_, ApiError>(())
         })
         .await?;

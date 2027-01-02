@@ -337,15 +337,15 @@
       const add = () => { const v = inp.value.trim(); if (!isAddr(v)) { err.classList.add('on'); return; } const a = store.get('buyers', []).filter(x => x.toLowerCase() !== v.toLowerCase()); a.push(v.toLowerCase()); store.set('buyers', a); load(); };
       inp.addEventListener('keydown', e => { if (e.key === 'Enter') add(); });
       inp.addEventListener('input', () => err.classList.remove('on'));
-      /* 登录本账号的地址本来就提醒，不必逐个开 */
-      const isOwn = a => A.ownAddrs(A.session.account).includes(a.toLowerCase()), isOn = a => !!watched && (isOwn(a) || watched.includes(a.toLowerCase()));
+      /* 登录用的与证明过的地址本来就提醒，不必逐个开；关掉的记在账号上 */
+      const isOn = a => !!watched && A.toldAddrs(A.session.account).includes(a.toLowerCase());
       /* 从这台浏览器移除一个地址时，它若开着通知，一并关掉 */
-      const remove = async a => { store.set('buyers', store.get('buyers', []).filter(x => x !== a)); if (watched && watched.includes(a.toLowerCase())) await setWatch(a, false); load(); };
+      const remove = async a => { store.set('buyers', store.get('buyers', []).filter(x => x !== a)); if (isOn(a)) await setWatch(a, false); load(); };
       const anyOn = addrs.some(isOn);
       return el('div', { class: 'addrbar' },
         el('div', { class: 'addin' }, inp, el('button', { type: 'button', class: 'btn primary', onclick: add }, S.addAddr)), err,
         addrs.length ? el('div', { class: 'addrs' }, addrs.map(a => el('span', { class: 'addr' + (isOn(a) ? ' watched' : '') }, el('span', { class: 'mono' }, short(a)),
-          watched && isOwn(a) ? el('span', { class: 'bell', 'data-own': a }, icon('bell', 13), el('span', {}, W.on)) : watched ? el('button', { type: 'button', class: 'bell', 'data-watch': a, 'aria-pressed': isOn(a), title: isOn(a) ? W.turnOff : W.turnOn, 'aria-label': isOn(a) ? W.turnOff : W.turnOn, onclick: () => setWatch(a, !isOn(a)) }, icon('bell', 13), el('span', {}, isOn(a) ? W.on : W.off)) : null,
+          watched ? el('button', { type: 'button', class: 'bell', 'data-watch': a, 'aria-pressed': isOn(a), title: isOn(a) ? W.turnOff : W.turnOn, 'aria-label': isOn(a) ? W.turnOff : W.turnOn, onclick: () => setWatch(a, !isOn(a)) }, icon('bell', 13), el('span', {}, isOn(a) ? W.on : W.off)) : null,
           el('button', { type: 'button', 'aria-label': S.removeAddr, title: S.removeAddr, html: ICON.x, onclick: () => remove(a) })))) : null,
         addrs.length ? el('p', { class: 'hint', id: 'bw-hint' }, watched ? (anyOn && channel === false ? W.noChannel : W.hint) : W.login) : el('p', { class: 'hint', id: 'buyer-why' }, S.buyerWhy),
         A.CAT.sample ? null : el('p', { class: 'hint' }, el('button', { type: 'button', class: 'linkbtn', id: 'rc-paste', onclick: () => openPaste(() => { draw(); load(); }) }, RC.paste)));
@@ -472,7 +472,7 @@
     const test = async () => { try { const r = await A.api('POST', '/me/notify/test', {}); toast(r.queued ? N.testSent : N.testNone); } catch (e) { toast(e.code === 'E_RATE' ? S.rate : S.netErr); } };
     function draw() {
       const denied = pushable() && Notification.permission === 'denied';
-      const any = notified(st), acc_ = A.session.account || {}, own = A.ownAddrs(acc_).filter(a => !(acc_.sellers || []).includes(a) && !buyers.includes(a));
+      const any = notified(st), acc_ = A.session.account || {}, own = A.toldAddrs(acc_).filter(a => !(acc_.sellers || []).includes(a) && !buyers.includes(a)), drop = b => el('button', { type: 'button', 'aria-label': S.bw.turnOff, title: S.bw.turnOff, html: ICON.x, onclick: async () => { try { const x = await A.api('DELETE', '/me/buyers/' + b); A.session.account = x; buyers = x.buyers || []; } catch (e) { toast(S.netErr); } draw(); } });
       host.replaceChildren(
         el('div', { class: 'box', id: 'nt-box' },
           row(N.push, el('span', { class: sub ? '' : 'faint', id: 'nt-push' }, !pushable() ? N.pushNo : denied ? N.pushDenied : sub ? N.pushOn : N.pushOff, st.push.devices > 0 ? el('small', { class: 'faint' }, S.sep + N.devices(st.push.devices)) : null),
@@ -484,8 +484,7 @@
           st.email ? row(N.ml.k, el('span', { class: st.email.address ? '' : 'faint', id: 'nt-mail', dir: st.email.address ? 'ltr' : null }, st.email.address || N.tgOff),
             el('button', { type: 'button', class: 'btn sm' + (st.email.address ? '' : ' primary'), id: 'nt-mail-btn', onclick: st.email.address ? mailOff : mailSheet }, st.email.address ? N.tgUnlink : N.tgLink)) : null,
           any ? row(N.test, el('span'), el('button', { type: 'button', class: 'linkbtn', id: 'nt-test', onclick: test }, N.test)) : null,
-          row(S.bw.k, el('span', { class: 'addrs', id: 'nt-buyers' }, own.length || buyers.length ? own.map(b => el('span', { class: 'addr' }, el('span', { class: 'mono' }, short(b)))).concat(buyers.map(b => el('span', { class: 'addr' }, el('span', { class: 'mono' }, short(b)),
-            el('button', { type: 'button', 'aria-label': S.bw.turnOff, title: S.bw.turnOff, html: ICON.x, onclick: async () => { try { buyers = (await A.api('DELETE', '/me/buyers/' + b)).buyers || []; } catch (e) { toast(S.netErr); } draw(); } }))))
+          row(S.bw.k, el('span', { class: 'addrs', id: 'nt-buyers' }, own.length || buyers.length ? own.concat(buyers).map(b => el('span', { class: 'addr' }, el('span', { class: 'mono' }, short(b)), drop(b)))
             : el('span', { class: 'faint' }, S.bw.none)))),
         el('h3', { class: 'ntk' }, S.kinds.t), el('div', { class: 'box', id: 'nt-kinds' }, (st.kinds || []).map(k => el('label', { class: 'row swrow' }, el('span', { class: 'k' }, S.kinds[k]), el('span', { class: 'v' },
           el('span', { class: 'switch solo' }, el('input', { type: 'checkbox', role: 'switch', 'data-kind': k, checked: !st.off.includes(k), 'aria-label': S.kinds[k], onchange: e => {

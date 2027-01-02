@@ -362,6 +362,7 @@ async fn remove(State(app): State<Arc<App>>, auth: Auth, Path(address): Path<Str
         .write(move |c| {
             let tx = c.transaction()?;
             if tx.execute("DELETE FROM proven_addresses WHERE address = ? AND account = ?", [&address, &auth.address])? == 1 {
+                crate::notify::mute(&tx, &auth.address, &address, false)?;
                 tx.execute(
                     "DELETE FROM sessions WHERE address = ? AND token_hash != ?",
                     params![auth.address, &auth.token_hash[..]],
