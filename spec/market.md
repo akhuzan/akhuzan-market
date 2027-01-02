@@ -478,7 +478,7 @@ AI 用 §5.3.2 的模型、规则与当天的总次数，每个聊天一天至�
 
 令牌能做什么由接口自己说：接口声明「代理可用」的才收令牌，其余只认会话。**代理可用的**：读账号（`GET /api/me`），会话与消息（`/api/conversations…`、`/api/unread`），发代购请求与截图（`POST /api/requests`、`/api/shots`），提交与撤回代购声明、改服务数字（`/api/me/agent`、`/api/me/agent/terms`），读代购订单、更新进度、退货、合箱（`/api/buying`、`/api/progress`、`/api/returns`、`/api/parcels`），设库存（`PUT /api/me/stock`），取回执（`GET /api/me/receipts`），传商品图（`POST /api/images`），写评价（`GET /api/reviews/right`、`POST /api/reviews`），收藏、关注与提醒的种类和买家地址（`GET /api/me/saved`、`/api/me/fav`、`/api/me/follow`、`/api/me/notify`、`/api/me/buyers`），读各卖家地址换过钥没有（`GET /api/me/keys`）。**代理不可用的**：改资料、头像与店铺条款、绑定与解绑卖家地址、地址证明、本站账号的密码与助记词、删除账号、通知的渠道（邮箱、Telegram、推送）、举报、令牌本身的建与吊销、退出登录。令牌碰不到钱：付款与发布在 Eravon 中由本人确认。
 
-**接入 AI。** 每个人都可以把自己的 AI 直接接到 `<站点>/mcp`（MCP，可流式 HTTP）：在 AI 里填这个地址，AI 打开本站，账号登录后在同意书上选「只看」或「替我办事」，不必下载程序，也不必抄令牌。入口只有一处，在「我的」（买家与卖家同一页，账号卡片与订单之下；电脑上「我的账户」的菜单与侧栏里也列出）。`connect-ai.html` 是接入页（地址、各家的添加步骤、已接入的、代理令牌），带 `?r=<请求号>` 时是同意书。
+**接入 AI。** 每个人都可以把自己的 AI 直接接到 `<站点>/mcp`（MCP，可流式 HTTP）：在 AI 里填这个地址，AI 打开本站，账号登录后在同意书上选「只看」或「替我办事」，不必下载程序，也不必抄令牌。入口只有一处，在「我的」（买家与卖家同一页，账号卡片与订单之下；电脑上「我的账户」的菜单与侧栏里也列出）。`connect-ai.html` 是接入页（地址、各家的添加步骤、已接入的、代理令牌），带 `?r=<请求号>` 时是同意书。`initialize` 的 `serverInfo` 带本站的名字、网址与图标（`icons`，与本站同源，PNG 在前），应用把它显示在本站的内容旁边；认不认由应用定。
 
 授权照 OAuth 2.1 与 MCP 的授权规定：
 

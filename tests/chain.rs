@@ -8227,6 +8227,13 @@ async fn an_ai_runs_a_shop_by_address() {
         )
         .await;
     assert_eq!(v["result"]["protocolVersion"], "2025-11-25");
+    // Who it is, for the app to show: the site's own icon, of the same origin, PNG first.
+    let icons = v["result"]["serverInfo"]["icons"].as_array().unwrap().clone();
+    assert!(
+        icons.iter().all(|i| i["src"].as_str().unwrap().starts_with(&format!("{}/icon", srv.base))),
+        "{icons:?}"
+    );
+    assert_eq!(icons[0]["mimeType"], "image/png");
     let v = ai.rpc("tools/list", json!({})).await;
     let tools = v["result"]["tools"].as_array().unwrap().clone();
     let tool = |n: &str| tools.iter().find(|t| t["name"] == n);

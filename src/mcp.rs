@@ -2139,7 +2139,7 @@ async fn handle(site: &Site, msg: Value) -> Option<Value> {
         "initialize" => ok(json!({
             "protocolVersion": version_for(params["protocolVersion"].as_str()),
             "capabilities": {"tools": {"listChanged": false}},
-            "serverInfo": {"name": "akhuzan-market", "version": env!("CARGO_PKG_VERSION")},
+            "serverInfo": who(&site.base),
             "instructions": instructions(site),
         })),
         "ping" => ok(json!({})),
@@ -2182,6 +2182,24 @@ async fn handle(site: &Site, msg: Value) -> Option<Value> {
         }
         _ => Some(err(id, -32601, "method not found")),
     }
+}
+
+/// What is at the other end, as the protocol asks: the site, its address and its icon.
+fn who(base: &str) -> Value {
+    json!({
+        "name": "akhuzan-market", "title": "圣山市场 Akhuzan Market", "version": env!("CARGO_PKG_VERSION"),
+        "websiteUrl": base, "icons": icons(base),
+    })
+}
+
+/// The site's own icon, for an app to show beside what comes from here. PNG first: every client has
+/// to take that, and need not take SVG.
+pub(crate) fn icons(base: &str) -> Value {
+    json!([
+        {"src": format!("{base}/icon-192.png"), "mimeType": "image/png", "sizes": ["192x192"]},
+        {"src": format!("{base}/icon-512.png"), "mimeType": "image/png", "sizes": ["512x512"]},
+        {"src": format!("{base}/icon.svg"), "mimeType": "image/svg+xml", "sizes": ["any"]},
+    ])
 }
 
 fn version_for(asked: Option<&str>) -> &'static str {
