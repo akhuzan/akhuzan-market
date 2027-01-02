@@ -7,12 +7,13 @@
 按银币的外接方框裁成正方形，再缩成各个尺寸：
   web/icon.svg                浏览器标签页：币上的四段圆弧与山脊画成线条，深浅两色跟着系统走
   web/favicon.ico             同一个线条图，16、32、48 三层，给不认 svg 的浏览器；一种颜色，深浅底上都看得清
-  web/icon-180.png            iPhone 主屏，白底（iOS 不认透明）
-  web/icon-192.png、512.png   安卓主屏与应用清单，透明底
-  web/icon-maskable-512.png   应用清单的可裁形状，白底，银币缩在安全区里
   tools/brand/coin-1024.png   大图，透明底（对外用图），不放进站点
   tools/brand/avatar-1024.png 线条图，深绿底（Telegram 机器人头像），不放进站点；图形居中留边，裁成圆形也完整
 不写任何元数据。
+
+加到手机与电脑桌面的图标不在这里做：它是 tools/brand/app-icon.svg（深绿底上的线条图），
+照 180、192、512 栅格化成 web/icon-180.png、icon-192.png、icon-512.png 与 icon-maskable-512.png。
+换图时把网页、清单与 src/mcp.rs 里这几张图后面的 v 加一：手机与 Cloudflare 都按网址记着旧图。
 """
 import math
 import os
@@ -117,9 +118,5 @@ line = {n: line_png(n) for n in (16, 32, 48)}
 ico = os.path.join(WEB, 'favicon.ico')
 line[48].save(ico, sizes=[(16, 16), (32, 32), (48, 48)], append_images=[line[16], line[32]])
 print('favicon.ico', os.path.getsize(ico), 'bytes')
-save(on_white(size(180)), 'icon-180.png', colors=256)
-save(size(192), 'icon-192.png', colors=256)
-save(size(512), 'icon-512.png', colors=256)
-save(on_white(size(512), scale=0.78), 'icon-maskable-512.png', colors=256)
 save(size(1024), 'coin-1024.png', root=os.path.join(HERE, 'brand'))
 save(avatar(), 'avatar-1024.png', root=os.path.join(HERE, 'brand'))
