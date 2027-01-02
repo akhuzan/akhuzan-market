@@ -24,8 +24,8 @@ L = {
         'tabs': ('首页', '分类', '消息', '订单', '我的'),
         'desc': '用 USDC 购买，货款存入每笔订单的合约，争议按约法裁决。',
         'tag': 'USDC · Ethereum · OP · Base', 'what': 'USDC 担保交易站', 'sub': 'USDC 担保交易', 'eco': '圣山契约行会的担保生态', 'guildHost': 'akhuzan.xyz',
-        'fcols': [('buyer', '帮助', [('start.html', '买家上手'), ('start.html#faq', '常见问题'), ('start.html#agent', '用 AI 代理购买'), ('https://github.com/kaptonia/eravon/releases/tag/v0.1.7', '下载 Eravon'), ('support.html', '联系客服')]),
-                  ('seller', '帮助', [('seller-start.html', '卖家上手'), ('seller-start.html#faq', '常见问题'), ('seller-start.html#agent', '用 AI 代理出售'), ('https://github.com/kaptonia/eravon/releases/tag/v0.1.7', '下载 Eravon'), ('support.html', '联系客服')]),
+        'fcols': [('buyer', '帮助', [('start.html', '买家上手'), ('start.html#faq', '常见问题'), ('start.html#agent', '用 AI 代理购买'), ('@dl@', '下载 Eravon'), ('support.html', '联系客服')]),
+                  ('seller', '帮助', [('seller-start.html', '卖家上手'), ('seller-start.html#faq', '常见问题'), ('seller-start.html#agent', '用 AI 代理出售'), ('@dl@', '下载 Eravon'), ('support.html', '联系客服')]),
                   (None, '规则', [('{covenant}', '约法'), ('fees.html', '费用'), ('promote.html', '帮助推广'), ('rulings.html', '判决记录'), ('legal.html', '条款与隐私')]),
                   (None, '公开数据', [('data.html#stops', '停用名单'), ('data.html#rank', '排序代码'), ('data.html#files', '原始文件'), ('{repo}', '源代码')]),
                   (None, 'Galeed 开源生态', [('https://galeed.xyz/', '系统介绍'), ('https://github.com/kaptonia', '源码仓库'), ('https://kaptonia.github.io/', '去中心化法权'), ('https://kaptonia.github.io/docs/wiki/index.html', 'Wiki'), ('https://kaptonia.github.io/docs/dev/index.html', '开发者说明')])],
@@ -113,8 +113,8 @@ L = {
         'tabs': ('Home', 'Categories', 'Messages', 'Orders', 'Me'),
         'desc': 'Pay in USDC. Each order’s money sits in its own contract, and disputes are decided under a published covenant.',
         'tag': 'USDC · Ethereum · OP · Base', 'what': 'USDC escrow marketplace', 'sub': 'USDC escrow trade', 'eco': 'The Akhuzan Covenant Guild’s escrow ecosystem', 'guildHost': 'akhuzan.xyz/en',
-        'fcols': [('buyer', 'Help', [('start.html', 'Buyer guide'), ('start.html#faq', 'Questions'), ('start.html#agent', 'Buy with an AI agent'), ('https://github.com/kaptonia/eravon/releases/tag/v0.1.7', 'Download Eravon'), ('support.html', 'Contact support')]),
-                  ('seller', 'Help', [('seller-start.html', 'Seller guide'), ('seller-start.html#faq', 'Questions'), ('seller-start.html#agent', 'Sell with an AI agent'), ('https://github.com/kaptonia/eravon/releases/tag/v0.1.7', 'Download Eravon'), ('support.html', 'Contact support')]),
+        'fcols': [('buyer', 'Help', [('start.html', 'Buyer guide'), ('start.html#faq', 'Questions'), ('start.html#agent', 'Buy with an AI agent'), ('@dl@', 'Download Eravon'), ('support.html', 'Contact support')]),
+                  ('seller', 'Help', [('seller-start.html', 'Seller guide'), ('seller-start.html#faq', 'Questions'), ('seller-start.html#agent', 'Sell with an AI agent'), ('@dl@', 'Download Eravon'), ('support.html', 'Contact support')]),
                   (None, 'Rules', [('{covenant}', 'Covenant'), ('fees.html', 'Fees'), ('promote.html', 'Help promote'), ('rulings.html', 'Rulings'), ('legal.html', 'Terms and privacy')]),
                   (None, 'Open data', [('data.html#stops', 'Stop list'), ('data.html#rank', 'Ranking code'), ('data.html#files', 'Raw files'), ('{repo}', 'Source code')]),
                   (None, 'Galeed open ecosystem', [('https://galeed.xyz/', 'Overview'), ('https://github.com/kaptonia', 'Source repositories'), ('https://kaptonia.github.io/en/', 'Decentralized right'), ('https://kaptonia.github.io/en/docs/wiki/index.html', 'Wiki'), ('https://kaptonia.github.io/en/docs/dev/index.html', 'Developer guide')])],
@@ -284,6 +284,8 @@ def build(lang):
 <script src="{root}prompts.js"></script><script src="{root}keys.js"></script><script src="{root}verify.js"></script><script src="{root}vendor/qrcode.js"></script><script src="{root}qr.js"></script>{'' if full else f'<script src="{root}lang/{lang}.js"></script>' + (f'<script src="{root}lang/{lang}-more.js"></script>' if zone == 'seller' or pid in MORE_WORDS else '')}<script src="{root}base.js"></script><script src="{root}places.js"></script><script src="{root}translate.js"></script><script src="{root}share.js"></script><script src="{root}worldmap.js"></script><script src="{root}private.js"></script><script src="{root}pages.js"></script><script src="{root}buying.js"></script><script src="{root}goods.js"></script><script src="{root}wants.js"></script>{f'<script src="{root}emoji.js"></script><script src="{root}cards.js"></script>' if pid == "wantnew" else ""}{f'<script src="{root}judge.js"></script>' if pid == "judge" else ""}<script src="{root}connect.js"></script><script src="{root}returns.js"></script><script src="{root}agent.js"></script><script src="{root}pages2.js"></script><script src="{root}help.js"></script>
 </body></html>
 '''
+        # 「下载 Eravon」去 galeed.xyz 上同一种语言的下载页
+        html = html.replace('@dl@', f'https://galeed.xyz/{"" if lang == "zh" else lang + "/"}download')
         open(os.path.join(out_dir, fn), 'w', encoding='utf-8').write(html)
 
     B = t['brand']
@@ -379,7 +381,7 @@ def build(lang):
         for i, (h, p, extra) in enumerate(rows):
             x = ''
             if extra == 'dlbtn':
-                x = f'<div class="acts"><a class="btn" href="https://github.com/kaptonia/eravon/releases/tag/v0.1.7">{t["dlE"]}</a><a class="btn" href="#agent" data-goagent>{t["useA"]}</a></div>'
+                x = f'<div class="acts"><a class="btn" href="@dl@">{t["dlE"]}</a><a class="btn" href="#agent" data-goagent>{t["useA"]}</a></div>'
             elif extra == 'askbtn':
                 x = f'<div class="acts"><a class="btn primary" href="request.html">{t["askB"]}</a></div>'
             elif extra == 'feebtn':

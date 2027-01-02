@@ -4,7 +4,7 @@
 
 def _cols(help_, guide, faq, ai, dl, sup, rules, cov, fees, promote, rulings, legal, data, stops, rank, files, src, eco, about, repos, right, dev):
     """页脚各栏：次序与地址同英文版。"""
-    return [('buyer', help_, [('start.html', guide), ('start.html#faq', faq), ('start.html#agent', ai), ('https://github.com/kaptonia/eravon/releases/tag/v0.1.7', dl), ('support.html', sup)]),
+    return [('buyer', help_, [('start.html', guide), ('start.html#faq', faq), ('start.html#agent', ai), ('@dl@', dl), ('support.html', sup)]),
             (None, rules, [('{covenant}', cov), ('fees.html', fees), ('promote.html', promote), ('rulings.html', rulings), ('legal.html', legal)]),
             (None, data, [('data.html#stops', stops), ('data.html#rank', rank), ('data.html#files', files), ('{repo}', src)]),
             (None, eco, [('https://galeed.xyz/', about), ('https://github.com/kaptonia', repos), ('https://kaptonia.github.io/en/', right), ('https://kaptonia.github.io/en/docs/wiki/index.html', 'Wiki'), ('https://kaptonia.github.io/en/docs/dev/index.html', dev)])]
