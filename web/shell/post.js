@@ -88,7 +88,7 @@
   let wizard = null;
   const masks = () => $$('.mask').filter(m => m.classList.contains('on') || !m.dataset.seen);
   const talk = () => $('.hppanel.on, .msgs.dk.open'), endTalk = () => $('.hpx, .chead .back', talk()).click();
-  /* hold：整屏被盖住，底栏跟着变暗；menu：只是浮着一样东西，返回键先收它，底栏照常能点 */
+  /* hold：整屏被盖住，底栏也盖住；menu：只是浮着一样东西，返回键先收它，底栏照常能点 */
   const rvOne = () => $('.rvgrid.opened .rvback'); /* 判官后台点开的一条 */
   const more = () => $('.apmenu:not([hidden])'); /* 代购页「更多」点开的小单 */
   const held = () => { N.hold(!!masks().length || !!$('.msgs.dk.open') || !!rvOne() || !!X.stepBack || !!(wizard && wizard.at > 0)); N.menu(!!menu || !!$('.hppanel.on') || !!more()); };

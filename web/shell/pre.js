@@ -21,7 +21,8 @@
   if (window.navigation) navigation.addEventListener('navigate', e => { if (!e.cancelable) return; if (e.navigationType === 'reload') { e.preventDefault(); return N.again(Math.round(scrollY)); } if (app(e.destination.url)) { e.preventDefault(); return N.launch(e.destination.url); } if (e.hashChange || e.destination.sameDocument || e.downloadRequest != null || !/^https?:/.test(e.destination.url)) return; e.preventDefault(); to(e.destination.url); });
   const T = window.APPTEXT[L], root = document.documentElement, tab = !!N.isTab();
   root.classList.add(tab ? 'istab' : 'issub');
-  const inset = i => { root.style.setProperty('--sat', i.top + 'px'); root.style.setProperty('--sab', (tab ? 0 : i.bottom) + 'px'); };
+  /* --sab：这一屏底下让出多少；--bot：弹层底下让出多少 */
+  const inset = i => { root.style.setProperty('--sat', i.top + 'px'); root.style.setProperty('--sab', i.bottom + 'px'); root.style.setProperty('--bot', i.sheet + 'px'); };
   inset(N.insets());
   /* 人动过手之后，页面对服务器做成了一件会改变状态的事：告诉外壳，别的几屏趁看不见时重读 */
   let touched = 0; addEventListener('pointerdown', () => { touched = Date.now(); }, true);

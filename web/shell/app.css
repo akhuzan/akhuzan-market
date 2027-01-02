@@ -2,7 +2,7 @@
 /* ==================== 圣山市场 · 安卓应用 ====================
    颜色、字、圆角照网站；这里只管手机应用的骨架与疏密。
    疏密的尺：屏边 20，卡片内 18，同组之间 12，两组之间 28，标题到内容 14。正文 15.5，次要 13.5，不用更小的字。 */
-html.app{--hh:54px;--sat:0px;--sab:0px;--pad:20px;--r:16px;--r-card:18px;scroll-padding-top:calc(var(--sat) + 70px);-webkit-tap-highlight-color:transparent}
+html.app{--hh:54px;--sat:0px;--sab:0px;--bot:0px;--pad:20px;--r:16px;--r-card:18px;scroll-padding-top:calc(var(--sat) + 70px);-webkit-tap-highlight-color:transparent}
 .app body{padding-bottom:calc(28px + var(--sab));font-size:15.5px;line-height:1.62;overscroll-behavior-y:none;-webkit-user-select:none;user-select:none}
 .app :is(input,textarea,pre,code,.mono,.msg .b,p,h1,h3,.crow .v){-webkit-user-select:text;user-select:text}
 .app main.wrap,.app main.wrap.col,.app main.wrap.pair,.app main.wrap.list{padding:6px var(--pad) 0;margin:0;max-width:none;width:100%}
@@ -50,7 +50,7 @@ html.app{--hh:54px;--sat:0px;--sab:0px;--pad:20px;--r:16px;--r-card:18px;scroll-
 /* ---------- 弹层：从底下上来，顶上一条可以往下拖 ---------- */
 .app .mask{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(10,12,11,calc(.42 * var(--fade,1)));transition:opacity .2s}
 .app .sheet{width:100%;max-height:calc(100vh - var(--sat) - 40px);border-radius:24px 24px 0 0;padding-bottom:max(var(--sab),14px);transform:translateY(100%);transition:transform .28s cubic-bezier(.2,.85,.2,1)}
-.istab .sheet{padding-bottom:14px}
+.app .sheet{--sab:var(--bot)}
 .app .mask.on .sheet{transform:none}
 /* 只露最前面一张是网站的做法；应用里后面那张滑下去、滑回来 */
 .app .mask.over{background:transparent}

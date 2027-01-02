@@ -66,7 +66,14 @@
   const every = () => [...frames.values(), ...stack].flatMap(f => f.half ? [f, f.half] : [f]);
   function look() {
     const top = front(); for (const f of every()) { const on = f === top; if (!!f.live === on) continue; f.live = on; try { f.contentDocument.dispatchEvent(new Event('visibilitychange')); } catch (e) { } }
-    nav.classList.toggle('dim', !stack.length && !!top && !!top.holds); sync();
+    cover(!stack.length && !!top && !!top.holds && top); sync();
+  }
+  /* 弹层开着：页签那一屏伸到屏幕最下边，盖住底栏；弹层滑下去了，底栏再淡出来 */
+  let full = null, lower = 0;
+  function cover(f) {
+    clearTimeout(lower); if (f) { if (full === f) return; full = f; tabs.classList.add('full'); return tell(f, 'insets', insets(f)); }
+    if (!full) return; const end = show => { const f = full; full = null; tabs.classList.remove('full'); if (f.isConnected) tell(f, 'insets', insets(f)); if (show) nav.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 140 }); };
+    if (stack.length || full !== seen) return end(); lower = setTimeout(end, 240, true);
   }
   document.addEventListener('visibilitychange', () => { const f = front(); try { f.contentDocument.dispatchEvent(new Event('visibilitychange')); } catch (e) { } });
 
@@ -93,8 +100,8 @@
     nav.replaceChildren(...SIDES[role].map(([page, icon, key], i) => {
       const b = document.createElement('button'), dot = document.createElement('i'); b.type = 'button'; b.dataset.tab = page; if (i === at[role]) { b.className = 'on'; b.setAttribute('aria-current', 'page'); }
       b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${I[icon]}"/></svg>`; b.append(W[key], dot);
-      /* 弹层开着时底栏跟着变暗，点它等于收弹层；点的就是当前这一格：回到顶上，已在顶上就刷新 */
-      b.onclick = () => { if (nav.classList.contains('dim')) return tell(front(), 'back'); if (i === at[role]) return tell(shown, 'top'); came = null; go(role, i); };
+      /* 点的就是当前这一格：回到顶上，已在顶上就刷新 */
+      b.onclick = () => { if (i === at[role]) return tell(shown, 'top'); came = null; go(role, i); };
       if (way != null) b.animate([{ opacity: 0, transform: `translateX(${way * 22}px)` }, { opacity: 1, transform: 'none' }], way ? { duration: 240, easing: EASE } : { duration: 190 });
       return b;
     })); count();
@@ -180,7 +187,9 @@
   /* ---------- 键盘：弹出来时底栏让开，几屏缩到键盘上边 ---------- */
   const view = window.visualViewport; let tall = innerHeight, wide = innerWidth;
   const fit = () => { if (innerWidth !== wide) { wide = innerWidth; tall = innerHeight; } tall = Math.max(tall, innerHeight); const h = view ? Math.round(view.height * view.scale) : innerHeight, kb = tall - h > 130 && !!document.activeElement && document.activeElement.tagName === 'IFRAME'; ph.classList.toggle('kb', kb); ph.style.height = kb ? h + 'px' : ''; if (kb || scrollY) scrollTo(0, 0); for (const f of every()) tell(f, 'insets', insets(f)); };
-  const probe = $('.probe'), insets = f => ({ top: probe.offsetHeight ? parseFloat(getComputedStyle(probe).paddingTop) || 0 : parseFloat(getComputedStyle(probe).paddingTop) || 0, bottom: f && f.dataset.tab || ph.classList.contains('kb') ? 0 : parseFloat(getComputedStyle(probe).paddingBottom) || 0 });
+  const probe = $('.probe'), edge = k => parseFloat(getComputedStyle(probe)['padding' + k]) || 0;
+  /* 页签那一屏底下就是底栏，不用让；伸到底时让出底栏的高，页面上的东西才不跟着挪 */
+  function insets(f) { const b = ph.classList.contains('kb') ? 0 : edge('Bottom'), t = !!f && !!f.dataset.tab; return { top: edge('Top'), bottom: !t ? b : f === full ? nav.offsetHeight : 0, sheet: !t || f === full ? b : 0 }; }
   if (view) view.addEventListener('resize', fit); addEventListener('resize', fit);
 
   /* ---------- 页面找外壳的几样 ---------- */
@@ -195,7 +204,7 @@
       joined: () => { box.set('met', 1); if (role !== 'seller') quiet('seller', at.seller); },
       language: (f, l) => { l = dir(l); if (l === lang) return; const s = stack.at(-1), u = s && split(urlOf(s)); return anew(role, at[role], l, seen ? yOf(seen) : 0, u && `/${l}${u.page}.html${u.x.search}${u.x.hash}`); },
       badge: (f, b, s) => { if (b !== unread[0] || s !== unread[1]) { unread = [b, s]; count(); } },
-      /* hold：整屏被盖住，底栏跟着变暗；menu：只浮着一样东西；keep：正填着，别替它重读 */
+      /* hold：整屏被盖住，底栏也盖住；menu：只浮着一样东西；keep：正填着，别替它重读 */
       hold: (f, on) => { f.holds = on; look(); }, menu: (f, on) => { f.menus = on; look(); }, keep: (f, on) => { f.keeps = on; },
       /* 一屏改了东西：看得见的别的几屏在背后重读；另外两种身份的先收掉，点过去时再读 */
       changed: f => { clearTimeout(spread); spread = setTimeout(async () => {
