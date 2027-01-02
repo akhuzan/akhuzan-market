@@ -127,7 +127,7 @@
     back() { if (menu) return X.shutMenu(); if (more()) { $('#ag-more').click(); return held(); } const m = masks().at(-1); if (m) return shut(m); if (talk()) return endTalk(); if (rvOne()) return rvOne().click(); if (X.stepBack) return X.stepBack(); if (wizard && wizard.at > 0) return wizard.go(wizard.at - 1); N.hold(false); N.back(); },
     top() { if (scrollY > 4) scrollTo({ top: 0, behavior: 'smooth' }); else refresh(); },
     insets(i) { X.inset(i); }, resume() { document.dispatchEvent(new Event('visibilitychange')); unread(); offline(); },
-    late() { root.classList.add('late'); }, seen() { if (X.seen) X.seen(); },
+    late() { root.classList.add('late'); }, check() { X.check(); }, seen() { if (X.seen) X.seen(); },
   };
   window.AMApp = {
     on: (k, d) => { if (on[k]) on[k](d); },

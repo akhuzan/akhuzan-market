@@ -17,6 +17,7 @@ async function page(e, path) {
 const open45 = (path, req) => keep(DATA, HERE + path, () => fetch(req || HERE + path, { cache: 'no-cache' }));
 async function data(e, path) {
   const c = e.clientId && await self.clients.get(e.clientId); if (!c || c.frameType !== 'nested') return fetch(e.request);
+  if (e.request.headers.has('x-fresh')) return open45(path);
   const had = await (await caches.open(DATA)).match(HERE + path, { ignoreVary: true }), ask = open45(path).catch(() => null); e.waitUntil(ask);
   return had && age(had) < 45e3 ? had : await ask || had || Response.error();
 }

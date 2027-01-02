@@ -44,7 +44,19 @@
   /* 首批内容读齐了没有：页面据此说「画好了」。不等的几样：未读数、链上实时价、别人的会话数 */
   const ASIDE = /(^|\/)api\/(unread|chains\/live|health|app\/)/, chat = /messages|orders|desk|judge/.test(location.pathname);
   const waits = (m, u) => load.open && /(^|\/)(api|data)\//.test(u) && (m === 'GET' || /api\/(rank|me\/records)/.test(u)) && !ASIDE.test(u) && (chat || !/api\/conversations$/.test(u));
-  window.fetch = async function (...a) { const m = ((a[1] && a[1].method) || 'GET').toUpperCase(), u = String((a[0] && a[0].url) || a[0]), w = waits(m, u); if (w) load.n++; try { return await inner.apply(this, a); } finally { if (w) { load.n--; load.at = performance.now(); } } };
+  /* 这一页读过哪些内容、读到的是什么：露面时照样再问一遍，有一样变了才请外壳换一份新的。
+     各处自己会变的时刻不算；看过哪些商品的那一份只有「我的」在意；网站出了新版，页面里脚本的版本号会变 */
+  const had = new Map(), MINE = /^(me|sshop)$/, sum = t => { let a = 0xdeadbeef, b = 0x41c6ce57; t = t.replace(/"(generated|now)": ?"[^"]*"/g, ''); for (let i = 0, c; i < t.length; i++) { c = t.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } return (a >>> 0) + '.' + (b >>> 0) + '.' + t.length; };
+  const note = (m, u, a, r) => { if (m !== 'GET' || !r || !r.ok || !/(^|\/)(data|api)\//.test(u) || ASIDE.test(u) || /api\/me\/records/.test(u) && !MINE.test(document.body.dataset.page)) return; const auth = a[1] && a[1].headers && a[1].headers.Authorization; r.clone().text().then(t => had.set(new URL(u, location.href).href, { auth, sum: sum(t) }), () => { }); };
+  const builds = d => [...d.querySelectorAll('script[src*="?v="],link[href*="?v="]')].map(n => n.getAttribute('src') || n.getAttribute('href')).join();
+  let asked = Date.now(), asking = false;
+  async function check() {
+    if (asking || Date.now() - asked < 3000 || !root.classList.contains('drawn')) return; asking = true; asked = Date.now();
+    const one = async ([u, x]) => { const r = await raw(u, { headers: Object.assign({ 'X-Fresh': '1' }, x.auth ? { Authorization: x.auth } : {}), cache: 'no-cache' }); return r.ok && sum(await r.text()) !== x.sum; };
+    const page = async () => { const r = await raw(location.pathname, { headers: { 'X-Screen': '1' }, cache: 'no-cache' }); return r.ok && builds(new DOMParser().parseFromString(await r.text(), 'text/html')) !== builds(document); };
+    try { const l = await Promise.all([...had].map(x => one(x).catch(() => false)).concat(page().catch(() => false))); if (l.some(Boolean)) { keep({}); N.fresh(); } } finally { asking = false; }
+  }
+  window.fetch = async function (...a) { const m = ((a[1] && a[1].method) || 'GET').toUpperCase(), u = String((a[0] && a[0].url) || a[0]), w = waits(m, u); if (w) load.n++; try { const r = await inner.apply(this, a); note(m, u, a, r); return r; } finally { if (w) { load.n--; load.at = performance.now(); } } };
   const inner = async function (...a) {
     const m = ((a[1] && a[1].method) || 'GET').toUpperCase(), u = String((a[0] && a[0].url) || a[0]);
     if (m === 'GET' && early.size) { const x = new URL(u, location.href), k = x.pathname + x.search, p = early.get(k); if (p && load.open) { early.delete(k); const r = await p.catch(() => null); if (r) return r; } }
@@ -57,5 +69,5 @@
   /* 「看全部」在网站上记在标签页里；应用里各屏各有一份，改由几屏共用，过一小时自己失效 */
   const WIDE = 'am.app.wide'; try { const at = +localStorage.getItem(WIDE) || 0; at && Date.now() - at < 3600e3 ? sessionStorage.setItem('am.wide', '1') : sessionStorage.removeItem('am.wide'); } catch (e) { }
   document.addEventListener('click', e => { if (!e.target.closest || !e.target.closest('#nearnote button')) return; let on = false; try { on = sessionStorage.getItem('am.wide') === '1'; on ? localStorage.setItem(WIDE, String(Date.now())) : localStorage.removeItem(WIDE); } catch (x) { } N.changed(); });
-  window.AMX = { L, T, N, tab, inset, load, touched: () => touched };
+  window.AMX = { L, T, N, tab, check, inset, load, touched: () => touched };
 })();
