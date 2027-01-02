@@ -52,6 +52,10 @@ const READ: &[(&str, &str)] = &[
     ("seller-complaint-write", "writes a complaint about the judge; sends nothing"),
     ("seller-expire", "returns the money of an order never opened, past its time"),
     ("seller-fund-check", "reads the deposit vault"),
+    (
+        "seller-fund-setup",
+        "sets the most the contract may take from the deposit vault, in all; registers an outside vault",
+    ),
     ("seller-login-sign", "signs a website sign-in link; sends no transaction"),
     ("seller-message-evidence", "commits case messages as evidence"),
     ("seller-message-lines", "says which lines of an order can be written on"),
@@ -79,6 +83,14 @@ const READ: &[(&str, &str)] = &[
     ("seller-settle-offer", "signs a settlement and posts it for the buyer"),
     ("seller-vault-init", "makes the vault and its first identity; the words go to a file"),
     ("seller-vault-list", "lists the identities of the vault, locked or not"),
+    (
+        "seller-wallet-bridge",
+        "moves ETH from mainnet, or USDC by Circle CCTP, to this key on another chain",
+    ),
+    (
+        "seller-wallet-swap",
+        "swaps coins of the wallet; with gasless, USDC to ETH by one signature on Ethereum and Base",
+    ),
     ("seller-watch", "opens the orders that are paid"),
 ];
 

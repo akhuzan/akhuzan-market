@@ -169,3 +169,12 @@ fn an_ai_can_set_every_part_of_a_terms_template() {
     let left: Vec<_> = set.as_object().unwrap().keys().filter(|k| !tool.contains(&format!("\"{k}\""))).collect();
     assert!(left.is_empty(), "terms_template does not reach {left:?}");
 }
+
+#[test]
+fn the_manual_is_of_the_release_the_material_is_written_for() {
+    let v = crate::manual::VERSION;
+    assert!(
+        include_str!("support-eravon.md").contains(&format!("下面按正式版 {v} 写")),
+        "support-eravon.md is not written for {v}: replace the manuals and the words together"
+    );
+}

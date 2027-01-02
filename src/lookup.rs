@@ -35,6 +35,7 @@ pub fn tools(cards: bool) -> Value {
             }}
         }));
     }
+    t.push(crate::manual::tool());
     json!(t)
 }
 
@@ -304,6 +305,12 @@ pub async fn of_parties(app: &App, side: &str, list: &[String]) -> ApiResult<Vec
 /// An order named by its own number is shown at once; one of a party's is for the model to pick.
 pub async fn run(app: &Arc<App>, name: &str, input: &Value, cards: bool, zh: bool) -> (Value, bool, Vec<Value>) {
     let no = |m: &str| (json!(m), true, Vec::new());
+    if name == "read_manual" {
+        return match crate::manual::run(input, zh) {
+            Ok(s) => (json!(s), false, Vec::new()),
+            Err(e) => no(e),
+        };
+    }
     let numbers: Vec<String> = match name {
         "find_orders" => input["number"].as_str().and_then(number).into_iter().collect(),
         "show_orders" => input["orders"]

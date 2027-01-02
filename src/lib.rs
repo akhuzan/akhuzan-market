@@ -40,6 +40,7 @@ pub mod keys;
 pub mod listing;
 pub mod lookup;
 pub mod mail;
+pub mod manual;
 pub mod market;
 pub mod mcp;
 pub mod messages;
