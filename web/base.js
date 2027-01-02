@@ -682,7 +682,10 @@
   }
   const icon = (name, size) => el('span', { class: 'ic', 'data-i': name, 'aria-hidden': 'true', html: size ? ICON[name].replace('<svg', `<svg width="${size}" height="${size}"`) : ICON[name] });
   const short = h => h.length > 16 ? h.slice(0, 8) + '…' + h.slice(-6) : h;
-  const num = n => Number(n).toLocaleString('en-US', { maximumFractionDigits: 6 });
+  /* 金额最多写两位小数；不到一分钱的写明，不写成 0 */
+  const num = n => { const v = Number(n); return v && Math.abs(v) < 0.005 ? '<\u20600.01' : v.toLocaleString('en-US', { maximumFractionDigits: 2 }); };
+  /* 要他备足的数（押金、诉讼费、还差多少）往上进一分：照写出来的数补，就够 */
+  const numUp = n => num(Math.ceil(Number(n) * 100 - 1e-6) / 100);
   const toast = (msg, ms = 2400) => {
     let t = $('.toast'); if (!t) { t = el('div', { class: 'toast', role: 'status' }); document.body.append(t); }
     t.textContent = msg; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), ms);
@@ -2322,7 +2325,7 @@
   new MutationObserver(l => { for (const m of l) { m.addedNodes.forEach(dressAll); m.removedNodes.forEach(n => { if (n._btn && !n.isConnected && n._btn.isConnected) n._btn.remove(); }); } }).observe(document.documentElement, { childList: true, subtree: true });
   document.addEventListener('click', e => { const l = e.target.closest && e.target.closest('label'), c = l && l.control; if (c && c._btn && !c._btn.contains(e.target)) { e.preventDefault(); c._btn.focus(); } });
 
-  window.AM = { phoneTake, phoneCode, codeBoxes, codeText, lineageRow, $, $$, qs, B, PAGE, ROOT, LANG, EN, DL, GUILD_SITE, LOC, SORT, words, S, ICON, catIcon, el, icon, short, num, toast, store, isAddr, fmtTime, fmtDate, tzOf, sysTz, tzOffset, tzList, dur, isAndroid, isIOS, isMobile, copyText, avatarOf, crow, emptyState, segOf, sheetOf,
+  window.AM = { phoneTake, phoneCode, codeBoxes, codeText, lineageRow, $, $$, qs, B, PAGE, ROOT, LANG, EN, DL, GUILD_SITE, LOC, SORT, words, S, ICON, catIcon, el, icon, short, num, numUp, toast, store, isAddr, fmtTime, fmtDate, tzOf, sysTz, tzOffset, tzList, dur, isAndroid, isIOS, isMobile, copyText, avatarOf, crow, emptyState, segOf, sheetOf,
     loadCatalog, get CAT() { return CAT; }, get PROF() { return PROF; }, get STATE() { return STATE; }, get CONF() { return CONF; }, get PHOTOS() { return PHOTOS; },
     locked, previewUrl: () => CONF.previewUrl || '', transcriptSigner: () => CONF.transcriptSigner || '', L, itemOf, sellerOf, shopOf, catOf, catName, subOf, subName, chainOf, netName, netShort, prefChain, scan, netSeg, img, imgSha, staged, fundAvail, depositNeed, depositOk, depositAny, BRAND,
     evAsk, GET, platOf, platName, platformOfUrl, findLink, hostOf, asrBadge, loadAgents, rankedAgents, ccName, countries, placeName, places, shipText, scopeOf, capText, needsAddr, avatarRow, avatarBlob, chainCards, liveSub, liveOf, feeText, scopeTag, agentCard, agentSaved, toggleAgent, agentHref, agentName, agentProfile, agentRecord, pasteBox, pastedReq, get AGENTS() { return AGENTS; },

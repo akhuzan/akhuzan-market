@@ -348,7 +348,7 @@ fn deadline(o: &Value, lang: &str, now: i64) -> Option<String> {
 /// An order's card (`lookup::card`): picture, name, shop, price, state, progress, deadline. No codes.
 fn order_card(app: &App, lang: &str, o: &Value, shop: Option<&str>, ask: bool) -> Msg {
     let now = db::now();
-    let usdc = |x: f64| usdc(lang, &((x * 1e6).round() / 1e6).to_string());
+    let usdc = |x: f64| usdc(lang, &((x * 1e2).round() / 1e2).to_string());
     let mut l = vec![format!("<b>{}</b>", esc(&title(app, o, lang)))];
     let price = o["price"].as_str().unwrap_or("0");
     l.push(

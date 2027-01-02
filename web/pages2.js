@@ -26,7 +26,7 @@
   function statusLine(o) {
     if (o.status === 'closed') return o.refundCause === 4 && (o.unopened ? !o.unopened.paid : o.local && !o.funded) ? S.cancelOnly : A.outcomeText(o);
     /* 本机记下的单照链上读到的写：到齐了才写已付款 */
-    if (o.pay) return o.pay.got == null ? S.payCheck : o.pay.got > 0 ? S.payPart(num(String(o.pay.got)), num(String(+(Number(o.price) - o.pay.got).toFixed(6)))) : S.payWait;
+    if (o.pay) return o.pay.got == null ? S.payCheck : o.pay.got > 0 ? S.payPart(num(String(o.pay.got)), A.numUp(Number(o.price) - o.pay.got)) : S.payWait;
     return S.stLine[o.status];
   }
   /* 还剩多久：往下取整，不多说 */
@@ -100,7 +100,7 @@
       const say = m => { err.textContent = m; err.classList.add('on'); }, text = ta.value.trim();
       try {
         const l = await handIn(text), st = worst(l); notePending(l, text);
-        if (st === 'unpaid') { const o = l.find(x => x.state === 'unpaid' && +x.got > 0); say(o ? S.payPart(num(o.got), num(String(+(Number(o.price) - Number(o.got)).toFixed(6)))) : RC.unpaid); } else if (st === 'late' || st === 'lapsed') say(RC[st]); else { sh.close(); toast(st === 'told' ? RC.told : st === 'refunded' ? S.outShort.refunded : S.stLine.opened); if (done) done(); }
+        if (st === 'unpaid') { const o = l.find(x => x.state === 'unpaid' && +x.got > 0); say(o ? S.payPart(num(o.got), A.numUp(Number(o.price) - Number(o.got))) : RC.unpaid); } else if (st === 'late' || st === 'lapsed') say(RC[st]); else { sh.close(); toast(st === 'told' ? RC.told : st === 'refunded' ? S.outShort.refunded : S.stLine.opened); if (done) done(); }
       } catch (e) { say(e.code === 'E_FORM' ? RC.bad : e.code === 'E_NOT_FOUND' ? RC.none : e.code === 'E_RATE' ? S.rate : S.netErr); }
       go.disabled = false;
     } }, RC.go);
@@ -1464,7 +1464,7 @@
       const allKeys = l => l.length < 2 ? null : [cut(l, 10).map(p => el('button', { type: 'button', class: 'btn sm' + (can ? '' : ' primary'), 'data-all': '', onclick: e => copyText(joinReceipts(p.map(r => r.receipt)), e.currentTarget) }, RC.all(p.length))),
         can ? cut(l, 4).map(p => el('a', { class: 'btn sm primary', 'data-openall': '', href: link(joinReceipts(p.map(r => r.receipt))) }, RC.openAll(p.length))) : null];
       const rows = l => el('div', { class: 'box sorders' }, l.map(r => el('div', { class: 'lrow', 'data-rc': r.order },
-        el('div', { class: 'lt' }, el('b', {}, r.title || short(r.order)), el('span', { class: 'faint' }, [netName(r.chain), r.price ? `${num(r.price)} USDC` : null, `${RC.left} · ${leftOf(r.openBy, now)}`].filter(Boolean).join(' · ')), r.amount && A.depositFor(r.chain, r.amount, r.fund) === false ? el('span', { class: 'warn', 'data-low': '' }, RC.low(num(String(Number(A.depositNeed(r.amount)) / 1e6)))) : null),
+        el('div', { class: 'lt' }, el('b', {}, r.title || short(r.order)), el('span', { class: 'faint' }, [netName(r.chain), r.price ? `${num(r.price)} USDC` : null, `${RC.left} · ${leftOf(r.openBy, now)}`].filter(Boolean).join(' · ')), r.amount && A.depositFor(r.chain, r.amount, r.fund) === false ? el('span', { class: 'warn', 'data-low': '' }, RC.low(A.numUp(Number(A.depositNeed(r.amount)) / 1e6))) : null),
         el('div', { class: 'lr' }, el('button', { type: 'button', class: 'btn sm' + (l.length > 1 || can ? '' : ' primary'), onclick: e => copyText(r.receipt, e.currentTarget) }, RC.copy),
           can ? el('a', { class: 'btn sm' + (l.length > 1 ? '' : ' primary'), 'data-open': r.order, href: link(r.receipt) }, RC.open) : null,
           el('a', { class: 'mini', href: scan('address', r.order, r.chain), target: '_blank', rel: 'noopener', title: S.open, 'aria-label': S.open, html: ICON.ext })))));
@@ -2191,7 +2191,7 @@
         else if (cs.every(x => x.ended) && (cs.every(x => x.ended === 4) || ++back >= 3)) { show(true, S.cause[c.ended]); $$('.rcline', box).forEach(x => { x.hidden = true; }); return steps(false); }
         else if (at.every(x => x === 'on')) { show(true, c.status === 'closed' ? S.outShort[c.outcome] : S.stLine[c.status]); steps(c.status !== 'closed'); }
         else if (at.every(x => x === 'on' || x === 'paid')) { show(true, S.st_paid, S.paidSeen(num(sum(cs.filter((x, i) => at[i] === 'paid').map(x => x.balance))))); steps(true); }
-        else { const got = Number(sum(cs.map(x => x.balance || 0))), all = Number(sum(batch.map((o, i) => due(i)))); show(false, S.st_none, got > 0 && got < all ? S.payPart(num(String(got)), num(String(+(all - got).toFixed(6)))) : S.paidNot); steps(false); }
+        else { const got = Number(sum(cs.map(x => x.balance || 0))), all = Number(sum(batch.map((o, i) => due(i)))); show(false, S.st_none, got > 0 && got < all ? S.payPart(num(String(got)), A.numUp(all - got)) : S.paidNot); steps(false); }
         /* 到账与开案之前接着看，至多两分钟 */
         if (++n < 60 && !at.every(x => x === 'on')) setTimeout(look, 2000);
       };

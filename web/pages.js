@@ -405,7 +405,7 @@
           sp.hasAccount ? crow(S.shopAcct, s.account, { copy: s.account }) : null,
           crow(S.vault, Lg.fund, { copy: Lg.fund, link: X('address', Lg.fund) }),
           av != null ? crow(S.fundAvail, `${num(av)} USDC`, { mono: false }) : null,
-          need != null ? crow(S.fundNeed, `${num(String(Number(need) / 1e6))} USDC`, { mono: false }) : null,
+          need != null ? crow(S.fundNeed, `${A.numUp(Number(need) / 1e6)} USDC`, { mono: false }) : null,
           crow(S.g_review, `${S.pass} · ${A.fmtDate(it.review.at)}`, { mono: false, link: ROOT + 'data/reviews.json', linkLabel: S.catalog })),
         el('div', { class: 'cgroup' }, el('h3', {}, S.g_contracts),
           crow(S.standard, CAT.contracts.logic, { copy: CAT.contracts.logic, link: X('address', CAT.contracts.logic) }),

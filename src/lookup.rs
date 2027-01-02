@@ -124,7 +124,8 @@ fn told(o: &Value, chain: &str, now: i64, zh: bool) -> Value {
     let hidden = o["hidden"] == true;
     let units: u128 = o["amount"].as_str().and_then(|a| a.parse().ok()).unwrap_or(0);
     let bps = o["refundBps"].as_u64();
-    let usdc = |u: u128| format!("{} USDC", crate::num::price(&u.to_string(), crate::consts::DECIMALS));
+    // Said to a person: to the cent.
+    let usdc = |u: u128| format!("{} USDC", crate::num::price(&((u + 5_000) / 10_000).to_string(), 2));
     let shares = bps
         .map(|b| {
             let back = units * u128::from(b) / 10_000;

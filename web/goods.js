@@ -295,7 +295,7 @@
   }
   /* 申请退款要押多少、谁出：amount 是最小单位的成交价，tiers 是退款档位（buyerBps、feeBearer：1 为卖家）。now 是正要申请的那一单，只写这一步要什么 */
   function claimFacts(amount, tiers, now) {
-    const D = S.fd, f = A.litigationFee(amount), v = f == null ? null : num(String(Number(f) / 1e6)), up = (tiers || []).filter(t => t.buyerBps > 0);
+    const D = S.fd, f = A.litigationFee(amount), v = f == null ? null : A.numUp(Number(f) / 1e6), up = (tiers || []).filter(t => t.buyerBps > 0);
     return el('ul', { class: 'claimfacts' }, [v ? el('b', {}, D.both(v)) : null, v ? (up.length && up.every(t => t.feeBearer === 1) ? D.own : D.tier) : null, now ? null : D.late, v ? (now ? D.need : D.keep)(v) : null].filter(Boolean).map(x => el('li', {}, x)));
   }
   /* 一条上架记录的退款档位，取自它的条款原文 */
