@@ -2529,7 +2529,7 @@
     function read() {
       const phased = $('#f-phased').checked;
       const phases = phased ? $$('.phaserow', phHost).map(r => { const v = $$('input', r).map(i => i.value.trim()); return { name: v[0], price: +v[1], days: +v[2], notes: v[3] }; }) : null;
-      const price = phased ? phases.reduce((a, p) => a + (p.price || 0), 0) : +$('#f-price').value;
+      const price = phased ? +phases.reduce((a, p) => a + (p.price || 0), 0).toFixed(6) : +$('#f-price').value;
       if (phased) $('#f-price').value = price || '';
       const [category, sub] = $('#f-cat').value.split('/');
       const lim = $('#f-limit').value.trim();

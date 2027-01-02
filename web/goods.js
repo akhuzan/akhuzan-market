@@ -502,7 +502,7 @@
       })));
       if (place) {
         placeBtn.textContent = st.place ? A.placeName(st.place) : T.pickPlace; placeBtn.classList.toggle('unset', !st.place);
-        note.textContent = !st.place ? '' : v.refused ? (v.ask ? T.askFirst : T.notThere) : v.freight ? [v.freight.postage === '0' ? T.free : T.incl(num(v.freight.postage)), it.duty && landOf(st.place) !== landOf(it.shipFrom) ? (it.duty === 'paid' ? T.dutyIn : T.dutyShort) : null].filter(Boolean).join(S.sep) : ''; note.classList.toggle('no', v.refused);
+        note.textContent = !st.place ? '' : v.refused ? (v.ask ? T.askFirst : T.notThere) : v.freight ? [v.freight.postage === '0' ? T.free : T.incl(num(v.freight.postage)), it.duty && landOf(st.place) !== landOf(it.shipFrom || (it.source ? 'CN' : null)) /* 代购自国内平台的不写发货地，就是从中国境内寄出 */ ? (it.duty === 'paid' ? T.dutyIn : T.dutyShort) : null].filter(Boolean).join(S.sep) : ''; note.classList.toggle('no', v.refused);
       }
     }
     function go() {
