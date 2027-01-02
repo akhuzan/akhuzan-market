@@ -1201,7 +1201,7 @@
     try { return BigInt(f.available) >= need; } catch (e) { return null; }
   }
   /* 押金读数再取一次：刚上架的商品要等服务器读到它的金库，补足了押金也由此看到 */
-  async function freshState() { try { const s = await getJSON(ROOT + 'data/state.json', true); if (s) STATE = s; } catch (e) { } }
+  async function freshState() { try { const r = await fetch(ROOT + 'data/state.json', { cache: 'no-store' }); if (r.ok) STATE = await r.json(); } catch (e) { } }
   /* 可付款的各条链里，有一条够就算够；都读到了且都不够才算不够 */
   function depositAny(it) {
     const r = it.chains.map(c => depositOk(it, c));

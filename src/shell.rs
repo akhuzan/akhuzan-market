@@ -11,9 +11,10 @@ const AFTER: (&str, [&str; 2]) = ("help.js", ["post.js", "screens.js"]);
 /// Screens that only the home-screen edition has, and the page each is built on.
 const OWN: [(&str, &str); 4] = [("hello", "me"), ("help", "me"), ("about", "me"), ("goods", "index")];
 
-/// Whether the browser says it fetches this page for an iframe.
+/// Whether this page is fetched for an iframe: the browser says so, or the service worker that
+/// keeps the screens at hand does (`web/sw.js`).
 pub fn framed(h: &axum::http::HeaderMap) -> bool {
-    h.get("sec-fetch-dest").is_some_and(|v| v.as_bytes() == b"iframe")
+    h.get("sec-fetch-dest").is_some_and(|v| v.as_bytes() == b"iframe") || h.contains_key("x-screen")
 }
 
 /// The page a screen is built on: `en/goods.html` -> `en/index.html`.

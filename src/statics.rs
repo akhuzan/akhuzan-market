@@ -151,7 +151,7 @@ pub async fn serve(State(app): State<Arc<App>>, req: Request) -> Response {
     };
     res.headers_mut().insert(header::ETAG, etag);
     if page {
-        res.headers_mut().insert(header::VARY, HeaderValue::from_static("sec-fetch-dest"));
+        res.headers_mut().insert(header::VARY, HeaderValue::from_static("sec-fetch-dest, x-screen"));
     }
     if mount == "/app/" {
         res.headers_mut().insert(header::ACCEPT_RANGES, HeaderValue::from_static("bytes"));

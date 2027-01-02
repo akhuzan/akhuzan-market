@@ -40,6 +40,10 @@ try {
   step('底栏');
   for (const [i, p] of [[1, '/goods.html'], [2, '/messages.html'], [3, '/orders.html'], [4, '/me.html']]) { await bar(i); await on(p); ok(await P.ev(`document.querySelectorAll('nav button')[${i}].classList.contains('on')`), p); await pic(P, 'tab' + i); }
 
+  step('点下去立刻动：没备好的先由占位顶着，画好再露面；页面与公开数据手头有一份，接口一概不存');
+  { const held = await P.until('手头有了', `caches.keys().then(async ks => { const l = []; for (const k of ks) for (const r of await (await caches.open(k)).keys()) l.push(new URL(r.url).pathname); return l.includes('/fees.html') || l.includes('/item.html') && l.includes('/data/catalog.json') ? l : null; })`, 20); ok(held.length > 8 && !held.some(x => x.startsWith('/api')), held.length + ' 样，没有接口');
+    const swift = await P.ev(`new Promise(done => { const f = ${F}, t = performance.now(), a = f.contentDocument.createElement('a'); a.href = '/rulings.html'; f.contentDocument.body.append(a); a.click(); (function k() { if (document.getAnimations().length) return done(Math.round(performance.now() - t)); performance.now() - t > 3000 ? done(-1) : setTimeout(k, 4); })(); })`); ok(swift >= 0 && swift < 250, '点进去 ' + swift + ' 毫秒开始滑'); await on('/rulings.html'); ok(await P.ev(`!document.querySelector('.ghost')`), '占位收掉了'); await tap('.aback'); await on('/me.html'); }
+
   step('点进一段会话，返回键回来；再点进，浏览器的返回也一样');
   await bar(2); await on('/messages.html'); await tap('.clist a.crow2'); await P.until('会话', `${F}.classList.contains('sub')`); await sleep(900); ok(/messages\.html#c=\d+/.test(await at()), await at()); ok(await inn(`!document.hidden`) && await P.ev(`document.querySelector('.tabs iframe.on').contentDocument.hidden`), '只有眼前这一屏算看得见'); await pic(P, 'chat');
   await tap('.aback'); await on('/messages.html'); ok(await depth() === 0, '返回键'); await tap('.clist a.crow2'); await P.until('会话', `${F}.classList.contains('sub')`); await sleep(900); await P.ev('history.back()'); await on('/messages.html'); ok(await depth() === 0, '浏览器的返回');

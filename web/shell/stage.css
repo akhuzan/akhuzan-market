@@ -1,6 +1,6 @@
 /* 从手机桌面打开时的外壳。颜色与网站同一套 */
-:root{--bg:#fff;--line:#ebeeed;--ink:#24282b;--ink3:#8f969a;--on:#2c6a53;--red:#c8485c;--bar:56px;--sab:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root{--bg:#141615;--line:#262a28;--ink:#e9ece9;--ink3:#7b827e;--on:#a5d3bf;--red:#d5606f}}
+:root{--bg:#fff;--line:#ebeeed;--ink:#24282b;--ink3:#8f969a;--on:#2c6a53;--red:#c8485c;--wait:#f5f7f6;--bar:56px;--sab:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root{--bg:#141615;--line:#262a28;--ink:#e9ece9;--ink3:#7b827e;--on:#a5d3bf;--red:#d5606f;--wait:#1b1e1d}}
 html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);overscroll-behavior:none}
 body{font:14px/1.5 -apple-system,"PingFang SC",system-ui,sans-serif;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
 .ph{position:fixed;inset:0;overflow:hidden;background:var(--bg)}
@@ -21,6 +21,14 @@ nav i[hidden]{display:none}
 /* 页面里开着弹层：那一屏伸到最下边，盖住底栏 */
 .tabs.full{bottom:0;z-index:1}
 .kb nav{display:none}.kb .tabs{bottom:0}
+/* 还没画好的一屏 */
+.ghost{position:absolute;inset:0;background:var(--bg);padding:66px 20px 0;box-sizing:border-box;z-index:2}
+.ghost.sub{z-index:5}
+.ghost svg{position:absolute;top:15px;inset-inline-start:18px;width:24px;height:24px;fill:none;stroke:var(--ink);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ghost[dir=rtl] svg{transform:scaleX(-1)}
+.ghost b{position:absolute;top:18px;inset-inline-start:20px;width:96px;height:22px;border-radius:8px;background:var(--wait)}
+.ghost i{display:block;height:72px;margin-bottom:16px;border-radius:18px;background:var(--wait)}
+.ghost i:nth-of-type(3){width:64%;height:20px;border-radius:8px}.ghost i:nth-of-type(4){width:82%;height:20px;border-radius:8px}
 .shade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none}
 .pic{position:absolute;inset:0;z-index:20;display:grid;place-items:center;background:#000;padding:env(safe-area-inset-top,0px) 0 var(--sab)}
 .pic img{max-width:100%;max-height:100%;object-fit:contain}
