@@ -1735,7 +1735,10 @@ div.ag[role=button]:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
 .blist+.pad{border-top:1px solid var(--line);padding-top:20px}
 .blist+.hint.pad{border-top:0;padding-top:4px}
 .bfoot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;border-top:1px solid var(--line);font-size:13.5px;color:var(--ink2)}
-@media (max-width:560px){.bitem{gap:10px}.bright{flex-direction:column;align-items:flex-end;gap:6px}.btrack li{font-size:11px}.bfoot{flex-wrap:wrap}}
+@media (max-width:560px){.bitem{gap:10px}.bright{flex-direction:column;align-items:flex-end;gap:6px}
+  /* 中文以外，保管期那句很长：放到商品名下面，不把名字挤成一字一行 */
+  :root:not(:lang(zh)) .bitem{row-gap:8px}:root:not(:lang(zh)) .bitem .bright{grid-column:2;flex-direction:row;flex-wrap:wrap;align-items:center}:root:not(:lang(zh)) .bitem.plain .bright{grid-column:1}.bitem .bright:empty{display:none}
+  .btrack li{font-size:11px}.bfoot{flex-wrap:wrap}}
 /* 代购：运费表与禁寄 */
 .sech2{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
 .sech2 h2{margin:0}
@@ -1949,7 +1952,7 @@ html:not([lang^=zh]) .dfrow{grid-template-columns:120px minmax(0,1fr)}
 .rlpair{display:inline-flex;gap:10px;margin-inline-start:auto}
 .quote .acts .pk{height:42px}
 .acctmain .row:has(>.v .seg),.acctmain .row:has(>.seg){flex-wrap:wrap}
-@media (max-width:640px){.sorders .lr .ost{flex:1 0 100%}.sorders .lr{justify-content:flex-start}}
+@media (max-width:640px){.sorders .lr .ost{flex:1 0 100%;white-space:normal}.sorders .lr{justify-content:flex-start}}
 
 /* ---------- 从右往左排的语言（阿拉伯文）：左右两侧已经按行首行尾写，只剩指向的图标与几处位移要翻过来；
    地址、哈希、链接与代码照旧从左往右 ---------- */
