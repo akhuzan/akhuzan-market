@@ -9573,9 +9573,9 @@ async fn a_want_from_asking_to_paying() {
     assert_eq!(made(&number, json!({})).await.0, 400);
     assert_eq!(post(&pick, &shop_t, json!({"ref": number})).await.0, 404, "the buyer picks");
     assert_eq!(post(&pick, &buyer_t, json!({"ref": number})).await.0, 200);
-    // Picked is not ordered: still the last four alone.
+    // Picked is not ordered: still nothing of the buyer, no end of the address either.
     let p = srv.get_as("/api/conversations", &shop_t).await.1[0]["peer"].clone();
-    assert_eq!((&p["address"], p["tail"].as_str()), (&Value::Null, Some(&buyer[38..])), "{p}");
+    assert_eq!(p, json!({"address": null, "nickname": "", "avatar": null}));
     assert!(notes(shop.clone()).contains(&"picked".to_string()));
     assert_eq!(srv.get("/api/wants").await.1["wants"], json!([]));
     // Down: for its buyer and the shops that dealt with it, no longer for whoever has the address.

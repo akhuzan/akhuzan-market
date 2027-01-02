@@ -129,12 +129,13 @@ impl Conversation {
     pub(crate) fn shown(&self, c: &Connection, me: &str, listed: &crate::wants::Listed) -> rusqlite::Result<bool> {
         Ok(!self.want() || self.buyer == me || crate::wants::known(c, self.id, &self.seller, listed)?)
     }
-    /// The other side as `me` sees it; before an order, the last four of a buyer's address.
+    /// The other side as `me` sees it. Before an order nothing of a buyer: any part of its address
+    /// would match it with what it asked the same shop elsewhere.
     fn peer_seen(&self, c: &Connection, me: &str, listed: &crate::wants::Listed) -> ApiResult<Value> {
         if self.shown(c, me, listed)? {
             return peer_json(c, self.peer(me), self.role(me) == "seller");
         }
-        Ok(json!({"address": null, "tail": &self.buyer[self.buyer.len() - 4..], "nickname": "", "avatar": null}))
+        Ok(json!({"address": null, "nickname": "", "avatar": null}))
     }
     /// Whether it is with the market's help desk.
     pub(crate) fn support(&self) -> bool {
