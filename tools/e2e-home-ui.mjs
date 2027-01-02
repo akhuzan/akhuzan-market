@@ -1,0 +1,80 @@
+#!/usr/bin/env node
+// 验收：从手机桌面的图标打开。环境同 tools/e2e-buying-ui.mjs（本机模拟链加一台临时服务器），不联网。
+//
+//   node tools/e2e-home-ui.mjs [--bin <akhuzan-market>] [--shots <存截图的目录>]
+//
+// 手机浏览器：顶上一条「放到桌面」，六种语言；步骤单；关了不再出现，「我的」里还有一行；电脑上没有
+// 从桌面打开：每一页都进外壳；第一次选身份；底栏、点进、返回键与浏览器的返回；弹层先收；登录、未读；换语言；通知点开
+import { writeFileSync, mkdirSync } from 'node:fs'; import { createHash } from 'node:crypto'; import { join } from 'node:path';
+import { start, REPO } from './buying-env.mjs'; import { demo } from './buying-demo.mjs'; import { browser, step, ok } from './ui-tab.mjs';
+const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; }, SHOTS = arg('--shots'), J = JSON.stringify, sleep = ms => new Promise(r => setTimeout(r, ms));
+if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+const env = await start({ port: 20000 + process.pid % 20000 * 2, bin: arg('--bin', join(REPO, 'target/debug/akhuzan-market')) }), { tab, kill } = browser(env.site, null);
+const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1', DROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36';
+const phone = async (T, ua) => { await T.cdp('Emulation.setUserAgentOverride', { userAgent: ua }); await T.cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); await T.cdp('Emulation.setTouchEmulationEnabled', { enabled: true }); };
+const pic = async (T, n) => { if (SHOTS) { const r = await T.cdp('Page.captureScreenshot', { format: 'png' }); writeFileSync(join(SHOTS, n + '.png'), Buffer.from(r.result.data, 'base64')); } };
+let code = 1;
+try {
+  const who = await demo(env);
+
+  step('手机浏览器：顶上一条「放到桌面」，六种语言');
+  const B = await tab();
+  for (const [ua, n] of [[IPHONE, 3], [DROID, 3]]) {
+    await phone(B, ua);
+    for (const l of ['', '/en', '/es', '/ar', '/fr', '/id']) { await B.go(l + '/', `!!document.querySelector('#homebar')`); const r = await B.ev(`(() => { const b = document.querySelector('#homebar'), a = b.getBoundingClientRect(), k = b.querySelector('#hs-how').getBoundingClientRect(); return [a.top === 0, a.height < 96, k.left >= 0 && k.right <= innerWidth, document.documentElement.scrollWidth <= innerWidth, b.querySelector('#hs-how').scrollWidth <= Math.ceil(k.width)]; })()`); ok(r.every(Boolean), (l || '/zh') + ' ' + J(r)); if (l !== '/fr') continue; await pic(B, 'bar-fr'); }
+    await B.go('/', `!!document.querySelector('#homebar')`); await B.click('#hs-how'); await B.has('.sheet', ua === IPHONE ? '添加到主屏幕' : '安装应用'); ok(await B.ev(`document.querySelectorAll('.sheet .gstep').length`) === n, '三步'); await sleep(500); await pic(B, ua === IPHONE ? 'how-ios' : 'how-android'); await B.click('.sheet footer .btn');
+  }
+  await B.click('#homebar .iconbtn'); await B.go('/start.html'); await sleep(300); ok(await B.ev(`!document.querySelector('#homebar')`), '关了，换一页也没有');
+  await B.go('/me.html', `!!document.querySelector('.setlist, #me .row, #me .btn')`);
+  const D = await tab(); await D.go('/'); await sleep(300); ok(await D.ev(`!document.querySelector('#homebar')`), '电脑上没有');
+
+  step('从桌面打开：哪一页都进外壳；第一次先选身份');
+  const P = await tab(); await phone(P, IPHONE); await P.cdp('Page.addScriptToEvaluateOnNewDocument', { source: `Object.defineProperty(Navigator.prototype, 'standalone', { get: () => true, configurable: true }); try { if (!localStorage.getItem('am.session') && self === top && location.origin === ${J(env.site)}) { localStorage.setItem('am.session', ${J(J(who.buyer.token))}); } } catch (e) { }` });
+  /* 眼前这一屏：里面的字、点里面的东西 */
+  const F = `(() => { const l = [...document.querySelectorAll('iframe.on')]; return l.sort((a, b) => (b.classList.contains('sub') - a.classList.contains('sub')) || (+b.style.zIndex || 0) - (+a.style.zIndex || 0) || (a.compareDocumentPosition(b) & 2 ? -1 : 1))[0]; })()`;
+  const at = () => P.ev(`(f => f ? f.contentWindow.location.pathname + f.contentWindow.location.hash : '')(${F})`), inn = x => P.ev(`((window, document, location) => (${x}))(...(w => [w, w.document, w.location])(${F}.contentWindow))`), on = (p, secs = 12) => P.until('露面的是 ' + p, `(f => !!f && (f.contentWindow.location.pathname + f.contentWindow.location.hash) === ${J(p)} && f.contentDocument.documentElement.classList.contains('drawn'))(${F})`, secs).then(() => sleep(450));
+  const tap = async q => { await P.until(q, `(f => !!f && !!f.contentDocument.querySelector(${J(q)}))(${F})`, 12); return inn(`document.querySelector(${J(q)}).click()`); }, bar = i => P.ev(`document.querySelectorAll('nav button')[${i}].click()`), depth = () => P.ev(`document.querySelectorAll('iframe.sub.on').length`);
+  await P.cdp('Page.navigate', { url: env.site + '/' }); await P.until('外壳', `location.pathname === '/shell.html'`, 15); await on('/hello.html'); await sleep(2600); await pic(P, 'hello');
+  ok(await inn(`document.documentElement.classList.contains('app') && !document.querySelector('header.top, .tabbar, .foot')`), '套的是应用的版式'); await tap('.rolecard'); await on('/agents.html'); await sleep(500); ok(await depth() === 0, '选了买家，到代购页签'); await pic(P, 'agents');
+
+  step('底栏');
+  for (const [i, p] of [[1, '/goods.html'], [2, '/messages.html'], [3, '/orders.html'], [4, '/me.html']]) { await bar(i); await on(p); ok(await P.ev(`document.querySelectorAll('nav button')[${i}].classList.contains('on')`), p); await pic(P, 'tab' + i); }
+
+  step('点进一段会话，返回键回来；再点进，浏览器的返回也一样');
+  await bar(2); await on('/messages.html'); await tap('.clist a.crow2'); await P.until('会话', `${F}.classList.contains('sub')`); await sleep(900); ok(/messages\.html#c=\d+/.test(await at()), await at()); ok(await inn(`!document.hidden`) && await P.ev(`document.querySelector('.tabs iframe.on').contentDocument.hidden`), '只有眼前这一屏算看得见'); await pic(P, 'chat');
+  await tap('.aback'); await on('/messages.html'); ok(await depth() === 0, '返回键'); await tap('.clist a.crow2'); await P.until('会话', `${F}.classList.contains('sub')`); await sleep(900); await P.ev('history.back()'); await on('/messages.html'); ok(await depth() === 0, '浏览器的返回');
+
+  step('弹层：底栏变暗；返回先收弹层');
+  await bar(4); await on('/me.html'); await tap('.mlist .mrow'); await P.until('弹层', `!!${F}.contentDocument.querySelector('.mask.on')`); await sleep(400); ok(await P.ev(`document.querySelector('nav').classList.contains('dim')`), '底栏暗了'); await pic(P, 'sheet'); await P.ev('history.back()'); await P.until('收了', `!${F}.contentDocument.querySelector('.mask.on')`, 5); await sleep(300); ok(await at() === '/me.html' && !await P.ev(`document.querySelector('nav').classList.contains('dim')`), '还在这一页，底栏亮回来');
+
+  step('我的里一栏、帮助、关于');
+  await tap('.mlist a[href="help.html"]'); await on('/help.html'); await pic(P, 'help'); await tap('.aback'); await on('/me.html'); await tap('.mlist a[href="about.html"]'); await on('/about.html'); await pic(P, 'about'); ok((await inn(`document.querySelector('#abar .at').textContent`)).includes('关于'), '标题'); await tap('.aback'); await on('/me.html');
+
+  step('换身份、换语言');
+  await inn(`(k => k.dispatchEvent(new MouseEvent('click')))(document.querySelector('#a-role'))`); await tap('.rmenu [data-r=seller]'); await on('/seller.html'); ok(await P.ev(`document.querySelector('nav button.on').dataset.tab`) === 'seller', '卖家那一边'); await pic(P, 'seller');
+  await bar(4); await on('/seller-shop.html'); await tap('.mlist .mrow'); await tap('.opt[lang=ar]'); await on('/ar/seller-shop.html', 20); await sleep(500); ok(await P.ev(`document.querySelector('nav').dir`) === 'rtl', '阿拉伯语从右往左'); await pic(P, 'ar');
+
+  step('再打开：记得身份与语言；带着网址来的直接开在上面；通知点开也是');
+  await P.cdp('Page.navigate', { url: 'about:blank' }); await P.cdp('Page.navigate', { url: env.site + '/shell.html?l=zh' }); await on('/ar/seller.html'); ok(true, '直接到卖家');
+  await P.cdp('Page.navigate', { url: 'about:blank' }); await P.cdp('Page.navigate', { url: env.site + '/fees.html' }); await on('/fees.html'); ok(await depth() === 1, '费用页开在上面，底下是页签'); await tap('.aback'); await P.until('退回页签', `document.querySelectorAll('iframe.sub.on').length === 0`, 8);
+  await P.ev(`navigator.serviceWorker && navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { open: '/legal.html' } }))`); await on('/legal.html'); ok(true, '通知点开');
+
+  step('用 Eravon 登录：签完开在另一个标签页，结果交回外壳里正等着的那一屏');
+  for (const [name, more] of [['认得 Navigation 的浏览器', ''], ['不认得的（旧一些的 iPhone）', `Object.defineProperty(window, 'navigation', { value: undefined, configurable: true });`]]) {
+    const L = await tab(); await phone(L, DROID); await L.cdp('Page.addScriptToEvaluateOnNewDocument', { source: `Object.defineProperty(Navigator.prototype, 'standalone', { get: () => true, configurable: true }); ${more} if (self === top && location.origin === ${J(env.site)} && !localStorage.getItem('am.met')) { localStorage.setItem('am.met', '1'); localStorage.setItem('am.lang', '"zh"'); }` });
+    const f = q => `(f => f && ${q.replaceAll('$d', 'f.contentDocument')})(${F})`; await L.cdp('Page.navigate', { url: env.site + '/' }); await L.until('页签', f(`$d.documentElement.classList.contains('drawn')`), 15);
+    const E = await L.ev(`(f => f.contentWindow.AMKeys.generate().then(k => ({ priv: k.priv, address: k.address })))(${F})`); await L.ev(`document.querySelectorAll('nav button')[4].click()`); await L.until('我的', f(`f.contentWindow.location.pathname === '/me.html' && !!$d.querySelector('#me .btn')`)); await sleep(500);
+    await L.ev(`${F}.contentWindow.AM.openLogin()`); await L.until('登录', f(`!!$d.querySelector('#lg-eravon')`)); await L.ev(`${F}.contentDocument.querySelector('#lg-eravon').click()`); const link = await L.until('链接', f(`($d.querySelector('#lg-open') || {}).href`)), q = new URLSearchParams(link.split('?')[1]), back = Buffer.from(q.get('back'), 'base64url').toString();
+    const said = `eravon.login/1\nsite:${new URL(env.site).hostname}\naddress:${E.address}\nnonce:${q.get('n')}\nexpires:${q.get('x')}\nback:${createHash('sha256').update(back).digest('hex')}`, sig = await L.ev(`${F}.contentWindow.AMKeys.signPersonal(${J(E.priv)}, ${J(said)})`);
+    await L.cdp('Runtime.evaluate', { expression: `window.__w = window.open(${J(`${back}&eravon_proof=${sig}&eravon_address=${E.address}&eravon_seat=buyer`)})`, userGesture: true });
+    await L.until('登录好了', `!!localStorage.getItem('am.session') && location.pathname === '/shell.html'`, 15); await L.until('请新账号设密码', f(`!!$d.querySelector('#pw-form')`), 15); await L.ev(`[...${F}.contentDocument.querySelectorAll('.mask:not(.bye) .sheet header .x')].at(-1).click()`); await L.until('账号出现在「我的」', f(`$d.body.innerText.toLowerCase().includes(${J(E.address.slice(-4).toLowerCase())})`), 15); ok(true, name); await sleep(600); await pic(L, more ? 'login-old' : 'login');
+    /* 脚本换地址：页签那一屏还在原处，去的那一页另开一屏 */
+    await L.ev(`${F}.contentWindow.location.href = '/fees.html'`); await L.until('另开一屏', `(f => f && f.classList.contains('sub') && f.contentWindow.location.pathname === '/fees.html')(${F})`, 10); await sleep(700); ok(await L.ev(`document.querySelector('.tabs iframe.on').contentWindow.location.pathname`) === '/me.html', '脚本跳转：另开一屏，底下的页签还是原来那一页'); ok(!L.errs.length, '没有报错 ' + (L.errs[0] || ''));
+  }
+
+  step('电脑上、或浏览器里打开外壳的网址：照网站原来的样子');
+  await D.go('/shell.html?l=en', `location.pathname === '/en/'`).catch(() => { }); ok(await D.ev(`location.pathname`) === '/en/', '电脑上回到网站');
+  for (const T of [B, P, D]) ok(!T.errs.length, '没有报错 ' + (T.errs[0] || ''));
+  code = 0;
+} catch (e) { console.error(e.stack || e); } finally { kill(); env.stop(); }
+process.exit(code);

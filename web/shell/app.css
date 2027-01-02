@@ -1,0 +1,516 @@
+
+/* ==================== 圣山市场 · 安卓应用 ====================
+   颜色、字、圆角照网站；这里只管手机应用的骨架与疏密。
+   疏密的尺：屏边 20，卡片内 18，同组之间 12，两组之间 28，标题到内容 14。正文 15.5，次要 13.5，不用更小的字。 */
+html.app{--hh:54px;--sat:0px;--sab:0px;--pad:20px;--r:16px;--r-card:18px;scroll-padding-top:calc(var(--sat) + 70px);-webkit-tap-highlight-color:transparent}
+.app body{padding-bottom:calc(28px + var(--sab));font-size:15.5px;line-height:1.62;overscroll-behavior-y:none;-webkit-user-select:none;user-select:none}
+.app :is(input,textarea,pre,code,.mono,.msg .b,p,h1,h3,.crow .v){-webkit-user-select:text;user-select:text}
+.app main.wrap,.app main.wrap.col,.app main.wrap.pair,.app main.wrap.list{padding:6px var(--pad) 0;margin:0;max-width:none;width:100%}
+.app .langsw{display:none}
+/* 一点就有反应：按下去略沉、略暗，抬手弹回 */
+.app :is(.btn,.card,.ag,.agcard,.cat,.ptile,.opt,.akey,.row[href],a.oshort,.crow2,.subtile,.hit,.filerow,.rolecard,.oitem[href],.chip,.pmore,.seg button,.linkbtn,.gkind,.shoprow){transition:transform .16s cubic-bezier(.2,.8,.2,1),background-color .16s,opacity .16s}
+.app :is(.btn,.chip,.akey,.pmore,.seg button):active{transform:scale(.955)}
+.app :is(.card,.ag,.agcard,.ptile,.rolecard,.subtile,.cat,a.oshort,.gkind):active{transform:scale(.978)}
+.app :is(.opt,.row[href],.hit,.filerow,.oitem[href],.shoprow,.linkbtn):active{opacity:.55}
+.app .rise{animation:none}
+
+/* ---------- 标题栏 ---------- */
+.abar{position:sticky;top:0;z-index:45;display:flex;align-items:center;gap:4px;height:calc(54px + var(--sat));padding:var(--sat) 8px 0;background:var(--bg);transition:box-shadow .2s}
+.istab .abar{padding-inline:var(--pad) 8px;height:calc(56px + var(--sat))}
+.abar.up{box-shadow:0 1px 0 var(--line)}
+.abar .at{flex:1;min-width:0;font-size:17.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.abar .at.two{display:flex;flex-direction:column;align-items:flex-start;gap:1px;line-height:1.2}.abar .at.two>span{max-width:100%;overflow:hidden;text-overflow:ellipsis}.abar .at.two .caddr{position:relative;margin:0;padding:0;font-size:12.5px;line-height:1.3}.abar .at.two .caddr::after{content:'';position:absolute;inset:-24px -12px -8px}
+.istab .abar .at{font-size:25px;font-weight:700;letter-spacing:-.01em;display:flex;align-items:center;gap:9px}
+:is(:lang(zh)).istab .abar .at{letter-spacing:0}
+.akey{flex:none;width:44px;height:44px;border:0;border-radius:50%;background:none;display:grid;place-items:center;color:var(--ink);padding:0}
+.akey svg{width:23px;height:23px}
+[dir=rtl] .aback svg{transform:scaleX(-1)}
+.aacts{display:flex;align-items:center;flex:none}
+.aacts .iconbtn{width:44px;height:44px;border:0;background:none;color:var(--ink)}
+.aacts .iconbtn svg{width:21px;height:21px}
+.app .pagehead{margin:0 0 16px;padding:0}
+.app .pagehead h1{display:none}
+.app .pagehead.bare{display:none}
+.app .pagehead.flat{display:flex;justify-content:flex-end}
+.offline{position:sticky;top:calc(54px + var(--sat));z-index:44;padding:9px var(--pad);background:var(--warn-soft);color:var(--warn);font-size:13.5px;text-align:center}
+.istab .offline{top:calc(56px + var(--sat))}
+.pull{position:fixed;top:calc(var(--sat) + 14px);left:50%;z-index:46;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:var(--bg);box-shadow:0 2px 14px rgba(20,40,32,.16);color:var(--accent-ink);opacity:0;transform:translate(-50%,0);transition:transform .22s cubic-bezier(.2,.8,.2,1),opacity .2s;pointer-events:none}
+.pull.live{transition:none}.pull svg{width:20px;height:20px}
+.spin{display:block;width:20px;height:20px;border-radius:50%;border:2.4px solid var(--accent-line);border-inline-end-color:transparent}
+.pull.go svg,.waitbox .spin{animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.asearch{flex:1;min-width:0;display:flex;align-items:center;gap:8px;height:42px;margin-inline-end:8px;padding:0 14px;border-radius:var(--r-pill);background:var(--bg2);color:var(--ink3)}
+.asearch input{flex:1;min-width:0;border:0;background:none;outline:0;font:inherit;font-size:16px;color:var(--ink)}
+.asearch input::-webkit-search-cancel-button{-webkit-appearance:none}
+.hits{padding-top:8px}.hits h2{font-size:14px;font-weight:600;color:var(--ink3);margin:10px 0 12px}
+.hit{display:flex;align-items:center;gap:14px;min-height:54px;color:var(--ink)}
+.hit svg{color:var(--ink3)}.hit span:last-child{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chipset{display:flex;flex-wrap:wrap;gap:10px}
+
+/* ---------- 弹层：从底下上来，顶上一条可以往下拖 ---------- */
+.app .mask{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(10,12,11,calc(.42 * var(--fade,1)));transition:opacity .2s}
+.app .sheet{width:100%;max-height:calc(100vh - var(--sat) - 40px);border-radius:24px 24px 0 0;padding-bottom:max(var(--sab),14px);transform:translateY(100%);transition:transform .28s cubic-bezier(.2,.85,.2,1)}
+.istab .sheet{padding-bottom:14px}
+.app .mask.on .sheet{transform:none}
+/* 只露最前面一张是网站的做法；应用里后面那张滑下去、滑回来 */
+.app .mask.over{background:transparent}
+.app .mask.on.under .sheet{opacity:1;transform:translateY(100%);visibility:hidden;transition:transform .28s cubic-bezier(.2,.85,.2,1),visibility 0s .28s}
+.app .sheet>header{position:relative;padding:24px 20px 12px}
+.app .sheet>header b{font-size:18.5px;font-weight:650;line-height:1.35}
+.app .sheet>header .x{width:34px;height:34px}
+.grab{position:absolute;top:9px;left:50%;width:38px;height:4.5px;margin-inline-start:-19px;border-radius:9px;background:var(--line2)}
+.app .sheet .sbody{padding-inline:20px}
+.app .sheet footer{padding:14px 20px 6px;gap:12px}
+.app .sheet footer .btn{min-height:50px;flex:1;justify-content:center;font-size:16px}
+.app .sheet footer .pk.ai.lead{height:auto;min-height:50px;flex:1;justify-content:center;font-size:16px}
+.app .sheet footer .btn.ghost{flex:0 1 auto;min-width:96px}
+.app .btn{min-height:42px}.app .btn.sm{min-height:36px}.app .btn.lg{min-height:52px;font-size:16.5px}
+.app .inp,.app .sel,.app .ta{font-size:16px;min-height:50px}.app .ta{min-height:110px}
+.app .lead{font-size:15.5px;color:var(--ink2);margin:0 0 18px}
+.optlist{display:flex;flex-direction:column}
+.optlist .opt{display:flex;align-items:center;gap:16px;width:100%;min-height:60px;padding:0;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;text-align:start;font-size:16.5px}
+.optlist .opt:last-child{border:0}.optlist .opt b{flex:1;font-weight:500}.optlist .opt svg{width:24px;height:24px;color:var(--ink2)}
+.inbar{height:8px;border-radius:9px;background:var(--bg3);overflow:hidden;margin:4px 0 14px}.inbar i{display:block;height:100%;width:0;border-radius:9px;background:var(--accent-line);transition:width .4s linear}
+.instate{font-variant-numeric:tabular-nums;min-height:26px;margin:0 0 6px;color:var(--ink2);font-size:15px}.inallow{display:block;margin-top:8px;color:var(--ink)}
+.waitbox{display:flex;flex-direction:column;align-items:center;gap:20px;text-align:center;padding:22px 8px 10px}.waitbox .spin{width:34px;height:34px}
+.filelist{display:flex;flex-direction:column;gap:10px;margin-bottom:14px}
+.filerow{display:flex;align-items:center;gap:14px;width:100%;min-height:58px;padding:0 16px;border:0;border-radius:14px;background:var(--bg2);text-align:start;font-size:15px}.filerow span:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere}
+.pinw{position:relative;flex:1;min-width:0;display:flex}.pinw input{flex:1;min-width:0;padding-inline-end:70px!important}
+.pastekey{position:absolute;inset-inline-end:6px;top:50%;transform:translateY(-50%);height:38px;padding:0 14px;border:0;border-radius:var(--r-pill);background:var(--accent-soft);color:var(--accent-ink);font-weight:600;font-size:14.5px}
+
+/* ---------- 会话占一整屏 ---------- */
+.conv .pagehead,.conv .ntbar,.conv .chead,.conv .clist{display:none!important}
+.conv body{padding-bottom:0}
+.conv .msgs.open{position:fixed;inset:calc(54px + var(--sat)) 0 0;padding:0 0 var(--sab);z-index:1}
+
+/* ---------- 应用里没有的 ---------- */
+/* 改库存要到电脑上的 Eravon 卖家席去，手机上的打不开那一页 */
+.app .stkstep a.btn{display:none}
+.app .crumb{display:none!important}
+/* 「前往 Eravon 订单」与「发给 AI 助手」各成一枚，字写全 */
+.app .pkjoin{display:contents}
+.app .pkjoin>.btn,.app .pkjoin>.pk{border-radius:var(--r-pill)!important}
+.app .pk.ai:not(.lg,.lead){height:36px;padding:0 15px}.app .quote .btn.primary+.pk.ai{height:42px;padding:0 18px;font-size:14.5px}.app .pkjoin>.btn+.pk{margin:0;align-self:auto}
+.app .pkjoin>.pk .full{display:inline}.app .pkjoin>.pk .brief{display:none}
+
+/* ---------- 买、卖、推广 ---------- */
+.mlist{border-radius:var(--r-card);background:var(--bg2);overflow:hidden}
+.mrow{display:flex;align-items:center;gap:14px;width:100%;min-height:58px;padding:8px 18px;border:0;background:none;text-align:start;font-size:16px;color:var(--ink);position:relative;transition:background-color .15s}
+.mrow+.mrow::before{content:"";position:absolute;top:0;inset-inline:18px 0;height:1px;background:var(--line)}
+.mrow:active{background:var(--bg3)}
+.mrow .k{flex:1;min-width:0}.mrow .v{color:var(--ink3);font-size:14.5px;text-align:end}.mrow .v.hot{color:var(--accent-ink);font-weight:600}
+.mrow>svg:last-child,.mrow>.ic:last-child{color:var(--ink3);flex:none}
+.mrow>.ic:first-child{color:var(--accent-ink)}
+.mgroup{margin-top:28px}.mgroup h2{font-size:14px;font-weight:600;color:var(--ink3);margin:0 4px 10px}
+.ahead{display:grid;justify-items:center;gap:4px;margin:10px 0 30px;text-align:center}.ahead .helloseal{margin:0 auto 14px}.ahead b{font-size:20px;font-weight:600}
+.aver{color:var(--ink3);font-size:14px}
+
+/* ---------- 我的 ---------- */
+.app #me .stack{gap:14px}
+.app #me .box,.app .oshort,.app .whocard,.app .mecard,.app #sshop .box{border:0;background:var(--bg2);border-radius:var(--r-card)}
+.app .whocard{padding:18px}
+.app .mecard .whocard{padding-bottom:10px}.app .trio{padding:0 8px 10px}.app .trio a{padding:10px 8px;transition:background-color .16s}.app .trio a:hover{background:none}.app .trio a:active{background:var(--bg3,var(--line))}
+.app #me .box .row{min-height:58px;padding-inline:18px;font-size:16px}
+.app .oshort{padding:18px}
+.app .oshort .og{margin-top:14px}
+.mlist+.mlist,.istab #me+.mlist,.istab #sshop+.mlist{margin-top:14px}
+/* 卖家的「我的」与买家的同一套样子 */
+.app #sshop .stack{gap:14px}.app #sshop .box .row{min-height:58px;padding-inline:18px;font-size:16px}.istab #sshop .setlist .k{color:var(--ink)}
+.app #ag-terms{margin-top:14px}
+/* 客服与帮助、关于归在一组；语言在「我的」里，账户页不再放一份 */
+.istab #me .setlist .row[href="support.html"],.app #me .row[href="#"]{display:none}
+.istab #me .setlist .k{color:var(--ink)}
+
+/* ---------- 首页 ---------- */
+.app .dg{padding:24px 20px 16px;border-radius:24px;margin:2px 0 30px;background:var(--accent-soft);border:0}
+.app .dg :is(.dgmain,.dgtop){display:block;padding:0;margin:0;background:none;border:0;border-radius:0}
+.app .dg h1{display:block;font-size:26px;line-height:1.32;margin:0 0 10px;letter-spacing:-.01em}
+.app .dg .dgtop p{font-size:15px;color:var(--ink2);margin:0 0 18px;line-height:1.65}
+.app .paste .pin{flex-direction:column;gap:12px;align-items:stretch}
+.app .paste .pinw input,.app .paste .pin>input{height:54px;border-radius:16px;background:var(--bg);font-size:16px;padding-inline-start:18px}
+.app .paste .pin .btn{height:54px;border-radius:16px;font-size:17px;font-weight:650;justify-content:center}
+.app :is(.dg,.agask) .paste .pin .btn{background:color-mix(in srgb,var(--accent-line) 46%,var(--accent))}
+.app .nolink{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;margin:6px 0 0;font-size:15px;white-space:normal;text-align:center;line-height:1.4;text-wrap:balance}.app .nolink .ic,.app .nolink>svg{flex:none}
+.app .whereto{margin:0 0 32px;padding:0;border:0}
+.app :is(.whereto h3,.sech h2){font-size:19px;font-weight:650;margin:0 0 14px;line-height:1.35}
+.app .sech{margin:0 0 14px;align-items:baseline}.app .sech h2{margin:0}
+.app .pgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.app .ptile{min-height:72px;padding:12px 14px;border:0;background:var(--bg2);border-radius:16px;gap:12px}
+.app .ptile b{font-size:15.5px;font-weight:600}.app .ptile small{font-size:13px}
+.app .ptile.on{background:var(--accent)}
+.app .pmore{width:100%;justify-content:center;min-height:48px;margin-top:12px;border:0;border-radius:16px;background:var(--bg2);color:var(--accent-ink);font-weight:600;font-size:15px;display:flex;align-items:center;gap:6px}
+.app #agentsec,.app .howsec{margin:0 0 32px}
+.app .ags{display:flex;flex-direction:column;gap:14px}
+.app .howsec{position:relative;margin:0;padding:20px;border-radius:24px;background:var(--bg2)}
+.app .howsec h2{margin:0 34px 16px 0;font-size:17px;font-weight:650;line-height:1.35}[dir=rtl] .howsec h2{margin:0 0 16px 34px}
+.app .howsec .how3{display:flex;flex-direction:column;gap:16px;margin:0;padding:0;list-style:none}
+.app .howsec .how3 li{display:flex;gap:14px;font-size:14.5px;line-height:1.55;color:var(--ink2);padding:0;border:0}
+.app .howsec .how3 li b{display:block;font-size:15.5px;color:var(--ink);margin-bottom:1px}
+.app .howsec .how3 i{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--accent);color:var(--on-accent);font-style:normal;font-weight:650}
+/* 右上角的叉：看着小，按得着 */
+.shutx{position:absolute;top:8px;inset-inline-end:8px;width:40px;height:40px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:none;color:inherit;opacity:.6}
+.shutx svg{width:17px;height:17px}.canshut>:is(h2,h3):first-child{padding-inline-end:30px}
+.canshut{position:relative;transition:opacity .13s,transform .13s}.canshut.gone{opacity:0;transform:scale(.98)}
+.app .previewnote.canshut>span{flex:1 0 100%;padding-inline-end:30px}
+/* 商品页签的分类：两排，每排五个；字长的语言改成两排横着滑 */
+.app .cats{display:block;margin:0 0 10px}
+.app .cats .catlist{flex:none;width:100%;max-width:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px 4px}
+.app .cats .cat{display:flex;flex-direction:column;align-items:center;gap:8px;width:auto;height:auto;min-width:0;min-height:0;padding:0;border:0;border-radius:0;box-shadow:none;background:none;color:var(--ink2);font-size:13px;line-height:1.3;text-align:center;white-space:normal}
+.app .cats .ci{flex:none;display:grid;place-items:center;width:54px;height:54px;border-radius:18px;background:var(--accent-soft);color:var(--accent-ink)}.app .cats .ci svg{width:25px;height:25px}
+.app .cats .cat.all{margin:0;font-weight:400}.app .cats .cat.all .ci{background:var(--bg2);color:var(--ink2)}
+.app .cats .cat:active .ci{background:var(--accent)}
+.app:not(:lang(zh)) .cats{margin-inline:calc(-1 * var(--pad))}
+.app:not(:lang(zh)) .cats .catlist{grid-template-columns:none;grid-template-rows:auto auto;grid-auto-flow:column;grid-auto-columns:92px;gap:16px 6px;overflow-x:auto;scrollbar-width:none;padding-inline:var(--pad);scroll-padding-inline:var(--pad);scroll-snap-type:x proximity}
+.app:not(:lang(zh)) .cats .cat{scroll-snap-align:start;hyphens:auto;overflow-wrap:break-word}
+.app body[data-page=feed] .feedhead{top:calc(56px + var(--sat));padding:14px 0 12px;background:var(--bg);backdrop-filter:none;-webkit-backdrop-filter:none}.app body[data-page=feed] #feed>.empty{padding-top:34px}
+.hith{display:flex;align-items:center;justify-content:space-between}.app .chipset+.hith{margin-top:22px}
+/* 商品页签：网站首页上半（代购）不在这里放 */
+.app body[data-page=feed] :is(#dg,#agentsec,#promonote,main>.sech){display:none}
+.gsearch{display:flex;align-items:center;gap:10px;width:100%;height:50px;margin:4px 0 18px;padding:0 18px;border:0;border-radius:var(--r-pill);background:var(--bg2);color:var(--ink3);font:inherit;font-size:16px;text-align:start}
+.gsearch span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gsearch:active{background:var(--bg3)}
+.app .previewnote{border-radius:16px;padding:16px 18px;gap:12px;font-size:15px;line-height:1.55}
+.app .feed{gap:14px}
+
+/* ---------- 代购 ---------- */
+.app .agask{padding:20px;border-radius:24px}
+.app #agentspage .wmapbox{margin:22px 0 6px}
+.app .ag,.app .agcard{padding:18px;border-radius:var(--r-card)}
+
+/* ---------- 订单 ---------- */
+.addrfold .addrbar{display:none}
+.app .addrbar{padding:18px;border-radius:var(--r-card);background:var(--bg2);margin-bottom:20px}.app .addrbar .addin{flex-wrap:wrap}.app .addrbar .addin .inp{flex:999 1 150px;min-width:0}.app .addrbar .addin .btn{flex:1 0 auto;height:50px}
+/* 一个地址一行：开关的字长时落到地址下面，移除键钉在右上，不冲出屏幕 */
+.app :is(.addrbar,#nt-buyers) span.addr{position:relative;flex-wrap:wrap;gap:6px 8px;max-width:100%;height:auto;min-height:32px;padding:5px 12px;border-radius:16px}.app :is(.addrbar,#nt-buyers) span.addr:has(>button:last-child:not(.bell)){padding-inline-end:36px}.app :is(.addrbar,#nt-buyers) span.addr .bell{margin:0}.app :is(.addrbar,#nt-buyers) span.addr>button:last-child:not(.bell){position:absolute;top:5px;inset-inline-end:7px}
+.app .subnav.static{margin-inline:0;padding-inline:0}
+/* 吸顶的分栏条接在标题栏下面，跳到某一段时落在它下面 */
+.app .subnav:not(.static){top:calc(var(--hh) + var(--sat));background:var(--bg);backdrop-filter:none;-webkit-backdrop-filter:none}
+.app .sec{scroll-margin-top:14px}
+.app .optabs{margin:0 0 18px;border:0}
+.app .optabs .in{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:14px;background:var(--bg2);border:0}
+.app .optabs a{display:grid;place-items:center;height:42px;border-radius:11px;font-size:15.5px;color:var(--ink2);padding:0;margin:0}
+.app .optabs a::after{display:none}
+.app .optabs a.on{background:var(--bg);color:var(--ink);font-weight:600;box-shadow:var(--shadow-s)}
+.app .olist{gap:16px}.app .ocard{border-radius:20px}
+.app .ordtabs{margin-bottom:18px}
+.app .ordtabs a.past{margin-inline-end:0;padding-inline-end:0}.app .ordtabs a.past.on::after{inset-inline-end:0}
+/* 退货：展开用本站的箭头；发起争议一层，去 Eravon 的键一直在底部 */
+.app .suit summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;list-style:none}
+.app .suit summary::-webkit-details-marker{display:none}
+.app .suit summary::after{content:"";flex:none;width:8px;height:8px;margin-inline-end:4px;border-right:1.8px solid var(--ink3);border-bottom:1.8px solid var(--ink3);transform:translateY(-2px) rotate(45deg);transition:transform .2s}
+.app .suit[open] summary::after{transform:translateY(2px) rotate(-135deg)}
+.app .suit>.rtsteps{margin-top:0}
+.app .rtbox:has(>.suit){padding-bottom:6px}
+.app .claimdoc>.acts{position:sticky;bottom:-20px;margin:0 0 -20px;padding:12px 0 20px;background:var(--bg)}
+.app .claimdoc>.acts .btn{flex:1;min-height:50px;justify-content:center;font-size:16px}
+.app .sheet:has(.claimdoc>.acts) .sbody::after{display:none}
+/* 订单卡的末段，哪种订单都一样：上一行是期限与「详情」，下一行是别的键。键包在 .pkjoin 里的也算进次序 */
+.app .ocard footer:has(.oacts){justify-content:flex-start;gap:8px}
+.app .ocard footer :is(.oacts,.pkjoin){display:contents}
+.app .ocard footer:has(.oacts)>.dl{flex:1 1 55%;min-width:0}.app .ocard footer:has(.oacts)>span:empty{display:none}
+.app .ocard footer .oacts>*,.app .ocard footer .pkjoin>*{order:3}
+.app .ocard footer .oacts>[aria-expanded]{order:1;margin-block:-4px;margin-inline:auto -8px}.app .ocard footer:not(:has(>.dl)) .oacts>[aria-expanded]{margin-inline:-9px auto}
+.app .ocard footer:has(.oacts>[aria-expanded])::after{content:"";order:2;flex:0 0 100%;height:0;margin-bottom:-8px}
+.app .keyfacts .backlink{display:inline}.app .keyfacts .backlink .ic{display:inline-block;vertical-align:-2px;margin-inline-start:3px}
+
+/* ---------- 做代购：两条可展开 ---------- */
+.fh{display:flex;align-items:center;justify-content:space-between;min-height:60px;margin:0!important;padding:0 18px;border-radius:var(--r-card);background:var(--bg2);font-size:16.5px!important;cursor:pointer}
+.fh .ic{transition:transform .2s;transform:rotate(90deg);color:var(--ink3)}.fold .fh .ic{transform:none}
+[dir=rtl] .fold .fh .ic{transform:scaleX(-1)}
+.fold>:not(.fh){display:none!important}
+.app #sagent section.sec{margin:14px 0 0;padding:0;border:0}
+.app #sagent section.sec:not(.fold)>:not(.fh){margin-top:18px}
+/* 条款模板的编辑窗：三格都靠下对齐，小标题紧贴它那一格 */
+.app #dfform .grid3 .f>label{min-height:0}.app #dfform .lab{margin-bottom:4px}.app #dfform .gother .sel{font-weight:400}
+.app #sagent section.sec:not(.fold):has(>.tplbox){margin-bottom:34px}
+
+/* ---------- 上架分步 ---------- */
+.app .steps{display:none}
+.off{display:none!important}
+.whead{margin:0 0 22px}.whead .wbar{height:5px;border-radius:9px;background:var(--bg3);overflow:hidden}.whead .wbar i{display:block;height:100%;border-radius:9px;background:var(--accent-line);transition:width .28s cubic-bezier(.2,.8,.2,1)}
+.wt{display:flex;align-items:baseline;justify-content:space-between;margin-top:14px}.wt b{font-size:21px;font-weight:650}.wt span{color:var(--ink3);font-size:14px}
+.wfoot{position:fixed;inset:auto 0 0;z-index:40;display:flex;gap:12px;padding:12px 20px calc(12px + var(--sab));background:var(--bg);box-shadow:0 -1px 0 var(--line)}
+.wfoot .btn{flex:1;justify-content:center}.wfoot .btn:not(.primary){flex:0 0 34%}
+.wiz body{padding-bottom:calc(96px + var(--sab))}
+.masked .wfoot{z-index:1}
+.app #sellform .field{margin-bottom:24px}
+/* 条款自成一步：步名就是标题 */
+.app .termsec{margin:0;padding:0;border:0}.app .termsec>h2{display:none}
+.app .sell{display:block}
+
+/* ---------- 第一次打开 ---------- */
+.helloseal{display:grid;place-items:center;width:84px;height:84px;margin:6px auto 22px;border-radius:26px;background:var(--accent-soft);color:var(--accent-ink)}
+.helloseal svg{width:48px;height:48px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.hellot{font-size:25px;line-height:1.35;text-align:center;margin:0 0 12px}.app #hello .lead{text-align:center;margin:0 6px 34px;line-height:1.7}
+.hellog{font-size:14px;color:var(--ink3);margin:0 4px 12px}
+.rolecard{display:flex;align-items:center;gap:16px;width:100%;min-height:88px;padding:16px 18px;margin-bottom:12px;border:0;border-radius:20px;background:var(--bg2);text-align:start}
+.rolecard .ri{display:grid;place-items:center;flex:none;width:50px;height:50px;border-radius:16px;background:var(--accent);color:var(--on-accent)}
+.rolecard .rt{flex:1;min-width:0}.rolecard b{display:block;font-size:18px;font-weight:650}.rolecard small{display:block;font-size:14.5px;color:var(--ink2);margin-top:2px;line-height:1.5}
+.rolecard>.ic:last-child{color:var(--ink3)}
+.unfold{position:relative}.pen{position:absolute;inset-inline:0;width:100%;overflow:visible;pointer-events:none}.pen rect{fill:none;stroke:var(--accent-line);stroke-width:1.2}
+.langkey{display:flex;align-items:center;gap:7px;height:42px;padding:0 14px;border:0;border-radius:var(--r-pill);background:var(--bg2);font-size:14.5px;color:var(--ink2)}
+
+/* ---------- 商品 ---------- */
+@media (max-width:900px){.app .gallery{margin:0 calc(-1 * var(--pad)) 20px;width:auto}
+.app .gallery .main{border-radius:0;aspect-ratio:auto;max-height:none;width:100%}.app .gallery .main::after{border-width:0 0 1px}
+.app .gallery .main img{border-radius:0}}
+/* 宽屏上跟着滚动的几栏停在标题栏下面：标题栏比网页的页眉高出状态栏那一截 */
+@media (min-width:901px){.app :is(.gallery,.shopside,.oside,.rail,.acctnav,.aside,.wgal,.apask){top:calc(var(--hh) + var(--sat) + 16px)}}
+.app .info h1{font-size:21px;line-height:1.45}
+.app .list-h1,.app #list>.lhead h1{display:none}
+
+.app .agask .ptile{background:var(--bg)}
+/* ---------- 会话 ---------- */
+.app .composer{padding:10px 14px;gap:10px;align-items:flex-end}
+.app .composer .ta{min-height:48px;height:48px;max-height:132px;padding:12px 16px;border-radius:24px;resize:none;field-sizing:content;line-height:1.45}
+.app .composer .btn{min-height:48px;padding-inline:20px}
+.app .cnote{margin:4px 0;font-size:12.5px}
+.app .log{padding:14px 16px}
+/* 一行会话：按下去是一块圆角的底，左右与屏边、与头像都留够 */
+.app .clist{padding:0;display:grid;gap:4px;align-content:start}.app .crow2{min-height:78px;padding:13px 16px;gap:14px;border-radius:18px}
+.app .crow2:active,.app .crow2.going.going{background:var(--bg2);opacity:1!important}
+/* 按下去已经变淡的行，不再叠网站那层浅灰 */
+.app .row[href]:active:active:active{background:none}
+.app .crow2 :is(.av.lg,.hpic){width:50px;height:50px}
+.app .crow2 b{font-size:16.5px}.app .crow2 .meta span{font-size:14.5px}
+
+/* ---------- 收拾 ---------- */
+.app .lead,.app .hint,.app .note{text-wrap:pretty}.app #hello .lead,.hellot{text-wrap:balance}
+.app .dg h1{text-wrap:wrap}
+.app .acctup,.app .acctmain>h2,.app .acctnav,.app #nt-kinds~.note{display:none}
+.app .linkbtn{flex:none}
+.app .row .v{min-width:0}
+.app .chips{flex-wrap:wrap;overflow:visible;gap:10px}
+.app .chip{height:38px;padding:0 15px;border:0;background:var(--bg2);font-size:14.5px}
+.app .chip.on{background:var(--accent);color:var(--on-accent);font-weight:600}
+.app .subnav.static .in{margin:0!important;max-width:none}
+.app #dl,.app #pk{width:100%;justify-content:center}.app #pk{height:52px;margin-top:12px;font-size:16px;font-weight:600}
+.app .out{display:block}
+.app .aside{margin-top:26px}
+.app .sech{display:flex}
+.app .lrow .lr{gap:10px}
+.app .ocard footer .btn{max-width:100%}.app:not(:lang(zh)) .bitem .bright .btn.ghost{margin-inline-start:-9px}
+
+.rolecard .ri svg{width:26px;height:26px}.app .hellog{margin-top:0}
+.istab .msgs{height:auto;min-height:0;border:0;margin-inline:0}
+.app .sendline{bottom:0;margin-inline:calc(-1 * var(--pad));padding:12px var(--pad) calc(12px + var(--sab));background:var(--bg);box-shadow:0 -1px 0 var(--line);border:0;border-radius:0;z-index:20}
+.app .sendline .acts,.app .sendline .btn{width:100%;justify-content:center}
+.app .buybar{padding:12px 16px calc(12px + var(--sab));gap:12px;background:var(--bg)}
+.app body.has-buybar{padding-bottom:calc(92px + var(--sab))}
+
+.app .going{opacity:.55!important}
+/* 网站换页时先藏后显的那一套不用：换页由外壳来演 */
+html.app:not(.ready) body{visibility:visible;animation:none}
+html.app main.wrap>*,html.app.ready main.wrap>:not(.buybar){animation:none}
+.app .gchip{height:36px}
+.app .instate:empty{display:none}
+.app #rulings .more{display:inline-flex;min-height:44px;align-items:center;margin-bottom:8px}
+.app .promo{display:flex;flex-direction:column}.app .promo>.fees{display:contents}.app .promo .lede{order:0;margin:0 0 20px}.app .promo #rf-card{order:1;margin:0 0 28px}.app .promo .fees>:not(.lede){order:2}
+
+.app .row .k{flex:1 1 auto;min-width:0}.app .row .v{flex:0 1 auto}.app .row:has(input.sm,.inp) .v{flex:0 0 auto}
+/* 状态写成一个词的，不从词中间断开 */
+.app .row:has(#nt-app) .v{overflow-wrap:normal;min-width:min-content}
+/* 六步的进度条在这几种文字里写不下六个名字：只写走到的这一步，别的看图标 */
+.app:is(:lang(en),:lang(es),:lang(fr),:lang(id),:lang(ar)) .btrack ol:has(li:nth-child(5)) li:not(.cur):not(.bad) :is(b,small){visibility:hidden;width:0;white-space:nowrap}
+.app .btrack ol:has(li:nth-child(5)) li:is(.cur,.bad) :is(b,small){white-space:nowrap}
+
+/* 右边最末一枚是带字的键时，与正文右缘对齐；圆的图标键自带一圈空，仍贴着原来的位置 */
+.aacts:has(>*):not(:has(>:is(.akey,.iconbtn):last-child)){margin-inline-end:calc(var(--pad) - 8px)}
+.app .sheet{box-shadow:0 -1px 0 var(--line)}
+[dir=rtl] .sel{background-position:left 14px center}[dir=rtl] .sel.sm{background-position:left 8px center}
+.app .pkgout{display:none!important}
+.app #seller .off+*,.app #seller .off+.off+*{margin-top:0!important}
+/* 前面几块都藏着时，第一段紧接标题，不再留段距 */
+.app #seller .pagehead.bare{margin:0}.app #seller .off+.sec,.app #seller .off+.off+.sec{padding-top:10px}
+
+/* ---------- 空着的时候 ---------- */
+.app .empty{padding:56px 14px 40px;text-align:center}
+.app .empty>b{display:block;font-size:19px;font-weight:650}
+.app .empty>p{margin:10px auto 0;max-width:300px;font-size:15px;line-height:1.65;color:var(--ink2);text-wrap:pretty}
+.app .empty .acts{margin-top:24px;gap:12px;justify-content:center}
+.app .empty .btn{min-height:48px;padding-inline:24px}
+.eic{display:grid;place-items:center;width:72px;height:72px;margin:0 auto 18px;border-radius:24px;background:var(--accent-soft);color:var(--accent-ink)}.eic svg{width:32px;height:32px}
+.app .promo #rf-card{width:100%;max-width:none;align-self:stretch}
+.app .previewnote{margin-bottom:14px}
+
+/* 所在地：第一次打开时的一行、首页「寄到哪里」右边的一枚 */
+.helloat{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 4px 26px;font-size:15px;color:var(--ink2)}.helloat .pbox{flex:0 1 auto;min-width:0}
+.app .whereto h3{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.atkey{display:inline-flex;align-items:center;gap:5px;min-height:36px;margin:-7px 0;padding:0 12px;border:0;border-radius:18px;background:var(--accent-soft);color:var(--accent-ink);font:inherit;font-size:14px;font-weight:600;min-width:0}.atkey span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.app .farhint{margin:-6px 0 20px}
+/* 内容短的页刚好一屏，不留可滑的一截 */
+.app main.wrap{min-height:60vh}
+/* 推广卡里的链接框不再套一层边 */
+.app .pcard{min-height:0}.app .pcard .lk{border:0;padding:0;background:none;display:grid;gap:10px}.app .pcard .lk .u{min-height:52px;padding-inline:16px;border-radius:14px;background:var(--bg2)}.app .pcard .lk .u:has(>.mono){padding-block:8px;line-height:1.35}
+
+/* 标题旁的切换 */
+.istab .abar .at{flex:0 1 auto}.istab .aacts{margin-inline-start:auto}
+.rkey{position:relative;flex:none;display:inline-flex;align-items:center;gap:4px;height:34px;margin-inline-start:8px;padding-inline:13px 9px;border:0;border-radius:17px;background:var(--accent-soft);color:var(--accent-ink);font:inherit;font-size:14px;font-weight:600;white-space:nowrap;transition:transform .16s,background-color .16s}
+.rkey::before{content:"";position:absolute;inset:-7px -4px}.rkey:active{transform:scale(.95)}.rkey[aria-expanded=true]{background:var(--accent)}
+.rkey svg{transition:transform .18s}.rkey[aria-expanded=true] svg{transform:rotate(180deg)}
+.rdot{position:absolute;top:0;inset-inline-end:3px;width:10px;height:10px;border-radius:50%;background:var(--red);border:2px solid var(--bg)}
+.rback{position:fixed;inset:0;z-index:70}
+.rmenu{position:fixed;min-width:176px;padding:6px;border-radius:20px;background:var(--card);border:1px solid var(--line);box-shadow:0 12px 36px rgba(20,40,32,.16);opacity:0;transform:scale(.92);transition:opacity .13s,transform .18s cubic-bezier(.2,.9,.25,1)}
+.rback.on .rmenu{opacity:1;transform:none}
+.rmenu button{display:flex;align-items:center;gap:10px;width:100%;min-height:50px;padding:0 14px;border:0;border-radius:14px;background:none;color:var(--ink);font:inherit;font-size:16px;text-align:start}
+.rmenu button>span:first-child{flex:1}.rmenu button.on{color:var(--accent-ink);font-weight:600;background:var(--accent-soft)}.rmenu button:active,.rmenu button.lit{background:var(--accent);color:var(--on-accent)}.rkey{touch-action:none}
+.rmenu small{min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--red);color:#fff;font-size:12px;line-height:20px;text-align:center}
+
+/* 首页的字标：与网站页头同一写法 */
+.abar .at small{font-size:11px;font-weight:600;letter-spacing:calc(.21em * var(--cjk));color:var(--ink);white-space:nowrap}
+/* 一整句话的链接要能折行，别的短链接不折 */
+.app .linkbtn.nolink{display:block;width:100%;max-width:100%;flex:0 1 auto;padding:11px 0;text-align:center;white-space:normal}.app .nolink :is(.ic,svg){display:inline-block;vertical-align:-3px;margin-inline-end:7px}.app .nolink .ic svg{margin:0;vertical-align:0}
+/* 长句子的勾选框可以折成几行，框跟着长高 */
+.app .netck{height:auto;min-height:42px;padding-block:8px;line-height:1.4}
+.app .subtiles{grid-template-columns:repeat(3,minmax(0,1fr))}.app .subtile b{max-width:100%;overflow-wrap:break-word;hyphens:auto}
+
+/* ---------- 商品页：别的随网站，这里只管手机上要大一些的 ---------- */
+.app:is(:lang(es),:lang(fr),:lang(id)) .tiers{row-gap:14px}
+.app .buybar .btn.lg{height:auto;min-height:52px;padding:4px 14px;line-height:1.25}.app .buybar .pk.lg{height:52px}.app .buybar .pk.icon-only{width:52px}
+/* 名称那一格至少容得下最长的一个词 */
+.app .row .k{min-width:min-content}
+.app .gline .pick{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.app .gline .picker{flex:1;min-width:0;max-width:none;width:100%}
+.app .cfee{flex-wrap:wrap}
+
+/* ---------- 客服悬浮窗：与网站手机版相同，只把离底的距离换成应用自己的。页签页的网页止于底栏上沿 ---------- */
+html.app{--fab:16px}
+html.app:has(body.has-buybar,.wantbar,.wfoot){--fab:92px}html.app:has(.sendline){--fab:120px}
+html.app body .hpkey{bottom:calc(var(--fab) + var(--sab))}
+/* 滚到底时，圆键不压着最后一行 */
+html.app:not(.conv) body:not([data-page=messages],[data-page=hello]){padding-bottom:calc(var(--fab) + 62px + var(--sab))}
+/* 底部贴着一条键的页，那一条就是页面的末尾，下面不再留空 */
+html.app:not(.conv) body:has(.sendline):not([data-page=messages],[data-page=hello]){padding-bottom:0}
+.app main:has(.sendline){padding-bottom:0}
+.app body[data-page=hello] .hpkey{display:none}
+html.app body .totop,html.app body.has-help .totop,html.app body.has-help:has(.sendline) .totop,.app body.has-buybar.has-help .totop{bottom:calc(var(--fab) + 56px + var(--sab));inset-inline-end:17px}
+.app .hppanel,.app body.has-buybar .hppanel{inset-inline:10px;bottom:calc(var(--fab) + var(--sab));height:min(580px,calc(100dvh - var(--sat) - var(--sab) - var(--fab) - 66px))}
+.app .hppanel[data-view=pick]{height:auto}
+.app .hppanel .iconbtn{width:42px;height:42px}
+.app .hppanel .msg .b{font-size:15px}
+.app .hppanel .composer .btn{width:48px;padding:0}
+.app .hppanel>.linkbtn{min-height:44px;padding-inline:16px}
+.app .hppanel .log{-webkit-user-select:text;user-select:text;overscroll-behavior:contain}
+/* 键盘出来：圆键让开，小窗用满剩下的高度 */
+@media (max-height:660px){.typing.app :is(.hpkey,.totop){display:none}}
+@media (max-height:560px){.app .hppanel:not([data-view=pick]){bottom:8px;height:calc(100dvh - var(--sat) - 16px)}}
+
+/* 后台的一条会话占满一屏 */
+.app .msgs.dk.open{padding:var(--sat) 0 var(--sab)}
+.app .dk .chead{min-height:54px;padding:0 8px}
+.app .dk .chead .iconbtn{width:44px;height:44px;color:var(--ink)}
+
+/* 商品说明原件：整份随弹层滚，不在框里再滚一层 */
+.app .rawdoc .rawtext{max-height:none}
+.app .jd>header{flex-wrap:wrap;gap:4px 12px}
+.app .jd>header .what{order:-1;flex:1 0 100%}
+/* 选国家的键随字长短，靠行尾，不拉满一行 */
+.app :is(.whereline,.askhead){display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px}
+.app :is(.whereline,.askhead) .pbox{flex:0 1 auto;min-width:0;max-width:100%}
+.app :is(.whereline,.askhead) .pbtn{flex:0 1 auto;height:44px;padding-inline:14px;gap:8px}
+.app :is(.whereline,.askhead) .pbtn .ic{margin-inline-start:2px}
+.app :is(.whereline,.askhead) .pbox:has(.px:not([hidden])) .pbtn{padding-inline-end:46px}
+/* 代购页的大卡片：标题、寄到哪里、要买什么、支持的平台收在一张里 */
+.app .agask{gap:16px;padding:20px 18px 18px;justify-content:flex-start}
+.app .askh1{margin:0;font-size:23px;font-weight:700;line-height:1.35;letter-spacing:-.01em;text-wrap:balance}.app .askh1 span{white-space:nowrap}
+.app .agask section{gap:12px}.app .agask section+section{padding-top:16px}
+.app .agask .pquick{gap:8px}
+.app .agask .ptile{display:flex;flex-direction:row;align-items:center;gap:10px;min-height:54px;padding:7px 12px;border-radius:14px}
+.app .agask .ptile b{font-size:14.5px;line-height:1.3}.app .agask .ptile small{font-size:12.5px;line-height:1.3}
+.app .agask .paste .pin{gap:10px}.app .agask .paste .pin .btn,.app .agask .paste .pin input,.app #agentspage .agask .paste .pin input{height:48px}
+.app .agask .nolink{min-height:38px;margin:0;align-self:center}
+.app .agask .takes h2{font-size:13px;font-weight:500;color:var(--ink3)}.app .agask section.takes{gap:10px;padding-top:14px}
+.app .agask .plats{display:flex;flex-wrap:wrap;gap:8px 6px;margin:0;padding:0}
+.app .agask .plats span{flex:1 1 auto;display:flex;align-items:center;justify-content:center;height:30px;padding:0 8px;border-radius:15px;font-size:12.5px;line-height:1;white-space:nowrap}
+.app .agask .plats .rest{background:none;color:var(--ink3)}
+/* 中文名都不过四个字：十个一样宽，两排 */
+.app:lang(zh) .agask .plats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}.app:lang(zh) .agask .plats span{padding:0}
+.app .how3 span{text-wrap:pretty}
+.app #list.nohit :is(.lhead,.lbar,.chips){display:none}
+.app main>.previewnote:first-child{margin-top:6px}
+/* 筛选面板：两个价格框平分剩下的宽度 */
+.app .fpanel .prange{display:flex;align-items:center;gap:8px;width:100%;min-width:0}
+.app .fpanel .prange .inp{flex:1 1 0;width:0;min-width:0;padding-inline:14px}
+.app .fpanel .prange :is(.lb,.dash){flex:none}
+/* 画好之前不露半成品：整块一起出来。已经滑进来还没齐的（late），先垫几条灰底，齐了淡入 */
+.app:not(.drawn) :is(main,.hpkey){opacity:0}
+.app.late main{transition:opacity .16s ease-out}
+.app.late body::after{content:"";opacity:0;transition:opacity .2s;pointer-events:none;position:fixed;inset:calc(76px + var(--sat)) var(--pad) auto;height:260px;border-radius:18px;background:linear-gradient(var(--bg2) 0 0) 0 0/100% 72px no-repeat,linear-gradient(var(--bg2) 0 0) 0 88px/100% 72px no-repeat,linear-gradient(var(--bg2) 0 0) 0 176px/64% 20px no-repeat,linear-gradient(var(--bg2) 0 0) 0 208px/82% 20px no-repeat}
+.app.late:not(.drawn) body::after{opacity:1;transition:none}
+.app .feed{transition:opacity .13s ease-out}.app .feed.dim{opacity:.4}.app .feed.gone{opacity:0}
+.app .feed>*{animation:none!important}
+@media (max-width:360px){.app:lang(zh) .agask .plats{gap:8px 4px}.app:lang(zh) .agask .plats span{font-size:11.5px}}
+
+/* ---------- 接入 AI ---------- */
+.app .aicard{padding:16px 18px;border:0;border-radius:var(--r-card);background:var(--bg2);margin:0}
+.app .aicard .meta b{font-size:16px}.app .aicard .meta small{font-size:13.5px;text-wrap:balance}
+.app #connectai .lede{margin:0 0 6px;font-size:15.5px}
+/* 已接入的一行：名字与用法叠成两行，「断开」在右 */
+.app #connectai #ai-list .row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 14px;align-items:center;padding-block:14px}
+.app #connectai #ai-list .row .v{display:contents}
+.app #connectai #ai-list .row .k{color:var(--ink);font-weight:600;font-size:15.5px}
+.app #connectai #ai-list .row .faint{grid-column:1;text-align:start;font-size:13.5px}
+.app #connectai #ai-list .row .btn{grid-area:1/2/3/3}
+.app .photos>h1{display:none}
+.app .askai{margin-top:14px;gap:22px}.app .askai h1{font-size:24px}
+.app .askai .gkind{padding:16px 18px}
+.app .askai .acts.ends{position:sticky;bottom:0;gap:12px;padding:12px 0 max(var(--sab),14px);background:var(--bg)}
+.app .askai .acts.ends .btn{min-height:50px;justify-content:center;font-size:16px;min-width:96px}.app .askai .acts.ends .btn.primary{flex:1}
+.app:has(.askai) .hpkey{display:none}
+/* 设置里的几样：可选项在浅底板上要看得出能点；几选一放不下时折行；地址自成一行 */
+.app :is(#me,#sshop) .box .chip:not(.on){background:var(--bg)}
+.app .row .seg.sm{flex-wrap:wrap;border-radius:17px}
+.app .row:has(#nt-buyers){flex-wrap:wrap}.app .row:has(#nt-buyers) .k,.app .row:has(#nt-buyers) .v{flex:1 0 100%;justify-content:flex-start}
+.app :is(#me,#sshop) .box .addr{background:var(--bg)}
+.app:is([lang^=zh]) .row .k{word-break:keep-all}
+/* 数字框：单位放在框外，长的语言里也不与「不限」叠在一起 */
+.app .row .unit:has(em){display:flex;align-items:center;gap:8px}
+.app .row .unit:has(em) .inp{width:108px;padding-inline:14px}
+.app .row .unit em{position:static;translate:none}
+[dir=rtl].app .row .edit .inp.mono{padding-left:92px;padding-right:12px;text-align:right}
+[dir=rtl].app .row .edit .inp.mono:placeholder-shown{direction:rtl}
+@media (max-width:360px){.app .row .unit:has(em){gap:6px}.app .row .unit:has(em) .inp{width:92px;padding-inline:10px}.app .row .unit .inp::placeholder{font-size:14px}.app .row .unit em{font-size:12px}.app:lang(fr) .row .unit:has(em) .inp{width:82px}}
+/* 绑定地址的「返回」与「发给 AI 助手」同高同线 */
+.app .login .acts:has(>#bind-open)>*{margin:0;height:46px;font-size:15px}
+/* 窄屏底栏四枚键：小的收一收，付款键至多两行 */
+@media (max-width:375px){.app .buybar{gap:6px;padding-inline:12px}.app .buybar .pk.lg,.app .buybar .pk.icon-only{width:48px;min-width:48px;height:48px;padding:0}.app .buybar .btn.lg{min-height:48px;padding:4px 8px;font-size:14.5px}}
+/* 一页的第一段紧接标题 */
+.app .fees>.sec:first-child{padding-top:6px}.app .legal{padding-top:0}.app .legal>h1:first-child{margin-top:6px}
+/* 窄屏：「其他地区」「进口关税」的名称放在下拉上面，长语言不切字 */
+@media (max-width:375px){.app .gelse{grid-template-columns:minmax(0,1fr);gap:6px}.app .gelse .sel{width:100%;margin-bottom:8px}}
+
+/* ---------- 判官后台：点开的一条，返回键就是标题栏那枚；「驳回」「通过」贴着屏底 ---------- */
+.app .rvback{display:none!important}.app .rvacts{bottom:0;padding-bottom:calc(14px + var(--sab))}.app .rvacts .btn{min-height:50px;font-size:16px}.app:has(.rvgrid.opened){--fab:92px}
+
+/* ---------- 求购 ---------- */
+/* 标题在标题栏上；条数挪到排序那一行 */
+.app .wtop,.app .wlh h1{display:none}.app .wone{margin-top:4px}.app .wone .cnt{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink3);font-size:13.5px}
+.app .wlh{margin:0 0 12px}
+.app #w-all.oshort{display:block;margin:0 0 14px}
+.abar.tight .switch{font-size:0;gap:0}.app .wlist{grid-template-columns:minmax(0,1fr)}
+/* 搜索键出来时，长语言里这一枚只留加号 */
+html.app:not(:lang(zh)) .aacts:has(#a-search:not([hidden])) #g-post{width:36px;padding:0;justify-content:center}html.app:not(:lang(zh)) .aacts:has(#a-search:not([hidden])) #g-post span{display:none}
+.app .wdet{padding-bottom:0}
+.app .wantbar .btn{min-height:50px}
+/* 发布页：键与旁边的输入框一样高 */
+.app .wbud .gchip,.app .waddlink .btn,.app .wform .pbtn{height:50px}
+.app .wsend .btn{min-height:50px;font-size:16px;padding-inline:24px}
+/* 交出商品包的两枚键一样高 */
+.app .handkeys :is(.btn,.pk,.pk.ai.lead){height:50px;min-height:50px;font-size:16px}
+/* 判官后台有四栏，标题栏里放不下，单独占一行 */
+.app #judge .rvtop{display:block;margin:0 0 14px}.app #judge .rvtop .seg{display:flex;width:100%}.app #judge .rvtop .seg button{flex:1 1 auto;justify-content:center;text-align:center;padding-inline:4px;min-height:38px;white-space:nowrap}.app #judge.rvone .rvtop{display:none}
+/* 本应用有新版的一条：照网站的 .appbar，左边与正文对齐 */
+.app .appbar{padding-inline:var(--pad) 6px;margin-bottom:8px}
+/* 开店：题头已经是标题栏，正文从它下面起；间距照网页的三档 */
+.app body[data-page=join] main.wrap{padding-top:16px}.app body[data-page=join] .opin{margin-top:0}
+.app .opslim{margin:6px 0 16px}
+/* 税费说明：外文的示例长，框放到写得下 */
+.app .dutynote .ta{min-height:92px;field-sizing:content}
+/* 分享键在标题栏上，页里的不画 */
+.app main [data-share]{display:none}
+/* 代购弹窗：拼块顶到边，横条、分享与关闭浮在上面 */
+.app .apmask .sheet>header{position:absolute;inset-inline:0;top:0;padding:16px 16px 0;justify-content:flex-end}
+.app .apmask .aphd{margin-inline:-20px;padding:30px 104px 16px 20px;border-radius:24px 24px 0 0}
+.app[dir=rtl] .apmask .aphd{padding-inline:20px 104px}
+.app .apmask .sbody{border-radius:24px 24px 0 0}
+.app .apmask footer .btn.icon-only{width:50px;padding:0}
+/* 应用里的选择框比网站的高，左边的字跟着居中 */
+.app .gline:has(.gplace) .lb{display:flex;align-items:center;min-height:50px;line-height:1.35}.app .gplace>:empty{display:none}

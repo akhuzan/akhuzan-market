@@ -43,10 +43,12 @@
   const bubble = (mine, text, at) => el('div', { class: 'msg' + (mine ? ' mine' : '') }, el('div', { class: 'b', dir: 'auto' }, text), at ? el('small', {}, fmtTime(at).slice(5)) : null);
 
   /* ---------- 小窗 ---------- */
-  const KEY = 'am.help', box_ = () => window.AkhuzanApp ? localStorage : sessionStorage, kept = (() => { try { return JSON.parse(box_().getItem(KEY)) || {}; } catch (e) { return {}; } })();
+  const KEY = 'am.help', box_ = () => window.AkhuzanApp || window.AMN ? localStorage : sessionStorage, kept = (() => { try { return JSON.parse(box_().getItem(KEY)) || {}; } catch (e) { return {}; } })();
   /* 与 AI 的对话显示在这个标签页里；服务器存 90 天供客服查看，不带账号。chat 是这个标签页给它起的编号，清除时一并删掉服务器上的 */
   const st = { view: kept.view || 'pick', turns: Array.isArray(kept.turns) ? kept.turns : [], chat: /^[0-9a-f]{32}$/.test(kept.chat) ? kept.chat : null, open: !!kept.open };
   const keep = () => { try { box_().setItem(KEY, JSON.stringify(st)); } catch (e) { } };
+  /* 从桌面打开的，几屏同时开着：小窗每次打开时，对话从存着的那一份读起 */
+  const reread = () => { if (window.AMN) try { const k = JSON.parse(box_().getItem(KEY)); if (k) { st.turns = Array.isArray(k.turns) ? k.turns : []; st.chat = k.chat || null; } } catch (e) { } };
   let key, panel, stop = null, offers = {};
   const leave = () => { if (stop) { stop(); stop = null; } };
 
@@ -64,13 +66,13 @@
     try { const l = await A.api('GET', '/conversations'); $('.unread', key).hidden = !l.some(c => c.support && c.role === 'buyer' && c.unread); } catch (e) { }
   }
   function toggle(on = panel.hidden, still) {
-    st.open = on; keep(); key.setAttribute('aria-expanded', on); key.classList.toggle('on', on); $('.ic', key).replaceWith(icon(on ? 'x' : 'help', on ? 20 : 24));
+    reread(); st.open = on; keep(); key.setAttribute('aria-expanded', on); key.classList.toggle('on', on); $('.ic', key).replaceWith(icon(on ? 'x' : 'help', on ? 20 : 24));
     clearTimeout(toggle.t);
     if (on) { panel.hidden = false; panel.classList.toggle('still', !!still); requestAnimationFrame(() => panel.classList.add('on')); show(); }
     else { leave(); panel.classList.remove('on', 'still'); toggle.t = setTimeout(() => { panel.hidden = true; }, 180); key.focus({ preventScroll: true }); }
   }
   function show(v) {
-    leave(); if (v) st.view = v;
+    leave(); reread(); if (v) st.view = v;
     if (st.view === 'ai' && !offers.ai || st.view === 'man' && !offers.chat) st.view = 'pick';
     keep(); panel.dataset.view = st.view; ({ pick, ai, man })[st.view]();
   }
@@ -192,7 +194,7 @@
   }
   /* 「消息」页里的一段：与小窗是同一段对话 */
   const fill = (paneEl, back) => { offers = (A.CONF && A.CONF.support) || {}; leave(); ai({ el: paneEl, wide: true, head: (t, ...acts) => el('header', { class: 'chead' }, back, el('span', { class: 'hpic' }, icon('bot', 18)), el('b', {}, t), ...acts) }); };
-  A.help = { fill, leave, last: () => (st.turns.filter(t => t.from === 'me').at(-1) || {}).text, open: v => { if (!panel) return false; if (panel.hidden) { st.view = v; toggle(true); } else show(v); return true; } };
+  A.help = { fill, leave, last: () => (reread(), st.turns.filter(t => t.from === 'me').at(-1) || {}).text, open: v => { if (!panel) return false; if (panel.hidden) { st.view = v; toggle(true); } else show(v); return true; } };
   if (!['messages', 'desk', 'judge', 'signin', 'paid', 'proven', 'mailoff'].includes(PAGE)) A.loadCatalog().then(() => { offers = (A.CONF && A.CONF.support) || {}; if (offers.ai || offers.chat) mount(); }, () => { });
 
   /* ---------- 后台：只有配置里写明的客服账号打得开，别的账号看到的是没有这一页 ---------- */

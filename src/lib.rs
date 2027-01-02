@@ -73,6 +73,7 @@ pub mod rules;
 pub mod selling;
 pub mod share;
 pub mod shares;
+pub mod shell;
 pub mod shop;
 pub mod shots;
 pub mod statics;

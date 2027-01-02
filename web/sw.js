@@ -12,6 +12,8 @@ self.addEventListener('notificationclick', e => {
   e.notification.close();
   const url = new URL((e.notification.data && e.notification.data.url) || '/', self.location.origin).href;
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+    /* 从桌面打开的那一份开着：就在它里面开那一页 */
+    const home = list.find(c => c.frameType !== 'nested' && new URL(c.url).pathname === '/shell.html'); if (home) { home.postMessage({ open: url.slice(self.location.origin.length) }); return home.focus(); }
     for (const c of list) if (c.url.split('#')[0] === url.split('#')[0] && 'focus' in c) { c.navigate(url); return c.focus(); }
     return self.clients.openWindow(url);
   }));

@@ -101,7 +101,7 @@ impl App {
         }
         let csp = format!(
             "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'inline-speculation-rules'; \
-             connect-src {connect}; worker-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+             connect-src {connect}; worker-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'"
         );
         let cores = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(2);
         let market = Market::open(&cfg)?;

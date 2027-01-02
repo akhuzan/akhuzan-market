@@ -120,16 +120,14 @@ try {
   }
   await B.shot('w4-pc'); await B.click('.sheet .x');
 
-  step('安卓：顶上一条应用下载；关了不再出现，页脚还能下；电脑与应用里没有');
-  { const wait = ms => new Promise(r => setTimeout(r, ms)), apk = join(env.dir, 'x.apk'); writeFileSync(apk, Buffer.concat([Buffer.from('PK\x03\x04'), Buffer.alloc(2900000), Buffer.from('APK Sig Block 42')]));
+  step('安卓：页脚一条应用下载；电脑与应用里没有');
+  { const wait = ms => new Promise(r => setTimeout(r, ms)), apk = join(env.dir, 'x.apk'), has = () => C.ev(`!!document.querySelector('.foot [data-app]')`); writeFileSync(apk, Buffer.concat([Buffer.from('PK\x03\x04'), Buffer.alloc(2900000), Buffer.from('APK Sig Block 42')]));
     const C = await tab(); await C.go('/'); ok(!(await C.ev(`fetch('/app/latest.json').then(r => r.ok)`)), '还没发布'); env.cli('app', 'publish', apk, '--code', '1', '--name', '0.1.0');
-    await C.go('/'); await wait(600); ok(!(await C.ev(`!!document.querySelector('.appbar')`)), '电脑上没有');
+    await C.go('/'); await wait(600); ok(!(await has()), '电脑上没有');
     const droid = x => C.cdp('Emulation.setUserAgentOverride', { userAgent: 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36', userAgentMetadata: { platform: 'Android', platformVersion: x, architecture: '', model: '', mobile: true, brands: [{ brand: 'Chromium', version: '140' }], fullVersionList: [] } });
-    await droid('10.0.0'); await C.go('/'); await wait(600); ok(!(await C.ev(`!!document.querySelector('.appbar')`)), '安卓 10 装不上，不提'); await droid('14.0.0');
-    for (const l of ['', '/en', '/es', '/ar', '/fr', '/id']) { await C.go(l + '/', `!!document.querySelector('.appbar')`); await C.shot('ab' + l.replace('/', '-'), 375, 760); ok(await C.ev(`(() => { const b = document.querySelector('.appbar').getBoundingClientRect(), h = document.querySelector('.top').getBoundingClientRect(); return b.top === 0 && Math.abs(h.top - b.bottom) < 1 && b.height < 90 && document.querySelector('.appbar .btn').href.includes('/app/akhuzan-market-0.1.0.apk?v=') && !!document.querySelector('.foot [data-app]'); })()`), (l || '/zh') + ' 在最顶上'); }
-    await C.go('/'); await C.ev(`document.querySelector('.appbar .btn').addEventListener('click', e => e.preventDefault())`); await C.click('.appbar .btn'); ok(await C.ev(`(() => { const t = document.querySelector('.toast.on'), r = t.getBoundingClientRect(); return r.left >= 12 && r.right <= innerWidth - 12 && t.scrollWidth <= t.clientWidth; })()`), '点了下载，那句话在屏幕里写得全');
-    await C.click('.appbar .iconbtn'); await C.go('/start.html'); await wait(600); ok(await C.ev(`!document.querySelector('.appbar') && !!document.querySelector('.foot [data-app]')`), '关了，换一页也没有，页脚还能下'); await C.shot('ab-foot', 375, 760);
-    await C.ev(`localStorage.removeItem('am.appbarOff')`); await C.cdp('Page.addScriptToEvaluateOnNewDocument', { source: 'window.AkhuzanApp = {}' }); await C.go('/start.html'); await wait(600); ok(!(await C.ev(`!!document.querySelector('.appbar, [data-app]')`)), '应用里没有'); ok(!C.errs.length, '没有报错 ' + (C.errs[0] || '')); }
+    await droid('10.0.0'); await C.go('/'); await wait(600); ok(!(await has()), '安卓 10 装不上，不提'); await droid('14.0.0');
+    for (const l of ['', '/en', '/es', '/ar', '/fr', '/id']) { await C.go(l + '/', `!!document.querySelector('.foot [data-app]')`); await C.shot('ab' + l.replace('/', '-'), 375, 760); } ok(true, '六种语言的页脚都能下');
+    await C.cdp('Page.addScriptToEvaluateOnNewDocument', { source: 'window.AkhuzanApp = {}' }); await C.go('/start.html'); await wait(600); ok(!(await C.ev(`!!document.querySelector('.appbar, [data-app]')`)), '应用里没有'); ok(!C.errs.length, '没有报错 ' + (C.errs[0] || '')); }
 
   step('安卓：没装 Eravon，点付款出安装说明；装好回来接着付');
   await B.cdp('Emulation.setUserAgentOverride', { userAgent: 'Mozilla/5.0 (Linux; Android 13; Pixel 6) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Mobile Safari/537.36' }); await B.cdp('Emulation.setFocusEmulationEnabled', { enabled: true });

@@ -322,7 +322,8 @@
       eDd: '交付期限无效。请填写至少 1 天。', eCd: '确认期限无效。请填写至少 1 天。', eT2: '退款档位不足。请至少设置 2 档。', eT: '退款档位不完整。请为每档填写 0 至 100 的比例与适用情形。', eTdup: '退款比例重复。请为每档设置不同的比例。', eTends: '退款档位须从 0% 起、到 100% 止。请补上这两档。', ePh: '分期信息不完整。请为每期填写名称、金额与期限。',
       of: { btn: '报价', t: '单独报价', opt: '规格', qty: '件数', total: '总价', to: '寄往', days: '交付期限', note: '备注', notePh: '选填', make: '下载商品包', next: '商品包已下载。请在 Eravon 中导入并发布，买家随即可以在会话里付款。', eOpt: '请选择规格', eQty: '件数为 1 至 99 的整数', ePrice: '请填写大于 0 的总价，最多两位小数', eTo: '请选择收货地', net: '网络',
         card: '报价', waitB: '等待卖家发布', waitS: '尚未发布', again: '重新生成', live: '已发布', ref: '报价编号', hint: '总价含运费。一份报价成交一单。' },
-      gapp: { t: '圣山市场应用', os: '安卓 11 或更高版本', dl: '下载', foot: '下载圣山市场应用', go: '正在下载。完成后从通知栏打开；手机询问时，允许本浏览器安装应用。' },
+      gapp: { foot: '下载圣山市场应用', go: '正在下载。完成后从通知栏打开；手机询问时，允许本浏览器安装应用。' },
+      hs: { k: '添加到桌面', t: '把圣山市场放到桌面', s: '像应用一样打开，不用下载', add: '添加', how: '怎样添加', ios: [['点浏览器的「分享」', '没看到的，先点「···」'], ['选「添加到主屏幕」', '往下滑就能找到'], ['点「添加」', '桌面上就有了图标']], droid: [['点浏览器的菜单「⋮」', '在右上角或底部'], ['选「添加到主屏幕」', '有的写作「安装应用」'], ['点「添加」或「安装」', '桌面上就有了图标']], inapp: [['点右上角的「···」', ''], ['选「在浏览器打开」', '这个应用里加不了'], ['再点顶上的「怎样添加」', '']], note: '第一次从桌面打开，要重新登录一次。', ok: '知道了', done: '已添加到桌面' },
       evq: { t: 'Eravon 是什么？', p: ['Eravon 是一个基于以太坊虚拟机的开源托管交易协议，由圣山契约行会开发，并免费提供给所有人使用。你在 Eravon 使用自己的私钥，安全且隐私地进行买卖交易。', '圣山市场是基于 Eravon 搭建的开源担保交易市场，如果你愿意，你也可以基于 Eravon 开发一座属于自己的市场。'] },
       kinds: { t: '提醒内容', messages: '新消息', trade: '请求与报价', orders: '订单进度', due: '期限提醒', watch: '收藏的商品与关注的店铺', dueT: '关闭期限提醒', dueW: '确认收货的期限将到、商品将到期时，不再通知你。过了确认期限，货款会付给卖家。', dueOff: '关闭提醒' },
       rehearsal: '演练站：只用测试网，这里的代币没有价值，数据随时会清空。', copyLink: '复制链接',
@@ -586,7 +587,8 @@
       eDd: 'Invalid delivery window. Please enter at least 1 day.', eCd: 'Invalid confirmation window. Please enter at least 1 day.', eT2: 'Too few refund tiers. Please set at least 2.', eT: 'Incomplete refund tier. Please enter a share from 0 to 100 and when it applies.', eTdup: 'Duplicate refund share. Please use a different share for each tier.', eTends: 'Refund tiers must start at 0% and end at 100%. Please add both.', ePh: 'Incomplete phase. Please enter a name, amount and days for each phase.',
       of: { btn: 'Quote', t: 'Quote for this buyer', opt: 'Variant', qty: 'Quantity', total: 'Total', to: 'Ships to', days: 'Delivery within', note: 'Note', notePh: 'Optional', make: 'Download package', next: 'The package has been downloaded. Import and publish it in Eravon; the buyer can then pay in this conversation.', eOpt: 'Choose a variant', eQty: 'Quantity is a whole number from 1 to 99', ePrice: 'Enter a total above 0 with at most two decimals', eTo: 'Choose where to ship', net: 'Network',
         card: 'Quote', waitB: 'Waiting for the seller to publish', waitS: 'Not published yet', again: 'Create again', live: 'Published', ref: 'Quote number', hint: 'The total includes freight. A quote is for one order.' },
-      gapp: { t: 'Akhuzan Market app', os: 'Android 11+', dl: 'Download', foot: 'Download the market app', go: 'Downloading. Open it from the notification bar; if the phone asks, allow this browser to install apps.' },
+      gapp: { foot: 'Download the market app', go: 'Downloading. Open it from the notification bar; if the phone asks, allow this browser to install apps.' },
+      hs: { k: 'Add to home screen', t: 'Keep the market on your home screen', s: 'Opens like an app, no download', add: 'Add', how: 'How', ios: [['Tap Share in the browser', 'If you do not see it, tap ··· first'], ['Choose Add to Home Screen', 'Scroll down to find it'], ['Tap Add', 'The icon is then on your home screen']], droid: [['Open the browser menu ⋮', 'At the top right or the bottom'], ['Choose Add to Home screen', 'Some browsers call it Install app'], ['Tap Add or Install', 'The icon is then on your home screen']], inapp: [['Tap ··· at the top right', ''], ['Choose Open in browser', 'It cannot be added from inside this app'], ['Then tap How at the top', '']], note: 'You sign in once more the first time you open it from there.', ok: 'Got it', done: 'Added to your home screen' },
       evq: { t: 'What is Eravon?', p: ['Eravon is an open-source escrow trading protocol built on the Ethereum Virtual Machine. It is developed by The Akhuzan Covenant Guild and free for everyone to use. In Eravon you buy and sell with your own private key, safely and privately.', 'Akhuzan Market is an open-source escrow marketplace built on Eravon, and if you wish, you can build a market of your own on Eravon too.'] },
       kinds: { t: 'What to remind me of', messages: 'New messages', trade: 'Requests and prices', orders: 'Order progress', due: 'Deadlines', watch: 'Saved items and followed shops', dueT: 'Switch off deadline reminders', dueW: 'You will no longer hear when the time to confirm receipt, or an item’s listing, is about to end. Once the time to confirm has passed, the payment goes to the seller.', dueOff: 'Switch off' },
       rehearsal: 'Rehearsal site: test networks only. Tokens here are worth nothing and data is cleared at any time.', copyLink: 'Copy link',
@@ -710,8 +712,8 @@
     set(k, v) { try { box().setItem('am.' + k, JSON.stringify({ who: owner(), v })); } catch (e) { } },
     del(k) { try { box().removeItem('am.' + k); } catch (e) { } },
   });
-  /* 安卓应用里每一页各开一屏，标签页的存储互不相通，草稿改记在本机 */
-  const draft = owned(() => window.AkhuzanApp ? localStorage : sessionStorage), kept = owned(() => localStorage);
+  /* 安卓应用里每一页各开一屏，标签页的存储互不相通；从桌面打开的，收起来再开也是新的一份。草稿改记在本机 */
+  const draft = owned(() => window.AkhuzanApp || window.AMN ? localStorage : sessionStorage), kept = owned(() => localStorage);
   const isAddr = v => /^0x[0-9a-fA-F]{40}$/.test(v);
   /* 显示时区：默认跟随系统，可在「我的 › 账号」里改，只记在这台浏览器上。
      服务器、链上与公开数据文件里的时间一律是 UTC；这里只管显示。期限照旧按「还剩多久」算，与时区无关 */
@@ -1004,28 +1006,33 @@
     if (p && p.matches('p')) return p.append(' ', evAsk());
     const s = el('span', { class: 'evdl' }); a.replaceWith(s); s.append(a, evAsk());
   });
-  /* 安卓手机的浏览器里：页面顶上一条应用下载，可以关。安装包与它的版本由服务器给；还没发布时没有这一条。
-     记着上次读到的版本，下一页一打开就画上，不等网络，页面不往下跳 */
+  /* 手机的浏览器里：页面顶上一条「放到桌面」，可以关，「我的」里还有一行。浏览器肯代劳的（安卓的 Chrome、Edge）一点就好；别的写出步骤。从桌面打开的不再提 */
+  const home = (() => {
+    const inHome = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true || !!window.AMN || !!window.AkhuzanApp, inApp = /MicroMessenger|\bQQ\/|Weibo|FBA[NV]|Instagram|\bLine\//i.test(UA), H = S.hs; let ask = null; const rows = [], keys = [];
+    const can = () => !inHome && (isMobile || !!ask), paint = () => { rows.forEach(r => { r.hidden = !can(); }); keys.forEach(k => { k.textContent = ask ? H.add : H.how; }); };
+    const gone = () => { const b = $('#homebar'); if (b) b.remove(); };
+    addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask = e; paint(); }); addEventListener('appinstalled', () => { ask = null; store.set('homeOff', 1); gone(); paint(); toast(H.done); });
+    const open = async () => {
+      if (ask) { const e = ask; ask = null; e.prompt(); await e.userChoice.catch(() => null); return paint(); }
+      const l = inApp ? H.inapp : isIOS ? H.ios : H.droid;
+      const sh = sheetOf(H.k, el('div', { class: 'form' }, el('ol', { class: 'guide side' }, l.map(([h, p], i) => el('li', { class: 'gstep' }, el('span', { class: 'num' }, String(i + 1)), el('div', {}, el('h3', {}, h), p ? el('p', {}, p) : null)))), isIOS && !inApp ? el('p', { class: 'hint' }, H.note) : null), el('button', { type: 'button', class: 'btn primary copy', onclick: () => sh.close() }, H.ok));
+    };
+    const row = make => { const r = make(open); r.hidden = !can(); rows.push(r); return r; };
+    if (isMobile && !inHome && !store.get('homeOff', 0) && !['paid', 'proven', 'signin', 'mailoff', 'desk', 'judge', 'join'].includes(PAGE)) {
+      const key = el('button', { type: 'button', class: 'btn primary sm', id: 'hs-how', onclick: open }, H.how); keys.push(key);
+      document.body.prepend(el('aside', { class: 'appbar', id: 'homebar', 'aria-label': H.t }, el('img', { src: ROOT + 'icon-192.png?v=3', alt: '', width: 36, height: 36 }), el('div', { class: 'm' }, el('b', {}, H.t), el('small', {}, H.s)), key,
+        el('button', { type: 'button', class: 'iconbtn', 'aria-label': S.close, title: S.close, html: ICON.x, onclick: () => { store.set('homeOff', 1); gone(); } })));
+    }
+    return { row };
+  })();
+  /* 安卓手机的浏览器里：页脚一条应用下载。安装包与它的版本由服务器给；还没发布时没有这一条 */
   const appLatest = async () => {
-    if (!isAndroid || window.AkhuzanApp || ['paid', 'proven', 'signin', 'mailoff', 'desk', 'judge', 'join'].includes(PAGE)) return;
+    const at = $('.foot a[href*="//galeed.xyz/"]'); if (!isAndroid || window.AkhuzanApp || !at) return;
     /* 浏览器说得出安卓版本、又低于 11 的，装不上，不提 */
     const v = navigator.userAgentData && navigator.userAgentData.getHighEntropyValues ? await navigator.userAgentData.getHighEntropyValues(['platformVersion']).then(x => parseInt(x.platformVersion, 10), () => 0) : 0;
     if (v && v < 11) return;
-    const A_ = S.gapp, drawn = [];
-    const draw = r => {
-      drawn.splice(0).forEach(n => n.remove()); if (!r) return;
-      const key = (cls, words) => el('a', { class: cls, href: r.url, 'data-app': r.name, onclick: () => toast(A_.go, 7000) }, words);
-      if (!store.get('appbarOff', 0)) {
-        const bar = el('aside', { class: 'appbar', 'aria-label': A_.t }, el('img', { src: ROOT + 'icon.svg', alt: '', width: 36, height: 36 }), el('div', { class: 'm' }, el('b', {}, A_.t), el('small', {}, el('bdi', { dir: 'ltr' }, `${(r.size / 1048576).toFixed(2)} MB`), S.sep, A_.os)), key('btn primary sm', A_.dl),
-          el('button', { type: 'button', class: 'iconbtn', 'aria-label': S.close, title: S.close, html: ICON.x, onclick: () => { store.set('appbarOff', 1); bar.remove(); } }));
-        document.body.prepend(bar); drawn.push(bar);
-      }
-      const at = $('.foot a[href*="/eravon/releases/"]'); if (at) { const a = key('', A_.foot); (at.closest('.evdl') || at).after(a); drawn.push(a); }
-    };
-    const had = store.get('appLatest', null); draw(had);
-    let r; try { const x = await fetch('/app/latest.json', { cache: 'no-cache' }); r = x.ok ? await x.json() : x.status === 404 ? null : undefined; } catch (e) { return; }
-    if (r === undefined || JSON.stringify(r) === JSON.stringify(had)) return;
-    store.set('appLatest', r); draw(r);
+    let r; try { const x = await fetch('/app/latest.json', { cache: 'no-cache' }); r = x.ok ? await x.json() : null; } catch (e) { return; }
+    if (r) (at.closest('.evdl') || at).after(el('a', { href: r.url, 'data-app': r.name, onclick: () => toast(S.gapp.go, 7000) }, S.gapp.foot));
   };
   appLatest();
   function pasteBox(go, big, label) {
@@ -2325,7 +2332,7 @@
   new MutationObserver(l => { for (const m of l) { m.addedNodes.forEach(dressAll); m.removedNodes.forEach(n => { if (n._btn && !n.isConnected && n._btn.isConnected) n._btn.remove(); }); } }).observe(document.documentElement, { childList: true, subtree: true });
   document.addEventListener('click', e => { const l = e.target.closest && e.target.closest('label'), c = l && l.control; if (c && c._btn && !c._btn.contains(e.target)) { e.preventDefault(); c._btn.focus(); } });
 
-  window.AM = { phoneTake, phoneCode, codeBoxes, codeText, lineageRow, $, $$, qs, B, PAGE, ROOT, LANG, EN, DL, GUILD_SITE, LOC, SORT, words, S, ICON, catIcon, el, icon, short, num, numUp, toast, store, isAddr, fmtTime, fmtDate, tzOf, sysTz, tzOffset, tzList, dur, isAndroid, isIOS, isMobile, copyText, avatarOf, crow, emptyState, segOf, sheetOf,
+  window.AM = { home, phoneTake, phoneCode, codeBoxes, codeText, lineageRow, $, $$, qs, B, PAGE, ROOT, LANG, EN, DL, GUILD_SITE, LOC, SORT, words, S, ICON, catIcon, el, icon, short, num, numUp, toast, store, isAddr, fmtTime, fmtDate, tzOf, sysTz, tzOffset, tzList, dur, isAndroid, isIOS, isMobile, copyText, avatarOf, crow, emptyState, segOf, sheetOf,
     loadCatalog, get CAT() { return CAT; }, get PROF() { return PROF; }, get STATE() { return STATE; }, get CONF() { return CONF; }, get PHOTOS() { return PHOTOS; },
     locked, previewUrl: () => CONF.previewUrl || '', transcriptSigner: () => CONF.transcriptSigner || '', L, itemOf, sellerOf, shopOf, catOf, catName, subOf, subName, chainOf, netName, netShort, prefChain, scan, netSeg, img, imgSha, staged, fundAvail, depositNeed, depositOk, depositAny, BRAND,
     evAsk, GET, platOf, platName, platformOfUrl, findLink, hostOf, asrBadge, loadAgents, rankedAgents, ccName, countries, placeName, places, shipText, scopeOf, capText, needsAddr, avatarRow, avatarBlob, chainCards, liveSub, liveOf, feeText, scopeTag, agentCard, agentSaved, toggleAgent, agentHref, agentName, agentProfile, agentRecord, pasteBox, pastedReq, get AGENTS() { return AGENTS; },

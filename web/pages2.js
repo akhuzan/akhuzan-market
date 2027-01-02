@@ -694,7 +694,7 @@
         /* 只有判官账号有这一行 */
         acct && acct.judge ? el('a', { class: 'oshort one', href: 'judge.html', id: 'me-judge' }, el('div', { class: 'oh' }, el('b', {}, LANG === 'zh' ? '判官后台' : 'Judge’s desk'), icon('right', 14))) : null,
         el('div', { class: 'box wideonly' }, linkRow(S.msgs, 'messages.html'), linkRow(S.sup.t, 'support.html')),
-        el('div', { class: 'box setlist' }, SETS.map(([k, t]) => secRow(k, t)), linkRow(S.sup.t, 'support.html'), acct ? el('button', { type: 'button', class: 'row out', onclick: async () => { await A.logout(); acct = null; draw(); } }, el('span', { class: 'k' }, S.logout)) : null));
+        el('div', { class: 'box setlist' }, SETS.map(([k, t]) => secRow(k, t)), A.home.row(go => linkRow(S.hs.k, '#', '', e => { e.preventDefault(); go(); })), linkRow(S.sup.t, 'support.html'), acct ? el('button', { type: 'button', class: 'row out', onclick: async () => { await A.logout(); acct = null; draw(); } }, el('span', { class: 'k' }, S.logout)) : null));
     }
     function saved(which) {
       if (which === 'follow') {

@@ -41,7 +41,10 @@ pub async fn serve(State(app): State<Arc<App>>, req: Request) -> Response {
     } else {
         (app.cfg.web_dir.clone(), "/", path.trim_start_matches('/'), false)
     };
-    let Some(mut file) = resolve(&root, rest) else {
+    // A page asked for by an iframe is a screen of the home-screen edition.
+    let framed = mount == "/" && crate::shell::framed(req.headers());
+    let screen = if framed { crate::shell::built_on(rest.trim_matches('/')) } else { None };
+    let Some(mut file) = resolve(&root, screen.as_deref().unwrap_or(rest)) else {
         return not_found();
     };
     let mut rel = rest.trim_matches('/').to_string();
@@ -78,7 +81,13 @@ pub async fn serve(State(app): State<Arc<App>>, req: Request) -> Response {
     let mime = mime_of(&file);
     // A page goes out with a head a chat app or a search engine can read without running its
     // script: the site's own, or that of the item, shop or agent the address names.
-    if mount == "/" && mime.starts_with("text/html") {
+    let page = mount == "/" && mime.starts_with("text/html");
+    if framed && page {
+        let face = std::str::from_utf8(&bytes).ok().and_then(|html| crate::shell::face(html, &rel));
+        if let Some(s) = face {
+            bytes = version_assets(&s, &app.cfg.web_dir, &rel).into_bytes();
+        }
+    } else if page {
         if let Ok(html) = std::str::from_utf8(&bytes) {
             let query = req.uri().query().unwrap_or("");
             let card = match crate::preview::card(&app.cfg.public_dir(), &rel, query).await {
@@ -141,6 +150,9 @@ pub async fn serve(State(app): State<Arc<App>>, req: Request) -> Response {
         (StatusCode::OK, [(header::CONTENT_TYPE, HeaderValue::from_static(mime))], bytes).into_response()
     };
     res.headers_mut().insert(header::ETAG, etag);
+    if page {
+        res.headers_mut().insert(header::VARY, HeaderValue::from_static("sec-fetch-dest"));
+    }
     if mount == "/app/" {
         res.headers_mut().insert(header::ACCEPT_RANGES, HeaderValue::from_static("bytes"));
     }
