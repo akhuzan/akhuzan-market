@@ -133,22 +133,28 @@
     on: (k, d) => { if (on[k]) on[k](d); },
     again() { N.again(Math.round(scrollY)); },
   };
-  const refresh = () => { window.AMApp.again(); };
+  const refresh = () => X.reload ? X.reload() : window.AMApp.again();
 
   /* 画好第一屏：告诉外壳可以滑进来，再回到重读之前的位置 */
   let told = false; const settled = () => !$('main .sk, main .skl') && main.children.length && main.textContent.trim().length > 1;
   /* 首批内容都到了、再安静一小会儿才算；有一样迟迟不来的，至多多等 0.9 秒 */
   let since = 0, again = null; const quiet = () => X.load.n === 0 && performance.now() - X.load.at > 45;
-  const ready = () => { if (told || !settled()) return; const now = performance.now(); since = since || now; if (!quiet() && now - since < (tab ? 900 : 40)) { clearTimeout(again); again = setTimeout(ready, 30); return; } told = true; X.load.open = false; const y = N.spot() || 0; if (y) { /* 有几样数字晚到半拍，页面先短一截：撑住高度，位置才不会被夹回去 */ const b = document.body.style; b.minHeight = y + innerHeight + 'px'; setTimeout(() => { const at = scrollY; b.minHeight = ''; if (document.documentElement.scrollHeight < at + innerHeight) { b.minHeight = at + innerHeight + 'px'; scrollTo(0, at); } }, 2500); scrollTo(0, y); } root.classList.add('drawn'); };
-  watch(main, ready); setTimeout(ready, 60); setTimeout(ready, 1500); setTimeout(() => { if (told) return; told = true; X.load.open = false; root.classList.add('drawn'); }, 6000);
+  const ready = () => { if (told || !settled()) return; const now = performance.now(); since = since || now; if (!quiet() && now - since < (tab ? 900 : 40)) { clearTimeout(again); again = setTimeout(ready, 30); return; } told = true; X.load.open = false; const y = N.spot() || 0; if (y) { /* 有几样数字晚到半拍，页面先短一截：撑住高度，位置才不会被夹回去 */ const b = document.body.style; b.minHeight = y + innerHeight + 'px'; setTimeout(() => { const at = scrollY; b.minHeight = ''; if (document.documentElement.scrollHeight < at + innerHeight) { b.minHeight = at + innerHeight + 'px'; scrollTo(0, at); } }, 2500); scrollTo(0, y); } root.classList.add('drawn'); if (X.settle) X.settle(); };
+  watch(main, ready); setTimeout(ready, 60); setTimeout(ready, 1500); setTimeout(() => { if (told) return; told = true; X.load.open = false; root.classList.add('drawn'); if (X.settle) X.settle(); }, 6000);
 
-  /* ---------- 下拉刷新：页签页与列表页。拉多少转多少，松手才读 ---------- */
+  /* ---------- 下拉刷新：页签页与列表页。内容跟着手往下让，空出来的地方一个细圆环：拉多少画多少，松手转起来，读好了收回去 ---------- */
   if (tab || ['list', 'shop', 'agent', 'item', 'parcels', 'rulings', 'data', 'fees'].includes(PAGE)) {
-    const p = el('div', { class: 'pull', 'aria-hidden': 'true' }, icon('refresh', 20)); bar.after(p);
-    let y0 = null, x0 = 0, d = 0, live = false;
-    addEventListener('touchstart', e => { y0 = scrollY <= 0 && !$('.mask') && e.touches.length === 1 && !e.target.closest('.wmap,.hscroll,.log,.hppanel') ? e.touches[0].clientY : null; x0 = e.touches[0].clientX; d = 0; live = false; }, { passive: true });
-    addEventListener('touchmove', e => { if (y0 == null) return; const dy = e.touches[0].clientY - y0, dx = e.touches[0].clientX - x0; if (!live) { if (dy < 8) { if (dy < -4) y0 = null; return; } if (Math.abs(dx) > dy) { y0 = null; return; } live = true; p.classList.add('live'); } d = Math.min(92, dy * .42); p.style.transform = `translate(-50%, ${d}px) rotate(${d * 3.4}deg)`; p.style.opacity = Math.min(1, d / 46); }, { passive: true });
-    const end = () => { if (y0 == null) return; y0 = null; p.classList.remove('live'); if (d >= 58) { p.classList.add('go'); p.style.transform = 'translate(-50%, 58px)'; setTimeout(refresh, 160); } else { p.style.transform = ''; p.style.opacity = 0; } };
+    const FULL = 58, REST = 46, ROUND = 2 * Math.PI * 9, p = el('div', { class: 'pull', 'aria-hidden': 'true', html: '<svg viewBox="0 0 22 22"><circle cx="11" cy="11" r="9"/><circle cx="11" cy="11" r="9"/></svg>' }), arc = $$('circle', p)[1]; bar.after(p);
+    let y0 = null, x0 = 0, d = 0, live = false, off = 0;
+    /* smooth：自己走过去，不跟手 */
+    const lay = (n, smooth) => { clearTimeout(off); p.classList.toggle('live', !smooth); main.classList.toggle('pulled', true); main.style.transition = smooth ? 'top .24s cubic-bezier(.2,.8,.2,1)' : 'none'; main.style.top = n + 'px'; p.style.top = Math.round(bar.getBoundingClientRect().bottom) + 'px'; p.style.transform = `translate(-50%, ${n / 2 - 11}px)`; p.style.opacity = Math.max(0, Math.min(1, (n - 16) / 20)); if (!n) off = setTimeout(() => { main.classList.remove('pulled'); main.style.top = main.style.transition = ''; p.classList.remove('go'); }, 260); };
+    const ring = part => { arc.style.strokeDasharray = ROUND; arc.style.strokeDashoffset = ROUND * (1 - part); }, turn = () => { p.classList.add('go'); ring(.28); };
+    X.reload = () => { turn(); lay(REST, true); setTimeout(() => N.again(Math.round(scrollY), true), 180); };
+    /* 拉着重读出来的新的一份：接着上一份停的地方，露面之后收回去 */
+    if (N.pulled()) { turn(); lay(REST); X.settle = () => setTimeout(() => lay(0, true), 160); }
+    addEventListener('touchstart', e => { y0 = scrollY <= 0 && !p.classList.contains('go') && !$('.mask') && e.touches.length === 1 && !e.target.closest('.wmap,.hscroll,.log,.hppanel') ? e.touches[0].clientY : null; x0 = e.touches[0].clientX; d = 0; live = false; }, { passive: true });
+    addEventListener('touchmove', e => { if (y0 == null) return; const dy = e.touches[0].clientY - y0, dx = e.touches[0].clientX - x0; if (!live) { if (dy < 8) { if (dy < -4) y0 = null; return; } if (Math.abs(dx) > dy) { y0 = null; return; } live = true; } d = Math.max(0, Math.min(92, dy * .42)); ring(Math.min(1, d / FULL)); lay(d); }, { passive: true });
+    const end = () => { if (y0 == null) return; y0 = null; if (!live) return; if (d >= FULL) X.reload(); else lay(0, true); };
     addEventListener('touchend', end); addEventListener('touchcancel', end);
   }
 

@@ -122,7 +122,7 @@
   /* ---------- 弹窗 ---------- */
   function open(ag) {
     const buyer = ZONE === 'buyer';
-    const foot = !buyer ? null : [askKey(ag, 'btn icon-only'), saveKey(ag, 'btn icon-only'), el('a', { class: 'btn', href: A.agentHref(ag) }, T.page), ag.paused ? null : el('button', { type: 'button', class: 'btn primary', id: 'ag-ask', onclick: () => request(ag) }, T.send)].filter(Boolean);
+    const foot = !buyer ? null : [askKey(ag, 'btn', true), saveKey(ag, 'btn', true), /* copy：上面有关闭键，底下不另放「取消」 */ el('a', { class: 'btn copy', href: A.agentHref(ag) }, icon('doc', 16), el('span', {}, T.page)), ag.paused ? null : el('button', { type: 'button', class: 'btn primary', id: 'ag-ask', onclick: () => request(ag) }, T.send)].filter(Boolean);
     const sh = sheetOf('', el('div', { class: 'ap' }, head(ag, 'h2'), stats(ag), ag.paused ? el('p', { class: 'hint warn' }, A.bu.T.pausedHint) : null, standard(ag), fee(ag),
       mine(ag), el('div', { class: 'aprows' }, platforms(ag), block(T.region, where(ag, 5)), proofs(ag))), foot);
     if (buyer) $('.sheet header', sh.mask).prepend(A.sh.key('x', false, 'agent', ag.account));

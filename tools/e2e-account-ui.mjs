@@ -178,7 +178,7 @@ try {
       const shown = await until('service worker 显示通知', () => ev(`navigator.serviceWorker.getRegistration('/sw.js').then(r => r.getNotifications()).then(l => l.map(n => [n.title, n.body, n.data && n.data.url].join('|')).join(';'))`), 15);
       ok(shown.includes('圣山市场|通知已开启|/me.html#notify'), 'service worker 把这条内容显示成通知：' + shown);
     } else {
-      const on = {}, shown = [], self = { addEventListener: (k, f) => { on[k] = f; }, registration: { showNotification: async (title, o) => { shown.push([title, o.body, o.data.url].join('|')); } } };
+      const on = {}, shown = [], self = { location: { origin: 'https://akhuzanmarket.xyz' }, addEventListener: (k, f) => { on[k] = f; }, registration: { showNotification: async (title, o) => { shown.push([title, o.body, o.data.url].join('|')); } } };
       runInNewContext(readFileSync(join(REPO, 'web/sw.js'), 'utf8'), { self });
       await new Promise((r, no) => on.push({ data: { json: () => payload }, waitUntil: w => w.then(r, no) }));
       ok(shown.join() === '圣山市场|通知已开启|/me.html#notify', 'sw.js 把这条内容交给浏览器显示：' + shown);

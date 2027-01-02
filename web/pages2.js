@@ -754,33 +754,7 @@
             el('button', { type: 'button', class: 'linkbtn', id: 'rg-edit', onclick: () => A.pl.openRegion() }, S.edit))),
         null);
     }
-    /* 绑定的地址：都能登录本账号。移除时别处的登录一并退出 */
-    function linkedBox() {
-      const V = S.lg.ev;
-      return el('div', { class: 'box', id: 'linked' }, el('div', { class: 'row col' }, el('span', { class: 'k' }, V.rowK),
-        acct.proven.length ? el('div', { class: 'addrs' }, acct.proven.map(a => el('span', { class: 'addr' }, el('span', { class: 'mono' }, short(a)), el('button', { type: 'button', 'aria-label': S.removeAddr, title: S.removeAddr, html: ICON.x, onclick: async () => {
-          try { acct = A.session.account = await A.api('DELETE', '/proofs/' + a); toast(V.removed); draw(); } catch (e) { A.say(e); } } })))) : null,
-        el('p', { class: 'hint' }, V.rowHint), el('div', {}, el('button', { type: 'button', class: 'btn sm', id: 'linked-add', onclick: () => A.openBind(() => { acct = A.session.account; draw(); }) }, S.bd.add))));
-    }
-    function security() {
-      return el('div', { class: 'stack' },
-        el('div', { class: 'box' },
-          acct ? row(S.loginBy, el('span', {}, acct.made ? S.lg.byUser(acct.username) : A.CONF.eravonLogin ? S.lg.ev.byAddr : S.lg.byWallet)) : row(S.sessionK, el('span', { class: 'faint' }, S.notIn), loginBtn()),
-          /* 用 Eravon 或钱包登录的账号：用户名和密码是另一条进来的路，随时可设、可换、可移除 */
-          acct && (!acct.made || !acct.words && acct.proven.length) ? row(S.lg.pw.k, el('span', { class: acct.username ? '' : 'faint', id: 'pw-now' }, acct.username || S.lg.pw.none), el('span', { class: 'pwacts' },
-            el('button', { type: 'button', class: 'linkbtn', id: 'pw-set', onclick: () => A.openPassword(acct, true, a => { acct = a; draw(); }) }, acct.username ? S.edit : S.lg.pw.set),
-            acct.username && !acct.made ? el('button', { type: 'button', class: 'linkbtn' + (armed === 'pw' ? ' danger' : ''), id: 'pw-off', onclick: async () => {
-              if (armed !== 'pw') { armed = 'pw'; draw(); setTimeout(() => { if (armed === 'pw') { armed = null; draw(); } }, 4000); return; }
-              armed = null; try { acct = A.session.account = await A.api('DELETE', '/auth/vault/link'); toast(S.lg.pw.removed); } catch (e) { A.say(e); } draw(); } }, armed === 'pw' ? S.lg.pw.off2 : S.removeAddr) : null)) : null,
-          acct && acct.words ? row(S.lg.pass, el('span'), el('button', { type: 'button', class: 'linkbtn', onclick: () => changePass(acct, async () => { acct = await A.me(); draw(); }) }, S.lg.change)) : null,
-          acct && acct.words ? row(S.lg.words, el('span'), el('button', { type: 'button', class: 'linkbtn', onclick: () => showWords(acct) }, S.lg.show)) : null,
-          acct ? row(S.sessionK, el('span', { class: 'faint' }, S.signedIn), el('button', { type: 'button', class: 'btn sm', onclick: async () => { await A.logout(); acct = null; draw(); } }, S.logout)) : null),
-        acct ? linkedBox() : null,
-        acct ? el('div', { class: 'box' }, row(S.delAcct, twice('del', S.delBtn, S.delAcct2, async () => {
-          try { await A.api('DELETE', '/me'); store.del('session'); A.dropRecords(); A.session.account = null; acct = null; toast(S.delDone); A.paintAccount(); draw(); } catch (e) { toast(S.netErr); }
-        }))) : null,
-        acct ? note(S.delAcctHint) : null);
-    }
+    const security = safety({ get acct() { return acct; }, set acct(a) { acct = a; }, get armed() { return armed; }, set armed(k) { armed = k; }, twice, draw: () => draw(), took: a => { took(a); draw(); A.paintUnread(); } });
     function notify() {
       if (!acct) return el('div', { class: 'stack' }, el('div', { class: 'box' }, row(S.nt.k, el('span', { class: 'faint' }, S.notIn), loginBtn())));
       const host = el('div', { class: 'stack', id: 'notify' });
@@ -1664,16 +1638,48 @@
     draw();
   }
 
+  /* 「我的 › 安全」：买家与卖家两边同一份。o 里是那一页的账号、点过一次的键与重画 */
+  function safety(o) {
+    const row = (k, ...v) => el('div', { class: 'row' }, el('span', { class: 'k' }, k), el('span', { class: 'v' }, ...v)), note = t => el('p', { class: 'note' }, t);
+    const loginBtn = () => el('button', { type: 'button', class: 'btn primary sm', onclick: () => A.openLogin(o.took) }, S.login), twice = o.twice;
+    /* 绑定的地址：都能登录本账号。移除时别处的登录一并退出 */
+    function linkedBox() {
+      const V = S.lg.ev;
+      return el('div', { class: 'box', id: 'linked' }, el('div', { class: 'row col' }, el('span', { class: 'k' }, V.rowK),
+        o.acct.proven.length ? el('div', { class: 'addrs' }, o.acct.proven.map(a => el('span', { class: 'addr' }, el('span', { class: 'mono' }, short(a)), el('button', { type: 'button', 'aria-label': S.removeAddr, title: S.removeAddr, html: ICON.x, onclick: async () => {
+          try { o.acct = A.session.account = await A.api('DELETE', '/proofs/' + a); toast(V.removed); o.draw(); } catch (e) { A.say(e); } } })))) : null,
+        el('p', { class: 'hint' }, V.rowHint), el('div', {}, el('button', { type: 'button', class: 'btn sm', id: 'linked-add', onclick: () => A.openBind(() => { o.acct = A.session.account; o.draw(); }) }, S.bd.add))));
+    }
+    return function () {
+      return el('div', { class: 'stack' },
+        el('div', { class: 'box' },
+          o.acct ? row(S.loginBy, el('span', {}, o.acct.made ? S.lg.byUser(o.acct.username) : A.CONF.eravonLogin ? S.lg.ev.byAddr : S.lg.byWallet)) : row(S.sessionK, el('span', { class: 'faint' }, S.notIn), loginBtn()),
+          /* 用 Eravon 或钱包登录的账号：用户名和密码是另一条进来的路，随时可设、可换、可移除 */
+          o.acct && (!o.acct.made || !o.acct.words && o.acct.proven.length) ? row(S.lg.pw.k, el('span', { class: o.acct.username ? '' : 'faint', id: 'pw-now' }, o.acct.username || S.lg.pw.none), el('span', { class: 'pwacts' },
+            el('button', { type: 'button', class: 'linkbtn', id: 'pw-set', onclick: () => A.openPassword(o.acct, true, a => { o.acct = a; o.draw(); }) }, o.acct.username ? S.edit : S.lg.pw.set),
+            o.acct.username && !o.acct.made ? el('button', { type: 'button', class: 'linkbtn' + (o.armed === 'pw' ? ' danger' : ''), id: 'pw-off', onclick: async () => {
+              if (o.armed !== 'pw') { o.armed = 'pw'; o.draw(); setTimeout(() => { if (o.armed === 'pw') { o.armed = null; o.draw(); } }, 4000); return; }
+              o.armed = null; try { o.acct = A.session.account = await A.api('DELETE', '/auth/vault/link'); toast(S.lg.pw.removed); } catch (e) { A.say(e); } o.draw(); } }, o.armed === 'pw' ? S.lg.pw.off2 : S.removeAddr) : null)) : null,
+          o.acct && o.acct.words ? row(S.lg.pass, el('span'), el('button', { type: 'button', class: 'linkbtn', onclick: () => changePass(o.acct, async () => { o.acct = await A.me(); o.draw(); }) }, S.lg.change)) : null,
+          o.acct && o.acct.words ? row(S.lg.words, el('span'), el('button', { type: 'button', class: 'linkbtn', onclick: () => showWords(o.acct) }, S.lg.show)) : null,
+          o.acct ? row(S.sessionK, el('span', { class: 'faint' }, S.signedIn), el('button', { type: 'button', class: 'btn sm', onclick: async () => { await A.logout(); o.acct = null; o.draw(); } }, S.logout)) : null),
+        o.acct ? linkedBox() : null,
+        o.acct ? el('div', { class: 'box' }, row(S.delAcct, twice('del', S.delBtn, S.delAcct2, async () => {
+          try { await A.api('DELETE', '/me'); store.del('session'); A.dropRecords(); A.session.account = null; o.acct = null; toast(S.delDone); A.paintAccount(); o.draw(); } catch (e) { toast(S.netErr); }
+        }))) : null,
+        o.acct ? note(S.delAcctHint) : null);
+    };
+  }
+
   /* ---------- 卖家区「店铺」：公开的店铺资料、绑定的 Eravon 卖家地址、各链押金的读数 ---------- */
   /* 「条款」一项的状况：退货条例没设的先说这一件，设了的写存了几套模板 */
   const termsSaid = acct => !A.gd.timed(acct.terms) ? [S.unset, true] : (n => n ? [S.setsN(n), false] : null)((acct.templates || []).length);
   async function pageSellerShop() {
     const box = $('#sshop');
     try { await A.loadCatalog(); } catch (e) { return fail(box); }
-    let acct = await A.me();
-    if (!acct) return sellerLogin(box, S.acctMenu);
+    let acct = await A.me(), armed = null, counts = {};
     /* 与买家的「我的」同一套：宽屏左边栏目、右边内容；窄屏先是一屏菜单，点一项进到那一页。旧地址上的几节并到新的三页里 */
-    const SECS = { shop: S.zShop, terms: S.termsT, account: S.secAccount }, OLD = { 'shop-templates': 'terms', mykeys: 'account' };
+    const SECS = { shop: S.zShop, terms: S.termsT, account: S.secAccount, notify: S.nt.k, security: S.secSecurity }, OLD = { 'shop-templates': 'terms', mykeys: 'account' };
     const secOf = h => SECS[h] ? h : OLD[h] || null, narrow = matchMedia('(max-width:900px)');
     let sec = secOf(location.hash.slice(1)), listY = 0, fresh = 0;
     const cardAt = el('div', { class: 'opslot' }), byRow = el('div', { class: 'row', id: 'my-by', hidden: true }), byIn = el('div', { hidden: true });
@@ -1686,13 +1692,46 @@
     const goUp = () => history.state && history.state.me ? history.back() : go(null);
     addEventListener('popstate', () => show(secOf(location.hash.slice(1)))); narrow.addEventListener('change', () => { if (!sec) draw(); }); /* 选了哪一页的，宽窄都是那一页，不重画 */
     const took = a => { acct = a; A.session.account = a; A.paintAccount(); };
+    /* 登录之后接着去点的那一项；没有点哪一项的就留在这里 */
+    const signIn = k => A.openLogin(a => { took(a); draw(); A.paintUnread(); readKeys(); loadCounts(); if (k) go(k); });
+    const signOut = async () => { await A.logout(); acct = null; counts = {}; sec = null; history.replaceState(null, '', location.pathname); draw(); };
+    const twice = (key, label, label2, run) => el('button', { type: 'button', class: 'btn sm' + (armed === key ? ' danger' : ''), onclick: async () => {
+      if (armed !== key) { armed = key; draw(); setTimeout(() => { if (armed === key) { armed = null; draw(); } }, 4000); return; }
+      armed = null; await run();
+    } }, armed === key ? label2 : label);
+    const security = safety({ get acct() { return acct; }, set acct(a) { acct = a; if (!a) { counts = {}; sec = null; } }, get armed() { return armed; }, set armed(k) { armed = k; }, twice, draw: () => draw(), took: a => { took(a); draw(); } });
+    /* 本店的单：待开案看付了款的回执，别的看链上；换过钥的，旧地址上的也算 */
+    async function loadCounts() {
+      if (!acct || A.CAT.sample) return;
+      try {
+        const [f, rc] = await Promise.all([A.api('GET', '/me/former').catch(() => ({ former: [] })), A.api('GET', '/me/receipts').catch(() => ({ receipts: [] }))]), keys = [...new Set((acct.sellers || []).concat(f.former.map(x => x.address)))];
+        const d = keys.length ? await A.api('GET', '/orders?seller=' + keys.join(',')) : { orders: [] }; counts = { pending: rc.receipts.length };
+        for (const o of d.orders) if (o.status !== 'pending') counts[o.status] = (counts[o.status] || 0) + 1;
+        const now = $('#shop-orders', box); if (now) now.replaceWith(ordersCard());
+      } catch (e) { }
+    }
+    const ordersCard = () => el('a', { class: 'oshort', id: 'shop-orders', href: 'seller-orders.html' }, el('div', { class: 'oh' }, el('b', {}, S.ordersT), icon('right', 14)), el('div', { class: 'og' }, ['pending', 'opened', 'delivered', 'disputed'].map(k => el('span', {}, el('b', {}, counts[k] || 0), el('small', {}, S.st[k])))));
+    const lrow = (label, href, val, f, x) => el('a', Object.assign({ class: 'row', href, onclick: f }, x), el('span', { class: 'k' }, label), el('span', { class: 'v faint' }, val || '', icon('right', 14)));
+    /* 手机上的一屏菜单，次序与买家的「我的」一样：我是谁，订单，店里的事，接入 AI，设置。没登录也列全，点到要登录的那几项再请人登录 */
+    function menu(who, rowOf, onSale) {
+      return el('div', { class: 'stack' }, who, acct ? cardAt : null, ordersCard(),
+        el('div', { class: 'box setlist' }, lrow(S.gsl.mine, 'seller-items.html', onSale ? S.onSaleN(onSale) : '', null, { id: 'my-items' }), [['mine', A.wants.T.myBids], ['saved', A.wants.T.saved]].map(([k, t]) => lrow(t, 'seller.html?v=' + k, '', null, { 'data-list': k })), ['shop', 'terms'].map(rowOf)),
+        A.ai.entry(acct),
+        el('div', { class: 'box setlist' }, ['account', 'notify', 'security'].map(rowOf), acct ? byRow : null, A.home.row(go_ => lrow(S.hs.k, '#', '', e => { e.preventDefault(); go_(); })), lrow(S.sup.t, 'support.html'), acct ? el('button', { type: 'button', class: 'row out', onclick: signOut }, el('span', { class: 'k' }, S.logout)) : null));
+    }
+    function drawOut() {
+      if (!narrow.matches) return sellerLogin(box, S.acctMenu);
+      sec = null; const need = k => lrow(SECS[k], '#' + k, '', e => { e.preventDefault(); signIn(k); }, { 'data-sec': k });
+      box.replaceChildren(el('div', { class: 'pagehead' }, el('h1', {}, S.acctMenu)), el('div', { class: 'acctpage home' }, el('div', { class: 'acctmain' },
+        menu(el('div', { class: 'whocard' }, el('span', { class: 'av lg ghost', html: ICON.me }), el('div', { class: 'meta' }, el('b', {}, S.notIn)), el('button', { type: 'button', class: 'btn primary sm', id: 'shop-login', onclick: () => signIn() }, S.login)), need, 0))));
+    }
     let adding = false;
     /* 填了还没保存的店铺资料：切到别的页再回来，字还在 */
     let typed = {};
     /* 链上说哪把钥已经换过。读链要一会儿：先画页面，读到了只换这一节，别处填到一半的字不动 */
     let chain = null;
     async function readKeys() {
-      if (A.CAT.sample) return;
+      if (A.CAT.sample || !acct) return;
       try { chain = await A.api('GET', '/me/keys'); } catch (e) { return; }
       const now = $('#mykeys', box); if (now && !adding) now.replaceWith(keySec());
     }
@@ -1711,6 +1750,7 @@
             adding || !keys.length ? bindForm(() => { adding = false; acct = A.session.account; draw(); }, { title: false }) : el('div', { class: 'acts' }, el('button', { type: 'button', class: 'btn sm', onclick: () => { adding = true; draw(); } }, S.addKey)));
     }
     function draw() {
+      if (!acct) return drawOut();
       const nick = el('input', { class: 'inp', id: 'p-nick', maxlength: 24, value: typed.nickname ?? (acct.nickname || ''), placeholder: S.nickPh, oninput: e => { typed.nickname = e.target.value; } });
       const city = el('input', { class: 'inp', id: 'p-city', maxlength: 24, value: typed.city ?? (acct.city || ''), oninput: e => { typed.city = e.target.value; } });
       const bio = el('textarea', { class: 'ta sm', id: 'p-bio', maxlength: 120, placeholder: S.bioPh, oninput: e => { typed.bio = e.target.value; } }); bio.value = typed.bio ?? (acct.bio || '');
@@ -1742,7 +1782,9 @@
             el('div', { class: 'cbox' }, funds.map(f => crow(`${netName(f.chain)} · ${S.fundAvail}${new Set(funds.map(x => x.k)).size > 1 ? ' · ' + short(f.k) : ''}`, f.av == null ? '—' : `${num(f.av)} USDC`, { mono: false, link: scan('address', f.fund, f.chain) })))) : null,
           el('section', { class: 'sec' }, el('h2', {}, S.acctT),
             el('div', { class: 'cbox' }, crow(S.acctT, acct.address, { copy: acct.address }), byIn),
-            el('div', { class: 'acts' }, el('button', { type: 'button', class: 'btn sm', onclick: async () => { await A.logout(); location.reload(); } }, S.logout)))],
+            el('div', { class: 'acts' }, el('button', { type: 'button', class: 'btn sm', onclick: signOut }, S.logout)))],
+        notify: () => { const host = el('div', { class: 'stack', id: 'notify' }); notifyBox(host); return [host]; },
+        security: () => [security()],
       };
       /* 每一项右边写现在的状况；还没做的用醒目的字 */
       const onSale = A.CAT.items.filter(i => keys.includes(i.seller)).length;
@@ -1756,20 +1798,18 @@
           el('nav', { class: 'acctnav', 'aria-label': S.acctMenu }, el('a', { href: 'seller-items.html' }, el('span', {}, S.gsl.mine), onSale ? el('small', {}, S.onSaleN(onSale)) : icon('right', 13)), [['mine', A.wants.T.myBids], ['saved', A.wants.T.saved]].map(([k, t]) => el('a', { href: 'seller.html?v=' + k }, el('span', {}, t), icon('right', 13))), Object.keys(SECS).map(k => el('a', { href: '#' + k, 'data-sec': k, class: now === k ? 'on' : '', 'aria-current': now === k ? 'page' : null, onclick: e => { e.preventDefault(); go(k); } }, el('span', {}, SECS[k]), said[k] ? el('small', { class: said[k][1] ? 'due' : '' }, said[k][0]) : null)),
             el('a', { href: 'connect-ai.html' }, el('span', {}, A.ai.T.t))),
           el('div', { class: 'acctmain' }, wrongDoor(acct),
-            home ? el('div', { class: 'stack' },
-              el('a', { class: 'whocard', href: '#shop', onclick: e => { e.preventDefault(); go('shop'); } }, avatarOf(sp, 'lg'), el('div', { class: 'meta' }, el('b', {}, sp.nickname), el('span', { class: 'faint' }, acct.city || short(acct.address)))),
-              cardAt, el('div', { class: 'box setlist' }, el('a', { class: 'row', href: 'seller-items.html', id: 'my-items' }, el('span', { class: 'k' }, S.gsl.mine), el('span', { class: 'v faint' }, onSale ? S.onSaleN(onSale) : '', icon('right', 14))), [['mine', A.wants.T.myBids], ['saved', A.wants.T.saved]].map(([k, t]) => el('a', { class: 'row', href: 'seller.html?v=' + k, 'data-list': k }, el('span', { class: 'k' }, t), el('span', { class: 'v faint' }, icon('right', 14)))), Object.keys(SECS).map(row), byRow), A.ai.entry(acct))
+            home ? menu(el('a', { class: 'whocard', href: '#shop', onclick: e => { e.preventDefault(); go('shop'); } }, avatarOf(sp, 'lg'), el('div', { class: 'meta' }, el('b', {}, sp.nickname), el('span', { class: 'faint' }, acct.city || short(acct.address)))), row, onSale)
               : [cardAt, el('h2', {}, SECS[now]), parts[now]()])));
       later();
     }
     /* 开店没做完的那张卡，与带他来的推广人：读到了填进留好的位置，不重画整页（表单里可能正填着字） */
     async function later() {
-      const my = ++fresh, c = await A.openCard(acct, narrow.matches && !!sec); if (my === fresh) cardAt.replaceChildren(...(c ? [c] : []));
+      if (!acct) return; const my = ++fresh, c = await A.openCard(acct, narrow.matches && !!sec); if (my === fresh) cardAt.replaceChildren(...(c ? [c] : []));
       const r = byRow.hidden && await A.syncRecords(); if (!r || !r.referredBy) return;
       const by = await A.api('GET', '/invite/' + r.referredBy).then(v => v.nickname || S.op.someone(v.tail), () => short(r.referredBy));
       byRow.replaceChildren(el('span', { class: 'k' }, S.op.who), el('span', { class: 'v faint' }, by)); byIn.replaceChildren(crow(S.op.who, by, { mono: false })); byRow.hidden = byIn.hidden = false;
     }
-    draw(); readKeys();
+    draw(); readKeys(); loadCounts();
   }
 
   /* ---------- 判决记录：判官对本站订单作出的每一份裁决，附链上锚定；判决书全文在行会的站上 ---------- */

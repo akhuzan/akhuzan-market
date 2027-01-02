@@ -94,8 +94,8 @@
 
   /* 重读与就地换页都不当着人的面：新的一份在背后读好、画好，再换上来，旧的随即收掉 */
   function put(f, g) { for (const [k, v] of frames) if (v === f) frames.set(k, g); const i = stack.indexOf(f); if (i >= 0) stack[i] = g; if (shown === f) shown = g; if (seen === f) seen = g; if (f.ghost) { g.ghost = f.ghost; f.ghost = null; } look(); }
-  async function renew(f, url, y) {
-    if (f.next) f.next.remove(); const g = make(f.parentElement, url, { ...f.dataset }); f.next = g; g.y = y; g.url = f.url; g.half = f.half; g.className = f.classList.contains('sub') ? 'sub' : '';
+  async function renew(f, url, y, pulled) {
+    if (f.next) f.next.remove(); const g = make(f.parentElement, url, { ...f.dataset }); f.next = g; g.pulled = !!pulled; g.y = y; g.url = f.url; g.half = f.half; g.className = f.classList.contains('sub') ? 'sub' : '';
     await until(g, 6000); if (f.next !== g || !f.isConnected) return g.remove();
     /* 人已经在看的那一屏：停在哪里就换在哪里；正开着弹层、填着东西的，这一份不换 */
     const hands = () => y === null && (f.holds || f.menus || f.keeps), leave = () => { f.next = null; g.remove(); };
@@ -233,7 +233,7 @@
   window.STAGE = {
     live: f => !document.hidden && f === front(),
     can: {
-      open: (f, u) => open(u, f), replace: (f, u) => { const s = split(u); if (s.bare && sideOf(s.page)) return open(u); f.url = new URL(u, location.href).href; renew(f, u); }, half: (f, u) => flip(f, u), again: (f, y) => { stale(); return renew(f, urlOf(f), y); },
+      open: (f, u) => open(u, f), replace: (f, u) => { const s = split(u); if (s.bare && sideOf(s.page)) return open(u); f.url = new URL(u, location.href).href; renew(f, u); }, half: (f, u) => flip(f, u), again: (f, y, pulled) => { stale(); return renew(f, urlOf(f), y, pulled); }, pulled: f => !!f.pulled,
       launch: (f, u) => { location.href = u; },
       /* 有新内容：背后读一份，停在同一处换上。正开着弹层、填着东西的先不换，下回露面再问 */
       fresh: f => { if (f !== front() || f.ghost || f.holds || f.menus || f.keeps || f.coming || ONCE.test(f.page)) return; if (f.half) { f.half.remove(); f.half = null; } renew(f, urlOf(f), null); },

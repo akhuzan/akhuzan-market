@@ -2918,7 +2918,13 @@ a.wrow:hover{border-color:var(--line2);box-shadow:var(--shadow-s)}
 .aprows .apb h3{margin:0;line-height:30px}
 :is(:lang(en),:lang(es),:lang(fr),:lang(id),:lang(ar)) .aprows .apb{grid-template-columns:8.5em minmax(0,1fr)}
 :is(:lang(en),:lang(es),:lang(fr),:lang(id),:lang(ar)) .aprows .apb h3{line-height:1.35;padding-top:6px}
-.apmask .sheet footer .btn.icon-only{flex:none}
+/* 底下三枚平分一行，都带字；发送请求单占一行 */
+.apmask .sheet footer{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.apmask .sheet footer .btn{min-width:0;margin:0;padding-inline:8px;gap:6px;white-space:normal;line-height:1.2;text-align:center}
+.apmask .sheet footer .btn .ic{flex:none}
+.apmask .sheet footer #ag-ask{grid-column:1/-1}
+/* 手机上，别的语言的字长：图标在上，字在下 */
+@media (max-width:560px){:is(:lang(en),:lang(es),:lang(fr),:lang(id),:lang(ar)) .apmask .sheet footer .btn:not(#ag-ask){flex-direction:column;gap:3px;min-height:56px;padding-inline:4px;border-radius:18px;font-size:13px;white-space:nowrap}}
 /* 代购页：左边是声明，右边是发请求 */
 .appage{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:28px 32px;align-items:start}
 .aptop{grid-column:1/-1}

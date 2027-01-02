@@ -34,8 +34,11 @@ html.app{--hh:54px;--sat:0px;--sab:0px;--bot:0px;--pad:20px;--r:16px;--r-card:18
 .app .pagehead.flat{display:flex;justify-content:flex-end}
 .offline{position:sticky;top:calc(54px + var(--sat));z-index:44;padding:9px var(--pad);background:var(--warn-soft);color:var(--warn);font-size:13.5px;text-align:center}
 .istab .offline{top:calc(56px + var(--sat))}
-.pull{position:fixed;top:calc(var(--sat) + 14px);left:50%;z-index:46;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:var(--bg);box-shadow:0 2px 14px rgba(20,40,32,.16);color:var(--accent-ink);opacity:0;transform:translate(-50%,0);transition:transform .22s cubic-bezier(.2,.8,.2,1),opacity .2s;pointer-events:none}
-.pull.live{transition:none}.pull svg{width:20px;height:20px}
+.pull{position:fixed;left:50%;z-index:44;width:22px;height:22px;opacity:0;transform:translate(-50%,-11px);transition:transform .24s cubic-bezier(.2,.8,.2,1),opacity .2s;pointer-events:none}
+.pull.live{transition:none}
+.pull svg{display:block;width:22px;height:22px;fill:none;stroke-width:2;stroke-linecap:round;transform:rotate(-90deg)}
+.pull circle{stroke:var(--line)}.pull circle+circle{stroke:var(--ink3)}
+main.pulled{position:relative}
 .spin{display:block;width:20px;height:20px;border-radius:50%;border:2.4px solid var(--accent-line);border-inline-end-color:transparent}
 .pull.go svg,.waitbox .spin{animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
@@ -118,7 +121,7 @@ html.app{--hh:54px;--sat:0px;--sab:0px;--bot:0px;--pad:20px;--r:16px;--r-card:18
 .app #sshop .stack{gap:14px}.app #sshop .box .row{min-height:58px;padding-inline:18px;font-size:16px}.istab #sshop .setlist .k{color:var(--ink)}
 .app #ag-terms{margin-top:14px}
 /* 客服与帮助、关于归在一组；语言在「我的」里，账户页不再放一份 */
-.istab #me .setlist .row[href="support.html"],.app #me .row[href="#"]{display:none}
+.istab :is(#me,#sshop) .setlist .row[href="support.html"],.app :is(#me,#sshop) .row[href="#"]{display:none}
 .istab #me .setlist .k{color:var(--ink)}
 
 /* ---------- 首页 ---------- */
@@ -511,6 +514,6 @@ html.app:not(:lang(zh)) .aacts:has(#a-search:not([hidden])) #g-post{width:36px;p
 .app .apmask .aphd{margin-inline:-20px;padding:30px 104px 16px 20px;border-radius:24px 24px 0 0}
 .app[dir=rtl] .apmask .aphd{padding-inline:20px 104px}
 .app .apmask .sbody{border-radius:24px 24px 0 0}
-.app .apmask footer .btn.icon-only{width:50px;padding:0}
+.app .apmask footer .btn:not(#ag-ask){font-size:15px}
 /* 应用里的选择框比网站的高，左边的字跟着居中 */
 .app .gline:has(.gplace) .lb{display:flex;align-items:center;min-height:50px;line-height:1.35}.app .gplace>:empty{display:none}
