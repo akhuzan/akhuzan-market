@@ -1297,6 +1297,12 @@ async fn explain(site: &Site, orders: &mut Value) {
         if let Some(why) = o["refundCause"].as_u64().and_then(|n| REFUND_WHY.get(n as usize)) {
             o["refundReason"] = json!(why);
         }
+        match o["resignCause"].as_str() {
+            Some("declined") => o["refundReason"] = json!("no judge took the case"),
+            Some("undrawn") => o["refundReason"] = json!("no judge was drawn in time, so none ever had the case"),
+            Some(_) => o["refundReason"] = json!("the judge resigned before the seller delivered"),
+            None => {}
+        }
         if o["role"] == "buyer" && o["settlement"].is_object() {
             let share = o["settlement"]["bps"].as_f64().unwrap_or(0.0) / 100.0;
             o["next"] = json!(format!(

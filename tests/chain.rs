@@ -1453,6 +1453,10 @@ async fn series_and_orders() {
         (Some("silent"), true)
     );
     assert_eq!(find(&mk(0xc0))["events"][2]["k"], "refunded");
+    assert_eq!(find(&mk(0xc4))["resignCause"], "resigned");
+    assert_eq!(find(&mk(0xc4))["events"][1]["cause"], "resigned");
+    assert!(find(&mk(0xc5))["resignCause"].is_null());
+    assert_eq!(find(&mk(0xc5))["events"][2]["cause"], "declined");
     assert_eq!(
         find(&mk(0xc3))["events"]
             .as_array()
@@ -1638,6 +1642,43 @@ async fn series_and_orders() {
     srv.indexed(134, 100).await;
     wait("the stage bought and refunded", || async { next().await.is_null() }).await;
     assert_eq!(srv.get(&format!("/api/orders?order={second}")).await.1["orders"][0]["outcome"], "refunded");
+
+    // No judge ever had these cases: one was offered to a judge who let it go, one was never drawn
+    // within the blocks a draw has. Neither is told as a resignation.
+    let (shut, late) = ("Closed(uint8,uint256,uint256,uint256,uint256)", 136 + 257);
+    let (let_go, undrawn) = (mk(0xca), mk(0xcb));
+    for inst in [&let_go, &undrawn] {
+        open_order(&a, inst, &seller, &s1.terms_hash, AMOUNT, 136, true);
+    }
+    event(&a, &let_go, "Resigned(bytes32,uint8)", &[7, 0], 137);
+    for inst in [&let_go, &undrawn] {
+        event(&a, inst, "Resigned(bytes32,uint8)", &[0, 3], late - u64::from(*inst == let_go) * 200);
+        event(&a, inst, shut, &[4, AMOUNT, 0, 0, 0], late - u64::from(*inst == let_go) * 200);
+    }
+    set_latest(&a, late + 10);
+    srv.indexed(late + 10, 100).await;
+    for (inst, cause) in [(&let_go, "declined"), (&undrawn, "undrawn")] {
+        let o = poll("an order no judge had", || async {
+            let o = srv.get(&format!("/api/orders?order={inst}")).await.1["orders"][0].clone();
+            (o["status"] == "closed").then_some(o)
+        })
+        .await;
+        assert_eq!(
+            (o["outcome"].as_str(), o["resignCause"].as_str(), o["refundBps"].as_u64()),
+            (Some("resigned"), Some(cause), Some(10_000)),
+            "{o}"
+        );
+        let kind = format!("order-{cause}");
+        poll("the seller told why it closed", || async {
+            let c = rusqlite::Connection::open(srv.data().join("akhuzan-market.db")).unwrap();
+            c.busy_timeout(Duration::from_secs(10)).unwrap();
+            let n: i64 = c
+                .query_row("SELECT COUNT(*) FROM notes WHERE account = ? AND kind = ?", [&seller, &kind], |r| r.get(0))
+                .unwrap();
+            (n == 1).then_some(())
+        })
+        .await;
+    }
 }
 
 /// `cancel(OrderTerms,bytes)`, or `init`'s same first argument, as an ABI encoder writes it, for the

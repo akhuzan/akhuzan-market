@@ -69,6 +69,7 @@ fn card(o: &Value) -> Value {
         "refundBps",
         "refundCause",
         "lapseCause",
+        "resignCause",
         "stage",
         "stages",
         "deliverBy",
@@ -82,7 +83,17 @@ fn card(o: &Value) -> Value {
     }
     v["events"] = o["events"]
         .as_array()
-        .map(|l| l.iter().map(|e| json!({"k": e["k"], "at": e["at"]})).collect())
+        .map(|l| {
+            l.iter()
+                .map(|e| {
+                    if e["cause"].is_null() {
+                        json!({"k": e["k"], "at": e["at"]})
+                    } else {
+                        json!({"k": e["k"], "at": e["at"], "cause": e["cause"]})
+                    }
+                })
+                .collect()
+        })
         .unwrap_or_default();
     v
 }

@@ -520,7 +520,7 @@
     tio.observe($('.tiers'));
   }
   /* 结案结果的说法：订单、争议两处共用 */
-  A.outcomeText = o => { const p = (o.refundBps || 0) / 100, f = S.out[o.outcome]; const c = o.outcome === 'refunded' ? S.cause[o.refundCause] : o.outcome === 'lapsed' && o.lapseCause === 'resigned' ? S.leftSeat(p) : null; return c || (typeof f === 'function' ? f(p) : f || S.st.closed); };
+  A.outcomeText = o => { const p = (o.refundBps || 0) / 100, f = S.out[o.outcome]; const c = o.outcome === 'refunded' ? S.cause[o.refundCause] : o.outcome === 'lapsed' && o.lapseCause === 'resigned' ? S.leftSeat(p) : o.outcome === 'resigned' ? S.noJudge[o.resignCause] : null; return c || (typeof f === 'function' ? f(p) : f || S.st.closed); };
 
   /* ---------- 店铺页 ---------- */
   async function pageShop() {

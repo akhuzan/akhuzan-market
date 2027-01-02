@@ -422,6 +422,23 @@ pub struct Event {
     pub k: &'static str,
     pub time: i64,
     pub tx: String,
+    /// Of a `resigned` event, which of the three it was (`unjudged`).
+    pub cause: Option<&'static str>,
+}
+
+/// The blocks a draw has: the chain serves the hash of a block for no longer.
+const DRAW_BLOCKS: u64 = 256;
+
+/// What a `Resigned` log tells of, by its form (the standard's s10): a judge who had the case left
+/// it (1, 2), a judge offered it turned it down (0), or the case closed for want of one (3). The
+/// last is a draw nobody made in time where no judge was ever asked and the first draw's block was
+/// past: that draw is armed as the case opens.
+fn unjudged(form: u64, asked: bool, since_opened: u64) -> &'static str {
+    match form {
+        1 | 2 => "resigned",
+        3 if !asked && since_opened > DRAW_BLOCKS => "undrawn",
+        _ => "declined",
+    }
 }
 
 /// A `Ruled` log: the rung decided and the id of the judgment entry anchored in the same
@@ -457,6 +474,8 @@ pub struct Order {
     /// Why an order lapsed: `resigned` when the judge left the seat, `silent` when no ruling
     /// came in its time.
     pub lapse_cause: Option<&'static str>,
+    /// Why an order closed without a judge (`unjudged`): `resigned`, `declined` or `undrawn`.
+    pub resign_cause: Option<&'static str>,
     pub disputed: bool,
     pub closed_tx: Option<String>,
     pub closed_at: Option<i64>,
@@ -490,9 +509,15 @@ pub struct Order {
 }
 
 impl Order {
+    /// How it closed, as the notices name it: a judge who left the seat is told as such, not as a
+    /// ruling that never came, and a case no judge had is not told as one a judge left.
+    pub fn closed_how(&self) -> Option<&'static str> {
+        self.resign_cause.or(self.lapse_cause.filter(|c| *c == "resigned")).or(self.outcome)
+    }
+
     /// How it stands, for a line that names it: what the pages word a status from.
     pub fn state_json(&self) -> Value {
-        json!({"status": self.status, "outcome": self.outcome, "refundBps": self.refund_bps, "refundCause": self.refund_cause, "lapseCause": self.lapse_cause})
+        json!({"status": self.status, "outcome": self.outcome, "refundBps": self.refund_bps, "refundCause": self.refund_cause, "lapseCause": self.lapse_cause, "resignCause": self.resign_cause})
     }
 
     /// For anyone: a private order without what was bought.
@@ -506,12 +531,22 @@ impl Order {
 
     /// For the two parties of a private order, and for the judge once it is in dispute.
     pub fn full_json(&self, deliver_by: Option<i64>, confirm_by: Option<i64>, reviewed: bool) -> Value {
-        let events: Vec<Value> = self.events.iter().map(|e| json!({"k": e.k, "at": iso(e.time), "tx": e.tx})).collect();
+        let events: Vec<Value> = self
+            .events
+            .iter()
+            .map(|e| {
+                if e.cause.is_some() {
+                    json!({"k": e.k, "at": iso(e.time), "tx": e.tx, "cause": e.cause})
+                } else {
+                    json!({"k": e.k, "at": iso(e.time), "tx": e.tx})
+                }
+            })
+            .collect();
         json!({
             "order": self.instance, "chain": self.chain, "caseId": self.case_id, "item": self.item, "title": self.title,
             "image": self.image, "stage": self.stage, "stages": self.stages, "seller": self.seller, "buyer": self.buyer,
             "amount": self.amount, "price": num::price(&self.amount, consts::DECIMALS), "termsHash": self.terms_hash,
-            "status": self.status, "outcome": self.outcome, "refundBps": self.refund_bps, "refundCause": self.refund_cause, "lapseCause": self.lapse_cause,
+            "status": self.status, "outcome": self.outcome, "refundBps": self.refund_bps, "refundCause": self.refund_cause, "lapseCause": self.lapse_cause, "resignCause": self.resign_cause,
             "deliverBy": deliver_by.map(iso), "confirmBy": confirm_by.map(iso),
             "events": events, "reviewed": reviewed,
             "ruling": self.ruling.as_ref().map(|r| json!({"rung": r.rung, "entryId": r.entry_id, "tx": r.tx, "at": iso(r.time)})),
@@ -674,11 +709,14 @@ fn build_order(o: &OpenedRow, r: &Rec, logs: &[InstLog], names: &HashMap<String,
         k: "opened",
         time: o.time,
         tx: o.tx.clone(),
+        cause: None,
     }];
     let (mut delivered, mut disputed, mut closed) = (false, false, None);
     let (mut cause, mut agreed, mut left) = (None, None, false);
     let mut ruling = None;
+    let (seated, mut asked, mut without) = (topic(consts::SEATED), false, None);
     for l in logs {
+        asked |= l.topic0 == seated;
         let Some(Some(k)) = names.get(&l.topic0) else { continue };
         let words = num::words(&l.data).unwrap_or_default();
         match *k {
@@ -686,7 +724,11 @@ fn build_order(o: &OpenedRow, r: &Rec, logs: &[InstLog], names: &HashMap<String,
             "disputed" => disputed = true,
             "refunded" => cause = words.first().and_then(num::word_u64),
             // Form 0 is an offer declined: another judge may be drawn. The others leave the seat.
-            "resigned" => left = words.get(1).and_then(num::word_u64).is_some_and(|form| form > 0),
+            "resigned" => {
+                let form = words.get(1).and_then(num::word_u64).unwrap_or_default();
+                left = form > 0;
+                without = Some(unjudged(form, asked, l.block.saturating_sub(o.block)));
+            }
             "settled" | "lapsed" => agreed = words.first().and_then(num::word_u64),
             "ruled" => {
                 ruling = words.first().and_then(num::word_u64).zip(words.get(1)).map(|(rung, id)| Ruling {
@@ -704,6 +746,7 @@ fn build_order(o: &OpenedRow, r: &Rec, logs: &[InstLog], names: &HashMap<String,
             k,
             time: l.time,
             tx: l.tx.clone(),
+            cause: without.filter(|_| *k == "resigned"),
         });
     }
     let (status, outcome, refund_bps, closed_tx, closed_at) = match &closed {
@@ -752,6 +795,7 @@ fn build_order(o: &OpenedRow, r: &Rec, logs: &[InstLog], names: &HashMap<String,
         refund_bps,
         refund_cause: if outcome == Some("refunded") { cause } else { None },
         lapse_cause: (outcome == Some("lapsed")).then_some(if left { "resigned" } else { "silent" }),
+        resign_cause: without.filter(|_| outcome == Some("resigned")),
         disputed,
         closed_tx,
         closed_at,
@@ -1092,6 +1136,7 @@ pub fn derive(cfg: &Config, inp: &Inputs) -> Snapshot {
             k: "refunded",
             time: u.time,
             tx: u.tx.clone(),
+            cause: None,
         }];
         (o.status, o.outcome) = ("closed", Some("refunded"));
         (o.refund_bps, o.refund_cause) = (Some(10_000), Some(u.cause));
@@ -1357,7 +1402,7 @@ pub fn derive(cfg: &Config, inp: &Inputs) -> Snapshot {
         disputes.sort_by(|a, b| (a.closed_at, a.chain, &a.instance).cmp(&(b.closed_at, b.chain, &b.instance)));
         let disputes: Vec<Value> = disputes
             .iter()
-            .map(|o| json!({"chain": o.chain, "order": o.instance, "item": o.item, "outcome": o.outcome, "refundBps": o.refund_bps, "lapseCause": o.lapse_cause, "tx": o.closed_tx}))
+            .map(|o| json!({"chain": o.chain, "order": o.instance, "item": o.item, "outcome": o.outcome, "refundBps": o.refund_bps, "lapseCause": o.lapse_cause, "resignCause": o.resign_cause, "tx": o.closed_tx}))
             .collect();
         sellers.push(json!({
             "address": seller, "account": account, "keys": keys, "referrer": referrer, "since": iso(since),

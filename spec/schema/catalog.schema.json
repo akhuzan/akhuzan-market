@@ -317,6 +317,14 @@
                     "silent"
                   ]
                 },
+                "resignCause": {
+                  "enum": [
+                    null,
+                    "resigned",
+                    "declined",
+                    "undrawn"
+                  ]
+                },
                 "refundBps": {
                   "type": "integer"
                 },

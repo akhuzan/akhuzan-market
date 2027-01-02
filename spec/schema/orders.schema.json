@@ -99,6 +99,14 @@
               "silent"
             ]
           },
+          "resignCause": {
+            "enum": [
+              null,
+              "resigned",
+              "declined",
+              "undrawn"
+            ]
+          },
           "refundCause": {
             "enum": [
               null,
@@ -148,6 +156,13 @@
                     "lapsed",
                     "refunded",
                     "closed"
+                  ]
+                },
+                "cause": {
+                  "enum": [
+                    "resigned",
+                    "declined",
+                    "undrawn"
                   ]
                 },
                 "at": {

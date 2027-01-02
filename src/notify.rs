@@ -217,9 +217,7 @@ pub fn from_snapshot(app: &App, c: &Connection, snap: &Snapshot, now: i64) -> Re
             }
         }
         let disputed = o.events.iter().find(|e| e.k == "disputed");
-        // A judge who left the seat is told as such, not as a ruling that never came.
-        let how = if o.lapse_cause == Some("resigned") { Some("resigned") } else { o.outcome };
-        let closed = o.events.iter().find(|e| e.k == "closed").zip(how);
+        let closed = o.events.iter().find(|e| e.k == "closed").zip(o.closed_how());
         for a in &accounts {
             if news(a, opened.time)? {
                 n += queue(c, &format!("o:{}:{}:{a}", o.chain, o.instance), a, "order", "seller-orders.html", now)? as usize;
@@ -263,7 +261,7 @@ pub fn from_snapshot(app: &App, c: &Connection, snap: &Snapshot, now: i64) -> Re
         } else {
             None
         };
-        let closing = at("closed").zip(o.outcome);
+        let closing = at("closed").zip(o.closed_how());
         let due = delivered
             .map(|t| t + o.confirm_window as i64)
             .filter(|end| o.status == "delivered" && now < *end && *end - now <= confirm_due);
@@ -533,6 +531,10 @@ pub fn words(kind: &str, lang: &str) -> (&'static str, &'static str) {
         ("order-refunded", true) => "The order was refunded and closed",
         ("order-resigned", false) => "判官已辞任 · 订单结案",
         ("order-resigned", true) => "The judge resigned · the order is closed",
+        ("order-declined", false) => "没有判官接案 · 货款已全额退给买家",
+        ("order-declined", true) => "No judge took the case · the price went back to the buyer in full",
+        ("order-undrawn", false) => "没有赶上抽签 · 货款已全额退给买家",
+        ("order-undrawn", true) => "No judge was drawn in time · the price went back to the buyer in full",
         ("buy-opened", false) => "订单已开案 · 等待卖家交付",
         ("buy-opened", true) => "Your order's case is open · waiting for delivery",
         ("buy-seated", false) => "判官已接单 · 可以把收货地址发给卖家了",
@@ -551,6 +553,10 @@ pub fn words(kind: &str, lang: &str) -> (&'static str, &'static str) {
         ("buy-refunded", true) => "The order was refunded and closed",
         ("buy-resigned", false) => "判官已辞任 · 订单结案",
         ("buy-resigned", true) => "The judge resigned · the order is closed",
+        ("buy-declined", false) => "没有判官接案 · 货款已全额退回",
+        ("buy-declined", true) => "No judge took the case · the price went back to you in full",
+        ("buy-undrawn", false) => "没有赶上抽签 · 货款已全额退回",
+        ("buy-undrawn", true) => "No judge was drawn in time · the price went back to you in full",
         ("buy-lapsed", false) => "判官逾期未裁决 · 订单结案",
         ("buy-lapsed", true) => "The judge did not rule in time · the order is closed",
         ("return-asked", false) => "买家申请退货 · 请按期提供退货地址",

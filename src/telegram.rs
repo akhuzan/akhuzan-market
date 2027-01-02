@@ -329,7 +329,8 @@ fn title(app: &App, o: &Value, lang: &str) -> String {
 fn state(o: &Value, lang: &str) -> String {
     let pct = crate::num::price(&o["refundBps"].as_u64().unwrap_or(0).to_string(), 2);
     let k = match o["status"].as_str().unwrap_or_default() {
-        "closed" if o["lapseCause"] == "resigned" => "st-lapsed".to_string(),
+        "closed" if o["lapseCause"] == "resigned" => "st-left".to_string(),
+        "closed" if o["resignCause"].is_string() => format!("st-{}", o["resignCause"].as_str().unwrap_or_default()),
         "closed" => format!("st-{}", o["outcome"].as_str().unwrap_or("released")),
         s => format!("st-{s}"),
     };

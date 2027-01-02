@@ -13,7 +13,7 @@ pub fn reminder(kind: &str, lang: &str) -> Option<&'static str> {
     WORDS.iter().find(|(n, _)| *n == kind).map(|(_, t)| t[k])
 }
 
-const WORDS: [(&str, [&str; 4]); 79] = [
+const WORDS: [(&str, [&str; 4]); 83] = [
     (
         "report",
         [
@@ -537,6 +537,24 @@ const WORDS: [(&str, [&str; 4]); 79] = [
         ],
     ),
     (
+        "buy-declined",
+        [
+            "Ningún juez aceptó el caso · reembolso completo",
+            "لم يقبل أي قاضٍ القضية · أُعيد المبلغ كاملًا",
+            "Aucun juge n’a pris l’affaire · remboursement intégral",
+            "Tidak ada hakim yang menerima · dana kembali penuh",
+        ],
+    ),
+    (
+        "buy-undrawn",
+        [
+            "No se sorteó juez a tiempo · reembolso completo",
+            "لم يُختر قاضٍ بالقرعة في الموعد · أُعيد المبلغ كاملًا",
+            "Aucun juge tiré au sort à temps · remboursement intégral",
+            "Hakim tidak terundi tepat waktu · dana kembali penuh",
+        ],
+    ),
+    (
         "buy-lapsed",
         [
             "El juez no decidió a tiempo · pedido cerrado",
@@ -664,6 +682,24 @@ const WORDS: [(&str, [&str; 4]); 79] = [
             "استقال القاضي · أُغلق الطلب",
             "Le juge s’est retiré · commande close",
             "Hakim mundur · pesanan selesai",
+        ],
+    ),
+    (
+        "order-declined",
+        [
+            "Ningún juez aceptó el caso · reembolso completo",
+            "لم يقبل أي قاضٍ القضية · أُعيد المبلغ كاملًا",
+            "Aucun juge n’a pris l’affaire · remboursement intégral",
+            "Tidak ada hakim yang menerima · dana kembali penuh",
+        ],
+    ),
+    (
+        "order-undrawn",
+        [
+            "No se sorteó juez a tiempo · reembolso completo",
+            "لم يُختر قاضٍ بالقرعة في الموعد · أُعيد المبلغ كاملًا",
+            "Aucun juge tiré au sort à temps · remboursement intégral",
+            "Hakim tidak terundi tepat waktu · dana kembali penuh",
         ],
     ),
     (

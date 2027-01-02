@@ -148,6 +148,9 @@ pub const SIG_TRANSFER: &str = "Transfer(address,address,uint256)";
 pub const SIG_OPENED: &str = "Opened(bytes32,address,address,address,uint256,bytes32)";
 
 /// The instance events an order's history is read from (Eravon.sol and IGaleedVenue.sol).
+/// A judge is asked to take the case: drawn or named.
+pub const SEATED: &str = "Seated(address,bytes32,uint64)";
+
 pub const INSTANCE_EVENTS: [&str; 10] = [
     "DeliveryClaimed(bytes32)",
     "Confirmed()",
@@ -158,7 +161,7 @@ pub const INSTANCE_EVENTS: [&str; 10] = [
     "Lapsed(uint16)",
     "Refunded(uint8)",
     "Closed(uint8,uint256,uint256,uint256,uint256)",
-    "Seated(address,bytes32,uint64)",
+    SEATED,
 ];
 
 /// The fence that opens the market block in a goods text (spec §二).
