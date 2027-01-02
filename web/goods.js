@@ -81,8 +81,9 @@
       const o = pop.getBoundingClientRect(), x = Math.max(12, Math.min(r.left, innerWidth - w - 12)), y = up ? r.top - 6 - o.height : r.bottom + 6;
       pop.style.left = x - o.left + 'px'; pop.style.top = y - o.top + 'px';
     }
-    btn.addEventListener('click', () => { if (!pop.hidden) return close(); pop.hidden = false; btn.setAttribute('aria-expanded', 'true'); q.value = ''; draw(); place(); if (!btn.closest('.sheet')) pop.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); const sb = btn.closest('.sbody'); if (sb) sb.addEventListener('scroll', close, { once: true, passive: true }); q.focus({ preventScroll: true }); });
-    addEventListener('resize', () => { if (!pop.hidden && pop.isConnected) place(); });
+    btn.addEventListener('click', () => { if (!pop.hidden) return close(); pop.hidden = false; btn.setAttribute('aria-expanded', 'true'); q.value = ''; draw(); place(); if (!btn.closest('.sheet')) pop.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); const sb = btn.closest('.sbody'); if (sb) sb.addEventListener('scroll', close, { once: true, passive: true }); /* 手机上先让人选：光标放进搜索框，键盘就弹出来挡住清单 */ if (!A.isMobile) q.focus({ preventScroll: true }); });
+    /* 点了搜索框、键盘弹出来的：清单挪到键盘上边的空处 */
+    addEventListener('resize', () => { if (pop.hidden || !pop.isConnected) return; place(); if (!btn.closest('.sheet') && document.activeElement === q) pop.scrollIntoView({ block: 'start' }); });
     pop.addEventListener('keydown', e => {
       const l = $$('.pickrow', list), k = l.indexOf(document.activeElement);
       const to = { ArrowDown: k + 1, ArrowUp: k - 1, Home: k < 0 ? null : 0, End: k < 0 ? null : l.length - 1 }[e.key];

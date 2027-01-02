@@ -47,6 +47,7 @@ self.addEventListener('notificationclick', e => {
     /* 从桌面打开的那一份开着：就在它里面开那一页 */
     const home = list.find(c => c.frameType !== 'nested' && new URL(c.url).pathname === '/shell.html'); if (home) { home.postMessage({ open: url.slice(self.location.origin.length) }); return home.focus(); }
     for (const c of list) if (c.url.split('#')[0] === url.split('#')[0] && 'focus' in c) { c.navigate(url); return c.focus(); }
-    return self.clients.openWindow(url);
+    /* 装在桌面上的由外壳开那一页；没装的，外壳那一页转到网站 */
+    return self.clients.openWindow(HERE + '/shell.html#' + url.slice(HERE.length));
   }));
 });

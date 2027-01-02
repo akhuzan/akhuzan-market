@@ -4,7 +4,7 @@
   "description": "Beli dari Tiongkok dengan stablecoin",
   "id": "/id/",
   "start_url": "/shell.html?l=id",
-  "scope": "/",
+  "scope": "/shell.html",
   "display": "standalone",
   "background_color": "#ffffff",
   "theme_color": "#ffffff",

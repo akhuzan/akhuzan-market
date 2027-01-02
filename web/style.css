@@ -1940,6 +1940,8 @@ html:not([lang^=zh]) .dfrow{grid-template-columns:120px minmax(0,1fr)}
 .gplace .picker{flex:0 1 220px;min-width:0}
 .gplace .pick{height:38px;padding-top:0;padding-bottom:0}
 .gplace .pickpop{width:min(320px,78vw);inset-inline-end:auto}
+/* 手机上与按钮的右边对齐，不伸出屏幕 */
+@media (max-width:560px){.gplace .pickpop{inset-inline:auto 0;width:min(320px,calc(100vw - 40px))}}
 .gfnote{font-size:13.5px;color:var(--accent-ink)}
 .gfnote.no{color:var(--warn)}
 .gchoose.call{animation:gcall .5s ease}

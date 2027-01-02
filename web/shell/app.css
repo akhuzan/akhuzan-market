@@ -84,7 +84,7 @@ main.pulled{position:relative}
 /* ---------- 会话占一整屏 ---------- */
 .conv .pagehead,.conv .ntbar,.conv .chead,.conv .clist{display:none!important}
 .conv body{padding-bottom:0}
-.conv .msgs.open{position:fixed;inset:calc(54px + var(--sat)) 0 0;padding:0 0 var(--sab);z-index:1}
+.conv .msgs.open{position:fixed;height:auto;min-height:0;inset:calc(54px + var(--sat)) 0 0;padding:0 0 var(--sab);z-index:1}
 
 /* ---------- 应用里没有的 ---------- */
 /* 改库存要到电脑上的 Eravon 卖家席去，手机上的打不开那一页 */
@@ -394,6 +394,8 @@ html.app body .totop,html.app body.has-help .totop,html.app body.has-help:has(.s
 .app .hppanel .log{-webkit-user-select:text;user-select:text;overscroll-behavior:contain}
 /* 键盘出来：圆键让开，小窗用满剩下的高度 */
 @media (max-height:660px){.typing.app :is(.hpkey,.totop){display:none}}
+/* 键盘弹出来的时候：底下的购买条让开，地址清单只占键盘上边的空处 */
+.typing.app .buybar{display:none}.typing.app .pickpop .picklist{max-height:max(120px,calc(100vh - var(--hh) - var(--sat) - 96px))}
 @media (max-height:560px){.app .hppanel:not([data-view=pick]){bottom:8px;height:calc(100dvh - var(--sat) - 16px)}}
 
 /* 后台的一条会话占满一屏 */

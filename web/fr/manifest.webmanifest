@@ -4,7 +4,7 @@
   "description": "Achetez en Chine avec des stablecoins",
   "id": "/fr/",
   "start_url": "/shell.html?l=fr",
-  "scope": "/",
+  "scope": "/shell.html",
   "display": "standalone",
   "background_color": "#ffffff",
   "theme_color": "#ffffff",

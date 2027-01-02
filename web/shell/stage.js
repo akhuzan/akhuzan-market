@@ -11,7 +11,8 @@
   const plain = url => { try { sessionStorage.setItem('am.plain', '1'); } catch (e) { } location.replace(url || '/'); };
   const asked = new URLSearchParams(location.search).get('l'), dir = l => l === 'zh' ? '' : l + '/';
   const first = (LANGS.find(l => l === box.get('lang', '')) || LANGS.find(l => l === asked) || LANGS.find(l => (navigator.language || '').toLowerCase().startsWith(l)) || (/^in\b/i.test(navigator.language) ? 'id' : 'en'));
-  if (!phone) return plain(hash || '/' + dir(first));
+  /* 手机浏览器里直接打开这个网址的，也照网站原来的样子 */
+  if (!phone || !(navigator.standalone === true || matchMedia('(display-mode: standalone)').matches)) return plain(hash || '/' + dir(first));
   if (self !== top) return;
 
   /* ---------- 底栏：每种身份各有各的页签。图形与字照安卓应用 ---------- */

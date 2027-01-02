@@ -571,7 +571,7 @@
     q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const f = $('.pickrow', list); if (f && q.value.trim()) f.click(); } });
     draw();
     const sh = sheetOf(Z.pick, el('div', { class: 'form' }, q, list));
-    q.focus();
+    if (!A.isMobile) q.focus();
   }
 
   /* ---------- 我的 ---------- */
@@ -1357,7 +1357,7 @@
       catch (e) { go.disabled = false; bad.textContent = e.code === 'E_FORM' ? S.keysMax : e.code === 'E_RATE' ? S.rate : S.netErr; bad.classList.add('on'); }
     } }, S.bindBtn);
     inp.addEventListener('keydown', e => { if (e.key === 'Enter') go.click(); });
-    if (opts.title === false) setTimeout(() => inp.focus());
+    if (opts.title === false && !A.isMobile) setTimeout(() => inp.focus());
     return el('div', { class: 'bindform' + (opts.card ? ' card-l' : '') },
       opts.title === false ? null : el('h2', {}, S.bindT),
       el('div', { class: 'rowin' }, inp, go), bad, el('p', { class: 'hint' }, S.bindHint));
